@@ -72,6 +72,10 @@ AuthenticationController.Me(): SystemAdministrator,SectionHead,Reviewer,Analyst,
 AuthenticationController.Refresh(RefreshRequest): anonymous
 AuthenticationController.RequestPasswordReset(RequestPasswordResetRequest): anonymous
 AuthenticationController.SetInitialSigningPassword(SetInitialSigningPasswordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+BalanceChecksController.GetConfig(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+BalanceChecksController.ListRecords(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+BalanceChecksController.RecordCheck(Int32, RecordBalanceCheckRequest, CancellationToken): SectionHead,Reviewer,Analyst
+BalanceChecksController.SaveConfig(Int32, SaveBalanceCheckConfigRequest, CancellationToken): SectionHead
 BiologicalWasteDestructionController.GetAll(): SectionHead,Reviewer,Analyst
 BiologicalWasteDestructionController.GetById(Int32): SectionHead,Reviewer,Analyst
 BiologicalWasteDestructionController.GetEligible(): SectionHead,Reviewer,Analyst

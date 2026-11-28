@@ -188,6 +188,10 @@ public interface IMicroLimsDbContext
     DbSet<InstrumentFormatVersion> InstrumentFormatVersions { get; }
     DbSet<InstrumentReading> InstrumentReadings { get; }
     DbSet<InstrumentReadingUse> InstrumentReadingUses { get; }
+    DbSet<BalanceCheckConfig> BalanceCheckConfigs { get; }
+    DbSet<BalanceCheckWeight> BalanceCheckWeights { get; }
+    DbSet<BalanceCheckRecord> BalanceCheckRecords { get; }
+    DbSet<BalanceCheckResult> BalanceCheckResults { get; }
     DbSet<InstrumentIngest> InstrumentIngests { get; }
     DbSet<InstrumentIngestVersion> InstrumentIngestVersions { get; }
     DbSet<InstrumentIngestPayload> InstrumentIngestPayloads { get; }

@@ -65,6 +65,8 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["InstrumentFormatVersions"] = Update | Delete,
         ["InstrumentReadings"] = Update | Delete,
         ["InstrumentReadingUses"] = Update | Delete,
+        ["BalanceCheckRecords"] = Update | Delete,
+        ["BalanceCheckResults"] = Update | Delete,
     };
 
     // Non-append-only column guards: the table stays mutable, but these exact

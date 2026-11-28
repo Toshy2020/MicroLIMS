@@ -355,6 +355,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.IInstrumentFormatSampleTester, MicroLIMS.Application.Services.Instruments.FrameParsers.FrameParserSampleTester>();
         services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentFormatService>();
         services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentReadingService>();
+        services.AddScoped<MicroLIMS.Application.Services.Instruments.CapturedValueService>();
+        services.AddScoped<MicroLIMS.Application.Services.Instruments.BalanceCheckService>();
         services.AddScoped<InstrumentIngestService>();
         services.AddScoped<MediaMasterDataService>();
         services.AddScoped<OrganismMasterDataService>();

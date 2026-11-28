@@ -283,7 +283,7 @@ public static class PermissionConstants
         TableViewsShare, DataExport,
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
-        InstrumentsConfigure, InstrumentsRead
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

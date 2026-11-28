@@ -6,7 +6,10 @@ using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
@@ -19,7 +22,9 @@ public record PrepareMediaRequest(
     int MaterialId, decimal TotalWeight, string TotalVolume,
     int AutoclaveEquipmentId, string AutoclaveProgram, string LoadType, decimal Temperature,
     int CycleTime, int CycleNumber, decimal Ph, DateTime ExpiryDate, int UserId,
-    List<MediaAdditiveInput>? Additives = null);
+    List<MediaAdditiveInput>? Additives = null,
+    CapturedValueInput? TotalWeightCapture = null,
+    CapturedValueInput? PhCapture = null);
 
 // The Media Preparation module - captures the full prepared-lot record.
 // Lot number format: {Product.Code}/{seq:D2}/{yy} - the prefix comes from the
@@ -42,13 +47,20 @@ public class MediaPreparationService
     private readonly MaterialService _materialService;
     private readonly ReviewGateService _reviewGate;
     private readonly TimeProvider _time;
+    private readonly CapturedValueService? _capturedValues;
 
-    public MediaPreparationService(IMicroLimsDbContext db, MaterialService materialService, ReviewGateService reviewGate, TimeProvider? timeProvider = null)
+    public MediaPreparationService(
+        IMicroLimsDbContext db,
+        MaterialService materialService,
+        ReviewGateService reviewGate,
+        TimeProvider? timeProvider = null,
+        CapturedValueService? capturedValues = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _materialService = materialService;
         _reviewGate = reviewGate;
+        _capturedValues = capturedValues;
     }
 
     public Task<MediaResponse> PrepareAsync(PrepareMediaRequest request) =>
@@ -75,12 +87,46 @@ public class MediaPreparationService
                 MessageCodes.MediaInvalidAutoclave,
                 "Selected equipment is not a valid autoclave.");
 
+        var totalWeight = request.TotalWeightCapture?.Value ?? request.TotalWeight;
+        var ph = request.PhCapture?.Value ?? request.Ph;
+        ValueProvenance? totalWeightProvenance = null;
+        ValueProvenance? phProvenance = null;
+        int? weightReadingId = null;
+        int? phReadingId = null;
+
+        if (_capturedValues is not null)
+        {
+            var materialSectionId = await _db.Materials.AsNoTracking()
+                .Where(m => m.Id == request.MaterialId)
+                .Select(m => (int?)m.SectionId)
+                .FirstOrDefaultAsync();
+
+            if (materialSectionId is int sectionId)
+            {
+                var bareWeight = request.TotalWeightCapture is null
+                    ? request.TotalWeight
+                    : request.TotalWeight > 0m ? request.TotalWeight : (decimal?)null;
+                (totalWeight, totalWeightProvenance, weightReadingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                    request.TotalWeightCapture,
+                    bareWeight,
+                    new CapturedFieldSpec(InstrumentReadingKind.Weight, "g", sectionId));
+
+                var barePh = request.PhCapture is null
+                    ? request.Ph
+                    : request.Ph != 0m ? request.Ph : (decimal?)null;
+                (ph, phProvenance, phReadingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                    request.PhCapture,
+                    barePh,
+                    new CapturedFieldSpec(InstrumentReadingKind.Ph, "pH", sectionId));
+            }
+        }
+
         // Guards + decrements the Material row in memory - not saved
         // until the SaveChangesAsync below, so a failure here leaves
         // both the stock and the media lot untouched. Reused below for
         // the media identity (Manufacturer fields, lot number prefix)
         // instead of a second lookup.
-        var material = await _materialService.ConsumeAsync(request.MaterialId, MaterialType.DehydratedMedia, request.TotalWeight, request.UserId);
+        var material = await _materialService.ConsumeAsync(request.MaterialId, MaterialType.DehydratedMedia, totalWeight, request.UserId);
 
         if (material.MediaProductId is null)
             throw new BusinessRuleException(
@@ -122,7 +168,8 @@ public class MediaPreparationService
             LotNumber = await PreparedLotNumber.NextAsync(_db.Media.Select(m => m.LotNumber), lotPrefix, _time.GetUtcNow().UtcDateTime),
             ManufacturerLot = material.BatchNumber,
             ManufacturerName = material.ManufacturerName,
-            TotalWeight = request.TotalWeight,
+            TotalWeight = totalWeight,
+            TotalWeightProvenance = totalWeightProvenance,
             TotalVolume = request.TotalVolume,
             AutoclaveEquipmentId = autoclave.Id,
             AutoclaveProgram = request.AutoclaveProgram,
@@ -130,7 +177,8 @@ public class MediaPreparationService
             Temperature = request.Temperature,
             CycleTime = request.CycleTime,
             CycleNumber = request.CycleNumber,
-            Ph = request.Ph,
+            Ph = ph,
+            PhProvenance = phProvenance,
             ExpiryDate = request.ExpiryDate,
             Status = MediaStatus.Prepared,
             PreparedByUserId = request.UserId
@@ -173,6 +221,17 @@ public class MediaPreparationService
                     MessageCodes.MediaLotNumberClash,
                     $"Lot number {media.LotNumber} was taken by another preparation at the same moment. Nothing was saved - submit the preparation again.",
                     new Dictionary<string, string> { ["lotNumber"] = media.LotNumber });
+        }
+
+        if (_capturedValues is not null)
+        {
+            var uses = new List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>();
+            if (weightReadingId.HasValue)
+                uses.Add((weightReadingId.Value, nameof(Media), media.Id, nameof(Media.TotalWeight)));
+            if (phReadingId.HasValue)
+                uses.Add((phReadingId.Value, nameof(Media), media.Id, nameof(Media.Ph)));
+            if (uses.Count > 0)
+                await _capturedValues.RecordReadingUsesAsync(uses, request.UserId);
         }
 
         return media;

@@ -9,7 +9,10 @@ using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
@@ -37,7 +40,8 @@ public record SaveSstAnalyteInput(
     int HplcSstAnalyteId, int StandardMaterialId, decimal StandardWeightMg, List<decimal> Responses,
     decimal? ReportedRsdPercent, decimal? Resolution, decimal? TailingFactor, decimal? TheoreticalPlates,
     decimal? RetentionFactor, decimal? SignalToNoise, decimal? PeakToValley,
-    List<decimal>? InternalStandardResponses = null);
+    List<decimal>? InternalStandardResponses = null,
+    CapturedValueInput? StandardWeightCapture = null);
 public record SaveSstRequest(List<SaveSstAnalyteInput> Analytes);
 public record ConfirmSstRequest(string Password, string? Comment);
 
@@ -58,7 +62,8 @@ public record HplcSstAnalyteDto(
     List<HplcSstInjectionDto> Injections,
     decimal? ReportedRsdPercent, decimal? Resolution, decimal? TailingFactor, decimal? TheoreticalPlates,
     decimal? RetentionFactor, decimal? SignalToNoise, decimal? PeakToValley,
-    decimal? MeanResponse, decimal? ComputedRsdPercent, bool Passed, string? FailureReasons);
+    decimal? MeanResponse, decimal? ComputedRsdPercent, bool Passed, string? FailureReasons,
+    ValueProvenanceDto? StandardWeightProvenance = null);
 public record HplcSstRecordDto(
     int Id, string Code, HplcSstStatus Status, string? FailureReasons,
     int? ConfirmedByUserId, string? ConfirmedByUserName, DateTime? ConfirmedAt,
@@ -173,19 +178,22 @@ public partial class HplcRunService
     private readonly IElectronicSignatureService _signatures;
     private readonly IFileStorageService _storage;
     private readonly ILabClock _clock;
+    private readonly CapturedValueService? _capturedValues;
 
     public HplcRunService(
         IMicroLimsDbContext db,
         IUserSectionScopeService scope,
         IElectronicSignatureService signatures,
         IFileStorageService storage,
-        ILabClock? clock = null)
+        ILabClock? clock = null,
+        CapturedValueService? capturedValues = null)
     {
         _db = db;
         _scope = scope;
         _signatures = signatures;
         _storage = storage;
         _clock = clock ?? LabClock.Default;
+        _capturedValues = capturedValues;
     }
 
     // ---- Instruments / methods ----
@@ -513,108 +521,141 @@ public partial class HplcRunService
         if (!hasIs && (r.Analytes ?? new()).Any(a => a.InternalStandardResponses != null && a.InternalStandardResponses.Count > 0))
             throw new BusinessRuleException(MessageCodes.HplcMethodHasNoInternalStandard, "This method has no internal standard.");
 
-        foreach (var input in r.Analytes ?? new List<SaveSstAnalyteInput>())
+        await UnitOfWork.RunAsync(_db, async () =>
         {
-            var analyteRow = run.Sst.Analytes.FirstOrDefault(a => a.Id == input.HplcSstAnalyteId)
-                ?? throw new BusinessRuleException(
-                    MessageCodes.HplcSstAnalyteNotInRecord,
-                    $"Analyte {input.HplcSstAnalyteId} does not belong to this system suitability record.",
-                    new Dictionary<string, string> { ["analyteId"] = input.HplcSstAnalyteId.ToString(CultureInfo.InvariantCulture) });
-
-            if (!methodAnalyteById.TryGetValue(analyteRow.HplcMethodAnalyteId, out var methodAnalyte))
-                throw new BusinessRuleException(
-                    MessageCodes.HplcMethodAnalyteNotFound,
-                    $"{analyteRow.AnalyteName}: method analyte not found.",
-                    new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
-
-            if (weighsStandard && input.StandardWeightMg <= 0)
-                throw new BusinessRuleException(
-                    MessageCodes.HplcStandardWeightMustBePositive,
-                    $"{analyteRow.AnalyteName}: standard weight must be greater than zero.",
-                    new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
-
-            var lot = await _db.Materials.FirstOrDefaultAsync(m => m.Id == input.StandardMaterialId, ct)
-                ?? throw new BusinessRuleException(
-                    MessageCodes.HplcStandardMaterialNotFound,
-                    $"{analyteRow.AnalyteName}: standard material not found.",
-                    new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
-
-            if (lot.SectionId != run.SectionId)
-                throw new BusinessRuleException(
-                    MessageCodes.HplcStandardLotWrongLaboratory,
-                    $"{analyteRow.AnalyteName}: standard lot belongs to another laboratory.",
-                    new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
-
-            var check = LotUsability.Check(lot, methodAnalyte.StandardEntryId, null, today);
-            if (!check.Usable)
-                throw new BusinessRuleException(
-                    MessageCodes.HplcStandardLotUnusable,
-                    $"{analyteRow.AnalyteName}: lot {lot.LotLabel}: {check.Reason}",
-                    new Dictionary<string, string>
-                    {
-                        ["analyte"] = analyteRow.AnalyteName,
-                        ["lot"] = lot.LotLabel,
-                        ["reason"] = check.Reason ?? string.Empty
-                    });
-
-            if (weighsStandard)
+            var pendingUses = new List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>();
+            foreach (var input in r.Analytes ?? new List<SaveSstAnalyteInput>())
             {
-                if (!lot.Purity.HasValue)
-                    throw new BusinessRuleException(
-                        MessageCodes.HplcLotMissingPurity,
-                        $"Lot {lot.LotLabel} has no purity recorded.",
-                        new Dictionary<string, string> { ["lot"] = lot.LotLabel });
-                if (!lot.MoisturePercent.HasValue)
-                    throw new BusinessRuleException(
-                        MessageCodes.HplcLotMissingMoisture,
-                        $"Lot {lot.LotLabel} has no moisture content recorded.",
-                        new Dictionary<string, string> { ["lot"] = lot.LotLabel });
-            }
+                var analyteRow = run.Sst.Analytes.FirstOrDefault(a => a.Id == input.HplcSstAnalyteId)
+                    ?? throw new BusinessRuleException(
+                        MessageCodes.HplcSstAnalyteNotInRecord,
+                        $"Analyte {input.HplcSstAnalyteId} does not belong to this system suitability record.",
+                        new Dictionary<string, string> { ["analyteId"] = input.HplcSstAnalyteId.ToString(CultureInfo.InvariantCulture) });
 
-            analyteRow.StandardMaterialId = lot.Id;
-            analyteRow.StandardWeightMg = weighsStandard && input.StandardWeightMg > 0 ? input.StandardWeightMg : null;
-            analyteRow.StandardPurityPercent = lot.Purity;
-            analyteRow.StandardMoisturePercent = lot.MoisturePercent;
-            analyteRow.ReportedRsdPercent = input.ReportedRsdPercent;
-            analyteRow.Resolution = input.Resolution;
-            analyteRow.TailingFactor = input.TailingFactor;
-            analyteRow.TheoreticalPlates = input.TheoreticalPlates;
-            analyteRow.RetentionFactor = input.RetentionFactor;
-            analyteRow.SignalToNoise = input.SignalToNoise;
-            analyteRow.PeakToValley = input.PeakToValley;
-
-            _db.HplcSstInjections.RemoveRange(analyteRow.Injections);
-            analyteRow.Injections.Clear();
-            var responses = input.Responses ?? new List<decimal>();
-            var isResponses = input.InternalStandardResponses;
-            if (hasIs && (responses.Count > 0 || (isResponses != null && isResponses.Count > 0)))
-            {
-                if (isResponses == null || isResponses.Count != responses.Count || isResponses.Any(x => x <= 0m))
+                if (!methodAnalyteById.TryGetValue(analyteRow.HplcMethodAnalyteId, out var methodAnalyte))
                     throw new BusinessRuleException(
-                        MessageCodes.HplcInternalStandardResponseRequired,
-                        $"{analyteRow.AnalyteName}: enter an internal standard response (above zero) for every injection.",
+                        MessageCodes.HplcMethodAnalyteNotFound,
+                        $"{analyteRow.AnalyteName}: method analyte not found.",
                         new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
-            }
 
-            for (var i = 0; i < responses.Count; i++)
-            {
-                analyteRow.Injections.Add(new HplcSstInjection
+                decimal? resolvedStdWeight = null;
+                ValueProvenance? resolvedStdProvenance = null;
+                if (weighsStandard)
                 {
-                    InjectionNo = i + 1,
-                    Response = responses[i],
-                    InternalStandardResponse = isResponses != null && i < isResponses.Count ? isResponses[i] : null
-                });
+                    if (_capturedValues is not null)
+                    {
+                        var bare = input.StandardWeightMg > 0 ? input.StandardWeightMg : (decimal?)null;
+                        var (weight, provenance, readingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                            input.StandardWeightCapture,
+                            bare,
+                            new CapturedFieldSpec(InstrumentReadingKind.Weight, "mg", run.SectionId),
+                            ct);
+                        resolvedStdWeight = weight;
+                        resolvedStdProvenance = provenance;
+                        if (readingId.HasValue)
+                            pendingUses.Add((readingId.Value, nameof(HplcSstAnalyte), analyteRow.Id, nameof(HplcSstAnalyte.StandardWeightMg)));
+                    }
+                    else
+                    {
+                        resolvedStdWeight = input.StandardWeightCapture?.Value ?? input.StandardWeightMg;
+                    }
+
+                    if (resolvedStdWeight is not > 0)
+                        throw new BusinessRuleException(
+                            MessageCodes.HplcStandardWeightMustBePositive,
+                            $"{analyteRow.AnalyteName}: standard weight must be greater than zero.",
+                            new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
+                }
+
+                var lot = await _db.Materials.FirstOrDefaultAsync(m => m.Id == input.StandardMaterialId, ct)
+                    ?? throw new BusinessRuleException(
+                        MessageCodes.HplcStandardMaterialNotFound,
+                        $"{analyteRow.AnalyteName}: standard material not found.",
+                        new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
+
+                if (lot.SectionId != run.SectionId)
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcStandardLotWrongLaboratory,
+                        $"{analyteRow.AnalyteName}: standard lot belongs to another laboratory.",
+                        new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
+
+                var check = LotUsability.Check(lot, methodAnalyte.StandardEntryId, null, today);
+                if (!check.Usable)
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcStandardLotUnusable,
+                        $"{analyteRow.AnalyteName}: lot {lot.LotLabel}: {check.Reason}",
+                        new Dictionary<string, string>
+                        {
+                            ["analyte"] = analyteRow.AnalyteName,
+                            ["lot"] = lot.LotLabel,
+                            ["reason"] = check.Reason ?? string.Empty
+                        });
+
+                if (weighsStandard)
+                {
+                    if (!lot.Purity.HasValue)
+                        throw new BusinessRuleException(
+                            MessageCodes.HplcLotMissingPurity,
+                            $"Lot {lot.LotLabel} has no purity recorded.",
+                            new Dictionary<string, string> { ["lot"] = lot.LotLabel });
+                    if (!lot.MoisturePercent.HasValue)
+                        throw new BusinessRuleException(
+                            MessageCodes.HplcLotMissingMoisture,
+                            $"Lot {lot.LotLabel} has no moisture content recorded.",
+                            new Dictionary<string, string> { ["lot"] = lot.LotLabel });
+                }
+
+                analyteRow.StandardMaterialId = lot.Id;
+                analyteRow.StandardWeightMg = resolvedStdWeight;
+                analyteRow.StandardWeightProvenance = resolvedStdProvenance;
+                analyteRow.StandardPurityPercent = lot.Purity;
+                analyteRow.StandardMoisturePercent = lot.MoisturePercent;
+                analyteRow.ReportedRsdPercent = input.ReportedRsdPercent;
+                analyteRow.Resolution = input.Resolution;
+                analyteRow.TailingFactor = input.TailingFactor;
+                analyteRow.TheoreticalPlates = input.TheoreticalPlates;
+                analyteRow.RetentionFactor = input.RetentionFactor;
+                analyteRow.SignalToNoise = input.SignalToNoise;
+                analyteRow.PeakToValley = input.PeakToValley;
+
+                _db.HplcSstInjections.RemoveRange(analyteRow.Injections);
+                analyteRow.Injections.Clear();
+                var responses = input.Responses ?? new List<decimal>();
+                var isResponses = input.InternalStandardResponses;
+                if (hasIs && (responses.Count > 0 || (isResponses != null && isResponses.Count > 0)))
+                {
+                    if (isResponses == null || isResponses.Count != responses.Count || isResponses.Any(x => x <= 0m))
+                        throw new BusinessRuleException(
+                            MessageCodes.HplcInternalStandardResponseRequired,
+                            $"{analyteRow.AnalyteName}: enter an internal standard response (above zero) for every injection.",
+                            new Dictionary<string, string> { ["analyte"] = analyteRow.AnalyteName });
+                }
+
+                for (var i = 0; i < responses.Count; i++)
+                {
+                    analyteRow.Injections.Add(new HplcSstInjection
+                    {
+                        InjectionNo = i + 1,
+                        Response = responses[i],
+                        InternalStandardResponse = isResponses != null && i < isResponses.Count ? isResponses[i] : null
+                    });
+                }
+
+                // Shown while entering; Passed/FailureReasons stay untouched until confirmation.
+                var effectiveResponses = hasIs && isResponses != null
+                    ? responses.Zip(isResponses, (resp, isResp) => HplcResponse.ForSst(analyteRow.AnalyteName, resp, isResp, hasIs)).ToList()
+                    : responses;
+                analyteRow.MeanResponse = effectiveResponses.Count > 0 ? effectiveResponses.Average() : null;
+                analyteRow.ComputedRsdPercent = StandardComparisonCalculator.CalculatePreparationRsd(effectiveResponses, null).RsdPercent;
             }
 
-            // Shown while entering; Passed/FailureReasons stay untouched until confirmation.
-            var effectiveResponses = hasIs && isResponses != null
-                ? responses.Zip(isResponses, (resp, isResp) => HplcResponse.ForSst(analyteRow.AnalyteName, resp, isResp, hasIs)).ToList()
-                : responses;
-            analyteRow.MeanResponse = effectiveResponses.Count > 0 ? effectiveResponses.Average() : null;
-            analyteRow.ComputedRsdPercent = StandardComparisonCalculator.CalculatePreparationRsd(effectiveResponses, null).RsdPercent;
-        }
+            await _db.SaveChangesAsync(ct);
+            if (_capturedValues is not null && pendingUses.Count > 0)
+            {
+                await _capturedValues.RecordReadingUsesAsync(pendingUses, userId, ct);
+            }
+        }, ct);
 
-        await _db.SaveChangesAsync(ct);
         return await GetRunAsync(runId, userId, ct);
     }
 
@@ -1050,7 +1091,8 @@ public partial class HplcRunService
                 a.StandardPurityPercent, a.StandardMoisturePercent, a.StandardWeightMg,
                 a.Injections.OrderBy(i => i.InjectionNo).Select(i => new HplcSstInjectionDto(i.InjectionNo, i.Response, i.InternalStandardResponse)).ToList(),
                 a.ReportedRsdPercent, a.Resolution, a.TailingFactor, a.TheoreticalPlates, a.RetentionFactor, a.SignalToNoise, a.PeakToValley,
-                a.MeanResponse, a.ComputedRsdPercent, a.Passed, a.FailureReasons)).ToList());
+                a.MeanResponse, a.ComputedRsdPercent, a.Passed, a.FailureReasons,
+                CapturedValueMapper.ToDto(a.StandardWeightProvenance))).ToList());
 
         var mobilePhases = run.MobilePhases.Select(mp => new HplcRunMobilePhaseDto(
             mp.Id, mp.Channel, mp.SolutionPreparationId, mp.SolutionPreparation?.Code,

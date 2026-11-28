@@ -1,3 +1,4 @@
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -151,6 +152,8 @@ public class MediaResponse
     public DateTime? ApprovedAt { get; init; }
     public bool IsReleasedForUse { get; init; }
     public List<MediaAdditiveResponse> Additives { get; init; } = new();
+    public ValueProvenanceDto? TotalWeightProvenance { get; init; }
+    public ValueProvenanceDto? PhProvenance { get; init; }
 
     // nowUtc: from the caller's injected clock, for the time-dependent fields (CLAUDE.md Rule 5.6).
     public static MediaResponse From(Media e, DateTime nowUtc) => new()
@@ -183,6 +186,8 @@ public class MediaResponse
         {
             Kind = a.Kind, Name = a.Name, Code = a.Code, Quantity = a.Quantity, Unit = a.Unit
         }).ToList(),
+        TotalWeightProvenance = CapturedValueMapper.ToDto(e.TotalWeightProvenance),
+        PhProvenance = CapturedValueMapper.ToDto(e.PhProvenance),
     };
 }
 

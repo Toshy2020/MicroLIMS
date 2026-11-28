@@ -22,6 +22,8 @@ public class MediaLotConfiguration : IEntityTypeConfiguration<Media>
         builder.Property(m => m.LotNumber).IsRequired().HasMaxLength(50);
         builder.Property(m => m.ManufacturerLot).HasMaxLength(50);
         builder.Property(m => m.ManufacturerName).HasMaxLength(150);
+        builder.ConfigureValueProvenance(m => m.TotalWeightProvenance);
+        builder.ConfigureValueProvenance(m => m.PhProvenance);
 
         builder.HasOne(m => m.AutoclaveEquipment).WithMany().HasForeignKey(m => m.AutoclaveEquipmentId).OnDelete(DeleteBehavior.Restrict);
 

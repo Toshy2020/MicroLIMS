@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Domain.Entities;
 
@@ -72,6 +73,7 @@ public class HplcSstAnalyte
     public decimal? StandardPurityPercent { get; set; }   // snapshot from the lot
     public decimal? StandardMoisturePercent { get; set; } // snapshot from the lot
     public decimal? StandardWeightMg { get; set; }
+    public ValueProvenance? StandardWeightProvenance { get; set; }
     public decimal? MeanResponse { get; set; }
     public decimal? ComputedRsdPercent { get; set; }
     public decimal? ReportedRsdPercent { get; set; }
@@ -125,6 +127,7 @@ public class HplcSampleReplicate
     public HplcRunSample? HplcRunSample { get; set; }
     public int ReplicateNo { get; set; }
     public decimal ActualWeightMg { get; set; }
+    public ValueProvenance? WeightProvenance { get; set; }
     public decimal? InternalStandardResponse { get; set; }
     public List<HplcReplicateResponse> Responses { get; set; } = new();
     public List<HplcReplicatePeak> Peaks { get; set; } = new();

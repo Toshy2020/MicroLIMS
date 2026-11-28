@@ -4,14 +4,17 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
 public record IcpConcentrationInput(int IcpTestElementId, decimal ResultPpm);
-public record SaveIcpSampleEntryRequest(decimal? ActualWeightG, List<IcpConcentrationInput> Concentrations);
+public record SaveIcpSampleEntryRequest(decimal? ActualWeightG, List<IcpConcentrationInput> Concentrations, CapturedValueInput? WeightCapture = null);
 public record AssignIcpSamplesRequest(List<int> TestOrderIds, string Password, string? Comment);
 
 public record IcpPreviewResultDto(
@@ -29,7 +32,8 @@ public record IcpSampleEntryDto(
     decimal? ActualWeightG, List<IcpEntryElementDto> Elements,
     List<IcpPreviewResultDto> Preview, List<IcpOfficialResultDto> Official, List<IcpEvidenceDto> Evidence,
     bool Editable, string? EditableReason, bool Submitted, bool CanSubmit, string? CanSubmitReason,
-    string? SubjectName = null);
+    string? SubjectName = null,
+    ValueProvenanceDto? WeightProvenance = null);
 
 // ICP workspace: sample assignment after the calibration is confirmed, result entry with a live
 // (preview) calculation. Submission itself is the ICP recorder.
@@ -229,9 +233,7 @@ public partial class IcpRunService
             throw new BusinessRuleException(
                 MessageCodes.IcpNoSpecificationConfigured,
                 "No specification is configured for this test on this item.");
-        if (context.NeedsWeight && r.ActualWeightG is not > 0m)
-            throw new BusinessRuleException(MessageCodes.IcpSampleWeightRequired, "Enter the actual weight of the sample (g).");
-        if (!context.NeedsWeight && r.ActualWeightG.HasValue)
+        if (!context.NeedsWeight && (r.ActualWeightG.HasValue || r.WeightCapture is not null))
             throw new BusinessRuleException(
                 MessageCodes.IcpActualWeightOnlyForAssay,
                 "The actual weight is only used for assay tests.");
@@ -250,17 +252,59 @@ public partial class IcpRunService
         if (inputs.Any(c => c.ResultPpm < 0m))
             throw new BusinessRuleException(MessageCodes.IcpResultCannotBeNegative, "A result cannot be negative.");
 
-        var sample = context.RunSample;
-        sample.ActualWeightG = r.ActualWeightG;
-        foreach (var input in inputs)
+        decimal? resolvedWeight = null;
+        ValueProvenance? resolvedProvenance = null;
+        int? usedReadingId = null;
+
+        if (context.NeedsWeight)
         {
-            var row = sample.Concentrations.FirstOrDefault(c => c.IcpTestElementId == input.IcpTestElementId);
-            if (row == null)
-                sample.Concentrations.Add(new IcpSampleConcentration { IcpTestElementId = input.IcpTestElementId, ResultPpm = input.ResultPpm });
+            if (r.WeightCapture is null && !r.ActualWeightG.HasValue)
+                throw new BusinessRuleException(MessageCodes.IcpSampleWeightRequired, "Enter the actual weight of the sample (g).");
+
+            if (_capturedValues is not null)
+            {
+                var (w, p, rid) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                    r.WeightCapture,
+                    r.ActualWeightG,
+                    new CapturedFieldSpec(InstrumentReadingKind.Weight, "g", context.Run.SectionId),
+                    ct);
+                resolvedWeight = w;
+                resolvedProvenance = p;
+                usedReadingId = rid;
+            }
             else
-                row.ResultPpm = input.ResultPpm;
+            {
+                resolvedWeight = r.WeightCapture?.Value ?? r.ActualWeightG;
+            }
+
+            if (resolvedWeight is not > 0m)
+                throw new BusinessRuleException(MessageCodes.IcpSampleWeightRequired, "Enter the actual weight of the sample (g).");
         }
-        await _db.SaveChangesAsync(ct);
+
+        await UnitOfWork.RunAsync(_db, async () =>
+        {
+            var sample = context.RunSample;
+            sample.ActualWeightG = resolvedWeight;
+            sample.WeightProvenance = resolvedProvenance;
+            foreach (var input in inputs)
+            {
+                var row = sample.Concentrations.FirstOrDefault(c => c.IcpTestElementId == input.IcpTestElementId);
+                if (row == null)
+                    sample.Concentrations.Add(new IcpSampleConcentration { IcpTestElementId = input.IcpTestElementId, ResultPpm = input.ResultPpm });
+                else
+                    row.ResultPpm = input.ResultPpm;
+            }
+            await _db.SaveChangesAsync(ct);
+
+            if (_capturedValues is not null && usedReadingId.HasValue)
+            {
+                await _capturedValues.RecordReadingUsesAsync(
+                    [(usedReadingId.Value, nameof(IcpRunSample), sample.Id, nameof(IcpRunSample.ActualWeightG))],
+                    userId,
+                    ct);
+            }
+        }, ct);
+
         return await GetSampleEntryAsync(runSampleId, userId, ct);
     }
 
@@ -341,7 +385,8 @@ public partial class IcpRunService
             assay ? c.Definition.IcpTheoreticalAmount : null, assay ? c.Definition.IcpSpecificGravity : null,
             c.RunSample.ActualWeightG, elements, preview, official, evidence,
             editableReason == null, editableReason, c.Submitted, problem == null, problem,
-            subjectName);
+            subjectName,
+            CapturedValueMapper.ToDto(c.RunSample.WeightProvenance));
     }
 
     private static string QuantityOf(IcpTestMode mode) => mode == IcpTestMode.Assay ? "IcpAssayPercent" : "IcpImpurityPpm";

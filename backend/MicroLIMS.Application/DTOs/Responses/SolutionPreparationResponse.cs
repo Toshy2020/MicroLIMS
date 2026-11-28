@@ -1,3 +1,4 @@
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -38,6 +39,7 @@ public class SolutionPreparationResponse
     public DateTime? ExpiresAt { get; init; }
     public decimal? FinalVolumeMl { get; init; }
     public decimal? MeasuredPh { get; init; }
+    public ValueProvenanceDto? MeasuredPhProvenance { get; init; }
     public int? AutoclaveEquipmentId { get; init; }
     public string? AutoclaveEquipmentName { get; init; }
     public string? AutoclaveProgram { get; init; }
@@ -94,6 +96,7 @@ public class SolutionPreparationResponse
             ExpiresAt = p.ExpiresAt,
             FinalVolumeMl = p.FinalVolumeMl,
             MeasuredPh = p.MeasuredPh,
+            MeasuredPhProvenance = CapturedValueMapper.ToDto(p.MeasuredPhProvenance),
             AutoclaveEquipmentId = p.AutoclaveEquipmentId,
             AutoclaveEquipmentName = p.AutoclaveEquipment?.Name,
             AutoclaveProgram = p.AutoclaveProgram,

@@ -34,6 +34,7 @@ public class HplcSstAnalyteConfiguration : IEntityTypeConfiguration<HplcSstAnaly
         builder.Property(e => e.StandardPurityPercent).HasPrecision(28, 10);
         builder.Property(e => e.StandardMoisturePercent).HasPrecision(28, 10);
         builder.Property(e => e.StandardWeightMg).HasPrecision(28, 10);
+        builder.ConfigureValueProvenance(e => e.StandardWeightProvenance);
         builder.Property(e => e.MeanResponse).HasPrecision(28, 10);
         builder.Property(e => e.ComputedRsdPercent).HasPrecision(28, 10);
         builder.Property(e => e.ReportedRsdPercent).HasPrecision(28, 10);

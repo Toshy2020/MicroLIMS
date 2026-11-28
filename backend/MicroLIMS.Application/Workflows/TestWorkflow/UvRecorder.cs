@@ -3,10 +3,12 @@ using MicroLIMS.Shared.Messages;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Workflows;
 
@@ -79,8 +81,13 @@ public sealed class UvRecorder : TestWorkflowSupport
         if (standardMode && parameters.Count > 1)
             throw new BusinessRuleException(MessageCodes.UvStandardModeSingleParameter, "A UV test against a standard takes one parameter.");
 
-        foreach (var param in parameters)
+        var usedReadingIds = new HashSet<int>();
+        var pendingUses = new List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>();
+        var resolvedRepWeights = new Dictionary<(int ParamIndex, int RepIndex), (decimal WeightG, ValueProvenance? Provenance)>();
+
+        for (int pIdx = 0; pIdx < parameters.Count; pIdx++)
         {
+            var param = parameters[pIdx];
             if (param.WavelengthNm < MinWavelengthNm || param.WavelengthNm > MaxWavelengthNm)
                 throw new BusinessRuleException(
                     MessageCodes.UvWavelengthOutOfRange,
@@ -111,17 +118,34 @@ public sealed class UvRecorder : TestWorkflowSupport
                 }
                 if (limitMode)
                 {
-                    if (rep.WeightG.HasValue)
+                    if (rep.WeightG.HasValue || rep.WeightCapture is not null)
                         throw new BusinessRuleException(
                             MessageCodes.UvReplicateWeightNotUsed,
                             $"Replicate {i + 1}: a sample weight is not used in an absorbance limit test.",
                             new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
                 }
-                else if (!(rep.WeightG > 0m))
-                    throw new BusinessRuleException(
-                        MessageCodes.UvReplicateWeightPositive,
-                        $"Replicate {i + 1}: sample weight must be above 0 g.",
-                        new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
+                else
+                {
+                    if (rep.WeightCapture is null && !rep.WeightG.HasValue
+                        && (_capturedValues is null || !await _capturedValues.IsFieldConnectedAsync(InstrumentReadingKind.Weight, order.SectionId, cancellationToken)))
+                    {
+                        throw new BusinessRuleException(
+                            MessageCodes.UvReplicateWeightPositive,
+                            $"Replicate {i + 1}: sample weight must be above 0 g.",
+                            new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
+                    }
+
+                    var (resolvedW, repProv, repReadingId) = await ResolveCapturedWeightWithoutUseAsync(
+                        rep.WeightCapture, rep.WeightG, "g", order.SectionId, usedReadingIds, cancellationToken);
+                    if (!(resolvedW > 0m))
+                        throw new BusinessRuleException(
+                            MessageCodes.UvReplicateWeightPositive,
+                            $"Replicate {i + 1}: sample weight must be above 0 g.",
+                            new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
+                    resolvedRepWeights[(pIdx, i)] = (resolvedW, repProv);
+                    if (repReadingId.HasValue)
+                        pendingUses.Add((repReadingId.Value, nameof(TestOrder), order.Id, $"Uv.Param[{pIdx}].Replicate[{i}].WeightG"));
+                }
             }
 
             if (limitMode)
@@ -133,14 +157,27 @@ public sealed class UvRecorder : TestWorkflowSupport
                 throw new BusinessRuleException(MessageCodes.UvReferenceAbsorbanceNotUsed, "A reference absorbance is only used in an absorbance limit test.");
         }
 
+        decimal? resolvedStandardWeightG = null;
+        ValueProvenance? standardWeightProvenance = null;
         if (standardMode)
         {
             if (!p.StandardMaterialId.HasValue) throw new BusinessRuleException(MessageCodes.UvStandardLotRequired, "Select the standard lot.");
-            if (!(p.StandardWeightG > 0m)) throw new BusinessRuleException(MessageCodes.UvStandardWeightPositive, "Standard weight must be above 0 g.");
+            if (p.StandardWeightCapture is null && !p.StandardWeightG.HasValue
+                && (_capturedValues is null || !await _capturedValues.IsFieldConnectedAsync(InstrumentReadingKind.Weight, order.SectionId, cancellationToken)))
+            {
+                throw new BusinessRuleException(MessageCodes.UvStandardWeightPositive, "Standard weight must be above 0 g.");
+            }
+            var (stdW, stdProv, stdReadingId) = await ResolveCapturedWeightWithoutUseAsync(
+                p.StandardWeightCapture, p.StandardWeightG, "g", order.SectionId, usedReadingIds, cancellationToken);
+            if (!(stdW > 0m)) throw new BusinessRuleException(MessageCodes.UvStandardWeightPositive, "Standard weight must be above 0 g.");
+            resolvedStandardWeightG = stdW;
+            standardWeightProvenance = stdProv;
+            if (stdReadingId.HasValue)
+                pendingUses.Add((stdReadingId.Value, nameof(TestOrder), order.Id, "Uv.StandardWeightG"));
             if (!(p.StandardAbsorbance > 0m) || p.StandardAbsorbance > MaxAbsorbance)
                 throw new BusinessRuleException(MessageCodes.UvStandardAbsorbanceRange, "Standard absorbance must be above 0 and at most 5.");
         }
-        else if (p.StandardMaterialId.HasValue || p.StandardWeightG.HasValue || p.StandardAbsorbance.HasValue)
+        else if (p.StandardMaterialId.HasValue || p.StandardWeightG.HasValue || p.StandardWeightCapture is not null || p.StandardAbsorbance.HasValue)
             throw new BusinessRuleException(MessageCodes.UvStandardNotUsed, "A standard is only used when the test compares against a standard.");
 
         // ---- specifications ----
@@ -237,22 +274,25 @@ public sealed class UvRecorder : TestWorkflowSupport
         }
 
         // ---- one ParameterResult per specification ----
+        var paramIndexBySpec = parameters.Select((x, idx) => (x.SpecificationId, idx)).ToDictionary(x => x.SpecificationId, x => x.idx);
         var inputBySpec = parameters.ToDictionary(x => x.SpecificationId);
         var parameterResults = new List<ParameterResult>();
         foreach (var spec in specs)
         {
             var input = inputBySpec[spec.Id];
+            var pIdx = paramIndexBySpec[spec.Id];
             var values = new List<decimal>();
             for (int i = 0; i < input.Replicates.Count; i++)
             {
                 var rep = input.Replicates[i];
+                decimal? repWeightG = limitMode ? null : resolvedRepWeights[(pIdx, i)].WeightG;
                 values.Add(mode switch
                 {
-                    UvCalculationMode.SpecificAbsorbanceAssay => UvCalculator.SpecificAbsorbanceAssay(rep.Absorbance!.Value, volume!.Value, a1!.Value, rep.WeightG!.Value),
-                    UvCalculationMode.SpecificAbsorbanceValue => UvCalculator.SpecificAbsorbanceValue(rep.Absorbance!.Value, volume!.Value, rep.WeightG!.Value),
+                    UvCalculationMode.SpecificAbsorbanceAssay => UvCalculator.SpecificAbsorbanceAssay(rep.Absorbance!.Value, volume!.Value, a1!.Value, repWeightG!.Value),
+                    UvCalculationMode.SpecificAbsorbanceValue => UvCalculator.SpecificAbsorbanceValue(rep.Absorbance!.Value, volume!.Value, repWeightG!.Value),
                     UvCalculationMode.StandardComparison => UvCalculator.StandardComparison(
-                        rep.Absorbance!.Value, p.StandardAbsorbance!.Value, p.StandardWeightG!.Value, stdVolume!.Value, volume!.Value,
-                        rep.WeightG!.Value, lot!.Purity!.Value, lot.MoisturePercent!.Value),
+                        rep.Absorbance!.Value, p.StandardAbsorbance!.Value, resolvedStandardWeightG!.Value, stdVolume!.Value, volume!.Value,
+                        repWeightG!.Value, lot!.Purity!.Value, lot.MoisturePercent!.Value),
                     _ => rep.Absorbance!.Value,
                 });
             }
@@ -307,13 +347,22 @@ public sealed class UvRecorder : TestWorkflowSupport
                     standard = lot == null ? null : new
                     {
                         lotId = lot.Id, code = lot.LotLabel, purityPercent = lot.Purity, moisturePercent = lot.MoisturePercent,
-                        weightG = p.StandardWeightG, absorbance = p.StandardAbsorbance, volumeMl = stdVolume,
+                        weightG = resolvedStandardWeightG,
+                        weightProvenance = CapturedValueMapper.ToDto(standardWeightProvenance),
+                        absorbance = p.StandardAbsorbance, volumeMl = stdVolume,
                     },
                     referenceAbsorbance = input.ReferenceAbsorbance,
                     resultBasis = spec.ResultBasis?.ToString(),
                     asIsValue = asIs,
                     moisturePercent = moistureUsed,
-                    replicates = input.Replicates.Select((r, i) => new { replicateNo = i + 1, weightG = r.WeightG, absorbance = r.Absorbance, value = values[i] }),
+                    replicates = input.Replicates.Select((r, i) => new
+                    {
+                        replicateNo = i + 1,
+                        weightG = limitMode ? r.WeightG : resolvedRepWeights[(pIdx, i)].WeightG,
+                        weightProvenance = limitMode ? null : CapturedValueMapper.ToDto(resolvedRepWeights[(pIdx, i)].Provenance),
+                        absorbance = r.Absorbance,
+                        value = values[i]
+                    }),
                     reportedValue = reported,
                 }, SnapshotJson.Options),
                 IsActive = true,
@@ -322,7 +371,8 @@ public sealed class UvRecorder : TestWorkflowSupport
                 pr.Readings.Add(new ResultReading
                 {
                     Kind = ReadingKind.Absorbance, Index = i + 1,
-                    Value1 = input.Replicates[i].WeightG, Value2 = input.Replicates[i].Absorbance!.Value, Value3 = input.WavelengthNm,
+                    Value1 = limitMode ? input.Replicates[i].WeightG : resolvedRepWeights[(pIdx, i)].WeightG,
+                    Value2 = input.Replicates[i].Absorbance!.Value, Value3 = input.WavelengthNm,
                     ComputedValue = values[i],
                 });
             parameterResults.Add(pr);
@@ -341,8 +391,11 @@ public sealed class UvRecorder : TestWorkflowSupport
             }
         }, SnapshotJson.Options);
 
-        return await PersistTestAnalysisAndFinalizeAsync(
+        var result = await PersistTestAnalysisAndFinalizeAsync(
             order, WorkflowType.UvSpectrophotometry, p.EquipmentId, analysedAtUtc, conditionsJson, parameterResults,
             ResultType.Numeric, p.Password, p.Comment, "UV spectrophotometry", userId, ipAddress);
+
+        await RecordCapturedReadingUsesAsync(pendingUses, userId, cancellationToken);
+        return result;
     }
 }

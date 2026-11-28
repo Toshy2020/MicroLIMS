@@ -85,6 +85,8 @@ public static partial class MessageCodes
     public const string InstrumentBalanceNotCheckedToday = "Instrument.BalanceNotCheckedToday";
     public const string InstrumentBalanceBelowMinimumWeight = "Instrument.BalanceBelowMinimumWeight";
     public const string InstrumentBalanceCheckRequestRequired = "Instrument.BalanceCheckRequestRequired";
+    public const string InstrumentBalanceSelectionOrReadingRequired = "Instrument.BalanceSelectionOrReadingRequired";
+    public const string InstrumentMeterSelectionOrReadingRequired = "Instrument.MeterSelectionOrReadingRequired";
 
     private static Dictionary<string, string[]> InstrumentParameters() => new()
     {
@@ -170,5 +172,7 @@ public static partial class MessageCodes
         [InstrumentBalanceNotCheckedToday] = ["code"],
         [InstrumentBalanceBelowMinimumWeight] = ["value", "min", "code"],
         [InstrumentBalanceCheckRequestRequired] = [],
+        [InstrumentBalanceSelectionOrReadingRequired] = [],
+        [InstrumentMeterSelectionOrReadingRequired] = [],
     };
 }

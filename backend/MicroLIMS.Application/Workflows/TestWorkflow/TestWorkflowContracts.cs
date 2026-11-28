@@ -8,6 +8,7 @@ using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Shared.Constants;
 
@@ -143,7 +144,7 @@ public record GravimetricPayload(
     string Password,
     string? Comment = null);
 
-public record UvReplicateInput(decimal? WeightG, decimal? Absorbance);
+public record UvReplicateInput(decimal? WeightG, decimal? Absorbance, CapturedValueInput? WeightCapture = null);
 
 public record UvParameterInput(int SpecificationId, decimal WavelengthNm, decimal? ReferenceAbsorbance, List<UvReplicateInput> Replicates);
 
@@ -155,7 +156,8 @@ public record UvPayload(
     decimal? StandardAbsorbance,
     List<UvParameterInput> Parameters,
     string Password,
-    string? Comment = null);
+    string? Comment = null,
+    CapturedValueInput? StandardWeightCapture = null);
 
 public record QualitativeContainerInput(int Index, bool Conforms, string? Observation);
 
@@ -204,7 +206,10 @@ public record DisintegrationStagePayload(
 public record WeightVariationUnitPayload(
     decimal? WeightMg = null,
     decimal? GrossMg = null,
-    decimal? ShellMg = null);
+    decimal? ShellMg = null,
+    CapturedValueInput? WeightCapture = null,
+    CapturedValueInput? GrossCapture = null,
+    CapturedValueInput? ShellCapture = null);
 
 public record WeightVariationPayload(
     DateTime AnalysedAt,

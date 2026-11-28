@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Domain.Entities;
 
@@ -23,6 +24,7 @@ public class Media
     public string ManufacturerLot { get; set; } = string.Empty;
     public string ManufacturerName { get; set; } = string.Empty;
     public decimal TotalWeight { get; set; }
+    public ValueProvenance? TotalWeightProvenance { get; set; }
     public string TotalVolume { get; set; } = string.Empty;
     public int? AutoclaveEquipmentId { get; set; }
     public Equipment? AutoclaveEquipment { get; set; }
@@ -32,6 +34,7 @@ public class Media
     public int CycleTime { get; set; }
     public int CycleNumber { get; set; }
     public decimal Ph { get; set; }
+    public ValueProvenance? PhProvenance { get; set; }
     public DateTime ExpiryDate { get; set; }
     public DateTime PreparedAt { get; set; } = DateTime.UtcNow;
 

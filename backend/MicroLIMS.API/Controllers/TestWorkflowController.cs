@@ -265,9 +265,9 @@ public class TestWorkflowController : ControllerBase
             var payload = new TitrationPayload(
                 request.AnalysedAt, request.EquipmentId, request.TitrantPreparationId, request.ExcessPreparationId,
                 request.BlankVolumeMl, request.TitrationTemperatureC, request.LossOnDryingPercent, request.AverageUnitWeightMg,
-                request.Standards?.Select(s => new TitrationStandardInput(s.MaterialId, s.WeightMg, s.TitreMl)).ToList(),
+                request.Standards?.Select(s => new TitrationStandardInput(s.MaterialId, s.WeightMg, s.TitreMl, s.WeightCapture)).ToList(),
                 request.SpecificationIds ?? new List<int>(),
-                request.Replicates?.Select(r => new TitrationReplicateInput(r.SampleWeightMg, r.TitrantVolumeMl)).ToList() ?? new List<TitrationReplicateInput>(),
+                request.Replicates?.Select(r => new TitrationReplicateInput(r.SampleWeightMg, r.TitrantVolumeMl, r.WeightCapture)).ToList() ?? new List<TitrationReplicateInput>(),
                 request.Password, request.Comment, request.DueTitrantAcknowledged, request.DueTitrantJustification);
             return _engine.RecordTitrationResultAsync(testOrderId, payload, CurrentUserId, ClientIpAddress, cancellationToken);
         });
@@ -284,9 +284,9 @@ public class TestWorkflowController : ControllerBase
                 request.AnalysedAt, request.EquipmentId, request.StandardMaterialId, request.StandardWeightG, request.StandardAbsorbance,
                 request.Parameters?.Select(p => new UvParameterInput(
                     p.SpecificationId, p.WavelengthNm, p.ReferenceAbsorbance,
-                    p.Replicates?.Select(r => new UvReplicateInput(r.WeightG, r.Absorbance)).ToList() ?? new List<UvReplicateInput>())).ToList()
+                    p.Replicates?.Select(r => new UvReplicateInput(r.WeightG, r.Absorbance, r.WeightCapture)).ToList() ?? new List<UvReplicateInput>())).ToList()
                     ?? new List<UvParameterInput>(),
-                request.Password, request.Comment);
+                request.Password, request.Comment, request.StandardWeightCapture);
             return _engine.RecordUvResultAsync(testOrderId, payload, CurrentUserId, ClientIpAddress, cancellationToken);
         });
     }
@@ -418,7 +418,7 @@ public class TestWorkflowController : ControllerBase
         return await RunAsync(() =>
         {
             var units = request.Units?
-                .Select(u => new WeightVariationUnitPayload(u.WeightMg, u.GrossMg, u.ShellMg))
+                .Select(u => new WeightVariationUnitPayload(u.WeightMg, u.GrossMg, u.ShellMg, u.WeightCapture, u.GrossCapture, u.ShellCapture))
                 .ToList();
             var payload = new WeightVariationPayload(
                 request.AnalysedAt,
@@ -439,7 +439,7 @@ public class TestWorkflowController : ControllerBase
         return await RunAsync(() =>
         {
             var units = request.Units?
-                .Select(u => new WeightVariationUnitPayload(u.WeightMg, u.GrossMg, u.ShellMg))
+                .Select(u => new WeightVariationUnitPayload(u.WeightMg, u.GrossMg, u.ShellMg, u.WeightCapture, u.GrossCapture, u.ShellCapture))
                 .ToList();
             var payload = new WeightVariationStagePayload(
                 units!,

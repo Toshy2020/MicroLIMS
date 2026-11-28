@@ -914,6 +914,8 @@
   "Instrument.BalanceNotCheckedToday": "الميزان {{code}} ليس لديه فحص ناجح اليوم.",
   "Instrument.BalanceBelowMinimumWeight": "{{value}} أقل من الحد الأدنى للوزن {{min}} للميزان {{code}}.",
   "Instrument.BalanceCheckRequestRequired": "بيانات طلب فحص الميزان مطلوبة.",
+  "Instrument.BalanceSelectionOrReadingRequired": "اختر الميزان وقدّم سببًا، أو استخدم قراءة.",
+  "Instrument.MeterSelectionOrReadingRequired": "اختر الجهاز وقدّم سببًا، أو استخدم قراءة.",
   "Item.CannotDeleteNotApplicable": "لا يمكن حذف '{{name}}' - لديه {{naCount}} سجل غير قابل للتطبيق. جمّده بدلًا من ذلك للاحتفاظ بالسجل.",
   "Item.CannotDeleteUsed": "لا يمكن حذف '{{name}}' - لقد استُخدم لاستلام {{sampleCount}} عينة. جمّده بدلًا من ذلك لإيقاف العينات الجديدة دون فقدان السجل.",
   "Item.DeleteBlockedByChangeControlGate": "احذف مواصفات هذا الصنف أو أحلها إلى التقاعد أولًا؛ يتطلب كل تعديل في المواصفات طلب تغيير معتمدًا.",

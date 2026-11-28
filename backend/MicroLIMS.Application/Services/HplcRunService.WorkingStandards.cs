@@ -4,10 +4,12 @@ using System.Text.Json;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
@@ -155,13 +157,11 @@ public partial class HplcRunService
                 MessageCodes.HplcPeaksNotUsedForQualification,
                 "Peaks are not used for working-standard qualification.");
 
+        var resolvedWeights = new List<(decimal WeightMg, ValueProvenance? Provenance, int? ReadingId)>(inputs.Count);
+        var usedReadingIds = new HashSet<int>();
         for (var i = 0; i < inputs.Count; i++)
         {
-            if (inputs[i].ActualWeightMg <= 0)
-                throw new BusinessRuleException(
-                    MessageCodes.HplcReplicateSampleWeightMustBePositive,
-                    $"Replicate {i + 1}: the sample weight must be greater than zero.",
-                    new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
+            resolvedWeights.Add(await ResolveReplicateWeightAsync(inputs[i], i + 1, c.Run.SectionId, requireWeight: true, usedReadingIds, ct));
             if (hasIs && inputs[i].InternalStandardResponse is null or <= 0)
                 throw new BusinessRuleException(
                     MessageCodes.HplcReplicateInternalStandardRequired,
@@ -189,7 +189,7 @@ public partial class HplcRunService
                     });
         }
 
-        await ReplaceReplicatesAsync(c.RunSample, inputs, ct);
+        await ReplaceReplicatesAsync(c.RunSample, inputs, resolvedWeights, userId, ct);
         return await BuildQualificationEntryAsync(c, ct);
     }
 
@@ -369,7 +369,8 @@ public partial class HplcRunService
         var replicates = c.RunSample.Replicates.OrderBy(r => r.ReplicateNo)
             .Select(r => new HplcReplicateDto(r.ReplicateNo, r.ActualWeightMg,
                 r.Responses.OrderBy(x => x.HplcMethodAnalyteId).Select(x => new HplcReplicateResponseInput(x.HplcMethodAnalyteId, x.Response)).ToList(),
-                new List<HplcReplicatePeakInput>(), r.InternalStandardResponse))
+                new List<HplcReplicatePeakInput>(), r.InternalStandardResponse,
+                CapturedValueMapper.ToDto(r.WeightProvenance)))
             .ToList();
         var weights = new List<HplcMethodWeightDto>
         {

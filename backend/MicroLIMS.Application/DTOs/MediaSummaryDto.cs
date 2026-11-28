@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using MicroLIMS.Application.DTOs.Instruments;
+
 namespace MicroLIMS.Application.DTOs;
 
 // Everything that happened to one prepared Media lot: how it was made,
@@ -16,6 +19,8 @@ public class MediaSummaryDto
 
     // Preparation record - the autoclave/cycle/pH grid.
     public decimal TotalWeight { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ValueProvenanceDto? TotalWeightProvenance { get; set; }
     public string TotalVolume { get; set; } = string.Empty;
     public string? AutoclaveName { get; set; }
     public string AutoclaveProgram { get; set; } = string.Empty;
@@ -24,6 +29,8 @@ public class MediaSummaryDto
     public int CycleTime { get; set; }
     public int CycleNumber { get; set; }
     public decimal Ph { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ValueProvenanceDto? PhProvenance { get; set; }
     public DateTime ExpiryDate { get; set; }
     public DateTime PreparedAt { get; set; }
     public string PreparedByName { get; set; } = string.Empty;

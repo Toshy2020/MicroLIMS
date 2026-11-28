@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Domain.Entities;
 
@@ -28,6 +29,7 @@ public class SolutionPreparation : IVersionedEntity
     public DateTime? ExpiresAt { get; set; }
     public decimal? FinalVolumeMl { get; set; }
     public decimal? MeasuredPh { get; set; }
+    public ValueProvenance? MeasuredPhProvenance { get; set; }
     public int? SignatureId { get; set; }
     public ElectronicSignature? Signature { get; set; }
 

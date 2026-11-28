@@ -78,13 +78,7 @@ public class BalanceCheckResultConfiguration : IEntityTypeConfiguration<BalanceC
             .HasForeignKey(r => r.WeightId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.OwnsOne(r => r.Provenance, p =>
-        {
-            p.Property(v => v.Source).HasConversion<int>();
-            p.Property(v => v.Route).HasConversion<int?>();
-            p.Property(v => v.ManualReason).HasMaxLength(1000);
-        });
-        builder.Navigation(r => r.Provenance).IsRequired();
+        builder.ConfigureValueProvenance(r => r.Provenance, required: true);
 
         builder.HasIndex(r => r.RecordId);
         builder.HasIndex(r => r.WeightId);

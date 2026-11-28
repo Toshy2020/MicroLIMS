@@ -635,7 +635,17 @@ public class ErpClientAndSchemaPostgresTests
             await using (var preDb = ScratchPostgresDatabase.NewContext(cs))
             {
                 await preDb.Database.MigrateAsync("20261128112833_AddInstrumentFormats");
-                DbSeeder.Seed(preDb);
+                if (!await preDb.Roles.AnyAsync())
+                {
+                    preDb.Roles.AddRange(
+                        new Role { Type = RoleType.SystemAdministrator, Name = "System Administrator", IsSystemRole = true, IsActive = true },
+                        new Role { Type = RoleType.SectionHead, Name = "Section Head", IsSystemRole = true, IsActive = true },
+                        new Role { Type = RoleType.Reviewer, Name = "Reviewer", IsSystemRole = true, IsActive = true },
+                        new Role { Type = RoleType.Analyst, Name = "Analyst", IsSystemRole = true, IsActive = true },
+                        new Role { Type = RoleType.QcManager, Name = "QC Manager", IsSystemRole = true, IsActive = true },
+                        new Role { Type = RoleType.Qa, Name = "QA", IsSystemRole = true, IsActive = true });
+                    await preDb.SaveChangesAsync();
+                }
             }
 
             await using (var migrateDb = ScratchPostgresDatabase.NewContext(cs))

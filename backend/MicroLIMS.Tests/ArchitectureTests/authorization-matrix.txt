@@ -104,13 +104,6 @@ ChangeControlsController.Reject(Int32, ChangeControlRejectRequest, CancellationT
 ChangeControlsController.SaveAssessment(Int32, SaveChangeControlAssessmentRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ChangeControlsController.SignAssessment(Int32, ChangeControlPasswordRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ClientSettingsController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ComplaintsController.Cancel(Int32, ComplaintReasonRequest, CancellationToken): Qa
-ComplaintsController.Close(Int32, ComplaintPasswordRequest, CancellationToken): Qa
-ComplaintsController.Conclude(Int32, ConcludeComplaintRequest, CancellationToken): Qa
-ComplaintsController.Receive(ReceiveComplaintRequest, CancellationToken): Qa
-ComplaintsController.RequestInvestigation(Int32, RequestComplaintInvestigationRequest, CancellationToken): Qa
-ComplaintsController.SaveInvestigation(Int32, SaveComplaintInvestigationRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
-ComplaintsController.SignLabReport(Int32, ComplaintPasswordRequest, CancellationToken): SectionHead,QcManager
 CompetencyController.ExportMatrix(Int32, MatrixFilters, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 CompetencyController.GetImpact(Int32, CancellationToken): SectionHead,QcManager
 CompetencyController.GetMatrix(Int32, MatrixFilters, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -121,6 +114,13 @@ CompetencyController.Qualify(QualifyForm, CancellationToken): SectionHead,QcMana
 CompetencyController.SetGate(Int32, GateChangeRequest, CancellationToken): SectionHead,QcManager
 CompetencyController.SetReminderDays(Int32, ReminderDaysRequest, CancellationToken): SectionHead,QcManager
 CompetencyController.Withdraw(Int32, WithdrawRequest, CancellationToken): SectionHead,QcManager
+ComplaintsController.Cancel(Int32, ComplaintReasonRequest, CancellationToken): Qa
+ComplaintsController.Close(Int32, ComplaintPasswordRequest, CancellationToken): Qa
+ComplaintsController.Conclude(Int32, ConcludeComplaintRequest, CancellationToken): Qa
+ComplaintsController.Receive(ReceiveComplaintRequest, CancellationToken): Qa
+ComplaintsController.RequestInvestigation(Int32, RequestComplaintInvestigationRequest, CancellationToken): Qa
+ComplaintsController.SaveInvestigation(Int32, SaveComplaintInvestigationRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ComplaintsController.SignLabReport(Int32, ComplaintPasswordRequest, CancellationToken): SectionHead,QcManager
 ControlChartController.ApplyLimits(ApplyTrendLimitsRequest): SystemAdministrator,SectionHead
 ControlChartController.GenerateReport(ControlChartReportRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 ControlChartController.GetChart(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Boolean, SettingsParameters, CapabilityBasis, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -317,6 +317,28 @@ EquipmentWorkController.AddLogEntry(Int32, AddLogEntryRequest): SectionHead,Revi
 EquipmentWorkController.GetMaintenanceLog(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 EquipmentWorkController.RecordCalibration(Int32, RecordCalibrationRequest): SectionHead,Reviewer,Analyst
 EquipmentWorkController.VoidLogEntry(Int32, VoidLogEntryRequest): SectionHead,Reviewer,Analyst
+ErpInboundController.Receive(ErpInboundEnvelope, CancellationToken): (agent)
+ErpMappingController.CreateCategory(SaveErpCategoryMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.CreateCharacteristic(SaveErpCharacteristicMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.CreateDecision(SaveErpDecisionMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.CreatePlant(SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.DeactivateCategory(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.DeactivateCharacteristic(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.DeactivateDecision(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.DeactivatePlant(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.GetOverview(CancellationToken): SystemAdministrator
+ErpMappingController.ListCategories(CancellationToken): SystemAdministrator
+ErpMappingController.ListCharacteristics(CancellationToken): SystemAdministrator
+ErpMappingController.ListDecisions(CancellationToken): SystemAdministrator
+ErpMappingController.ListPlants(CancellationToken): SystemAdministrator
+ErpMappingController.ReactivateCategory(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.ReactivateCharacteristic(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.ReactivateDecision(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.ReactivatePlant(Int32, CancellationToken): SystemAdministrator
+ErpMappingController.UpdateCategory(Int32, SaveErpCategoryMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.UpdateCharacteristic(Int32, SaveErpCharacteristicMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.UpdateDecision(Int32, SaveErpDecisionMappingRequest, CancellationToken): SystemAdministrator
+ErpMappingController.UpdatePlant(Int32, SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
 ErrorMonitoringController.Export(Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator
 ErrorMonitoringController.Get(Guid, CancellationToken): SystemAdministrator
 ErrorMonitoringController.OverrideSeverity(Guid, SeverityOverrideRequest, CancellationToken): SystemAdministrator

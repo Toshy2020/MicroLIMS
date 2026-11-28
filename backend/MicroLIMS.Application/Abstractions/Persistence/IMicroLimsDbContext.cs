@@ -308,6 +308,12 @@ public interface IMicroLimsDbContext
     DbSet<IntegrationClientKey> IntegrationClientKeys { get; }
     DbSet<IntegrationInboxMessage> IntegrationInboxMessages { get; }
     DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages { get; }
+    DbSet<ErpPlantMapping> ErpPlantMappings { get; }
+    DbSet<ErpCategoryMapping> ErpCategoryMappings { get; }
+    DbSet<ErpDecisionMapping> ErpDecisionMappings { get; }
+    DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings { get; }
+    DbSet<ExpectedSample> ExpectedSamples { get; }
+    DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks { get; }
 
     DbSet<TEntity> Set<TEntity>() where TEntity : class;
     DatabaseFacade Database { get; }

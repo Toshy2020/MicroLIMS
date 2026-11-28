@@ -60,6 +60,9 @@ public static class SystemSettingKeys
     // Internal system fact (not listed in SystemSettingDefinitions.All and not user-editable):
     // UTC instant when SOP revision capture was installed on this database.
     public const string SopCaptureStartDateUtc = "sopCapture.startDateUtc";
+
+    // Instrument connectivity (E1).
+    public const string InstrumentsAgentLateThresholdMinutes = "Instruments.AgentLateThresholdMinutes";
 }
 
 // One setting as defined in code: type, default, bounds, GxP relevance.
@@ -307,6 +310,9 @@ public static class SystemSettingDefinitions
         new(SystemSettingKeys.NotificationsLookAheadDays, NotificationsCategory, SystemSettingValueType.Integer, "7",
             "How many days ahead expiring media, solutions and reference strains generate notifications.",
             "days", 1, 30),
+        new(SystemSettingKeys.InstrumentsAgentLateThresholdMinutes, MonitoringCategory, SystemSettingValueType.Integer, "5",
+            "Minutes without a heartbeat before an active instrument agent is marked Late; three times this marks it Offline.",
+            "minutes", 1, 1440, LegacyConfigKey: "Instruments:AgentLateThresholdMinutes"),
     };
 
     private static readonly Dictionary<string, SystemSettingDefinition> ByKey =

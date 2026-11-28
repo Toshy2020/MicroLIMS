@@ -246,6 +246,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.NotificationWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.QualityOverdueWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.QualityOverdueWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.InstrumentHealthWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.InstrumentHealthWorker>());
         // Background job run log and the admin Jobs screen. Singleton recorder: it owns the per-job run gate.
         services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobRunRecorder, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobRunRecorder>();
         services.AddScoped<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobAdminService, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobAdminService>();
@@ -357,6 +359,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentReadingService>();
         services.AddScoped<MicroLIMS.Application.Services.Instruments.CapturedValueService>();
         services.AddScoped<MicroLIMS.Application.Services.Instruments.BalanceCheckService>();
+        services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentHealthService>();
         services.AddScoped<InstrumentIngestService>();
         services.AddScoped<MediaMasterDataService>();
         services.AddScoped<OrganismMasterDataService>();

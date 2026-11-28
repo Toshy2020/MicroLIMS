@@ -330,7 +330,18 @@
     "revokeIntro": "لن يستطيع الوكيل إرسال البيانات بعد الآن. لا يمكن التراجع عن ذلك؛ سجّل وكيلًا جديدًا ليحل محله.",
     "newKeyTitle": "مفتاح جديد لـ {{code}}",
     "copyNow": "انسخ هذا المفتاح الآن. يُعرض مرة واحدة ولا يمكن استرجاعه لاحقًا.",
-    "newKeyAria": "مفتاح الوكيل الجديد"
+    "newKeyAria": "مفتاح الوكيل الجديد",
+    "statusOnline": "متصل",
+    "statusLate": "متأخر",
+    "statusOffline": "غير متصل",
+    "statusNeverSeen": "لم يظهر بعد",
+    "statusRevoked": "مُبطَل",
+    "linkedEquipmentCount_zero": "{{count}} جهاز",
+    "linkedEquipmentCount_one": "جهاز واحد",
+    "linkedEquipmentCount_two": "جهازان",
+    "linkedEquipmentCount_few": "{{count}} أجهزة",
+    "linkedEquipmentCount_many": "{{count}} جهازًا",
+    "linkedEquipmentCount_other": "{{count}} جهاز"
   },
   "companySignIn": {
     "title": "تسجيل الدخول بحساب الشركة",

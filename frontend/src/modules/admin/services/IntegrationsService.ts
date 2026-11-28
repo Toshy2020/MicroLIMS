@@ -7,12 +7,14 @@ export interface IntegrationAgent {
   equipmentId: number;
   equipmentCode: string | null;
   keyPrefix: string;
-  // "Active", "Never seen" or "Revoked".
+  // "Online", "Late", "Offline", "Never seen", or "Revoked".
   status: string;
   lastSeenAt: string | null;
   createdAt: string;
   revokedAt: string | null;
   revokeReason: string | null;
+  linkedEquipmentCodes?: string[];
+  lateThresholdMinutes?: number | null;
 }
 
 export interface SmtpStatus {

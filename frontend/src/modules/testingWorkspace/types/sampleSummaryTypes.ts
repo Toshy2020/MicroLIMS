@@ -2,6 +2,7 @@
 
 import type { CertificateOfAnalysis } from "../coaAggregation";
 import type { TestOrderSop } from "./sopCaptureTypes";
+import type { ProvenanceSummaryDto } from "../../../services/instrumentService";
 
 export interface IncubationDetail {
   stepName: string;
@@ -155,6 +156,7 @@ export interface TestOrderSummaryDetail extends TestOrderSop {
   countTestReadings: CountTestReadingDetail[];
   // Generic TestAnalysis workflow result, null for other tests.
   analysis?: AnalysisDetail | null;
+  provenanceSummary?: ProvenanceSummaryDto | null;
   pathogenObservations: PathogenObservationDetail[];
   biochemicalResults: BiochemicalResultDetail[];
   workflowHistory: WorkflowHistoryDetail[];
@@ -311,6 +313,7 @@ export interface SampleSummary {
   // The Certificate of Analysis for the whole sample and each lab, with
   // every verdict decided on the server (CertificateOfAnalysisBuilder).
   certificate: CertificateOfAnalysis;
+  manualEntryCount?: number | null;
 }
 
 export type ReadingKind =

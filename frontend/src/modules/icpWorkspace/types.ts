@@ -2,6 +2,8 @@
 // The run carries no method: the analyst lists the calibrated elements; the tests define what is measured.
 // Enums serialize as strings via JsonStringEnumConverter.
 
+import type { CapturedValueInput, ValueProvenanceDto } from "../../services/instrumentService";
+
 export type IcpRunStatus = "Open" | "Completed" | "Abandoned";
 export type IcpCalibrationStatus = "Pending" | "Confirmed";
 export type IcpRunSampleStatus = "Assigned" | "Removed";
@@ -183,6 +185,7 @@ export interface SaveIcpSampleEntryRequest {
   concentrations: IcpConcentrationInput[];
   resultSource?: ValueSource;
   fromOcrReport?: boolean;
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface AssignIcpSamplesRequest {
@@ -249,6 +252,7 @@ export interface IcpSampleEntryDto {
   submitted: boolean;
   canSubmit: boolean;
   canSubmitReason?: string | null;
+  weightProvenance?: ValueProvenanceDto | null;
 }
 
 export interface IcpReportSolutionDto {

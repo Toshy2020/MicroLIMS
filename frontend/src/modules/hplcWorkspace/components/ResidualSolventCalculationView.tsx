@@ -21,10 +21,13 @@ import { HplcStatusBadge } from "./HplcStatusBadge";
 import { tableHeadSx } from "../../../theme";
 import type { ResultStatus } from "../types";
 import { formatNumber } from "../../../utils/formatCount";
+import { SourceBadge } from "../../../components/instruments";
+import type { ValueProvenanceDto } from "../../../services/instrumentService";
 
 export interface ResidualSolventReplicateData {
   replicateNo: number;
   sampleWeightMg: number;
+  weightProvenance?: ValueProvenanceDto | null;
   response: number;
   ppm: number;
   ppmDisplay: string;
@@ -175,7 +178,10 @@ export function ResidualSolventCalculationView({
                 <TableRow key={r.replicateNo} hover>
                   <TableCell sx={{ fontWeight: 600, fontSize: 12 }}><Ltr>#{r.replicateNo}</Ltr></TableCell>
                   <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
-                    <Ltr>{r.sampleWeightMg}</Ltr>
+                    <Stack direction="row" spacing={0.75} sx={{ justifyContent: "flex-end", alignItems: "center" }}>
+                      <Ltr>{r.sampleWeightMg}</Ltr>
+                      <SourceBadge provenance={r.weightProvenance} />
+                    </Stack>
                   </TableCell>
                   <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                     <Ltr>{r.response}</Ltr>

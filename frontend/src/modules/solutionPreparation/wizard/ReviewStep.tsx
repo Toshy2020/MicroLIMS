@@ -22,6 +22,7 @@ import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../../components/Ltr";
+import { SourceBadge } from "../../../components/instruments";
 import { useTranslation } from "../../../i18n";
 import { tableHeadSx } from "../../../theme";
 import type {
@@ -180,16 +181,19 @@ export function ReviewStep({
             sx={{ fontWeight: 600 }}
           />
           {preparation.measuredPh != null && (
-            <Chip
-              label={
-                recipe?.phTarget != null
-                  ? <Trans i18nKey="wizard.reviewStep.measuredPhTargetChip" ns="solutionPreparation" values={{ value: preparation.measuredPh, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 }} components={{ ltr: <Ltr>{null}</Ltr> }} />
-                  : <Trans i18nKey="wizard.reviewStep.measuredPhChip" ns="solutionPreparation" values={{ value: preparation.measuredPh }} components={{ ltr: <Ltr>{null}</Ltr> }} />
-              }
-              color={recipe?.phTarget != null && recipe.phTolerance != null && Math.abs(preparation.measuredPh - recipe.phTarget) > recipe.phTolerance ? "error" : "default"}
-              variant="outlined"
-              sx={{ fontWeight: 600 }}
-            />
+            <>
+              <Chip
+                label={
+                  recipe?.phTarget != null
+                    ? <Trans i18nKey="wizard.reviewStep.measuredPhTargetChip" ns="solutionPreparation" values={{ value: preparation.measuredPh, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 }} components={{ ltr: <Ltr>{null}</Ltr> }} />
+                    : <Trans i18nKey="wizard.reviewStep.measuredPhChip" ns="solutionPreparation" values={{ value: preparation.measuredPh }} components={{ ltr: <Ltr>{null}</Ltr> }} />
+                }
+                color={recipe?.phTarget != null && recipe.phTolerance != null && Math.abs(preparation.measuredPh - recipe.phTarget) > recipe.phTolerance ? "error" : "default"}
+                variant="outlined"
+                sx={{ fontWeight: 600 }}
+              />
+              <SourceBadge provenance={preparation.measuredPhProvenance} />
+            </>
           )}
           {recipe?.releaseRequired && (
             <Chip label={t("wizard.reviewStep.releaseRequired")} variant="outlined" color="warning" sx={{ fontWeight: 600 }} />

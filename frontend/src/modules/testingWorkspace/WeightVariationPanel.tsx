@@ -41,6 +41,8 @@ import {
   ConfiguredEquipmentSummary
 } from "../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigurationService";
 import { getSections, LaboratorySection } from "../../services/laboratorySectionService";
+import { CapturedValueField, filterConnectedEquipment } from "../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../services/instrumentService";
 import {
   AnalysisDetail,
   ParameterResultDetail,
@@ -95,6 +97,7 @@ export function WeightVariationPanel({
   const [testDef, setTestDef] = useState<TestDefinitionOption | null>(null);
   const [spec, setSpec] = useState<SpecificationDto | null>(null);
   const [fpEquipment, setFpEquipment] = useState<ConfiguredEquipmentSummary[]>([]);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | "">("");
 
   // Stage 1 form
@@ -103,6 +106,9 @@ export function WeightVariationPanel({
   const [stage1Units, setStage1Units] = useState<Record<string, string>[]>(() =>
     Array.from({ length: 20 }, () => ({ weightMg: "" }))
   );
+  const [stage1Captures, setStage1Captures] = useState<
+    { weightCapture?: CapturedValueInput | null; grossCapture?: CapturedValueInput | null; shellCapture?: CapturedValueInput | null }[]
+  >(() => Array.from({ length: 20 }, () => ({})));
 
   // Active analysis / pending stage
   const [activeAnalysis, setActiveAnalysis] = useState<AnalysisDetail | null>(null);
@@ -110,6 +116,9 @@ export function WeightVariationPanel({
   const [stage2Units, setStage2Units] = useState<Record<string, string>[]>(() =>
     Array.from({ length: 40 }, () => ({ grossMg: "", shellMg: "", netMg: "" }))
   );
+  const [stage2Captures, setStage2Captures] = useState<
+    { grossCapture?: CapturedValueInput | null; shellCapture?: CapturedValueInput | null }[]
+  >(() => Array.from({ length: 40 }, () => ({})));
 
   // Signature & submission
   const [signing, setSigning] = useState(false);
@@ -168,10 +177,12 @@ export function WeightVariationPanel({
 
       // 4. Load FP section equipment (sort with Balance first)
       let fpInstruments: ConfiguredEquipmentSummary[] = [];
+      let fpBalances: InstrumentEquipmentOption[] = [];
       try {
-        const [sections, allEquip] = await Promise.all([
+        const [sections, allEquip, fetchedBalances] = await Promise.all([
           getSections(),
-          EquipmentConfigurationService.getConfiguredSummary()
+          EquipmentConfigurationService.getConfiguredSummary(),
+          (masterDataOptions.getEquipment?.("Balance") ?? Promise.resolve([])).catch(() => [])
         ]);
         const fpSec = (sections ?? []).find((s: LaboratorySection) => s.sectionCode === "FP");
         fpInstruments = (allEquip ?? []).filter(
@@ -186,6 +197,10 @@ export function WeightVariationPanel({
           const bBal = b.type === "Balance" ? 0 : 1;
           return aBal - bBal;
         });
+        const rawBalances = Array.isArray(fetchedBalances) ? (fetchedBalances as InstrumentEquipmentOption[]) : [];
+        fpBalances = rawBalances.filter(
+          (e) => !fpSec || e.sectionId == null || e.sectionId === fpSec.sectionId
+        );
       } catch {
         // fallback
       }
@@ -220,6 +235,7 @@ export function WeightVariationPanel({
                   netMg: ""
                 }))
               );
+              setStage2Captures(Array.from({ length: s2UnitsCount }, () => ({})));
             }
           }
         } catch {
@@ -230,6 +246,17 @@ export function WeightVariationPanel({
       setTestDef(matchedDef);
       setSpec(matchedSpec);
       setFpEquipment(fpInstruments);
+      setBalanceOptions(
+        fpBalances.length > 0
+          ? fpBalances
+          : fpInstruments.map((e) => ({
+              id: e.id,
+              code: e.code,
+              name: e.name,
+              type: e.type,
+              sectionId: e.sectionId ?? null
+            }))
+      );
 
       setStage1Units((prev) => {
         if (prev.length === s1UnitsCount) return prev;
@@ -241,6 +268,9 @@ export function WeightVariationPanel({
             }))
           : Array.from({ length: s1UnitsCount }, () => ({ weightMg: "" }));
       });
+      setStage1Captures((prev) =>
+        prev.length === s1UnitsCount ? prev : Array.from({ length: s1UnitsCount }, () => ({}))
+      );
     } catch (err: unknown) {
       setError(
         errorMessage(
@@ -408,10 +438,15 @@ export function WeightVariationPanel({
     setError(null);
     try {
       const unitsPayload = !isCapsule
-        ? stage1Units.map((u) => ({ weightMg: Number(u.weightMg) }))
-        : stage1Units.map((u) => ({
+        ? stage1Units.map((u, idx) => ({
+            weightMg: Number(u.weightMg),
+            weightCapture: stage1Captures[idx]?.weightCapture ?? null
+          }))
+        : stage1Units.map((u, idx) => ({
             grossMg: Number(u.grossMg),
-            shellMg: Number(u.shellMg)
+            shellMg: Number(u.shellMg),
+            grossCapture: stage1Captures[idx]?.grossCapture ?? null,
+            shellCapture: stage1Captures[idx]?.shellCapture ?? null
           }));
 
       const payload = {
@@ -456,9 +491,11 @@ export function WeightVariationPanel({
   const submitStage2 = async (password: string) => {
     setError(null);
     try {
-      const unitsPayload = stage2Units.map((u) => ({
+      const unitsPayload = stage2Units.map((u, idx) => ({
         grossMg: Number(u.grossMg),
-        shellMg: Number(u.shellMg)
+        shellMg: Number(u.shellMg),
+        grossCapture: stage2Captures[idx]?.grossCapture ?? null,
+        shellCapture: stage2Captures[idx]?.shellCapture ?? null
       }));
 
       const payload = {
@@ -769,13 +806,67 @@ export function WeightVariationPanel({
             title={t("weightVariation.stage2EntryTitle", { count: s2UnitsCount, from: s1UnitsCount + 1, to: s1UnitsCount + s2UnitsCount })}
           >
             <Box sx={{ bgcolor: "background.paper", borderRadius: 1 }}>
-              <UnitEntryGrid
-                rowCount={s2UnitsCount}
-                rowLabel={(i) => t("weightVariation.unitLabel", { index: s1UnitsCount + i + 1 })}
-                columns={capsuleColumns}
-                values={stage2Units}
-                onChange={handleStage2Change}
-              />
+              {filterConnectedEquipment(balanceOptions, "Weight").length > 0 ? (
+                <Stack spacing={1.5}>
+                  {stage2Units.map((row, idx) => (
+                    <Stack
+                      key={idx}
+                      direction={{ xs: "column", md: "row" }}
+                      spacing={1.5}
+                      sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1, alignItems: { md: "flex-start" } }}
+                    >
+                      <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 72, pt: 1 }}>
+                        {t("weightVariation.unitLabel", { index: s1UnitsCount + idx + 1 })}
+                      </Typography>
+                      <Box sx={{ flex: 1 }}>
+                        <CapturedValueField
+                          kind="Weight"
+                          targetUnit="mg"
+                          equipmentOptions={balanceOptions}
+                          defaultEquipmentId={selectedEquipmentId === "" ? null : Number(selectedEquipmentId)}
+                          label={t("weightVariation.grossCol")}
+                          value={row.grossMg ?? ""}
+                          captureValue={stage2Captures[idx]?.grossCapture ?? null}
+                          onChange={(val, grossCapture) => {
+                            const next = stage2Units.map((u, j) => (j === idx ? { ...u, grossMg: val } : u));
+                            handleStage2Change(next);
+                            setStage2Captures((prev) => prev.map((c, j) => (j === idx ? { ...c, grossCapture } : c)));
+                          }}
+                          compact
+                        />
+                      </Box>
+                      <Box sx={{ flex: 1 }}>
+                        <CapturedValueField
+                          kind="Weight"
+                          targetUnit="mg"
+                          equipmentOptions={balanceOptions}
+                          defaultEquipmentId={selectedEquipmentId === "" ? null : Number(selectedEquipmentId)}
+                          label={t("weightVariation.shellCol")}
+                          value={row.shellMg ?? ""}
+                          captureValue={stage2Captures[idx]?.shellCapture ?? null}
+                          onChange={(val, shellCapture) => {
+                            const next = stage2Units.map((u, j) => (j === idx ? { ...u, shellMg: val } : u));
+                            handleStage2Change(next);
+                            setStage2Captures((prev) => prev.map((c, j) => (j === idx ? { ...c, shellCapture } : c)));
+                          }}
+                          compact
+                        />
+                      </Box>
+                      <Typography variant="body2" sx={{ minWidth: 90, pt: 1, fontVariantNumeric: "tabular-nums" }}>
+                        {t("weightVariation.netCol")} <strong>{row.netMg || "—"}</strong>
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+              ) : (
+                <UnitEntryGrid
+                  rowCount={s2UnitsCount}
+                  rowLabel={(i) => t("weightVariation.unitLabel", { index: s1UnitsCount + i + 1 })}
+                  columns={capsuleColumns}
+                  values={stage2Units}
+                  onChange={handleStage2Change}
+                />
+              )}
             </Box>
 
             <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
@@ -881,13 +972,89 @@ export function WeightVariationPanel({
             }
           >
           <Box sx={{ bgcolor: "background.paper", borderRadius: 1 }}>
-            <UnitEntryGrid
-              rowCount={s1UnitsCount}
-              rowLabel={(i) => t("weightVariation.unitLabel", { index: i + 1 })}
-              columns={gridColumns}
-              values={stage1Units}
-              onChange={handleStage1Change}
-            />
+            {filterConnectedEquipment(balanceOptions, "Weight").length > 0 ? (
+              <Stack spacing={1.5}>
+                {stage1Units.map((row, idx) => (
+                  <Stack
+                    key={idx}
+                    direction={{ xs: "column", md: "row" }}
+                    spacing={1.5}
+                    sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1, alignItems: { md: "flex-start" } }}
+                  >
+                    <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 72, pt: 1 }}>
+                      {t("weightVariation.unitLabel", { index: idx + 1 })}
+                    </Typography>
+                    {!isCapsule ? (
+                      <Box sx={{ flex: 1 }}>
+                        <CapturedValueField
+                          kind="Weight"
+                          targetUnit="mg"
+                          equipmentOptions={balanceOptions}
+                          defaultEquipmentId={selectedEquipmentId === "" ? null : Number(selectedEquipmentId)}
+                          label={t("weightVariation.weightCol")}
+                          value={row.weightMg ?? ""}
+                          captureValue={stage1Captures[idx]?.weightCapture ?? null}
+                          onChange={(val, weightCapture) => {
+                            const next = stage1Units.map((u, j) => (j === idx ? { ...u, weightMg: val } : u));
+                            handleStage1Change(next);
+                            setStage1Captures((prev) => prev.map((c, j) => (j === idx ? { ...c, weightCapture } : c)));
+                          }}
+                          compact
+                        />
+                      </Box>
+                    ) : (
+                      <>
+                        <Box sx={{ flex: 1 }}>
+                          <CapturedValueField
+                            kind="Weight"
+                            targetUnit="mg"
+                            equipmentOptions={balanceOptions}
+                            defaultEquipmentId={selectedEquipmentId === "" ? null : Number(selectedEquipmentId)}
+                            label={t("weightVariation.grossCol")}
+                            value={row.grossMg ?? ""}
+                            captureValue={stage1Captures[idx]?.grossCapture ?? null}
+                            onChange={(val, grossCapture) => {
+                              const next = stage1Units.map((u, j) => (j === idx ? { ...u, grossMg: val } : u));
+                              handleStage1Change(next);
+                              setStage1Captures((prev) => prev.map((c, j) => (j === idx ? { ...c, grossCapture } : c)));
+                            }}
+                            compact
+                          />
+                        </Box>
+                        <Box sx={{ flex: 1 }}>
+                          <CapturedValueField
+                            kind="Weight"
+                            targetUnit="mg"
+                            equipmentOptions={balanceOptions}
+                            defaultEquipmentId={selectedEquipmentId === "" ? null : Number(selectedEquipmentId)}
+                            label={t("weightVariation.shellCol")}
+                            value={row.shellMg ?? ""}
+                            captureValue={stage1Captures[idx]?.shellCapture ?? null}
+                            onChange={(val, shellCapture) => {
+                              const next = stage1Units.map((u, j) => (j === idx ? { ...u, shellMg: val } : u));
+                              handleStage1Change(next);
+                              setStage1Captures((prev) => prev.map((c, j) => (j === idx ? { ...c, shellCapture } : c)));
+                            }}
+                            compact
+                          />
+                        </Box>
+                        <Typography variant="body2" sx={{ minWidth: 90, pt: 1, fontVariantNumeric: "tabular-nums" }}>
+                          {t("weightVariation.netCol")} <strong>{row.netMg || "—"}</strong>
+                        </Typography>
+                      </>
+                    )}
+                  </Stack>
+                ))}
+              </Stack>
+            ) : (
+              <UnitEntryGrid
+                rowCount={s1UnitsCount}
+                rowLabel={(i) => t("weightVariation.unitLabel", { index: i + 1 })}
+                columns={gridColumns}
+                values={stage1Units}
+                onChange={handleStage1Change}
+              />
+            )}
           </Box>
 
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>

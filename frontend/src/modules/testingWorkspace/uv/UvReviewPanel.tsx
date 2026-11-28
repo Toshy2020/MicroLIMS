@@ -15,11 +15,14 @@ import { HplcStatusBadge } from "../../hplcWorkspace/components/HplcStatusBadge"
 import { tableHeadSx } from "../../../theme";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
+import { SourceBadge } from "../../../components/instruments";
+import type { ValueProvenanceDto } from "../../../services/instrumentService";
 import type { ParameterResultDetail } from "../types/sampleSummaryTypes";
 
 export interface UvReplicateData {
   replicateNo: number;
   weightG?: number | null;
+  weightProvenance?: ValueProvenanceDto | null;
   absorbance: number;
   value: number;
 }
@@ -30,6 +33,7 @@ export interface UvStandardData {
   purityPercent?: number | null;
   moisturePercent?: number | null;
   weightG?: number | null;
+  weightProvenance?: ValueProvenanceDto | null;
   absorbance?: number | null;
   volumeMl?: number | null;
 }
@@ -230,9 +234,12 @@ export function UvReviewPanel({ parameter }: UvReviewPanelProps) {
                 <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                   {t("uvReview.stdWeight")}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  <Ltr>{calc.standard.weightG} g</Ltr>
-                </Typography>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    <Ltr>{calc.standard.weightG} g</Ltr>
+                  </Typography>
+                  <SourceBadge provenance={calc.standard.weightProvenance} />
+                </Stack>
               </Box>
             )}
             {calc.standard.absorbance != null && (
@@ -296,7 +303,10 @@ export function UvReviewPanel({ parameter }: UvReviewPanelProps) {
                   </TableCell>
                   {hasWeights && (
                     <TableCell align="right" sx={{ fontSize: 12 }}>
-                      <Ltr>{r.weightG != null ? r.weightG : "—"}</Ltr>
+                      <Stack direction="row" spacing={0.75} sx={{ justifyContent: "flex-end", alignItems: "center" }}>
+                        <Ltr>{r.weightG != null ? r.weightG : "—"}</Ltr>
+                        {r.weightG != null && <SourceBadge provenance={r.weightProvenance} />}
+                      </Stack>
                     </TableCell>
                   )}
                   <TableCell align="right" sx={{ fontSize: 12 }}>

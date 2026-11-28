@@ -136,6 +136,16 @@ export function TestResultsSection({
                   )}
                   <StatusBadge status={order.workflowStateDisplay || order.status} />
                   {order.isSuperseded && <StatusBadge status="Superseded" />}
+                  {order.provenanceSummary && order.provenanceSummary.manualCount > 0 && (
+                    <Chip
+                      label={t("review.manualEntriesCount", { ns: "instruments", count: order.provenanceSummary.manualCount })}
+                      size="small"
+                      color="warning"
+                      variant="outlined"
+                      data-testid={`manual-count-${order.testOrderId}`}
+                      sx={{ fontSize: 12, height: 22 }}
+                    />
+                  )}
                   {/* Closed-testing cancellation (design.md §5.3): the step
                       (and incubation stage, if any) this test had reached
                       when another lab's rejection closed this one's work. */}

@@ -8,7 +8,6 @@ import {
   Alert,
   Paper,
   Tooltip,
-  TextField,
   useTheme
 } from "@mui/material";
 import { WorkspaceSkeleton } from "../../../components/WorkspaceSkeleton";
@@ -35,6 +34,9 @@ import { i18n } from "../../../i18n";
 import type { IcpSampleEntryDto } from "../types";
 import { useBreadcrumb } from "../../../components/breadcrumbContext";
 import { Ltr } from "../../../components/Ltr";
+import { CapturedValueField } from "../../../components/instruments";
+import { masterDataOptions } from "../../../services/masterDataOptions";
+import type { InstrumentEquipmentOption } from "../../../services/instrumentService";
 
 export function IcpSampleEntryPage() {
   const { t } = useTranslation("icpWorkspace");
@@ -55,8 +57,9 @@ export function IcpSampleEntryPage() {
   const [sampleEntry, setSampleEntry] = useState<IcpSampleEntryDto | null>(null);
   useBreadcrumb(sampleEntry ? `${sampleEntry.sampleNumber} ${sampleEntry.testCode}` : error ? t("entry.samplePage.breadcrumbUnavailable") : null);
 
-  const [draft, setDraft] = useState<EntryDraft>({ weight: "", results: {} });
+  const [draft, setDraft] = useState<EntryDraft>({ weight: "", weightCapture: null, results: {} });
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
 
   const sampleIdNum = Number(runSampleId);
   const parsedRunId = Number(runId);
@@ -78,6 +81,22 @@ export function IcpSampleEntryPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchBalances = masterDataOptions.getEquipment?.("Balance");
+    if (!fetchBalances) return;
+    fetchBalances
+      .then((list) => {
+        if (active && Array.isArray(list)) setBalanceOptions(list as InstrumentEquipmentOption[]);
+      })
+      .catch(() => {
+        if (active) setBalanceOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSaveEntry = async () => {
     if (!sampleEntry || !sampleIdNum) return;
@@ -239,19 +258,22 @@ export function IcpSampleEntryPage() {
 
         <ResultSection step={2} title={isAssay ? t("entry.samplePage.sectionWeightResults") : t("entry.samplePage.sectionResults")}>
           {isAssay && (
-            <Box sx={{ mb: 2, display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 3, alignItems: { sm: "center" } }}>
-              <TextField
-                size="small"
-                type="number"
-                label={t("entry.samplePage.actualWeightLabel")}
-                value={draft.weight}
-                onChange={(e) => setDraft((prev) => ({ ...prev, weight: e.target.value }))}
-                disabled={!isEditable || saving}
-                helperText={t("entry.samplePage.actualWeightHelper")}
-                slotProps={{ htmlInput: { min: 0, step: "any", style: { fontVariantNumeric: "tabular-nums" }, "aria-label": t("entry.samplePage.actualWeightAria") } }}
-                sx={{ width: 260 }}
-              />
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            <Box sx={{ mb: 2, display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 3, alignItems: { sm: "flex-start" } }}>
+              <Box sx={{ minWidth: 260 }}>
+                <CapturedValueField
+                  kind="Weight"
+                  targetUnit="g"
+                  equipmentOptions={balanceOptions}
+                  label={t("entry.samplePage.actualWeightLabel")}
+                  value={draft.weight}
+                  captureValue={draft.weightCapture ?? null}
+                  onChange={(weight, weightCapture) => setDraft((prev) => ({ ...prev, weight, weightCapture }))}
+                  disabled={!isEditable || saving}
+                  helperText={t("entry.samplePage.actualWeightHelper")}
+                  ariaLabel={t("entry.samplePage.actualWeightAria")}
+                />
+              </Box>
+              <Typography variant="body2" sx={{ color: "text.secondary", pt: 1 }}>
                 {basisText}
               </Typography>
             </Box>

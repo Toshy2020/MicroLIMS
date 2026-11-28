@@ -20,6 +20,7 @@ import {
 } from "./icpReviewTypes";
 import { IcpReportsSection } from "./IcpReportsSection";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { SourceBadge } from "../../../components/instruments";
 
 export interface IcpReviewPanelProps {
   parameter: ParameterResultDetail;
@@ -217,9 +218,12 @@ export function IcpReviewPanel({ parameter, testOrderId }: IcpReviewPanelProps) 
                 <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                   {t("icpReview.actWt")}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                  <Ltr>{calc.actualWeightG} g</Ltr>
-                </Typography>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                    <Ltr>{calc.actualWeightG} g</Ltr>
+                  </Typography>
+                  <SourceBadge provenance={calc.actualWeightProvenance} />
+                </Stack>
               </Box>
             )}
           </Stack>

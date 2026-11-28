@@ -12,6 +12,7 @@ import { isIcpCalculation } from "./icp/icpReviewTypes";
 import { UvReviewPanel, isUvCalculation } from "./uv/UvReviewPanel";
 import { decimalsOf, withoutUnit } from "./utils/resultDisplay";
 import { ReceiveService } from "../receiving/services/ReceiveService";
+import { SourceBadge, findReadingProvenances } from "../../components/instruments";
 
 // An outsourced result cites its report in each parameter's calculation snapshot.
 export function externalReportId(a: NonNullable<TestOrderSummaryDetail["analysis"]>): number | null {
@@ -96,6 +97,7 @@ export function TestResultCard({ test, showSop, labTimeZoneId, sopCaptureStartDa
 
 // Generic TestAnalysis: headline parameter results, conditions, and per-parameter raw readings.
 export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
+  const { t } = useTranslation("testingWorkspace");
   const a = test.analysis!;
   const hasException = !test.isSuperseded && a.parameterResults.some((p) => !isConforming(p.comparisonStatus));
   const tone = test.isSuperseded ? "is-neutral" : hasException ? "is-danger" : "";
@@ -126,6 +128,9 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
           {test.outsourcedToLab && <ExternalLabSubtitle lab={test.outsourcedToLab} reportId={externalReportId(a)} />}
           {a.equipmentCode ? `Instrument: ${a.equipmentCode} · ` : ""}
           Analysed: {dt(a.analysedAt)}
+          {test.provenanceSummary && test.provenanceSummary.manualCount > 0 && (
+            <> · <strong>{t("review.manualEntriesCount", { ns: "instruments", count: test.provenanceSummary.manualCount })}</strong></>
+          )}
         </>
       }
       badgeText={summaryBadge}
@@ -236,6 +241,9 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
             const hasText = !isDisintegration && !isWeightVariation && p.readings.some((r) => r.text !== null && r.text !== undefined && r.text !== "");
             const hasComputed = !isDisintegration && !isTablet && p.readings.some((r) => r.computedValue !== null && r.computedValue !== undefined);
             const hasPassed = p.readings.some((r) => r.passed !== null && r.passed !== undefined);
+            const hasSourceCol =
+              Boolean(test.provenanceSummary?.entries?.length) &&
+              p.readings.some((r) => findReadingProvenances(test.provenanceSummary, a.analysisType, r).length > 0);
 
             return (
               <div key={p.id || idx} style={{ marginTop: 12 }}>
@@ -267,10 +275,15 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
                         {hasText && <th>Text</th>}
                         {hasComputed && <th>{isVessel ? "% Dissolved" : isWeightVariation ? "Net (mg)" : isTitrationRun ? "Result" : "Computed"}</th>}
                         {hasPassed && <th>Passed</th>}
+                        {hasSourceCol && <th>{t("review.sourceHeader", { ns: "instruments" })}</th>}
                       </tr>
                     </thead>
                     <tbody>
-                      {p.readings.map((r, rIdx) => (
+                      {p.readings.map((r, rIdx) => {
+                        const rowProvs = hasSourceCol
+                          ? findReadingProvenances(test.provenanceSummary, a.analysisType, r)
+                          : [];
+                        return (
                         <tr key={r.id || rIdx}>
                           <td>{r.index}</td>
                           {hasStage && <td>{r.stage != null ? (isVessel || isDisintegration || isWeightVariation ? `S${r.stage}` : String(r.stage)) : "—"}</td>}
@@ -285,8 +298,22 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
                               {r.passed === null || r.passed === undefined ? "—" : r.passed ? "Pass" : "Fail"}
                             </td>
                           )}
+                          {hasSourceCol && (
+                            <td>
+                              {rowProvs.length > 0 ? (
+                                <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+                                  {rowProvs.map((prov, pIdx) => (
+                                    <SourceBadge key={pIdx} provenance={prov} />
+                                  ))}
+                                </span>
+                              ) : (
+                                <SourceBadge provenance={null} />
+                              )}
+                            </td>
+                          )}
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

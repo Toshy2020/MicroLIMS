@@ -1,3 +1,5 @@
+import type { ValueProvenanceDto } from "../../../services/instrumentService";
+
 export type IcpQuantity = "IcpAssayPercent" | "IcpImpurityPpm" | string;
 
 // The calculation the ICP recorder stores with each result (camelCase JSON of IcpMethodAssayRecorder).
@@ -11,6 +13,7 @@ export interface IcpCalculationData {
   theoreticalAmount?: number | null;
   specificGravity?: number | null;
   actualWeightG?: number | null;
+  actualWeightProvenance?: ValueProvenanceDto | null;
   resultPpm: number;
   reportedValue: number | null;
   display: string;

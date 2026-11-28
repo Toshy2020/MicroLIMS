@@ -65,6 +65,7 @@ public class IcpRunSampleConfiguration : IEntityTypeConfiguration<IcpRunSample>
 
         builder.Property(e => e.RemovedReason).HasMaxLength(500);
         builder.Property(e => e.ActualWeightG).HasPrecision(18, 6);
+        builder.ConfigureValueProvenance(e => e.WeightProvenance);
 
         // Not unique by design - a completed run keeps its Assigned rows; the service
         // checks "not already assigned to another open run".

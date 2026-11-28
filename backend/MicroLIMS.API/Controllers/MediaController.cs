@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.Application.DTOs;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Shared.Constants;
@@ -12,7 +13,9 @@ public record PrepareMediaHttpRequest(
     int MaterialId, decimal TotalWeight, string TotalVolume,
     int AutoclaveEquipmentId, string AutoclaveProgram, string LoadType, decimal Temperature,
     int CycleTime, int CycleNumber, decimal Ph, DateTime ExpiryDate,
-    List<MediaAdditiveInput>? Additives = null);
+    List<MediaAdditiveInput>? Additives = null,
+    CapturedValueInput? TotalWeightCapture = null,
+    CapturedValueInput? PhCapture = null);
 
 public record DecideMediaReleaseRequest(string Password, bool Approved, string? Comment);
 
@@ -62,7 +65,8 @@ public class MediaController : ControllerBase
         Ok(ApiResponse<object>.Ok(await _mediaPrep.PrepareAsync(new PrepareMediaRequest(
             r.MaterialId, r.TotalWeight, r.TotalVolume,
             r.AutoclaveEquipmentId, r.AutoclaveProgram, r.LoadType, r.Temperature,
-            r.CycleTime, r.CycleNumber, r.Ph, r.ExpiryDate, CurrentUserId, r.Additives))));
+            r.CycleTime, r.CycleNumber, r.Ph, r.ExpiryDate, CurrentUserId, r.Additives,
+            r.TotalWeightCapture, r.PhCapture))));
 
     // Lots that passed evaluation and are waiting on a release signature.
     [HttpGet("awaiting-approval")]

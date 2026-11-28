@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -82,6 +84,9 @@ public class SampleSummaryDto
     // laboratory, verdicts included - built on the server by
     // CertificateOfAnalysisBuilder from the test orders above.
     public CertificateOfAnalysisDto Certificate { get; set; } = new();
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ManualEntryCount { get; set; }
 }
 
 public class SampleSectionSummaryDto
@@ -186,6 +191,8 @@ public class TestOrderSummaryDetailDto
     public List<CountTestReadingDetailDto> CountTestReadings { get; set; } = new();
     // Shared Result Foundation - generic test analysis, null if not a TestAnalysis workflow
     public AnalysisDetailDto? Analysis { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProvenanceSummaryDto? ProvenanceSummary { get; set; }
     public List<PathogenObservationDetailDto> PathogenObservations { get; set; } = new();
     public List<BiochemicalResultDetailDto> BiochemicalResults { get; set; } = new();
     public List<WorkflowHistoryDetailDto> WorkflowHistory { get; set; } = new();

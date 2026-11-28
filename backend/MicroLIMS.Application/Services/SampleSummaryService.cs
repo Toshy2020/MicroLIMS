@@ -398,6 +398,9 @@ public class SampleSummaryService
             TestOrders = effectiveTestOrders.Select(order => SampleSummaryTestOrderBuilder.Build(order, data, NameOf)).ToList()
         };
 
+        if (dto.TestOrders.Any(o => o.ProvenanceSummary is not null))
+            dto.ManualEntryCount = dto.TestOrders.Sum(o => o.ProvenanceSummary?.ManualCount ?? 0);
+
         var sopNotices = await TestOrderSopDisplay.ReadNoticesAsync(_db, effectiveTestOrders, data.Now, ct);
         foreach (var orderDto in dto.TestOrders)
             orderDto.NewerSopRevision = sopNotices.GetValueOrDefault(orderDto.TestOrderId);

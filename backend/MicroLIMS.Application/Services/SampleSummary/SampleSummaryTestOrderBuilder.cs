@@ -63,6 +63,41 @@ public static class SampleSummaryTestOrderBuilder
             locationDtos = new List<SampleLocationDetailDto>();
         }
 
+        var analysis = activeAnalyses.Where(e => e.TestOrderId == order.Id).Select(e => new AnalysisDetailDto
+        {
+            Id = e.Id,
+            TestOrderId = e.TestOrderId,
+            AnalysisType = e.AnalysisType,
+            EquipmentId = e.EquipmentId,
+            EquipmentCode = e.EquipmentCode,
+            EquipmentName = e.EquipmentName,
+            AnalysedAt = e.AnalysedAt,
+            UnitAmount = e.UnitAmount,
+            ConditionsJson = e.ConditionsJson,
+            ValidityRecordType = e.ValidityRecordType,
+            ValidityRecordId = e.ValidityRecordId,
+            EnteredByName = NameOf(e.EnteredByUserId),
+            EnteredAt = e.EnteredAt,
+            Comment = e.Comment,
+            ParameterResults = e.Results.Select(r => new ParameterResultDetailDto
+            {
+                Id = r.Id,
+                SpecificationId = r.SpecificationId,
+                ParameterName = r.ParameterName,
+                ReportedValue = r.ReportedValue,
+                ReportedDisplay = r.ReportedDisplay,
+                Unit = r.Unit,
+                SpecLimit = r.SpecLimit,
+                ResultBasis = r.ResultBasis,
+                ComparisonStatus = r.ComparisonStatus,
+                OverRange = r.OverRange,
+                BelowLoq = r.BelowLoq,
+                CalculationJson = r.CalculationJson,
+                StageReached = r.StageReached,
+                Readings = r.Readings
+            }).ToList()
+        }).FirstOrDefault();
+
         return new TestOrderSummaryDetailDto
         {
             TestOrderId = order.Id,
@@ -114,40 +149,8 @@ public static class SampleSummaryTestOrderBuilder
             EnteredByName = NameOf(r.EnteredByUserId),
             EnteredAt = r.EnteredAt
         }).ToList(),
-        Analysis = activeAnalyses.Where(e => e.TestOrderId == order.Id).Select(e => new AnalysisDetailDto
-        {
-            Id = e.Id,
-            TestOrderId = e.TestOrderId,
-            AnalysisType = e.AnalysisType,
-            EquipmentId = e.EquipmentId,
-            EquipmentCode = e.EquipmentCode,
-            EquipmentName = e.EquipmentName,
-            AnalysedAt = e.AnalysedAt,
-            UnitAmount = e.UnitAmount,
-            ConditionsJson = e.ConditionsJson,
-            ValidityRecordType = e.ValidityRecordType,
-            ValidityRecordId = e.ValidityRecordId,
-            EnteredByName = NameOf(e.EnteredByUserId),
-            EnteredAt = e.EnteredAt,
-            Comment = e.Comment,
-            ParameterResults = e.Results.Select(r => new ParameterResultDetailDto
-            {
-                Id = r.Id,
-                SpecificationId = r.SpecificationId,
-                ParameterName = r.ParameterName,
-                ReportedValue = r.ReportedValue,
-                ReportedDisplay = r.ReportedDisplay,
-                Unit = r.Unit,
-                SpecLimit = r.SpecLimit,
-                ResultBasis = r.ResultBasis,
-                ComparisonStatus = r.ComparisonStatus,
-                OverRange = r.OverRange,
-                BelowLoq = r.BelowLoq,
-                CalculationJson = r.CalculationJson,
-                StageReached = r.StageReached,
-                Readings = r.Readings
-            }).ToList()
-        }).FirstOrDefault(),
+        Analysis = analysis,
+        ProvenanceSummary = ProvenanceSummaryExtractor.Extract(analysis),
         PathogenObservations = pathogenObservations.Where(p => p.TestOrderId == order.Id).Select(p => new PathogenObservationDetailDto
         {
             StepName = p.StepName,

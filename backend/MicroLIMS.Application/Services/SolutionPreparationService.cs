@@ -8,7 +8,10 @@ using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
@@ -21,7 +24,8 @@ public record PreparationComponentInput(int ComponentId, int? MaterialId, decima
 public record SavePreparationRequest(
     List<PreparationComponentInput> Components, decimal? FinalVolumeMl, decimal? MeasuredPh,
     int? AutoclaveEquipmentId = null, string? AutoclaveProgram = null, string? LoadType = null,
-    decimal? AutoclaveTemperature = null, int? AutoclaveCycleTime = null, int? AutoclaveCycleNumber = null);
+    decimal? AutoclaveTemperature = null, int? AutoclaveCycleTime = null, int? AutoclaveCycleNumber = null,
+    CapturedValueInput? MeasuredPhCapture = null);
 public record CompletePreparationRequest(string Password, string? Comment);
 public record LotOption(int MaterialId, string BatchNumber, DateTime? ExpiryDate, decimal QuantityRemaining, MaterialUnit Unit, bool Usable, string? Reason, decimal? Purity);
 public record SourcePreparationOption(int PreparationId, string? Code, DateTime? PreparedAt, DateTime? ExpiresAt, ApprovalGateStatus? ApprovalStatus, bool Usable, string? Reason);
@@ -46,19 +50,22 @@ public class SolutionPreparationService
     private readonly MaterialService _materials;
     private readonly IElectronicSignatureService _signatures;
     private readonly ILabClock _clock;
+    private readonly CapturedValueService? _capturedValues;
 
     public SolutionPreparationService(
         IMicroLimsDbContext db,
         IUserSectionScopeService scope,
         MaterialService materials,
         IElectronicSignatureService signatures,
-        ILabClock? clock = null)
+        ILabClock? clock = null,
+        CapturedValueService? capturedValues = null)
     {
         _db = db;
         _scope = scope;
         _materials = materials;
         _signatures = signatures;
         _clock = clock ?? LabClock.Default;
+        _capturedValues = capturedValues;
     }
 
     public async Task<List<SolutionPreparationListItem>> GetAllAsync(int userId, SolutionPreparationStatus? status, SolutionType? type, CancellationToken ct = default)
@@ -317,18 +324,50 @@ public class SolutionPreparationService
                 MessageCodes.SolutionFinalVolumeInvalid,
                 "Final volume must be greater than zero.");
 
-        if (r.MeasuredPh.HasValue && (r.MeasuredPh.Value < 0 || r.MeasuredPh.Value > 14))
-            throw new BusinessRuleException(
-                MessageCodes.SolutionMeasuredPhOutOfRange,
-                "Measured pH must be between 0 and 14.");
+        decimal? resolvedPh = null;
+        ValueProvenance? resolvedPhProvenance = null;
+        int? phReadingId = null;
 
-        prep.FinalVolumeMl = r.FinalVolumeMl;
-        prep.MeasuredPh = r.MeasuredPh;
+        if (r.MeasuredPhCapture is not null || r.MeasuredPh.HasValue)
+        {
+            if (_capturedValues is not null)
+            {
+                (resolvedPh, resolvedPhProvenance, phReadingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                    r.MeasuredPhCapture,
+                    r.MeasuredPh,
+                    new CapturedFieldSpec(InstrumentReadingKind.Ph, "pH", prep.SectionId),
+                    ct);
+            }
+            else
+            {
+                resolvedPh = r.MeasuredPhCapture?.Value ?? r.MeasuredPh;
+            }
+
+            if (resolvedPh.HasValue && (resolvedPh.Value < 0 || resolvedPh.Value > 14))
+                throw new BusinessRuleException(
+                    MessageCodes.SolutionMeasuredPhOutOfRange,
+                    "Measured pH must be between 0 and 14.");
+        }
 
         await ApplySterilizationAsync(prep, snapshot, r, ct);
 
-        _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync(ct);
+        await UnitOfWork.RunAsync(_db, async () =>
+        {
+            prep.FinalVolumeMl = r.FinalVolumeMl;
+            prep.MeasuredPh = resolvedPh;
+            prep.MeasuredPhProvenance = resolvedPhProvenance;
+
+            _db.CurrentUserId = userId;
+            await _db.SaveChangesAsync(ct);
+
+            if (_capturedValues is not null && phReadingId.HasValue)
+            {
+                await _capturedValues.RecordReadingUsesAsync(
+                    [(phReadingId.Value, nameof(SolutionPreparation), prep.Id, nameof(SolutionPreparation.MeasuredPh))],
+                    userId,
+                    ct);
+            }
+        }, ct);
 
         return await GetByIdAsync(id, userId, ct);
     }

@@ -1,19 +1,21 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.MasterData;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 
 namespace MicroLIMS.Application.Workflows;
 
-public record TitrationStandardInput(int MaterialId, decimal WeightMg, decimal TitreMl);
-public record TitrationReplicateInput(decimal SampleWeightMg, decimal TitrantVolumeMl);
+public record TitrationStandardInput(int MaterialId, decimal WeightMg, decimal TitreMl, CapturedValueInput? WeightCapture = null);
+public record TitrationReplicateInput(decimal SampleWeightMg, decimal TitrantVolumeMl, CapturedValueInput? WeightCapture = null);
 
 public record TitrationPayload(
     DateTime AnalysedAt,
@@ -69,18 +71,33 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                 MessageCodes.TitrationExactReplicateCountRequired,
                 $"Exactly {cfg.ReplicateCount} replicate(s) are required.",
                 new Dictionary<string, string> { ["count"] = cfg.ReplicateCount.ToString(CultureInfo.InvariantCulture) });
+
+        var usedReadingIds = new HashSet<int>();
+        var pendingUses = new List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>();
+        var resolvedReplicates = new List<(decimal SampleWeightMg, ValueProvenance? Provenance)>(p.Replicates.Count);
         for (int i = 0; i < p.Replicates.Count; i++)
         {
-            if (p.Replicates[i].SampleWeightMg <= 0m)
+            var rep = p.Replicates[i];
+            var (resolvedWeight, repProvenance, repReadingId) = await ResolveCapturedWeightWithoutUseAsync(
+                rep.WeightCapture,
+                rep.SampleWeightMg > 0m ? rep.SampleWeightMg : null,
+                "mg",
+                order.SectionId,
+                usedReadingIds,
+                cancellationToken);
+            if (resolvedWeight <= 0m)
                 throw new BusinessRuleException(
                     MessageCodes.TitrationReplicateSampleWeightPositive,
                     $"Replicate {i + 1}: sample weight must be greater than zero.",
                     new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
-            if (p.Replicates[i].TitrantVolumeMl <= 0m)
+            if (rep.TitrantVolumeMl <= 0m)
                 throw new BusinessRuleException(
                     MessageCodes.TitrationReplicateTitrantVolumePositive,
                     $"Replicate {i + 1}: titrant volume must be greater than zero.",
                     new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
+            resolvedReplicates.Add((resolvedWeight, repProvenance));
+            if (repReadingId.HasValue)
+                pendingUses.Add((repReadingId.Value, nameof(TestOrder), order.Id, $"Titration.Replicate[{i}].SampleWeightMg"));
         }
 
         if (cfg.BlankRequired)
@@ -177,7 +194,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
             throw new BusinessRuleException(MessageCodes.TitrationNoTitrantWarningToAcknowledge, "No titrant warning to acknowledge.");
 
         // ---- standards (relative) ----
-        List<(decimal W, decimal Purity, decimal Moisture, decimal Titre)> stdRows = new();
+        List<(decimal W, decimal Purity, decimal Moisture, decimal Titre, ValueProvenance? Provenance)> stdRows = new();
         decimal? deductQuantity = null;
         Material? deductLot = null;
         if (relative)
@@ -186,10 +203,22 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                 throw new BusinessRuleException(MessageCodes.TitrationStandardCountRange, "One to three standard titrations are required for the relative calculation.");
             if (p.Standards.Select(s => s.MaterialId).Distinct().Count() != 1)
                 throw new BusinessRuleException(MessageCodes.TitrationStandardMustShareLot, "All standard titrations must use the same standard lot.");
-            foreach (var s in p.Standards)
+            var resolvedStandards = new List<(decimal WeightMg, decimal TitreMl, ValueProvenance? Provenance)>(p.Standards.Count);
+            for (int i = 0; i < p.Standards.Count; i++)
             {
-                if (s.WeightMg <= 0m) throw new BusinessRuleException(MessageCodes.TitrationStandardWeightPositive, "Standard weight must be greater than zero.");
+                var s = p.Standards[i];
+                var (stdWeight, stdProvenance, stdReadingId) = await ResolveCapturedWeightWithoutUseAsync(
+                    s.WeightCapture,
+                    s.WeightMg > 0m ? s.WeightMg : null,
+                    "mg",
+                    order.SectionId,
+                    usedReadingIds,
+                    cancellationToken);
+                if (stdWeight <= 0m) throw new BusinessRuleException(MessageCodes.TitrationStandardWeightPositive, "Standard weight must be greater than zero.");
                 if (s.TitreMl <= 0m) throw new BusinessRuleException(MessageCodes.TitrationStandardTitrePositive, "Standard titre must be greater than zero.");
+                resolvedStandards.Add((stdWeight, s.TitreMl, stdProvenance));
+                if (stdReadingId.HasValue)
+                    pendingUses.Add((stdReadingId.Value, nameof(TestOrder), order.Id, $"Titration.Standard[{i}].WeightMg"));
             }
             deductLot = await _db.Materials.FirstOrDefaultAsync(m => m.Id == p.Standards[0].MaterialId)
                 ?? throw new BusinessRuleException(MessageCodes.TitrationStandardMaterialNotFound, "Standard material not found.");
@@ -202,7 +231,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                     MessageCodes.TitrationStandardLotNoPurity,
                     $"Standard lot {deductLot.LotLabel} has no purity recorded.",
                     new Dictionary<string, string> { ["lot"] = deductLot.LotLabel });
-            decimal totalMg = p.Standards.Sum(s => s.WeightMg);
+            decimal totalMg = resolvedStandards.Sum(s => s.WeightMg);
             deductQuantity = deductLot.Unit switch
             {
                 MaterialUnit.Gram => totalMg / 1000m,
@@ -218,8 +247,8 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                     MessageCodes.TitrationStandardLotUnusable,
                     $"Standard lot {deductLot.LotLabel}: {check.Reason}",
                     new Dictionary<string, string> { ["lot"] = deductLot.LotLabel, ["reason"] = check.Reason ?? string.Empty });
-            foreach (var s in p.Standards)
-                stdRows.Add((s.WeightMg, deductLot.Purity.Value, deductLot.MoisturePercent ?? 0m, s.TitreMl));
+            foreach (var s in resolvedStandards)
+                stdRows.Add((s.WeightMg, deductLot.Purity.Value, deductLot.MoisturePercent ?? 0m, s.TitreMl, s.Provenance));
         }
         else if (p.Standards is { Count: > 0 })
             throw new BusinessRuleException(MessageCodes.TitrationStandardsOnlyForRelative, "Standard titrations are only used with the relative calculation.");
@@ -237,11 +266,11 @@ public sealed class TitrationRecorder : TestWorkflowSupport
         if (relative)
         {
             var ks = new List<decimal>();
-            foreach (var (w, purity, mc, titre) in stdRows)
+            foreach (var (w, purity, mc, titre, provenance) in stdRows)
             {
                 decimal ks1 = TitrationEngine.StandardK(w, purity, mc, TitrationEngine.NetVolume(false, Corr(titre), blankC));
                 ks.Add(ks1);
-                kRows.Add(new { weightMg = w, titreMl = titre, correctedTitreMl = Corr(titre), k = ks1 });
+                kRows.Add(new { weightMg = w, weightProvenance = CapturedValueMapper.ToDto(provenance), titreMl = titre, correctedTitreMl = Corr(titre), k = ks1 });
             }
             k = ks.Average();
         }
@@ -290,7 +319,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
             {
                 try
                 {
-                    values.Add(TitrationEngine.ApplyBasis(mgs[i], p.Replicates[i].SampleWeightMg, spec.ResultBasis.Value,
+                    values.Add(TitrationEngine.ApplyBasis(mgs[i], resolvedReplicates[i].SampleWeightMg, spec.ResultBasis.Value,
                         moisture?.Percent, p.AverageUnitWeightMg, labelClaim));
                 }
                 catch (InvalidOperationException ex)
@@ -331,6 +360,13 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                     mean = summary.Mean, rsd = summary.RsdPercent, n = values.Count,
                     maxRsdPercent = t.TitrationMaxRsdPercent, rsdExceeded = summary.RsdExceeded,
                     basis = spec.ResultBasis.ToString(), replicates = values,
+                    replicateWeights = resolvedReplicates.Select((r, i) => new
+                    {
+                        replicateNo = i + 1,
+                        sampleWeightMg = r.SampleWeightMg,
+                        weightProvenance = CapturedValueMapper.ToDto(r.Provenance),
+                    }),
+                    standardWeightProvenances = stdRows.Select(s => CapturedValueMapper.ToDto(s.Provenance)),
                 }, SnapshotJson.Options),
                 IsActive = true,
             };
@@ -338,7 +374,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                 pr.Readings.Add(new ResultReading
                 {
                     Kind = ReadingKind.Titration, Index = i + 1,
-                    Value1 = p.Replicates[i].SampleWeightMg, Value2 = p.Replicates[i].TitrantVolumeMl, Value3 = corrected[i],
+                    Value1 = resolvedReplicates[i].SampleWeightMg, Value2 = p.Replicates[i].TitrantVolumeMl, Value3 = corrected[i],
                     ComputedValue = values[i],
                 });
             parameterResults.Add(pr);
@@ -383,8 +419,14 @@ public sealed class TitrationRecorder : TestWorkflowSupport
             {
                 lotId = deductLot.Id, lotLabel = deductLot.LotLabel, kind = deductLot.MaterialType.ToString(),
                 purityPercent = deductLot.Purity, moisturePercent = deductLot.MoisturePercent,
-                totalWeightMg = p.Standards!.Sum(s => s.WeightMg), entries = kRows, k,
+                totalWeightMg = stdRows.Sum(s => s.W), entries = kRows, k,
             },
+            replicates = resolvedReplicates.Select((r, i) => new
+            {
+                replicateNo = i + 1,
+                sampleWeightMg = r.SampleWeightMg,
+                weightProvenance = CapturedValueMapper.ToDto(r.Provenance),
+            }),
             replicateMg = mgs,
             results = perSpecJson,
             warnings,
@@ -393,7 +435,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
 
         var lotToDeduct = deductLot;
         var quantityToDeduct = deductQuantity;
-        return await PersistTestAnalysisAndFinalizeAsync(
+        var result = await PersistTestAnalysisAndFinalizeAsync(
             order, WorkflowType.Titration, p.EquipmentId, analysedAtUtc, conditionsJson, parameterResults,
             ResultType.Numeric, p.Password, p.Comment, "Titration", userId, ipAddress,
             beforeSigned: ackJustification == null ? null : () => _signatureService.SignAsync(
@@ -405,6 +447,9 @@ public sealed class TitrationRecorder : TestWorkflowSupport
                 lotToDeduct.LastModifiedByUserId = userId;
                 lotToDeduct.LastModifiedAt = nowUtc;
             });
+
+        await RecordCapturedReadingUsesAsync(pendingUses, userId, cancellationToken);
+        return result;
     }
 
     private async Task<(SolutionPreparation Prep, TitrantPreparationOption Opt, SolutionMasterResponse Snap)> LoadPreparationAsync(

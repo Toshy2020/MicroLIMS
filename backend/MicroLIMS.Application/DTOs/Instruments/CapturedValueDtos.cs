@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.DTOs.Instruments;
 
@@ -20,6 +21,19 @@ public sealed record ValueProvenanceDto(
     int? EquipmentId,
     InstrumentRoute? Route,
     string? ManualReason);
+
+public static class CapturedValueMapper
+{
+    public static ValueProvenanceDto? ToDto(ValueProvenance? provenance) =>
+        provenance is null
+            ? null
+            : new ValueProvenanceDto(
+                provenance.Source,
+                provenance.ReadingId,
+                provenance.EquipmentId,
+                provenance.Route,
+                provenance.ManualReason);
+}
 
 public sealed record BalanceCheckWeightDto(
     int Id,

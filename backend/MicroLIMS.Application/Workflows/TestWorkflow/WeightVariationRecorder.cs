@@ -3,11 +3,13 @@ using MicroLIMS.Shared.Messages;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Shared.Constants;
 
@@ -109,9 +111,8 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
             ? JsonSerializer.Serialize(payload.Conditions)
             : null;
 
-        var unitInputs = payload.Units
-            .Select(u => new WeightVariationUnitInput(u.WeightMg, u.GrossMg, u.ShellMg))
-            .ToList();
+        var (unitInputs, unitProvenances, pendingUses) = await ResolveUnitsAsync(
+            spec.DosageForm.Value, payload.Units, order.SectionId, stage: 1, order.Id, cancellationToken);
 
         var evalResult = WeightVariationEvaluator.Evaluate(spec.DosageForm.Value, unitInputs, config);
 
@@ -166,6 +167,7 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
         for (int i = 0; i < evalResult.Units.Count; i++)
         {
             var u = evalResult.Units[i];
+            var prov = unitProvenances[i];
             unitDataList.Add(new WeightVariationUnitData(
                 Stage: 1,
                 UnitIndex: u.UnitIndex,
@@ -174,7 +176,10 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
                 ShellMg: u.ShellMg,
                 NetMg: u.NetMg,
                 DeviationPercent: u.DeviationPercent,
-                Passed: u.Passed));
+                Passed: u.Passed,
+                WeightProvenance: prov.Weight,
+                GrossProvenance: prov.Gross,
+                ShellProvenance: prov.Shell));
         }
 
         var calcData = new WeightVariationCalculationData(
@@ -245,6 +250,7 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
         _db.TestAnalyses.Add(entry);
         await _publisher.ResolveAsync($"TestReturned:test:{order.Id}");
         await _db.SaveChangesAsync();
+        await RecordCapturedReadingUsesAsync(pendingUses, userId, cancellationToken);
 
         var outcomeSummary = $"{paramResult.ParameterName}: {paramResult.ReportedDisplay}";
 
@@ -371,15 +377,15 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
                 $"Stage 2 weight variation requires exactly {config.CapsuleS2ExtraUnits} units.",
                 new Dictionary<string, string> { ["count"] = config.CapsuleS2ExtraUnits.ToString(CultureInfo.InvariantCulture) });
 
+        var (stage2Inputs, stage2Provenances, pendingUses) = await ResolveUnitsAsync(
+            prevCalc.DosageForm, payload.Units, order.SectionId, stage: 2, order.Id, cancellationToken);
+
         var allUnits = new List<WeightVariationUnitInput>();
         foreach (var r in paramResult.Readings.OrderBy(r => r.Index))
         {
             allUnits.Add(new WeightVariationUnitInput(WeightMg: null, GrossMg: r.Value1, ShellMg: r.Value2));
         }
-        foreach (var u in payload.Units)
-        {
-            allUnits.Add(new WeightVariationUnitInput(u.WeightMg, u.GrossMg, u.ShellMg));
-        }
+        allUnits.AddRange(stage2Inputs);
 
         var evalResult = WeightVariationEvaluator.Evaluate(prevCalc.DosageForm, allUnits, config);
 
@@ -430,6 +436,8 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
         {
             var u = evalResult.Units[i];
             int stage = i < config.UnitCount ? 1 : 2;
+            var prevUnit = i < prevCalc.Units.Count ? prevCalc.Units[i] : null;
+            var s2Prov = stage == 2 ? stage2Provenances[i - config.UnitCount] : default;
             unitDataList.Add(new WeightVariationUnitData(
                 Stage: stage,
                 UnitIndex: u.UnitIndex,
@@ -438,7 +446,10 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
                 ShellMg: u.ShellMg,
                 NetMg: u.NetMg,
                 DeviationPercent: u.DeviationPercent,
-                Passed: u.Passed));
+                Passed: u.Passed,
+                WeightProvenance: stage == 1 ? prevUnit?.WeightProvenance : s2Prov.Weight,
+                GrossProvenance: stage == 1 ? prevUnit?.GrossProvenance : s2Prov.Gross,
+                ShellProvenance: stage == 1 ? prevUnit?.ShellProvenance : s2Prov.Shell));
         }
 
         var calcData = new WeightVariationCalculationData(
@@ -459,6 +470,7 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
         paramResult.ReportedDisplay = evalResult.Outcome == DissolutionStageOutcome.Complies ? "Complies" : "Does not comply";
 
         await _db.SaveChangesAsync();
+        await RecordCapturedReadingUsesAsync(pendingUses, userId, cancellationToken);
 
         var outcomeSummary = $"{paramResult.ParameterName}: {paramResult.ReportedDisplay}";
         ResultStatus overallStatus = paramResult.ComparisonStatus;
@@ -483,5 +495,63 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
         await _db.SaveChangesAsync();
 
         return new TestWorkflowResult(outcomeSummary, true, true, outcomeSummary, null, null, overallStatus);
+    }
+
+    private async Task<(
+        List<WeightVariationUnitInput> Inputs,
+        List<(ValueProvenance? Weight, ValueProvenance? Gross, ValueProvenance? Shell)> Provenances,
+        List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)> PendingUses)> ResolveUnitsAsync(
+        DosageForm dosageForm,
+        IReadOnlyList<WeightVariationUnitPayload> units,
+        int sectionId,
+        int stage,
+        int testOrderId,
+        CancellationToken ct)
+    {
+        var inputs = new List<WeightVariationUnitInput>(units.Count);
+        var provenances = new List<(ValueProvenance? Weight, ValueProvenance? Gross, ValueProvenance? Shell)>(units.Count);
+        var pendingUses = new List<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>();
+        var usedReadingIds = new HashSet<int>();
+
+        async Task<(decimal? Value, ValueProvenance? Provenance)> ResolveOptionalFieldAsync(
+            CapturedValueInput? capture,
+            decimal? bare,
+            int unitIndex,
+            string fieldName)
+        {
+            if (capture is null && !bare.HasValue
+                && (_capturedValues is null || !await _capturedValues.IsFieldConnectedAsync(InstrumentReadingKind.Weight, sectionId, ct)))
+            {
+                return (null, null);
+            }
+
+            var (val, prov, rid) = await ResolveCapturedWeightWithoutUseAsync(capture, bare, "mg", sectionId, usedReadingIds, ct);
+            if (rid.HasValue)
+                pendingUses.Add((rid.Value, nameof(TestOrder), testOrderId, $"WeightVariation.Stage{stage}.Unit[{unitIndex}].{fieldName}"));
+            return (val, prov);
+        }
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            var u = units[i];
+            if (dosageForm == DosageForm.Tablet)
+            {
+                var (w, wProv) = await ResolveOptionalFieldAsync(u.WeightCapture, u.WeightMg, i, "WeightMg");
+                decimal? gross = u.GrossMg ?? (u.GrossCapture is not null ? 0m : null);
+                decimal? shell = u.ShellMg ?? (u.ShellCapture is not null ? 0m : null);
+                inputs.Add(new WeightVariationUnitInput(w, gross, shell));
+                provenances.Add((wProv, null, null));
+            }
+            else
+            {
+                decimal? weight = u.WeightMg ?? (u.WeightCapture is not null ? 0m : null);
+                var (gross, gProv) = await ResolveOptionalFieldAsync(u.GrossCapture, u.GrossMg, i, "GrossMg");
+                var (shell, sProv) = await ResolveOptionalFieldAsync(u.ShellCapture, u.ShellMg, i, "ShellMg");
+                inputs.Add(new WeightVariationUnitInput(weight, gross, shell));
+                provenances.Add((null, gProv, sProv));
+            }
+        }
+
+        return (inputs, provenances, pendingUses);
     }
 }

@@ -30,6 +30,19 @@ public class CapturedValueService
         _clock = clock ?? LabClock.Default;
     }
 
+    public Task<bool> IsFieldConnectedAsync(InstrumentReadingKind kind, int sectionId, CancellationToken ct = default)
+    {
+        var requiredEquipmentType = MapRequiredEquipmentType(kind);
+        return _db.Equipment
+            .AsNoTracking()
+            .AnyAsync(e =>
+                e.SectionId == sectionId
+                && e.Type == requiredEquipmentType
+                && e.InstrumentFormatId != null
+                && e.InstrumentFormat != null
+                && e.InstrumentFormat.IsActive, ct);
+    }
+
     public async Task<(decimal Value, ValueProvenance Provenance)> ResolveAsync(
         CapturedValueInput input,
         CapturedFieldSpec spec,
@@ -38,6 +51,128 @@ public class CapturedValueService
         string fieldKey,
         int userId,
         CancellationToken ct = default)
+    {
+        var (value, provenance, readingId) = await ResolveWithoutUseAsync(input, spec, ct);
+        if (readingId.HasValue)
+        {
+            await RecordReadingUsesAsync([(readingId.Value, targetEntity, targetId, fieldKey)], userId, ct);
+        }
+        return (value, provenance);
+    }
+
+    /// <summary>
+    /// Resolves a connected field that accepts either a <see cref="CapturedValueInput"/> or a legacy bare value.
+    /// Refuses bare numeric values when the field is connected in the section.
+    /// </summary>
+    public async Task<(decimal Value, ValueProvenance Provenance)> ResolveFieldAsync(
+        CapturedValueInput? captureInput,
+        decimal? bareValue,
+        CapturedFieldSpec spec,
+        string targetEntity,
+        int targetId,
+        string fieldKey,
+        int userId,
+        CancellationToken ct = default)
+    {
+        var (value, provenance, readingId) = await ResolveFieldWithoutUseAsync(captureInput, bareValue, spec, ct);
+        if (readingId.HasValue)
+        {
+            await RecordReadingUsesAsync([(readingId.Value, targetEntity, targetId, fieldKey)], userId, ct);
+        }
+        return (value, provenance);
+    }
+
+    internal async Task<(decimal Value, ValueProvenance Provenance, int? UsedReadingId)> ResolveFieldWithoutUseAsync(
+        CapturedValueInput? captureInput,
+        decimal? bareValue,
+        CapturedFieldSpec spec,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        if (captureInput is not null)
+        {
+            var effectiveInput = !captureInput.ReadingId.HasValue && !captureInput.Value.HasValue && bareValue.HasValue
+                ? captureInput with { Value = bareValue }
+                : captureInput;
+            return await ResolveWithoutUseAsync(effectiveInput, spec, ct);
+        }
+
+        if (await IsFieldConnectedAsync(spec.Kind, spec.SectionId, ct))
+        {
+            throw CreateMissingCaptureException(spec.Kind);
+        }
+
+        if (!bareValue.HasValue)
+        {
+            throw new BusinessRuleException(
+                MessageCodes.InstrumentCapturedValueRequired,
+                "A numeric value is required.");
+        }
+
+        return (bareValue.Value, new ValueProvenance { Source = ValueSource.Manual }, null);
+    }
+
+    internal async Task RecordReadingUsesAsync(
+        IEnumerable<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)> uses,
+        int userId,
+        CancellationToken ct = default)
+    {
+        var list = uses as IReadOnlyList<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)>
+            ?? uses.ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        var seen = new HashSet<int>();
+        foreach (var use in list)
+        {
+            if (!seen.Add(use.ReadingId))
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.InstrumentReadingAlreadyUsed,
+                    $"Instrument reading {use.ReadingId} has already been used.",
+                    new Dictionary<string, string> { ["readingId"] = use.ReadingId.ToString(CultureInfo.InvariantCulture) });
+            }
+        }
+
+        var nowUtc = _clock.UtcNow.UtcDateTime;
+        await UnitOfWork.RunAsync(_db, async () =>
+        {
+            _db.CurrentUserId = userId;
+            foreach (var use in list)
+            {
+                _db.InstrumentReadingUses.Add(new InstrumentReadingUse
+                {
+                    ReadingId = use.ReadingId,
+                    TargetEntity = use.TargetEntity,
+                    TargetId = use.TargetId,
+                    FieldKey = use.FieldKey,
+                    UsedByUserId = userId,
+                    UsedAtUtc = nowUtc
+                });
+            }
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23505" })
+            {
+                var readingId = list[0].ReadingId;
+                throw new BusinessRuleException(
+                    MessageCodes.InstrumentReadingAlreadyUsed,
+                    $"Instrument reading {readingId} has already been used.",
+                    new Dictionary<string, string> { ["readingId"] = readingId.ToString(CultureInfo.InvariantCulture) });
+            }
+        }, ct);
+    }
+
+    private async Task<(decimal Value, ValueProvenance Provenance, int? UsedReadingId)> ResolveWithoutUseAsync(
+        CapturedValueInput input,
+        CapturedFieldSpec spec,
+        CancellationToken ct)
     {
         if (input is null)
         {
@@ -49,38 +184,29 @@ public class CapturedValueService
         ArgumentNullException.ThrowIfNull(spec);
 
         var requiredEquipmentType = MapRequiredEquipmentType(spec.Kind);
-        var isConnected = await _db.Equipment
-            .AsNoTracking()
-            .AnyAsync(e =>
-                e.SectionId == spec.SectionId
-                && e.Type == requiredEquipmentType
-                && e.InstrumentFormatId != null
-                && e.InstrumentFormat != null
-                && e.InstrumentFormat.IsActive, ct);
+        var isConnected = await IsFieldConnectedAsync(spec.Kind, spec.SectionId, ct);
 
         if (input.ReadingId.HasValue)
         {
-            return await ResolveReadingAsync(
+            var (value, provenance) = await ValidateReadingAsync(
                 input.ReadingId.Value,
                 spec,
                 requiredEquipmentType,
                 expectedEquipmentId: null,
                 enforceBalanceUsability: spec.Kind == InstrumentReadingKind.Weight,
-                targetEntity,
-                targetId,
-                fieldKey,
-                userId,
                 ct);
+            return (value, provenance, input.ReadingId.Value);
         }
 
         if (isConnected)
         {
-            return await ResolveTypedAsync(
+            var typed = await ResolveTypedAsync(
                 input,
                 spec,
                 requiredEquipmentType,
                 enforceBalanceUsability: spec.Kind == InstrumentReadingKind.Weight,
                 ct);
+            return (typed.Value, typed.Provenance, null);
         }
 
         // Not connected in this laboratory section: keep legacy manual entry behavior with no equipment or reason required.
@@ -91,11 +217,11 @@ public class CapturedValueService
                 "A numeric value is required.");
         }
 
-        var value = string.IsNullOrWhiteSpace(input.Unit)
+        var valueNoConnect = string.IsNullOrWhiteSpace(input.Unit)
             ? input.Value.Value
             : InstrumentUnitConverter.ConvertExact(input.Value.Value, input.Unit, spec.TargetUnit);
 
-        return (value, new ValueProvenance { Source = ValueSource.Manual });
+        return (valueNoConnect, new ValueProvenance { Source = ValueSource.Manual }, null);
     }
 
     /// <summary>
@@ -166,6 +292,26 @@ public class CapturedValueService
         int targetId,
         string fieldKey,
         int userId,
+        CancellationToken ct)
+    {
+        var (convertedValue, provenance) = await ValidateReadingAsync(
+            readingId,
+            spec,
+            requiredEquipmentType,
+            expectedEquipmentId,
+            enforceBalanceUsability,
+            ct);
+
+        await RecordReadingUsesAsync([(readingId, targetEntity, targetId, fieldKey)], userId, ct);
+        return (convertedValue, provenance);
+    }
+
+    private async Task<(decimal Value, ValueProvenance Provenance)> ValidateReadingAsync(
+        int readingId,
+        CapturedFieldSpec spec,
+        EquipmentType requiredEquipmentType,
+        int? expectedEquipmentId,
+        bool enforceBalanceUsability,
         CancellationToken ct)
     {
         var reading = await _db.InstrumentReadings
@@ -280,32 +426,6 @@ public class CapturedValueService
                 ct);
         }
 
-        await UnitOfWork.RunAsync(_db, async () =>
-        {
-            _db.CurrentUserId = userId;
-            _db.InstrumentReadingUses.Add(new InstrumentReadingUse
-            {
-                ReadingId = reading.Id,
-                TargetEntity = targetEntity,
-                TargetId = targetId,
-                FieldKey = fieldKey,
-                UsedByUserId = userId,
-                UsedAtUtc = nowUtc
-            });
-
-            try
-            {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: "23505" })
-            {
-                throw new BusinessRuleException(
-                    MessageCodes.InstrumentReadingAlreadyUsed,
-                    $"Instrument reading {reading.Id} has already been used.",
-                    new Dictionary<string, string> { ["readingId"] = reading.Id.ToString(CultureInfo.InvariantCulture) });
-            }
-        }, ct);
-
         return (convertedValue, new ValueProvenance
         {
             Source = ValueSource.Instrument,
@@ -395,6 +515,19 @@ public class CapturedValueService
             ManualReason = trimmedReason
         });
     }
+
+    private static BusinessRuleException CreateMissingCaptureException(InstrumentReadingKind kind) => kind switch
+    {
+        InstrumentReadingKind.Weight => new BusinessRuleException(
+            MessageCodes.InstrumentBalanceSelectionOrReadingRequired,
+            "Select the balance and give a reason, or use a reading."),
+        InstrumentReadingKind.Ph => new BusinessRuleException(
+            MessageCodes.InstrumentMeterSelectionOrReadingRequired,
+            "Select the meter and give a reason, or use a reading."),
+        _ => new BusinessRuleException(
+            MessageCodes.InstrumentCapturedEquipmentRequired,
+            "Select the balance or meter used, or choose an instrument reading.")
+    };
 
     private static EquipmentType MapRequiredEquipmentType(InstrumentReadingKind kind) => kind switch
     {

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Application.Abstractions.Word;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -72,6 +73,7 @@ public class MediaSummaryService
             ManufacturerName = media.ManufacturerName,
             ManufacturerLot = media.ManufacturerLot,
             TotalWeight = media.TotalWeight,
+            TotalWeightProvenance = CapturedValueMapper.ToDto(media.TotalWeightProvenance),
             TotalVolume = media.TotalVolume,
             AutoclaveName = media.AutoclaveEquipment?.Name,
             AutoclaveProgram = media.AutoclaveProgram,
@@ -80,6 +82,7 @@ public class MediaSummaryService
             CycleTime = media.CycleTime,
             CycleNumber = media.CycleNumber,
             Ph = media.Ph,
+            PhProvenance = CapturedValueMapper.ToDto(media.PhProvenance),
             ExpiryDate = media.ExpiryDate,
             PreparedAt = media.PreparedAt,
             // Legacy lots predate PreparedByUserId and carry 0 - say so

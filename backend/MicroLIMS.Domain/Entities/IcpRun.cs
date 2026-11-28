@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Domain.Entities;
 
@@ -61,6 +62,7 @@ public class IcpRunSample
     public TestOrder? TestOrder { get; set; }
     public IcpRunSampleStatus Status { get; set; }
     public decimal? ActualWeightG { get; set; } // Act.Wt, assay mode
+    public ValueProvenance? WeightProvenance { get; set; }
     public DateTime AssignedAt { get; set; }
     public int AssignedByUserId { get; set; }
     // One e-signature covers every sample assigned in the same action.

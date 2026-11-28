@@ -17150,7 +17150,38 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "WeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("HplcSampleReplicateId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("HplcSampleReplicateId");
+
+                            b1.ToTable("HplcSampleReplicates");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HplcSampleReplicateId");
+                        });
+
                     b.Navigation("HplcRunSample");
+
+                    b.Navigation("WeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.HplcSstAnalyte", b =>
@@ -17166,9 +17197,40 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("StandardMaterialId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "StandardWeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("HplcSstAnalyteId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("HplcSstAnalyteId");
+
+                            b1.ToTable("HplcSstAnalytes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HplcSstAnalyteId");
+                        });
+
                     b.Navigation("HplcSstRecord");
 
                     b.Navigation("StandardMaterial");
+
+                    b.Navigation("StandardWeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.HplcSstInjection", b =>
@@ -17299,11 +17361,42 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "WeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("IcpRunSampleId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("IcpRunSampleId");
+
+                            b1.ToTable("IcpRunSamples");
+
+                            b1.WithOwner()
+                                .HasForeignKey("IcpRunSampleId");
+                        });
+
                     b.Navigation("AssignmentSignature");
 
                     b.Navigation("IcpRun");
 
                     b.Navigation("TestOrder");
+
+                    b.Navigation("WeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.IcpSampleConcentration", b =>
@@ -17980,9 +18073,71 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "PhProvenance", b1 =>
+                        {
+                            b1.Property<int>("MediaId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("MediaId");
+
+                            b1.ToTable("Media");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MediaId");
+                        });
+
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "TotalWeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("MediaId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("MediaId");
+
+                            b1.ToTable("Media");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MediaId");
+                        });
+
                     b.Navigation("AutoclaveEquipment");
 
                     b.Navigation("Material");
+
+                    b.Navigation("PhProvenance");
+
+                    b.Navigation("TotalWeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.MediaAdditive", b =>
@@ -19602,9 +19757,40 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "MeasuredPhProvenance", b1 =>
+                        {
+                            b1.Property<int>("SolutionPreparationId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("SolutionPreparationId");
+
+                            b1.ToTable("SolutionPreparations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SolutionPreparationId");
+                        });
+
                     b.Navigation("AutoclaveEquipment");
 
                     b.Navigation("HplcMethod");
+
+                    b.Navigation("MeasuredPhProvenance");
 
                     b.Navigation("ReleaseSignature");
 

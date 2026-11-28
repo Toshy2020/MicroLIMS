@@ -914,6 +914,8 @@
   "Instrument.BalanceNotCheckedToday": "Balance {{code}} has no passed check today.",
   "Instrument.BalanceBelowMinimumWeight": "{{value}} is below the minimum weight of {{min}} for balance {{code}}.",
   "Instrument.BalanceCheckRequestRequired": "Balance check request payload is required.",
+  "Instrument.BalanceSelectionOrReadingRequired": "Select the balance and give a reason, or use a reading.",
+  "Instrument.MeterSelectionOrReadingRequired": "Select the meter and give a reason, or use a reading.",
   "Item.CannotDeleteNotApplicable": "Cannot delete '{{name}}' - it has {{naCount}} not-applicable record(s). Freeze it instead to keep that history.",
   "Item.CannotDeleteUsed": "Cannot delete '{{name}}' - it has been used to receive {{sampleCount}} sample(s). Freeze it instead to stop new samples without losing history.",
   "Item.DeleteBlockedByChangeControlGate": "Delete or retire this item's specifications first; each specification change needs an approved change control.",

@@ -1,6 +1,7 @@
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using System.Text.Json;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
@@ -59,6 +60,7 @@ public sealed class IcpMethodAssayRecorder : TestWorkflowSupport
                 theoreticalAmount = assay ? def.IcpTheoreticalAmount : null,
                 specificGravity = assay && def.IcpSampleForm == IcpSampleForm.Liquid ? def.IcpSpecificGravity : null,
                 actualWeightG = assay ? c.RunSample.ActualWeightG : null,
+                actualWeightProvenance = assay ? CapturedValueMapper.ToDto(c.RunSample.WeightProvenance) : null,
                 resultPpm = conc.ResultPpm,
                 reportedValue = row.Value,
                 display = row.Display,

@@ -14,6 +14,7 @@ public class SolutionPreparationConfiguration : IEntityTypeConfiguration<Solutio
         builder.Property(e => e.RecipeSnapshotJson).IsRequired().HasColumnType("jsonb");
         builder.Property(e => e.FinalVolumeMl).HasColumnType("decimal(12,4)");
         builder.Property(e => e.MeasuredPh).HasColumnType("decimal(4,2)");
+        builder.ConfigureValueProvenance(e => e.MeasuredPhProvenance);
 
         builder.Property(e => e.AutoclaveProgram).HasMaxLength(100);
         builder.Property(e => e.LoadType).HasMaxLength(100);

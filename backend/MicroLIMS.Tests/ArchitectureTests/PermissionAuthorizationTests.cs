@@ -38,9 +38,11 @@ public class PermissionAuthorizationTests
     [Fact]
     public void EveryPolicyInUse_IsMarkedEnforced()
     {
-        // The edge-agent policy is not a user permission; it is guarded by the AgentKey scheme.
+        // Machine-client policies are not user permissions; they are guarded by AgentKey / ClientKey schemes.
         var used = AuthorizeAttributes()
-            .Where(x => x.Attribute.Policy != MicroLIMS.API.Authorization.AgentKeyDefaults.Policy)
+            .Where(x => x.Attribute.Policy != MicroLIMS.API.Authorization.AgentKeyDefaults.Policy
+                     && x.Attribute.Policy != MicroLIMS.API.Authorization.ClientKeyDefaults.ErpPolicy
+                     && x.Attribute.Policy != MicroLIMS.API.Authorization.ClientKeyDefaults.ServiceAccountPolicy)
             .Select(x => x.Attribute.Policy).OfType<string>()
             .SelectMany(PermissionPolicyProvider.PermissionsFor).ToHashSet();
         Assert.Empty(used.Except(PermissionConstants.Enforced));

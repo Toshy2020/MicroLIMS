@@ -82,4 +82,8 @@ public static class SecurityEventCodes
     // ---- Instrument agents ----
     // A presented agent key was malformed, unknown, revoked, or its equipment is gone.
     public const string AgentAuthFailed = "AGENT_AUTH_FAILED";
+
+    // ---- Integration clients ----
+    // A presented client API key was malformed, unknown, expired, past overlap, or belongs to a revoked client.
+    public const string ClientAuthFailed = "CLIENT_AUTH_FAILED";
 }

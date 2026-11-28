@@ -192,6 +192,11 @@ public static class PermissionConstants
     public const string InstrumentsRead = "Instruments.Read";
     public const string InstrumentsManageChecks = "Instruments.ManageChecks";
 
+    // ERP / SAP QM integration (E2).
+    public const string ErpConfigure = "Erp.Configure";
+    public const string ErpMonitor = "Erp.Monitor";
+    public const string ErpApproveCorrection = "Erp.ApproveCorrection";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
@@ -222,7 +227,8 @@ public static class PermissionConstants
         CompetencyView, CompetencyManage, CompetencyOverride,
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
-        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
+        ErpConfigure, ErpMonitor, ErpApproveCorrection
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -242,7 +248,7 @@ public static class PermissionConstants
         DashboardsLabOverview, DashboardsReview, KpiView, KpiViewTeam,
         SamplesTrackAll, MonitoringPlanView, DocumentsTrainingViewMatrix,
         SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview,
-        InstrumentsConfigure
+        InstrumentsConfigure, ErpConfigure, ErpMonitor
     };
 
     // Default grants for the built-in Quality Assurance role (RoleType.Qa):
@@ -255,7 +261,8 @@ public static class PermissionConstants
         SectionsViewAll, SamplesTrackAll, DashboardsLabOverview, DashboardsReview,
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
-        QualityView, QualityRaise, QualityApprove, InstrumentsRead
+        QualityView, QualityRaise, QualityApprove, InstrumentsRead,
+        ErpMonitor, ErpApproveCorrection
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -283,7 +290,8 @@ public static class PermissionConstants
         TableViewsShare, DataExport,
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
-        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
+        ErpConfigure
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

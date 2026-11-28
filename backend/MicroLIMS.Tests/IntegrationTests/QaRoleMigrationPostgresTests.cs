@@ -25,7 +25,7 @@ public class QaRoleMigrationPostgresTests
     private static readonly string[] LaterQaGrants =
         [PermissionConstants.CompetencyView, PermissionConstants.OosView, PermissionConstants.OosRequestDeviation,
          PermissionConstants.QualityView, PermissionConstants.QualityRaise, PermissionConstants.QualityApprove,
-         PermissionConstants.InstrumentsRead];
+         PermissionConstants.InstrumentsRead, PermissionConstants.ErpMonitor, PermissionConstants.ErpApproveCorrection];
     private static readonly string[] OriginalQaGrants = PermissionConstants.QaGrants
         .Except(LaterQaGrants)
         .OrderBy(code => code, StringComparer.Ordinal)

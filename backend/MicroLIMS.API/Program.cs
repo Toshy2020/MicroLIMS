@@ -54,6 +54,9 @@ builder.Services.AddMicroLimsJwtAuthentication(jwtSettings);
 // Edge-agent keys (X-Agent-Key): an extra scheme used only by the InstrumentAgent policy.
 builder.Services.AddMicroLimsAgentAuthentication();
 
+// Integration client keys (X-Api-Key): used only by ErpClient / ServiceAccountClient policies.
+builder.Services.AddMicroLimsClientAuthentication();
+
 // Deny-by-default fallback + permission policies (see Extensions/AuthorizationExtensions.cs).
 builder.Services.AddMicroLimsAuthorization();
 builder.Services.AddControllers(options =>

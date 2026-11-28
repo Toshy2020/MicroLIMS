@@ -1,6 +1,7 @@
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Persistence.Helpers;
@@ -274,6 +275,7 @@ public static class DbSeeder
 
         SeedWorkflowTemplates(db);
         SeedConfigurationSettings(db);
+        SeedInstrumentFormats(db);
     }
 
     // The TestWorkflowEngine templates (TAMC/TYMC's single count step,
@@ -549,6 +551,9 @@ public static class DbSeeder
             (PermissionConstants.QualityInvestigate, "Investigate quality records, write CAPA plans and assess change impacts."),
             (PermissionConstants.QualityLabConclude, "Sign laboratory conclusions and laboratory reports on deviations and complaints."),
             (PermissionConstants.QualityApprove, "Approve, verify, check effectiveness, close and cancel quality records and decide due-date extensions."),
+            (PermissionConstants.InstrumentsConfigure, "Register instrument agents, configure instrument keys, and manage instrument formats."),
+            (PermissionConstants.InstrumentsRead, "View instrument formats, readings, and pending instrument data."),
+            (PermissionConstants.InstrumentsManageChecks, "Configure balance daily check weights, limits, and minimum weights."),
         };
 
         // Metadata (Description, IsEnforced) of rows that already exist is
@@ -620,7 +625,8 @@ public static class DbSeeder
                     PermissionConstants.LabelsReprint, PermissionConstants.LabelsConfigure,
                     PermissionConstants.TableViewsShare, PermissionConstants.DataExport,
                     PermissionConstants.NotificationsConfigure,
-                    PermissionConstants.QualityView, PermissionConstants.QualityRaise, PermissionConstants.QualityInvestigate, PermissionConstants.QualityLabConclude
+                    PermissionConstants.QualityView, PermissionConstants.QualityRaise, PermissionConstants.QualityInvestigate, PermissionConstants.QualityLabConclude,
+                    PermissionConstants.InstrumentsRead, PermissionConstants.InstrumentsManageChecks
                 }),
                 (RoleType.Reviewer, new[]
                 {
@@ -639,7 +645,8 @@ public static class DbSeeder
                     PermissionConstants.MonitoringPlanView, PermissionConstants.EquipmentWorkRecord, PermissionConstants.CalendarEventManage,
                     PermissionConstants.SamplesPrepare,
                     PermissionConstants.DataExport,
-                    PermissionConstants.QualityView, PermissionConstants.QualityRaise
+                    PermissionConstants.QualityView, PermissionConstants.QualityRaise,
+                    PermissionConstants.InstrumentsRead
                 }),
                 (RoleType.Analyst, new[]
                 {
@@ -660,7 +667,8 @@ public static class DbSeeder
                     PermissionConstants.SolutionsPrepare, PermissionConstants.HplcOperate, PermissionConstants.WorkingStandardsQualify,
                     PermissionConstants.MonitoringPlanView, PermissionConstants.EquipmentWorkRecord,
                     PermissionConstants.SamplesPrepare, PermissionConstants.TestsSelfAssign,
-                    PermissionConstants.QualityView, PermissionConstants.QualityRaise
+                    PermissionConstants.QualityView, PermissionConstants.QualityRaise,
+                    PermissionConstants.InstrumentsRead
                 })
             };
 
@@ -722,5 +730,38 @@ public static class DbSeeder
             );
             db.SaveChanges();
         }
+    }
+
+    private static void SeedInstrumentFormats(MicroLimsDbContext db)
+    {
+        var adminUserId = db.Users.OrderBy(u => u.Id).Select(u => (int?)u.Id).FirstOrDefault() ?? 0;
+        EnsureBuiltInFormat(db, "Mettler Toledo MT-SICS", InstrumentFormatKind.Frame, "mt-sics", "{}", adminUserId);
+        EnsureBuiltInFormat(db, "Sartorius SBI", InstrumentFormatKind.Frame, "sbi", "{}", adminUserId);
+    }
+
+    private static void EnsureBuiltInFormat(
+        MicroLimsDbContext db, string name, InstrumentFormatKind kind, string parserKey, string configJson, int createdByUserId)
+    {
+        if (db.InstrumentFormats.Any(f => f.Name == name)) return;
+
+        var now = DateTime.UtcNow;
+        var format = new InstrumentFormat
+        {
+            Name = name,
+            Kind = kind,
+            IsActive = true,
+            CreatedAtUtc = now,
+            CreatedByUserId = createdByUserId
+        };
+        format.Versions.Add(new InstrumentFormatVersion
+        {
+            VersionNo = 1,
+            ParserKey = parserKey,
+            ConfigJson = configJson,
+            CreatedByUserId = createdByUserId,
+            CreatedAtUtc = now
+        });
+        db.InstrumentFormats.Add(format);
+        db.SaveChanges();
     }
 }

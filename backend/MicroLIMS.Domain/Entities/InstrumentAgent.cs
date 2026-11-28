@@ -31,4 +31,6 @@ public class InstrumentAgent : IVersionedEntity
     public int? RevokedByUserId { get; set; }
     public string? RevokeReason { get; set; }
     public DateTime? LastSeenAt { get; set; }
+
+    public List<InstrumentAgentEquipment> EquipmentLinks { get; set; } = new();
 }

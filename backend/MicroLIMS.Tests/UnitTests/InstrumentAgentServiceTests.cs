@@ -226,6 +226,51 @@ public class InstrumentAgentServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => w.Service.RotateKeyAsync(agent.Id, w.SectionHead.Id, default));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => w.Service.RevokeAsync(agent.Id, "x", w.SectionHead.Id, default));
     }
+
+    [Theory]
+    [InlineData(EquipmentType.Balance)]
+    [InlineData(EquipmentType.PhMeter)]
+    [InlineData(EquipmentType.IcpOes)]
+    [InlineData(EquipmentType.Gc)]
+    public async Task Register_accepts_all_supported_instrument_types(EquipmentType type)
+    {
+        var w = NewWorld();
+        var eq = new Equipment { Name = $"{type} 1", Code = $"EQ-{type}-1", Type = type, SectionId = w.Hplc.SectionId };
+        w.Db.Equipment.Add(eq);
+        await w.Db.SaveChangesAsync();
+
+        var (agent, key) = await w.Service.RegisterAsync(eq.Id, $"{type} Agent", "Africa/Cairo", w.Admin.Id, default);
+
+        Assert.Equal($"AGT-{eq.Code}", agent.Code);
+        Assert.NotEmpty(key);
+        Assert.Equal([eq.Id], agent.EquipmentIds);
+        Assert.True(await w.Db.InstrumentAgentEquipments.AnyAsync(l => l.InstrumentAgentId == agent.Id && l.EquipmentId == eq.Id));
+    }
+
+    [Fact]
+    public async Task Register_with_additional_equipment_and_AddEquipment_links_multiple_instruments_and_blocks_conflicts()
+    {
+        var w = NewWorld();
+        var bal = new Equipment { Name = "Balance 1", Code = "BAL-01", Type = EquipmentType.Balance, SectionId = w.Hplc.SectionId };
+        var ph = new Equipment { Name = "pH Meter 1", Code = "PH-01", Type = EquipmentType.PhMeter, SectionId = w.Hplc.SectionId };
+        w.Db.Equipment.AddRange(bal, ph);
+        await w.Db.SaveChangesAsync();
+
+        var (agent, _) = await w.Service.RegisterAsync(w.Hplc.Id, "Bench Agent", "Africa/Cairo", w.Admin.Id, [bal.Id], default);
+        Assert.Equal(new[] { w.Hplc.Id, bal.Id }, agent.EquipmentIds);
+
+        // Registering another agent directly for bal (secondary link) is refused.
+        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.RegisterAsync(bal.Id, "Other", "Africa/Cairo", w.Admin.Id, default));
+
+        // Attaching pH meter to existing agent succeeds and audits.
+        var updated = await w.Service.AddEquipmentAsync(agent.Id, ph.Id, w.Admin.Id, default);
+        Assert.Equal(new[] { w.Hplc.Id, bal.Id, ph.Id }, updated.EquipmentIds);
+        Assert.Equal("INSTRUMENT_AGENT_EQUIPMENT_ADDED", w.Audit.Events[^1].Code);
+
+        // Attaching the same equipment again or attaching an Incubator is refused.
+        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.AddEquipmentAsync(agent.Id, ph.Id, w.Admin.Id, default));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.AddEquipmentAsync(agent.Id, w.Incubator.Id, w.Admin.Id, default));
+    }
 }
 
 [Collection("PostgresDatabaseCollection")]

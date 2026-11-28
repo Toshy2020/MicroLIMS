@@ -56,6 +56,7 @@ public static class NotificationCatalog
         new("QualityRecordCancelled", "warning", false, "Quality record cancelled"),
         new("QualityRecordOverdue", "warning", false, "Quality record overdue"),
         new("QualityActionOverdue", "warning", false, "Quality action overdue"),
+        new("InstrumentFormatUpdated", "info", false, "Instrument format updated"),
     ];
 
     public static IReadOnlyDictionary<string, NotificationTypeInfo> Types { get; } =

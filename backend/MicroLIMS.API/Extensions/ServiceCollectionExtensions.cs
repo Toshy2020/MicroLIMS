@@ -348,6 +348,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ReferenceListMasterDataService>();
         services.AddScoped<EquipmentMasterDataService>();
         services.AddScoped<InstrumentAgentService>();
+        services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentFormatService>();
         services.AddScoped<InstrumentIngestService>();
         services.AddScoped<MediaMasterDataService>();
         services.AddScoped<OrganismMasterDataService>();

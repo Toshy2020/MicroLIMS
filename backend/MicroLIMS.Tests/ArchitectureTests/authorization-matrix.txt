@@ -375,9 +375,14 @@ IcpWorkspaceController.StartRun(StartIcpRunRequest): SectionHead,Analyst
 IcpWorkspaceController.Submit(Int32, SubmitHplcSampleRequest, CancellationToken): SectionHead,Analyst
 IcpWorkspaceController.SupersedeEvidence(Int32, IFormFile, String): SectionHead,Analyst
 IcpWorkspaceController.UploadEvidence(Int32, IFormFile, IcpEvidenceContext, IcpEvidenceKind, Nullable`1): SectionHead,Analyst
+InstrumentAgentController.AddEquipment(Int32, AddInstrumentAgentEquipmentRequest, CancellationToken): SystemAdministrator,SectionHead
 InstrumentAgentController.Register(RegisterInstrumentAgentRequest, CancellationToken): SystemAdministrator,SectionHead
 InstrumentAgentController.Revoke(Int32, RevokeInstrumentAgentRequest, CancellationToken): SystemAdministrator,SectionHead
 InstrumentAgentController.RotateKey(Int32, CancellationToken): SystemAdministrator,SectionHead
+InstrumentFormatsController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+InstrumentFormatsController.List(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+InstrumentFormatsController.Save(SaveInstrumentFormatRequest, CancellationToken): SystemAdministrator
+InstrumentFormatsController.Test(TestInstrumentFormatRequest, CancellationToken): SystemAdministrator
 InstrumentIngestController.GetReceipt(String, CancellationToken): (agent)
 InstrumentIngestController.Receive(): (agent)
 ItemController.Create(ItemSaveRequest): SystemAdministrator,SectionHead

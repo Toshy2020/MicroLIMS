@@ -14,9 +14,16 @@ public record InstrumentAgentDto(
     DateTime CreatedAt,
     DateTime? RevokedAt,
     string? RevokeReason,
-    DateTime? LastSeenAt);
+    DateTime? LastSeenAt,
+    IReadOnlyList<int>? EquipmentIds = null);
 
-public record RegisterInstrumentAgentRequest(int EquipmentId, string Name, string TimeZoneId);
+public record RegisterInstrumentAgentRequest(
+    int EquipmentId,
+    string Name,
+    string TimeZoneId,
+    IReadOnlyList<int>? AdditionalEquipmentIds = null);
+
+public record AddInstrumentAgentEquipmentRequest(int EquipmentId);
 
 public record RevokeInstrumentAgentRequest(string Reason);
 

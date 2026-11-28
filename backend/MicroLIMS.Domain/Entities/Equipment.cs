@@ -31,6 +31,12 @@ public class Equipment : IVersionedEntity
     public CdsSoftware? CdsSoftware { get; set; }
     public string? ConnectionSettings { get; set; }
 
+    // Instrument connectivity (E1)
+    public int? InstrumentFormatId { get; set; }
+    public MicroLIMS.Domain.Entities.Instruments.InstrumentFormat? InstrumentFormat { get; set; }
+    public decimal? MinimumWeight { get; set; }
+    public string? MinimumWeightUnit { get; set; }
+
     // Many-to-many relationship with compatible columns (HPLC instruments only)
     public List<ChromatographyColumn> CompatibleColumns { get; set; } = new();
 }

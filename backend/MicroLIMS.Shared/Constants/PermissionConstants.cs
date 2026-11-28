@@ -187,6 +187,11 @@ public static class PermissionConstants
     public const string QualityLabConclude = "Quality.LabConclude";
     public const string QualityApprove = "Quality.Approve";
 
+    // Instrument connectivity (E1).
+    public const string InstrumentsConfigure = "Instruments.Configure";
+    public const string InstrumentsRead = "Instruments.Read";
+    public const string InstrumentsManageChecks = "Instruments.ManageChecks";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
@@ -216,7 +221,8 @@ public static class PermissionConstants
         TableViewsShare, DataExport,
         CompetencyView, CompetencyManage, CompetencyOverride,
         NotificationsConfigure,
-        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove
+        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -235,7 +241,8 @@ public static class PermissionConstants
         SignaturesManage,   // read-only signature trail
         DashboardsLabOverview, DashboardsReview, KpiView, KpiViewTeam,
         SamplesTrackAll, MonitoringPlanView, DocumentsTrainingViewMatrix,
-        SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview
+        SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview,
+        InstrumentsConfigure
     };
 
     // Default grants for the built-in Quality Assurance role (RoleType.Qa):
@@ -248,7 +255,7 @@ public static class PermissionConstants
         SectionsViewAll, SamplesTrackAll, DashboardsLabOverview, DashboardsReview,
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
-        QualityView, QualityRaise, QualityApprove
+        QualityView, QualityRaise, QualityApprove, InstrumentsRead
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -275,7 +282,8 @@ public static class PermissionConstants
         LabelsReprint, LabelsConfigure,
         TableViewsShare, DataExport,
         NotificationsConfigure,
-        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove
+        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
+        InstrumentsConfigure, InstrumentsRead
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

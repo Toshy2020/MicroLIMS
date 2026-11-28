@@ -5,6 +5,7 @@ using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Attributes;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Persistence.Helpers;
 using System.Collections.Concurrent;
@@ -227,6 +228,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<WorkingStandardQualification> WorkingStandardQualifications => Set<WorkingStandardQualification>();
     public DbSet<WorkingStandardDocument> WorkingStandardDocuments => Set<WorkingStandardDocument>();
     public DbSet<InstrumentAgent> InstrumentAgents => Set<InstrumentAgent>();
+    public DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments => Set<InstrumentAgentEquipment>();
+    public DbSet<InstrumentFormat> InstrumentFormats => Set<InstrumentFormat>();
+    public DbSet<InstrumentFormatVersion> InstrumentFormatVersions => Set<InstrumentFormatVersion>();
     public DbSet<InstrumentIngest> InstrumentIngests => Set<InstrumentIngest>();
     public DbSet<InstrumentIngestVersion> InstrumentIngestVersions => Set<InstrumentIngestVersion>();
     public DbSet<InstrumentIngestPayload> InstrumentIngestPayloads => Set<InstrumentIngestPayload>();

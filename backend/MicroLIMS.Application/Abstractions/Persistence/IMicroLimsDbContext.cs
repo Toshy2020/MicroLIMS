@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -182,6 +183,9 @@ public interface IMicroLimsDbContext
     DbSet<WorkingStandardQualification> WorkingStandardQualifications { get; }
     DbSet<WorkingStandardDocument> WorkingStandardDocuments { get; }
     DbSet<InstrumentAgent> InstrumentAgents { get; }
+    DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments { get; }
+    DbSet<InstrumentFormat> InstrumentFormats { get; }
+    DbSet<InstrumentFormatVersion> InstrumentFormatVersions { get; }
     DbSet<InstrumentIngest> InstrumentIngests { get; }
     DbSet<InstrumentIngestVersion> InstrumentIngestVersions { get; }
     DbSet<InstrumentIngestPayload> InstrumentIngestPayloads { get; }

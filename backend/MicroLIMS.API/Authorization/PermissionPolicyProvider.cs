@@ -19,11 +19,14 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public const string QualityApproveOrMasterDataManage = "Quality.ApproveOrMasterDataManage";
 
+    public const string InstrumentsReadOrConfigure = "Instruments.ReadOrConfigure";
+
     public static IReadOnlyList<string> PermissionsFor(string policyName) => policyName switch
     {
         OosContributeOrManage => [PermissionConstants.OosContribute, PermissionConstants.OosManage],
         QualityApproveOrInvestigate => [PermissionConstants.QualityApprove, PermissionConstants.QualityInvestigate],
         QualityApproveOrMasterDataManage => [PermissionConstants.QualityApprove, PermissionConstants.MasterDataManage],
+        InstrumentsReadOrConfigure => [PermissionConstants.InstrumentsRead, PermissionConstants.InstrumentsConfigure],
         _ => [policyName]
     };
 
@@ -40,7 +43,7 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
-        if (policyName is OosContributeOrManage or QualityApproveOrInvestigate or QualityApproveOrMasterDataManage)
+        if (policyName is OosContributeOrManage or QualityApproveOrInvestigate or QualityApproveOrMasterDataManage or InstrumentsReadOrConfigure)
         {
             var permissions = PermissionsFor(policyName);
             return Task.FromResult<AuthorizationPolicy?>(new AuthorizationPolicyBuilder()

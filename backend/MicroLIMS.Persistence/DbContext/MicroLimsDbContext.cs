@@ -231,6 +231,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments => Set<InstrumentAgentEquipment>();
     public DbSet<InstrumentFormat> InstrumentFormats => Set<InstrumentFormat>();
     public DbSet<InstrumentFormatVersion> InstrumentFormatVersions => Set<InstrumentFormatVersion>();
+    public DbSet<InstrumentReading> InstrumentReadings => Set<InstrumentReading>();
+    public DbSet<InstrumentReadingUse> InstrumentReadingUses => Set<InstrumentReadingUse>();
     public DbSet<InstrumentIngest> InstrumentIngests => Set<InstrumentIngest>();
     public DbSet<InstrumentIngestVersion> InstrumentIngestVersions => Set<InstrumentIngestVersion>();
     public DbSet<InstrumentIngestPayload> InstrumentIngestPayloads => Set<InstrumentIngestPayload>();

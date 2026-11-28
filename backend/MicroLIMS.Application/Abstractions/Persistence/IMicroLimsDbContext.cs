@@ -186,6 +186,8 @@ public interface IMicroLimsDbContext
     DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments { get; }
     DbSet<InstrumentFormat> InstrumentFormats { get; }
     DbSet<InstrumentFormatVersion> InstrumentFormatVersions { get; }
+    DbSet<InstrumentReading> InstrumentReadings { get; }
+    DbSet<InstrumentReadingUse> InstrumentReadingUses { get; }
     DbSet<InstrumentIngest> InstrumentIngests { get; }
     DbSet<InstrumentIngestVersion> InstrumentIngestVersions { get; }
     DbSet<InstrumentIngestPayload> InstrumentIngestPayloads { get; }

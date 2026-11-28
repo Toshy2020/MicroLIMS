@@ -52,6 +52,13 @@ public class ErpEnumPinTests
             ("Held", 5));
 
     [Fact]
+    public void ExpectedSampleStatus_keeps_names_and_numbers() =>
+        AssertPinned<ExpectedSampleStatus>(
+            ("Expected", 1),
+            ("Received", 2),
+            ("Cancelled", 3));
+
+    [Fact]
     public void IntegrationClientKey_IsValidAt_respects_revocation_expiry_and_overlap()
     {
         var t0 = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);

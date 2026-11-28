@@ -18,6 +18,41 @@ public static partial class MessageCodes
     public const string ErpClientRevokeReasonRequired = "Erp.ClientRevokeReasonRequired";
     public const string ErpClientRevokeReasonTooLong = "Erp.ClientRevokeReasonTooLong";
 
+    public const string ErpPlantRequired = "Erp.PlantRequired";
+    public const string ErpPlantTooLong = "Erp.PlantTooLong";
+    public const string ErpSectionNotFound = "Erp.SectionNotFound";
+    public const string ErpSectionInactive = "Erp.SectionInactive";
+    public const string ErpPlantMappingDuplicate = "Erp.PlantMappingDuplicate";
+    public const string ErpPlantMappingNotFound = "Erp.PlantMappingNotFound";
+
+    public const string ErpSapCategoryRequired = "Erp.SapCategoryRequired";
+    public const string ErpSapCategoryTooLong = "Erp.SapCategoryTooLong";
+    public const string ErpSampleCategoryInvalid = "Erp.SampleCategoryInvalid";
+    public const string ErpCategoryMappingDuplicate = "Erp.CategoryMappingDuplicate";
+    public const string ErpCategoryMappingNotFound = "Erp.CategoryMappingNotFound";
+
+    public const string ErpDecisionInvalid = "Erp.DecisionInvalid";
+    public const string ErpSapCodeRequired = "Erp.SapCodeRequired";
+    public const string ErpSapCodeTooLong = "Erp.SapCodeTooLong";
+    public const string ErpDecisionMappingDuplicate = "Erp.DecisionMappingDuplicate";
+    public const string ErpDecisionMappingNotFound = "Erp.DecisionMappingNotFound";
+
+    public const string ErpTestCodeRequired = "Erp.TestCodeRequired";
+    public const string ErpTestCodeTooLong = "Erp.TestCodeTooLong";
+    public const string ErpTestDefinitionNotFound = "Erp.TestDefinitionNotFound";
+    public const string ErpParameterNameTooLong = "Erp.ParameterNameTooLong";
+    public const string ErpCharacteristicRequired = "Erp.CharacteristicRequired";
+    public const string ErpCharacteristicTooLong = "Erp.CharacteristicTooLong";
+    public const string ErpCharacteristicMappingDuplicate = "Erp.CharacteristicMappingDuplicate";
+    public const string ErpCharacteristicMappingNotFound = "Erp.CharacteristicMappingNotFound";
+
+    public const string ErpMessageIdRequired = "Erp.MessageIdRequired";
+    public const string ErpMessageIdTooLong = "Erp.MessageIdTooLong";
+    public const string ErpMessageTypeRequired = "Erp.MessageTypeRequired";
+    public const string ErpMessageTypeTooLong = "Erp.MessageTypeTooLong";
+    public const string ErpInboxMessageNotFound = "Erp.InboxMessageNotFound";
+    public const string ErpInboxNotRefused = "Erp.InboxNotRefused";
+
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
         [ErpClientCodeRequired] = [],
@@ -34,5 +69,35 @@ public static partial class MessageCodes
         [ErpClientOverlapNegative] = [],
         [ErpClientRevokeReasonRequired] = [],
         [ErpClientRevokeReasonTooLong] = ["maxLength"],
+        [ErpPlantRequired] = [],
+        [ErpPlantTooLong] = ["maxLength"],
+        [ErpSectionNotFound] = ["sectionId"],
+        [ErpSectionInactive] = ["sectionCode"],
+        [ErpPlantMappingDuplicate] = ["plant", "sectionCode"],
+        [ErpPlantMappingNotFound] = ["mappingId"],
+        [ErpSapCategoryRequired] = [],
+        [ErpSapCategoryTooLong] = ["maxLength"],
+        [ErpSampleCategoryInvalid] = [],
+        [ErpCategoryMappingDuplicate] = ["sapCategory"],
+        [ErpCategoryMappingNotFound] = ["mappingId"],
+        [ErpDecisionInvalid] = [],
+        [ErpSapCodeRequired] = [],
+        [ErpSapCodeTooLong] = ["maxLength"],
+        [ErpDecisionMappingDuplicate] = ["decision"],
+        [ErpDecisionMappingNotFound] = ["mappingId"],
+        [ErpTestCodeRequired] = [],
+        [ErpTestCodeTooLong] = ["maxLength"],
+        [ErpTestDefinitionNotFound] = ["testCode"],
+        [ErpParameterNameTooLong] = ["maxLength"],
+        [ErpCharacteristicRequired] = [],
+        [ErpCharacteristicTooLong] = ["maxLength"],
+        [ErpCharacteristicMappingDuplicate] = ["testCode"],
+        [ErpCharacteristicMappingNotFound] = ["mappingId"],
+        [ErpMessageIdRequired] = [],
+        [ErpMessageIdTooLong] = ["maxLength"],
+        [ErpMessageTypeRequired] = [],
+        [ErpMessageTypeTooLong] = ["maxLength"],
+        [ErpInboxMessageNotFound] = ["inboxMessageId"],
+        [ErpInboxNotRefused] = [],
     };
 }

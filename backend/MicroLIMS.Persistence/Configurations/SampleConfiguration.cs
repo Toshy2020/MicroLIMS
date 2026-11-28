@@ -46,6 +46,15 @@ public class SampleConfiguration : IEntityTypeConfiguration<Sample>
         builder.Property(s => s.OosGroupCode).HasMaxLength(20);
         builder.HasIndex(s => s.OosGroupCode);
 
+        builder.Property(s => s.InspectionLotNumber).HasMaxLength(100);
+        builder.HasIndex(s => s.InspectionLotNumber);
+        builder.HasOne(s => s.ExpectedSample)
+               .WithMany()
+               .HasForeignKey(s => s.ExpectedSampleId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => s.ExpectedSampleId);
+
         // Never let deleting/reassigning the reviewer, approver, or receiver
         // cascade into deleting the Sample - same reasoning as the other actor FKs.
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.ReceivedByUserId).OnDelete(DeleteBehavior.Restrict);

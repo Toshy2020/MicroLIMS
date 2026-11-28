@@ -10,6 +10,8 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
     {
         builder.HasKey(i => i.Id);
         builder.HasIndex(i => i.Code).IsUnique();
+        builder.Property(i => i.ExternalCode).HasMaxLength(100);
+        builder.HasIndex(i => i.ExternalCode).IsUnique().HasFilter("\"ExternalCode\" IS NOT NULL");
         builder.Property(i => i.Name).IsRequired().HasMaxLength(200);
         builder.Property(i => i.Code).IsRequired().HasMaxLength(50);
         builder.Property(i => i.MinSampleQuantity).HasPrecision(18, 6);

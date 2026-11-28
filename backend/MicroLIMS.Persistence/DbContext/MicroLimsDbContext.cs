@@ -368,6 +368,12 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<IntegrationClientKey> IntegrationClientKeys => Set<IntegrationClientKey>();
     public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
     public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
+    public DbSet<ErpPlantMapping> ErpPlantMappings => Set<ErpPlantMapping>();
+    public DbSet<ErpCategoryMapping> ErpCategoryMappings => Set<ErpCategoryMapping>();
+    public DbSet<ErpDecisionMapping> ErpDecisionMappings => Set<ErpDecisionMapping>();
+    public DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings => Set<ErpCharacteristicMapping>();
+    public DbSet<ExpectedSample> ExpectedSamples => Set<ExpectedSample>();
+    public DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks => Set<ErpManualCorrectionTask>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

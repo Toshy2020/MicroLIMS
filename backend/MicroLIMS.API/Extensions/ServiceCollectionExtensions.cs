@@ -351,6 +351,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EquipmentMasterDataService>();
         services.AddScoped<InstrumentAgentService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationClientService>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMappingService>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpInboxService>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.MtSicsFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.SbiFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.PatternFrameParser>();

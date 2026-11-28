@@ -9,6 +9,7 @@ import {
 import { ArchivedRecordsService, ArchivedRecordSummary } from "../../testingWorkspace/services/ArchivedRecordsService";
 import { MediaSummary, MediaChallengeSummary } from "./types/mediaSummaryTypes";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { SourceBadge } from "../../../components/instruments";
 import { lightTheme } from "../../../theme";
 
 function releaseTone(s: MediaSummary): "" | "is-danger" | "is-warning" | "is-neutral" {
@@ -106,7 +107,10 @@ export function MediaReportPage() {
           <div className="prep-grid">
             <div className="prep-item">
               <div className="prep-label">Weight / volume</div>
-              <div className="prep-value">{s.totalWeight} g · {s.totalVolume}</div>
+              <div className="prep-value">
+                {s.totalWeight} g · {s.totalVolume}{" "}
+                <SourceBadge provenance={s.totalWeightProvenance} />
+              </div>
             </div>
             <div className="prep-item">
               <div className="prep-label">Autoclave</div>
@@ -120,7 +124,9 @@ export function MediaReportPage() {
             </div>
             <div className="prep-item">
               <div className="prep-label">pH</div>
-              <div className="prep-value">{s.ph}</div>
+              <div className="prep-value">
+                {s.ph} <SourceBadge provenance={s.phProvenance} />
+              </div>
               <div className="prep-sub">{dt(s.preparedAt)}</div>
             </div>
           </div>

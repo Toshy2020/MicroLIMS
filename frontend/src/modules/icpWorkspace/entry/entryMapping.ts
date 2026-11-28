@@ -1,3 +1,4 @@
+import type { CapturedValueInput } from "../../../services/instrumentService";
 import type { IcpEntryElementDto, IcpReportElementValueDto, IcpTestMode, SaveIcpSampleEntryRequest } from "../types";
 
 // Pure helpers for the ICP result entry form. The frontend only shapes what the analyst typed; the server
@@ -24,13 +25,14 @@ export function parseDecimal(text: string | undefined | null): number | null {
 
 export interface EntryDraft {
   weight: string;
+  weightCapture?: CapturedValueInput | null;
   results: Record<number, string>;
 }
 
 export function draftFromEntry(elements: IcpEntryElementDto[], actualWeightG?: number | null): EntryDraft {
   const results: Record<number, string> = {};
   for (const el of elements) results[el.icpTestElementId] = el.resultPpm != null ? String(el.resultPpm) : "";
-  return { weight: actualWeightG != null ? String(actualWeightG) : "", results };
+  return { weight: actualWeightG != null ? String(actualWeightG) : "", weightCapture: null, results };
 }
 
 // Assay needs the actual weight; impurity tests do not use it.
@@ -41,6 +43,7 @@ export function buildSaveEntryPayload(
 ): SaveIcpSampleEntryRequest {
   return {
     actualWeightG: mode === "Assay" ? parseDecimal(draft.weight) : null,
+    weightCapture: mode === "Assay" ? draft.weightCapture ?? null : null,
     concentrations: elements.flatMap((el) => {
       const ppm = parseDecimal(draft.results[el.icpTestElementId]);
       return ppm === null ? [] : [{ icpTestElementId: el.icpTestElementId, resultPpm: ppm }];

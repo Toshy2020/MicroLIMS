@@ -50,6 +50,8 @@ import { FieldHint, hintDescribedBy } from "../../../../components/FieldHint";
 import { hints } from "../hints";
 import { MediaAdditivesSection, UsableSolution } from "../components/MediaAdditivesSection";
 import { AdditiveRow, buildAdditivesPayload, validateAdditives } from "../components/mediaAdditives";
+import { CapturedValueField } from "../../../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../../../services/instrumentService";
 
 interface MediaPreparationFormState {
   materialId?: number | "";
@@ -146,6 +148,10 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
   const theme = useTheme();
   const { benchMode } = useBenchMode();
   const [autoclaves, setAutoclaves] = useState<EquipmentResponse[]>([]);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
+  const [phMeterOptions, setPhMeterOptions] = useState<InstrumentEquipmentOption[]>([]);
+  const [totalWeightCapture, setTotalWeightCapture] = useState<CapturedValueInput | null>(null);
+  const [phCapture, setPhCapture] = useState<CapturedValueInput | null>(null);
   const [dehydratedMedia, setDehydratedMedia] = useState<MaterialItem[]>([]);
   const [autoclavePrograms, setAutoclavePrograms] = useState<AutoclaveProgram[]>([]);
   const [form, setForm] = useState<MediaPreparationFormState>({});
@@ -177,6 +183,8 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
       setKeptOffline(false);
       setActiveSection(0);
       setForm({});
+      setTotalWeightCapture(null);
+      setPhCapture(null);
       setAdditives([]);
       setAutoclavePrograms([]);
       setOfferedAutoclaveId(null);
@@ -184,6 +192,12 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
       resetAutoclaveDefault();
       resetFailures();
       masterDataOptions.getEquipment("Autoclave").then(setAutoclaves).catch(fail("autoclaves", () => setAutoclaves([])));
+      (masterDataOptions.getEquipment?.("Balance") ?? Promise.resolve([]))
+        .then((list) => setBalanceOptions(Array.isArray(list) ? (list as InstrumentEquipmentOption[]) : []))
+        .catch(() => setBalanceOptions([]));
+      (masterDataOptions.getEquipment?.("PhMeter") ?? Promise.resolve([]))
+        .then((list) => setPhMeterOptions(Array.isArray(list) ? (list as InstrumentEquipmentOption[]) : []))
+        .catch(() => setPhMeterOptions([]));
       MaterialService.getAll("DehydratedMedia").then(setDehydratedMedia).catch(fail("dehydrated media stock", () => setDehydratedMedia([])));
       MaterialService.getAll().then(setAllStock).catch(fail("additive stock lots", () => setAllStock([])));
     }
@@ -227,6 +241,22 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
   const selectedMaterial = usableStock.find((m) => m.id === form.materialId);
 
   const sectionId: number | undefined = selectedMaterial?.sectionId;
+
+  const sectionBalanceOptions = useMemo(
+    () =>
+      balanceOptions.filter(
+        (e) => sectionId == null || e.sectionId == null || e.sectionId === sectionId
+      ),
+    [balanceOptions, sectionId]
+  );
+
+  const sectionPhMeterOptions = useMemo(
+    () =>
+      phMeterOptions.filter(
+        (e) => sectionId == null || e.sectionId == null || e.sectionId === sectionId
+      ),
+    [phMeterOptions, sectionId]
+  );
 
   const benchSections = [
     t("media.preparationDialog.benchSections.preparationDetails"),
@@ -425,7 +455,9 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
           cycleNumber: Number(form.cycleNumber),
           ph: Number(form.ph),
           expiryDate: form.expiryDate,
-          additives: buildAdditivesPayload(additives)
+          additives: buildAdditivesPayload(additives),
+          ...(totalWeightCapture ? { totalWeightCapture } : {}),
+          ...(phCapture ? { phCapture } : {})
         },
         ...draftHeaderArgs(draft.submitHeaders())
       );
@@ -592,14 +624,30 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
             </Stack>
 
             <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
-              <NumericEntryField
+              <CapturedValueField
+                kind="Weight"
+                targetUnit="g"
+                equipmentOptions={sectionBalanceOptions}
                 label={t("media.preparationDialog.totalWeightLabel")}
-                kind="decimal"
                 value={form.totalWeight ?? ""}
-                onChange={(v) => setField("totalWeight", v)}
-                unit="g"
-                error={fieldErrors.totalWeight}
-                aria-describedby={hintDescribedBy("media-total-weight")}
+                captureValue={totalWeightCapture}
+                onChange={(v, cap) => {
+                  setField("totalWeight", v);
+                  setTotalWeightCapture(cap);
+                }}
+                errorText={fieldErrors.totalWeight}
+                ariaDescribedBy={hintDescribedBy("media-total-weight")}
+                renderUnconnected={() => (
+                  <NumericEntryField
+                    label={t("media.preparationDialog.totalWeightLabel")}
+                    kind="decimal"
+                    value={form.totalWeight ?? ""}
+                    onChange={(v) => setField("totalWeight", v)}
+                    unit="g"
+                    error={fieldErrors.totalWeight}
+                    aria-describedby={hintDescribedBy("media-total-weight")}
+                  />
+                )}
               />
               <FieldHint id="media-total-weight" label={t("media.preparationDialog.totalWeightHintLabel")} hint={hints.totalWeight} />
             </Stack>
@@ -754,13 +802,29 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
 
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
-              <NumericEntryField
+              <CapturedValueField
+                kind="Ph"
+                targetUnit="pH"
+                equipmentOptions={sectionPhMeterOptions}
                 label={t("media.preparationDialog.phLabel")}
-                kind="decimal"
                 value={form.ph ?? ""}
-                onChange={(v) => setField("ph", v)}
-                error={fieldErrors.ph}
-                aria-describedby={hintDescribedBy("media-ph")}
+                captureValue={phCapture}
+                onChange={(v, cap) => {
+                  setField("ph", v);
+                  setPhCapture(cap);
+                }}
+                errorText={fieldErrors.ph}
+                ariaDescribedBy={hintDescribedBy("media-ph")}
+                renderUnconnected={() => (
+                  <NumericEntryField
+                    label={t("media.preparationDialog.phLabel")}
+                    kind="decimal"
+                    value={form.ph ?? ""}
+                    onChange={(v) => setField("ph", v)}
+                    error={fieldErrors.ph}
+                    aria-describedby={hintDescribedBy("media-ph")}
+                  />
+                )}
               />
               <FieldHint id="media-ph" label={t("media.preparationDialog.phHintLabel")} hint={hints.ph} />
             </Stack>

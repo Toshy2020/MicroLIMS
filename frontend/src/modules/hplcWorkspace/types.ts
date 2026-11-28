@@ -80,6 +80,8 @@ export interface StartHplcRunRequest {
   mobilePhases: HplcMobilePhaseAssignmentInput[];
 }
 
+import type { CapturedValueInput, ValueProvenanceDto } from "../../services/instrumentService";
+
 // ---- SST ----
 export interface SaveSstAnalyteInput {
   hplcSstAnalyteId: number;
@@ -94,6 +96,7 @@ export interface SaveSstAnalyteInput {
   retentionFactor?: number | null;
   signalToNoise?: number | null;
   peakToValley?: number | null;
+  standardWeightCapture?: CapturedValueInput | null;
 }
 
 export interface SaveSstRequest {
@@ -161,6 +164,7 @@ export interface HplcSstAnalyteDto {
   computedRsdPercent?: number | null;
   passed: boolean;
   failureReasons?: string | null;
+  standardWeightProvenance?: ValueProvenanceDto | null;
 }
 
 export interface HplcSstRecordDto {
@@ -279,6 +283,7 @@ export interface HplcReplicateInput {
   responses: HplcReplicateResponseInput[];
   internalStandardResponse?: number | null;
   peaks?: HplcReplicatePeakInput[];
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface AssignHplcSamplesRequest {
@@ -300,6 +305,8 @@ export interface HplcReplicateDto {
   responses: HplcReplicateResponseInput[];
   internalStandardResponse?: number | null;
   peaks?: HplcReplicatePeakInput[];
+  weightProvenance?: ValueProvenanceDto | null;
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface HplcMethodWeightDto {

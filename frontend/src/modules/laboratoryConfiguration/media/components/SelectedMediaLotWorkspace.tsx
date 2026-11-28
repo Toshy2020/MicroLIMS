@@ -29,6 +29,7 @@ import { Link } from "react-router-dom";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
 import { StatusBadge } from "../../../../components/StatusBadge";
+import { SourceBadge } from "../../../../components/instruments";
 import { evaluationTypeLabel } from "../../../../services/masterDataOptions";
 import { workflowEventLabel } from "../../../../utils/workflowEventLabel";
 import { MediaSummary } from "../types/mediaSummaryTypes";
@@ -371,9 +372,12 @@ export function SelectedMediaLotWorkspace({
 
               <Box>
                 <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.selectedLotWorkspace.totalWeight")}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
-                  {t("media.selectedLotWorkspace.weightWithUnit", { weight: lot.totalWeight })}
-                </Typography>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
+                    {t("media.selectedLotWorkspace.weightWithUnit", { weight: lot.totalWeight })}
+                  </Typography>
+                  <SourceBadge provenance={lot.totalWeightProvenance ?? summary?.totalWeightProvenance} />
+                </Stack>
               </Box>
 
               <Box>
@@ -385,9 +389,12 @@ export function SelectedMediaLotWorkspace({
 
               <Box>
                 <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.selectedLotWorkspace.phAt25")}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
-                  {lot.ph}
-                </Typography>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
+                    {lot.ph}
+                  </Typography>
+                  <SourceBadge provenance={lot.phProvenance ?? summary?.phProvenance} />
+                </Stack>
               </Box>
 
               <Box>

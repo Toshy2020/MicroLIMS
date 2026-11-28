@@ -31,10 +31,13 @@ import {
   type RelatedSubstanceCalculationData
 } from "./RelatedSubstancesReview";
 import { formatNumber } from "../../../utils/formatCount";
+import { SourceBadge } from "../../../components/instruments";
+import type { ValueProvenanceDto } from "../../../services/instrumentService";
 
 export interface HplcMethodAssayReplicateData {
   replicateNo: number;
   actualWeightMg: number;
+  weightProvenance?: ValueProvenanceDto | null;
   response: number;
   assayPercent: number;
   assayPercentDisplay?: string;
@@ -53,6 +56,7 @@ export interface HplcMethodAssayCalculationData {
   thWtStdMg: number;
   thWtTestMg: number;
   standardWeightMg: number;
+  standardWeightProvenance?: ValueProvenanceDto | null;
   standardPurityPercent: number;
   standardMoisturePercent: number;
   standardMeanResponse?: number;
@@ -216,14 +220,17 @@ export function HplcReviewPanel({ parameter, testOrderId }: HplcReviewPanelProps
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
               {t("review.assay.standardReference")}
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              <Trans
-                i18nKey="review.assay.standardReferenceValue"
-                ns="hplcWorkspace"
-                values={{ wt: assayCalc.standardWeightMg, purity: assayCalc.standardPurityPercent, mc: assayCalc.standardMoisturePercent }}
-                components={{ ltr: <Ltr>{null}</Ltr> }}
-              />
-            </Typography>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                <Trans
+                  i18nKey="review.assay.standardReferenceValue"
+                  ns="hplcWorkspace"
+                  values={{ wt: assayCalc.standardWeightMg, purity: assayCalc.standardPurityPercent, mc: assayCalc.standardMoisturePercent }}
+                  components={{ ltr: <Ltr>{null}</Ltr> }}
+                />
+              </Typography>
+              <SourceBadge provenance={assayCalc.standardWeightProvenance} />
+            </Stack>
           </Box>
           <Box>
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
@@ -289,7 +296,12 @@ export function HplcReviewPanel({ parameter, testOrderId }: HplcReviewPanelProps
               {assayCalc.replicates.map((r) => (
                 <TableRow key={r.replicateNo} hover>
                   <TableCell sx={{ fontWeight: 600, fontSize: 12 }}><Ltr>#{r.replicateNo}</Ltr></TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}><Ltr>{r.actualWeightMg}</Ltr></TableCell>
+                  <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                    <Stack direction="row" spacing={0.75} sx={{ justifyContent: "flex-end", alignItems: "center" }}>
+                      <Ltr>{r.actualWeightMg}</Ltr>
+                      <SourceBadge provenance={r.weightProvenance} />
+                    </Stack>
+                  </TableCell>
                   <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}><Ltr>{r.response}</Ltr></TableCell>
                   {hasInternalStandard && (
                     <TableCell align="right" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}><Ltr>{r.internalStandardResponse}</Ltr></TableCell>

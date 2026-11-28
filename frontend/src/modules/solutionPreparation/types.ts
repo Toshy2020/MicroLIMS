@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { i18n } from "../../i18n";
+import type { CapturedValueInput, ValueProvenanceDto } from "../../services/instrumentService";
 
 export type SolutionType = "MobilePhase" | "Diluent" | "Titrant" | "Reagent" | "Neutralizer";
 
@@ -106,6 +107,7 @@ export interface SolutionPreparationResponse {
   expiresAt: string | null;
   finalVolumeMl: number | null;
   measuredPh: number | null;
+  measuredPhProvenance?: ValueProvenanceDto | null;
   autoclaveEquipmentId?: number | null;
   autoclaveEquipmentName?: string | null;
   autoclaveProgram?: string | null;
@@ -215,6 +217,7 @@ export interface SavePreparationRequest {
   components: PreparationComponentInput[];
   finalVolumeMl?: number | null;
   measuredPh?: number | null;
+  measuredPhCapture?: CapturedValueInput | null;
   autoclaveEquipmentId?: number | null;
   autoclaveProgram?: string | null;
   loadType?: string | null;

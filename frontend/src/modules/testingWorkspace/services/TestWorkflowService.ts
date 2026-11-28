@@ -1,4 +1,5 @@
 import { apiClient } from "../../../services/apiClient";
+import type { CapturedValueInput } from "../../../services/instrumentService";
 import {
   CurrentStepResponse, StepResultDto, ConfirmatoryOutcomeDto,
   PermittedConfirmatoryMediaResponse, EligibleIncubatorsResponse, AnalystDecision,
@@ -13,6 +14,15 @@ import {
 // function that takes it, so existing callers are unchanged.
 export interface RequestHeadersConfig {
   headers?: Record<string, string>;
+}
+
+export interface WeightVariationUnitInput {
+  weightMg?: number | null;
+  grossMg?: number | null;
+  shellMg?: number | null;
+  weightCapture?: CapturedValueInput | null;
+  grossCapture?: CapturedValueInput | null;
+  shellCapture?: CapturedValueInput | null;
 }
 
 export const TestWorkflowService = {
@@ -202,11 +212,7 @@ export const TestWorkflowService = {
       analysedAt: string;
       equipmentId?: number | null;
       conditions?: Record<string, string>;
-      units: {
-        weightMg?: number | null;
-        grossMg?: number | null;
-        shellMg?: number | null;
-      }[];
+      units: WeightVariationUnitInput[];
       password: string;
       comment?: string | null;
     }
@@ -217,11 +223,7 @@ export const TestWorkflowService = {
   recordWeightVariationStage: (
     testOrderId: number,
     payload: {
-      units: {
-        weightMg?: number | null;
-        grossMg?: number | null;
-        shellMg?: number | null;
-      }[];
+      units: WeightVariationUnitInput[];
       password: string;
       comment?: string | null;
     }

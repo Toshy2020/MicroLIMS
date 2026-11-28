@@ -1,5 +1,6 @@
 import type { MaterialItem } from "../../../inventory/materials/types/materialTypes";
 import type { CryovialItem } from "../../cryovials/types/cryovialTypes";
+import type { ValueProvenanceDto } from "../../../../services/instrumentService";
 
 // Mirrors backend MicroLIMS.Application.DTOs.Responses (LaboratoryWorkResponses.cs):
 // MediaResponse, MediaEvaluationResponse, MediaEvaluationChallengeResponse, IncubationResponse.
@@ -20,6 +21,7 @@ export interface MediaLot {
   manufacturerLot: string;
   manufacturerName: string;
   totalWeight: number;
+  totalWeightProvenance?: ValueProvenanceDto | null;
   totalVolume: string;
   autoclaveEquipmentId: number | null;
   autoclaveProgram: string;
@@ -28,6 +30,7 @@ export interface MediaLot {
   cycleTime: number;
   cycleNumber: number;
   ph: number;
+  phProvenance?: ValueProvenanceDto | null;
   expiryDate: string;
   preparedAt: string;
   preparedByUserId: number;

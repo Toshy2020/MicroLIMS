@@ -43,6 +43,8 @@ import { getSections, LaboratorySection } from "../../services/laboratorySection
 import { MaterialService } from "../inventory/materials/services/MaterialService";
 import { formatMoistureLabel, getMissingMoistureMessage } from "./utils/moistureRetentionHelpers";
 import { UvReviewPanel, UV_MODE_LABELS } from "./uv/UvReviewPanel";
+import { CapturedValueField } from "../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../services/instrumentService";
 
 interface Props {
   testOrderId: number;
@@ -80,7 +82,7 @@ export interface StandardMaterialOption {
 interface SpecParamState {
   wavelengthNm: string;
   referenceAbsorbance: string;
-  replicates: { weightG: string; absorbance: string }[];
+  replicates: { weightG: string; weightCapture?: CapturedValueInput | null; absorbance: string }[];
 }
 
 const getLocalIsoString = (date: Date = new Date()): string => {
@@ -104,6 +106,7 @@ export function UvPanel({
   const [testDef, setTestDef] = useState<TestDefinitionOption | null>(null);
   const [specs, setSpecs] = useState<SpecificationDto[]>([]);
   const [equipmentList, setEquipmentList] = useState<ConfiguredEquipmentSummary[]>([]);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | "">("");
 
   const [analysedAt, setAnalysedAt] = useState(() => getLocalIsoString());
@@ -114,6 +117,7 @@ export function UvPanel({
   const [standardLots, setStandardLots] = useState<StandardMaterialOption[]>([]);
   const [standardMaterialId, setStandardMaterialId] = useState<number | "">("");
   const [standardWeightG, setStandardWeightG] = useState("");
+  const [standardWeightCapture, setStandardWeightCapture] = useState<CapturedValueInput | null>(null);
   const [standardAbsorbance, setStandardAbsorbance] = useState("");
 
   // Moisture state
@@ -183,12 +187,14 @@ export function UvPanel({
           return;
         }
 
-        // 3. Load FP section equipment (UvVis or Other only)
+        // 3. Load FP section equipment (UvVis or Other only) + balances for weight capture
         let fpInstruments: ConfiguredEquipmentSummary[] = [];
+        let fpBalances: InstrumentEquipmentOption[] = [];
         try {
-          const [sections, allEquip] = await Promise.all([
+          const [sections, allEquip, fetchedBalances] = await Promise.all([
             getSections(),
-            EquipmentConfigurationService.getConfiguredSummary()
+            EquipmentConfigurationService.getConfiguredSummary(),
+            (masterDataOptions.getEquipment?.("Balance") ?? Promise.resolve([])).catch(() => [])
           ]);
           const fpSec = (sections ?? []).find((s: LaboratorySection) => s.sectionCode === "FP");
           const isUvType = (eqType: string | number | undefined) => eqType === "UvVis" || eqType === "Other";
@@ -198,6 +204,10 @@ export function UvPanel({
               ((fpSec && e.sectionId === fpSec.sectionId) ||
                 e.section?.code === "FP" ||
                 e.section?.sectionCode === "FP")
+          );
+          const rawBalances = Array.isArray(fetchedBalances) ? (fetchedBalances as InstrumentEquipmentOption[]) : [];
+          fpBalances = rawBalances.filter(
+            (e) => !fpSec || e.sectionId == null || e.sectionId === fpSec.sectionId
           );
         } catch (err: unknown) {
           if (active) {
@@ -284,6 +294,7 @@ export function UvPanel({
           setTestDef(matchedDef);
           setSpecs(loadedSpecs);
           setEquipmentList(fpInstruments);
+          setBalanceOptions(fpBalances);
           if (fpInstruments.length === 1) {
             setSelectedEquipmentId(fpInstruments[0].id);
           }
@@ -339,19 +350,27 @@ export function UvPanel({
   }, [testOrderId, t]);
 
   // Handle replicate weight change with prefill logic from row 0
-  const handleReplicateWeightChange = (specId: number, repIdx: number, val: string) => {
+  const handleReplicateWeightChange = (
+    specId: number,
+    repIdx: number,
+    val: string,
+    weightCapture?: CapturedValueInput | null
+  ) => {
     setParamStates((prev) => {
       const next = { ...prev };
       const currentParam = next[specId];
       if (!currentParam) return prev;
 
       const nextReps = [...currentParam.replicates];
-      nextReps[repIdx] = { ...nextReps[repIdx], weightG: val };
+      nextReps[repIdx] = { ...nextReps[repIdx], weightG: val, weightCapture: weightCapture ?? null };
       next[specId] = { ...currentParam, replicates: nextReps };
 
       // If editing row 0 (the first spec), prefill other specs that have not been manually touched
+      // (never copy readingId across parameters because each instrument reading can only be consumed once).
       const firstSpecId = specs[0]?.id;
       if (specId === firstSpecId) {
+        const prefillCapture =
+          weightCapture && weightCapture.readingId == null ? weightCapture : null;
         for (let i = 1; i < specs.length; i++) {
           const otherSpecId = specs[i].id!;
           const touchKey = `${otherSpecId}-${repIdx}`;
@@ -359,7 +378,7 @@ export function UvPanel({
             const otherParam = next[otherSpecId];
             if (otherParam) {
               const otherReps = [...otherParam.replicates];
-              otherReps[repIdx] = { ...otherReps[repIdx], weightG: val };
+              otherReps[repIdx] = { ...otherReps[repIdx], weightG: val, weightCapture: prefillCapture };
               next[otherSpecId] = { ...otherParam, replicates: otherReps };
             }
           }
@@ -531,6 +550,7 @@ export function UvPanel({
         equipmentId: Number(selectedEquipmentId),
         standardMaterialId: isStandardMode && standardMaterialId !== "" ? Number(standardMaterialId) : null,
         standardWeightG: isStandardMode && standardWeightG !== "" ? Number(standardWeightG) : null,
+        standardWeightCapture: isStandardMode ? standardWeightCapture : null,
         standardAbsorbance: isStandardMode && standardAbsorbance !== "" ? Number(standardAbsorbance) : null,
         parameters: specs.map((s): RecordUvParameterRequest => {
           const p = paramStates[s.id!];
@@ -540,6 +560,7 @@ export function UvPanel({
             referenceAbsorbance: isLimitMode && p.referenceAbsorbance !== "" ? Number(p.referenceAbsorbance) : null,
             replicates: (p?.replicates || []).map((r) => ({
               weightG: isLimitMode ? null : Number(r.weightG),
+              weightCapture: isLimitMode ? null : (r.weightCapture ?? null),
               absorbance: Number(r.absorbance)
             }))
           };
@@ -713,15 +734,18 @@ export function UvPanel({
                   {standardLots.length === 0 && <FormHelperText error>{t("uv.noUsableLot")}</FormHelperText>}
                 </FormControl>
 
-                <TextField
-                  size="small"
+                <CapturedValueField
+                  kind="Weight"
+                  targetUnit="g"
+                  equipmentOptions={balanceOptions}
                   label={t("uv.standardWeightLabel")}
-                  type="number"
                   value={standardWeightG}
-                  onChange={(e) => setStandardWeightG(e.target.value)}
-                  slotProps={{ htmlInput: { step: "any", min: "0", dir: "ltr" } }}
+                  captureValue={standardWeightCapture}
+                  onChange={(val, cap) => {
+                    setStandardWeightG(val);
+                    setStandardWeightCapture(cap);
+                  }}
                   required
-                  fullWidth
                 />
 
                 <TextField
@@ -834,15 +858,17 @@ export function UvPanel({
                           </TableCell>
                           {!isLimitMode && (
                             <TableCell sx={{ py: 0.5 }}>
-                              <TextField
-                                size="small"
+                              <CapturedValueField
+                                kind="Weight"
+                                targetUnit="g"
+                                equipmentOptions={balanceOptions}
                                 label={t("uv.sampleWeightAria", { index: rIdx + 1 })}
-                                type="number"
+                                ariaLabel={t("uv.sampleWeightAria", { index: rIdx + 1 })}
                                 value={r.weightG}
-                                onChange={(e) => handleReplicateWeightChange(s.id!, rIdx, e.target.value)}
-                                slotProps={{ htmlInput: { min: "0", step: "any", dir: "ltr" } }}
+                                captureValue={r.weightCapture ?? null}
+                                onChange={(val, cap) => handleReplicateWeightChange(s.id!, rIdx, val, cap)}
                                 required
-                                sx={{ maxWidth: 180 }}
+                                compact
                               />
                             </TableCell>
                           )}

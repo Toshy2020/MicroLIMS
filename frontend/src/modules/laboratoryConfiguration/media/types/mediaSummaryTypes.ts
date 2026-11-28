@@ -1,4 +1,5 @@
 import { SignatureTrailItem, SampleWorkflowEvent } from "../../../testingWorkspace/types/sampleSummaryTypes";
+import type { ValueProvenanceDto } from "../../../../services/instrumentService";
 
 // Mirrors backend MicroLIMS.Application.DTOs.MediaSummaryDto.
 
@@ -51,6 +52,7 @@ export interface MediaSummary {
   manufacturerName: string;
   manufacturerLot: string;
   totalWeight: number;
+  totalWeightProvenance?: ValueProvenanceDto | null;
   totalVolume: string;
   autoclaveName: string | null;
   autoclaveProgram: string;
@@ -59,6 +61,7 @@ export interface MediaSummary {
   cycleTime: number;
   cycleNumber: number;
   ph: number;
+  phProvenance?: ValueProvenanceDto | null;
   expiryDate: string;
   preparedAt: string;
   preparedByName: string;

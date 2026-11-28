@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Box,
   Paper,
@@ -17,6 +17,8 @@ import {
 } from "@mui/material";
 import ScienceIcon from "@mui/icons-material/Science";
 import { Ltr } from "../../../components/Ltr";
+import { CapturedValueField } from "../../../components/instruments";
+import type { InstrumentEquipmentOption } from "../../../services/instrumentService";
 import { useTranslation } from "../../../i18n";
 import type { TFunction } from "i18next";
 import type { HplcSstAnalyteDto, SaveSstAnalyteInput } from "../types";
@@ -55,6 +57,7 @@ export interface StandardEntryFormProps {
   standardIsWeighed?: boolean;
   hasInternalStandard?: boolean;
   internalStandardName?: string | null;
+  equipmentOptions?: InstrumentEquipmentOption[];
 }
 
 export function StandardEntryForm({
@@ -68,10 +71,12 @@ export function StandardEntryForm({
   isResidualSolvents = false,
   standardIsWeighed = true,
   hasInternalStandard = false,
-  internalStandardName
+  internalStandardName,
+  equipmentOptions = []
 }: StandardEntryFormProps) {
   const { t } = useTranslation("hplcWorkspace");
   const theme = useTheme();
+  const [weightDraft, setWeightDraft] = useState<string | null>(null);
 
   // Filter options per analyte to lots whose materialMasterEntryId === analyte.standardEntryId
   const matchingLots = useMemo(() => {
@@ -265,16 +270,29 @@ export function StandardEntryForm({
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <TextField
-              fullWidth
-              size="small"
+            <CapturedValueField
+              kind="Weight"
+              targetUnit="mg"
+              equipmentOptions={equipmentOptions}
               label={t("sst.entryForm.actualStdWtLabel")}
-              type="number"
               required={standardIsWeighed}
               disabled={disabled}
-              error={showMissing && standardIsWeighed && !(formValue.standardWeightMg > 0)}
-              value={formValue.standardWeightMg === 0 ? "" : formValue.standardWeightMg}
-              onChange={(e) => onChange({ standardWeightMg: e.target.value === "" ? 0 : Number(e.target.value) })}
+              errorText={showMissing && standardIsWeighed && !(formValue.standardWeightMg > 0) ? " " : undefined}
+              value={
+                weightDraft !== null && (weightDraft === "" ? 0 : Number(weightDraft)) === formValue.standardWeightMg
+                  ? weightDraft
+                  : formValue.standardWeightMg === 0
+                  ? ""
+                  : String(formValue.standardWeightMg)
+              }
+              captureValue={formValue.standardWeightCapture ?? null}
+              onChange={(rawVal, captureInput) => {
+                setWeightDraft(rawVal);
+                onChange({
+                  standardWeightMg: rawVal === "" ? 0 : Number(rawVal),
+                  standardWeightCapture: captureInput
+                });
+              }}
               helperText={standardIsWeighed ? t("sst.entryForm.actualStdWtWeighed") : t("sst.entryForm.actualStdWtOptional")}
             />
           </Grid>

@@ -176,9 +176,12 @@ export interface IcpConcentrationInput {
   resultPpm: number;
 }
 
+import type { CapturedValueInput, ValueProvenanceDto } from "../../services/instrumentService";
+
 export interface SaveIcpSampleEntryRequest {
   actualWeightG?: number | null;
   concentrations: IcpConcentrationInput[];
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface AssignIcpSamplesRequest {
@@ -245,6 +248,7 @@ export interface IcpSampleEntryDto {
   submitted: boolean;
   canSubmit: boolean;
   canSubmitReason?: string | null;
+  weightProvenance?: ValueProvenanceDto | null;
 }
 
 export interface IcpReportSolutionDto {

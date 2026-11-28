@@ -11,7 +11,9 @@ import { AnalysisResultBlock } from "./AnalysisBlocks";
 // Final Result Section component (Separated from Incubation)
 export function FinalResultBlock({ order }: { order: TestOrderSummaryDetail }) {
   const { t } = useTranslation("testingWorkspace");
-  if (order.analysis) return <AnalysisResultBlock analysis={order.analysis} />;
+  if (order.analysis) {
+    return <AnalysisResultBlock analysis={order.analysis} provenanceSummary={order.provenanceSummary} />;
+  }
 
   const hasLocations = order.locations.length > 0;
   const hasCountReadings = order.countTestReadings.length > 0;

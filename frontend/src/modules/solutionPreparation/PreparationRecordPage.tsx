@@ -10,6 +10,7 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
 import { PageHeader } from "../../components/PageHeader";
+import { SourceBadge } from "../../components/instruments";
 import { useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { ReasonDialog } from "../laboratoryConfiguration/masterDataSimple/solutionMaster/ReasonDialog";
@@ -288,28 +289,31 @@ export function PreparationRecordPage() {
             sx={{ fontWeight: 600 }}
           />
           {preparation.measuredPh != null && (
-            <Chip
-              label={
-                recipe?.phTarget != null ? (
-                  <Trans
-                    i18nKey="record.measuredPhTargetChip"
-                    ns="solutionPreparation"
-                    values={{ value: preparation.measuredPh, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 }}
-                    components={{ ltr: <Ltr>{null}</Ltr> }}
-                  />
-                ) : (
-                  <Trans
-                    i18nKey="record.measuredPhChip"
-                    ns="solutionPreparation"
-                    values={{ value: preparation.measuredPh }}
-                    components={{ ltr: <Ltr>{null}</Ltr> }}
-                  />
-                )
-              }
-              size="small"
-              variant="outlined"
-              sx={{ fontWeight: 600 }}
-            />
+            <>
+              <Chip
+                label={
+                  recipe?.phTarget != null ? (
+                    <Trans
+                      i18nKey="record.measuredPhTargetChip"
+                      ns="solutionPreparation"
+                      values={{ value: preparation.measuredPh, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 }}
+                      components={{ ltr: <Ltr>{null}</Ltr> }}
+                    />
+                  ) : (
+                    <Trans
+                      i18nKey="record.measuredPhChip"
+                      ns="solutionPreparation"
+                      values={{ value: preparation.measuredPh }}
+                      components={{ ltr: <Ltr>{null}</Ltr> }}
+                    />
+                  )
+                }
+                size="small"
+                variant="outlined"
+                sx={{ fontWeight: 600 }}
+              />
+              <SourceBadge provenance={preparation.measuredPhProvenance} />
+            </>
           )}
           {recipe?.storageCondition && (
             <Chip

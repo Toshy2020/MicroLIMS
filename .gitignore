@@ -5,6 +5,12 @@ backend/**/*.user
 backend/MicroLIMS.API/appsettings.Development.json
 backend/MicroLIMS.API/appsettings.Production.json
 backend/MicroLIMS.API/appsettings.*.local.json
+
+# Agent
+agent/**/bin/
+agent/**/obj/
+agent/**/*.user
+agent/TestResults/
 *.bak
 *.backup
 

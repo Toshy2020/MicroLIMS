@@ -436,13 +436,25 @@ public class IntegrationsTests
     public async Task InstrumentAgents_ListStatusWithoutKeyMaterial()
     {
         using var db = NewDb();
-        db.InstrumentAgents.Add(new InstrumentAgent { Code = "AGT-1", Name = "Lab PC", EquipmentId = 1, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET", KeyPrefix = "abcd1234", IsActive = true, LastSeenAt = DateTime.UtcNow });
-        db.InstrumentAgents.Add(new InstrumentAgent { Code = "AGT-2", Name = "Old PC", EquipmentId = 2, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET-2", KeyPrefix = "zzzz9999", IsActive = false, RevokedAt = DateTime.UtcNow, RevokeReason = "retired" });
+        var clock = new ManualTime();
+        var now = clock.GetUtcNow().UtcDateTime;
+        db.Equipment.AddRange(
+            new Equipment { Id = 1, Code = "HPLC-01", Name = "HPLC 1", Type = EquipmentType.Hplc, SectionId = 1 },
+            new Equipment { Id = 2, Code = "HPLC-02", Name = "HPLC 2", Type = EquipmentType.Hplc, SectionId = 1 },
+            new Equipment { Id = 3, Code = "BAL-01", Name = "Balance 1", Type = EquipmentType.Balance, SectionId = 1 });
+        db.InstrumentAgents.Add(new InstrumentAgent { Id = 10, Code = "AGT-1", Name = "Lab PC", EquipmentId = 1, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET", KeyPrefix = "abcd1234", IsActive = true, LastSeenAt = now.AddMinutes(-2) });
+        db.InstrumentAgents.Add(new InstrumentAgent { Id = 11, Code = "AGT-2", Name = "Late PC", EquipmentId = 2, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET-3", KeyPrefix = "late1234", IsActive = true, LastSeenAt = now.AddMinutes(-8) });
+        db.InstrumentAgents.Add(new InstrumentAgent { Id = 12, Code = "AGT-3", Name = "Offline PC", EquipmentId = 2, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET-4", KeyPrefix = "off12345", IsActive = true, LastSeenAt = now.AddMinutes(-20) });
+        db.InstrumentAgents.Add(new InstrumentAgent { Id = 13, Code = "AGT-4", Name = "New PC", EquipmentId = 2, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET-5", KeyPrefix = "new12345", IsActive = true, LastSeenAt = null });
+        db.InstrumentAgents.Add(new InstrumentAgent { Id = 14, Code = "AGT-5", Name = "Old PC", EquipmentId = 2, SectionId = 1, TimeZoneId = "UTC", KeyHash = "HASH-SECRET-2", KeyPrefix = "zzzz9999", IsActive = false, RevokedAt = now, RevokeReason = "retired" });
+        db.InstrumentAgentEquipments.Add(new InstrumentAgentEquipment { InstrumentAgentId = 10, EquipmentId = 3, AddedAtUtc = now, AddedByUserId = 1 });
         await db.SaveChangesAsync();
 
-        var agents = await Service(db, new FakeEmailSender()).ListInstrumentAgentsAsync();
+        var agents = await Service(db, new FakeEmailSender(), time: clock).ListInstrumentAgentsAsync();
 
-        Assert.Equal(new[] { "Active", "Revoked" }, agents.Select(a => a.Status).ToArray());
+        Assert.Equal(new[] { "Online", "Late", "Offline", "Never seen", "Revoked" }, agents.Select(a => a.Status).ToArray());
+        Assert.Equal(new[] { "HPLC-01", "BAL-01" }, agents[0].LinkedEquipmentCodes);
+        Assert.Equal(5, agents[0].LateThresholdMinutes);
         Assert.DoesNotContain("HASH-SECRET", JsonSerializer.Serialize(agents));
     }
 }

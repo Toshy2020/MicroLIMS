@@ -330,7 +330,14 @@
     "revokeIntro": "The agent can no longer send data. This cannot be undone; register a new agent to replace it.",
     "newKeyTitle": "New key for {{code}}",
     "copyNow": "Copy this key now. It is shown once and cannot be retrieved later.",
-    "newKeyAria": "New agent key"
+    "newKeyAria": "New agent key",
+    "statusOnline": "Online",
+    "statusLate": "Late",
+    "statusOffline": "Offline",
+    "statusNeverSeen": "Never seen",
+    "statusRevoked": "Revoked",
+    "linkedEquipmentCount_one": "{{count}} instrument",
+    "linkedEquipmentCount_other": "{{count}} instruments"
   },
   "companySignIn": {
     "title": "Company sign-in",

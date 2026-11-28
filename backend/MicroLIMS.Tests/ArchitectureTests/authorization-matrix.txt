@@ -388,7 +388,9 @@ InstrumentFormatsController.List(CancellationToken): SystemAdministrator,Section
 InstrumentFormatsController.Save(SaveInstrumentFormatRequest, CancellationToken): SystemAdministrator
 InstrumentFormatsController.Test(TestInstrumentFormatRequest, CancellationToken): SystemAdministrator
 InstrumentIngestController.GetReceipt(String, CancellationToken): (agent)
+InstrumentIngestController.Heartbeat(CancellationToken): (agent)
 InstrumentIngestController.Receive(): (agent)
+InstrumentIngestController.SubmitFrame(SubmitInstrumentFrameRequest, CancellationToken): (agent)
 InstrumentReadingsController.ListRecent(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 InstrumentReadingsController.SubmitFrame(SubmitInstrumentFrameRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ItemController.Create(ItemSaveRequest): SystemAdministrator,SectionHead

@@ -83,7 +83,13 @@ public static class BackgroundJobCatalog
             "QualityOverdueWorker", BackgroundJobClassification.Gxp,
             "Sends daily overdue notifications for open quality records and unfinished quality actions.",
             "Every 60 minutes (QualityOverdue:IntervalMinutes)",
-            "Sends regulated quality overdue notifications on schedule only; deduplicated per item per laboratory day.")
+            "Sends regulated quality overdue notifications on schedule only; deduplicated per item per laboratory day."),
+        new BackgroundJobDefinition(
+            "InstrumentHealthWorker", BackgroundJobClassification.Gxp,
+            "Sweeps active instrument agents and notifies administrators and section heads when heartbeats go Late or Offline.",
+            "Every 60 seconds (InstrumentHealthWorker.Interval)",
+            "Notifies administrators and section heads of regulated instrument agent availability changes and advances alert state; runs on schedule only.",
+            RecordIdleScheduledPasses: false)
     };
 
     public static BackgroundJobDefinition? Find(string? name) =>

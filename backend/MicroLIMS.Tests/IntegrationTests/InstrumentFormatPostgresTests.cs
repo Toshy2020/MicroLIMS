@@ -132,8 +132,10 @@ public class InstrumentFormatPostgresTests
 
                 if (roleType == RoleType.Qa)
                 {
+                    // Leave out AccessReview.Sign on the shared fixture so later AccessReviewPostgresTests stay isolated.
                     var qaPerms = await arrangeDb.Permissions
-                        .Where(p => MicroLIMS.Shared.Constants.PermissionConstants.QaGrants.Contains(p.Code))
+                        .Where(p => p.Code != MicroLIMS.Shared.Constants.PermissionConstants.AccessReviewSign
+                                    && MicroLIMS.Shared.Constants.PermissionConstants.QaGrants.Contains(p.Code))
                         .Select(p => p.Id)
                         .ToListAsync();
                     foreach (var permId in qaPerms)

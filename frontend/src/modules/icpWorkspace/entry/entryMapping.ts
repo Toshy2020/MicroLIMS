@@ -33,7 +33,7 @@ export interface EntryDraft {
 export function draftFromEntry(elements: IcpEntryElementDto[], actualWeightG?: number | null): EntryDraft {
   const results: Record<number, string> = {};
   for (const el of elements) results[el.icpTestElementId] = el.resultPpm != null ? String(el.resultPpm) : "";
-  return { weight: actualWeightG != null ? String(actualWeightG) : "", weightCapture: null, results };
+  return { weight: actualWeightG != null ? String(actualWeightG) : "", results };
 }
 
 // Assay needs the actual weight; impurity tests do not use it.
@@ -44,12 +44,14 @@ export function buildSaveEntryPayload(
 ): SaveIcpSampleEntryRequest {
   const payload: SaveIcpSampleEntryRequest = {
     actualWeightG: mode === "Assay" ? parseDecimal(draft.weight) : null,
-    weightCapture: mode === "Assay" ? draft.weightCapture ?? null : null,
     concentrations: elements.flatMap((el) => {
       const ppm = parseDecimal(draft.results[el.icpTestElementId]);
       return ppm === null ? [] : [{ icpTestElementId: el.icpTestElementId, resultPpm: ppm }];
     })
   };
+  if (mode === "Assay" && draft.weightCapture != null) {
+    payload.weightCapture = draft.weightCapture;
+  }
   if (draft.fromOcrReport) {
     payload.fromOcrReport = true;
     payload.resultSource = "InstrumentOcr";

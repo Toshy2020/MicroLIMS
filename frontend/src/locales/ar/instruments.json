@@ -6,7 +6,7 @@
     "notRecorded": "المصدر غير مسجل",
     "tooltipRoute": "المسار: {{route}}",
     "tooltipReadingId": "قراءة #{{id}}",
-    "tooltipEquipmentId": "جهاز #{{id}}",
+    "tooltipEquipmentId": "المعدات #{{id}}",
     "tooltipReason": "السبب: {{reason}}",
     "routes": {
       "Browser": "المتصفح",

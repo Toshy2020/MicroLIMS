@@ -148,8 +148,10 @@ public class InstrumentReadingPostgresTests
 
                 if (roleType == RoleType.Qa)
                 {
+                    // Leave out AccessReview.Sign on the shared fixture so later AccessReviewPostgresTests stay isolated.
                     var qaPerms = await arrangeDb.Permissions
-                        .Where(p => PermissionConstants.QaGrants.Contains(p.Code))
+                        .Where(p => p.Code != PermissionConstants.AccessReviewSign
+                                    && PermissionConstants.QaGrants.Contains(p.Code))
                         .Select(p => p.Id)
                         .ToListAsync();
                     foreach (var permId in qaPerms)

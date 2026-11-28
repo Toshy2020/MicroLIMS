@@ -5,6 +5,7 @@ using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Attributes;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Persistence.Helpers;
@@ -361,6 +362,12 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
     public DbSet<LabelPrintLog> LabelPrintLogs => Set<LabelPrintLog>();
     public DbSet<LabelFormat> LabelFormats => Set<LabelFormat>();
+
+    // Integration / ERP (E2)
+    public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
+    public DbSet<IntegrationClientKey> IntegrationClientKeys => Set<IntegrationClientKey>();
+    public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
+    public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -874,7 +881,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         typeof(AccessReview), // immutable snapshot (DB trigger); audited explicitly by AccessReviewService, which would otherwise copy the whole report into AuditLogs
         typeof(AccessReviewFinding), // immutable once signed (DB trigger); audited explicitly by AccessReviewService
         typeof(UserUiState), // per-user interface preferences; no laboratory data (approved 2026-11-11)
-        typeof(RecentRecord) // convenience list, not an access log (approved 2026-11-11)
+        typeof(RecentRecord), // convenience list, not an access log (approved 2026-11-11)
+        typeof(IntegrationInboxMessage), // integration message log; business effects audited by their services
+        typeof(IntegrationOutboxMessage) // integration message log; business effects audited by their services
     };
 
     private List<PendingAuditEntry> CapturePendingAuditEntries()

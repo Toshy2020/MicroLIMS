@@ -31,6 +31,7 @@ public static partial class MessageCodes
         DocumentParameters(),
         EquipmentConfigParameters(),
         EquipmentPlanParameters(),
+        ErpParameters(),
         ExportParameters(),
         HplcParameters(),
         IcpParameters(),

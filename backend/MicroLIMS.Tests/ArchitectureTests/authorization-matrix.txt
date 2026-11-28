@@ -393,6 +393,12 @@ InstrumentIngestController.Receive(): (agent)
 InstrumentIngestController.SubmitFrame(SubmitInstrumentFrameRequest, CancellationToken): (agent)
 InstrumentReadingsController.ListRecent(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 InstrumentReadingsController.SubmitFrame(SubmitInstrumentFrameRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IntegrationClientsController.Get(Int32, CancellationToken): SystemAdministrator
+IntegrationClientsController.List(CancellationToken): SystemAdministrator
+IntegrationClientsController.Register(RegisterIntegrationClientRequest, CancellationToken): SystemAdministrator
+IntegrationClientsController.RevokeClient(Int32, RevokeIntegrationClientRequest, CancellationToken): SystemAdministrator
+IntegrationClientsController.RevokeKey(Int32, Int32, RevokeIntegrationClientRequest, CancellationToken): SystemAdministrator
+IntegrationClientsController.RotateKey(Int32, RotateIntegrationClientKeyRequest, CancellationToken): SystemAdministrator
 ItemController.Create(ItemSaveRequest): SystemAdministrator,SectionHead
 ItemController.Delete(Int32): SystemAdministrator,SectionHead
 ItemController.Freeze(Int32): SystemAdministrator,SectionHead

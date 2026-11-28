@@ -554,6 +554,9 @@ public static class DbSeeder
             (PermissionConstants.InstrumentsConfigure, "Register instrument agents, configure instrument keys, and manage instrument formats."),
             (PermissionConstants.InstrumentsRead, "View instrument formats, readings, and pending instrument data."),
             (PermissionConstants.InstrumentsManageChecks, "Configure balance daily check weights, limits, and minimum weights."),
+            (PermissionConstants.ErpConfigure, "Register ERP and service-account integration clients, configure mappings, and manage integration keys."),
+            (PermissionConstants.ErpMonitor, "View ERP inbound/outbound integration messages and delivery status."),
+            (PermissionConstants.ErpApproveCorrection, "Approve post-decision corrections on ERP-linked samples, release held messages, and close manual SAP correction tasks."),
         };
 
         // Metadata (Description, IsEnforced) of rows that already exist is
@@ -626,7 +629,8 @@ public static class DbSeeder
                     PermissionConstants.TableViewsShare, PermissionConstants.DataExport,
                     PermissionConstants.NotificationsConfigure,
                     PermissionConstants.QualityView, PermissionConstants.QualityRaise, PermissionConstants.QualityInvestigate, PermissionConstants.QualityLabConclude,
-                    PermissionConstants.InstrumentsRead, PermissionConstants.InstrumentsManageChecks
+                    PermissionConstants.InstrumentsRead, PermissionConstants.InstrumentsManageChecks,
+                    PermissionConstants.ErpMonitor
                 }),
                 (RoleType.Reviewer, new[]
                 {

@@ -277,6 +277,16 @@ public class AuditCredentialRedactionTests
     }
 
     [Fact]
+    public void IntegrationClientKey_KeyHash_IsMarkedRedacted()
+    {
+        var property = typeof(MicroLIMS.Domain.Entities.Erp.IntegrationClientKey)
+            .GetProperty(nameof(MicroLIMS.Domain.Entities.Erp.IntegrationClientKey.KeyHash));
+        Assert.NotNull(property);
+        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
+            "IntegrationClientKey.KeyHash must be [AuditRedacted].");
+    }
+
+    [Fact]
     public void MfaSecretProperties_AreMarkedRedacted()
     {
         var expected = new (Type, string)[]

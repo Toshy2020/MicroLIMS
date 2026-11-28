@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using Microsoft.EntityFrameworkCore;
@@ -301,6 +302,12 @@ public interface IMicroLimsDbContext
     DbSet<BackupRun> BackupRuns { get; }
     DbSet<LabelPrintLog> LabelPrintLogs { get; }
     DbSet<LabelFormat> LabelFormats { get; }
+
+    // Integration / ERP (E2)
+    DbSet<IntegrationClient> IntegrationClients { get; }
+    DbSet<IntegrationClientKey> IntegrationClientKeys { get; }
+    DbSet<IntegrationInboxMessage> IntegrationInboxMessages { get; }
+    DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages { get; }
 
     DbSet<TEntity> Set<TEntity>() where TEntity : class;
     DatabaseFacade Database { get; }

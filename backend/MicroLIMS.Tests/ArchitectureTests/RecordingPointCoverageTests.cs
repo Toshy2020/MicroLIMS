@@ -35,6 +35,7 @@ public class RecordingPointCoverageTests
         ["OosInvestigationService.OpenManuallyAsync"] = "Opens a scoped investigation for an already reviewed failing order and links the existing result without changing it.",
         ["OosInvestigationService.OpenManualExcursionAsync"] = "Opens a scoped excursion review for an existing test order and links the existing result without recording a test result.",
         ["OosInvestigationService.AnswerChecklistAsync"] = "Appends an investigation checklist answer; RecordedByUserId attributes an investigation entry, guarded by Oos.Contribute.",
+        ["InstrumentReadingService.SubmitFrameAsync"] = "Captures raw instrument frame readings (browser or agent) with no TestOrder or Sample context yet.",
     };
 
     // Every competency exemption still applies to the SOP revision capture: a method that records no

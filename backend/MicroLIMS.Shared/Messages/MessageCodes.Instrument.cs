@@ -45,6 +45,19 @@ public static partial class MessageCodes
     public const string InstrumentSequenceNameInvalid = "Instrument.SequenceNameInvalid";
     public const string InstrumentStorageProbeReadMismatch = "Instrument.StorageProbeReadMismatch";
     public const string InstrumentUnknownTimeZone = "Instrument.UnknownTimeZone";
+    public const string InstrumentEquipmentNoFormatConfigured = "Instrument.EquipmentNoFormatConfigured";
+    public const string InstrumentEquipmentNotFound = "Instrument.EquipmentNotFound";
+    public const string InstrumentFormatHasNoVersion = "Instrument.FormatHasNoVersion";
+    public const string InstrumentFormatInactive = "Instrument.FormatInactive";
+    public const string InstrumentFormatNotFrame = "Instrument.FormatNotFrame";
+    public const string InstrumentReadingAgentEquipmentNotLinked = "Instrument.ReadingAgentEquipmentNotLinked";
+    public const string InstrumentReadingAgentRequired = "Instrument.ReadingAgentRequired";
+    public const string InstrumentReadingFrameAmbiguous = "Instrument.ReadingFrameAmbiguous";
+    public const string InstrumentReadingFrameBase64Invalid = "Instrument.ReadingFrameBase64Invalid";
+    public const string InstrumentReadingFrameEmpty = "Instrument.ReadingFrameEmpty";
+    public const string InstrumentReadingFrameTooLarge = "Instrument.ReadingFrameTooLarge";
+    public const string InstrumentReadingRouteInvalid = "Instrument.ReadingRouteInvalid";
+    public const string InstrumentReadingUserRequired = "Instrument.ReadingUserRequired";
 
     private static Dictionary<string, string[]> InstrumentParameters() => new()
     {
@@ -90,5 +103,18 @@ public static partial class MessageCodes
         [InstrumentSequenceNameInvalid] = [],
         [InstrumentStorageProbeReadMismatch] = [],
         [InstrumentUnknownTimeZone] = ["timeZoneId"],
+        [InstrumentEquipmentNoFormatConfigured] = ["equipmentCode"],
+        [InstrumentEquipmentNotFound] = ["equipmentId"],
+        [InstrumentFormatHasNoVersion] = ["formatName"],
+        [InstrumentFormatInactive] = ["equipmentCode"],
+        [InstrumentFormatNotFrame] = ["formatName"],
+        [InstrumentReadingAgentEquipmentNotLinked] = ["agentCode", "equipmentId"],
+        [InstrumentReadingAgentRequired] = [],
+        [InstrumentReadingFrameAmbiguous] = [],
+        [InstrumentReadingFrameBase64Invalid] = [],
+        [InstrumentReadingFrameEmpty] = [],
+        [InstrumentReadingFrameTooLarge] = ["maxBytes"],
+        [InstrumentReadingRouteInvalid] = [],
+        [InstrumentReadingUserRequired] = [],
     };
 }

@@ -348,7 +348,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ReferenceListMasterDataService>();
         services.AddScoped<EquipmentMasterDataService>();
         services.AddScoped<InstrumentAgentService>();
+        services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.MtSicsFrameParser>();
+        services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.SbiFrameParser>();
+        services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.PatternFrameParser>();
+        services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParserRegistry, MicroLIMS.Application.Services.Instruments.FrameParsers.FrameParserRegistry>();
+        services.AddSingleton<MicroLIMS.Application.Services.Instruments.IInstrumentFormatSampleTester, MicroLIMS.Application.Services.Instruments.FrameParsers.FrameParserSampleTester>();
         services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentFormatService>();
+        services.AddScoped<MicroLIMS.Application.Services.Instruments.InstrumentReadingService>();
         services.AddScoped<InstrumentIngestService>();
         services.AddScoped<MediaMasterDataService>();
         services.AddScoped<OrganismMasterDataService>();

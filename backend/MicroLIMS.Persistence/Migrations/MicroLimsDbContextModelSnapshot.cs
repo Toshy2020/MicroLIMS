@@ -5868,6 +5868,169 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("InstrumentIngestVersions");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DailyCheckEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId")
+                        .IsUnique();
+
+                    b.ToTable("BalanceCheckConfigs");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("LabDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PerformedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SignatureId");
+
+                    b.HasIndex("EquipmentId", "LabDate", "Passed");
+
+                    b.ToTable("BalanceCheckRecords");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<int>("WeightId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordId");
+
+                    b.HasIndex("WeightId");
+
+                    b.ToTable("BalanceCheckResults");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConfigId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("Limit")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<int>("LimitType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Nominal")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfigId", "DisplayOrder");
+
+                    b.ToTable("BalanceCheckWeights");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", b =>
                 {
                     b.Property<int>("Id")
@@ -17317,6 +17480,98 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("InstrumentIngest");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "Signature")
+                        .WithMany()
+                        .HasForeignKey("SignatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("Signature");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckResult", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", "Record")
+                        .WithMany("Results")
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", "Weight")
+                        .WithMany()
+                        .HasForeignKey("WeightId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "Provenance", b1 =>
+                        {
+                            b1.Property<int>("BalanceCheckResultId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("BalanceCheckResultId");
+
+                            b1.ToTable("BalanceCheckResults");
+
+                            b1.WithOwner()
+                                .HasForeignKey("BalanceCheckResultId");
+                        });
+
+                    b.Navigation("Provenance")
+                        .IsRequired();
+
+                    b.Navigation("Record");
+
+                    b.Navigation("Weight");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", "Config")
+                        .WithMany("Weights")
+                        .HasForeignKey("ConfigId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Config");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormatVersion", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", "Format")
@@ -20269,6 +20524,16 @@ namespace MicroLIMS.Persistence.Migrations
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentIngestVersion", b =>
                 {
                     b.Navigation("Payloads");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.Navigation("Weights");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.Navigation("Results");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", b =>

@@ -58,6 +58,33 @@ public static partial class MessageCodes
     public const string InstrumentReadingFrameTooLarge = "Instrument.ReadingFrameTooLarge";
     public const string InstrumentReadingRouteInvalid = "Instrument.ReadingRouteInvalid";
     public const string InstrumentReadingUserRequired = "Instrument.ReadingUserRequired";
+    public const string InstrumentCapturedKindUnsupported = "Instrument.CapturedKindUnsupported";
+    public const string InstrumentCapturedValueRequired = "Instrument.CapturedValueRequired";
+    public const string InstrumentCapturedEquipmentRequired = "Instrument.CapturedEquipmentRequired";
+    public const string InstrumentManualReasonLength = "Instrument.ManualReasonLength";
+    public const string InstrumentEquipmentWrongSection = "Instrument.EquipmentWrongSection";
+    public const string InstrumentEquipmentWrongType = "Instrument.EquipmentWrongType";
+    public const string InstrumentReadingNotFound = "Instrument.ReadingNotFound";
+    public const string InstrumentReadingWrongSection = "Instrument.ReadingWrongSection";
+    public const string InstrumentReadingWrongEquipmentType = "Instrument.ReadingWrongEquipmentType";
+    public const string InstrumentReadingWrongEquipment = "Instrument.ReadingWrongEquipment";
+    public const string InstrumentReadingUnstable = "Instrument.ReadingUnstable";
+    public const string InstrumentReadingNotUsable = "Instrument.ReadingNotUsable";
+    public const string InstrumentReadingAlreadyUsed = "Instrument.ReadingAlreadyUsed";
+    public const string InstrumentEquipmentCalibrationExpired = "Instrument.EquipmentCalibrationExpired";
+    public const string InstrumentUnitNotConvertible = "Instrument.UnitNotConvertible";
+    public const string InstrumentEquipmentNotBalance = "Instrument.EquipmentNotBalance";
+    public const string InstrumentMinimumWeightPositive = "Instrument.MinimumWeightPositive";
+    public const string InstrumentMinimumWeightUnitRequired = "Instrument.MinimumWeightUnitRequired";
+    public const string InstrumentInvalidMassUnit = "Instrument.InvalidMassUnit";
+    public const string InstrumentBalanceCheckNominalPositive = "Instrument.BalanceCheckNominalPositive";
+    public const string InstrumentBalanceCheckLimitNegative = "Instrument.BalanceCheckLimitNegative";
+    public const string InstrumentBalanceCheckLimitTypeInvalid = "Instrument.BalanceCheckLimitTypeInvalid";
+    public const string InstrumentBalanceCheckNoWeights = "Instrument.BalanceCheckNoWeights";
+    public const string InstrumentBalanceCheckWeightsMismatch = "Instrument.BalanceCheckWeightsMismatch";
+    public const string InstrumentBalanceNotCheckedToday = "Instrument.BalanceNotCheckedToday";
+    public const string InstrumentBalanceBelowMinimumWeight = "Instrument.BalanceBelowMinimumWeight";
+    public const string InstrumentBalanceCheckRequestRequired = "Instrument.BalanceCheckRequestRequired";
 
     private static Dictionary<string, string[]> InstrumentParameters() => new()
     {
@@ -116,5 +143,32 @@ public static partial class MessageCodes
         [InstrumentReadingFrameTooLarge] = ["maxBytes"],
         [InstrumentReadingRouteInvalid] = [],
         [InstrumentReadingUserRequired] = [],
+        [InstrumentCapturedKindUnsupported] = ["kind"],
+        [InstrumentCapturedValueRequired] = [],
+        [InstrumentCapturedEquipmentRequired] = [],
+        [InstrumentManualReasonLength] = [],
+        [InstrumentEquipmentWrongSection] = ["equipmentCode"],
+        [InstrumentEquipmentWrongType] = ["equipmentCode", "expectedType"],
+        [InstrumentReadingNotFound] = ["readingId"],
+        [InstrumentReadingWrongSection] = ["readingId"],
+        [InstrumentReadingWrongEquipmentType] = ["readingId", "expectedType"],
+        [InstrumentReadingWrongEquipment] = ["readingId", "equipmentCode"],
+        [InstrumentReadingUnstable] = [],
+        [InstrumentReadingNotUsable] = ["readingId", "status"],
+        [InstrumentReadingAlreadyUsed] = ["readingId"],
+        [InstrumentEquipmentCalibrationExpired] = ["equipmentCode"],
+        [InstrumentUnitNotConvertible] = ["sourceUnit", "targetUnit"],
+        [InstrumentEquipmentNotBalance] = ["equipmentCode"],
+        [InstrumentMinimumWeightPositive] = [],
+        [InstrumentMinimumWeightUnitRequired] = [],
+        [InstrumentInvalidMassUnit] = ["unit"],
+        [InstrumentBalanceCheckNominalPositive] = [],
+        [InstrumentBalanceCheckLimitNegative] = [],
+        [InstrumentBalanceCheckLimitTypeInvalid] = [],
+        [InstrumentBalanceCheckNoWeights] = ["equipmentCode"],
+        [InstrumentBalanceCheckWeightsMismatch] = ["equipmentCode"],
+        [InstrumentBalanceNotCheckedToday] = ["code"],
+        [InstrumentBalanceBelowMinimumWeight] = ["value", "min", "code"],
+        [InstrumentBalanceCheckRequestRequired] = [],
     };
 }

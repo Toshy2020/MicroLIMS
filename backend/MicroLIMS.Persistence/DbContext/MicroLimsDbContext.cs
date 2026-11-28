@@ -233,6 +233,10 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<InstrumentFormatVersion> InstrumentFormatVersions => Set<InstrumentFormatVersion>();
     public DbSet<InstrumentReading> InstrumentReadings => Set<InstrumentReading>();
     public DbSet<InstrumentReadingUse> InstrumentReadingUses => Set<InstrumentReadingUse>();
+    public DbSet<BalanceCheckConfig> BalanceCheckConfigs => Set<BalanceCheckConfig>();
+    public DbSet<BalanceCheckWeight> BalanceCheckWeights => Set<BalanceCheckWeight>();
+    public DbSet<BalanceCheckRecord> BalanceCheckRecords => Set<BalanceCheckRecord>();
+    public DbSet<BalanceCheckResult> BalanceCheckResults => Set<BalanceCheckResult>();
     public DbSet<InstrumentIngest> InstrumentIngests => Set<InstrumentIngest>();
     public DbSet<InstrumentIngestVersion> InstrumentIngestVersions => Set<InstrumentIngestVersion>();
     public DbSet<InstrumentIngestPayload> InstrumentIngestPayloads => Set<InstrumentIngestPayload>();

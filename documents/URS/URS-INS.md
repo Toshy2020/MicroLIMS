@@ -116,3 +116,33 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **GxP:** Yes
 **Serves:** 21 CFR 211.194(a); ALCOA+ data integrity (to be confirmed by QA)
 **Status:** Active
+
+### URS-INS-017
+**Requirement:** The system shall support configurable, append-only versioned instrument data formats (`Frame`, `ExportCsv`, and `ExportXml`), shall validate parser keys and configuration JSON (including sample payload testing) before saving or activating a format, and shall manage multi-instrument edge agents (`InstrumentAgent`) with per-agent hashed keys, key rotation, reason-required revocation, and request rate throttling (including per-IP pre-authentication throttling and per-agent post-authentication rate limits).
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(d); 21 CFR 211.68; EU GMP Annex 11 clause 4 & clause 12 (to be confirmed by QA)
+**Status:** Active
+
+### URS-INS-018
+**Requirement:** The system shall capture raw instrument frames from either the browser (Web Serial) or a local agent into an append-only reading store (`InstrumentReading`) with exact decimal values, units, and SHA-256 hashes, shall enforce single-use consumption (`InstrumentReadingUse` unique constraint) so one reading cannot be reused across two laboratory records or fields, and shall refuse unstable, overload, underload, device-error, or unreadable readings from populating regulated measurements.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(e); 21 CFR 211.68; ALCOA+ data integrity (to be confirmed by QA)
+**Status:** Active
+
+### URS-INS-019
+**Requirement:** The system shall support configurable daily balance verification (`BalanceCheckConfig` and `BalanceCheckRecord`) with check weights and absolute or percent tolerances, shall require the analyst's electronic signature to record a balance check, shall enforce that a passing check exists for the current laboratory date before accepting balance weights when `dailyCheckEnabled` is enabled, and shall enforce/flag any balance reading or manual entry below the balance's configured minimum weight.
+**GxP:** Yes
+**Serves:** 21 CFR 211.68(a); 21 CFR 11.50; Balances / Analytical balances, USP <41> & <1251> pointers (to be confirmed by QA)
+**Status:** Active
+
+### URS-INS-020
+**Requirement:** The system shall record end-to-end value provenance (`ValueSource`: `Manual`, `Instrument`, `InstrumentOcr`) alongside connected measurements across testing (HPLC/GC, ICP-OES, titration, UV-Vis, weight variation) and preparation (media and solution preparation) workflows, shall require an explicit reason of 10 to 1,000 characters when a value is typed manually on a connected field, and shall display source attribution (`SourceBadge`) during entry, review, and in sample summary reports.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(e); EU GMP Annex 11 clause 5; ALCOA+ attributable and original data integrity (to be confirmed by QA)
+**Status:** Active
+
+### URS-INS-021
+**Requirement:** The system shall parse uploaded CSV and XML instrument export files (`csv-map` and `xml-map`, with XML DTD/XXE prohibited), shall quarantine unparseable, corrupt, manifest-invalid, or clock-drifted exports while retaining the original payload bytes and SHA-256 hash, shall match parsed rows against open-run samples on the server (`InjectionMatcher`) without auto-selecting ambiguous matches, shall require analyst confirmation and electronic signature to adopt rows onto an open HPLC or ICP run, and shall monitor local agent heartbeats and health status (`Online`, `Late`, `Offline`, `Never seen`, `Revoked`) on the Integrations screen.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(e); 21 CFR 11.50; 21 CFR 211.68; EU GMP Annex 11 clause 4 & clause 5 (to be confirmed by QA)
+**Status:** Active

@@ -120,13 +120,22 @@ public class InstrumentFormatPostgresTests
 
         await using (var arrangeDb = _fixture.CreateDbContext())
         {
-            var role = await arrangeDb.Roles.AsNoTracking()
-                .FirstOrDefaultAsync(r => r.Type == roleType && r.IsSystemRole)
-                ?? await arrangeDb.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Type == roleType);
+            // Never attach users to the shared seeded QA system role (which holds AccessReview.Sign).
+            var role = roleType == RoleType.Qa
+                ? null
+                : await arrangeDb.Roles.AsNoTracking()
+                    .FirstOrDefaultAsync(r => r.Type == roleType && r.IsSystemRole)
+                    ?? await arrangeDb.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Type == roleType);
 
             if (role is null)
             {
-                role = new Role { Name = roleType.ToString(), Type = roleType, IsSystemRole = true, IsActive = true };
+                role = new Role
+                {
+                    Name = roleType == RoleType.Qa ? $"QA-{uid}" : roleType.ToString(),
+                    Type = roleType,
+                    IsSystemRole = roleType != RoleType.Qa,
+                    IsActive = true
+                };
                 arrangeDb.Roles.Add(role);
                 await arrangeDb.SaveChangesAsync();
 

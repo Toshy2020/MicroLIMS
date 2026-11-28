@@ -4,6 +4,7 @@ using System.Text.Json;
 using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -40,6 +41,7 @@ public sealed class IcpMethodAssayRecorder : TestWorkflowSupport
 
         var cal = c.Run.Calibration!;
         var def = c.Definition;
+        var resultProv = await InstrumentResultProvenanceHelper.ReadLatestAsync(_db, nameof(IcpRunSample), c.RunSample.Id, cancellationToken);
 
         var parameterResults = new List<ParameterResult>();
         foreach (var row in c.EvaluateRows())
@@ -61,6 +63,9 @@ public sealed class IcpMethodAssayRecorder : TestWorkflowSupport
                 specificGravity = assay && def.IcpSampleForm == IcpSampleForm.Liquid ? def.IcpSpecificGravity : null,
                 actualWeightG = assay ? c.RunSample.ActualWeightG : null,
                 actualWeightProvenance = assay ? CapturedValueMapper.ToDto(c.RunSample.WeightProvenance) : null,
+                resultProvenance = resultProv?.Provenance,
+                ingestVersionId = resultProv?.IngestVersionId,
+                reportSha256 = resultProv?.ReportSha256,
                 resultPpm = conc.ResultPpm,
                 reportedValue = row.Value,
                 display = row.Display,

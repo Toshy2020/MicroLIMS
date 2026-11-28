@@ -9,6 +9,7 @@ using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Instruments.ExportParsers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -44,13 +45,20 @@ public class InstrumentIngestService
     private readonly IFileStorageService _storage;
     private readonly IAuditEventService _audit;
     private readonly ILabClock _clock;
+    private readonly IExportFileParserRegistry? _exportParsers;
 
-    public InstrumentIngestService(IMicroLimsDbContext db, IFileStorageService storage, IAuditEventService audit, ILabClock clock)
+    public InstrumentIngestService(
+        IMicroLimsDbContext db,
+        IFileStorageService storage,
+        IAuditEventService audit,
+        ILabClock clock,
+        IExportFileParserRegistry? exportParsers = null)
     {
         _db = db;
         _storage = storage;
         _audit = audit;
         _clock = clock;
+        _exportParsers = exportParsers;
     }
 
     public Task<IngestReceipt> ReceiveAsync(InstrumentAgentContext agent, IngestRequest request, CancellationToken ct)
@@ -141,9 +149,15 @@ public class InstrumentIngestService
         if (Math.Abs(offsetSeconds) > limit)
             quarantine.Add($"agent clock differs from the server by {clockOffset} s (limit {limit} s)");
 
+        var (parserVersion, parsedJson, parseError) = await TryParseExportAsync(agent.EquipmentId, content, ct);
+        if (parseError is not null)
+            quarantine.Add(parseError);
+
         var status = quarantine.Count > 0 ? InstrumentIngestStatus.Quarantined : InstrumentIngestStatus.PendingReview;
         var reasons = quarantine.Concat(notes).ToList();
         var reason = reasons.Count == 0 ? null : string.Join("; ", reasons);
+        if (reason is { Length: > 2000 })
+            reason = reason[..1997] + "...";
 
         var extension = Path.GetExtension(request.ReportFileName);
         if (!ExtensionPattern.IsMatch(extension)) extension = string.Empty;
@@ -178,9 +192,9 @@ public class InstrumentIngestService
             };
             var payload = new InstrumentIngestPayload
             {
-                ParserVersion = UnparsedParserVersion,
+                ParserVersion = parserVersion,
                 ManifestJson = manifest.StoredJson,
-                ParsedJson = "{}",
+                ParsedJson = parsedJson,
                 CreatedAt = now
             };
             version.Payloads.Add(payload);
@@ -294,6 +308,59 @@ public class InstrumentIngestService
 
     private static IngestReceipt Receipt(InstrumentIngestVersion v, bool alreadyReceived) =>
         new(v.InstrumentIngestId, v.Id, v.VersionNo, v.Status, alreadyReceived);
+
+    private async Task<(string ParserVersion, string ParsedJson, string? QuarantineError)> TryParseExportAsync(
+        int equipmentId,
+        byte[] content,
+        CancellationToken ct)
+    {
+        if (_exportParsers is null)
+            return (UnparsedParserVersion, "{}", null);
+
+        var exportFormat = await _db.Equipment.AsNoTracking()
+            .Where(e => e.Id == equipmentId
+                        && e.InstrumentFormatId != null
+                        && e.InstrumentFormat != null
+                        && e.InstrumentFormat.IsActive
+                        && (e.InstrumentFormat.Kind == InstrumentFormatKind.ExportCsv
+                            || e.InstrumentFormat.Kind == InstrumentFormatKind.ExportXml))
+            .Select(e => new
+            {
+                FormatId = e.InstrumentFormat!.Id,
+                Latest = e.InstrumentFormat.Versions
+                    .OrderByDescending(v => v.VersionNo)
+                    .Select(v => new { v.VersionNo, v.ParserKey, v.ConfigJson })
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (exportFormat?.Latest is not { } latest)
+            return (UnparsedParserVersion, "{}", null);
+
+        var parser = _exportParsers.Get(latest.ParserKey);
+        if (parser is null)
+            return (UnparsedParserVersion, "{}", null);
+
+        var parserVersion = $"format:{exportFormat.FormatId}:v{latest.VersionNo}";
+        ExportParseResult parseResult;
+        try
+        {
+            using var cfgDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(latest.ConfigJson) ? "{}" : latest.ConfigJson);
+            parseResult = parser.Parse(content, cfgDoc.RootElement);
+        }
+        catch (JsonException ex)
+        {
+            return (parserVersion, "{}", $"export parse failed: invalid format configuration JSON ({ex.Message})");
+        }
+
+        if (parseResult.Succeeded)
+            return (parserVersion, JsonSerializer.Serialize(parseResult.Rows), null);
+
+        var errText = parseResult.Errors.Count > 0
+            ? string.Join("; ", parseResult.Errors)
+            : "export file failed parsing";
+        return (parserVersion, "{}", $"export parse failed: {errText}");
+    }
 
     private sealed record Acquisition(DateTime Utc, bool Gap, bool Fold);
 

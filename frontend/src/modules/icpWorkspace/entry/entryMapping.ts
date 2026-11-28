@@ -25,6 +25,7 @@ export function parseDecimal(text: string | undefined | null): number | null {
 export interface EntryDraft {
   weight: string;
   results: Record<number, string>;
+  fromOcrReport?: boolean;
 }
 
 export function draftFromEntry(elements: IcpEntryElementDto[], actualWeightG?: number | null): EntryDraft {
@@ -39,13 +40,18 @@ export function buildSaveEntryPayload(
   elements: IcpEntryElementDto[],
   draft: EntryDraft
 ): SaveIcpSampleEntryRequest {
-  return {
+  const payload: SaveIcpSampleEntryRequest = {
     actualWeightG: mode === "Assay" ? parseDecimal(draft.weight) : null,
     concentrations: elements.flatMap((el) => {
       const ppm = parseDecimal(draft.results[el.icpTestElementId]);
       return ppm === null ? [] : [{ icpTestElementId: el.icpTestElementId, resultPpm: ppm }];
     })
   };
+  if (draft.fromOcrReport) {
+    payload.fromOcrReport = true;
+    payload.resultSource = "InstrumentOcr";
+  }
+  return payload;
 }
 
 // Enables the Save button: a positive weight (assay) and a non-negative result for every element.
@@ -68,5 +74,6 @@ export function applyReportValues(draft: EntryDraft, values: IcpReportElementVal
   for (const v of values) {
     if (v.resultPpm != null && v.resultPpm >= 0) results[v.icpTestElementId] = String(v.resultPpm);
   }
-  return { ...draft, results };
+  const fromOcr = values.some((v) => v.fromOcrReport === true || v.resultSource === "InstrumentOcr");
+  return fromOcr ? { ...draft, results, fromOcrReport: true } : { ...draft, results };
 }

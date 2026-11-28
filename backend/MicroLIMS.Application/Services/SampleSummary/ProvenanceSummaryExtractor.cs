@@ -66,6 +66,20 @@ internal static class ProvenanceSummaryExtractor
 
             TryAddFromProperty(root, "standardWeightProvenance", "StandardWeightMg", entries);
             TryAddFromProperty(root, "actualWeightProvenance", "ActualWeightG", entries);
+            if (TryGetPropertyIgnoreCase(root, "resultProvenance", out var resultProv))
+            {
+                var subject = TryGetStringIgnoreCase(root, "element")
+                              ?? TryGetStringIgnoreCase(root, "analyte");
+                var repNo = TryGetIntIgnoreCase(root, "replicateNo");
+                var key = (subject, repNo) switch
+                {
+                    (not null, not null) => $"{subject}.Rep[{repNo}].Result",
+                    (not null, null) => $"{subject}.Result",
+                    (null, not null) => $"Rep[{repNo}].Result",
+                    _ => "Result"
+                };
+                TryAddElement(resultProv, $"{prefix}{key}", entries);
+            }
 
             if (TryGetPropertyIgnoreCase(root, "standard", out var std) && std.ValueKind == JsonValueKind.Object)
             {
@@ -89,6 +103,7 @@ internal static class ProvenanceSummaryExtractor
                     idx++;
                     var repNo = TryGetIntIgnoreCase(rep, "replicateNo") ?? idx;
                     TryAddFromProperty(rep, "weightProvenance", $"{prefix}Replicate[{repNo}].Weight", entries);
+                    TryAddFromProperty(rep, "responseProvenance", $"{prefix}Replicate[{repNo}].Response", entries);
                 }
             }
 
@@ -173,5 +188,10 @@ internal static class ProvenanceSummaryExtractor
     private static int? TryGetIntIgnoreCase(JsonElement obj, string name) =>
         TryGetPropertyIgnoreCase(obj, name, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v)
             ? v
+            : null;
+
+    private static string? TryGetStringIgnoreCase(JsonElement obj, string name) =>
+        TryGetPropertyIgnoreCase(obj, name, out var el) && el.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(el.GetString())
+            ? el.GetString()
             : null;
 }

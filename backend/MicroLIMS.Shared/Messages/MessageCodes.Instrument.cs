@@ -87,6 +87,19 @@ public static partial class MessageCodes
     public const string InstrumentBalanceCheckRequestRequired = "Instrument.BalanceCheckRequestRequired";
     public const string InstrumentBalanceSelectionOrReadingRequired = "Instrument.BalanceSelectionOrReadingRequired";
     public const string InstrumentMeterSelectionOrReadingRequired = "Instrument.MeterSelectionOrReadingRequired";
+    public const string InstrumentIngestVersionNotFound = "Instrument.IngestVersionNotFound";
+    public const string InstrumentIngestNotPendingReview = "Instrument.IngestNotPendingReview";
+    public const string InstrumentIngestEquipmentMismatch = "Instrument.IngestEquipmentMismatch";
+    public const string InstrumentIngestNoParsedRows = "Instrument.IngestNoParsedRows";
+    public const string InstrumentAdoptConfirmationsRequired = "Instrument.AdoptConfirmationsRequired";
+    public const string InstrumentAdoptDuplicateRow = "Instrument.AdoptDuplicateRow";
+    public const string InstrumentAdoptDuplicateTarget = "Instrument.AdoptDuplicateTarget";
+    public const string InstrumentAdoptRowNotFound = "Instrument.AdoptRowNotFound";
+    public const string InstrumentAdoptRowMissingNumericResult = "Instrument.AdoptRowMissingNumericResult";
+    public const string InstrumentAdoptTestOrderNotOnRun = "Instrument.AdoptTestOrderNotOnRun";
+    public const string InstrumentAdoptReplicatePositive = "Instrument.AdoptReplicatePositive";
+    public const string InstrumentAdoptAnalyteNotMatched = "Instrument.AdoptAnalyteNotMatched";
+    public const string InstrumentAdoptReplicateWeightRequired = "Instrument.AdoptReplicateWeightRequired";
 
     private static Dictionary<string, string[]> InstrumentParameters() => new()
     {
@@ -174,5 +187,18 @@ public static partial class MessageCodes
         [InstrumentBalanceCheckRequestRequired] = [],
         [InstrumentBalanceSelectionOrReadingRequired] = [],
         [InstrumentMeterSelectionOrReadingRequired] = [],
+        [InstrumentIngestVersionNotFound] = ["ingestVersionId"],
+        [InstrumentIngestNotPendingReview] = ["ingestVersionId", "status"],
+        [InstrumentIngestEquipmentMismatch] = ["ingestEquipment", "runEquipment"],
+        [InstrumentIngestNoParsedRows] = [],
+        [InstrumentAdoptConfirmationsRequired] = [],
+        [InstrumentAdoptDuplicateRow] = ["rowIndex"],
+        [InstrumentAdoptDuplicateTarget] = ["testOrderId", "replicateNo"],
+        [InstrumentAdoptRowNotFound] = ["rowIndex"],
+        [InstrumentAdoptRowMissingNumericResult] = ["rowIndex"],
+        [InstrumentAdoptTestOrderNotOnRun] = ["testOrderId"],
+        [InstrumentAdoptReplicatePositive] = ["rowIndex"],
+        [InstrumentAdoptAnalyteNotMatched] = ["rowIndex", "analyte"],
+        [InstrumentAdoptReplicateWeightRequired] = ["replicateNo", "testOrderId"],
     };
 }

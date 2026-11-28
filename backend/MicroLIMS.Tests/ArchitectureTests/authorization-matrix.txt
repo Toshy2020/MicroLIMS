@@ -589,6 +589,11 @@ PathogenSessionController.SavePrimaryObservations(Int32, SavePrimaryObservations
 PathogenSessionController.SaveResultMatrix(Int32, SaveResultMatrixRequest, CancellationToken): SectionHead,Reviewer,Analyst
 PathogenSessionController.StartConfirmatorySetup(Int32, BatchConfirmatorySetupRequest, CancellationToken): SectionHead,Reviewer,Analyst
 PathogenSessionController.StartSharedTsb(Int32, StartSharedTsbRequest, CancellationToken): SectionHead,Reviewer,Analyst
+PendingInstrumentDataController.AdoptHplc(Int32, Int32, AdoptExportRequest, CancellationToken): SectionHead,Analyst
+PendingInstrumentDataController.AdoptIcp(Int32, Int32, AdoptExportRequest, CancellationToken): SectionHead,Reviewer,Analyst
+PendingInstrumentDataController.ListPending(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+PendingInstrumentDataController.ProposeHplc(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+PendingInstrumentDataController.ProposeIcp(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 PeriodicReviewController.AddFinding(Int32, CreatePeriodicReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 PeriodicReviewController.AssignReviewer(Int32, AssignPeriodicReviewerRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 PeriodicReviewController.CompleteReview(Int32, CompletePeriodicReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa

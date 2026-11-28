@@ -17,7 +17,9 @@ public record IcpReportElementValueDto(int IcpTestElementId, string Symbol, deci
 public record IcpReportValuesDto(
     int EvidenceId, string FileName, string Source, bool RequiresVerification, List<string> Problems,
     List<IcpReportSolutionDto> Solutions, int? MatchedIndex, int? SelectedIndex,
-    List<IcpReportElementValueDto> Elements);
+    List<IcpReportElementValueDto> Elements,
+    bool IsOcr = false,
+    ValueSource ResultSource = ValueSource.Instrument);
 
 // Auto-fill: proposes the sample's results from its uploaded instrument report. Read-only - the analyst reviews
 // the values and saves them through SaveEntryAsync like any typed entry.
@@ -93,6 +95,9 @@ public partial class IcpRunService
             }
         }
 
+        var isOcr = text.Source == ReportTextSource.Ocr;
+        var resultSource = isOcr ? ValueSource.InstrumentOcr : ValueSource.Instrument;
+
         return new IcpReportValuesDto(
             evidence.Id, evidence.FileName, text.Source.ToString(), report.RequiresVerification, problems,
             candidates
@@ -101,6 +106,6 @@ public partial class IcpRunService
                     c.Index, c.Solution.Label ?? $"(no Sample ID, page {c.Solution.Page})", c.Solution.Page, Matches(c.Solution),
                     string.Join(",", c.Solution.Readings.Where(r => r.Value is not null).Select(r => r.Symbol))))
                 .ToList(),
-            matched, selected, elements);
+            matched, selected, elements, isOcr, resultSource);
     }
 }

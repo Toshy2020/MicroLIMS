@@ -14,7 +14,12 @@ using MicroLIMS.Domain.ValueObjects;
 namespace MicroLIMS.Application.Services;
 
 public record IcpConcentrationInput(int IcpTestElementId, decimal ResultPpm);
-public record SaveIcpSampleEntryRequest(decimal? ActualWeightG, List<IcpConcentrationInput> Concentrations, CapturedValueInput? WeightCapture = null);
+public record SaveIcpSampleEntryRequest(
+    decimal? ActualWeightG,
+    List<IcpConcentrationInput> Concentrations,
+    CapturedValueInput? WeightCapture = null,
+    ValueSource? ResultSource = null,
+    bool FromOcrReport = false);
 public record AssignIcpSamplesRequest(List<int> TestOrderIds, string Password, string? Comment);
 
 public record IcpPreviewResultDto(
@@ -281,6 +286,8 @@ public partial class IcpRunService
                 throw new BusinessRuleException(MessageCodes.IcpSampleWeightRequired, "Enter the actual weight of the sample (g).");
         }
 
+        var effectiveResultSource = r.FromOcrReport ? ValueSource.InstrumentOcr : r.ResultSource;
+
         await UnitOfWork.RunAsync(_db, async () =>
         {
             var sample = context.RunSample;
@@ -296,6 +303,45 @@ public partial class IcpRunService
             }
             await _db.SaveChangesAsync(ct);
 
+            if (effectiveResultSource == ValueSource.InstrumentOcr)
+            {
+                InstrumentResultProvenanceHelper.AddAuditRecord(
+                    _db,
+                    nameof(IcpRunSample),
+                    sample.Id,
+                    context.Sample.Id,
+                    context.Order.Id,
+                    userId,
+                    _clock.UtcNow.UtcDateTime,
+                    ValueSource.InstrumentOcr,
+                    context.Run.EquipmentId,
+                    route: null,
+                    ingestVersionId: null,
+                    reportSha256: null,
+                    replicateNos: null,
+                    reason: "Autofilled from OCR-read instrument report");
+                await _db.SaveChangesAsync(ct);
+            }
+            else if (effectiveResultSource == ValueSource.Manual)
+            {
+                InstrumentResultProvenanceHelper.AddAuditRecord(
+                    _db,
+                    nameof(IcpRunSample),
+                    sample.Id,
+                    context.Sample.Id,
+                    context.Order.Id,
+                    userId,
+                    _clock.UtcNow.UtcDateTime,
+                    ValueSource.Manual,
+                    context.Run.EquipmentId,
+                    route: null,
+                    ingestVersionId: null,
+                    reportSha256: null,
+                    replicateNos: null,
+                    reason: "Entered manually");
+                await _db.SaveChangesAsync(ct);
+            }
+
             if (_capturedValues is not null && usedReadingId.HasValue)
             {
                 await _capturedValues.RecordReadingUsesAsync(
@@ -306,6 +352,53 @@ public partial class IcpRunService
         }, ct);
 
         return await GetSampleEntryAsync(runSampleId, userId, ct);
+    }
+
+    internal async Task AdoptExportConcentrationsAsync(
+        int runSampleId,
+        IReadOnlyList<(int IcpTestElementId, decimal ResultPpm)> entries,
+        int userId,
+        CancellationToken ct = default)
+    {
+        var context = await IcpSampleEntryContext.LoadAsync(_db, runSampleId, ct, _clock);
+        await EnsureAccessAsync(context.Run, userId, ct);
+
+        var editable = context.EditableProblemWithCode();
+        if (editable != null)
+        {
+            var (code, message) = editable.Value;
+            throw new BusinessRuleException(code, message);
+        }
+        var calProblem = context.CalibrationProblemWithCode();
+        if (calProblem != null)
+        {
+            var (code, message, parameters) = calProblem.Value;
+            throw new BusinessRuleException(code, message, parameters);
+        }
+
+        var neededIds = context.NeededElements.Select(e => e.Id).ToHashSet();
+        if (neededIds.Count == 0)
+            throw new BusinessRuleException(
+                MessageCodes.IcpNoSpecificationConfigured,
+                "No specification is configured for this test on this item.");
+
+        foreach (var (elementId, resultPpm) in entries)
+        {
+            if (!neededIds.Contains(elementId))
+                throw new BusinessRuleException(
+                    MessageCodes.IcpElementNotNeededByTest,
+                    "A result belongs to an element that is not needed by this test.");
+            if (resultPpm < 0m)
+                throw new BusinessRuleException(MessageCodes.IcpResultCannotBeNegative, "A result cannot be negative.");
+
+            var row = context.RunSample.Concentrations.FirstOrDefault(c => c.IcpTestElementId == elementId);
+            if (row == null)
+                context.RunSample.Concentrations.Add(new IcpSampleConcentration { IcpTestElementId = elementId, ResultPpm = resultPpm });
+            else
+                row.ResultPpm = resultPpm;
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     // ---- Run completion ----

@@ -9,6 +9,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Instruments.ExportParsers;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Instruments;
@@ -57,6 +58,7 @@ public class InstrumentFormatService
     private readonly INotificationPublisher? _notifications;
     private readonly NotificationRecipients? _recipients;
     private readonly IInstrumentFormatSampleTester? _sampleTester;
+    private readonly IExportFileParserRegistry? _exportParsers;
 
     public InstrumentFormatService(
         IMicroLimsDbContext db,
@@ -64,7 +66,8 @@ public class InstrumentFormatService
         ILabClock? clock = null,
         INotificationPublisher? notifications = null,
         NotificationRecipients? recipients = null,
-        IInstrumentFormatSampleTester? sampleTester = null)
+        IInstrumentFormatSampleTester? sampleTester = null,
+        IExportFileParserRegistry? exportParsers = null)
     {
         _db = db;
         _audit = audit;
@@ -72,6 +75,7 @@ public class InstrumentFormatService
         _notifications = notifications;
         _recipients = recipients;
         _sampleTester = sampleTester;
+        _exportParsers = exportParsers;
     }
 
     public async Task<IReadOnlyList<InstrumentFormatSummaryDto>> ListAsync(CancellationToken ct = default)
@@ -285,11 +289,42 @@ public class InstrumentFormatService
         {
             ct.ThrowIfCancellationRequested();
             var sample = samples[i] ?? Array.Empty<byte>();
+            if (_exportParsers?.Get(parserKey) is { } exportParser)
+            {
+                results.Add(EvaluateExportParser(i, exportParser, configRoot, sample));
+                continue;
+            }
+
             var custom = _sampleTester?.TryEvaluate(i, parserKey, configRoot, sample);
             results.Add(custom ?? EvaluateBuiltIn(i, parserKey, configRoot, sample));
         }
 
         return Task.FromResult<IReadOnlyList<FormatSampleTestResult>>(results);
+    }
+
+    private static FormatSampleTestResult EvaluateExportParser(
+        int index,
+        IExportFileParser parser,
+        JsonElement config,
+        byte[] sample)
+    {
+        var parsed = parser.Parse(sample, config);
+        if (!parsed.Succeeded)
+        {
+            var err = parsed.Errors.Count > 0 ? string.Join("; ", parsed.Errors) : "Could not parse export sample.";
+            return Fail(index, "Unreadable", err);
+        }
+
+        var first = parsed.Rows.FirstOrDefault();
+        return new FormatSampleTestResult(
+            index,
+            true,
+            "Ok",
+            first?.ResultText ?? $"{parsed.Rows.Count} row(s)",
+            first?.Result,
+            first?.Unit,
+            null,
+            null);
     }
 
     private async Task NotifyAffectedSectionHeadsAsync(InstrumentFormatDetailDto format, CancellationToken ct)

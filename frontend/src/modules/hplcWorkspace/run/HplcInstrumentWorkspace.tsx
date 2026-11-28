@@ -27,6 +27,7 @@ import { SystemSuitabilityPanel } from "../sst/SystemSuitabilityPanel";
 import { SampleAssignmentPanel } from "../samples/SampleAssignmentPanel";
 import { ChromatogramEvidencePanel } from "../evidence/ChromatogramEvidencePanel";
 import { HplcRunHistoryTable } from "../history/HplcRunHistoryTable";
+import { InstrumentDataPanel } from "../../../components/instruments/InstrumentDataPanel";
 import { ReasonDialog } from "../../laboratoryConfiguration/masterDataSimple/solutionMaster/ReasonDialog";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { RegisterTable, ResultSection } from "../../../components/lab";
@@ -305,13 +306,24 @@ export function HplcInstrumentWorkspace() {
 
       {/* Tab 2: Samples */}
       {activeTab === 2 && run && (
-        <ResultSection step={3} title={t("run.sections.sampleAssignment")}>
-          <SampleAssignmentPanel
-            run={run}
-            canOperate={canOperate}
-            onRunUpdated={loadRunData}
-          />
-        </ResultSection>
+        <Stack spacing={2}>
+          <ResultSection step={3} title={t("run.sections.sampleAssignment")}>
+            <SampleAssignmentPanel
+              run={run}
+              canOperate={canOperate}
+              onRunUpdated={loadRunData}
+            />
+          </ResultSection>
+          {run.status === "Open" && (
+            <InstrumentDataPanel
+              equipmentId={run.equipmentId}
+              runId={run.id}
+              runKind="hplc"
+              canOperate={canOperate}
+              onAdopted={loadRunData}
+            />
+          )}
+        </Stack>
       )}
 
       {/* Tab 3: Evidence */}

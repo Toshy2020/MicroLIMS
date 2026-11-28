@@ -86,4 +86,18 @@ describe("applyReportValues", () => {
     expect(out).toEqual({ weight: "0.5", results: { 1: "9.5", 2: "" } });
     expect(draft.results[1]).toBe("3");
   });
+
+  it("carries InstrumentOcr flags into the save payload when autofilled from OCR", () => {
+    const draft = { weight: "0.5", results: { 7: "" } };
+    const applied = applyReportValues(draft, [
+      { icpTestElementId: 7, symbol: "Zn", resultPpm: 9.5, fromOcrReport: true, resultSource: "InstrumentOcr" }
+    ]);
+    const payload = buildSaveEntryPayload("Assay", [zn], applied);
+    expect(payload).toEqual({
+      actualWeightG: 0.5,
+      concentrations: [{ icpTestElementId: 7, resultPpm: 9.5 }],
+      fromOcrReport: true,
+      resultSource: "InstrumentOcr"
+    });
+  });
 });

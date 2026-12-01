@@ -6,6 +6,13 @@ using MicroLIMS.Domain.Entities;
 
 namespace MicroLIMS.Application.Services.Erp;
 
+// Narrow test-only seam (no-op when null in production) that lets concurrency
+// tests synchronize contenders after the handler's existence check and before insert.
+internal interface IErpInboundRaceHook
+{
+    Task AfterExistenceCheckBeforeInsertAsync(string messageType, string businessKey, CancellationToken ct);
+}
+
 public sealed record PostCommitErpNotification(
     string Type,
     int SectionId,
@@ -144,8 +151,13 @@ public sealed class MaterialMasterHandler
     public const int MaxPlantLength = 50;
 
     private readonly IMicroLimsDbContext _db;
+    private readonly IErpInboundRaceHook? _raceHook;
 
-    public MaterialMasterHandler(IMicroLimsDbContext db) => _db = db;
+    internal MaterialMasterHandler(IMicroLimsDbContext db, IErpInboundRaceHook? raceHook = null)
+    {
+        _db = db;
+        _raceHook = raceHook;
+    }
 
     public async Task<ErpInboundOutcome> HandleAsync(JsonElement payloadElement, CancellationToken ct)
     {
@@ -256,6 +268,9 @@ public sealed class MaterialMasterHandler
 
         if (errors.Count > 0)
             return ErpInboundPayloadHelper.RefusedList(errors);
+
+        if (_raceHook is not null)
+            await _raceHook.AfterExistenceCheckBeforeInsertAsync(ErpInboxService.TypeMaterialMaster, materialNumber!, ct);
 
         var item = new Item
         {

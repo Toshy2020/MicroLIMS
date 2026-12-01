@@ -589,6 +589,7 @@
   "Erp.InboxMessageNotFound": "Inbox message {{inboxMessageId}} was not found.",
   "Erp.InboxNotRefused": "Only refused inbox messages can be reprocessed.",
   "Erp.InboundProcessingFailed": "Inbound message processing failed due to an internal error and can be reprocessed.",
+  "Erp.InboundTransientFailure": "Inbound message processing encountered a temporary error; please retry.",
   "Erp.PostCommitNotificationFailed": "Message was processed, but post-commit notification dispatch failed.",
   "Export.ColumnsAndRecordIdsRequired": "Columns and recordIds are required.",
   "Export.FilterJsonInvalid": "FilterJson must be valid JSON.",

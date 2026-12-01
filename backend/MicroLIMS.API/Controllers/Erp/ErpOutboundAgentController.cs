@@ -26,7 +26,8 @@ public class ErpOutboundAgentController : ControllerBase
     [HttpGet("next")]
     public async Task<IActionResult> GetNext(CancellationToken ct)
     {
-        var next = await _agentService.GetNextAsync(ct);
+        var agentCode = User.FindFirst(AgentKeyDefaults.AgentCodeClaim)?.Value;
+        var next = await _agentService.GetNextAsync(agentCode, ct);
         return Ok(ApiResponse<ErpOutboundAgentMessageDto?>.Ok(next));
     }
 

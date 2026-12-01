@@ -54,6 +54,8 @@ public static partial class MessageCodes
     public const string ErpInboxNotRefused = "Erp.InboxNotRefused";
     public const string ErpOutboxMessageNotFound = "Erp.OutboxMessageNotFound";
     public const string ErpOutboxNotAwaitingAgent = "Erp.OutboxNotAwaitingAgent";
+    public const string ErpOutboxAgentMismatch = "Erp.OutboxAgentMismatch";
+    public const string ErpOutboxAttachmentHashMismatch = "Erp.OutboxAttachmentHashMismatch";
     public const string ErpOutboxNotFailed = "Erp.OutboxNotFailed";
     public const string ErpInboundProcessingFailed = "Erp.InboundProcessingFailed";
     public const string ErpPostCommitNotificationFailed = "Erp.PostCommitNotificationFailed";
@@ -106,6 +108,8 @@ public static partial class MessageCodes
         [ErpInboxNotRefused] = [],
         [ErpOutboxMessageNotFound] = ["messageId"],
         [ErpOutboxNotAwaitingAgent] = [],
+        [ErpOutboxAgentMismatch] = [],
+        [ErpOutboxAttachmentHashMismatch] = [],
         [ErpOutboxNotFailed] = [],
         [ErpInboundProcessingFailed] = [],
         [ErpPostCommitNotificationFailed] = [],

@@ -1074,6 +1074,15 @@ public class ErpInboundPostgresTests
             Assert.DoesNotContain("db-internal", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
 
+        await using (var assertFirstAttemptDb = _fixture.CreateDbContext())
+        {
+            var afterFirstAttempt = await assertFirstAttemptDb.IntegrationInboxMessages.AsNoTracking()
+                .SingleAsync(m => m.ClientId == clientId && m.ExternalMessageId == msgId);
+            Assert.Equal(IntegrationInboxStatus.Received, afterFirstAttempt.Status);
+            Assert.Equal(T0.UtcDateTime, afterFirstAttempt.ReceivedAtUtc);
+            Assert.Equal(T0.UtcDateTime, afterFirstAttempt.LastProcessingAttemptAtUtc);
+        }
+
         // 2. Immediate redelivery (before 60s threshold) returns Received without re-running handler.
         clock.SetUtcNow(T0.AddSeconds(30));
         await using (var actDb2 = _fixture.CreateDbContext(clock))
@@ -1085,7 +1094,8 @@ public class ErpInboundPostgresTests
         }
 
         // 3. Past the 60s threshold, two concurrent re-sends race to claim the stale Received row; only one processes it.
-        clock.SetUtcNow(T0.AddSeconds(61));
+        var reclaimTime = T0.AddSeconds(61);
+        clock.SetUtcNow(reclaimTime);
         using var claimBarrier = new Barrier(2);
         var retryTasks = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
         {
@@ -1102,6 +1112,8 @@ public class ErpInboundPostgresTests
         var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking()
             .SingleAsync(m => m.ClientId == clientId && m.ExternalMessageId == msgId);
         Assert.Equal(IntegrationInboxStatus.Processed, inbox.Status);
+        Assert.Equal(T0.UtcDateTime, inbox.ReceivedAtUtc);
+        Assert.Equal(reclaimTime.UtcDateTime, inbox.LastProcessingAttemptAtUtc);
 
         var expected = await assertDb.ExpectedSamples.AsNoTracking()
             .SingleAsync(e => e.InspectionLotNumber == lotNo);
@@ -1176,7 +1188,8 @@ public class ErpInboundPostgresTests
         }
 
         // Stale Received row (>= 60s) can be reprocessed.
-        clock.SetUtcNow(T0.AddSeconds(61));
+        var reprocessTime = T0.AddSeconds(61);
+        clock.SetUtcNow(reprocessTime);
         ErpReceipt reprocessed;
         await using (var actDb2 = _fixture.CreateDbContext(clock))
         {
@@ -1191,6 +1204,8 @@ public class ErpInboundPostgresTests
         await using var assertDb = _fixture.CreateDbContext();
         var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == inboxId);
         Assert.Equal(IntegrationInboxStatus.Processed, inbox.Status);
+        Assert.Equal(T0.UtcDateTime, inbox.ReceivedAtUtc);
+        Assert.Equal(reprocessTime.UtcDateTime, inbox.LastProcessingAttemptAtUtc);
 
         var reprocessAudit = await assertDb.AuditLogs.AsNoTracking()
             .Include(a => a.Changes)
@@ -1201,6 +1216,126 @@ public class ErpInboundPostgresTests
         var statusChange = Assert.Single(reprocessAudit.Changes, c => c.FieldName == "Status");
         Assert.Equal(IntegrationInboxStatus.Received.ToString(), statusChange.PreviousValue);
         Assert.Equal(IntegrationInboxStatus.Processed.ToString(), statusChange.NewValue);
+    }
+
+    [PostgresFact]
+    public async Task Stale_reclaim_uses_last_attempt_for_staleness_and_claims_null_attempt_once()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        long inboxId;
+        var plant = $"PL_LA_{uid}";
+        var matCode = $"MAT-LA-{uid}";
+        var lotNo = $"LOT-LA-{uid}";
+        var msgId = $"MSG-LA-{uid}";
+        var payload = ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-LA", null, plant));
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync($"SAP_LA_{uid}", "SAP LastAttempt", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "LastAttempt Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+
+            var legacyStuck = new IntegrationInboxMessage
+            {
+                ClientId = clientId,
+                Transport = IntegrationTransport.Rest,
+                ExternalMessageId = msgId,
+                Type = ErpInboxService.TypeInspectionLot,
+                PayloadJson = payload.GetRawText(),
+                ReceivedAtUtc = T0.UtcDateTime,
+                LastProcessingAttemptAtUtc = null,
+                Status = IntegrationInboxStatus.Received
+            };
+            arrangeDb.IntegrationInboxMessages.Add(legacyStuck);
+            await arrangeDb.SaveChangesAsync();
+            inboxId = legacyStuck.Id;
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [ErpInboxService.StaleReceivedSecondsConfigKey] = "60"
+            })
+            .Build();
+        var envelope = new ErpInboundEnvelope(msgId, ErpInboxService.TypeInspectionLot, payload);
+
+        // 1. At T0+61s, two concurrent re-sends race to claim the null-attempt row; the winner hits a transient error.
+        var firstReclaim = T0.AddSeconds(61);
+        clock.SetUtcNow(firstReclaim);
+        using var claimBarrier = new Barrier(2);
+        var transientErrors = 0;
+        var raceTasks = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+        {
+            await using var actDb = _fixture.CreateDbContext(clock);
+            var svc = NewInboxService(actDb, clock, config);
+            svc.RaceHook = new ThrowingRaceHook(() => new PostgresException("deadlock", "ERROR", "ERROR", "40P01"));
+            claimBarrier.SignalAndWait();
+            try
+            {
+                return await svc.ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+            }
+            catch (ServiceUnavailableException)
+            {
+                Interlocked.Increment(ref transientErrors);
+                return (ErpReceipt?)null;
+            }
+        })).ToArray();
+
+        var raceResults = await Task.WhenAll(raceTasks);
+        Assert.Equal(1, transientErrors);
+        var loserReceipt = Assert.Single(raceResults, r => r is not null)!;
+        Assert.Equal(IntegrationInboxStatus.Received, loserReceipt.Status);
+
+        await using (var assertMidDb = _fixture.CreateDbContext())
+        {
+            var mid = await assertMidDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == inboxId);
+            Assert.Equal(IntegrationInboxStatus.Received, mid.Status);
+            Assert.Equal(T0.UtcDateTime, mid.ReceivedAtUtc);
+            Assert.Equal(firstReclaim.UtcDateTime, mid.LastProcessingAttemptAtUtc);
+        }
+
+        // 2. At T0+90s (90s since ReceivedAtUtc, only 29s since LastProcessingAttemptAtUtc), NOT stale yet.
+        clock.SetUtcNow(T0.AddSeconds(90));
+        await using (var actDbEarly = _fixture.CreateDbContext(clock))
+        {
+            var early = await NewInboxService(actDbEarly, clock, config)
+                .ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+            Assert.False(early.Accepted);
+            Assert.Equal(IntegrationInboxStatus.Received, early.Status);
+        }
+
+        // 3. At T0+122s (61s since LastProcessingAttemptAtUtc), re-claim succeeds while preserving original ReceivedAtUtc.
+        var secondReclaim = T0.AddSeconds(122);
+        clock.SetUtcNow(secondReclaim);
+        ErpReceipt finalReceipt;
+        await using (var actDbFinal = _fixture.CreateDbContext(clock))
+        {
+            finalReceipt = await NewInboxService(actDbFinal, clock, config)
+                .ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+        }
+
+        Assert.True(finalReceipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Processed, finalReceipt.Status);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var persisted = await assertDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == inboxId);
+        Assert.Equal(IntegrationInboxStatus.Processed, persisted.Status);
+        Assert.Equal(T0.UtcDateTime, persisted.ReceivedAtUtc);
+        Assert.Equal(secondReclaim.UtcDateTime, persisted.LastProcessingAttemptAtUtc);
     }
 
     private sealed class ThrowingNotificationPublisher : INotificationPublisher

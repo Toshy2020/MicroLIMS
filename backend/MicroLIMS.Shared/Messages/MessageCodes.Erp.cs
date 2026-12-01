@@ -52,6 +52,8 @@ public static partial class MessageCodes
     public const string ErpMessageTypeTooLong = "Erp.MessageTypeTooLong";
     public const string ErpInboxMessageNotFound = "Erp.InboxMessageNotFound";
     public const string ErpInboxNotRefused = "Erp.InboxNotRefused";
+    public const string ErpInboundProcessingFailed = "Erp.InboundProcessingFailed";
+    public const string ErpPostCommitNotificationFailed = "Erp.PostCommitNotificationFailed";
 
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
@@ -99,5 +101,7 @@ public static partial class MessageCodes
         [ErpMessageTypeTooLong] = ["maxLength"],
         [ErpInboxMessageNotFound] = ["inboxMessageId"],
         [ErpInboxNotRefused] = [],
+        [ErpInboundProcessingFailed] = [],
+        [ErpPostCommitNotificationFailed] = [],
     };
 }

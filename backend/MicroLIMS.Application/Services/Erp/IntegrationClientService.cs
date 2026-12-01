@@ -57,7 +57,7 @@ public class IntegrationClientService
                 c.RevokedAtUtc,
                 c.RevokedByUserId,
                 c.RevokeReason,
-                c.LastSeenAtUtc,
+                LastSeenAtUtc = c.Keys.Max(k => k.LastSeenAtUtc),
                 Keys = c.Keys
                     .OrderByDescending(k => k.Id)
                     .Select(k => new IntegrationClientKeyDto(
@@ -97,7 +97,7 @@ public class IntegrationClientService
                 c.RevokedAtUtc,
                 c.RevokedByUserId,
                 c.RevokeReason,
-                c.LastSeenAtUtc,
+                c.Keys.Max(k => k.LastSeenAtUtc),
                 c.Keys
                     .OrderByDescending(k => k.Id)
                     .Select(k => new IntegrationClientKeyDto(
@@ -437,7 +437,7 @@ public class IntegrationClientService
         client.RevokedAtUtc,
         client.RevokedByUserId,
         client.RevokeReason,
-        client.LastSeenAtUtc,
+        client.Keys.Max(k => k.LastSeenAtUtc),
         client.Keys
             .OrderByDescending(k => k.Id)
             .Select(k => new IntegrationClientKeyDto(

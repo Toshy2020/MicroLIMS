@@ -83,7 +83,7 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
                 ClientCode = k.Client!.Code,
                 ClientKind = k.Client.Kind,
                 ClientIsActive = k.Client.IsActive,
-                ClientLastSeenAtUtc = k.Client.LastSeenAtUtc
+                KeyLastSeenAtUtc = k.LastSeenAtUtc
             })
             .FirstOrDefaultAsync(ct);
 
@@ -103,7 +103,7 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
         if (keyRow.ValidUntilUtc is not null && keyRow.ValidUntilUtc <= now)
             return await FailAsync("Client key overlap window has expired.", keyRow.ClientCode, ct);
 
-        await TouchLastSeenAsync(db, keyRow.ClientId, keyRow.ClientLastSeenAtUtc, now, ct);
+        await TouchLastSeenAsync(db, keyRow.Id, keyRow.KeyLastSeenAtUtc, now, ct);
 
         var identity = new ClaimsIdentity(new[]
         {
@@ -115,10 +115,11 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
-    // At most once a minute per client. Set-based so it neither loads the row
-    // nor writes a GxP AuditLog entry per request. Never fails authentication.
+    // At most once a minute per key. Set-based on IntegrationClientKey (non-versioned)
+    // so it neither bumps IntegrationClient.Version (xmin) nor writes a GxP AuditLog
+    // entry per request. Never fails authentication.
     private async Task TouchLastSeenAsync(
-        IMicroLimsDbContext db, int clientId, DateTime? lastSeen, DateTime now, CancellationToken ct)
+        IMicroLimsDbContext db, int keyId, DateTime? lastSeen, DateTime now, CancellationToken ct)
     {
         if (lastSeen is { } seen && now - seen < LastSeenInterval)
             return;
@@ -126,13 +127,13 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
         var cutoff = now - LastSeenInterval;
         try
         {
-            await db.IntegrationClients
-                .Where(c => c.Id == clientId && (c.LastSeenAtUtc == null || c.LastSeenAtUtc <= cutoff))
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeenAtUtc, now), ct);
+            await db.IntegrationClientKeys
+                .Where(k => k.Id == keyId && (k.LastSeenAtUtc == null || k.LastSeenAtUtc <= cutoff))
+                .ExecuteUpdateAsync(s => s.SetProperty(k => k.LastSeenAtUtc, now), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Logger.LogWarning(ex, "Could not update LastSeenAtUtc for integration client {ClientId}.", clientId);
+            Logger.LogWarning(ex, "Could not update LastSeenAtUtc for integration client key {KeyId}.", keyId);
         }
     }
 

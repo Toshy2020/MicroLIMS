@@ -58,8 +58,11 @@ public static partial class MessageCodes
     public const string ErpExpectedSampleCancelled = "Erp.ExpectedSampleCancelled";
     public const string ErpExpectedSampleAlreadyReceived = "Erp.ExpectedSampleAlreadyReceived";
     public const string ErpExpectedSampleChanged = "Erp.ExpectedSampleChanged";
+    public const string ErpExpectedSampleControlNumberConflict = "Erp.ExpectedSampleControlNumberConflict";
 
     public const string ErpLinkedSampleLotNumberRequired = "Erp.LinkedSampleLotNumberRequired";
+    public const string ErpResultsNoMappedResults = "Erp.ResultsNoMappedResults";
+    public const string ErpResultsDuplicateCharacteristic = "Erp.ResultsDuplicateCharacteristic";
 
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
@@ -112,6 +115,9 @@ public static partial class MessageCodes
         [ErpExpectedSampleCancelled] = [],
         [ErpExpectedSampleAlreadyReceived] = [],
         [ErpExpectedSampleChanged] = [],
+        [ErpExpectedSampleControlNumberConflict] = [],
         [ErpLinkedSampleLotNumberRequired] = [],
+        [ErpResultsNoMappedResults] = [],
+        [ErpResultsDuplicateCharacteristic] = ["characteristic"],
     };
 }

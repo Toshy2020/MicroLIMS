@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Notifications;
@@ -14,15 +16,29 @@ namespace MicroLIMS.Application.Services.Erp;
 public sealed record UnmappedErpResult(int TestOrderId, string TestCode, string ParameterName);
 
 public sealed class ErpFinalDecisionHook(
-    IMicroLimsDbContext db, SampleSummaryService summary, INotificationPublisher notifications, TimeProvider clock)
+    IMicroLimsDbContext db, SampleSummaryService summary, INotificationPublisher notifications, TimeProvider clock,
+    ILogger<ErpFinalDecisionHook>? logger = null)
     : IFinalDecisionHook
 {
     private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web);
+    private readonly ILogger<ErpFinalDecisionHook> _logger = logger ?? NullLogger<ErpFinalDecisionHook>.Instance;
 
     public async Task OnFinalDecisionAsync(Sample sample, ArchivedRecord? certificate, CancellationToken ct)
     {
         if (sample.ExpectedSampleId is null)
             return;
+
+        var alreadyQueued = await db.IntegrationOutboxMessages.AsNoTracking()
+            .AnyAsync(m => m.Channel == IntegrationOutboxChannel.Erp
+                && m.SampleId == sample.Id
+                && m.Type == "UsageDecision", ct);
+        if (alreadyQueued)
+        {
+            _logger.LogWarning(
+                "Skipping ERP decision outbox enqueue for sample {SampleId} (lot {InspectionLotNumber}): a UsageDecision outbox message already exists.",
+                sample.Id, sample.InspectionLotNumber);
+            return;
+        }
 
         var lot = sample.InspectionLotNumber
             ?? throw new BusinessRuleException(MessageCodes.ErpLinkedSampleLotNumberRequired,
@@ -52,6 +68,24 @@ public sealed class ErpFinalDecisionHook(
         var decisionReason = code is null ? $"No active ERP usage decision mapping for {decision}." : null;
         var certificateReason = certificate is null ? "The signed certificate could not be archived." : null;
         var results = await ReadResultsAsync(sample.Id, ct);
+        var mappedResults = results.Where(r => r.Characteristic != null).ToList();
+        var duplicateCharacteristics = mappedResults
+            .GroupBy(r => r.Characteristic!, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.First().Characteristic!)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        string? resultsReason = null;
+        if (mappedResults.Count == 0)
+        {
+            resultsReason = $"{MessageCodes.ErpResultsNoMappedResults}: No mapped effective results remain to send to ERP.";
+        }
+        else if (duplicateCharacteristics.Count > 0)
+        {
+            var names = string.Join(", ", duplicateCharacteristics);
+            resultsReason = $"{MessageCodes.ErpResultsDuplicateCharacteristic}: Multiple effective results map to the same SAP characteristic ({names}).";
+        }
 
         var usageDecision = NewMessage("UsageDecision", new
         {
@@ -64,11 +98,13 @@ public sealed class ErpFinalDecisionHook(
         var resultMessage = NewMessage("Results", new
         {
             InspectionLotNumber = lot,
-            Results = results.Where(r => r.Characteristic != null).Select(r => new
-            {
-                r.Characteristic, r.Value, r.Unit, r.SpecLimit, Conformance = r.ComparisonStatus.ToString()
-            })
-        });
+            Results = resultsReason is null
+                ? mappedResults.Select(r => new
+                {
+                    r.Characteristic, r.Value, r.Unit, r.SpecLimit, Conformance = r.ComparisonStatus.ToString()
+                })
+                : []
+        }, resultsReason);
         var certificateMessage = NewMessage("Certificate", new
         {
             InspectionLotNumber = lot,
@@ -80,19 +116,31 @@ public sealed class ErpFinalDecisionHook(
 
         db.IntegrationOutboxMessages.AddRange(usageDecision, resultMessage, certificateMessage);
 
-        if (decisionReason != null || certificateReason != null)
+        var heldMessages = new[] { usageDecision, resultMessage, certificateMessage }
+            .Where(m => m.HeldReason != null)
+            .ToList();
+        if (heldMessages.Count > 0)
         {
             var recipients = await db.Users.AsNoTracking()
                 .Where(u => u.IsActive && u.Role != null && u.Role.IsActive
                     && (u.Role.Type == RoleType.Qa || u.Role.Type == RoleType.SystemAdministrator))
                 .Select(u => u.Id).ToListAsync(ct);
-            foreach (var message in new[] { usageDecision, certificateMessage }.Where(m => m.HeldReason != null))
+            if (recipients.Count == 0)
             {
-                await notifications.PublishAsync(new NotificationRequest(
-                    Type: "ErpDecisionMessageHeld", UserIds: recipients,
-                    Message: $"ERP inspection lot {lot}: {message.HeldReason}",
-                    TargetType: nameof(Sample), TargetId: sample.Id, SectionId: null,
-                    DedupeKey: $"ErpDecisionMessageHeld:{message.MessageGuid}", SampleId: sample.Id), ct);
+                _logger.LogWarning(
+                    "ERP decision outbox message(s) held for sample {SampleId} (lot {InspectionLotNumber}), but no active QA or SystemAdministrator recipient exists.",
+                    sample.Id, lot);
+            }
+            else
+            {
+                foreach (var message in heldMessages)
+                {
+                    await notifications.PublishAsync(new NotificationRequest(
+                        Type: "ErpDecisionMessageHeld", UserIds: recipients,
+                        Message: $"ERP inspection lot {lot}: {message.HeldReason}",
+                        TargetType: nameof(Sample), TargetId: sample.Id, SectionId: null,
+                        DedupeKey: $"ErpDecisionMessageHeld:{message.MessageGuid}", SampleId: sample.Id), ct);
+                }
             }
         }
 

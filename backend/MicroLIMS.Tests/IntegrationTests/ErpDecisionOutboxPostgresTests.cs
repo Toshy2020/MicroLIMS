@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
@@ -183,6 +184,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         var reviewer = await _scenarios.ReviewerAsync(section);
         var qa = await _scenarios.UserAsync(RoleType.Qa, []);
         var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        await SeedMappedResultAsync(section, seed.Orders[0]);
         await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
 
         await using (var act = fixture.CreateDbContext())
@@ -347,6 +349,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         var head = await _scenarios.HeadAsync(section);
         var reviewer = await _scenarios.ReviewerAsync(section);
         var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        await SeedMappedResultAsync(section, seed.Orders[0]);
         await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
         int mappingId;
         await using (var arrange = fixture.CreateDbContext())
@@ -377,6 +380,230 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         }
     }
 
+    [PostgresFact]
+    public async Task Expected_lot_without_control_number_accepts_supplied_control_number_and_refuses_blank_or_conflict()
+    {
+        var section = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(section);
+        var withoutControl = await SeedExpectedAsync(section, includeControlNumber: false);
+        var withControl = await SeedExpectedAsync(section, includeControlNumber: true);
+
+        var missingControlRequest = new ReceiveFromExpectedRequest(
+            "10 g", "Laboratory sampler", withoutControl.CauseId,
+            ProductionStage: withoutControl.Stage, Grade: "USP");
+        await AssertReceiptRefusalAsync(withoutControl.Id, analyst.Id, missingControlRequest, MessageCodes.ReceivingValidationFailed);
+
+        await using (var verifyRefused = fixture.CreateDbContext())
+        {
+            var lot = await verifyRefused.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == withoutControl.Id);
+            Assert.Equal(ExpectedSampleStatus.Expected, lot.Status);
+            Assert.Null(lot.SampleId);
+            Assert.False(await verifyRefused.Samples.AsNoTracking().AnyAsync(s => s.ExpectedSampleId == withoutControl.Id));
+            Assert.False(await verifyRefused.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.EntityName == nameof(ExpectedSample) && a.EntityId == withoutControl.Id.ToString() && a.UserId == analyst.Id));
+        }
+
+        int sampleId;
+        await using (var act = fixture.CreateDbContext(Clock))
+            sampleId = (await Receiving(act).ReceiveAsync(withoutControl.Id, missingControlRequest with { ControlNumber = "C-MANUAL-01" }, analyst.Id)).Id;
+
+        await using (var verifyReceived = fixture.CreateDbContext())
+        {
+            var lot = await verifyReceived.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == withoutControl.Id);
+            var sample = await verifyReceived.Samples.AsNoTracking().SingleAsync(s => s.Id == sampleId);
+            Assert.Equal(ExpectedSampleStatus.Received, lot.Status);
+            Assert.Equal(sampleId, lot.SampleId);
+            Assert.Equal("C-MANUAL-01", sample.ControlNumber);
+            Assert.Equal(withoutControl.Id, sample.ExpectedSampleId);
+            Assert.Equal(lot.InspectionLotNumber, sample.InspectionLotNumber);
+            await AssertAuditChangeAsync(verifyReceived, nameof(ExpectedSample), withoutControl.Id, analyst.Id,
+                nameof(ExpectedSample.Status), (int)ExpectedSampleStatus.Expected, (int)ExpectedSampleStatus.Received);
+            await AssertAuditChangeAsync(verifyReceived, nameof(ExpectedSample), withoutControl.Id, analyst.Id,
+                nameof(ExpectedSample.SampleId), null, sampleId);
+            await AssertAuditChangeAsync(verifyReceived, nameof(Sample), sampleId, analyst.Id,
+                nameof(Sample.ExpectedSampleId), null, withoutControl.Id);
+            Assert.True(await verifyReceived.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.EntityName == nameof(Sample) && a.EntityId == sampleId.ToString() && a.UserId == analyst.Id && a.Action == "Create"));
+        }
+
+        var conflictRequest = new ReceiveFromExpectedRequest(
+            "10 g", "Laboratory sampler", withControl.CauseId,
+            ProductionStage: withControl.Stage, Grade: "USP", ControlNumber: "C-CONFLICT-99");
+        await AssertReceiptRefusalAsync(withControl.Id, analyst.Id, conflictRequest, MessageCodes.ErpExpectedSampleControlNumberConflict);
+
+        await using (var verifyConflict = fixture.CreateDbContext())
+        {
+            var lot = await verifyConflict.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == withControl.Id);
+            Assert.Equal(ExpectedSampleStatus.Expected, lot.Status);
+            Assert.Null(lot.SampleId);
+            Assert.False(await verifyConflict.Samples.AsNoTracking().AnyAsync(s => s.ExpectedSampleId == withControl.Id));
+            Assert.False(await verifyConflict.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.EntityName == nameof(ExpectedSample) && a.EntityId == withControl.Id.ToString() && a.UserId == analyst.Id));
+        }
+    }
+
+    [PostgresFact]
+    public async Task Finalising_same_erp_sample_twice_writes_only_three_outbox_rows()
+    {
+        var section = await _scenarios.SectionAsync();
+        var head = await _scenarios.HeadAsync(section);
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        await SeedMappedResultAsync(section, seed.Orders[0]);
+        await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
+
+        await using (var act1 = fixture.CreateDbContext())
+            await DecideAsync(act1, seed.Sample.Id, head.Id, section.Id);
+
+        List<Guid> initialGuids;
+        await using (var check1 = fixture.CreateDbContext())
+        {
+            var initial = await MessagesAsync(check1, seed.Sample.Id);
+            Assert.Equal(3, initial.Count);
+            initialGuids = initial.Select(m => m.MessageGuid).ToList();
+        }
+
+        var logger = new CapturingLogger<ErpFinalDecisionHook>();
+        await using (var act2 = fixture.CreateDbContext())
+        {
+            var sample = await act2.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
+            var archive = await act2.ArchivedRecords.AsNoTracking().SingleOrDefaultAsync(a =>
+                a.EntityId == seed.Sample.Id && a.EntityType == "Sample");
+            await ErpHook(act2, logger).OnFinalDecisionAsync(sample, archive, default);
+            await act2.SaveChangesAsync();
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var after = await MessagesAsync(verify, seed.Sample.Id);
+        Assert.Equal(3, after.Count);
+        Assert.Equal(initialGuids, after.Select(m => m.MessageGuid).ToList());
+        Assert.Contains(logger.Warnings, w => w.Contains(seed.Sample.Id.ToString()));
+    }
+
+    [PostgresFact]
+    public async Task No_mapped_results_holds_results_message_and_alerts()
+    {
+        var section = await _scenarios.SectionAsync();
+        var head = await _scenarios.HeadAsync(section);
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var analyst = await _scenarios.AnalystAsync(section);
+        var qa = await _scenarios.UserAsync(RoleType.Qa, []);
+        var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        await _scenarios.AnalysisAsync(seed.Orders[0].Id, analyst);
+        await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
+
+        await using (var act = fixture.CreateDbContext())
+            await DecideAsync(act, seed.Sample.Id, head.Id, section.Id);
+
+        await using var verify = fixture.CreateDbContext();
+        await AssertPersistedDecisionAsync(verify, seed.Sample.Id, head.Id, SampleStatus.Approved);
+        var messages = await MessagesAsync(verify, seed.Sample.Id);
+        Assert.Equal(new[] { IntegrationOutboxStatus.Pending, IntegrationOutboxStatus.Held, IntegrationOutboxStatus.Pending },
+            messages.Select(m => m.Status));
+        Assert.Contains(MessageCodes.ErpResultsNoMappedResults, messages[1].HeldReason ?? "");
+        var alerts = await verify.NotificationLogs.AsNoTracking()
+            .Where(n => n.SampleId == seed.Sample.Id && n.Type == "ErpDecisionMessageHeld")
+            .ToListAsync();
+        Assert.Contains(alerts, a => a.UserId == qa.Id && a.Message.Contains(MessageCodes.ErpResultsNoMappedResults));
+        Assert.Contains(alerts, a => a.UserId == fixture.SeededUserId && a.Message.Contains(MessageCodes.ErpResultsNoMappedResults));
+    }
+
+    [PostgresFact]
+    public async Task Duplicate_characteristic_holds_results_message_and_alerts()
+    {
+        var section = await _scenarios.SectionAsync();
+        var head = await _scenarios.HeadAsync(section);
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var analyst = await _scenarios.AnalystAsync(section);
+        var qa = await _scenarios.UserAsync(RoleType.Qa, []);
+        var sharedCode = await _scenarios.TestDefinitionAsync(section, WorkflowType.Titration);
+        var origin = await _scenarios.UnderApprovalAsync(section, reviewer.Id, testCode: sharedCode);
+        var child1 = await _scenarios.UnderApprovalAsync(section, reviewer.Id, testCode: sharedCode);
+        var child2 = await _scenarios.UnderApprovalAsync(section, reviewer.Id, testCode: sharedCode);
+        await _scenarios.AnalysisAsync(child1.Orders[0].Id, analyst);
+        await _scenarios.AnalysisAsync(child2.Orders[0].Id, analyst);
+        await LinkAsync(origin.Sample.Id, SampleStatus.Approved, "A");
+
+        const string dupCharacteristic = "CH-DUP-01";
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var originSample = await arrange.Samples.SingleAsync(s => s.Id == origin.Sample.Id);
+            originSample.OosGroupCode = $"OOS-{Guid.NewGuid():N}"[..16];
+            (await arrange.TestOrders.SingleAsync(o => o.Id == origin.Orders[0].Id)).IsSuperseded = true;
+            (await arrange.Samples.SingleAsync(s => s.Id == child1.Sample.Id)).OriginSampleId = origin.Sample.Id;
+            (await arrange.Samples.SingleAsync(s => s.Id == child2.Sample.Id)).OriginSampleId = origin.Sample.Id;
+            arrange.ErpCharacteristicMappings.Add(new ErpCharacteristicMapping
+            {
+                TestCode = sharedCode, ParameterName = "Result", Characteristic = dupCharacteristic
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var act = fixture.CreateDbContext())
+            await DecideAsync(act, origin.Sample.Id, head.Id, section.Id);
+
+        await using var verify = fixture.CreateDbContext();
+        await AssertPersistedDecisionAsync(verify, origin.Sample.Id, head.Id, SampleStatus.Approved);
+        var messages = await MessagesAsync(verify, origin.Sample.Id);
+        Assert.Equal(new[] { IntegrationOutboxStatus.Pending, IntegrationOutboxStatus.Held, IntegrationOutboxStatus.Pending },
+            messages.Select(m => m.Status));
+        Assert.Contains(MessageCodes.ErpResultsDuplicateCharacteristic, messages[1].HeldReason ?? "");
+        Assert.Contains(dupCharacteristic, messages[1].HeldReason ?? "");
+        var alerts = await verify.NotificationLogs.AsNoTracking()
+            .Where(n => n.SampleId == origin.Sample.Id && n.Type == "ErpDecisionMessageHeld")
+            .ToListAsync();
+        Assert.Contains(alerts, a => a.UserId == qa.Id && a.Message.Contains(dupCharacteristic));
+        Assert.Contains(alerts, a => a.UserId == fixture.SeededUserId && a.Message.Contains(dupCharacteristic));
+    }
+
+    [PostgresFact]
+    public async Task Held_message_without_active_qa_or_admin_recipient_logs_warning()
+    {
+        var section = await _scenarios.SectionAsync();
+        var head = await _scenarios.HeadAsync(section);
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        var (lot, _) = await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
+
+        List<int> deactivatedUserIds;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var recipients = await arrange.Users
+                .Where(u => u.IsActive && u.Role != null && u.Role.IsActive
+                    && (u.Role.Type == RoleType.Qa || u.Role.Type == RoleType.SystemAdministrator))
+                .ToListAsync();
+            deactivatedUserIds = recipients.Select(u => u.Id).ToList();
+            foreach (var user in recipients)
+                user.IsActive = false;
+            await arrange.SaveChangesAsync();
+        }
+
+        var logger = new CapturingLogger<ErpFinalDecisionHook>();
+        try
+        {
+            await using (var act = fixture.CreateDbContext())
+                await DecideAsync(act, seed.Sample.Id, head.Id, section.Id, logger: logger);
+        }
+        finally
+        {
+            if (deactivatedUserIds.Count > 0)
+            {
+                await using var restore = fixture.CreateDbContext();
+                var users = await restore.Users.Where(u => deactivatedUserIds.Contains(u.Id)).ToListAsync();
+                foreach (var user in users)
+                    user.IsActive = true;
+                await restore.SaveChangesAsync();
+            }
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var messages = await MessagesAsync(verify, seed.Sample.Id);
+        Assert.Equal(IntegrationOutboxStatus.Held, messages[1].Status);
+        Assert.False(await verify.NotificationLogs.AsNoTracking().AnyAsync(n =>
+            n.SampleId == seed.Sample.Id && n.Type == "ErpDecisionMessageHeld"));
+        Assert.Contains(logger.Warnings, w => w.Contains(seed.Sample.Id.ToString()) && w.Contains(lot));
+    }
+
     private async Task AssertReceiptRefusalAsync(int expectedId, int userId, ReceiveFromExpectedRequest request, string code)
     {
         await using var act = fixture.CreateDbContext(Clock);
@@ -400,7 +627,8 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         });
     }
 
-    private async Task<(int Id, int CauseId, string Stage, uint Version)> SeedExpectedAsync(DocumentSection section)
+    private async Task<(int Id, int CauseId, string Stage, uint Version)> SeedExpectedAsync(
+        DocumentSection section, bool includeControlNumber = true)
     {
         var code = await _scenarios.TestDefinitionAsync(section, WorkflowType.Titration);
         var tag = Guid.NewGuid().ToString("N")[..12];
@@ -411,7 +639,8 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         var stage = new ProductionStage { Name = $"Stage {tag}" };
         var expected = new ExpectedSample
         {
-            Item = item, InspectionLotNumber = tag, BatchNumber = $"B-{tag}", ControlNumber = $"C-{tag}",
+            Item = item, InspectionLotNumber = tag, BatchNumber = $"B-{tag}",
+            ControlNumber = includeControlNumber ? $"C-{tag}" : null,
             SectionIdsJson = JsonSerializer.Serialize(new[] { section.Id }), Status = ExpectedSampleStatus.Expected,
             CreatedAtUtc = ActionGuardScenarios.Now, MfgDate = ActionGuardScenarios.Now.AddDays(-5),
             ExpDate = ActionGuardScenarios.Now.AddYears(1)
@@ -425,6 +654,18 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         return (expected.Id, cause.Id, stage.Name, expected.Version);
     }
 
+    private async Task SeedMappedResultAsync(DocumentSection section, TestOrder order, string characteristic = "CH-1")
+    {
+        var analyst = await _scenarios.AnalystAsync(section);
+        await _scenarios.AnalysisAsync(order.Id, analyst);
+        await using var arrange = fixture.CreateDbContext();
+        arrange.ErpCharacteristicMappings.Add(new ErpCharacteristicMapping
+        {
+            TestCode = order.TestCode, ParameterName = "Result", Characteristic = characteristic
+        });
+        await arrange.SaveChangesAsync();
+    }
+
     private static ExpectedSampleService Receiving(MicroLimsDbContext db) =>
         new(db, new ReceivingService(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db, Clock), Clock),
             new ReceiveSampleValidator()), new UserSectionScopeService(db), Clock);
@@ -435,6 +676,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         var reviewer = await _scenarios.ReviewerAsync(section);
         var head = await _scenarios.HeadAsync(section);
         var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        await SeedMappedResultAsync(section, seed.Orders[0]);
         var (lot, expectedCode) = await LinkAsync(seed.Sample.Id, status, code);
         var storage = new InMemoryFileStorageService();
 
@@ -512,19 +754,21 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
 
     private static readonly TimeProvider Clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
 
-    private static ErpFinalDecisionHook ErpHook(MicroLimsDbContext db) =>
-        new(db, TestServiceFactory.SampleSummary(db, Clock), new NotificationPublisher(db, Clock), Clock);
+    private static ErpFinalDecisionHook ErpHook(MicroLimsDbContext db, ILogger<ErpFinalDecisionHook>? logger = null) =>
+        new(db, TestServiceFactory.SampleSummary(db, Clock), new NotificationPublisher(db, Clock), Clock, logger);
 
     private static SampleApprovalService Approval(MicroLimsDbContext db, IFileStorageService? storage = null,
-        IFinalDecisionHook? laterHook = null) =>
+        IFinalDecisionHook? laterHook = null, ILogger<ErpFinalDecisionHook>? logger = null) =>
         new(db, TestServiceFactory.ReviewGate(db), TestServiceFactory.SampleSummary(db, Clock),
             TestServiceFactory.Archive(db, storage), TestServiceFactory.ResultProjection(db), new ReferenceNumberGenerator(db),
             new UserSectionScopeService(db), new SegregationOfDutiesGuard(db), new TestOrderOutcomeService(db),
-            new OosGate(db, new OosOpeningRule(db)), Clock, finalDecisionHooks: laterHook is null ? [ErpHook(db)] : [ErpHook(db), laterHook]);
+            new OosGate(db, new OosOpeningRule(db)), Clock,
+            finalDecisionHooks: laterHook is null ? [ErpHook(db, logger)] : [ErpHook(db, logger), laterHook]);
 
     private static Task DecideAsync(MicroLimsDbContext db, int sampleId, int headId, int sectionId,
-        ApprovalDecision decision = ApprovalDecision.Approve, IFileStorageService? storage = null) =>
-        Approval(db, storage).DecideAsync(sampleId, headId, ActionGuardScenarios.Password,
+        ApprovalDecision decision = ApprovalDecision.Approve, IFileStorageService? storage = null,
+        ILogger<ErpFinalDecisionHook>? logger = null) =>
+        Approval(db, storage, logger: logger).DecideAsync(sampleId, headId, ActionGuardScenarios.Password,
             decision, "ERP decision", null, sectionId: sectionId);
 
     private sealed class ConcurrentClaimBarrier : SaveChangesInterceptor
@@ -565,5 +809,20 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     {
         public Task<string> SaveAsync(string fileName, byte[] content) => throw new IOException("Storage unavailable");
         public Task<byte[]> ReadAsync(string path) => throw new IOException("Storage unavailable");
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<string> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+                Warnings.Add(formatter(state, exception));
+        }
     }
 }

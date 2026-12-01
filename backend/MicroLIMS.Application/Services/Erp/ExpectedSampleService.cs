@@ -14,7 +14,7 @@ namespace MicroLIMS.Application.Services.Erp;
 
 public sealed record ReceiveFromExpectedRequest(
     string SampleQuantity, string SampledBy, int CauseOfTestingId, IReadOnlyCollection<int>? TargetSectionIds = null,
-    string? ProductionStage = null, string? Grade = null);
+    string? ProductionStage = null, string? Grade = null, string? ControlNumber = null);
 
 public sealed record ExpectedSampleDto(
     int Id, string InspectionLotNumber, int ItemId, string ItemCode, string ItemName, string BatchNumber,
@@ -79,6 +79,7 @@ public sealed class ExpectedSampleService(
             throw new BusinessRuleException(MessageCodes.ErpExpectedSampleOutsideScope, "The expected sample or a target laboratory is outside your assigned sections.");
 
         EnsureExpected(expected.Status);
+        var controlNumber = ResolveControlNumber(expected.ControlNumber, request.ControlNumber);
         var resolvedTargets = await ReceiptLabGuard.ResolveTargetsAsync(db, scope, userId, false, targets, ct);
         db.CurrentUserId = userId;
         expected.Status = ExpectedSampleStatus.Received;
@@ -99,7 +100,7 @@ public sealed class ExpectedSampleService(
 
         var sampleDto = await receiving.ReceiveSampleAsync(new ItemBasedReceiveRequest(
             expected.ItemId, request.CauseOfTestingId, request.SampleQuantity, request.SampledBy,
-            expected.BatchNumber, expected.ControlNumber ?? string.Empty, expected.MfgDate, expected.ExpDate,
+            expected.BatchNumber, controlNumber, expected.MfgDate, expected.ExpDate,
             request.ProductionStage, userId, resolvedTargets, request.Grade), ct);
         var sample = await db.Samples.SingleAsync(s => s.Id == sampleDto.Id, ct);
         sample.ExpectedSampleId = expected.Id;
@@ -107,6 +108,24 @@ public sealed class ExpectedSampleService(
         expected.SampleId = sample.Id;
         await db.SaveChangesAsync(ct);
         return sampleDto;
+    }
+
+    private static string ResolveControlNumber(string? expectedControlNumber, string? suppliedControlNumber)
+    {
+        if (!string.IsNullOrWhiteSpace(expectedControlNumber))
+        {
+            if (!string.IsNullOrWhiteSpace(suppliedControlNumber)
+                && !string.Equals(expectedControlNumber.Trim(), suppliedControlNumber.Trim(), StringComparison.Ordinal))
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.ErpExpectedSampleControlNumberConflict,
+                    "The supplied control number does not match the expected sample's control number.");
+            }
+
+            return expectedControlNumber;
+        }
+
+        return suppliedControlNumber?.Trim() ?? string.Empty;
     }
 
     private static void EnsureExpected(ExpectedSampleStatus? status)

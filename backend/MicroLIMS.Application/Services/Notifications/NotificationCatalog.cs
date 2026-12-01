@@ -63,6 +63,7 @@ public static class NotificationCatalog
         new("ErpNewInactiveItem", "info", false, "New ERP material requires test & specification setup"),
         new("ErpItemLinkedByCode", "info", false, "Existing item linked to ERP material by code"),
         new("ErpLotCancelledAfterReceipt", "warning", false, "ERP inspection lot cancelled after sample receipt"),
+        new("ErpOutboxDeliveryFailed", "error", false, "ERP outbox delivery failed"),
     ];
 
     public static IReadOnlyDictionary<string, NotificationTypeInfo> Types { get; } =

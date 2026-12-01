@@ -4518,6 +4518,13 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<DateTime?>("PickedUpAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PickedUpByAgentCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int?>("SampleId")
                         .HasColumnType("integer");
 

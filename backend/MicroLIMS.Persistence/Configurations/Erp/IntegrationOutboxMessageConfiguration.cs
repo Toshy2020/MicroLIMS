@@ -18,6 +18,7 @@ public class IntegrationOutboxMessageConfiguration : IEntityTypeConfiguration<In
         builder.Property(m => m.AttachmentSha256).HasMaxLength(64);
         builder.Property(m => m.Status).HasConversion<int>();
         builder.Property(m => m.LastError).HasMaxLength(2000);
+        builder.Property(m => m.PickedUpByAgentCode).HasMaxLength(64);
         builder.Property(m => m.HeldReason).HasMaxLength(1000);
 
         builder.HasIndex(m => m.MessageGuid).IsUnique();

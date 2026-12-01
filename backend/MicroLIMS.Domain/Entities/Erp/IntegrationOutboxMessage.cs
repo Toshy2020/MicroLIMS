@@ -25,6 +25,8 @@ public class IntegrationOutboxMessage
     public DateTime CreatedAtUtc { get; set; }
     public string? LastError { get; set; }
     public DateTime? DeliveredAtUtc { get; set; }
+    public string? PickedUpByAgentCode { get; set; }
+    public DateTime? PickedUpAtUtc { get; set; }
     public int? HeldByUserId { get; set; }
     public string? HeldReason { get; set; }
 }

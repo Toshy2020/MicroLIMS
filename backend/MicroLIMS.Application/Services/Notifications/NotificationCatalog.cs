@@ -62,6 +62,7 @@ public static class NotificationCatalog
         new("InstrumentAgentOffline", "error", false, "Instrument agent offline"),
         new("ErpNewInactiveItem", "info", false, "New ERP material requires test & specification setup"),
         new("ErpLotCancelledAfterReceipt", "warning", false, "ERP inspection lot cancelled after sample receipt"),
+        new("ErpOutboxDeliveryFailed", "error", false, "ERP outbox delivery failed"),
     ];
 
     public static IReadOnlyDictionary<string, NotificationTypeInfo> Types { get; } =

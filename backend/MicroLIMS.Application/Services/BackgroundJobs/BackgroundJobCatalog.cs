@@ -89,6 +89,12 @@ public static class BackgroundJobCatalog
             "Sweeps active instrument agents and notifies administrators and section heads when heartbeats go Late or Offline.",
             "Every 60 seconds (InstrumentHealthWorker.Interval)",
             "Notifies administrators and section heads of regulated instrument agent availability changes and advances alert state; runs on schedule only.",
+            RecordIdleScheduledPasses: false),
+        new BackgroundJobDefinition(
+            "IntegrationOutboxWorker", BackgroundJobClassification.Gxp,
+            "Dispatches queued ERP and webhook integration outbox messages and handles retry backoff.",
+            "Every 30 seconds (Erp:Outbound:IntervalSeconds), only when enabled (Erp:Outbound:Enabled)",
+            "Delivers regulated ERP usage decisions, results, certificates, and webhook events; runs on schedule only so deliveries and retries follow the configured order and backoff.",
             RecordIdleScheduledPasses: false)
     };
 

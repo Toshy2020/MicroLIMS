@@ -248,6 +248,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.QualityOverdueWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.InstrumentHealthWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.InstrumentHealthWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.IntegrationOutboxWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.IntegrationOutboxWorker>());
         // Background job run log and the admin Jobs screen. Singleton recorder: it owns the per-job run gate.
         services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobRunRecorder, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobRunRecorder>();
         services.AddScoped<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobAdminService, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobAdminService>();
@@ -353,6 +355,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationClientService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMappingService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpInboxService>();
+        services.AddHttpClient<MicroLIMS.Infrastructure.Erp.RestErpTransport>();
+        services.AddScoped<MicroLIMS.Infrastructure.Erp.AgentFileErpTransport>();
+        services.AddScoped<MicroLIMS.Application.Interfaces.IIntegrationChannelRouter, MicroLIMS.Infrastructure.Erp.IntegrationChannelRouter>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationOutboxDispatcher>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpOutboundAgentService>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.MtSicsFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.SbiFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.PatternFrameParser>();

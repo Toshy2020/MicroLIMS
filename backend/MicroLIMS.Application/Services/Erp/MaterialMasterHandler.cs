@@ -187,12 +187,43 @@ public sealed class MaterialMasterHandler
             existingByCode.Name = name!;
             await _db.SaveChangesAsync(ct);
 
+            var linkSectionIds = new HashSet<int>();
+            if (!string.IsNullOrEmpty(plant))
+            {
+                foreach (var sid in await ErpInboundPayloadHelper.ResolveMappedSectionIdsAsync(_db, plant, ct))
+                    linkSectionIds.Add(sid);
+            }
+
+            var assignedSectionIds = await _db.SampleTests.AsNoTracking()
+                .Where(st => st.ItemId == existingByCode.Id)
+                .Join(
+                    _db.TestDefinitions.AsNoTracking().Where(td => td.IsActive),
+                    st => st.TestCode,
+                    td => td.Code,
+                    (_, td) => td.SectionId)
+                .Distinct()
+                .ToListAsync(ct);
+            foreach (var sid in assignedSectionIds)
+                linkSectionIds.Add(sid);
+
+            var linkNotifications = linkSectionIds
+                .OrderBy(id => id)
+                .Select(sectionId => new PostCommitErpNotification(
+                    "ErpItemLinkedByCode",
+                    sectionId,
+                    nameof(Item),
+                    existingByCode.Id,
+                    null,
+                    $"erp-item-linked:{existingByCode.Id}:sec:{sectionId}",
+                    $"Existing item '{existingByCode.Code}' was linked to ERP material '{materialNumber}' and renamed to '{existingByCode.Name}'."))
+                .ToList();
+
             return new ErpInboundOutcome(
                 true,
                 new[] { "Linked existing item by code" },
                 nameof(Item),
                 existingByCode.Id,
-                Array.Empty<PostCommitErpNotification>());
+                linkNotifications);
         }
 
         // 3. New material: validate code length, active category mapping, and optional plant mapping.

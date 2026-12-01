@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Erp;
 using MicroLIMS.Application.Helpers;
@@ -32,19 +33,22 @@ public class ErpInboxService
     private readonly ILabClock _clock;
     private readonly INotificationPublisher? _notifications;
     private readonly NotificationRecipients? _recipients;
+    private readonly ILogger<ErpInboxService>? _logger;
 
     public ErpInboxService(
         IMicroLimsDbContext db,
         IAuditEventService audit,
         ILabClock? clock = null,
         INotificationPublisher? notifications = null,
-        NotificationRecipients? recipients = null)
+        NotificationRecipients? recipients = null,
+        ILogger<ErpInboxService>? logger = null)
     {
         _db = db;
         _audit = audit;
         _clock = clock ?? LabClock.Default;
         _notifications = notifications;
         _recipients = recipients;
+        _logger = logger;
     }
 
     public async Task<ErpReceipt> ReceiveAsync(
@@ -101,16 +105,61 @@ public class ErpInboxService
 
         // 3. Execute handler inside a transaction; refused messages persist Refused status without domain side effects.
         var clientCode = await ResolveClientCodeAsync(clientId, ct);
-        var notificationsToDispatch = await UnitOfWork.RunAsync(_db, async () =>
+        IReadOnlyList<PostCommitErpNotification> notificationsToDispatch;
+        try
+        {
+            (inbox, notificationsToDispatch) = await RunInboxHandlerTransactionAsync(inbox.Id, clientCode, ct);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // Concurrent delivery of the same business key (InspectionLotNumber or MaterialNumber):
+            // UnitOfWork has rolled back; clear the tracker and re-run once so the idempotent branch
+            // resolves the existing row.
+            _db.ChangeTracker.Clear();
+            try
+            {
+                (inbox, notificationsToDispatch) = await RunInboxHandlerTransactionAsync(inbox.Id, clientCode, ct);
+            }
+            catch (Exception retryEx) when (retryEx is not OperationCanceledException)
+            {
+                _logger?.LogError(
+                    retryEx,
+                    "ERP inbox message {InboxMessageId} ({MessageType}, {ExternalMessageId}) failed after unique-violation retry.",
+                    inbox.Id, inbox.Type, inbox.ExternalMessageId);
+                inbox = await MarkHandlerFailureRefusedAsync(inbox.Id, retryEx, ct);
+                return BuildReceipt(inbox);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogError(
+                ex,
+                "ERP inbox message {InboxMessageId} ({MessageType}, {ExternalMessageId}) failed during handler execution.",
+                inbox.Id, inbox.Type, inbox.ExternalMessageId);
+            inbox = await MarkHandlerFailureRefusedAsync(inbox.Id, ex, ct);
+            return BuildReceipt(inbox);
+        }
+
+        // 4. Post-commit notifications only after the transaction has committed.
+        await DispatchPostCommitNotificationsAsync(inbox, clientCode, notificationsToDispatch, ct);
+
+        return BuildReceipt(inbox);
+    }
+
+    private Task<(IntegrationInboxMessage Inbox, IReadOnlyList<PostCommitErpNotification> Notifications)> RunInboxHandlerTransactionAsync(
+        long inboxId,
+        string? clientCode,
+        CancellationToken ct) =>
+        UnitOfWork.RunAsync(_db, async () =>
         {
             if (_db.CurrentUserId is null && string.IsNullOrEmpty(_db.CurrentAgentCode) && string.IsNullOrEmpty(_db.CurrentSystemProcessName))
             {
                 _db.CurrentSystemProcessName = string.IsNullOrEmpty(clientCode)
-                    ? $"IntegrationClient:{clientId}"
+                    ? "IntegrationClient:unknown"
                     : $"IntegrationClient:{clientCode}";
             }
 
-            var trackedInbox = await _db.IntegrationInboxMessages.FirstAsync(m => m.Id == inbox.Id, ct);
+            var trackedInbox = await _db.IntegrationInboxMessages.FirstAsync(m => m.Id == inboxId, ct);
             var outcome = await DispatchHandlerAsync(trackedInbox.Type, trackedInbox.PayloadJson, ct);
 
             trackedInbox.Status = outcome.Accepted ? IntegrationInboxStatus.Processed : IntegrationInboxStatus.Refused;
@@ -120,14 +169,22 @@ public class ErpInboxService
             trackedInbox.ResultId = outcome.ResultId;
 
             await _db.SaveChangesAsync(ct);
-            inbox = trackedInbox;
-            return outcome.Notifications;
+            return (trackedInbox, outcome.Notifications);
         }, ct);
 
-        // 4. Post-commit notifications only after the transaction has committed.
-        await DispatchPostCommitNotificationsAsync(notificationsToDispatch, ct);
+    private async Task<IntegrationInboxMessage> MarkHandlerFailureRefusedAsync(long inboxId, Exception ex, CancellationToken ct)
+    {
+        _db.ChangeTracker.Clear();
+        var trackedInbox = await _db.IntegrationInboxMessages.FirstAsync(m => m.Id == inboxId, ct);
+        if (trackedInbox.Status == IntegrationInboxStatus.Received)
+        {
+            trackedInbox.Status = IntegrationInboxStatus.Refused;
+            trackedInbox.ProcessedAtUtc = _clock.UtcNow.UtcDateTime;
+            trackedInbox.Reason = FormatReason([$"{MessageCodes.ErpInboundProcessingFailed}: {ex.Message}"]);
+            await _db.SaveChangesAsync(ct);
+        }
 
-        return BuildReceipt(inbox);
+        return trackedInbox;
     }
 
     public async Task<ErpReceipt> ReprocessAsync(
@@ -182,7 +239,10 @@ public class ErpInboxService
             return outcome.Notifications;
         }, ct);
 
-        await DispatchPostCommitNotificationsAsync(notificationsToDispatch, ct);
+        var clientCode = updated.ClientId.HasValue
+            ? await ResolveClientCodeAsync(updated.ClientId.Value, ct)
+            : null;
+        await DispatchPostCommitNotificationsAsync(updated, clientCode, notificationsToDispatch, ct);
 
         return BuildReceipt(updated);
     }
@@ -212,35 +272,85 @@ public class ErpInboxService
     }
 
     private async Task DispatchPostCommitNotificationsAsync(
-        IReadOnlyList<PostCommitErpNotification> notifications, CancellationToken ct)
+        IntegrationInboxMessage inbox,
+        string? clientCode,
+        IReadOnlyList<PostCommitErpNotification> notifications,
+        CancellationToken ct)
     {
         if (notifications.Count == 0 || _notifications is null)
             return;
 
-        var publishedAny = false;
-        foreach (var item in notifications)
+        try
         {
-            var headIds = _recipients is not null
-                ? await _recipients.RoleInSectionAsync(RoleType.SectionHead, item.SectionId, ct)
-                : await ResolveSectionHeadIdsAsync(item.SectionId, ct);
+            var publishedAny = false;
+            foreach (var item in notifications)
+            {
+                var headIds = _recipients is not null
+                    ? await _recipients.RoleInSectionAsync(RoleType.SectionHead, item.SectionId, ct)
+                    : await ResolveSectionHeadIdsAsync(item.SectionId, ct);
 
-            if (headIds.Count == 0)
-                continue;
+                if (headIds.Count == 0)
+                    continue;
 
-            await _notifications.PublishAsync(new NotificationRequest(
-                Type: item.Type,
-                UserIds: headIds,
-                Message: item.Message,
-                TargetType: item.TargetType,
-                TargetId: item.TargetId,
-                SectionId: item.SectionId,
-                DedupeKey: item.DedupeKey,
-                SampleId: item.SampleId), ct);
-            publishedAny = true;
+                await _notifications.PublishAsync(new NotificationRequest(
+                    Type: item.Type,
+                    UserIds: headIds,
+                    Message: item.Message,
+                    TargetType: item.TargetType,
+                    TargetId: item.TargetId,
+                    SectionId: item.SectionId,
+                    DedupeKey: item.DedupeKey,
+                    SampleId: item.SampleId), ct);
+                publishedAny = true;
+            }
+
+            if (publishedAny)
+                await _db.SaveChangesAsync(ct);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogError(
+                ex,
+                "Post-commit notification dispatch failed for ERP inbox message {InboxMessageId} ({MessageType}, {ExternalMessageId}).",
+                inbox.Id, inbox.Type, inbox.ExternalMessageId);
 
-        if (publishedAny)
-            await _db.SaveChangesAsync(ct);
+            await RecordNotificationFailureAuditAsync(inbox, clientCode, notifications, ex, ct);
+        }
+    }
+
+    private async Task RecordNotificationFailureAuditAsync(
+        IntegrationInboxMessage inbox,
+        string? clientCode,
+        IReadOnlyList<PostCommitErpNotification> notifications,
+        Exception ex,
+        CancellationToken ct)
+    {
+        try
+        {
+            _db.ChangeTracker.Clear();
+            var processName = !string.IsNullOrEmpty(clientCode)
+                ? $"IntegrationClient:{clientCode}"
+                : (inbox.ClientId.HasValue ? $"IntegrationClient:{inbox.ClientId.Value}" : "ErpInboxService");
+            var types = string.Join(", ", notifications.Select(n => n.Type).Distinct());
+            var reason = FormatReason([$"{MessageCodes.ErpPostCommitNotificationFailed}: {ex.Message}"]);
+
+            await _audit.RecordSystemEventAsync(
+                systemProcessName: processName,
+                actionCode: "ERP_POST_COMMIT_NOTIFICATION_FAILED",
+                actionCategory: AuditActionCategory.ImportExport,
+                recordType: nameof(IntegrationInboxMessage),
+                reason: reason,
+                sourceContext: $"{inbox.Type} ({inbox.ExternalMessageId}) -> {types}",
+                entityId: inbox.Id.ToString(CultureInfo.InvariantCulture),
+                cancellationToken: ct);
+        }
+        catch (Exception auditEx) when (auditEx is not OperationCanceledException)
+        {
+            _logger?.LogError(
+                auditEx,
+                "Failed to record post-commit notification failure audit event for ERP inbox message {InboxMessageId}.",
+                inbox.Id);
+        }
     }
 
     private async Task<IReadOnlyCollection<int>> ResolveSectionHeadIdsAsync(int sectionId, CancellationToken ct)

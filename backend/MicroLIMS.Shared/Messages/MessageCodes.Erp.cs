@@ -55,6 +55,8 @@ public static partial class MessageCodes
     public const string ErpOutboxMessageNotFound = "Erp.OutboxMessageNotFound";
     public const string ErpOutboxNotAwaitingAgent = "Erp.OutboxNotAwaitingAgent";
     public const string ErpOutboxNotFailed = "Erp.OutboxNotFailed";
+    public const string ErpInboundProcessingFailed = "Erp.InboundProcessingFailed";
+    public const string ErpPostCommitNotificationFailed = "Erp.PostCommitNotificationFailed";
 
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
@@ -105,5 +107,7 @@ public static partial class MessageCodes
         [ErpOutboxMessageNotFound] = ["messageId"],
         [ErpOutboxNotAwaitingAgent] = [],
         [ErpOutboxNotFailed] = [],
+        [ErpInboundProcessingFailed] = [],
+        [ErpPostCommitNotificationFailed] = [],
     };
 }

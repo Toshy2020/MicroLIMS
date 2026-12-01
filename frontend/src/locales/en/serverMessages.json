@@ -591,6 +591,8 @@
   "Erp.OutboxMessageNotFound": "Outbox message {{messageId}} was not found.",
   "Erp.OutboxNotAwaitingAgent": "Only outbox messages awaiting agent pickup can be confirmed as written.",
   "Erp.OutboxNotFailed": "Only failed outbox messages can be retried.",
+  "Erp.InboundProcessingFailed": "Inbound message processing failed due to an internal error and can be reprocessed.",
+  "Erp.PostCommitNotificationFailed": "Message was processed, but post-commit notification dispatch failed.",
   "Export.ColumnsAndRecordIdsRequired": "Columns and recordIds are required.",
   "Export.FilterJsonInvalid": "FilterJson must be valid JSON.",
   "Export.MetadataInvalidJson": "Export metadata must be valid JSON.",

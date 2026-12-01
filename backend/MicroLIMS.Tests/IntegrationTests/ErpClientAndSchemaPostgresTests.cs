@@ -210,11 +210,12 @@ public class ErpClientAndSchemaPostgresTests
     }
 
     private static async Task<HttpResponseMessage> SendAsync(
-        HttpClient client, HttpMethod method, string path, string? apiKey = null, string? bearer = null, object? body = null)
+        HttpClient client, HttpMethod method, string path, string? apiKey = null, string? bearer = null, object? body = null, uint? ifMatch = null)
     {
         using var req = new HttpRequestMessage(method, path);
         if (apiKey is not null) req.Headers.TryAddWithoutValidation(ClientKeyDefaults.HeaderName, apiKey);
         if (bearer is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        if (ifMatch is uint version) req.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
         if (body is not null) req.Content = JsonContent.Create(body);
         return await client.SendAsync(req);
     }
@@ -470,22 +471,42 @@ public class ErpClientAndSchemaPostgresTests
         var writeResp = await SendAsync(http, HttpMethod.Post, "/api/test-client-probe/erp-write", apiKey: erpKey, body: deptName);
         Assert.Equal(HttpStatusCode.OK, writeResp.StatusCode);
 
+        uint clientVersionBeforeTouch;
         await using (var midDb = _fixture.CreateDbContext())
         {
-            var midRow = await midDb.IntegrationClients.AsNoTracking().SingleAsync(c => c.Id == erpId);
-            Assert.Equal(T0.UtcDateTime, midRow.LastSeenAtUtc); // 30s later did not update LastSeenAtUtc
+            var midClient = await midDb.IntegrationClients.AsNoTracking().SingleAsync(c => c.Id == erpId);
+            clientVersionBeforeTouch = midClient.Version;
+            var midKey = await midDb.IntegrationClientKeys.AsNoTracking().SingleAsync(k => k.ClientId == erpId);
+            Assert.Equal(T0.UtcDateTime, midKey.LastSeenAtUtc); // 30s later did not update LastSeenAtUtc
         }
 
-        // After 61 seconds, LastSeenAtUtc updates and writes no GxP audit row.
+        // After 61 seconds, LastSeenAtUtc updates on IntegrationClientKey without bumping IntegrationClient.Version or writing a GxP audit row.
         clock.SetUtcNow(T0.AddSeconds(61));
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(http, HttpMethod.Get, "/api/test-client-probe/erp", apiKey: erpKey)).StatusCode);
 
+        await using (var afterTouchDb = _fixture.CreateDbContext())
+        {
+            var erpRow = await afterTouchDb.IntegrationClients.AsNoTracking().SingleAsync(c => c.Id == erpId);
+            Assert.Equal(clientVersionBeforeTouch, erpRow.Version);
+            var erpKeyRow = await afterTouchDb.IntegrationClientKeys.AsNoTracking().SingleAsync(k => k.ClientId == erpId);
+            Assert.Equal(T0.AddSeconds(61).UtcDateTime, erpKeyRow.LastSeenAtUtc);
+            var clientAuditCountAfter = await afterTouchDb.AuditLogs.AsNoTracking()
+                .CountAsync(a => a.EntityName == nameof(IntegrationClient) && a.EntityId == erpId.ToString());
+            Assert.Equal(clientAuditCountBefore, clientAuditCountAfter);
+        }
+
+        // Admin rotate with the pre-touch If-Match version succeeds (not 409); stale version still gets 409.
+        var staleRotateResp = await SendAsync(
+            http, HttpMethod.Post, $"/api/integration-clients/{erpId}/rotate-key",
+            bearer: adminJwt, body: new RotateIntegrationClientKeyRequest(5), ifMatch: clientVersionBeforeTouch + 99);
+        Assert.Equal(HttpStatusCode.Conflict, staleRotateResp.StatusCode);
+
+        var rotateResp = await SendAsync(
+            http, HttpMethod.Post, $"/api/integration-clients/{erpId}/rotate-key",
+            bearer: adminJwt, body: new RotateIntegrationClientKeyRequest(5), ifMatch: clientVersionBeforeTouch);
+        Assert.Equal(HttpStatusCode.OK, rotateResp.StatusCode);
+
         await using var assertDb = _fixture.CreateDbContext();
-        var erpRow = await assertDb.IntegrationClients.AsNoTracking().SingleAsync(c => c.Id == erpId);
-        Assert.Equal(T0.AddSeconds(61).UtcDateTime, erpRow.LastSeenAtUtc);
-        var clientAuditCountAfter = await assertDb.AuditLogs.AsNoTracking()
-            .CountAsync(a => a.EntityName == nameof(IntegrationClient) && a.EntityId == erpId.ToString());
-        Assert.Equal(clientAuditCountBefore, clientAuditCountAfter);
 
         var dept = await assertDb.Departments.AsNoTracking().SingleAsync(d => d.Name == deptName);
         var deptAudit = await assertDb.AuditLogs.AsNoTracking()

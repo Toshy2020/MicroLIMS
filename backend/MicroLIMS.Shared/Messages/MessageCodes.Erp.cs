@@ -53,6 +53,14 @@ public static partial class MessageCodes
     public const string ErpInboxMessageNotFound = "Erp.InboxMessageNotFound";
     public const string ErpInboxNotRefused = "Erp.InboxNotRefused";
 
+    public const string ErpExpectedSampleNotFound = "Erp.ExpectedSampleNotFound";
+    public const string ErpExpectedSampleOutsideScope = "Erp.ExpectedSampleOutsideScope";
+    public const string ErpExpectedSampleCancelled = "Erp.ExpectedSampleCancelled";
+    public const string ErpExpectedSampleAlreadyReceived = "Erp.ExpectedSampleAlreadyReceived";
+    public const string ErpExpectedSampleChanged = "Erp.ExpectedSampleChanged";
+
+    public const string ErpLinkedSampleLotNumberRequired = "Erp.LinkedSampleLotNumberRequired";
+
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
         [ErpClientCodeRequired] = [],
@@ -99,5 +107,11 @@ public static partial class MessageCodes
         [ErpMessageTypeTooLong] = ["maxLength"],
         [ErpInboxMessageNotFound] = ["inboxMessageId"],
         [ErpInboxNotRefused] = [],
+        [ErpExpectedSampleNotFound] = [],
+        [ErpExpectedSampleOutsideScope] = [],
+        [ErpExpectedSampleCancelled] = [],
+        [ErpExpectedSampleAlreadyReceived] = [],
+        [ErpExpectedSampleChanged] = [],
+        [ErpLinkedSampleLotNumberRequired] = [],
     };
 }

@@ -339,6 +339,8 @@ ErpMappingController.UpdateCategory(Int32, SaveErpCategoryMappingRequest, Cancel
 ErpMappingController.UpdateCharacteristic(Int32, SaveErpCharacteristicMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.UpdateDecision(Int32, SaveErpDecisionMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.UpdatePlant(Int32, SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
+ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst
+ExpectedSampleController.Receive(Int32, ReceiveFromExpectedRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ErrorMonitoringController.Export(Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator
 ErrorMonitoringController.Get(Guid, CancellationToken): SystemAdministrator
 ErrorMonitoringController.OverrideSeverity(Guid, SeverityOverrideRequest, CancellationToken): SystemAdministrator

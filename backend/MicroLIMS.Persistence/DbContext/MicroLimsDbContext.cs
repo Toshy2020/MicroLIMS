@@ -625,7 +625,10 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     }
 
     public Task<bool> TrySaveChangesAsync(params string[] uniqueIndexNames) =>
-        UniqueIndexSave.TrySaveChangesAsync(this, uniqueIndexNames);
+        TrySaveChangesAsync(CancellationToken.None, uniqueIndexNames);
+
+    public Task<bool> TrySaveChangesAsync(CancellationToken ct, params string[] uniqueIndexNames) =>
+        UniqueIndexSave.TrySaveChangesAsync(this, ct, uniqueIndexNames);
 
     public void QueueSignal(string kind, string key) =>
         QueueSignal(kind, key, CurrentUserId);

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -31,6 +31,7 @@ using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Shared.Responses;
 using MicroLIMS.Tests.Fixtures;
+using Npgsql;
 using Xunit;
 
 namespace MicroLIMS.Tests.IntegrationTests;
@@ -61,13 +62,13 @@ public class ErpInboundPostgresTests
     private static ErpMappingService NewMappingService(MicroLimsDbContext db, TimeProvider clock) =>
         new(db, new AuditEventService(db, new DatabaseSequenceHelper(db), clock));
 
-    private static ErpInboxService NewInboxService(MicroLimsDbContext db, TimeProvider clock)
+    private static ErpInboxService NewInboxService(MicroLimsDbContext db, TimeProvider clock, IConfiguration? configuration = null)
     {
         var labClock = new LabClock(clock, TimeZoneInfo.Utc);
         var audit = new AuditEventService(db, new DatabaseSequenceHelper(db), clock);
         var publisher = new NotificationPublisher(db, clock, config: null, clock: labClock);
         var recipients = new NotificationRecipients(db, new SegregationOfDutiesGuard(db));
-        return new ErpInboxService(db, audit, labClock, publisher, recipients);
+        return new ErpInboxService(db, audit, labClock, publisher, recipients, configuration: configuration);
     }
 
     private async Task<(WebApplication App, HttpClient Client)> StartHostAsync(TimeProvider clock)
@@ -693,6 +694,653 @@ public class ErpInboundPostgresTests
 
         await using var assertDb = _fixture.CreateDbContext();
         Assert.Equal(1, await assertDb.ExpectedSamples.AsNoTracking().CountAsync(e => e.InspectionLotNumber == lotNo));
+    }
+
+    private sealed class TwoContenderRaceHook : IErpInboundRaceHook, IDisposable
+    {
+        private readonly Barrier _barrier = new(2);
+        private int _arrived;
+
+        public Task AfterExistenceCheckBeforeInsertAsync(string messageType, string businessKey, CancellationToken ct)
+        {
+            // Only hold the first two contenders; any post-23505 retry proceeds immediately.
+            if (Interlocked.Increment(ref _arrived) <= 2)
+                _barrier.SignalAndWait(TimeSpan.FromSeconds(10), ct);
+            return Task.CompletedTask;
+        }
+
+        public void Dispose() => _barrier.Dispose();
+    }
+
+    private sealed class ThrowingRaceHook : IErpInboundRaceHook
+    {
+        private readonly Func<Exception> _exceptionFactory;
+        private int _invocations;
+
+        public ThrowingRaceHook(Func<Exception> exceptionFactory) => _exceptionFactory = exceptionFactory;
+
+        public int Invocations => Volatile.Read(ref _invocations);
+
+        public Task AfterExistenceCheckBeforeInsertAsync(string messageType, string businessKey, CancellationToken ct)
+        {
+            Interlocked.Increment(ref _invocations);
+            throw _exceptionFactory();
+        }
+    }
+
+    [PostgresFact]
+    public async Task Concurrent_inspection_lots_with_same_lot_number_create_one_expected_sample_and_both_end_processed()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_CLOT_{uid}";
+        var plant = $"PL_CONC_LOT_{uid}";
+        var matCode = $"MAT-CONC-LOT-{uid}";
+        var lotNo = $"LOT-CONC-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Conc Lot", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "Concurrent Lot Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+        }
+
+        var msgId1 = $"MSG-CLOT1-{uid}";
+        var msgId2 = $"MSG-CLOT2-{uid}";
+        var payload = ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-CONC", "C-CONC", plant));
+
+        using var raceHook = new TwoContenderRaceHook();
+        var tasks = new[] { msgId1, msgId2 }.Select(msgId => Task.Run(async () =>
+        {
+            await using var actDb = _fixture.CreateDbContext(clock);
+            var svc = NewInboxService(actDb, clock);
+            svc.RaceHook = raceHook;
+            return await svc.ReceiveAsync(
+                clientId,
+                new ErpInboundEnvelope(msgId, ErpInboxService.TypeInspectionLot, payload),
+                IntegrationTransport.Rest);
+        })).ToArray();
+
+        var receipts = await Task.WhenAll(tasks);
+
+        Assert.All(receipts, r =>
+        {
+            Assert.True(r.Accepted);
+            Assert.Equal(IntegrationInboxStatus.Processed, r.Status);
+            Assert.Equal(nameof(ExpectedSample), r.ResultEntity);
+            Assert.NotNull(r.ResultId);
+        });
+        Assert.Equal(receipts[0].ResultId, receipts[1].ResultId);
+        Assert.NotEqual(receipts[0].InboxMessageId, receipts[1].InboxMessageId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var expected = await assertDb.ExpectedSamples.AsNoTracking()
+            .SingleAsync(e => e.InspectionLotNumber == lotNo);
+        Assert.Equal(expected.Id, receipts[0].ResultId);
+
+        var inboxRows = await assertDb.IntegrationInboxMessages.AsNoTracking()
+            .Where(m => m.ClientId == clientId && (m.ExternalMessageId == msgId1 || m.ExternalMessageId == msgId2))
+            .ToListAsync();
+        Assert.Equal(2, inboxRows.Count);
+        Assert.All(inboxRows, m => Assert.Equal(IntegrationInboxStatus.Processed, m.Status));
+
+        var audit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(ExpectedSample)
+                           && a.EntityId == expected.Id.ToString()
+                           && a.Action == "Create");
+        Assert.Equal(ActorType.System, audit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", audit.SystemProcessName);
+    }
+
+    [PostgresFact]
+    public async Task Concurrent_new_materials_with_same_material_number_create_one_item_and_both_end_processed()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_CMAT_{uid}";
+        var plant = $"PL_CONC_MAT_{uid}";
+        var sapCat = $"ROH_CM_{uid}";
+        var matCode = $"MAT-CONC-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Conc Mat", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+
+            var mappings = NewMappingService(arrangeDb, clock);
+            await mappings.CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            await mappings.CreateCategoryMappingAsync(new SaveErpCategoryMappingRequest(sapCat, SampleCategory.RawMaterial), _fixture.SeededUserId);
+        }
+
+        var msgId1 = $"MSG-CMAT1-{uid}";
+        var msgId2 = $"MSG-CMAT2-{uid}";
+        var payload = ToPayload(new MaterialMasterPayload(matCode, "Concurrent Material", sapCat, plant));
+
+        using var raceHook = new TwoContenderRaceHook();
+        var tasks = new[] { msgId1, msgId2 }.Select(msgId => Task.Run(async () =>
+        {
+            await using var actDb = _fixture.CreateDbContext(clock);
+            var svc = NewInboxService(actDb, clock);
+            svc.RaceHook = raceHook;
+            return await svc.ReceiveAsync(
+                clientId,
+                new ErpInboundEnvelope(msgId, ErpInboxService.TypeMaterialMaster, payload),
+                IntegrationTransport.Rest);
+        })).ToArray();
+
+        var receipts = await Task.WhenAll(tasks);
+
+        Assert.All(receipts, r =>
+        {
+            Assert.True(r.Accepted);
+            Assert.Equal(IntegrationInboxStatus.Processed, r.Status);
+            Assert.Equal(nameof(Item), r.ResultEntity);
+            Assert.NotNull(r.ResultId);
+        });
+        Assert.Equal(receipts[0].ResultId, receipts[1].ResultId);
+        Assert.NotEqual(receipts[0].InboxMessageId, receipts[1].InboxMessageId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var item = await assertDb.Items.AsNoTracking()
+            .SingleAsync(i => i.Code == matCode);
+        Assert.Equal(matCode, item.ExternalCode);
+        Assert.Equal(item.Id, receipts[0].ResultId);
+
+        var inboxRows = await assertDb.IntegrationInboxMessages.AsNoTracking()
+            .Where(m => m.ClientId == clientId && (m.ExternalMessageId == msgId1 || m.ExternalMessageId == msgId2))
+            .ToListAsync();
+        Assert.Equal(2, inboxRows.Count);
+        Assert.All(inboxRows, m => Assert.Equal(IntegrationInboxStatus.Processed, m.Status));
+
+        var audit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(Item)
+                           && a.EntityId == item.Id.ToString()
+                           && a.Action == "Create");
+        Assert.Equal(ActorType.System, audit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", audit.SystemProcessName);
+    }
+
+    [PostgresFact]
+    public async Task Non_unique_handler_failure_marks_inbox_refused_with_coded_reason_and_never_leaves_received()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_FAIL_{uid}";
+        var plant = $"PL_FAIL_{uid}";
+        var matCode = $"MAT-FAIL-{uid}";
+        var lotNo = $"LOT-FAIL-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Fail", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "Overflow Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+        }
+
+        // Quantity has precision (28, 10) in Postgres; 20 integer digits triggers a non-unique DB error (22003).
+        var msgId = $"MSG-FAIL-{uid}";
+        var envelope = new ErpInboundEnvelope(
+            msgId,
+            ErpInboxService.TypeInspectionLot,
+            ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-FAIL", null, plant, 10_000_000_000_000_000_000m, "kg")));
+
+        ErpReceipt firstReceipt;
+        ErpReceipt redeliveryReceipt;
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            var svc = NewInboxService(actDb, clock);
+            firstReceipt = await svc.ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+            redeliveryReceipt = await svc.ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+        }
+
+        Assert.False(firstReceipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Refused, firstReceipt.Status);
+        var reason = Assert.Single(firstReceipt.Reasons);
+        Assert.Equal(ErpInboxService.StandardProcessingFailedReason, reason);
+        Assert.DoesNotContain("22003", reason, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("numeric", reason, StringComparison.OrdinalIgnoreCase);
+
+        Assert.False(redeliveryReceipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Refused, redeliveryReceipt.Status);
+        Assert.Equal(firstReceipt.InboxMessageId, redeliveryReceipt.InboxMessageId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == firstReceipt.InboxMessageId);
+        Assert.Equal(IntegrationInboxStatus.Refused, inbox.Status);
+        Assert.NotNull(inbox.ProcessedAtUtc);
+        Assert.Equal(ErpInboxService.StandardProcessingFailedReason, inbox.Reason);
+        Assert.Equal(0, await assertDb.ExpectedSamples.AsNoTracking().CountAsync(e => e.InspectionLotNumber == lotNo));
+
+        var failureAudit = await assertDb.AuditLogs.AsNoTracking()
+            .Include(a => a.Changes)
+            .SingleAsync(a => a.EntityName == nameof(IntegrationInboxMessage)
+                           && a.EntityId == inbox.Id.ToString()
+                           && a.ActionCode == "ERP_INBOX_HANDLER_FAILED");
+        Assert.Equal(ActorType.System, failureAudit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", failureAudit.SystemProcessName);
+        Assert.Contains(MessageCodes.ErpInboundProcessingFailed, failureAudit.Reason);
+        Assert.Contains($"inbox #{inbox.Id}", failureAudit.Reason);
+        Assert.DoesNotContain("22003", failureAudit.Reason, StringComparison.OrdinalIgnoreCase);
+        var statusChange = Assert.Single(failureAudit.Changes, c => c.FieldName == "Status");
+        Assert.Equal(IntegrationInboxStatus.Received.ToString(), statusChange.PreviousValue);
+        Assert.Equal(IntegrationInboxStatus.Refused.ToString(), statusChange.NewValue);
+    }
+
+    [PostgresFact]
+    public async Task Unrelated_unique_violation_is_not_retried_and_marks_refused()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_UNREL_{uid}";
+        var plant = $"PL_UNREL_{uid}";
+        var matCode = $"MAT-UNREL-{uid}";
+        var lotNo = $"LOT-UNREL-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Unrel", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "Unrelated Constraint Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+        }
+
+        var throwingHook = new ThrowingRaceHook(() => new DbUpdateException(
+            "Simulated unrelated unique violation",
+            new PostgresException("duplicate key", "ERROR", "ERROR", "23505", constraintName: "IX_Unrelated_Constraint")));
+
+        ErpReceipt receipt;
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            var svc = NewInboxService(actDb, clock);
+            svc.RaceHook = throwingHook;
+            receipt = await svc.ReceiveAsync(
+                clientId,
+                new ErpInboundEnvelope(
+                    $"MSG-UNREL-{uid}",
+                    ErpInboxService.TypeInspectionLot,
+                    ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-U", null, plant))),
+                IntegrationTransport.Rest);
+        }
+
+        Assert.Equal(1, throwingHook.Invocations);
+        Assert.False(receipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Refused, receipt.Status);
+        var reason = Assert.Single(receipt.Reasons);
+        Assert.Equal(ErpInboxService.StandardProcessingFailedReason, reason);
+        Assert.DoesNotContain("IX_Unrelated_Constraint", reason, StringComparison.Ordinal);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var failureAudit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(IntegrationInboxMessage)
+                           && a.EntityId == receipt.InboxMessageId.ToString()
+                           && a.ActionCode == "ERP_INBOX_HANDLER_FAILED");
+        Assert.Equal(ActorType.System, failureAudit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", failureAudit.SystemProcessName);
+        Assert.DoesNotContain("IX_Unrelated_Constraint", failureAudit.Reason, StringComparison.Ordinal);
+    }
+
+    [PostgresFact]
+    public async Task Transient_handler_failure_leaves_received_returns_503_and_recovers_after_stale_threshold()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_TR_{uid}";
+        var plant = $"PL_TR_{uid}";
+        var matCode = $"MAT-TR-{uid}";
+        var lotNo = $"LOT-TR-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Transient", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "Transient Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [ErpInboxService.StaleReceivedSecondsConfigKey] = "60"
+            })
+            .Build();
+
+        var msgId = $"MSG-TR-{uid}";
+        var envelope = new ErpInboundEnvelope(
+            msgId,
+            ErpInboxService.TypeInspectionLot,
+            ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-TR", null, plant)));
+
+        // 1. Transient failure (40P01 deadlock) throws ServiceUnavailableException (mapped to 503) and leaves Received.
+        await using (var actDb1 = _fixture.CreateDbContext(clock))
+        {
+            var svc = NewInboxService(actDb1, clock, config);
+            svc.RaceHook = new ThrowingRaceHook(() => new PostgresException("deadlock detected on host db-internal", "ERROR", "ERROR", "40P01"));
+            var ex = await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
+                svc.ReceiveAsync(clientId, envelope, IntegrationTransport.Rest));
+            Assert.Equal(MessageCodes.ErpInboundTransientFailure, ex.Code);
+            Assert.DoesNotContain("db-internal", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 2. Immediate redelivery (before 60s threshold) returns Received without re-running handler.
+        clock.SetUtcNow(T0.AddSeconds(30));
+        await using (var actDb2 = _fixture.CreateDbContext(clock))
+        {
+            var earlyRetry = await NewInboxService(actDb2, clock, config)
+                .ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+            Assert.False(earlyRetry.Accepted);
+            Assert.Equal(IntegrationInboxStatus.Received, earlyRetry.Status);
+        }
+
+        // 3. Past the 60s threshold, two concurrent re-sends race to claim the stale Received row; only one processes it.
+        clock.SetUtcNow(T0.AddSeconds(61));
+        using var claimBarrier = new Barrier(2);
+        var retryTasks = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+        {
+            await using var actDb = _fixture.CreateDbContext(clock);
+            var svc = NewInboxService(actDb, clock, config);
+            claimBarrier.SignalAndWait();
+            return await svc.ReceiveAsync(clientId, envelope, IntegrationTransport.Rest);
+        })).ToArray();
+
+        var retryReceipts = await Task.WhenAll(retryTasks);
+        Assert.Contains(retryReceipts, r => r.Accepted && r.Status == IntegrationInboxStatus.Processed);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking()
+            .SingleAsync(m => m.ClientId == clientId && m.ExternalMessageId == msgId);
+        Assert.Equal(IntegrationInboxStatus.Processed, inbox.Status);
+
+        var expected = await assertDb.ExpectedSamples.AsNoTracking()
+            .SingleAsync(e => e.InspectionLotNumber == lotNo);
+        Assert.Equal(expected.Id, inbox.ResultId);
+
+        var audit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(ExpectedSample)
+                           && a.EntityId == expected.Id.ToString()
+                           && a.Action == "Create");
+        Assert.Equal(ActorType.System, audit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", audit.SystemProcessName);
+    }
+
+    [PostgresFact]
+    public async Task Stale_received_inbox_row_can_be_reprocessed_after_threshold_but_fresh_received_is_rejected()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        long inboxId;
+        var plant = $"PL_STALE_{uid}";
+        var matCode = $"MAT-STALE-{uid}";
+        var lotNo = $"LOT-STALE-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync($"SAP_STALE_{uid}", "SAP Stale", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            arrangeDb.Items.Add(new Item
+            {
+                Code = matCode,
+                ExternalCode = matCode,
+                Name = "Stale Material",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            });
+            await arrangeDb.SaveChangesAsync();
+
+            var stuckInbox = new IntegrationInboxMessage
+            {
+                ClientId = clientId,
+                Transport = IntegrationTransport.Rest,
+                ExternalMessageId = $"MSG-STALE-{uid}",
+                Type = ErpInboxService.TypeInspectionLot,
+                PayloadJson = ToPayload(new InspectionLotPayload(lotNo, "Production", matCode, "B-STALE", null, plant)).GetRawText(),
+                ReceivedAtUtc = T0.UtcDateTime,
+                Status = IntegrationInboxStatus.Received
+            };
+            arrangeDb.IntegrationInboxMessages.Add(stuckInbox);
+            await arrangeDb.SaveChangesAsync();
+            inboxId = stuckInbox.Id;
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [ErpInboxService.StaleReceivedSecondsConfigKey] = "60"
+            })
+            .Build();
+
+        // Fresh Received row (< 60s) must be rejected by ReprocessAsync.
+        clock.SetUtcNow(T0.AddSeconds(30));
+        await using (var actDb1 = _fixture.CreateDbContext(clock))
+        {
+            var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                NewInboxService(actDb1, clock, config).ReprocessAsync(inboxId, _fixture.SeededUserId));
+            Assert.Equal(MessageCodes.ErpInboxNotRefused, ex.Code);
+        }
+
+        // Stale Received row (>= 60s) can be reprocessed.
+        clock.SetUtcNow(T0.AddSeconds(61));
+        ErpReceipt reprocessed;
+        await using (var actDb2 = _fixture.CreateDbContext(clock))
+        {
+            reprocessed = await NewInboxService(actDb2, clock, config).ReprocessAsync(inboxId, _fixture.SeededUserId);
+        }
+
+        Assert.True(reprocessed.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Processed, reprocessed.Status);
+        Assert.Equal(nameof(ExpectedSample), reprocessed.ResultEntity);
+        Assert.NotNull(reprocessed.ResultId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == inboxId);
+        Assert.Equal(IntegrationInboxStatus.Processed, inbox.Status);
+
+        var reprocessAudit = await assertDb.AuditLogs.AsNoTracking()
+            .Include(a => a.Changes)
+            .SingleAsync(a => a.EntityName == nameof(IntegrationInboxMessage)
+                           && a.EntityId == inboxId.ToString()
+                           && a.ActionCode == "ERP_INBOX_REPROCESSED");
+        Assert.Equal(_fixture.SeededUserId, reprocessAudit.UserId);
+        var statusChange = Assert.Single(reprocessAudit.Changes, c => c.FieldName == "Status");
+        Assert.Equal(IntegrationInboxStatus.Received.ToString(), statusChange.PreviousValue);
+        Assert.Equal(IntegrationInboxStatus.Processed.ToString(), statusChange.NewValue);
+    }
+
+    private sealed class ThrowingNotificationPublisher : INotificationPublisher
+    {
+        public Task PublishAsync(NotificationRequest request, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Simulated notification bus outage.");
+
+        public Task PublishManyAsync(IEnumerable<NotificationRequest> requests, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Simulated notification bus outage.");
+
+        public Task ResolveAsync(string dedupeKey, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
+    [PostgresFact]
+    public async Task Post_commit_notification_failure_still_returns_processed_and_records_durable_audit_event()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, _, _, _) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        var clientCode = $"SAP_NF_{uid}";
+        var plant = $"PL_NF_{uid}";
+        var sapCat = $"FERT_NF_{uid}";
+        var matCode = $"MAT-NF-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP NotifFail", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+
+            var mappings = NewMappingService(arrangeDb, clock);
+            await mappings.CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+            await mappings.CreateCategoryMappingAsync(new SaveErpCategoryMappingRequest(sapCat, SampleCategory.FinishedProduct), _fixture.SeededUserId);
+        }
+
+        ErpReceipt receipt;
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            var labClock = new LabClock(clock, TimeZoneInfo.Utc);
+            var audit = new AuditEventService(actDb, new DatabaseSequenceHelper(actDb), clock);
+            var recipients = new NotificationRecipients(actDb, new SegregationOfDutiesGuard(actDb));
+            var svc = new ErpInboxService(actDb, audit, labClock, new ThrowingNotificationPublisher(), recipients);
+
+            receipt = await svc.ReceiveAsync(
+                clientId,
+                new ErpInboundEnvelope(
+                    $"MSG-NF-{uid}",
+                    ErpInboxService.TypeMaterialMaster,
+                    ToPayload(new MaterialMasterPayload(matCode, "Notif Fail Material", sapCat, plant))),
+                IntegrationTransport.Rest);
+        }
+
+        Assert.True(receipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Processed, receipt.Status);
+        Assert.Equal(nameof(Item), receipt.ResultEntity);
+        Assert.NotNull(receipt.ResultId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var inbox = await assertDb.IntegrationInboxMessages.AsNoTracking().SingleAsync(m => m.Id == receipt.InboxMessageId);
+        Assert.Equal(IntegrationInboxStatus.Processed, inbox.Status);
+
+        var failureAudit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(IntegrationInboxMessage)
+                           && a.EntityId == receipt.InboxMessageId.ToString()
+                           && a.ActionCode == "ERP_POST_COMMIT_NOTIFICATION_FAILED");
+        Assert.Equal(ActorType.System, failureAudit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", failureAudit.SystemProcessName);
+        Assert.Contains(MessageCodes.ErpPostCommitNotificationFailed, failureAudit.Reason);
+        Assert.Contains(nameof(InvalidOperationException), failureAudit.Reason);
+        Assert.Contains($"inbox #{receipt.InboxMessageId}", failureAudit.Reason);
+        Assert.DoesNotContain("Simulated notification bus outage.", failureAudit.Reason);
+    }
+
+    [PostgresFact]
+    public async Task Linking_existing_item_by_code_notifies_mapped_section_heads_after_commit()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var clock = new MutableTimeProvider(T0);
+        var (_, sectionId, headUserId, _, otherHeadUserId) = await SeedSectionWithHeadAsync(uid);
+
+        int clientId;
+        int itemId;
+        var clientCode = $"SAP_LNKN_{uid}";
+        var plant = $"PL_LNK_{uid}";
+        var itemCode = $"MAT-LNKN-{uid}";
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var (client, _) = await NewClientService(arrangeDb, clock)
+                .RegisterAsync(clientCode, "SAP Link Notif", IntegrationClientKind.Erp, _fixture.SeededUserId);
+            clientId = client.Id;
+
+            await NewMappingService(arrangeDb, clock)
+                .CreatePlantMappingAsync(new SaveErpPlantMappingRequest(plant, sectionId), _fixture.SeededUserId);
+
+            var item = new Item
+            {
+                Code = itemCode,
+                ExternalCode = null,
+                Name = "Local Pre-ERP Item",
+                Category = SampleCategory.RawMaterial,
+                IsActive = true
+            };
+            arrangeDb.Items.Add(item);
+            await arrangeDb.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        ErpReceipt receipt;
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            receipt = await NewInboxService(actDb, clock).ReceiveAsync(
+                clientId,
+                new ErpInboundEnvelope(
+                    $"MSG-LNKN-{uid}",
+                    ErpInboxService.TypeMaterialMaster,
+                    ToPayload(new MaterialMasterPayload(itemCode, "SAP Linked Item Name", null, plant))),
+                IntegrationTransport.Rest);
+        }
+
+        Assert.True(receipt.Accepted);
+        Assert.Equal(IntegrationInboxStatus.Processed, receipt.Status);
+        Assert.Equal(itemId, receipt.ResultId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var notifs = await assertDb.NotificationLogs.AsNoTracking()
+            .Where(n => n.Type == "ErpItemLinkedByCode" && n.TargetId == itemId)
+            .ToListAsync();
+        var notif = Assert.Single(notifs);
+        Assert.Equal(headUserId, notif.UserId);
+        Assert.Equal(sectionId, notif.SectionId);
+        Assert.DoesNotContain(notifs, n => n.UserId == otherHeadUserId);
+
+        var itemAudit = await assertDb.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.EntityName == nameof(Item)
+                           && a.EntityId == itemId.ToString()
+                           && a.Action == "Update");
+        Assert.Equal(ActorType.System, itemAudit.ActorType);
+        Assert.Equal($"IntegrationClient:{clientCode}", itemAudit.SystemProcessName);
     }
 
     [PostgresFact]

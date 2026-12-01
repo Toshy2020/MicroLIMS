@@ -61,6 +61,7 @@ public static class NotificationCatalog
         new("InstrumentAgentLate", "warning", false, "Instrument agent late"),
         new("InstrumentAgentOffline", "error", false, "Instrument agent offline"),
         new("ErpNewInactiveItem", "info", false, "New ERP material requires test & specification setup"),
+        new("ErpItemLinkedByCode", "info", false, "Existing item linked to ERP material by code"),
         new("ErpLotCancelledAfterReceipt", "warning", false, "ERP inspection lot cancelled after sample receipt"),
     ];
 

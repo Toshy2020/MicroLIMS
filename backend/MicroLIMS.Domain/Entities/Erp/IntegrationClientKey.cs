@@ -21,6 +21,7 @@ public class IntegrationClientKey
     public DateTime? RevokedAtUtc { get; set; }
     public int? RevokedByUserId { get; set; }
     public string? RevokeReason { get; set; }
+    public DateTime? LastSeenAtUtc { get; set; }
 
     public bool IsValidAt(DateTime nowUtc) =>
         RevokedAtUtc is null

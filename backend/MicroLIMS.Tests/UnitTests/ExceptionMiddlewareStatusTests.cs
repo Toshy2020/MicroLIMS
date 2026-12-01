@@ -104,6 +104,21 @@ public class ExceptionMiddlewareStatusTests
     }
 
     [Fact]
+    public async Task ServiceUnavailableException_Is503_WithCodedDetails()
+    {
+        var (status, body) = await RunAsync(new ServiceUnavailableException(
+            MicroLIMS.Shared.Messages.MessageCodes.ErpInboundTransientFailure,
+            "Temporary failure; retry."));
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, status);
+        using var json = JsonDocument.Parse(body);
+        var details = json.RootElement.GetProperty("errorDetails").EnumerateArray().ToArray();
+        Assert.Single(details);
+        Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.ErpInboundTransientFailure, details[0].GetProperty("code").GetString());
+        Assert.Equal("Temporary failure; retry.", json.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task UnexpectedException_Is500_AndDoesNotLeakItsMessage()
     {
         var (status, body) = await RunAsync(new NullReferenceException("secret internal detail"));

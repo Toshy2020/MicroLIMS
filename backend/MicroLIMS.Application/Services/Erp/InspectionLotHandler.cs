@@ -22,11 +22,13 @@ public sealed class InspectionLotHandler
 
     private readonly IMicroLimsDbContext _db;
     private readonly ILabClock _clock;
+    private readonly IErpInboundRaceHook? _raceHook;
 
-    public InspectionLotHandler(IMicroLimsDbContext db, ILabClock clock)
+    internal InspectionLotHandler(IMicroLimsDbContext db, ILabClock clock, IErpInboundRaceHook? raceHook = null)
     {
         _db = db;
         _clock = clock;
+        _raceHook = raceHook;
     }
 
     public async Task<ErpInboundOutcome> HandleAsync(JsonElement payloadElement, CancellationToken ct)
@@ -79,6 +81,9 @@ public sealed class InspectionLotHandler
 
         if (errors.Count > 0)
             return ErpInboundPayloadHelper.RefusedList(errors);
+
+        if (_raceHook is not null)
+            await _raceHook.AfterExistenceCheckBeforeInsertAsync(ErpInboxService.TypeInspectionLot, lotNumber!, ct);
 
         var expected = new ExpectedSample
         {

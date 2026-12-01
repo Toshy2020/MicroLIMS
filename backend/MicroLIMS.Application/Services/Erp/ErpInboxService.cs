@@ -105,14 +105,14 @@ public class ErpInboxService
         {
             if (existing.Status == IntegrationInboxStatus.Received && IsStaleReceived(existing, nowUtc))
             {
-                if (!await TryClaimStaleReceivedAsync(existing.Id, existing.ReceivedAtUtc, nowUtc, ct))
+                if (!await TryClaimStaleReceivedAsync(existing.Id, existing.LastProcessingAttemptAtUtc, nowUtc, ct))
                 {
                     var refreshed = await _db.IntegrationInboxMessages.AsNoTracking()
                         .FirstOrDefaultAsync(m => m.Id == existing.Id, ct);
                     return BuildReceipt(refreshed ?? existing);
                 }
 
-                existing.ReceivedAtUtc = nowUtc;
+                existing.LastProcessingAttemptAtUtc = nowUtc;
                 inbox = existing;
             }
             else
@@ -135,6 +135,7 @@ public class ErpInboxService
                 Type = messageType,
                 PayloadJson = payloadJson,
                 ReceivedAtUtc = nowUtc,
+                LastProcessingAttemptAtUtc = nowUtc,
                 Status = IntegrationInboxStatus.Received
             };
 
@@ -279,20 +280,24 @@ public class ErpInboxService
     }
 
     private bool IsStaleReceived(IntegrationInboxMessage msg, DateTime nowUtc) =>
-        nowUtc - msg.ReceivedAtUtc >= _staleReceivedThreshold;
+        nowUtc - (msg.LastProcessingAttemptAtUtc ?? msg.ReceivedAtUtc) >= _staleReceivedThreshold;
 
     private bool CanReprocess(IntegrationInboxMessage msg, DateTime nowUtc) =>
         msg.Status == IntegrationInboxStatus.Refused
         || (msg.Status == IntegrationInboxStatus.Received && IsStaleReceived(msg, nowUtc));
 
     private async Task<bool> TryClaimStaleReceivedAsync(
-        long inboxId, DateTime previousReceivedAtUtc, DateTime nowUtc, CancellationToken ct)
+        long inboxId, DateTime? previousAttemptAtUtc, DateTime nowUtc, CancellationToken ct)
     {
-        var affected = await _db.IntegrationInboxMessages
-            .Where(m => m.Id == inboxId
-                        && m.Status == IntegrationInboxStatus.Received
-                        && m.ReceivedAtUtc == previousReceivedAtUtc)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.ReceivedAtUtc, nowUtc), ct);
+        var query = _db.IntegrationInboxMessages
+            .Where(m => m.Id == inboxId && m.Status == IntegrationInboxStatus.Received);
+
+        query = previousAttemptAtUtc.HasValue
+            ? query.Where(m => m.LastProcessingAttemptAtUtc == previousAttemptAtUtc.Value)
+            : query.Where(m => m.LastProcessingAttemptAtUtc == null);
+
+        var affected = await query.ExecuteUpdateAsync(
+            s => s.SetProperty(m => m.LastProcessingAttemptAtUtc, nowUtc), ct);
         return affected == 1;
     }
 
@@ -322,6 +327,7 @@ public class ErpInboxService
                 throw new BusinessRuleException(MessageCodes.ErpInboxNotRefused, "Only refused inbox messages can be reprocessed.");
 
             var previousStatus = trackedInbox.Status;
+            trackedInbox.LastProcessingAttemptAtUtc = txNowUtc;
             var outcome = await DispatchHandlerAsync(trackedInbox.Type, trackedInbox.PayloadJson, ct);
 
             trackedInbox.Status = outcome.Accepted ? IntegrationInboxStatus.Processed : IntegrationInboxStatus.Refused;

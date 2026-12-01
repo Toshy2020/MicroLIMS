@@ -13,6 +13,7 @@ public class IntegrationInboxMessageConfiguration : IEntityTypeConfiguration<Int
         builder.Property(m => m.ExternalMessageId).IsRequired().HasMaxLength(200);
         builder.Property(m => m.Type).IsRequired().HasMaxLength(50);
         builder.Property(m => m.PayloadJson).IsRequired().HasColumnType("jsonb");
+        builder.Property(m => m.LastProcessingAttemptAtUtc).HasColumnType("timestamp with time zone");
         builder.Property(m => m.Status).HasConversion<int>();
         builder.Property(m => m.Reason).HasMaxLength(2000);
         builder.Property(m => m.ResultEntity).HasMaxLength(100);

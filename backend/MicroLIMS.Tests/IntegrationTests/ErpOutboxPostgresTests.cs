@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MicroLIMS.API.Authorization;
 using MicroLIMS.API.Controllers.Erp;
@@ -34,7 +35,6 @@ using MicroLIMS.Infrastructure.Authentication;
 using MicroLIMS.Infrastructure.Erp;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Persistence.Helpers;
-using MicroLIMS.Persistence.Seed;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
@@ -262,7 +262,20 @@ public class ErpOutboxPostgresTests
             CreatedAtUtc = T0.UtcDateTime
         };
 
-    private async Task<(WebApplication App, HttpClient Client)> StartHostAsync(
+    private sealed class TestApiHost(WebApplication app, HttpClient client) : IAsyncDisposable
+    {
+        public WebApplication App { get; } = app;
+        public HttpClient Client { get; } = client;
+
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await App.StopAsync();
+            await App.DisposeAsync();
+        }
+    }
+
+    private async Task<TestApiHost> StartHostAsync(
         TimeProvider clock,
         Dictionary<string, string?> extraConfig,
         IFileStorageService? storage = null)
@@ -286,7 +299,19 @@ public class ErpOutboxPostgresTests
         var jwtSettings = JwtConfiguration.Resolve(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(jwtSettings);
         builder.Services.AddMicroLimsDbContext(opt => opt.UseNpgsql(cs));
+
+        // Remove all application background workers registered by AddApplicationServices while
+        // preserving ASP.NET Core's framework hosted services (e.g. GenericWebHostService for TestServer).
+        var frameworkHostedServices = builder.Services
+            .Where(d => d.ServiceType == typeof(IHostedService))
+            .ToHashSet();
         builder.Services.AddApplicationServices(builder.Configuration);
+        for (var i = builder.Services.Count - 1; i >= 0; i--)
+        {
+            var descriptor = builder.Services[i];
+            if (descriptor.ServiceType == typeof(IHostedService) && !frameworkHostedServices.Contains(descriptor))
+                builder.Services.RemoveAt(i);
+        }
 
         builder.Services.Replace(ServiceDescriptor.Singleton(clock));
         builder.Services.Replace(ServiceDescriptor.Singleton<ILabClock>(_ => new LabClock(clock, TimeZoneInfo.Utc)));
@@ -315,7 +340,7 @@ public class ErpOutboxPostgresTests
         app.MapControllers();
         await app.StartAsync();
 
-        return (app, app.GetTestClient());
+        return new TestApiHost(app, app.GetTestClient());
     }
 
     private async Task<(string Token, int UserId)> IssueTokenForRoleAsync(WebApplication app, RoleType roleType)
@@ -508,7 +533,6 @@ public class ErpOutboxPostgresTests
         int adminId;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
             var admin = await arrangeDb.Users.AsNoTracking().FirstAsync(u => u.IsActive && u.Role!.Type == RoleType.SystemAdministrator);
             adminId = admin.Id;
 
@@ -588,8 +612,6 @@ public class ErpOutboxPostgresTests
         long pendingId;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
-
             var failed = NewOutboxMessage("LOT-MAN-1", status: IntegrationOutboxStatus.Failed);
             failed.Attempts = 24;
             failed.LastError = "HTTP 503";
@@ -600,8 +622,9 @@ public class ErpOutboxPostgresTests
             pendingId = pending.Id;
         }
 
-        var (app, client) = await StartHostAsync(clock, new Dictionary<string, string?>());
-        await using var _ = app;
+        await using var host = await StartHostAsync(clock, new Dictionary<string, string?>());
+        var app = host.App;
+        var client = host.Client;
 
         // SectionHead (has Erp.Monitor, lacks Erp.Configure) -> 403 Forbidden.
         var (sectionHeadToken, _) = await IssueTokenForRoleAsync(app, RoleType.SectionHead);
@@ -730,7 +753,6 @@ public class ErpOutboxPostgresTests
         Guid msgGuid;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
             var equip = new Equipment
             {
                 Name = $"ERP Edge Bridge {uid}",
@@ -767,12 +789,13 @@ public class ErpOutboxPostgresTests
             msgGuid = msg.MessageGuid;
         }
 
-        var (app, client) = await StartHostAsync(clock, new Dictionary<string, string?>
+        await using var host = await StartHostAsync(clock, new Dictionary<string, string?>
         {
             ["Erp:Outbound:Transport"] = "AgentFile",
             ["Erp:Outbound:AgentPickupTimeoutMinutes"] = "15"
         }, storage);
-        await using var _ = app;
+        var app = host.App;
+        var client = host.Client;
 
         // Human JWT must not access agent endpoint.
         var (humanToken, _) = await IssueTokenForRoleAsync(app, RoleType.SystemAdministrator);
@@ -865,9 +888,6 @@ public class ErpOutboxPostgresTests
     {
         await CleanOutboxAsync();
         var clock = new MutableTimeProvider(T0);
-
-        await using (var seedDb = CreateDbContext(clock))
-            DbSeeder.Seed(seedDb);
 
         var basicEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes("sap_user:super-secret-basic-pass-4321"));
         var variants = new (string Name, Dictionary<string, string?> AuthConfig, string SecretToEcho, string[] MustNotAppear)[]
@@ -1070,7 +1090,6 @@ public class ErpOutboxPostgresTests
         Guid fileMsgGuid;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
             var eq1 = new Equipment { Name = $"Bridge 1 {uid}", Code = $"B1-{uid}", Type = EquipmentType.Hplc, SectionId = _fixture.SeededSectionId };
             var eq2 = new Equipment { Name = $"Bridge 2 {uid}", Code = $"B2-{uid}", Type = EquipmentType.Hplc, SectionId = _fixture.SeededSectionId };
             arrangeDb.Equipment.AddRange(eq1, eq2);
@@ -1097,12 +1116,11 @@ public class ErpOutboxPostgresTests
         }
 
         // Under Transport=Rest, GetNext must NEVER return the Sending REST row.
-        var (restApp, restClient) = await StartHostAsync(clock, new Dictionary<string, string?> { ["Erp:Outbound:Transport"] = "Rest" });
-        await using (restApp)
+        await using (var restHost = await StartHostAsync(clock, new Dictionary<string, string?> { ["Erp:Outbound:Transport"] = "Rest" }))
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, "/api/erp/outbound/next");
             req.Headers.TryAddWithoutValidation(AgentKeyDefaults.HeaderName, agent1Key);
-            var resp = await restClient.SendAsync(req);
+            var resp = await restHost.Client.SendAsync(req);
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
             Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("data").ValueKind);
@@ -1119,8 +1137,8 @@ public class ErpOutboxPostgresTests
             fileMsgGuid = msg.MessageGuid;
         }
 
-        var (fileApp, fileClient) = await StartHostAsync(clock, new Dictionary<string, string?> { ["Erp:Outbound:Transport"] = "AgentFile" });
-        await using var _ = fileApp;
+        await using var fileHost = await StartHostAsync(clock, new Dictionary<string, string?> { ["Erp:Outbound:Transport"] = "AgentFile" });
+        var fileClient = fileHost.Client;
 
         // Agent 1 picks up the row.
         using (var pickReq = new HttpRequestMessage(HttpMethod.Get, "/api/erp/outbound/next"))
@@ -1254,7 +1272,6 @@ public class ErpOutboxPostgresTests
         int qaId;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
             adminId = (await arrangeDb.Users.AsNoTracking().FirstAsync(u => u.IsActive && u.Role!.Type == RoleType.SystemAdministrator)).Id;
             var qaRole = new Role
             {
@@ -1332,7 +1349,6 @@ public class ErpOutboxPostgresTests
         long msgId;
         await using (var arrangeDb = CreateDbContext(clock))
         {
-            DbSeeder.Seed(arrangeDb);
             var msg = NewOutboxMessage("LOT-NOTIF-FAIL");
             arrangeDb.IntegrationOutboxMessages.Add(msg);
             await arrangeDb.SaveChangesAsync();

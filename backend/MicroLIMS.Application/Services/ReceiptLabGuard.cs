@@ -14,7 +14,7 @@ public static class ReceiptLabGuard
 {
     public static async Task<IReadOnlyCollection<int>> ResolveTargetsAsync(
         IMicroLimsDbContext db, IUserSectionScopeService scope, int userId,
-        bool canReceiveForAnyLab, IReadOnlyCollection<int>? requested)
+        bool canReceiveForAnyLab, IReadOnlyCollection<int>? requested, CancellationToken ct = default)
     {
         var ids = requested?.Distinct().ToList() ?? new List<int>();
         if (ids.Count == 0)
@@ -22,7 +22,7 @@ public static class ReceiptLabGuard
                 MessageCodes.ReceivingChooseAtLeastOneLab,
                 "Choose at least one laboratory to receive the sample for.");
 
-        var known = await db.DocumentSections.Where(s => ids.Contains(s.Id) && s.IsActive).Select(s => s.Id).ToListAsync();
+        var known = await db.DocumentSections.Where(s => ids.Contains(s.Id) && s.IsActive).Select(s => s.Id).ToListAsync(ct);
         if (known.Count != ids.Count)
             throw new BusinessRuleException(
                 MessageCodes.ReceivingSelectedLabsDoNotExist,
@@ -30,7 +30,7 @@ public static class ReceiptLabGuard
 
         if (!canReceiveForAnyLab)
         {
-            var userScope = await scope.GetMemberSectionIdsAsync(userId);
+            var userScope = await scope.GetMemberSectionIdsAsync(userId, ct);
             if (userScope is not null && ids.Any(id => !userScope.Contains(id)))
                 throw new UnauthorizedAccessException("You can receive samples only for your own laboratory.");
         }

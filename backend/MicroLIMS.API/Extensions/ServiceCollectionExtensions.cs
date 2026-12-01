@@ -360,6 +360,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Interfaces.IIntegrationChannelRouter, MicroLIMS.Infrastructure.Erp.IntegrationChannelRouter>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationOutboxDispatcher>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpOutboundAgentService>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ExpectedSampleService>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>();
+        services.AddScoped<IFinalDecisionHook>(sp => sp.GetRequiredService<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>());
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.MtSicsFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.SbiFrameParser>();
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.PatternFrameParser>();

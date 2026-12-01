@@ -44,7 +44,7 @@ public class SampleBatchReceivePostgresTests
             _beforeNthCall = beforeNthCall;
         }
 
-        public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request)
+        public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
         {
             var current = _calls++;
             if (current == _targetCallIndex)
@@ -52,7 +52,7 @@ public class SampleBatchReceivePostgresTests
                 await _beforeNthCall();
             }
 
-            return await _inner.ReceiveSampleAsync(request);
+            return await _inner.ReceiveSampleAsync(request, ct);
         }
     }
 

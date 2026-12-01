@@ -12,7 +12,7 @@ namespace MicroLIMS.Persistence.Helpers;
 // the caller can pick a fresh identifier and save again.
 public static class UniqueIndexSave
 {
-    public static async Task<bool> TrySaveChangesAsync(MicroLimsDbContext db, params string[] uniqueIndexNames)
+    public static async Task<bool> TrySaveChangesAsync(MicroLimsDbContext db, CancellationToken ct, params string[] uniqueIndexNames)
     {
         var auditAlreadyPending = db.ChangeTracker.Entries<AuditLog>()
             .Where(e => e.State == EntityState.Added)
@@ -21,7 +21,7 @@ public static class UniqueIndexSave
 
         try
         {
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
             return true;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres

@@ -337,6 +337,7 @@ public interface IMicroLimsDbContext
     // unique index(es) (see UniqueIndexNames). False when another user took the
     // same identifier first, so the caller can pick a fresh one and retry.
     Task<bool> TrySaveChangesAsync(params string[] uniqueIndexNames);
+    Task<bool> TrySaveChangesAsync(CancellationToken ct, params string[] uniqueIndexNames);
 
     // Queues a live invalidation signal for the current unit of work.
     // Signals are deduplicated per DbContext, flushed once after the outermost

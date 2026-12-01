@@ -61,6 +61,17 @@ public static partial class MessageCodes
     public const string ErpInboundTransientFailure = "Erp.InboundTransientFailure";
     public const string ErpPostCommitNotificationFailed = "Erp.PostCommitNotificationFailed";
 
+    public const string ErpExpectedSampleNotFound = "Erp.ExpectedSampleNotFound";
+    public const string ErpExpectedSampleOutsideScope = "Erp.ExpectedSampleOutsideScope";
+    public const string ErpExpectedSampleCancelled = "Erp.ExpectedSampleCancelled";
+    public const string ErpExpectedSampleAlreadyReceived = "Erp.ExpectedSampleAlreadyReceived";
+    public const string ErpExpectedSampleChanged = "Erp.ExpectedSampleChanged";
+    public const string ErpExpectedSampleControlNumberConflict = "Erp.ExpectedSampleControlNumberConflict";
+
+    public const string ErpLinkedSampleLotNumberRequired = "Erp.LinkedSampleLotNumberRequired";
+    public const string ErpResultsNoMappedResults = "Erp.ResultsNoMappedResults";
+    public const string ErpResultsDuplicateCharacteristic = "Erp.ResultsDuplicateCharacteristic";
+
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
         [ErpClientCodeRequired] = [],
@@ -115,5 +126,14 @@ public static partial class MessageCodes
         [ErpInboundProcessingFailed] = [],
         [ErpInboundTransientFailure] = [],
         [ErpPostCommitNotificationFailed] = [],
+        [ErpExpectedSampleNotFound] = [],
+        [ErpExpectedSampleOutsideScope] = [],
+        [ErpExpectedSampleCancelled] = [],
+        [ErpExpectedSampleAlreadyReceived] = [],
+        [ErpExpectedSampleChanged] = [],
+        [ErpExpectedSampleControlNumberConflict] = [],
+        [ErpLinkedSampleLotNumberRequired] = [],
+        [ErpResultsNoMappedResults] = [],
+        [ErpResultsDuplicateCharacteristic] = ["characteristic"],
     };
 }

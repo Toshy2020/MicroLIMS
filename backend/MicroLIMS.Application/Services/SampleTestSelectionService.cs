@@ -75,7 +75,7 @@ public class SampleTestSelectionService
             throw new BusinessRuleException(MessageCodes.SampleTestsAlreadySelected, AlreadySelected);
         // A second laboratory may still choose after the first has started testing (InTesting);
         // only a closed sample is refused.
-        if (sample.Status is SampleStatus.Voided or SampleStatus.Cancelled or SampleStatus.Rejected or SampleStatus.Approved)
+        if (sample.Status.IsClosed())
             throw new BusinessRuleException(
                 MessageCodes.SampleClosedNoTestSelection,
                 "This sample is closed; tests can no longer be selected.");

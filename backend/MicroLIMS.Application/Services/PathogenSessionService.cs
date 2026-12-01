@@ -193,6 +193,8 @@ public partial class PathogenSessionService
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
+        ClosedSampleGuard.EnsureOpen(sample.Status);
+
         var media = await _db.Media
             .Include(m => m.Material)
             .FirstOrDefaultAsync(m => m.Id == request.MediaLotId)
@@ -382,6 +384,8 @@ public partial class PathogenSessionService
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
+        ClosedSampleGuard.EnsureOpen(sample.Status);
+
         var testOrdersByCode = sample.TestOrders.ToDictionary(t => t.TestCode);
         var locationsById = sample.Locations.ToDictionary(l => l.Id);
         var testStateByCode = session.AssignedTests.ToDictionary(t => t.TestCode);
@@ -526,6 +530,8 @@ public partial class PathogenSessionService
                 MessageCodes.PathogenSampleNotFound,
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
+
+        ClosedSampleGuard.EnsureOpen(sample.Status);
 
         var testOrder = sample.TestOrders.FirstOrDefault(t => t.Id == request.TestOrderId)
             ?? throw new BusinessRuleException(
@@ -673,6 +679,13 @@ public partial class PathogenSessionService
         int userId,
         CancellationToken cancellationToken)
     {
+        var status = await _db.Samples.AsNoTracking()
+            .Where(s => s.Id == sampleId)
+            .Select(s => (SampleStatus?)s.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (status.HasValue)
+            ClosedSampleGuard.EnsureOpen(status.Value);
+
         var primaryObsIds = request.Readings.Select(r => r.LocationPathogenObservationId).Distinct().ToList();
         var primaryObsList = await _db.LocationPathogenObservations
             .Include(o => o.SampleLocation)
@@ -838,6 +851,8 @@ public partial class PathogenSessionService
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
+        ClosedSampleGuard.EnsureOpen(sample.Status);
+
         var testOrdersByCode = sample.TestOrders.ToDictionary(t => t.TestCode);
         var locationsById = sample.Locations.ToDictionary(l => l.Id);
         var testStateByCode = session.AssignedTests.ToDictionary(t => t.TestCode);
@@ -946,6 +961,8 @@ public partial class PathogenSessionService
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
+        ClosedSampleGuard.EnsureOpen(sample.Status);
+
         var eligibleOrders = sample.TestOrders.Where(o => !o.IsSuperseded
             && o.Status is not (ApprovalStatus.Voided or ApprovalStatus.Cancelled or ApprovalStatus.Approved
                 or ApprovalStatus.Rejected or ApprovalStatus.Reviewed or ApprovalStatus.RetestRequested)
@@ -1024,31 +1041,7 @@ public partial class PathogenSessionService
                 $"Sample #{sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
-        // Rejecting a sample takes SectionHead or SystemAdministrator
-        // (SampleApprovalController). This endpoint takes Analyst. Resetting used to
-        // send a Rejected sample back to Received, which let the lower
-        // privilege undo the higher one's decision about the material and left
-        // nothing but an audit line behind. A rejection is reversed through the
-        // approval route by someone entitled to reverse it, not by a session
-        // reset.
-        //
-        // Checked before anything is deleted, so a refused reset changes nothing.
-        // A voided sample is closed for the same reason: resetting it would
-        // quietly bring a record struck from the register back into testing.
-        if (sample.Status == SampleStatus.Voided)
-        {
-            throw new WorkflowStepException(
-                "SampleVoided",
-                $"Sample #{sample.ReferenceNumber} has been voided and its testing session cannot be reset.");
-        }
-
-        if (sample.Status == SampleStatus.Rejected)
-        {
-            throw new WorkflowStepException(
-                "SampleRejected",
-                $"Sample #{sample.ReferenceNumber} has been rejected and its testing session cannot be reset. "
-                + "A rejection is reversed through the approval workflow by a Section Head.");
-        }
+        ClosedSampleGuard.EnsureOpen(sample.Status);
 
         var testOrderIds = sample.TestOrders.Select(t => t.Id).ToList();
         var locationIds = sample.Locations.Select(l => l.Id).ToList();

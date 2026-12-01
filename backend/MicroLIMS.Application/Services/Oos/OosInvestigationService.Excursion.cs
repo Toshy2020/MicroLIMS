@@ -32,7 +32,7 @@ public sealed partial class OosInvestigationService
             if (order.IsSuperseded)
                 throw new BusinessRuleException(MessageCodes.OosExcursionOrderSuperseded,
                     "A superseded test order cannot open an excursion review.");
-            if (order.SampleStatus is SampleStatus.Approved or SampleStatus.Rejected or SampleStatus.Cancelled or SampleStatus.Voided)
+            if (order.SampleStatus.IsClosed())
                 throw new BusinessRuleException(MessageCodes.OosExcursionSampleClosed,
                     "An excursion review cannot be opened for a sample that is already decided or cancelled.");
 

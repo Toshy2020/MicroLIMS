@@ -1221,7 +1221,8 @@ public class PathogenSessionServiceTests
 
     // Rejecting takes a Section Head; this endpoint takes an Analyst. If a reset
     // could return a Rejected sample to Received, the lower privilege would be
-    // undoing the higher one's decision about the material.
+    // undoing the higher one's decision about the material. Every closed sample
+    // is now refused with the coded Sample.ClosedForChanges refusal.
     [Fact]
     public async Task ResetSessionAsync_RefusesToResetARejectedSample()
     {
@@ -1234,9 +1235,9 @@ public class PathogenSessionServiceTests
         sample.Status = SampleStatus.Rejected;
         await db.SaveChangesAsync();
 
-        var ex = await Assert.ThrowsAsync<WorkflowStepException>(
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(
             () => service.ResetSessionAsync(sampleId, "Analyst tries to undo a rejection", 1));
-        Assert.Equal("SampleRejected", ex.ErrorCode);
+        Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.SampleClosedForChanges, ex.Code);
 
         // The refusal must leave the session untouched - a partially applied
         // reset would be worse than either outcome.

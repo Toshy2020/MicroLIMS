@@ -79,7 +79,7 @@ public class SamplePreparationService
     private async Task<SamplePreparation> PrepareCoreAsync(
         PrepareSampleRequest request, string? ipAddress, CancellationToken cancellationToken)
     {
-        var sample = await LoadPreparableSampleAsync(request.SampleId, request.UserId);
+        var sample = await LoadPreparableSampleAsync(request.SampleId, request.UserId, cancellationToken);
         var (recording, waitingOrders) = await RequirePreparationCompetencyAsync(sample.Id, request.UserId, cancellationToken);
         using var reason = recording;
 
@@ -153,7 +153,7 @@ public class SamplePreparationService
     private async Task<SamplePreparation> ConfirmFromConfigurationCoreAsync(
         ConfirmPreparationRequest request, string? ipAddress, CancellationToken cancellationToken)
     {
-        var sample = await LoadPreparableSampleAsync(request.SampleId, request.UserId);
+        var sample = await LoadPreparableSampleAsync(request.SampleId, request.UserId, cancellationToken);
         var (recording, waitingOrders) = await RequirePreparationCompetencyAsync(sample.Id, request.UserId, cancellationToken);
         using var reason = recording;
 
@@ -235,15 +235,17 @@ public class SamplePreparationService
         return (recording, waitingOrders);
     }
 
-    private async Task<Sample> LoadPreparableSampleAsync(int sampleId, int userId)
+    private async Task<Sample> LoadPreparableSampleAsync(int sampleId, int userId, CancellationToken cancellationToken)
     {
-        var sample = await _db.Samples.FirstOrDefaultAsync(s => s.Id == sampleId)
+        var sample = await _db.Samples.FirstOrDefaultAsync(s => s.Id == sampleId, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.SampleNotFound,
                 $"Sample {sampleId} not found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
 
-        if (await _db.SamplePreparations.AnyAsync(p => p.SampleId == sampleId))
+        ClosedSampleGuard.EnsureOpen(sample.Status);
+
+        if (await _db.SamplePreparations.AnyAsync(p => p.SampleId == sampleId, cancellationToken))
             throw new BusinessRuleException(
                 MessageCodes.SampleAlreadyPrepared,
                 "This sample has already been prepared.");
@@ -254,7 +256,7 @@ public class SamplePreparationService
             .Where(t => t.SampleId == sampleId && t.AssignedAnalystId != null && !t.IsSuperseded)
             .Select(t => t.AssignedAnalystId!.Value)
             .Distinct()
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         if (assignedAnalystIds.Count > 0 && !assignedAnalystIds.Contains(userId))
         {
@@ -262,7 +264,7 @@ public class SamplePreparationService
                 .Where(u => assignedAnalystIds.Contains(u.Id))
                 .OrderBy(u => u.FullName)
                 .Select(u => u.FullName)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
             var assignedName = assignedNames.Count > 0 ? string.Join(", ", assignedNames) : $"User #{assignedAnalystIds[0]}";
             throw new BusinessRuleException(
                 MessageCodes.SamplePreparationAssignedToAnother,

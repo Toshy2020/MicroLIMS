@@ -53,7 +53,8 @@ public static class SegregationOfDutiesRules
     {
         PermissionConstants.AuditReview,
         PermissionConstants.AccessReviewSign,
-        PermissionConstants.QualityApprove
+        PermissionConstants.QualityApprove,
+        PermissionConstants.ErpApproveCorrection
     };
 
     public static readonly IReadOnlySet<string> QaForbiddenCodes = AdministrationCodes

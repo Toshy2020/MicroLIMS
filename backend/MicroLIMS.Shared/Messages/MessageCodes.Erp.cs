@@ -69,8 +69,30 @@ public static partial class MessageCodes
     public const string ErpExpectedSampleControlNumberConflict = "Erp.ExpectedSampleControlNumberConflict";
 
     public const string ErpLinkedSampleLotNumberRequired = "Erp.LinkedSampleLotNumberRequired";
+    public const string ErpDecisionMappingMissing = "Erp.DecisionMappingMissing";
     public const string ErpResultsNoMappedResults = "Erp.ResultsNoMappedResults";
     public const string ErpResultsDuplicateCharacteristic = "Erp.ResultsDuplicateCharacteristic";
+
+    public const string ErpCorrectionApprovalRequired = "Erp.CorrectionApprovalRequired";
+    public const string ErpCorrectionActingUserRequired = "Erp.CorrectionActingUserRequired";
+    public const string ErpCorrectionQaUsernameRequired = "Erp.CorrectionQaUsernameRequired";
+    public const string ErpCorrectionQaPasswordRequired = "Erp.CorrectionQaPasswordRequired";
+    public const string ErpCorrectionReasonRequired = "Erp.CorrectionReasonRequired";
+    public const string ErpCorrectionReasonTooLong = "Erp.CorrectionReasonTooLong";
+    public const string ErpCorrectionApproverUnauthorized = "Erp.CorrectionApproverUnauthorized";
+    public const string ErpCorrectionSelfApprovalRefused = "Erp.CorrectionSelfApprovalRefused";
+    public const string ErpCorrectionOriginalApproverRefused = "Erp.CorrectionOriginalApproverRefused";
+
+    public const string ErpOutboxNotHeld = "Erp.OutboxNotHeld";
+    public const string ErpOutboxReleaseReasonRequired = "Erp.OutboxReleaseReasonRequired";
+    public const string ErpOutboxReleaseReasonTooLong = "Erp.OutboxReleaseReasonTooLong";
+    public const string ErpOutboxReleaseOpenTaskExists = "Erp.OutboxReleaseOpenTaskExists";
+    public const string ErpOutboxReleaseCertificateIncomplete = "Erp.OutboxReleaseCertificateIncomplete";
+
+    public const string ErpManualTaskNotFound = "Erp.ManualTaskNotFound";
+    public const string ErpManualTaskAlreadyClosed = "Erp.ManualTaskAlreadyClosed";
+    public const string ErpManualTaskCloseCommentRequired = "Erp.ManualTaskCloseCommentRequired";
+    public const string ErpManualTaskCloseCommentTooLong = "Erp.ManualTaskCloseCommentTooLong";
 
     private static Dictionary<string, string[]> ErpParameters() => new()
     {
@@ -133,7 +155,26 @@ public static partial class MessageCodes
         [ErpExpectedSampleChanged] = [],
         [ErpExpectedSampleControlNumberConflict] = [],
         [ErpLinkedSampleLotNumberRequired] = [],
+        [ErpDecisionMappingMissing] = ["decision"],
         [ErpResultsNoMappedResults] = [],
         [ErpResultsDuplicateCharacteristic] = ["characteristic"],
+        [ErpCorrectionApprovalRequired] = [],
+        [ErpCorrectionActingUserRequired] = [],
+        [ErpCorrectionQaUsernameRequired] = [],
+        [ErpCorrectionQaPasswordRequired] = [],
+        [ErpCorrectionReasonRequired] = [],
+        [ErpCorrectionReasonTooLong] = ["maxLength"],
+        [ErpCorrectionApproverUnauthorized] = [],
+        [ErpCorrectionSelfApprovalRefused] = [],
+        [ErpCorrectionOriginalApproverRefused] = [],
+        [ErpOutboxNotHeld] = [],
+        [ErpOutboxReleaseReasonRequired] = [],
+        [ErpOutboxReleaseReasonTooLong] = ["maxLength"],
+        [ErpOutboxReleaseOpenTaskExists] = [],
+        [ErpOutboxReleaseCertificateIncomplete] = [],
+        [ErpManualTaskNotFound] = ["taskId"],
+        [ErpManualTaskAlreadyClosed] = [],
+        [ErpManualTaskCloseCommentRequired] = [],
+        [ErpManualTaskCloseCommentTooLong] = ["maxLength"],
     };
 }

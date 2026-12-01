@@ -77,7 +77,9 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.InstrumentsConfigure,
         PermissionConstants.InstrumentsRead,
         PermissionConstants.InstrumentsManageChecks,
-        PermissionConstants.ErpConfigure
+        PermissionConstants.ErpConfigure,
+        PermissionConstants.ErpMonitor,
+        PermissionConstants.ErpApproveCorrection
     };
 
     private readonly PostgresTestFixture _fixture;

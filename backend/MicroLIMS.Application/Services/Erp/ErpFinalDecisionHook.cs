@@ -16,12 +16,16 @@ namespace MicroLIMS.Application.Services.Erp;
 public sealed record UnmappedErpResult(int TestOrderId, string TestCode, string ParameterName);
 
 public sealed class ErpFinalDecisionHook(
-    IMicroLimsDbContext db, SampleSummaryService summary, INotificationPublisher notifications, TimeProvider clock,
-    ILogger<ErpFinalDecisionHook>? logger = null)
+    IMicroLimsDbContext db,
+    SampleSummaryService summary,
+    INotificationPublisher notifications,
+    TimeProvider clock,
+    ILogger<ErpFinalDecisionHook>? logger = null,
+    ErpDecisionPayloadBuilder? payloadBuilder = null)
     : IFinalDecisionHook
 {
-    private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web);
     private readonly ILogger<ErpFinalDecisionHook> _logger = logger ?? NullLogger<ErpFinalDecisionHook>.Instance;
+    private readonly ErpDecisionPayloadBuilder _payloadBuilder = payloadBuilder ?? new ErpDecisionPayloadBuilder(db, summary, clock);
 
     public async Task OnFinalDecisionAsync(Sample sample, ArchivedRecord? certificate, CancellationToken ct)
     {
@@ -43,74 +47,21 @@ public sealed class ErpFinalDecisionHook(
         var lot = sample.InspectionLotNumber
             ?? throw new BusinessRuleException(MessageCodes.ErpLinkedSampleLotNumberRequired,
                 "An ERP-linked sample requires an inspection lot number.");
-        var decision = sample.Status.ToString();
-        var code = await db.ErpDecisionMappings.AsNoTracking()
-            .Where(m => m.Decision == decision && m.IsActive)
-            .Select(m => m.SapCode).SingleOrDefaultAsync(ct);
-        var signoffStatus = sample.Status == SampleStatus.Approved ? SectionSignoffStatus.Approved : SectionSignoffStatus.Rejected;
-        var meaning = sample.Status == SampleStatus.Approved ? SignatureMeaning.Approved : SignatureMeaning.Rejected;
-        var signoff = await db.SampleSectionSignoffs.AsNoTracking()
-            .Where(s => s.SampleId == sample.Id && s.Status == signoffStatus && s.ApprovedAt != null)
-            .OrderByDescending(s => s.ApprovedAt).ThenByDescending(s => s.Id)
-            .Select(s => new
-            {
-                s.ApprovedAt,
-                s.ApprovedByUserId,
-                Signature = s.ApprovalSignature != null && s.ApprovalSignature.MeaningOfSignature == meaning
-                    ? s.ApprovalSignature : null
-            }).FirstOrDefaultAsync(ct);
+
         var now = clock.GetUtcNow().UtcDateTime;
-        var userId = signoff?.ApprovedByUserId ?? sample.ApprovedByUserId;
-        var decidedBy = signoff?.Signature?.UserFullNameSnapshot ?? await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId).Select(u => u.FullName).SingleOrDefaultAsync(ct);
-        var decidedAtUtc = signoff?.Signature?.SignedAt ?? signoff?.ApprovedAt ?? sample.ApprovedAt ?? now;
-
-        var decisionReason = code is null ? $"No active ERP usage decision mapping for {decision}." : null;
+        var decisionResult = await _payloadBuilder.BuildUsageDecisionAsync(sample, lot, ct);
+        var resultsResult = await _payloadBuilder.BuildResultsAsync(sample.Id, lot, ct);
         var certificateReason = certificate is null ? "The signed certificate could not be archived." : null;
-        var results = await ReadResultsAsync(sample.Id, ct);
-        var mappedResults = results.Where(r => r.Characteristic != null).ToList();
-        var duplicateCharacteristics = mappedResults
-            .GroupBy(r => r.Characteristic!, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.First().Characteristic!)
-            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        string? resultsReason = null;
-        if (mappedResults.Count == 0)
-        {
-            resultsReason = $"{MessageCodes.ErpResultsNoMappedResults}: No mapped effective results remain to send to ERP.";
-        }
-        else if (duplicateCharacteristics.Count > 0)
-        {
-            var names = string.Join(", ", duplicateCharacteristics);
-            resultsReason = $"{MessageCodes.ErpResultsDuplicateCharacteristic}: Multiple effective results map to the same SAP characteristic ({names}).";
-        }
-
-        var usageDecision = NewMessage("UsageDecision", new
-        {
-            InspectionLotNumber = lot,
-            DecisionCode = code,
-            DecidedBy = decidedBy,
-            DecidedAtUtc = decidedAtUtc,
-            SampleNumber = sample.ReferenceNumber
-        }, decisionReason);
-        var resultMessage = NewMessage("Results", new
-        {
-            InspectionLotNumber = lot,
-            Results = resultsReason is null
-                ? mappedResults.Select(r => new
-                {
-                    r.Characteristic, r.Value, r.Unit, r.SpecLimit, Conformance = r.ComparisonStatus.ToString()
-                })
-                : []
-        }, resultsReason);
-        var certificateMessage = NewMessage("Certificate", new
+        var certificatePayloadJson = JsonSerializer.Serialize(new
         {
             InspectionLotNumber = lot,
             FileName = certificate?.FileName,
             Sha256 = certificate?.ContentSha256
-        }, certificateReason);
+        }, ErpDecisionPayloadBuilder.PayloadOptions);
+
+        var usageDecision = NewMessage("UsageDecision", decisionResult.PayloadJson, decisionResult.HoldReason);
+        var resultMessage = NewMessage("Results", resultsResult.PayloadJson, resultsResult.HoldReason);
+        var certificateMessage = NewMessage("Certificate", certificatePayloadJson, certificateReason);
         certificateMessage.AttachmentStorageKey = certificate?.StoragePath;
         certificateMessage.AttachmentSha256 = certificate?.ContentSha256;
 
@@ -144,14 +95,14 @@ public sealed class ErpFinalDecisionHook(
             }
         }
 
-        IntegrationOutboxMessage NewMessage(string type, object payload, string? heldReason = null) => new()
+        IntegrationOutboxMessage NewMessage(string type, string payloadJson, string? heldReason = null) => new()
         {
             Channel = IntegrationOutboxChannel.Erp,
             OrderingKey = lot,
             InspectionLotNumber = lot,
             SampleId = sample.Id,
             Type = type,
-            PayloadJson = JsonSerializer.Serialize(payload, PayloadOptions),
+            PayloadJson = payloadJson,
             MessageGuid = Guid.NewGuid(),
             Status = heldReason is null ? IntegrationOutboxStatus.Pending : IntegrationOutboxStatus.Held,
             HeldReason = heldReason,
@@ -160,32 +111,6 @@ public sealed class ErpFinalDecisionHook(
         };
     }
 
-    public async Task<IReadOnlyList<UnmappedErpResult>> GetUnmappedResultsAsync(int sampleId, CancellationToken ct = default)
-    {
-        if (!await db.Samples.AsNoTracking().AnyAsync(s => s.Id == sampleId && s.ExpectedSampleId != null, ct))
-            return [];
-
-        return (await ReadResultsAsync(sampleId, ct)).Where(r => r.Characteristic is null)
-            .Select(r => new UnmappedErpResult(r.TestOrderId, r.TestCode, r.ParameterName)).ToList();
-    }
-
-    private async Task<List<ReportableResult>> ReadResultsAsync(int sampleId, CancellationToken ct)
-    {
-        var sample = await summary.GetSummaryAsync(sampleId, ct: ct);
-        if (sample is null)
-            return [];
-
-        var orders = sample.TestOrders.Where(o => !o.IsSuperseded && !o.IsOosInvalidated && o.Analysis != null).ToList();
-        var codes = orders.Select(o => o.TestCode).Distinct().ToArray();
-        var mappings = await db.ErpCharacteristicMappings.AsNoTracking()
-            .Where(m => m.IsActive && codes.Contains(m.TestCode)).ToListAsync(ct);
-        var byParameter = mappings.ToDictionary(m => (m.TestCode, m.ParameterName), m => m.Characteristic);
-        return orders.SelectMany(o => (o.Analysis?.ParameterResults ?? []).Select(r =>
-            new ReportableResult(o.TestOrderId, o.TestCode, r.ParameterName,
-                byParameter.GetValueOrDefault((o.TestCode, r.ParameterName)) ?? byParameter.GetValueOrDefault((o.TestCode, null)),
-                r.ReportedDisplay, r.Unit, r.SpecLimit, r.ComparisonStatus))).ToList();
-    }
-
-    private sealed record ReportableResult(int TestOrderId, string TestCode, string ParameterName,
-        string? Characteristic, string Value, string? Unit, string? SpecLimit, ResultStatus ComparisonStatus);
+    public Task<IReadOnlyList<UnmappedErpResult>> GetUnmappedResultsAsync(int sampleId, CancellationToken ct = default) =>
+        _payloadBuilder.GetUnmappedResultsAsync(sampleId, ct);
 }

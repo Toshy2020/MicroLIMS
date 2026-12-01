@@ -361,6 +361,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationOutboxDispatcher>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpOutboundAgentService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ExpectedSampleService>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpDecisionPayloadBuilder>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.PostDecisionCorrectionGate>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpCorrectionService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>();
         services.AddScoped<IFinalDecisionHook>(sp => sp.GetRequiredService<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>());
         services.AddSingleton<MicroLIMS.Application.Services.Instruments.FrameParsers.IFrameParser, MicroLIMS.Application.Services.Instruments.FrameParsers.MtSicsFrameParser>();

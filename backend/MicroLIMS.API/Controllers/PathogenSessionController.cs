@@ -182,7 +182,7 @@ public class PathogenSessionController : ControllerBase
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
         }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException)
+        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException)
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message));
         }

@@ -488,14 +488,6 @@ public sealed partial class PublicV1PostgresTests(PostgresTestFixture fixture)
         await using var db = fixture.CreateDbContext();
         var user = await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Id).FirstAsync();
         var plain = $"lims_client_{Guid.NewGuid():N}";
-        int? customerId = null;
-        if (accountType == ServiceAccountType.Customer)
-        {
-            var customer = new Customer { Code = Tag().ToUpperInvariant(), Name = "Public API test customer" };
-            db.Customers.Add(customer);
-            await db.SaveChangesAsync();
-            customerId = customer.Id;
-        }
         var key = new IntegrationClientKey
         {
             KeyPrefix = plain[..20], KeyHash = IntegrationClientService.HashKey(plain),

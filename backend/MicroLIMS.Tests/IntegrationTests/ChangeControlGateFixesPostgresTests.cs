@@ -84,7 +84,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
         string? newRecordCode = null)
     {
         await using var db = Context(clock);
-        var number = "CC-2086-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+        var number = $"CC-GFIX-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
         var record = new QualityRecord
         {
             Number = number,

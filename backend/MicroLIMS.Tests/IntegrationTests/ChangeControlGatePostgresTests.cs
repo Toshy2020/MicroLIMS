@@ -121,6 +121,12 @@ public class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
 
     private const string QaPassword = "Gate-qa-password";
 
+    // Avoid the CC-2086-XXXX / DEV-2086-XXXX space that ReferenceNumberGenerator
+    // populates sequentially in other tests sharing PostgresDatabaseCollection,
+    // and use enough hex characters so seeded records cannot collide with each other.
+    private static string UniqueNumber(string prefix) =>
+        $"{prefix}-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+
     private MicroLimsDbContext Context(MutableClock clock, int? actor = null)
     {
         var db = fixture.CreateDbContext(clock);
@@ -249,7 +255,7 @@ public class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
 
             if (mode == GateOffMode.SettingFalseWithHeaderSent)
             {
-                var ccNum = "CC-2086-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+                var ccNum = UniqueNumber("CC-GATE");
                 var ccRecord = new QualityRecord
                 {
                     Number = ccNum,
@@ -724,7 +730,7 @@ public class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
         bool isCancelled = false)
     {
         await using var db = Context(clock);
-        var number = "CC-2086-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+        var number = UniqueNumber("CC-GATE");
         var record = new QualityRecord
         {
             Number = number,
@@ -948,7 +954,7 @@ public class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
         }
 
         // 2. Non-CC number (e.g., DEV-...)
-        var devNumber = "DEV-2086-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+        var devNumber = UniqueNumber("DEV-GATE");
         await using (var devDb = Context(clock))
         {
             devDb.QualityRecords.Add(new QualityRecord

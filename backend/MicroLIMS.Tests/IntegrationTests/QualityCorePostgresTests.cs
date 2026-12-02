@@ -25,7 +25,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 public class QualityCorePostgresTests(PostgresTestFixture fixture)
 {
     private const string Password = "QualityCore-test-password";
-    private static readonly DateTime Now = new(2085, 5, 4, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Now = new(2092, 5, 4, 12, 0, 0, DateTimeKind.Utc);
     private static readonly TimeProvider Clock = new FixedClock();
     private sealed class FixedClock : TimeProvider
     {

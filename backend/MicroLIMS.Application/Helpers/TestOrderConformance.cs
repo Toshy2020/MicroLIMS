@@ -17,26 +17,26 @@ public static class TestOrderConformance
     // One verdict per recorded result: each location, each measured
     // parameter, the count reading, or the single qualitative call.
     public static IEnumerable<ResultConformance> Outcomes(TestOrderSummaryDetailDto t) =>
-        Outcomes(t, (status, _, _) => ResultConformanceRules.FromStatus(status), (outcome, _) => outcome);
+        Outcomes(t, (status, _, _, _) => ResultConformanceRules.FromStatus(status), (outcome, _) => outcome);
 
     internal static IEnumerable<T> Outcomes<T>(
-        TestOrderSummaryDetailDto t, Func<ResultStatus?, string?, string?, T> fromStatus,
+        TestOrderSummaryDetailDto t, Func<ResultStatus?, string?, string?, string?, T> fromStatus,
         Func<ResultConformance, string?, T> fromQualitative)
     {
         if (UsesLocationResults(t.Locations.Count, t.Analysis?.ParameterResults.Count > 0))
             return t.Locations.Select(l => fromStatus(l.Status,
-                l.ReportedResult ?? (l.CFUResult ?? l.CalculatedResult)?.ToString(CultureInfo.InvariantCulture), l.Unit));
+                l.ReportedResult ?? (l.CFUResult ?? l.CalculatedResult)?.ToString(CultureInfo.InvariantCulture), l.Unit, l.SpecLimit));
         if (t.Analysis is { } analysis)
             return analysis.ParameterResults.Select(p => fromStatus(p.ComparisonStatus,
                 string.IsNullOrWhiteSpace(p.ReportedDisplay) ? p.ReportedValue?.ToString(CultureInfo.InvariantCulture) : p.ReportedDisplay,
-                p.Unit));
+                p.Unit, p.SpecLimit));
         if (t.CountTestReadings.Count > 0)
         {
             var reading = t.CountTestReadings[^1];
             var value = string.IsNullOrWhiteSpace(reading.ReportedResult)
                 ? reading.CalculatedResult?.ToString(CultureInfo.InvariantCulture)
                 : reading.ReportedResult;
-            return new[] { fromStatus(reading.Status, value, null) };
+            return new[] { fromStatus(reading.Status, value, reading.Unit, reading.SpecLimit) };
         }
         var (outcome, result) = Qualitative(t);
         return new[] { fromQualitative(outcome, result) };

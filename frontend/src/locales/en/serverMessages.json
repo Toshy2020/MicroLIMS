@@ -1,4 +1,6 @@
 {
+  "PublicApi.RecordNotFound": "Record not found.",
+  "PublicApi.InvalidFilter": "Provide a valid status and a changedSince timestamp with a time zone.",
   "PublicApi.RateLimited": "Too many public API requests. Retry after the indicated delay.",
   "PublicApi.InvalidAccount": "Provide a valid service account type, name, owner, purpose, and contact.",
   "PublicApi.InvalidCustomer": "Customer accounts require a positive customer ID. Internal accounts must leave it blank.",

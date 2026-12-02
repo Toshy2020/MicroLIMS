@@ -70,7 +70,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddMicroLimsRateLimiting(builder.Configuration);
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(PublicV1OpenApi.Configure);
 
 // ---- CORS Configuration (Supports local dev & Cloudflare Pages) ----
 var rawFrontendOrigins = builder.Configuration["Frontend:Origin"]

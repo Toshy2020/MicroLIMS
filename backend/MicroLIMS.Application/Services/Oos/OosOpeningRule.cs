@@ -140,7 +140,7 @@ public sealed class OosOpeningRule(IMicroLimsDbContext db)
             };
             var interpretation = order.Results.LastOrDefault()?.InterpretedValue;
             var allOutcomes = TestOrderConformance.Outcomes<(ResultStatus? Status, string? Value, string? Unit)>(
-                    summary, (status, value, unit) => (Status: status, Value: value, Unit: unit),
+                    summary, (status, value, unit, _) => (Status: status, Value: value, Unit: unit),
                     (conformance, value) => (QualitativeStatus(conformance, value, interpretation), value, null))
                 .ToList();
             list.Add((order.Id, allOutcomes));

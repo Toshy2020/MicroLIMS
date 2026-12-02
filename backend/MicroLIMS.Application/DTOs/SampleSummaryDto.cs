@@ -321,6 +321,7 @@ public class ResultReadingDetailDto
 
 public class CountTestReadingDetailDto
 {
+    internal string? Unit { get; set; }
     public string? StepName { get; set; }
     public string PlateReadings { get; set; } = string.Empty;
     public decimal DilutionFactor { get; set; }

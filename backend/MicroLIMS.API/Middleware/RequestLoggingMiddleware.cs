@@ -19,6 +19,7 @@ public class RequestLoggingMiddleware
         await _next(context);
         sw.Stop();
         _logger.LogInformation("{Method} {Path} -> {StatusCode} ({ElapsedMs}ms)",
-            context.Request.Method, context.Request.Path, context.Response.StatusCode, sw.ElapsedMilliseconds);
+            context.Request.Method, Authorization.ClientKeyDefaults.RedactCredential(context.Request.Path.Value),
+            context.Response.StatusCode, sw.ElapsedMilliseconds);
     }
 }

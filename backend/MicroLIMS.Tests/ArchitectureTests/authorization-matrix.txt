@@ -46,6 +46,7 @@ AfterCleaningMasterDataController.GetMachines(): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachine(Int32, UpdateMachineRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePart(Int32, UpdateMachinePartRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePartConfiguration(Int32, UpdateMachinePartConfigRequest): SystemAdministrator,SectionHead
+ApiAccessLogController.List(Nullable`1, Nullable`1, Int32, CancellationToken): SystemAdministrator,Qa
 ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 AuditController.Export(AuditSearchRequest, CancellationToken): SystemAdministrator,SectionHead,Qa
@@ -767,6 +768,14 @@ SectionCountersController.Get(String): SystemAdministrator,SectionHead,Reviewer,
 SectionCountersController.GetDocumentControl(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 SectionSelfAssignmentController.GetAll(CancellationToken): SectionHead
 SectionSelfAssignmentController.Update(Int32, UpdateSectionSelfAssignmentRequest, CancellationToken): SectionHead
+ServiceAccountsController.Create(CreateServiceAccountRequest, CancellationToken): SystemAdministrator
+ServiceAccountsController.Get(Int32, CancellationToken): SystemAdministrator
+ServiceAccountsController.IssueKey(Int32, IssueServiceAccountKeyRequest, CancellationToken): SystemAdministrator
+ServiceAccountsController.List(Int32, Int32, CancellationToken): SystemAdministrator
+ServiceAccountsController.Revoke(Int32, RevokeServiceAccountRequest, CancellationToken): SystemAdministrator
+ServiceAccountsController.RevokeKey(Int32, Int32, RevokeServiceAccountRequest, CancellationToken): SystemAdministrator
+ServiceAccountsController.RotateKey(Int32, Int32, RotateServiceAccountKeyRequest, CancellationToken): SystemAdministrator
+ServiceAccountsController.Update(Int32, ServiceAccountSettings, CancellationToken): SystemAdministrator
 SignaturesController.GetTrail(String, Int32): SystemAdministrator,SectionHead
 SolutionMasterController.Create(SaveSolutionMasterRequest): SystemAdministrator,SectionHead
 SolutionMasterController.CreateBatch(List`1, CancellationToken): SystemAdministrator,SectionHead

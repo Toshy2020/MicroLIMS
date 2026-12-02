@@ -89,7 +89,7 @@ public class ErpClientAndSchemaPostgresTests
 
     public ErpClientAndSchemaPostgresTests(PostgresTestFixture fixture) => _fixture = fixture;
 
-    private sealed class MutableTimeProvider : TimeProvider
+    internal sealed class MutableTimeProvider : TimeProvider
     {
         private DateTimeOffset _now;
         public MutableTimeProvider(DateTimeOffset initial) => _now = initial;
@@ -100,13 +100,17 @@ public class ErpClientAndSchemaPostgresTests
     private static IntegrationClientService NewClientService(MicroLimsDbContext db, TimeProvider clock) =>
         new(db, new AuditEventService(db, new DatabaseSequenceHelper(db), clock), new LabClock(clock, TimeZoneInfo.Utc));
 
-    private async Task<(WebApplication App, HttpClient Client)> StartHostAsync(TimeProvider clock)
+    internal async Task<(WebApplication App, HttpClient Client)> StartHostAsync(
+        TimeProvider clock,
+        Action<WebApplication>? configure = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var cs = _fixture.TestConnectionString!;
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Logging:EventLog:LogLevel:Default"] = "None",
             ["Jwt:Key"] = JwtSigningKey,
             ["Jwt:Issuer"] = "MicroLIMS",
             ["Jwt:Audience"] = "MicroLIMS.Client",
@@ -134,21 +138,23 @@ public class ErpClientAndSchemaPostgresTests
             .AddApplicationPart(typeof(IntegrationClientsController).Assembly)
             .AddApplicationPart(typeof(TestClientProbeController).Assembly)
             .AddJsonOptions(o => ApiJsonOptions.Configure(o.JsonSerializerOptions));
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
-        app.UseMiddleware<ExceptionMiddleware>();
+        app.UseMicroLimsEarlyPipeline();
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseMicroLimsAuditPipeline();
         app.UseRateLimiter();
         app.MapControllers();
+        configure?.Invoke(app);
 
         await app.StartAsync();
         return (app, app.GetTestClient());
     }
 
-    private async Task<string> IssueTokenForRoleAsync(WebApplication app, RoleType roleType)
+    internal async Task<string> IssueTokenForRoleAsync(WebApplication app, RoleType roleType)
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
         int roleId;
@@ -209,7 +215,7 @@ public class ErpClientAndSchemaPostgresTests
         return tokenService.IssueToken(userId.ToString(), roleName, perms, roleId, permVersion);
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(
+    internal static async Task<HttpResponseMessage> SendAsync(
         HttpClient client, HttpMethod method, string path, string? apiKey = null, string? bearer = null, object? body = null, uint? ifMatch = null)
     {
         using var req = new HttpRequestMessage(method, path);
@@ -428,7 +434,27 @@ public class ErpClientAndSchemaPostgresTests
         {
             var service = NewClientService(arrangeDb, clock);
             var (erp, pErp) = await service.RegisterAsync(erpCode, "ERP Client", IntegrationClientKind.Erp, _fixture.SeededUserId);
-            var (_, pSvc) = await service.RegisterAsync($"SVC_POL_{uid}", "Service Client", IntegrationClientKind.ServiceAccount, _fixture.SeededUserId);
+            var svcAccount = new IntegrationClient
+            {
+                Code = $"SVC_POL_{uid}",
+                Name = "Service Client",
+                Kind = IntegrationClientKind.ServiceAccount,
+                AccountType = ServiceAccountType.Internal,
+                IsActive = true,
+                CreatedAtUtc = T0.UtcDateTime,
+                CreatedByUserId = _fixture.SeededUserId
+            };
+            var (pSvc, svcPrefix) = IntegrationClientService.NewKey(svcAccount.Code);
+            svcAccount.Keys.Add(new IntegrationClientKey
+            {
+                Client = svcAccount,
+                KeyHash = IntegrationClientService.HashKey(pSvc),
+                KeyPrefix = svcPrefix,
+                CreatedAtUtc = T0.UtcDateTime,
+                CreatedByUserId = _fixture.SeededUserId
+            });
+            arrangeDb.IntegrationClients.Add(svcAccount);
+            await arrangeDb.SaveChangesAsync();
             erpId = erp.Id;
             erpKey = pErp;
             svcKey = pSvc;
@@ -723,11 +749,17 @@ public class ErpClientAndSchemaPostgresTests
 
         var uid = Guid.NewGuid().ToString("N")[..8];
         var registerResp = await SendAsync(http, HttpMethod.Post, "/api/integration-clients", bearer: adminJwt,
-            body: new RegisterIntegrationClientRequest($"CTRL_{uid}", "Controller Client", IntegrationClientKind.ServiceAccount));
+            body: new RegisterIntegrationClientRequest($"CTRL_{uid}", "Controller Client", IntegrationClientKind.Erp));
         Assert.Equal(HttpStatusCode.OK, registerResp.StatusCode);
 
+        var serviceAccountRefusal = await SendAsync(http, HttpMethod.Post, "/api/integration-clients", bearer: adminJwt,
+            body: new RegisterIntegrationClientRequest($"CTRL_SA_{uid}", "Unclassified SA", IntegrationClientKind.ServiceAccount));
+        Assert.Equal(HttpStatusCode.BadRequest, serviceAccountRefusal.StatusCode);
+        var refusalBody = await serviceAccountRefusal.Content.ReadAsStringAsync();
+        Assert.Contains(MessageCodes.PublicApiServiceAccountRequiresDedicatedEndpoint, refusalBody);
+
         var forbidPost = await SendAsync(http, HttpMethod.Post, "/api/integration-clients", bearer: qaJwt,
-            body: new RegisterIntegrationClientRequest($"CTRL_NO_{uid}", "Blocked", IntegrationClientKind.ServiceAccount));
+            body: new RegisterIntegrationClientRequest($"CTRL_NO_{uid}", "Blocked", IntegrationClientKind.Erp));
         Assert.Equal(HttpStatusCode.Forbidden, forbidPost.StatusCode);
     }
 

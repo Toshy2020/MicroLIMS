@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -10,6 +11,8 @@ using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
+using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.API.Authorization;
 
@@ -23,10 +26,21 @@ public static class ClientKeyDefaults
     public const string ClientIdClaim = "client_id";
     public const string ClientCodeClaim = "client_code";
     public const string ClientKindClaim = "client_kind";
+    public const string KeyIdClaim = "client_key_id";
+    public const string KeyPrefixClaim = "client_key_prefix";
+    public const string AccountTypeClaim = "client_account_type";
+    public const string CustomerIdClaim = "client_customer_id";
+    public const string RequestsPerMinuteClaim = "client_rpm";
 
     // Keys are "lims_client_<code>_<random>" (IntegrationClientService.NewKey).
     internal const string KeyPrefix = "lims_client_";
     internal const int MaxKeyLength = 256;
+
+    internal static readonly object SecurityAuditRecordedKey = new();
+    internal static readonly object DenialReasonKey = new();
+
+    internal static string? RedactCredential(string? value) =>
+        value?.Contains(KeyPrefix, StringComparison.OrdinalIgnoreCase) == true ? "[redacted]" : value;
 }
 
 // Authenticates an external integration client (ERP / SAP QM or service account)
@@ -57,7 +71,9 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
         if (!Request.Headers.TryGetValue(ClientKeyDefaults.HeaderName, out var values)
             || string.IsNullOrWhiteSpace(values.ToString()))
         {
-            return AuthenticateResult.NoResult();
+            return Request.Path.StartsWithSegments("/api/public")
+                ? await FailAsync("A client key is required.", null, Context.RequestAborted)
+                : AuthenticateResult.NoResult();
         }
 
         var ct = Context.RequestAborted;
@@ -80,7 +96,11 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
                 k.RevokedAtUtc,
                 k.ExpiresAtUtc,
                 k.ValidUntilUtc,
+                k.KeyPrefix,
                 ClientCode = k.Client!.Code,
+                k.Client.AccountType,
+                k.Client.CustomerId,
+                k.Client.RequestsPerMinute,
                 ClientKind = k.Client.Kind,
                 ClientIsActive = k.Client.IsActive,
                 KeyLastSeenAtUtc = k.LastSeenAtUtc
@@ -103,16 +123,67 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
         if (keyRow.ValidUntilUtc is not null && keyRow.ValidUntilUtc <= now)
             return await FailAsync("Client key overlap window has expired.", keyRow.ClientCode, ct);
 
+        if (Request.Path.StartsWithSegments("/api/public")
+            && keyRow.ClientKind == IntegrationClientKind.ServiceAccount
+            && (keyRow.AccountType is not (ServiceAccountType.Internal or ServiceAccountType.Customer)
+                || (keyRow.AccountType == ServiceAccountType.Customer ? keyRow.CustomerId is null or <= 0 : keyRow.CustomerId is not null)))
+            return await FailAsync("Service account configuration is incomplete.", keyRow.ClientCode, ct);
+
         await TouchLastSeenAsync(db, keyRow.Id, keyRow.KeyLastSeenAtUtc, now, ct);
 
         var identity = new ClaimsIdentity(new[]
         {
             new Claim(ClientKeyDefaults.ClientIdClaim, keyRow.ClientId.ToString(CultureInfo.InvariantCulture)),
             new Claim(ClientKeyDefaults.ClientCodeClaim, keyRow.ClientCode),
-            new Claim(ClientKeyDefaults.ClientKindClaim, keyRow.ClientKind.ToString())
+            new Claim(ClientKeyDefaults.ClientKindClaim, keyRow.ClientKind.ToString()),
+            new Claim(ClientKeyDefaults.KeyIdClaim, keyRow.Id.ToString(CultureInfo.InvariantCulture)),
+            new Claim(ClientKeyDefaults.KeyPrefixClaim, keyRow.KeyPrefix)
         }, Scheme.Name);
+        if (keyRow.AccountType is { } accountType)
+            identity.AddClaim(new Claim(ClientKeyDefaults.AccountTypeClaim, accountType.ToString()));
+        if (keyRow.CustomerId is { } customerId)
+            identity.AddClaim(new Claim(ClientKeyDefaults.CustomerIdClaim, customerId.ToString(CultureInfo.InvariantCulture)));
+        if (keyRow.RequestsPerMinute is { } rpm)
+            identity.AddClaim(new Claim(ClientKeyDefaults.RequestsPerMinuteClaim, rpm.ToString(CultureInfo.InvariantCulture)));
 
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+
+    protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
+    {
+        var (code, message) = ResolveForbiddenReason();
+        await FailAsync(message,
+            Context.User.FindFirst(ClientKeyDefaults.ClientCodeClaim)?.Value, Context.RequestAborted);
+        await base.HandleForbiddenAsync(properties);
+        if (!Response.HasStarted)
+        {
+            Response.ContentType = "application/json";
+            await Response.WriteAsJsonAsync(
+                ApiResponse<object>.Fail(message, null, null, [new ApiError(code, null, message)]),
+                Context.RequestAborted);
+        }
+    }
+
+    private (string Code, string Message) ResolveForbiddenReason()
+    {
+        var clientKind = Context.User.FindFirst(ClientKeyDefaults.ClientKindClaim)?.Value;
+        var policies = Context.GetEndpoint()?.Metadata
+            .GetOrderedMetadata<IAuthorizeData>()
+            .Select(d => d.Policy)
+            .Where(p => !string.IsNullOrEmpty(p))
+            .ToArray() ?? [];
+
+        var wrongKind =
+            (policies.Contains(ClientKeyDefaults.ErpPolicy, StringComparer.Ordinal)
+                && clientKind != nameof(IntegrationClientKind.Erp))
+            || (policies.Contains(ClientKeyDefaults.ServiceAccountPolicy, StringComparer.Ordinal)
+                && clientKind != nameof(IntegrationClientKind.ServiceAccount))
+            || (Request.Path.StartsWithSegments("/api/public")
+                && clientKind != nameof(IntegrationClientKind.ServiceAccount));
+
+        return wrongKind
+            ? (MessageCodes.PublicApiClientKindForbidden, "Client kind is not allowed for this endpoint.")
+            : (MessageCodes.PublicApiScopeForbidden, "This service account does not have the required scope for this endpoint.");
     }
 
     // At most once a minute per key. Set-based on IntegrationClientKey (non-versioned)
@@ -149,6 +220,7 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
                 Logger.LogWarning(
                     "Integration client authentication failed from {ClientIp} ({Reason}); audit row suppressed (per-address or global cap reached).",
                     clientIp, reason);
+                Context.Items[ClientKeyDefaults.SecurityAuditRecordedKey] = true;
                 return AuthenticateResult.Fail(reason);
             }
 
@@ -159,6 +231,7 @@ public sealed class ClientKeyAuthenticationHandler : AuthenticationHandler<Authe
                 Reason: reason,
                 Metadata: clientCode is null ? null : JsonSerializer.Serialize(new { clientCode })));
             await Context.RequestServices.GetRequiredService<IMicroLimsDbContext>().SaveChangesAsync(ct);
+            Context.Items[ClientKeyDefaults.SecurityAuditRecordedKey] = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

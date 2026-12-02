@@ -227,6 +227,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MicroLIMS.API.BackgroundServices.DatabaseHealthMonitorWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.DatabaseHealthMonitorWorker>());
         services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobWork>(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.DatabaseHealthMonitorWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.ApiAccessLogRetentionWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ApiAccessLogRetentionWorker>());
+        services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobWork>(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ApiAccessLogRetentionWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.ErrorLogRetentionWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ErrorLogRetentionWorker>());
         services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobWork>(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ErrorLogRetentionWorker>());
@@ -353,6 +356,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EquipmentMasterDataService>();
         services.AddScoped<InstrumentAgentService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationClientService>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.ServiceAccountService>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.PublicApiScope>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.ApiAccessLogQuery>();
+        services.AddScoped<MicroLIMS.API.Middleware.ApiAccessLogWriter>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMappingService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpInboxService>();
         services.AddHttpClient<MicroLIMS.Infrastructure.Erp.RestErpTransport>();

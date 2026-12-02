@@ -17,6 +17,7 @@ public class IntegrationClientKey
     public DateTime CreatedAtUtc { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTime? ExpiresAtUtc { get; set; }
+    public DateTime? SupersededAtUtc { get; set; }
     public DateTime? ValidUntilUtc { get; set; }
     public DateTime? RevokedAtUtc { get; set; }
     public int? RevokedByUserId { get; set; }

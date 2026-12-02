@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.Entities.PublicApi;
 
 namespace MicroLIMS.Domain.Entities.Erp;
 
@@ -13,6 +14,14 @@ public class IntegrationClient : IVersionedEntity
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public IntegrationClientKind Kind { get; set; }
+
+    public ServiceAccountType? AccountType { get; set; }
+    public string? Owner { get; set; }
+    public string? Purpose { get; set; }
+    public string? Contact { get; set; }
+    public int? CustomerId { get; set; }
+    public int? RequestsPerMinute { get; set; }
+    public ICollection<ServiceAccountScope> Scopes { get; set; } = new List<ServiceAccountScope>();
 
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }

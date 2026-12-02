@@ -1,5 +1,6 @@
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using Microsoft.EntityFrameworkCore;
@@ -304,6 +305,8 @@ public interface IMicroLimsDbContext
     DbSet<LabelFormat> LabelFormats { get; }
 
     // Integration / ERP (E2)
+    DbSet<ServiceAccountScope> ServiceAccountScopes { get; }
+    DbSet<ApiAccessLogEntry> ApiAccessLogEntries { get; }
     DbSet<IntegrationClient> IntegrationClients { get; }
     DbSet<IntegrationClientKey> IntegrationClientKeys { get; }
     DbSet<IntegrationInboxMessage> IntegrationInboxMessages { get; }

@@ -79,7 +79,9 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.InstrumentsManageChecks,
         PermissionConstants.ErpConfigure,
         PermissionConstants.ErpMonitor,
-        PermissionConstants.ErpApproveCorrection
+        PermissionConstants.ErpApproveCorrection,
+        PermissionConstants.ApiManage,
+        PermissionConstants.ApiViewAccessLog
     };
 
     // Migrations alone (no seeding) must leave both ERP permissions enforced. The grants on an
@@ -121,6 +123,53 @@ public class PermissionEnforcementMigrationPostgresTests
             Assert.Equal(new[] { RoleType.SystemAdministrator, RoleType.SectionHead, RoleType.Qa }.Order(),
                 grants.Where(g => g.Code == PermissionConstants.ErpMonitor).Select(g => g.Type).Order());
             Assert.Equal(RoleType.Qa, Assert.Single(grants, g => g.Code == PermissionConstants.ErpApproveCorrection).Type);
+        });
+    }
+
+    [PostgresFact]
+    public async Task AddPublicApi_grants_only_the_reviewed_built_in_roles()
+    {
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
+        {
+            await using (var arrangeDb = ScratchPostgresDatabase.NewContext(connectionString))
+            {
+                var predecessor = arrangeDb.Database.GetMigrations().TakeWhile(m => !m.EndsWith("_AddPublicApi", StringComparison.Ordinal)).Last();
+                var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
+                    .GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(arrangeDb);
+                await migrator.MigrateAsync(predecessor);
+
+                var administrator = new Role
+                {
+                    Type = RoleType.SystemAdministrator, Name = "Public API migration administrator",
+                    IsSystemRole = true, IsActive = true
+                };
+                arrangeDb.Roles.Add(administrator);
+                foreach (var roleType in new[] { RoleType.SectionHead, RoleType.Qa, RoleType.Analyst })
+                    arrangeDb.Roles.Add(new Role { Type = roleType, Name = $"Public API migration {roleType}", IsSystemRole = true, IsActive = true });
+                var usersManage = await arrangeDb.Permissions.SingleOrDefaultAsync(p => p.Code == PermissionConstants.UsersManage)
+                    ?? new Permission { Code = PermissionConstants.UsersManage, Description = "Manage users", IsEnforced = true };
+                arrangeDb.RolePermissions.Add(new RolePermission { Role = administrator, Permission = usersManage });
+                arrangeDb.Roles.Add(new Role { Type = RoleType.SystemAdministrator, Name = "Custom administrator", IsActive = true });
+                await arrangeDb.SaveChangesAsync();
+            }
+
+            await using (var actDb = ScratchPostgresDatabase.NewContext(connectionString))
+                await actDb.Database.MigrateAsync();
+
+            await using var db = ScratchPostgresDatabase.NewContext(connectionString);
+            string[] codes = [PermissionConstants.ApiManage, PermissionConstants.ApiViewAccessLog];
+            var permissions = await db.Permissions.AsNoTracking().Where(p => codes.Contains(p.Code))
+                .Select(p => new { p.Code, p.IsEnforced }).ToDictionaryAsync(p => p.Code, p => p.IsEnforced);
+            Assert.True(permissions[PermissionConstants.ApiManage]);
+            Assert.True(permissions[PermissionConstants.ApiViewAccessLog]);
+
+            var grants = await db.RolePermissions.AsNoTracking().Where(rp => codes.Contains(rp.Permission!.Code))
+                .Select(rp => new { rp.Role!.Type, rp.Role.IsSystemRole, rp.Permission!.Code }).ToListAsync();
+            Assert.All(grants, g => Assert.True(g.IsSystemRole));
+            Assert.Equal(3, grants.Count);
+            Assert.Equal(RoleType.SystemAdministrator, Assert.Single(grants, g => g.Code == PermissionConstants.ApiManage).Type);
+            Assert.Equal(new[] { RoleType.SystemAdministrator, RoleType.Qa },
+                grants.Where(g => g.Code == PermissionConstants.ApiViewAccessLog).Select(g => g.Type).Order());
         });
     }
 

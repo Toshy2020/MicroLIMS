@@ -50,6 +50,7 @@ public static partial class MessageCodes
         OrganizationParameters(),
         OutsourcedParameters(),
         PathogenParameters(),
+        PublicApiParameters(),
         QualityParameters(),
         ReceivingParameters(),
         ReferenceListParameters(),

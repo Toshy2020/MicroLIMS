@@ -146,6 +146,7 @@ public class ExceptionMiddleware
         catch (UnauthorizedAccessException ex)
         {
             context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            context.Items[Authorization.ClientKeyDefaults.DenialReasonKey] = ex.Message;
             await CaptureAsync(context, ex, ErrorSource.Backend, ErrorSeverity.Warning);
             await WriteResponse(context, ApiResponse<object>.Fail(ex.Message, null, null, DetailsOf(ex)));
         }

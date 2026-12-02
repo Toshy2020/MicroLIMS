@@ -557,6 +557,8 @@ public static class DbSeeder
             (PermissionConstants.ErpConfigure, "Register ERP and service-account integration clients, configure mappings, and manage integration keys."),
             (PermissionConstants.ErpMonitor, "View ERP inbound/outbound integration messages and delivery status."),
             (PermissionConstants.ErpApproveCorrection, "Approve post-decision corrections on ERP-linked samples, release held messages, and close manual SAP correction tasks."),
+            (PermissionConstants.ApiManage, "Manage public API service accounts, keys, and scopes."),
+            (PermissionConstants.ApiViewAccessLog, "View the public API access log."),
         };
 
         // Metadata (Description, IsEnforced) of rows that already exist is

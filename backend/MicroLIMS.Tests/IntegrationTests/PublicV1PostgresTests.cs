@@ -6,6 +6,7 @@ using MicroLIMS.API.Extensions;
 using MicroLIMS.API.Json;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.DTOs.PublicV1;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Domain.Entities;
@@ -199,11 +200,17 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         string number;
         int archiveId;
         int sectionId;
+        int customerId;
         await using (var db = fixture.CreateDbContext())
         {
             var (section, other) = await AddSectionsAsync(db);
             sectionId = section.Id;
             var sample = await NewSampleAsync(db, sectionId, Boundary.AddHours(-1).UtcDateTime);
+            var owner = new Customer { Code = Tag().ToUpperInvariant(), Name = "Legacy certificate customer" };
+            db.Customers.Add(owner);
+            await db.SaveChangesAsync();
+            customerId = owner.Id;
+            sample.CustomerId = customerId;
             sample.Status = SampleStatus.Approved;
             sample.ApprovedAt = Boundary.UtcDateTime;
             sample.ApprovedByUserId = sample.ReceivedByUserId;
@@ -225,7 +232,7 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
 
         var key = await KeyAsync([(PublicApiResource.Certificates, null)]);
         var restricted = await KeyAsync([(PublicApiResource.Certificates, sectionId)]);
-        var customer = await KeyAsync([(PublicApiResource.Certificates, null)], ServiceAccountType.Customer);
+        var customer = await KeyAsync([(PublicApiResource.Certificates, null)], ServiceAccountType.Customer, customerId);
         var clock = new ErpClientAndSchemaPostgresTests.MutableTimeProvider(Boundary.AddMinutes(1));
         var (app, http) = await _host.StartHostAsync(clock, configureServices: services =>
             services.Replace(ServiceDescriptor.Singleton<IFileStorageService>(new ReadOnlyArchive(storagePath, bytes))));
@@ -247,6 +254,8 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
             .SingleAsync(e => e.ExportType == "PublicApiV1Certificate" && e.FilterJson.Contains(number));
         Assert.Equal($"IntegrationClient:{key.ClientId}", entry.UserName);
         Assert.Equal(0, entry.UserId);
+        Assert.Equal(key.ClientId, entry.ServiceAccountClientId);
+        Assert.Equal(key.Code, entry.ServiceAccountClientCode);
         Assert.Equal(1, entry.RowCount);
         Assert.Equal(clock.GetUtcNow().UtcDateTime, entry.ExportedAt);
         using var metadata = JsonDocument.Parse(entry.FilterJson);
@@ -257,6 +266,134 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         var log = await assertion.ApiAccessLogEntries.AsNoTracking().SingleAsync(a => a.ClientId == key.ClientId);
         Assert.Equal(1, log.ResultCount);
         Assert.Equal(200, log.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Customer_filter_is_applied_before_count_and_paging_and_hides_other_samples()
+    {
+        var batch = Tag();
+        int customerId;
+        string[] visible;
+        string[] hidden;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var (section, _) = await AddSectionsAsync(arrange);
+            var a = new Customer { Code = Tag().ToUpperInvariant(), Name = "Customer A" };
+            var b = new Customer { Code = Tag().ToUpperInvariant(), Name = "Customer B" };
+            arrange.Customers.AddRange(a, b);
+            await arrange.SaveChangesAsync();
+            customerId = a.Id;
+
+            var pending = await NewSampleAsync(arrange, section.Id, Boundary.UtcDateTime, batch: batch);
+            pending.CustomerId = a.Id;
+            var other = await NewSampleAsync(arrange, section.Id, Boundary.UtcDateTime, batch: batch);
+            other.CustomerId = b.Id;
+            other.Status = SampleStatus.Approved;
+            var approved = await NewSampleAsync(arrange, section.Id, Boundary.UtcDateTime, batch: batch);
+            approved.CustomerId = a.Id;
+            approved.Status = SampleStatus.Approved;
+            var rejected = await NewSampleAsync(arrange, section.Id, Boundary.UtcDateTime, batch: batch);
+            rejected.CustomerId = a.Id;
+            rejected.Status = SampleStatus.Rejected;
+            arrange.Samples.AddRange(pending, other, approved, rejected);
+            await arrange.SaveChangesAsync();
+            visible = [approved.ReferenceNumber, rejected.ReferenceNumber];
+            hidden = [pending.ReferenceNumber, other.ReferenceNumber];
+        }
+
+        var key = await KeyAsync([(PublicApiResource.Samples, null), (PublicApiResource.Results, null),
+            (PublicApiResource.Certificates, null)], ServiceAccountType.Customer, customerId);
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(Boundary));
+        await using var host = app;
+        using var client = http;
+
+        for (var i = 0; i < visible.Length; i++)
+        {
+            var page = await GetAsync<PublicPage<PublicSample>>(http, key, $"/samples?batch={batch}&pageSize=1&page={i + 1}");
+            Assert.Equal(2, page.TotalCount);
+            Assert.Equal(visible[i], Assert.Single(page.Items).Number);
+            Assert.Equal(visible[i], (await GetAsync<PublicSample>(http, key, $"/samples/{visible[i]}")).Number);
+            Assert.Empty(await GetAsync<List<PublicResult>>(http, key, $"/samples/{visible[i]}/results"));
+        }
+
+        foreach (var number in hidden)
+        foreach (var suffix in new[] { "", "/results", "/certificate" })
+        {
+            using var response = await SendAsync(http, key, $"/samples/{number}{suffix}");
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
+    [PostgresFact]
+    public async Task Results_use_the_same_descendant_retest_as_the_internal_report()
+    {
+        int sampleId;
+        int customerId;
+        string number;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var (section, _) = await AddSectionsAsync(arrange);
+            var origin = await NewSampleAsync(arrange, section.Id, Boundary.AddHours(-2).UtcDateTime);
+            var customer = new Customer { Code = Tag().ToUpperInvariant(), Name = "Retest customer" };
+            arrange.Customers.Add(customer);
+            await arrange.SaveChangesAsync();
+            customerId = customer.Id;
+            origin.CustomerId = customerId;
+            origin.Status = SampleStatus.Approved;
+            origin.OosGroupCode = Tag();
+            var testCode = Tag();
+            var superseded = new TestOrder
+            {
+                SectionId = section.Id, TestCode = testCode, IsSuperseded = true, Status = ApprovalStatus.Rejected
+            };
+            origin.TestOrders.Add(superseded);
+            arrange.Samples.Add(origin);
+            await arrange.SaveChangesAsync();
+            (sampleId, number) = (origin.Id, origin.ReferenceNumber);
+            arrange.OosInvestigations.Add(new OosInvestigation
+            {
+                Number = Tag(), SampleId = sampleId, SectionId = section.Id, Kind = OosInvestigationKind.Oos,
+                Status = OosInvestigationStatus.Concluded, Conclusion = OosConclusion.Invalidated,
+                OpenedAtUtc = origin.ReceivedAt, OpenedByUserId = origin.ReceivedByUserId, TemplateSnapshotJson = "{}",
+                Results = [new()
+                {
+                    TestOrderId = superseded.Id, IsInvalidated = true,
+                    AddedAtUtc = origin.ReceivedAt, InvalidatedAtUtc = origin.ReceivedAt
+                }]
+            });
+
+            var retest = await NewSampleAsync(arrange, section.Id, Boundary.AddHours(-1).UtcDateTime);
+            retest.Status = SampleStatus.Approved;
+            retest.OosGroupCode = origin.OosGroupCode;
+            retest.OriginSampleId = sampleId;
+            var retestOrder = new TestOrder { SectionId = section.Id, TestCode = testCode, Status = ApprovalStatus.Approved };
+            retest.TestOrders.Add(retestOrder);
+            arrange.Samples.Add(retest);
+            await arrange.SaveChangesAsync();
+            arrange.CountTestReadings.Add(new CountTestReading
+            {
+                TestOrderId = retestOrder.Id, ReportedResult = "<2", SpecLimit = "100", Status = ResultStatus.WithinLimits,
+                EnteredAt = Boundary.UtcDateTime, EnteredByUserId = retest.ReceivedByUserId
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        var key = await KeyAsync([(PublicApiResource.Results, null)], ServiceAccountType.Customer, customerId);
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(Boundary));
+        await using var host = app;
+        using var client = http;
+        var result = Assert.Single(await GetAsync<List<PublicResult>>(http, key, $"/samples/{number}/results"));
+
+        await using var assertion = app.Services.CreateAsyncScope();
+        var summary = await assertion.ServiceProvider.GetRequiredService<SampleSummaryService>().GetSummaryAsync(sampleId);
+        Assert.NotNull(summary);
+        var order = Assert.Single(summary.TestOrders, o => !o.IsSuperseded);
+        Assert.NotNull(order.SourceSampleReferenceNumber);
+        var reading = Assert.Single(order.CountTestReadings);
+        Assert.Equal("<2", result.ReportedValue);
+        Assert.Equal(reading.ReportedResult, result.ReportedValue);
+        Assert.Equal(reading.SpecLimit, result.SpecificationText);
+        Assert.Equal((PublicResultConformance)Assert.Single(TestOrderConformance.Outcomes(order)), result.Conformance);
     }
 
     private async Task<(string Number, string TestName, int OtherSectionId)> AddResultsAsync(bool invalidateOrder = false)
@@ -343,10 +480,10 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         return (a, b);
     }
 
-    private sealed record Key(string Plain, int ClientId, int Id);
+    internal sealed record Key(string Plain, int ClientId, int Id, string Code);
 
-    private async Task<Key> KeyAsync((PublicApiResource Resource, int? Section)[] grants,
-        ServiceAccountType accountType = ServiceAccountType.Internal)
+    internal async Task<Key> KeyAsync((PublicApiResource Resource, int? Section)[] grants,
+        ServiceAccountType accountType = ServiceAccountType.Internal, int? customerId = null)
     {
         await using var db = fixture.CreateDbContext();
         var user = await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Id).FirstAsync();
@@ -356,16 +493,24 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
             KeyPrefix = plain[..20], KeyHash = IntegrationClientService.HashKey(plain),
             CreatedAtUtc = Boundary.UtcDateTime, CreatedByUserId = user
         };
+        if (accountType == ServiceAccountType.Customer && customerId is null)
+        {
+            var customer = new Customer { Code = Tag().ToUpperInvariant(), Name = "API test customer" };
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+            customerId = customer.Id;
+        }
+
         var identity = new IntegrationClient
         {
             Kind = IntegrationClientKind.ServiceAccount, AccountType = accountType, Code = Tag(),
-            CustomerId = accountType == ServiceAccountType.Customer ? 1234 : null, Name = "API test account",
+            CustomerId = customerId, Name = "API test account",
             CreatedAtUtc = Boundary.UtcDateTime, CreatedByUserId = user, Keys = [key],
             Scopes = grants.Select(g => new ServiceAccountScope { Resource = g.Resource, SectionId = g.Section }).ToList()
         };
         db.IntegrationClients.Add(identity);
         await db.SaveChangesAsync();
-        return new Key(plain, identity.Id, key.Id);
+        return new Key(plain, identity.Id, key.Id, identity.Code);
     }
 
     private static async Task<T> GetAsync<T>(HttpClient http, Key key, string route)
@@ -375,7 +520,7 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Json));
     }
 
-    private static Task<HttpResponseMessage> SendAsync(HttpClient http, Key key, string route) =>
+    internal static Task<HttpResponseMessage> SendAsync(HttpClient http, Key key, string route) =>
         ErpClientAndSchemaPostgresTests.SendAsync(http, HttpMethod.Get, Prefix + route, key.Plain);
 
     private static string Tag() => $"PV{Guid.NewGuid():N}"[..12];

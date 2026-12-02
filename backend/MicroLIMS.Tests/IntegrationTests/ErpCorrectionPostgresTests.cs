@@ -1,4 +1,7 @@
 using System.Data.Common;
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -133,8 +136,12 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         var head = await _scenarios.HeadAsync(section);
         var qa = await CreateQaWithErpApprovalAsync();
         var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        var originalCustomer = await CreateCustomerAsync();
         var customer = await CreateCustomerAsync();
         var storage = new InMemoryFileStorageService();
+        await using (var assign = fixture.CreateDbContext(Clock))
+            await SampleCustomers(assign).ChangeAsync(seed.Sample.Id,
+                new(originalCustomer.Id, "Assign the original contract giver"), head.Id, null);
         await SeedMappedResultAsync(section, seed.Orders[0]);
         await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
         await using (var decide = fixture.CreateDbContext(Clock))
@@ -150,6 +157,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                 .Select(s => s.Version).SingleAsync();
         }
 
+        Assert.Equal(originalCustomer.Id, archive.CustomerId);
         var archivedBytes = await storage.ReadAsync(archive.StoragePath);
 
         const string reason = "Correct the contract giver";
@@ -163,7 +171,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         {
             var sample = await afterRejection.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
             Assert.Equal(signedVersion, sample.Version);
-            Assert.Null(sample.CustomerId);
+            Assert.Equal(originalCustomer.Id, sample.CustomerId);
         }
 
         const string qaReason = "QA verified the contract";
@@ -176,7 +184,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         }
 
         await using var verify = fixture.CreateDbContext(Clock);
-        var persisted = await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, head.Id, reason, SampleStatus.Approved);
+        var persisted = await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, head.Id, reason, SampleStatus.Approved, originalCustomer.Id);
         Assert.NotEqual(signedVersion, persisted.Version);
         var signature = await verify.ElectronicSignatures.AsNoTracking().SingleAsync(s =>
             s.EntityType == ReviewEntityTypes.Sample && s.EntityId == seed.Sample.Id &&
@@ -193,7 +201,27 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(archive.Id, frozen.Id);
         Assert.Equal(archive.StoragePath, frozen.StoragePath);
         Assert.Equal(archive.ContentSha256, frozen.ContentSha256);
+        Assert.Equal(originalCustomer.Id, frozen.CustomerId);
         Assert.Equal(archivedBytes, await storage.ReadAsync(frozen.StoragePath));
+
+        var keys = new PublicV1PostgresTests(fixture);
+        (PublicApiResource, int?)[] grants = [(PublicApiResource.Certificates, null), (PublicApiResource.Samples, null)];
+        var a = await keys.KeyAsync(grants, ServiceAccountType.Customer, originalCustomer.Id);
+        var b = await keys.KeyAsync(grants, ServiceAccountType.Customer, customer.Id);
+        var (app, client) = await new ErpClientAndSchemaPostgresTests(fixture).StartHostAsync(Clock,
+            configureServices: services => services.Replace(ServiceDescriptor.Singleton<IFileStorageService>(storage)));
+        await using var host = app;
+        using var http = client;
+        var sampleRoute = $"/samples/{persisted.ReferenceNumber}";
+        using var detailA = await PublicV1PostgresTests.SendAsync(http, a, sampleRoute);
+        using var detailB = await PublicV1PostgresTests.SendAsync(http, b, sampleRoute);
+        Assert.Equal(HttpStatusCode.NotFound, detailA.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, detailB.StatusCode);
+        using var certificateA = await PublicV1PostgresTests.SendAsync(http, a, $"{sampleRoute}/certificate");
+        using var certificateB = await PublicV1PostgresTests.SendAsync(http, b, $"{sampleRoute}/certificate");
+        Assert.Equal(HttpStatusCode.OK, certificateA.StatusCode);
+        Assert.Equal(archivedBytes, await certificateA.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, certificateB.StatusCode);
     }
 
     private async Task<Customer> CreateCustomerAsync()
@@ -209,7 +237,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         new(db, new UserSectionScopeService(db), Gate(db));
 
     private static async Task<Sample> AssertCustomerChangeAsync(MicroLimsDbContext db,
-        int sampleId, int customerId, int userId, string reason, SampleStatus status)
+        int sampleId, int customerId, int userId, string reason, SampleStatus status, int? previousCustomerId = null)
     {
         var sample = await db.Samples.AsNoTracking().SingleAsync(s => s.Id == sampleId);
         Assert.Equal(customerId, sample.CustomerId);
@@ -220,7 +248,11 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(ActionGuardScenarios.Now, audit.Timestamp);
         using var previous = JsonDocument.Parse(Assert.IsType<string>(audit.PreviousValue));
         using var current = JsonDocument.Parse(Assert.IsType<string>(audit.NewValue));
-        Assert.Equal(JsonValueKind.Null, previous.RootElement.GetProperty(nameof(Sample.CustomerId)).ValueKind);
+        var previousCustomer = previous.RootElement.GetProperty(nameof(Sample.CustomerId));
+        if (previousCustomerId is int expectedPrevious)
+            Assert.Equal(expectedPrevious, previousCustomer.GetInt32());
+        else
+            Assert.Equal(JsonValueKind.Null, previousCustomer.ValueKind);
         Assert.Equal(customerId, current.RootElement.GetProperty(nameof(Sample.CustomerId)).GetInt32());
         return sample;
     }

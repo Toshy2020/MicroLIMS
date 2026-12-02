@@ -13,13 +13,14 @@ public static class PublicApiClaims
         if (identity?.FindFirst(ClientKeyDefaults.ClientKindClaim)?.Value == nameof(IntegrationClientKind.ServiceAccount)
             && Parse(identity, ClientKeyDefaults.ClientIdClaim) is > 0 and var clientId
             && Parse(identity, ClientKeyDefaults.KeyIdClaim) is > 0 and var keyId
+            && identity.FindFirst(ClientKeyDefaults.ClientCodeClaim)?.Value is { Length: > 0 } clientCode
             && Enum.TryParse<ServiceAccountType>(identity.FindFirst(ClientKeyDefaults.AccountTypeClaim)?.Value, out var type)
             && Enum.IsDefined(type))
         {
             var customerId = Parse(identity, ClientKeyDefaults.CustomerIdClaim);
             if (type == ServiceAccountType.Customer ? customerId is > 0 : customerId is null)
             {
-                principal = new PublicApiPrincipal(clientId, keyId, type, customerId);
+                principal = new PublicApiPrincipal(clientId, keyId, type, customerId, clientCode);
                 return true;
             }
         }

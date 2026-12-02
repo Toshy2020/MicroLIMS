@@ -27,6 +27,7 @@ public class DependencyInjectionCompositionTests
         builder.Services.AddSingleton(new JwtSettings(new string('k', 64), "issuer", "audience", TimeSpan.FromMinutes(15)));
         builder.Services.AddMicroLimsDbContext(o => o.UseInMemoryDatabase(Guid.NewGuid().ToString()));
         builder.Services.AddApplicationServices(builder.Configuration);
+        builder.Services.AddSwaggerGen(PublicV1OpenApi.Configure);
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(MicroLIMS.API.Controllers.SampleController).Assembly)
             .AddControllersAsServices();

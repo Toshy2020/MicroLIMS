@@ -358,6 +358,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationClientService>();
         services.AddScoped<MicroLIMS.Application.Services.PublicApi.ServiceAccountService>();
         services.AddScoped<MicroLIMS.Application.Services.PublicApi.PublicApiScope>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.PublicV1Query>();
         services.AddScoped<MicroLIMS.Application.Services.PublicApi.ApiAccessLogQuery>();
         services.AddScoped<MicroLIMS.API.Middleware.ApiAccessLogWriter>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMappingService>();

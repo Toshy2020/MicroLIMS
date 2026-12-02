@@ -15,6 +15,9 @@ public static partial class MessageCodes
     public const string PublicApiClientKindForbidden = "PublicApi.ClientKindForbidden";
     public const string PublicApiScopeForbidden = "PublicApi.ScopeForbidden";
 
+    public const string PublicApiRecordNotFound = "PublicApi.RecordNotFound";
+    public const string PublicApiInvalidFilter = "PublicApi.InvalidFilter";
+
     public const string PublicApiRateLimited = "PublicApi.RateLimited";
 
     private static Dictionary<string, string[]> PublicApiParameters() => new()
@@ -31,6 +34,8 @@ public static partial class MessageCodes
         [PublicApiServiceAccountRequiresDedicatedEndpoint] = [],
         [PublicApiClientKindForbidden] = [],
         [PublicApiScopeForbidden] = [],
+        [PublicApiRecordNotFound] = [],
+        [PublicApiInvalidFilter] = [],
         [PublicApiRateLimited] = [],
     };
 }

@@ -62,7 +62,8 @@ public class RecordArchiveService
                 ContentSha256 = Convert.ToHexString(SHA256.HashData(bytes)),
                 Reason = reason,
                 GeneratedByUserId = userId,
-                GeneratedByNameSnapshot = performedByName
+                GeneratedByNameSnapshot = performedByName,
+                GeneratedAt = _time.GetUtcNow().UtcDateTime
             };
 
             _db.ArchivedRecords.Add(archived);
@@ -87,9 +88,9 @@ public class RecordArchiveService
 
     // Reads an archived file back and re-hashes it. A mismatch means the
     // stored file no longer matches what was signed for.
-    public async Task<(ArchivedRecordResponse Record, byte[] Bytes, bool IntegrityOk)?> ReadAsync(int archivedRecordId)
+    public async Task<(ArchivedRecordResponse Record, byte[] Bytes, bool IntegrityOk)?> ReadAsync(int archivedRecordId, CancellationToken ct = default)
     {
-        var record = await _db.ArchivedRecords.FirstOrDefaultAsync(a => a.Id == archivedRecordId);
+        var record = await _db.ArchivedRecords.AsNoTracking().FirstOrDefaultAsync(a => a.Id == archivedRecordId, ct);
         if (record is null) return null;
 
         var bytes = await _storage.ReadAsync(record.StoragePath);

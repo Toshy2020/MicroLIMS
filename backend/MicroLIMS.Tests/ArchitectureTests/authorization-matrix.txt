@@ -648,6 +648,12 @@ PeriodicReviewController.ResolveFinding(Int32, Int32): SystemAdministrator,Secti
 PeriodicReviewController.TriggerGenerationManually(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 PreparationConfigurationQueueController.Pending(): SystemAdministrator,SectionHead
 PreparationConfigurationQueueController.Unmapped(): SystemAdministrator,SectionHead
+PublicV1Controller.Certificate(String, CancellationToken): (agent)
+PublicV1Controller.Items(Nullable`1, Int32, Int32, CancellationToken): (agent)
+PublicV1Controller.Results(String, CancellationToken): (agent)
+PublicV1Controller.Sample(String, CancellationToken): (agent)
+PublicV1Controller.Samples(Nullable`1, Nullable`1, String, String, Int32, Int32, CancellationToken): (agent)
+PublicV1OpenApiController.Get(): (agent)
 QualityConfigController.Answer(Int32, String, SaveQualityAnswerRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityConfigController.CreateClassification(SaveQualityClassificationRequest, CancellationToken): Qa
 QualityConfigController.DecideExtension(Int32, DecideQualityExtensionRequest, CancellationToken): Qa

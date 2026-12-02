@@ -19,6 +19,7 @@
     <ProjectReference Include="..\MicroLIMS.Shared\MicroLIMS.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../MicroLIMS.API/Contracts/public-api-v1.json" Link="Contracts/public-api-v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures/EmpowerReports/*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures/IcpReports/*.pdf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -21,3 +21,9 @@ public enum SampleStatus
     Cancelled,
     Voided
 }
+
+public static class SampleStatusExtensions
+{
+    public static bool IsClosed(this SampleStatus status) =>
+        status is SampleStatus.Approved or SampleStatus.Rejected or SampleStatus.Cancelled or SampleStatus.Voided;
+}

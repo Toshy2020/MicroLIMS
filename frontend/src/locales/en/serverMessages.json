@@ -1597,6 +1597,7 @@
   "Sample.ChooseAtLeastOneTest": "Choose at least one test.",
   "Sample.ChooseAtLeastOneTestToAssign": "Choose at least one test to assign.",
   "Sample.ChooseAtLeastOneToAssign": "Choose at least one sample to assign.",
+  "Sample.ClosedForChanges": "This sample is closed and cannot be changed.",
   "Sample.ClosedNoTestSelection": "This sample is closed; tests can no longer be selected.",
   "Sample.CorrectionItemFrozen": "Item '{{item}}' is frozen and cannot be used.",
   "Sample.CorrectionItemHasNoTests": "Item '{{item}}' has no assigned tests.",

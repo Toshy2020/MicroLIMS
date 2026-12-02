@@ -16,6 +16,7 @@ public class IntegrationInboxMessage
     public string PayloadJson { get; set; } = string.Empty;
 
     public DateTime ReceivedAtUtc { get; set; }
+    public DateTime? LastProcessingAttemptAtUtc { get; set; }
     public IntegrationInboxStatus Status { get; set; }
     public string? Reason { get; set; }
     public DateTime? ProcessedAtUtc { get; set; }

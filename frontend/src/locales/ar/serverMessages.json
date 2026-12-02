@@ -1597,6 +1597,7 @@
   "Sample.ChooseAtLeastOneTest": "اختر اختبارًا واحدًا على الأقل.",
   "Sample.ChooseAtLeastOneTestToAssign": "اختر اختبارًا واحدًا على الأقل لإسناده.",
   "Sample.ChooseAtLeastOneToAssign": "اختر عينة واحدة على الأقل للإسناد.",
+  "Sample.ClosedForChanges": "هذه العينة مغلقة ولا يمكن تعديلها.",
   "Sample.ClosedNoTestSelection": "هذه العينة مغلقة؛ لم يعد بالإمكان اختيار اختبارات.",
   "Sample.CorrectionItemFrozen": "الصنف '{{item}}' مجمّد ولا يمكن استخدامه.",
   "Sample.CorrectionItemHasNoTests": "الصنف '{{item}}' ليس لديه اختبارات مسندة.",

@@ -4118,8 +4118,7 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("text");
 
                     b.Property<int>("SampleId")
                         .HasColumnType("integer");
@@ -4139,6 +4138,10 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("InspectionLotNumber");
 
                     b.HasIndex("SampleId");
+
+                    b.HasIndex(new[] { "SampleId" }, "UX_ErpManualCorrectionTasks_OpenSample")
+                        .IsUnique()
+                        .HasFilter("\"ClosedAtUtc\" IS NULL");
 
                     b.ToTable("ErpManualCorrectionTasks");
                 });

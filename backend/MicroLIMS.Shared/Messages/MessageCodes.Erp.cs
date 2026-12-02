@@ -86,6 +86,7 @@ public static partial class MessageCodes
     public const string ErpOutboxNotHeld = "Erp.OutboxNotHeld";
     public const string ErpOutboxReleaseReasonRequired = "Erp.OutboxReleaseReasonRequired";
     public const string ErpOutboxReleaseReasonTooLong = "Erp.OutboxReleaseReasonTooLong";
+    public const string ErpOutboxReleaseSampleNotDecided = "Erp.OutboxReleaseSampleNotDecided";
     public const string ErpOutboxReleaseOpenTaskExists = "Erp.OutboxReleaseOpenTaskExists";
     public const string ErpOutboxReleaseCertificateIncomplete = "Erp.OutboxReleaseCertificateIncomplete";
 
@@ -170,6 +171,7 @@ public static partial class MessageCodes
         [ErpOutboxNotHeld] = [],
         [ErpOutboxReleaseReasonRequired] = [],
         [ErpOutboxReleaseReasonTooLong] = ["maxLength"],
+        [ErpOutboxReleaseSampleNotDecided] = [],
         [ErpOutboxReleaseOpenTaskExists] = [],
         [ErpOutboxReleaseCertificateIncomplete] = [],
         [ErpManualTaskNotFound] = ["taskId"],

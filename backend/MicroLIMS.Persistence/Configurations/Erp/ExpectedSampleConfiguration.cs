@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 
@@ -46,10 +47,13 @@ public class ExpectedSampleConfiguration :
     {
         builder.HasKey(t => t.Id);
         builder.Property(t => t.InspectionLotNumber).IsRequired().HasMaxLength(100);
-        builder.Property(t => t.Reason).IsRequired().HasMaxLength(1000);
+        builder.Property(t => t.Reason).IsRequired();
         builder.Property(t => t.ClosedComment).HasMaxLength(2000);
 
         builder.HasIndex(t => t.SampleId);
+        builder.HasIndex(t => t.SampleId, UniqueIndexNames.ErpManualCorrectionOpenSample)
+            .IsUnique()
+            .HasFilter("\"ClosedAtUtc\" IS NULL");
         builder.HasIndex(t => t.InspectionLotNumber);
 
         builder.HasOne(t => t.Sample)

@@ -4,6 +4,8 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Erp;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -77,70 +79,72 @@ public sealed class ErpCorrectionService(
                     "The specified user is not authorized to release held ERP outbox messages.");
             }
 
-            var tracked = await db.IntegrationOutboxMessages
+            var message = await db.IntegrationOutboxMessages.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.Id == outboxMessageId, ct)
                 ?? throw new NotFoundException(
                     MessageCodes.ErpOutboxMessageNotFound,
                     $"Outbox message {outboxMessageId} was not found.",
                     new Dictionary<string, string> { ["messageId"] = outboxMessageId.ToString(CultureInfo.InvariantCulture) });
 
-            if (tracked.Channel != IntegrationOutboxChannel.Erp || tracked.Status != IntegrationOutboxStatus.Held)
+            if (message.Channel != IntegrationOutboxChannel.Erp || message.Status != IntegrationOutboxStatus.Held)
                 throw new BusinessRuleException(
                     MessageCodes.ErpOutboxNotHeld,
                     "Only held ERP outbox messages can be released.");
 
-            if (tracked.SampleId is int sampleId)
+            Sample? sample = null;
+            if (message.SampleId is int sampleId)
             {
-                var hasOpenTask = await db.ErpManualCorrectionTasks.AsNoTracking()
-                    .AnyAsync(t => t.SampleId == sampleId && t.ClosedAtUtc == null, ct);
-                if (hasOpenTask)
-                    throw new BusinessRuleException(
-                        MessageCodes.ErpOutboxReleaseOpenTaskExists,
-                        "Cannot release a held ERP message while an open manual SAP correction task exists for this sample.");
+                await OosGate.LockSampleDecisionAsync(db, sampleId, ct);
+                sample = await db.Samples.AsNoTracking().SingleOrDefaultAsync(s => s.Id == sampleId, ct);
             }
 
-            var payloadRebuilt = false;
+            if (sample is null || sample.Status is not (SampleStatus.Approved or SampleStatus.Rejected))
+                throw new BusinessRuleException(
+                    MessageCodes.ErpOutboxReleaseSampleNotDecided,
+                    "The sample must be approved or rejected before a held ERP message can be released.");
 
-            if (tracked.Type == "Certificate")
+            if (await db.ErpManualCorrectionTasks.AsNoTracking()
+                .AnyAsync(t => t.SampleId == sample.Id && t.ClosedAtUtc == null, ct))
+                throw new BusinessRuleException(
+                    MessageCodes.ErpOutboxReleaseOpenTaskExists,
+                    "Cannot release a held ERP message while an open manual SAP correction task exists for this sample.");
+
+            var payloadRebuilt = false;
+            var payloadJson = message.PayloadJson;
+
+            if (message.Type == "Certificate")
             {
-                if (string.IsNullOrWhiteSpace(tracked.AttachmentStorageKey) || string.IsNullOrWhiteSpace(tracked.AttachmentSha256))
+                if (string.IsNullOrWhiteSpace(message.AttachmentStorageKey) || string.IsNullOrWhiteSpace(message.AttachmentSha256))
                     throw new BusinessRuleException(
                         MessageCodes.ErpOutboxReleaseCertificateIncomplete,
                         "Cannot release a held certificate message because the archived certificate attachment is missing.");
             }
-            else if (tracked.HeldByUserId is null && tracked.SampleId is int sid)
+            else if (message.HeldByUserId is null)
             {
                 // Row was held by ErpFinalDecisionHook for configuration reasons (missing/inactive mapping,
                 // no mapped results, or duplicate characteristic). Rebuild from recorded data through the
                 // current mapping; refuse with the same code if still unresolved.
-                var sample = await db.Samples.AsNoTracking()
-                    .FirstOrDefaultAsync(s => s.Id == sid, ct)
-                    ?? throw new NotFoundException(
-                        MessageCodes.SampleNotFound,
-                        $"Sample {sid} not found.",
-                        new Dictionary<string, string> { ["sampleId"] = sid.ToString(CultureInfo.InvariantCulture) });
-
-                var lot = tracked.InspectionLotNumber ?? sample.InspectionLotNumber
+                var lot = message.InspectionLotNumber ?? sample.InspectionLotNumber
                     ?? throw new BusinessRuleException(
                         MessageCodes.ErpLinkedSampleLotNumberRequired,
                         "An ERP-linked sample requires an inspection lot number.");
 
-                if (tracked.Type == "UsageDecision")
+                if (message.Type == "UsageDecision")
                 {
                     var built = await payloadBuilder.BuildUsageDecisionAsync(sample, lot, ct);
                     if (built.HoldCode is string code)
                         throw new BusinessRuleException(code, built.HoldReason!, built.HoldParameters);
 
-                    tracked.PayloadJson = built.PayloadJson;
+                    payloadJson = built.PayloadJson;
                     payloadRebuilt = true;
                 }
-                else if (tracked.Type == "Results")
+                else if (message.Type == "Results")
                 {
-                    var built = await payloadBuilder.BuildResultsAsync(sid, lot, ct);
+                    var built = await payloadBuilder.BuildResultsAsync(sample.Id, lot, ct);
                     if (built.HoldCode is string code)
                         throw new BusinessRuleException(code, built.HoldReason!, built.HoldParameters);
 
-                    tracked.PayloadJson = built.PayloadJson;
+                    payloadJson = built.PayloadJson;
                     payloadRebuilt = true;
                 }
             }
@@ -151,45 +155,50 @@ public sealed class ErpCorrectionService(
                 qaPassword,
                 SignatureMeaning.ErpHeldMessageReleased,
                 nameof(IntegrationOutboxMessage),
-                checked((int)tracked.Id),
-                $"[ReleaseHold] ({tracked.Type}, {tracked.MessageGuid:D}) {trimmedReason}",
+                checked((int)message.Id),
+                $"[ReleaseHold] ({message.Type}, {message.MessageGuid:D}) {trimmedReason}",
                 ipAddress,
                 ct);
 
-            var previousHeldReason = tracked.HeldReason;
-            tracked.Status = IntegrationOutboxStatus.Pending;
-            tracked.Attempts = 0;
-            tracked.NextAttemptAtUtc = now;
-            tracked.LastError = null;
-            tracked.HeldByUserId = null;
-            tracked.HeldReason = null;
-            tracked.PickedUpByAgentCode = null;
-            tracked.PickedUpAtUtc = null;
-
-            await db.SaveChangesAsync(ct);
+            var updated = await db.IntegrationOutboxMessages
+                .Where(m => m.Id == message.Id && m.Channel == IntegrationOutboxChannel.Erp
+                    && m.Status == IntegrationOutboxStatus.Held
+                    && m.HeldByUserId == message.HeldByUserId && m.HeldReason == message.HeldReason)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.Status, IntegrationOutboxStatus.Pending)
+                    .SetProperty(m => m.PayloadJson, payloadJson)
+                    .SetProperty(m => m.Attempts, 0)
+                    .SetProperty(m => m.NextAttemptAtUtc, now)
+                    .SetProperty(m => m.LastError, (string?)null)
+                    .SetProperty(m => m.HeldByUserId, (int?)null)
+                    .SetProperty(m => m.HeldReason, (string?)null)
+                    .SetProperty(m => m.PickedUpByAgentCode, (string?)null)
+                    .SetProperty(m => m.PickedUpAtUtc, (DateTime?)null), ct);
+            if (updated == 0)
+                throw new BusinessRuleException(MessageCodes.ErpOutboxNotHeld, "Only held ERP outbox messages can be released.");
 
             await audit.RecordUserEventAsync(
                 HoldReleasedActionCode,
                 AuditActionCategory.ImportExport,
                 nameof(IntegrationOutboxMessage),
                 reason: trimmedReason,
-                entityId: tracked.Id.ToString(CultureInfo.InvariantCulture),
-                sourceContext: $"{tracked.Channel}:{tracked.Type} ({tracked.MessageGuid:D})",
+                entityId: message.Id.ToString(CultureInfo.InvariantCulture),
+                sourceContext: $"{message.Channel}:{message.Type} ({message.MessageGuid:D})",
                 changes:
                 [
                     new AuditFieldChange("Status", IntegrationOutboxStatus.Held.ToString(), IntegrationOutboxStatus.Pending.ToString()),
-                    new AuditFieldChange("PreviousHeldReason", previousHeldReason, null),
+                    new AuditFieldChange("PreviousHeldReason", message.HeldReason, null),
                     new AuditFieldChange("PayloadRebuilt", null, payloadRebuilt.ToString())
                 ],
-                sampleId: tracked.SampleId,
+                sampleId: message.SampleId,
                 cancellationToken: ct);
 
             return new ErpOutboxReleaseDto(
-                tracked.Id,
-                tracked.MessageGuid,
-                tracked.Status,
-                tracked.Attempts,
-                tracked.NextAttemptAtUtc,
+                message.Id,
+                message.MessageGuid,
+                IntegrationOutboxStatus.Pending,
+                0,
+                now,
                 payloadRebuilt);
         }, ct);
     }

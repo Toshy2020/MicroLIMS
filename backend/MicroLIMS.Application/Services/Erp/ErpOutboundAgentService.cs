@@ -117,7 +117,7 @@ public sealed class ErpOutboundAgentService
             if (_db.CurrentUserId is null && string.IsNullOrEmpty(_db.CurrentAgentCode) && !string.IsNullOrWhiteSpace(normalizedAgentCode))
                 _db.CurrentAgentCode = normalizedAgentCode;
 
-            var tracked = await _db.IntegrationOutboxMessages
+            var tracked = await _db.IntegrationOutboxMessages.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.MessageGuid == messageGuid, ct)
                 ?? throw new NotFoundException(
                     MessageCodes.ErpOutboxMessageNotFound,
@@ -156,11 +156,25 @@ public sealed class ErpOutboundAgentService
                     "This outbox message was picked up by a different agent.");
             }
 
-            tracked.Status = IntegrationOutboxStatus.Delivered;
-            tracked.DeliveredAtUtc = now;
-            tracked.LastError = null;
+            var changed = await _db.IntegrationOutboxMessages
+                .Where(m => m.Id == tracked.Id && m.Channel == IntegrationOutboxChannel.Erp
+                    && m.Status == IntegrationOutboxStatus.Sending && m.Attempts == tracked.Attempts
+                    && m.PickedUpByAgentCode == normalizedAgentCode && m.PickedUpAtUtc == tracked.PickedUpAtUtc)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.Status, IntegrationOutboxStatus.Delivered)
+                    .SetProperty(m => m.DeliveredAtUtc, now)
+                    .SetProperty(m => m.LastError, (string?)null), ct);
+            if (changed == 0)
+            {
+                var current = await _db.IntegrationOutboxMessages.AsNoTracking().SingleAsync(m => m.Id == tracked.Id, ct);
+                if (current.Status == IntegrationOutboxStatus.Delivered
+                    && current.PickedUpByAgentCode == normalizedAgentCode)
+                    return new ErpOutboundConfirmDto(current.MessageGuid, current.Status, current.DeliveredAtUtc ?? now);
 
-            await _db.SaveChangesAsync(ct);
+                throw new BusinessRuleException(
+                    MessageCodes.ErpOutboxNotAwaitingAgent,
+                    "Only outbox messages awaiting agent pickup can be confirmed as written.");
+            }
 
             await _audit.RecordSystemEventAsync(
                 systemProcessName: $"InstrumentAgent:{normalizedAgentCode}",
@@ -179,7 +193,7 @@ public sealed class ErpOutboundAgentService
 
             return new ErpOutboundConfirmDto(
                 tracked.MessageGuid,
-                tracked.Status,
+                IntegrationOutboxStatus.Delivered,
                 now);
         }, ct);
     }

@@ -609,6 +609,7 @@
   "Erp.OutboxNotHeld": "Only held ERP outbox messages can be released.",
   "Erp.OutboxReleaseReasonRequired": "A reason is required to release a held ERP outbox message.",
   "Erp.OutboxReleaseReasonTooLong": "Held message release reason cannot exceed {{maxLength}} characters.",
+  "Erp.OutboxReleaseSampleNotDecided": "The sample must be approved or rejected before a held ERP message can be released.",
   "Erp.OutboxReleaseOpenTaskExists": "Cannot release a held ERP message while an open manual SAP correction task exists for this sample.",
   "Erp.OutboxReleaseCertificateIncomplete": "Cannot release a held certificate message because the archived certificate attachment is missing.",
   "Erp.ManualTaskNotFound": "Manual SAP correction task {{taskId}} was not found.",

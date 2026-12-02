@@ -683,8 +683,8 @@ public class ErpClientAndSchemaPostgresTests
 
             Assert.Equal(3, perms.Count);
             Assert.True(perms[PermissionConstants.ErpConfigure].IsEnforced);
-            Assert.False(perms[PermissionConstants.ErpMonitor].IsEnforced);
-            Assert.False(perms[PermissionConstants.ErpApproveCorrection].IsEnforced);
+            Assert.True(perms[PermissionConstants.ErpMonitor].IsEnforced);
+            Assert.True(perms[PermissionConstants.ErpApproveCorrection].IsEnforced);
 
             async Task<List<string>> CodesForSystemRoleAsync(RoleType type) =>
                 await assertDb.RolePermissions.AsNoTracking()

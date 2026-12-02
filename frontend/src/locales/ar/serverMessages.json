@@ -609,6 +609,7 @@
   "Erp.OutboxNotHeld": "لا يمكن الإفراج إلا عن رسائل صندوق الصادر المحتجزة لنظام ERP.",
   "Erp.OutboxReleaseReasonRequired": "السبب مطلوب للإفراج عن رسالة صندوق الصادر المحتجزة لنظام ERP.",
   "Erp.OutboxReleaseReasonTooLong": "لا يجوز أن يتجاوز سبب الإفراج عن الرسالة المحتجزة {{maxLength}} حرفًا.",
+  "Erp.OutboxReleaseSampleNotDecided": "يجب أن تكون العينة معتمدة أو مرفوضة قبل الإفراج عن رسالة ERP المعلّقة.",
   "Erp.OutboxReleaseOpenTaskExists": "لا يمكن الإفراج عن رسالة ERP محتجزة ما دامت هناك مهمة تصحيح يدوي مفتوحة في SAP لهذه العينة.",
   "Erp.OutboxReleaseCertificateIncomplete": "لا يمكن الإفراج عن رسالة الشهادة المحتجزة لأن مرفق الشهادة المؤرشف مفقود.",
   "Erp.ManualTaskNotFound": "مهمة التصحيح اليدوي في SAP رقم {{taskId}} غير موجودة.",

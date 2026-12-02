@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
@@ -59,8 +60,11 @@ public sealed class PostDecisionCorrectionGate(
             return;
 
         // Non-SAP fast path: gate applies only to SAP-linked samples.
-        if (sample.ExpectedSampleId is null && string.IsNullOrWhiteSpace(sample.InspectionLotNumber))
+        if (sample.ExpectedSampleId is null)
             return;
+
+        // Share the decision lock with release so a release cannot race a correction.
+        await OosGate.LockSampleDecisionAsync(db, sample.Id, ct);
 
         // Pre-decision fast path: allow freely until the sample has reached Approved/Rejected
         // or an ERP UsageDecision outbox message exists (covers a second change after reopen).
@@ -122,16 +126,11 @@ public sealed class PostDecisionCorrectionGate(
                 MessageCodes.ErpCorrectionSelfApprovalRefused,
                 "Segregation of duties: the QA approver cannot be the same user performing the change.");
 
-        var originalApprovers = new HashSet<int>();
-        if (sample.ApprovedByUserId is int sampleApprover)
-            originalApprovers.Add(sampleApprover);
-        foreach (var signoff in sample.SectionSignoffs)
-        {
-            if (signoff.ApprovedByUserId is int sectionApprover)
-                originalApprovers.Add(sectionApprover);
-        }
-
-        if (originalApprovers.Contains(qaUser.Id))
+        if (sample.ApprovedByUserId == qaUser.Id
+            || sample.SectionSignoffs.Any(s => s.ApprovedByUserId == qaUser.Id)
+            || await db.ElectronicSignatures.AsNoTracking().AnyAsync(s =>
+                s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sample.Id && s.UserId == qaUser.Id
+                && (s.MeaningOfSignature == SignatureMeaning.Approved || s.MeaningOfSignature == SignatureMeaning.Rejected), ct))
             throw new CodedAccessDeniedException(
                 MessageCodes.ErpCorrectionOriginalApproverRefused,
                 "Segregation of duties: the QA approver cannot be an original approver of this sample.");
@@ -152,53 +151,55 @@ public sealed class PostDecisionCorrectionGate(
         if (heldReason.Length > MaxReasonLength)
             heldReason = heldReason[..MaxReasonLength];
 
-        // Put all undelivered ERP outbox rows for this sample on hold; Delivered rows stay immutable.
-        var undelivered = await db.IntegrationOutboxMessages
-            .Where(m => m.Channel == IntegrationOutboxChannel.Erp
-                && m.SampleId == sample.Id
-                && (m.Status == IntegrationOutboxStatus.Pending
-                    || m.Status == IntegrationOutboxStatus.Sending
-                    || m.Status == IntegrationOutboxStatus.Failed))
+        var takeOverConfigurationHolds = kind == PostDecisionChangeKind.Void;
+        // Lock candidates in ID order so the snapshot records the actual status at the hold.
+        // PostgreSQL rechecks this predicate when a concurrent delivery releases its row lock.
+        var candidates = await db.IntegrationOutboxMessages.FromSqlInterpolated($"""
+            SELECT *, xmin FROM "IntegrationOutboxMessages"
+            WHERE "Channel" = {(int)IntegrationOutboxChannel.Erp} AND "SampleId" = {sample.Id}
+              AND ("Status" IN ({(int)IntegrationOutboxStatus.Pending}, {(int)IntegrationOutboxStatus.Sending}, {(int)IntegrationOutboxStatus.Failed})
+                OR ({takeOverConfigurationHolds} AND "Status" = {(int)IntegrationOutboxStatus.Held} AND "HeldByUserId" IS NULL))
+            ORDER BY "Id" FOR UPDATE
+            """).AsNoTracking().ToListAsync(ct);
+        var candidateIds = candidates.Select(m => m.Id).ToArray();
+        await db.IntegrationOutboxMessages
+            .Where(m => candidateIds.Contains(m.Id)
+                && m.Channel == IntegrationOutboxChannel.Erp && m.SampleId == sample.Id
+                && (m.Status == IntegrationOutboxStatus.Pending || m.Status == IntegrationOutboxStatus.Sending
+                    || m.Status == IntegrationOutboxStatus.Failed
+                    || (takeOverConfigurationHolds && m.Status == IntegrationOutboxStatus.Held && m.HeldByUserId == null)))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(m => m.Status, IntegrationOutboxStatus.Held)
+                .SetProperty(m => m.HeldByUserId, qaUser.Id)
+                .SetProperty(m => m.HeldReason, heldReason)
+                .SetProperty(m => m.PickedUpByAgentCode, (string?)null)
+                .SetProperty(m => m.PickedUpAtUtc, (DateTime?)null), ct);
+
+        var heldIds = await db.IntegrationOutboxMessages.AsNoTracking()
+            .Where(m => candidateIds.Contains(m.Id) && m.Status == IntegrationOutboxStatus.Held && m.HeldByUserId == qaUser.Id)
             .OrderBy(m => m.Id)
+            .Select(m => m.Id)
             .ToListAsync(ct);
-
-        var heldIds = new List<long>(undelivered.Count);
-        foreach (var message in undelivered)
-        {
-            message.Status = IntegrationOutboxStatus.Held;
-            message.HeldByUserId = qaUser.Id;
-            message.HeldReason = heldReason;
-            message.PickedUpByAgentCode = null;
-            message.PickedUpAtUtc = null;
-            heldIds.Add(message.Id);
-        }
-
-        // Create one open manual SAP correction task per sample (do not duplicate if one is already open).
-        var hasOpenTask = await db.ErpManualCorrectionTasks
-            .AnyAsync(t => t.SampleId == sample.Id && t.ClosedAtUtc == null, ct);
-        if (!hasOpenTask)
-        {
-            db.ErpManualCorrectionTasks.Add(new ErpManualCorrectionTask
-            {
-                SampleId = sample.Id,
-                InspectionLotNumber = sample.InspectionLotNumber ?? string.Empty,
-                CreatedAtUtc = now,
-                CreatedByUserId = qaUser.Id,
-                Reason = trimmedReason
-            });
-        }
+        var possiblyDelivered = string.Join(", ", candidates
+            .Where(m => m.Status == IntegrationOutboxStatus.Sending && heldIds.Contains(m.Id))
+            .Select(m => FormattableString.Invariant($"{m.Id} ({m.Type})")));
+        var deliveryWarning = possiblyDelivered.Length == 0
+            ? null
+            : $"Outbox messages {possiblyDelivered} may already have been delivered.";
 
         // Attribute the explicit approval audit event to the QA user, then restore actingUserId.
         db.CurrentUserId = qaUser.Id;
         try
         {
+            await EnsureOpenTaskAsync(sample, qaUser.Id, now, trimmedReason, deliveryWarning, ct);
             var changes = new List<AuditFieldChange>
             {
                 new("ChangeKind", null, kind.ToString()),
                 new("ActingUserId", null, actingUserId.ToString(CultureInfo.InvariantCulture)),
                 new("SampleVersion", null, sample.Version.ToString(CultureInfo.InvariantCulture)),
                 new("InspectionLotNumber", null, sample.InspectionLotNumber),
-                new("HeldMessageIds", null, heldIds.Count == 0 ? "none" : string.Join(",", heldIds))
+                new("HeldMessageIds", null, heldIds.Count == 0 ? "none" : string.Join(",", heldIds)),
+                new("PossibleDelivery", null, deliveryWarning)
             };
 
             await audit.RecordUserEventAsync(
@@ -214,6 +215,37 @@ public sealed class PostDecisionCorrectionGate(
         finally
         {
             db.CurrentUserId = actingUserId;
+        }
+    }
+
+    private async Task EnsureOpenTaskAsync(
+        Sample sample, int qaUserId, DateTime now, string reason, string? deliveryWarning, CancellationToken ct)
+    {
+        var openTasks = db.ErpManualCorrectionTasks.Where(t => t.SampleId == sample.Id && t.ClosedAtUtc == null);
+        while (true)
+        {
+            var existing = await openTasks.SingleOrDefaultAsync(ct);
+            if (existing is not null)
+            {
+                if (deliveryWarning is not null)
+                    existing.Reason += $"\n{deliveryWarning}";
+                return;
+            }
+
+            var task = new ErpManualCorrectionTask
+            {
+                SampleId = sample.Id,
+                InspectionLotNumber = sample.InspectionLotNumber ?? string.Empty,
+                CreatedAtUtc = now,
+                CreatedByUserId = qaUserId,
+                Reason = deliveryWarning is null ? reason : $"{reason}\n{deliveryWarning}"
+            };
+            db.ErpManualCorrectionTasks.Add(task);
+            if (await db.TrySaveChangesAsync(ct, UniqueIndexNames.ErpManualCorrectionOpenSample))
+                return;
+
+            // Another writer won the unique index. Reuse its task if it is still open.
+            db.Entry(task).State = EntityState.Detached;
         }
     }
 }

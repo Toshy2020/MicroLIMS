@@ -82,6 +82,48 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.ErpApproveCorrection
     };
 
+    // Migrations alone (no seeding) must leave both ERP permissions enforced. The grants on an
+    // established database come from AddIntegrationMessaging; on a fresh one from DbSeeder.
+    [PostgresFact]
+    public async Task Fresh_migrations_enforce_erp_monitor_and_approve_correction()
+    {
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
+        {
+            await using (var migrateDb = ScratchPostgresDatabase.NewContext(connectionString))
+                await migrateDb.Database.MigrateAsync();
+
+            await using var assertDb = ScratchPostgresDatabase.NewContext(connectionString);
+            string[] codes = [PermissionConstants.ErpMonitor, PermissionConstants.ErpApproveCorrection];
+            var enforced = await assertDb.Permissions.AsNoTracking().Where(p => codes.Contains(p.Code) && p.IsEnforced)
+                .Select(p => p.Code).ToListAsync();
+            Assert.Equal(codes.Order(), enforced.Order());
+        });
+    }
+
+    // A fresh database seeded after all migrations gets the ERP grants from the default matrix:
+    // QA approves corrections, Section Head / QA / System Administrator monitor, nobody else approves.
+    [PostgresFact]
+    public async Task First_seed_after_migrations_grants_erp_permissions_by_role()
+    {
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
+        {
+            await using (var arrangeDb = ScratchPostgresDatabase.NewContext(connectionString))
+                await arrangeDb.Database.MigrateAsync();
+
+            await using (var actDb = ScratchPostgresDatabase.NewContext(connectionString))
+                MicroLIMS.Persistence.Seed.DbSeeder.Seed(actDb);
+
+            await using var assertDb = ScratchPostgresDatabase.NewContext(connectionString);
+            string[] codes = [PermissionConstants.ErpMonitor, PermissionConstants.ErpApproveCorrection];
+            var grants = await assertDb.RolePermissions.AsNoTracking()
+                .Where(rp => rp.Role!.IsSystemRole && codes.Contains(rp.Permission!.Code))
+                .Select(rp => new { rp.Role!.Type, rp.Permission!.Code }).ToListAsync();
+            Assert.Equal(new[] { RoleType.SystemAdministrator, RoleType.SectionHead, RoleType.Qa }.Order(),
+                grants.Where(g => g.Code == PermissionConstants.ErpMonitor).Select(g => g.Type).Order());
+            Assert.Equal(RoleType.Qa, Assert.Single(grants, g => g.Code == PermissionConstants.ErpApproveCorrection).Type);
+        });
+    }
+
     private readonly PostgresTestFixture _fixture;
 
     public PermissionEnforcementMigrationPostgresTests(PostgresTestFixture fixture) => _fixture = fixture;

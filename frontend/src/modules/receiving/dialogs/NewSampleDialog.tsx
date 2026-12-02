@@ -36,7 +36,11 @@ import { useBenchDraft } from "../../../hooks/useBenchDraft";
 import { errorsByField, errorsByRow } from "../../../utils/fieldErrors";
 import { getErrorMessage } from "../../../utils/errorMessage";
 
+import { ExpectedSampleRegistration } from "./ExpectedSampleRegistration";
+import type { ExpectedSample } from "../../../services/erpService";
+
 interface Props {
+  expected?: ExpectedSample;
   open: boolean;
   onClose: () => void;
   onSuccess: (created: CreatedSampleRef[]) => void;
@@ -110,7 +114,15 @@ const createEmptyRow = (defaultValues?: Partial<ReceiveRowItem>): ReceiveRowItem
   errors: {}
 });
 
-export function NewSampleDialog({ open, onClose, onSuccess, allowedCategories, labMode }: Props) {
+export function NewSampleDialog(props: Props) {
+  if (props.expected) {
+    return props.open ? <ExpectedSampleRegistration key={props.expected.id} expected={props.expected}
+      onClose={props.onClose} onSuccess={props.onSuccess} /> : null;
+  }
+  return <BatchSampleRegistration {...props} />;
+}
+
+function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, labMode }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("receiving");
   const [step, setStep] = useState<1 | 2>(1);

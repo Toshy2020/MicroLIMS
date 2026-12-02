@@ -343,6 +343,12 @@ ErpMappingController.UpdateDecision(Int32, SaveErpDecisionMappingRequest, Cancel
 ErpMappingController.UpdatePlant(Int32, SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
 ErpOutboundAgentController.ConfirmWritten(Guid, CancellationToken): (agent)
 ErpOutboundAgentController.GetNext(CancellationToken): (agent)
+ErpMonitorController.InboxPayload(Int64, CancellationToken): SystemAdministrator,SectionHead,Qa
+ErpMonitorController.ListInbox(ErpMonitorFilter, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa
+ErpMonitorController.ListOutbox(ErpMonitorFilter, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa
+ErpMonitorController.OutboxPayload(Int64, CancellationToken): SystemAdministrator,SectionHead,Qa
+ErpMonitorController.Reprocess(Int64, CancellationToken): SystemAdministrator
+ErpMonitorController.UnmappedResults(Int32, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpOutboxController.ReleaseHold(Int64, ReleaseHeldOutboxMessageRequest, CancellationToken): Qa
 ErpOutboxController.Retry(Int64, CancellationToken): SystemAdministrator
 ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst

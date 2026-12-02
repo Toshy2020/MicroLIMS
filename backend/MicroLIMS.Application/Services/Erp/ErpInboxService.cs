@@ -321,13 +321,19 @@ public class ErpInboxService
         var notificationsToDispatch = await UnitOfWork.RunAsync(_db, async () =>
         {
             _db.CurrentUserId = userId;
-            var trackedInbox = await _db.IntegrationInboxMessages.FirstAsync(m => m.Id == inboxMessageId, ct);
-            var txNowUtc = _clock.UtcNow.UtcDateTime;
-            if (!CanReprocess(trackedInbox, txNowUtc))
-                throw new BusinessRuleException(MessageCodes.ErpInboxNotRefused, "Only refused inbox messages can be reprocessed.");
+            var previousStatus = existing.Status;
+            var claimAt = existing.LastProcessingAttemptAtUtc is { } previous && nowUtc < previous.AddTicks(TimeSpan.TicksPerMicrosecond)
+                ? previous.AddTicks(TimeSpan.TicksPerMicrosecond)
+                : nowUtc;
+            var claimed = await _db.IntegrationInboxMessages
+                .Where(m => m.Id == inboxMessageId && m.Status == previousStatus
+                    && m.LastProcessingAttemptAtUtc == existing.LastProcessingAttemptAtUtc)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.LastProcessingAttemptAtUtc, claimAt), ct);
+            if (claimed != 1)
+                throw new BusinessRuleException(MessageCodes.ErpInboxReprocessChanged, "The inbox message changed. Refresh before reprocessing.");
 
-            var previousStatus = trackedInbox.Status;
-            trackedInbox.LastProcessingAttemptAtUtc = txNowUtc;
+            var trackedInbox = await _db.IntegrationInboxMessages.FirstAsync(m => m.Id == inboxMessageId, ct);
+            trackedInbox.LastProcessingAttemptAtUtc = claimAt;
             var outcome = await DispatchHandlerAsync(trackedInbox.Type, trackedInbox.PayloadJson, ct);
 
             trackedInbox.Status = outcome.Accepted ? IntegrationInboxStatus.Processed : IntegrationInboxStatus.Refused;
@@ -348,8 +354,8 @@ public class ErpInboxService
                 changes:
                 [
                     new AuditFieldChange("Status", previousStatus.ToString(), trackedInbox.Status.ToString()),
-                    new AuditFieldChange("ResultEntity", null, trackedInbox.ResultEntity),
-                    new AuditFieldChange("ResultId", null, trackedInbox.ResultId?.ToString(CultureInfo.InvariantCulture))
+                    new AuditFieldChange("ResultEntity", existing.ResultEntity, trackedInbox.ResultEntity),
+                    new AuditFieldChange("ResultId", existing.ResultId?.ToString(CultureInfo.InvariantCulture), trackedInbox.ResultId?.ToString(CultureInfo.InvariantCulture))
                 ],
                 cancellationToken: ct);
 

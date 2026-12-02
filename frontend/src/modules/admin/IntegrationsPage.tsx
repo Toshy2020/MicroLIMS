@@ -13,6 +13,7 @@ import { getErrorMessage } from "../../utils/errorMessage";
 import { TestActionDialog } from "./TestActionDialog";
 import { TestSendOutcome } from "./TestSendOutcome";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
+import { IntegrationClientsCard } from "../erp/IntegrationClientsCard";
 import { i18n, useTranslation } from "../../i18n";
 import { IntegrationAgent, IntegrationsService, SmtpStatus, StorageProbeResult, StorageStatus } from "./services/IntegrationsService";
 
@@ -235,6 +236,7 @@ export function IntegrationsPage() {
         </Paper>
       )}
 
+      {permissions.includes(PERMISSIONS.ERP_CONFIGURE) && <IntegrationClientsCard />}
       {canManageUsers && <EmailDeliveryCard />}
 
       {storage && (

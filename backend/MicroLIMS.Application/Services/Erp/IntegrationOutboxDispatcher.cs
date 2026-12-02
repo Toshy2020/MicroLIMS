@@ -125,8 +125,10 @@ public sealed class IntegrationOutboxDispatcher
         var message = await UnitOfWork.RunAsync(_db, async () =>
         {
             _db.CurrentUserId = userId;
-            var tracked = await _db.IntegrationOutboxMessages
-                .FirstOrDefaultAsync(m => m.Id == outboxMessageId, ct)
+            var tracked = await _db.IntegrationOutboxMessages.AsNoTracking()
+                .Where(m => m.Id == outboxMessageId && m.Channel == IntegrationOutboxChannel.Erp)
+                .Select(m => new { m.Id, m.Status, m.Attempts, m.Channel, m.Type, m.MessageGuid, m.SampleId })
+                .FirstOrDefaultAsync(ct)
                 ?? throw new NotFoundException(
                     MessageCodes.ErpOutboxMessageNotFound,
                     $"Outbox message {outboxMessageId} was not found.",
@@ -136,14 +138,18 @@ public sealed class IntegrationOutboxDispatcher
                 throw new BusinessRuleException(MessageCodes.ErpOutboxNotFailed, "Only failed outbox messages can be retried.");
 
             var prevAttempts = tracked.Attempts;
-            tracked.Status = IntegrationOutboxStatus.Pending;
-            tracked.Attempts = 0;
-            tracked.NextAttemptAtUtc = now;
-            tracked.LastError = null;
-            tracked.PickedUpByAgentCode = null;
-            tracked.PickedUpAtUtc = null;
-
-            await _db.SaveChangesAsync(ct);
+            var affected = await _db.IntegrationOutboxMessages
+                .Where(m => m.Id == tracked.Id && m.Channel == IntegrationOutboxChannel.Erp
+                    && m.Status == IntegrationOutboxStatus.Failed && m.Attempts == prevAttempts)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.Status, IntegrationOutboxStatus.Pending)
+                    .SetProperty(m => m.Attempts, 0)
+                    .SetProperty(m => m.NextAttemptAtUtc, now)
+                    .SetProperty(m => m.LastError, (string?)null)
+                    .SetProperty(m => m.PickedUpByAgentCode, (string?)null)
+                    .SetProperty(m => m.PickedUpAtUtc, (DateTime?)null), ct);
+            if (affected != 1)
+                throw new BusinessRuleException(MessageCodes.ErpOutboxNotFailed, "Only failed outbox messages can be retried.");
 
             await _audit.RecordUserEventAsync(
                 "ERP_OUTBOX_MANUAL_RETRY",
@@ -163,7 +169,7 @@ public sealed class IntegrationOutboxDispatcher
             return tracked;
         }, ct);
 
-        return new ErpOutboxRetryDto(message.Id, message.MessageGuid, message.Status, message.Attempts, message.NextAttemptAtUtc);
+        return new ErpOutboxRetryDto(message.Id, message.MessageGuid, IntegrationOutboxStatus.Pending, 0, now);
     }
 
     private async Task RecoverExpiredSendingAsync(DateTime now, int maxAttempts, CancellationToken ct)

@@ -15,6 +15,7 @@ const INTRODUCTION = "01-introduction";
 export const HELP_MAP: Record<string, HelpTarget> = {
   "/my-work": { chapterId: "45-my-work" },
   "/dashboard": { chapterId: "08-dashboard" },
+  "/erp/messages": { chapterId: "41-integrations" },
   "/receiving": { chapterId: "12-sample-receiving" },
   "/receiving/tracking": { chapterId: "11-sample-management" },
 
@@ -107,11 +108,13 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/notifications": { chapterId: "09-notifications-messages" },
   "/messages": { chapterId: "09-notifications-messages" },
   "/discussions": { chapterId: "09-notifications-messages" },
-  "/receiving-testing": { chapterId: "14-testing-workspace" }
+  "/receiving-testing": { chapterId: "14-testing-workspace" },
+  "/erp/mappings": { chapterId: "41-integrations" }
 };
 
 // Parent sections for locations no key owns.
 const SECTION_FALLBACKS: [string, string][] = [
+  ["/erp", "41-integrations"],
   ["/oos-tracking", "20-oos-tracking"],
   ["/laboratory-configuration", "32-laboratory-configuration"],
   ["/sections", "07-navigation"],

@@ -149,6 +149,7 @@ public sealed class ErpDecisionPayloadBuilder(
         var codes = orders.Select(o => o.TestCode).Distinct().ToArray();
         var mappings = await db.ErpCharacteristicMappings.AsNoTracking()
             .Where(m => m.IsActive && codes.Contains(m.TestCode))
+            .Select(m => new { m.TestCode, m.ParameterName, m.Characteristic })
             .ToListAsync(ct);
         var byParameter = mappings.ToDictionary(m => (m.TestCode, m.ParameterName), m => m.Characteristic);
 

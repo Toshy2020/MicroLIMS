@@ -241,6 +241,9 @@ export function resolveTraceabilityRoute(
 // MicroLIMS.Shared/Constants/PermissionConstants.cs - the backend is
 // still the enforcement point; this only decides what to render.
 export const PERMISSIONS = {
+  ERP_CONFIGURE: "Erp.Configure",
+  ERP_MONITOR: "Erp.Monitor",
+  ERP_APPROVE_CORRECTION: "Erp.ApproveCorrection",
   USERS_MANAGE: "Users.Manage",
   ROLES_MANAGE: "Roles.Manage",
   AUDIT_VIEW: "Audit.View",

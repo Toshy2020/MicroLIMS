@@ -616,6 +616,7 @@
   "Erp.ManualTaskAlreadyClosed": "This manual SAP correction task is already closed.",
   "Erp.ManualTaskCloseCommentRequired": "A closing comment is required to close a manual SAP correction task.",
   "Erp.ManualTaskCloseCommentTooLong": "Manual correction task closing comment cannot exceed {{maxLength}} characters.",
+  "Erp.InboxReprocessChanged": "The inbox message changed. Refresh before reprocessing.",
   "Erp.InboxNotRefused": "Only refused inbox messages can be reprocessed.",
   "Erp.OutboxMessageNotFound": "Outbox message {{messageId}} was not found.",
   "Erp.OutboxNotAwaitingAgent": "Only outbox messages awaiting agent pickup can be confirmed as written.",

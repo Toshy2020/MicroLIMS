@@ -196,7 +196,14 @@ const STATUS_TONE: Record<string, StatusTone> = {
   Proposed: "info",
   Assessed: "action",
   ApprovedForImplementation: "notDetected",
-  LabReported: "action"
+  LabReported: "action",
+
+  // ERP inbox/outbox message delivery states (Received, Pending, Failed, Active, Inactive are mapped above).
+  Processed: "notDetected",
+  Refused: "detected",
+  Sending: "info",
+  Delivered: "notDetected",
+  Held: "inconclusive"
 };
 
 export function statusTone(status: string): StatusTone {

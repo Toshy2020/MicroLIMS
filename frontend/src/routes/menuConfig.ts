@@ -91,6 +91,7 @@ export interface MenuContext {
 // Menu Items
 const myWorkItem: MenuItem = { label: "My Work", path: "/my-work", description: "Tests, reviews, approvals, and tasks waiting for your action.", icon: ListAltOutlinedIcon, group: "OVERVIEW", badge: "myWork" };
 const dashboardItem: MenuItem = { label: "Dashboard", path: "/dashboard", description: "Your work and the laboratory's queues at a glance.", icon: SpaceDashboardOutlinedIcon, group: "OVERVIEW" };
+const erpMessagesItem: MenuItem = { label: "ERP Messages", path: "/erp/messages", icon: SwapHorizOutlinedIcon, group: "OVERVIEW", permission: PERMISSIONS.ERP_MONITOR };
 const QUALITY_COMPLIANCE_GROUP = "QUALITY & COMPLIANCE";
 const reportsItem: MenuItem = { label: "Reports", path: "/reports", description: "Laboratory KPIs, trends and exportable reports.", icon: DescriptionOutlinedIcon, group: QUALITY_COMPLIANCE_GROUP };
 const oosTrackingItem: MenuItem = { label: "OOS Tracking", path: "/oos-tracking", description: "Out-of-specification investigations and their status.", icon: ReportProblemOutlinedIcon, group: QUALITY_COMPLIANCE_GROUP, permission: PERMISSIONS.OOS_VIEW };
@@ -301,7 +302,7 @@ function groupItems(items: MenuItem[]): MenuGroup[] {
 // laboratory area also needs membership in that lab (useMyLabs), or the
 // Sections.ViewAll permission for the read-only view of every lab.
 export function getGroupedMenu({ role, permissions, labCodes, physchemAreas }: MenuContext): MenuGroup[] {
-  const items: MenuItem[] = [myWorkItem, dashboardItem, receiveSampleItem, trackingBoardItem];
+  const items: MenuItem[] = [myWorkItem, dashboardItem, erpMessagesItem, receiveSampleItem, trackingBoardItem];
   if (labCodes.includes("MICRO")) items.push(microArea, microConfigArea);
   if (labCodes.includes("FP")) {
     const areas = physchemAreas ?? ["fp", "rmpm"];

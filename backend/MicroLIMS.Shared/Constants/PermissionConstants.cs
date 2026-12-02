@@ -197,6 +197,7 @@ public static class PermissionConstants
     public const string ErpMonitor = "Erp.Monitor";
     public const string ErpApproveCorrection = "Erp.ApproveCorrection";
 
+    public const string CustomersManage = "Customers.Manage";
     public const string ApiManage = "Api.Manage";
     public const string ApiViewAccessLog = "Api.ViewAccessLog";
 
@@ -231,7 +232,7 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -251,7 +252,7 @@ public static class PermissionConstants
         DashboardsLabOverview, DashboardsReview, KpiView, KpiViewTeam,
         SamplesTrackAll, MonitoringPlanView, DocumentsTrainingViewMatrix,
         SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview,
-        InstrumentsConfigure, ErpConfigure, ErpMonitor, ApiManage, ApiViewAccessLog
+        InstrumentsConfigure, ErpConfigure, ErpMonitor, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // Default grants for the built-in Quality Assurance role (RoleType.Qa):
@@ -294,7 +295,7 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

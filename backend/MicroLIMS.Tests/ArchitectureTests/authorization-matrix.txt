@@ -135,6 +135,10 @@ CryovialController.GetSummaryWord(Int32): SectionHead,Reviewer,Analyst
 CryovialController.MoveStorage(Int32, MoveCryovialStorageRequest): SectionHead
 CryovialController.PrepareCryovials(PrepareCryovialsHttpRequest): SectionHead,Reviewer,Analyst
 CryovialController.ThawVial(Int32, ThawVialRequest): SectionHead,Reviewer,Analyst
+CustomersController.Create(SaveCustomerRequest, CancellationToken): SystemAdministrator,SectionHead
+CustomersController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead
+CustomersController.List(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead
+CustomersController.Update(Int32, SaveCustomerRequest, CancellationToken): SystemAdministrator,SectionHead
 DashboardController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 DashboardController.GetAnalystMetrics(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 DashboardController.GetCategoryDistribution(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -746,10 +750,11 @@ SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
 SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 SampleController.ReceiptLabs(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleController.Receive(ReceiveItemBasedSampleRequest): SectionHead,Reviewer,Analyst
+SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.ReceiveBatch(BatchReceiveRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.SelectTests(Int32, SelectSampleTestsRequest, CancellationToken): SectionHead,Reviewer
 SampleController.Void(Int32, VoidSampleRequest, CancellationToken): SectionHead,Reviewer
+SampleCustomerController.Update(Int32, ChangeSampleCustomerRequest, CancellationToken): SectionHead,Reviewer
 SampleDocumentController.GetContent(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 SampleDocumentController.List(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 SampleDocumentController.Upload(Int32, IFormFile, CancellationToken, SampleDocumentType): SectionHead,Reviewer,Analyst

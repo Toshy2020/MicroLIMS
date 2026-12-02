@@ -4,6 +4,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
@@ -14,12 +15,12 @@ namespace MicroLIMS.Application.Services.Erp;
 
 public sealed record ReceiveFromExpectedRequest(
     string SampleQuantity, string SampledBy, int CauseOfTestingId, IReadOnlyCollection<int>? TargetSectionIds = null,
-    string? ProductionStage = null, string? Grade = null, string? ControlNumber = null);
+    string? ProductionStage = null, string? Grade = null, string? ControlNumber = null, int? CustomerId = null);
 
 public sealed record ExpectedSampleDto(
     int Id, string InspectionLotNumber, int ItemId, string ItemCode, string ItemName, string BatchNumber,
     string? ControlNumber, DateTime? MfgDate, DateTime? ExpDate, decimal? Quantity, string? Unit,
-    string? Supplier, string? SupplierBatch, IReadOnlyList<int> SectionIds);
+    string? Supplier, string? SupplierBatch, IReadOnlyList<int> SectionIds, int? CustomerId = null);
 
 public sealed class ExpectedSampleService(
     IMicroLimsDbContext db, IReceivingService receiving, IUserSectionScopeService scope, TimeProvider clock)
@@ -56,11 +57,11 @@ public sealed class ExpectedSampleService(
                 ItemCode = e.Item != null ? e.Item.Code : "",
                 ItemName = e.Item != null ? e.Item.Name : "",
                 e.BatchNumber, e.ControlNumber, e.MfgDate, e.ExpDate, e.Quantity, e.Unit,
-                e.Supplier, e.SupplierBatch, e.SectionIdsJson
+                e.Supplier, e.SupplierBatch, e.SectionIdsJson, e.CustomerId
             }).ToListAsync(ct);
         return rows.Select(e => new ExpectedSampleDto(e.Id, e.InspectionLotNumber, e.ItemId,
             e.ItemCode, e.ItemName, e.BatchNumber, e.ControlNumber, e.MfgDate, e.ExpDate, e.Quantity,
-            e.Unit, e.Supplier, e.SupplierBatch, ErpInboundPayloadHelper.ParseSectionIds(e.SectionIdsJson))).ToList();
+            e.Unit, e.Supplier, e.SupplierBatch, ErpInboundPayloadHelper.ParseSectionIds(e.SectionIdsJson), e.CustomerId)).ToList();
     }
 
     public Task<SampleDto> ReceiveAsync(
@@ -81,7 +82,11 @@ public sealed class ExpectedSampleService(
         EnsureExpected(expected.Status);
         var controlNumber = ResolveControlNumber(expected.ControlNumber, request.ControlNumber);
         var resolvedTargets = await ReceiptLabGuard.ResolveTargetsAsync(db, scope, userId, false, targets, ct);
+        var customerId = request.CustomerId ?? expected.CustomerId;
+        await CustomerService.EnsureActiveAsync(db, customerId, ct);
+
         db.CurrentUserId = userId;
+        expected.CustomerId = customerId;
         expected.Status = ExpectedSampleStatus.Received;
         expected.ReceivedAtUtc = clock.GetUtcNow().UtcDateTime;
         try
@@ -101,7 +106,7 @@ public sealed class ExpectedSampleService(
         var sampleDto = await receiving.ReceiveSampleAsync(new ItemBasedReceiveRequest(
             expected.ItemId, request.CauseOfTestingId, request.SampleQuantity, request.SampledBy,
             expected.BatchNumber, controlNumber, expected.MfgDate, expected.ExpDate,
-            request.ProductionStage, userId, resolvedTargets, request.Grade), ct);
+            request.ProductionStage, userId, resolvedTargets, request.Grade, expected.CustomerId), ct);
         var sample = await db.Samples.SingleAsync(s => s.Id == sampleDto.Id, ct);
         sample.ExpectedSampleId = expected.Id;
         sample.InspectionLotNumber = expected.InspectionLotNumber;

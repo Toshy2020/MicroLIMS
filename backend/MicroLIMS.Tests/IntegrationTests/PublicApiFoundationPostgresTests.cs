@@ -291,13 +291,55 @@ public class PublicApiFoundationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    public async Task Customers_Manage_is_enforced_and_duplicate_code_is_refused_case_insensitively()
+    {
+        const string customers = "/api/customers";
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
+        await using var host = app;
+        using var client = http;
+        var analyst = await _host.IssueTokenForRoleAsync(app, RoleType.Analyst);
+        var administrator = await _host.IssueTokenForRoleAsync(app, RoleType.SystemAdministrator);
+        var head = await _host.IssueTokenForRoleAsync(app, RoleType.SectionHead);
+        var request = new SaveCustomerRequest($"cust-{Guid.NewGuid():N}", "Test customer");
+
+        using (var denied = await SendAsync(http, HttpMethod.Post, customers, bearer: analyst, body: request))
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using (var denied = await SendAsync(http, HttpMethod.Get, customers, bearer: analyst))
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using (var created = await SendAsync(http, HttpMethod.Post, customers, bearer: administrator, body: request))
+            Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using (var listed = await SendAsync(http, HttpMethod.Get, customers, bearer: head))
+            Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+
+        var uppercase = request.Code.ToUpperInvariant();
+        await AssertCodeAsync(await SendAsync(http, HttpMethod.Post, customers, bearer: administrator,
+            body: request with { Code = uppercase, Name = "Duplicate" }), MessageCodes.CustomerDuplicateCode);
+
+        await using var verify = fixture.CreateDbContext();
+        var persisted = await verify.Customers.AsNoTracking().SingleAsync(c => c.Code == uppercase);
+        Assert.Equal(request.Name, persisted.Name);
+        Assert.True(persisted.IsActive);
+        var permission = await verify.Permissions.AsNoTracking().SingleAsync(p => p.Code == PermissionConstants.CustomersManage);
+        Assert.True(permission.IsEnforced);
+    }
+
+    [PostgresFact]
     public async Task Customer_scopes_and_rate_limit_are_validated_before_persistence()
     {
         var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
         await using var host = app;
         using var client = http;
         var admin = await _host.IssueTokenForRoleAsync(app, RoleType.SystemAdministrator);
-        var customer = Request(Settings() with { AccountType = ServiceAccountType.Customer, CustomerId = 1234 });
+        int customerId;
+        await using (var arrangeDb = fixture.CreateDbContext())
+        {
+            var customerRecord = new Customer
+                { Code = $"C-{Guid.NewGuid():N}".ToUpperInvariant(), Name = "Scope test customer" };
+            arrangeDb.Customers.Add(customerRecord);
+            await arrangeDb.SaveChangesAsync();
+            customerId = customerRecord.Id;
+        }
+        var customer = Request(Settings() with { AccountType = ServiceAccountType.Customer, CustomerId = customerId });
 
         foreach (var resource in new[] { PublicApiResource.Quality, PublicApiResource.Documents, PublicApiResource.Kpis })
             await AssertCodeAsync(await SendAsync(http, HttpMethod.Post, Accounts, bearer: admin,

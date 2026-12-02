@@ -4208,6 +4208,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("ExpDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -4268,6 +4271,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("InspectionLotNumber")
                         .IsUnique();
@@ -4353,6 +4358,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("CustomerId");
 
                     b.ToTable("IntegrationClients");
                 });
@@ -10660,6 +10667,44 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("ApiAccessLogEntries");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Customers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Customers_Code_Uppercase", " \"Code\" = upper(\"Code\") ");
+                        });
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.ServiceAccountScope", b =>
                 {
                     b.Property<int>("Id")
@@ -12657,6 +12702,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("integer");
 
@@ -12786,6 +12834,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("CauseOfTestingId");
 
                     b.HasIndex("ControlNumber");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("DepartmentId");
 
@@ -17619,6 +17669,11 @@ namespace MicroLIMS.Persistence.Migrations
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ExpectedSample", b =>
                 {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.Item", "Item")
                         .WithMany()
                         .HasForeignKey("ItemId")
@@ -17633,6 +17688,14 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Item");
 
                     b.Navigation("Sample");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClient", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClientKey", b =>
@@ -20167,6 +20230,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("CauseOfTestingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Department", "Department")
                         .WithMany()

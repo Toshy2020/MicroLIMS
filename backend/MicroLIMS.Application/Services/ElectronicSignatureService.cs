@@ -96,6 +96,7 @@ public class ElectronicSignatureService : IElectronicSignatureService
             MeaningOfSignature = meaning,
             EntityType = entityType,
             EntityId = entityId,
+            SignedAt = _time.GetUtcNow().UtcDateTime,
             Comment = comment,
             IpAddress = ipAddress
         };

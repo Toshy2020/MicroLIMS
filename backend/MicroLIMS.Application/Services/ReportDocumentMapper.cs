@@ -120,6 +120,7 @@ public static class ReportDocumentMapper
             identity.Add(("Prev. product", s.PreviousProductName ?? "-"));
             identity.Add(("Prev. batch", s.PreviousProductBatchNumber ?? s.BatchNumber ?? "-"));
         }
+        if (s.CustomerName is not null) identity.Add(("Customer", s.CustomerName));
         if (s.ProductionStage is not null) identity.Add(("Stage", s.ProductionStage));
         if (!afterCleaning) identity.Add(("Batch", s.BatchNumber ?? "-"));
         identity.Add(("Control", s.ControlNumber));

@@ -81,7 +81,8 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.ErpMonitor,
         PermissionConstants.ErpApproveCorrection,
         PermissionConstants.ApiManage,
-        PermissionConstants.ApiViewAccessLog
+        PermissionConstants.ApiViewAccessLog,
+        PermissionConstants.CustomersManage
     };
 
     // Migrations alone (no seeding) must leave both ERP permissions enforced. The grants on an
@@ -127,7 +128,7 @@ public class PermissionEnforcementMigrationPostgresTests
     }
 
     [PostgresFact]
-    public async Task AddPublicApi_grants_only_the_reviewed_built_in_roles()
+    public async Task Public_API_and_customer_migrations_grant_only_the_reviewed_built_in_roles()
     {
         await ScratchPostgresDatabase.RunAsync(async connectionString =>
         {
@@ -144,6 +145,10 @@ public class PermissionEnforcementMigrationPostgresTests
                     IsSystemRole = true, IsActive = true
                 };
                 arrangeDb.Roles.Add(administrator);
+                arrangeDb.Permissions.Add(new Permission
+                {
+                    Code = PermissionConstants.CustomersManage, Description = "Older customer permission", IsEnforced = false
+                });
                 foreach (var roleType in new[] { RoleType.SectionHead, RoleType.Qa, RoleType.Analyst })
                     arrangeDb.Roles.Add(new Role { Type = roleType, Name = $"Public API migration {roleType}", IsSystemRole = true, IsActive = true });
                 var usersManage = await arrangeDb.Permissions.SingleOrDefaultAsync(p => p.Code == PermissionConstants.UsersManage)
@@ -157,19 +162,22 @@ public class PermissionEnforcementMigrationPostgresTests
                 await actDb.Database.MigrateAsync();
 
             await using var db = ScratchPostgresDatabase.NewContext(connectionString);
-            string[] codes = [PermissionConstants.ApiManage, PermissionConstants.ApiViewAccessLog];
+            string[] codes = [PermissionConstants.ApiManage, PermissionConstants.ApiViewAccessLog, PermissionConstants.CustomersManage];
             var permissions = await db.Permissions.AsNoTracking().Where(p => codes.Contains(p.Code))
                 .Select(p => new { p.Code, p.IsEnforced }).ToDictionaryAsync(p => p.Code, p => p.IsEnforced);
             Assert.True(permissions[PermissionConstants.ApiManage]);
             Assert.True(permissions[PermissionConstants.ApiViewAccessLog]);
+            Assert.True(permissions[PermissionConstants.CustomersManage]);
 
             var grants = await db.RolePermissions.AsNoTracking().Where(rp => codes.Contains(rp.Permission!.Code))
                 .Select(rp => new { rp.Role!.Type, rp.Role.IsSystemRole, rp.Permission!.Code }).ToListAsync();
             Assert.All(grants, g => Assert.True(g.IsSystemRole));
-            Assert.Equal(3, grants.Count);
+            Assert.Equal(5, grants.Count);
             Assert.Equal(RoleType.SystemAdministrator, Assert.Single(grants, g => g.Code == PermissionConstants.ApiManage).Type);
             Assert.Equal(new[] { RoleType.SystemAdministrator, RoleType.Qa },
                 grants.Where(g => g.Code == PermissionConstants.ApiViewAccessLog).Select(g => g.Type).Order());
+            Assert.Equal(new[] { RoleType.SystemAdministrator, RoleType.SectionHead },
+                grants.Where(g => g.Code == PermissionConstants.CustomersManage).Select(g => g.Type).Order());
         });
     }
 

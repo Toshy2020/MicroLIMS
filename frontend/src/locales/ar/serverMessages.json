@@ -1,6 +1,11 @@
 {
   "PublicApi.RecordNotFound": "السجل غير موجود.",
   "PublicApi.InvalidFilter": "أدخل حالة صالحة وطابعًا زمنيًا لـ changedSince متضمنًا المنطقة الزمنية.",
+  "Customers.NotFound": "لم يتم العثور على العميل.",
+  "Customers.Invalid": "أدخل رمزًا واسمًا صالحين للعميل.",
+  "Customers.DuplicateCode": "يوجد عميل بهذا الرمز بالفعل.",
+  "Customers.Unavailable": "اختر عميلًا نشطًا.",
+  "Customers.ChangeSectionHeadRequired": "يجب أن يُجري رئيس القسم تصحيح العميل بعد القرار النهائي.",
   "PublicApi.RateLimited": "تم تجاوز الحد المسموح به لطلبات واجهة برمجة التطبيقات العامة. أعد المحاولة بعد المهلة المحددة.",
   "PublicApi.InvalidAccount": "أدخل نوعًا صالحًا لحساب الخدمة واسمه ومالكه والغرض منه وبيانات التواصل.",
   "PublicApi.InvalidCustomer": "تتطلب حسابات العملاء معرّف عميل موجبًا، ويجب تركه فارغًا للحسابات الداخلية.",

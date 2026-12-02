@@ -305,6 +305,7 @@ public interface IMicroLimsDbContext
     DbSet<LabelFormat> LabelFormats { get; }
 
     // Integration / ERP (E2)
+    DbSet<Customer> Customers { get; }
     DbSet<ServiceAccountScope> ServiceAccountScopes { get; }
     DbSet<ApiAccessLogEntry> ApiAccessLogEntries { get; }
     DbSet<IntegrationClient> IntegrationClients { get; }

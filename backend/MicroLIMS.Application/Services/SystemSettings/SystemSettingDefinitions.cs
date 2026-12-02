@@ -24,6 +24,7 @@ public static class SystemSettingKeys
     public const string SsoMode = "security.sso.mode";
     public const string SsoSessionMaxHours = "security.sso.sessionMaxHours";
 
+    public const string PublicApiAccessLogRetentionDays = "retention.apiAccessLog.retentionDays";
     public const string ErrorLogLowSeverityDays = "retention.errorLog.lowSeverityDays";
     public const string ErrorLogHighSeverityDays = "retention.errorLog.highSeverityDays";
     public const string ErrorLogIntervalHours = "retention.errorLog.intervalHours";
@@ -242,6 +243,9 @@ public static class SystemSettingDefinitions
             "Maximum hours a directory sign-in session may stay active before requiring a fresh sign-in with the company provider.",
             "hours", 1, 24, IsGxpRelevant: true),
 
+        new(SystemSettingKeys.PublicApiAccessLogRetentionDays, RetentionCategory, SystemSettingValueType.Integer, "730",
+            "How long public API access log entries are kept before pruning.",
+            "days", 30, 3650, LegacyConfigKey: "PublicApi:AccessLogRetentionDays"),
         new(SystemSettingKeys.ErrorLogLowSeverityDays, RetentionCategory, SystemSettingValueType.Integer, "180",
             "How long Info and Warning incidents are kept in the technical error log before they are pruned.",
             "days", 30, 3650, LegacyConfigKey: "ErrorMonitoring:Retention:LowSeverityRetentionDays"),

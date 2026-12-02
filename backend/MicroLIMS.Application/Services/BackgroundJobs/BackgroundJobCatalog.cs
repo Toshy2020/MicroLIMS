@@ -32,6 +32,11 @@ public static class BackgroundJobCatalog
             "Every 24 hours (SessionTokenCleanup:IntervalHours)",
             "Touches only RefreshTokens and PasswordResetTokens, which nothing references; no GxP record, audit trail or signature is read or changed. Safe to repeat."),
         new BackgroundJobDefinition(
+            "ApiAccessLogRetentionWorker", BackgroundJobClassification.Housekeeping,
+            "Prunes public API access log entries past retention.",
+            "Every 24 hours",
+            "Deletes expired access log entries under the approved retention policy. Safe to repeat."),
+        new BackgroundJobDefinition(
             "ErrorLogRetentionWorker", BackgroundJobClassification.Housekeeping,
             "Prunes incidents and error logs past their retention period.",
             "Every 24 hours (ErrorMonitoring:Retention:IntervalHours)",

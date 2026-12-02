@@ -197,6 +197,9 @@ public static class PermissionConstants
     public const string ErpMonitor = "Erp.Monitor";
     public const string ErpApproveCorrection = "Erp.ApproveCorrection";
 
+    public const string ApiManage = "Api.Manage";
+    public const string ApiViewAccessLog = "Api.ViewAccessLog";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
@@ -228,7 +231,7 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -248,7 +251,7 @@ public static class PermissionConstants
         DashboardsLabOverview, DashboardsReview, KpiView, KpiViewTeam,
         SamplesTrackAll, MonitoringPlanView, DocumentsTrainingViewMatrix,
         SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview,
-        InstrumentsConfigure, ErpConfigure, ErpMonitor
+        InstrumentsConfigure, ErpConfigure, ErpMonitor, ApiManage, ApiViewAccessLog
     };
 
     // Default grants for the built-in Quality Assurance role (RoleType.Qa):
@@ -262,7 +265,7 @@ public static class PermissionConstants
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
         QualityView, QualityRaise, QualityApprove, InstrumentsRead,
-        ErpMonitor, ErpApproveCorrection
+        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -291,7 +294,7 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

@@ -6,6 +6,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Attributes;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Persistence.Helpers;
@@ -364,6 +365,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<LabelFormat> LabelFormats => Set<LabelFormat>();
 
     // Integration / ERP (E2)
+    public DbSet<ServiceAccountScope> ServiceAccountScopes => Set<ServiceAccountScope>();
+    public DbSet<ApiAccessLogEntry> ApiAccessLogEntries => Set<ApiAccessLogEntry>();
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<IntegrationClientKey> IntegrationClientKeys => Set<IntegrationClientKey>();
     public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
@@ -868,6 +871,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     // architecture test scans exactly the entities that DO reach AuditLogs.
     public static readonly IReadOnlySet<Type> AuditCaptureExcludedTypes = new HashSet<Type>
     {
+        // append-only API access log; user-approved 2026-11-11, re-confirmed 2026-12-02
+        typeof(ApiAccessLogEntry),
         typeof(AuditLog),
         typeof(AuditEventChange), // append-only; excluded to prevent recursive audit
         typeof(MaterialDocumentAccessLog), // append-only; excluded to prevent recursive audit

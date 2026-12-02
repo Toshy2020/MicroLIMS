@@ -10,6 +10,9 @@ public static class ApplicationBuilderExtensions
         // First in the pipeline - ExceptionMiddleware needs the
         // correlation id to already exist when it catches.
         app.UseMiddleware<CorrelationIdMiddleware>();
+        // Observe the final HTTP status, including responses written by the exception handler.
+        app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/public"),
+            branch => branch.UseMiddleware<ApiAccessLogMiddleware>());
         app.UseMiddleware<ExceptionMiddleware>();
         app.UseMiddleware<RequestLoggingMiddleware>();
         return app;

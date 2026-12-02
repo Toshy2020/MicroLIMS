@@ -12,6 +12,10 @@ public class IntegrationClientConfiguration : IEntityTypeConfiguration<Integrati
         builder.Property(c => c.Code).IsRequired().HasMaxLength(50);
         builder.Property(c => c.Name).IsRequired().HasMaxLength(200);
         builder.Property(c => c.Kind).HasConversion<int>();
+        builder.Property(c => c.AccountType).HasConversion<int>();
+        builder.Property(c => c.Owner).HasMaxLength(200);
+        builder.Property(c => c.Purpose).HasMaxLength(500);
+        builder.Property(c => c.Contact).HasMaxLength(200);
         builder.Property(c => c.RevokeReason).HasMaxLength(500);
 
         builder.HasIndex(c => c.Code).IsUnique();

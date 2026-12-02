@@ -43,6 +43,7 @@ public class IntegrationClientService
     {
         var clients = await _db.IntegrationClients
             .AsNoTracking()
+            .Where(c => c.AccountType == null)
             .OrderBy(c => c.Code)
             .Select(c => new
             {
@@ -84,7 +85,7 @@ public class IntegrationClientService
     {
         var dto = await _db.IntegrationClients
             .AsNoTracking()
-            .Where(c => c.Id == clientId)
+            .Where(c => c.Id == clientId && c.AccountType == null)
             .Select(c => new IntegrationClientDto(
                 c.Id,
                 c.Version,
@@ -159,6 +160,10 @@ public class IntegrationClientService
 
         if (!Enum.IsDefined(kind))
             throw new BusinessRuleException(MessageCodes.ErpClientKindInvalid, "Select a valid integration client kind.");
+        if (kind == IntegrationClientKind.ServiceAccount)
+            throw new BusinessRuleException(
+                MessageCodes.PublicApiServiceAccountRequiresDedicatedEndpoint,
+                "Service accounts must be created through the Public API service accounts endpoint with an account type.");
 
         var now = _clock.UtcNow.UtcDateTime;
         var normalizedExpiresAtUtc = NormalizeOptionalUtc(expiresAtUtc);
@@ -336,10 +341,12 @@ public class IntegrationClientService
         await AuditAsync("INTEGRATION_CLIENT_REVOKED", client, adminUserId, trimmedReason, ct);
     }
 
+    // Configured public API accounts are managed under Api.Manage. Legacy
+    // E2 clients keep their existing lifecycle under Erp.Configure.
     private async Task<IntegrationClient> LoadClientWithKeysAsync(int clientId, CancellationToken ct) =>
         await _db.IntegrationClients
             .Include(c => c.Keys)
-            .FirstOrDefaultAsync(c => c.Id == clientId, ct)
+            .FirstOrDefaultAsync(c => c.Id == clientId && c.AccountType == null, ct)
         ?? throw NotFound(clientId);
 
     private static NotFoundException NotFound(int clientId) =>
@@ -359,7 +366,7 @@ public class IntegrationClientService
         }
     }
 
-    private static string ValidateRevokeReason(string reason)
+    internal static string ValidateRevokeReason(string reason)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(MessageCodes.ErpClientRevokeReasonRequired, "A reason is required to revoke an integration client or key.");
@@ -376,7 +383,7 @@ public class IntegrationClientService
         return trimmed;
     }
 
-    private static bool IsValidCode(string code)
+    internal static bool IsValidCode(string code)
     {
         foreach (var ch in code)
         {
@@ -386,7 +393,7 @@ public class IntegrationClientService
         return true;
     }
 
-    private static DateTime? NormalizeOptionalUtc(DateTime? value) =>
+    internal static DateTime? NormalizeOptionalUtc(DateTime? value) =>
         value switch
         {
             null => null,
@@ -419,7 +426,7 @@ public class IntegrationClientService
 
     // lims_client_{Code}_{32 random bytes, base64url}; the prefix is the first
     // characters of the random part, which identifies keys without revealing secret bits.
-    private static (string Key, string Prefix) NewKey(string code)
+    internal static (string Key, string Prefix) NewKey(string code)
     {
         var random = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         return ($"lims_client_{code}_{random}", random[..KeyPrefixLength]);

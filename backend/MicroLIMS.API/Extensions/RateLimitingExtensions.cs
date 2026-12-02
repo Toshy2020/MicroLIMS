@@ -1,7 +1,10 @@
 using System.Security.Claims;
+using System.Globalization;
+using MicroLIMS.Application.Services.PublicApi;
 using Microsoft.AspNetCore.RateLimiting;
 using MicroLIMS.API.Authorization;
 using MicroLIMS.Shared.Responses;
+using MicroLIMS.Shared.Messages;
 using System.Threading.RateLimiting;
 
 namespace MicroLIMS.API.Extensions;
@@ -25,6 +28,7 @@ public static class RateLimitingPolicies
     // Instrument-agent endpoints, per agent (not per address: several agents
     // can share a lab's public IP).
     public const string Agent = "agent";
+    public const string PublicApi = "PublicApi";
 }
 
 public static class RateLimitingExtensions
@@ -73,6 +77,10 @@ public static class RateLimitingExtensions
         var agent = Window(config, "RateLimiting:Agent", "PermitLimit",
             DefaultAgentPerWindow, DefaultAgentWindowSeconds);
 
+        var publicApiDefault = Math.Clamp(
+            config.GetValue<int?>("RateLimiting:PublicApi:PermitLimit") ?? ServiceAccountService.DefaultRequestsPerMinute,
+            1, ServiceAccountService.MaxRequestsPerMinute);
+
         services.AddRateLimiter(options =>
         {
             options.AddPolicy(RateLimitingPolicies.ClientErrors, httpContext =>
@@ -102,14 +110,38 @@ public static class RateLimitingExtensions
                         : ClientIp(httpContext),
                     agent));
 
+            options.AddPolicy(RateLimitingPolicies.PublicApi, httpContext =>
+            {
+                var rpm = publicApiDefault;
+                var partition = ClientIp(httpContext);
+                if (httpContext.User.TryGetPublicApiPrincipal(out var account))
+                {
+                    var claim = httpContext.User.FindFirst(ClientKeyDefaults.RequestsPerMinuteClaim)?.Value;
+                    if (int.TryParse(claim, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
+                        && limit is >= 1 and <= ServiceAccountService.MaxRequestsPerMinute)
+                        rpm = limit;
+
+                    partition = FormattableString.Invariant($"client:{account.ClientId}:{rpm}");
+                }
+                return FixedWindow(partition, (rpm, TimeSpan.FromSeconds(60)));
+            });
+
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                     context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
                 context.HttpContext.Response.ContentType = "application/json";
-                await context.HttpContext.Response.WriteAsJsonAsync(
-                    ApiResponse<object>.Fail("Too many requests. Please wait a moment and try again."), cancellationToken);
+                var apiPolicy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
+                var response = ApiResponse<object>.Fail("Too many requests. Please wait a moment and try again.");
+                if (apiPolicy?.PolicyName == RateLimitingPolicies.PublicApi)
+                {
+                    const string message = "Too many public API requests. Retry after the indicated delay.";
+                    response = ApiResponse<object>.Fail(message, null, null,
+                        [new ApiError(MessageCodes.PublicApiRateLimited, null, message)]);
+                }
+
+                await context.HttpContext.Response.WriteAsJsonAsync(response, cancellationToken);
             };
         });
 

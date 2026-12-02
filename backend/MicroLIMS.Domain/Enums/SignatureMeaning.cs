@@ -69,5 +69,7 @@ public enum SignatureMeaning
     ChangeRejected,
     ComplaintConcluded,
     QualityExtensionDecided,
-    ChangeControlGateChanged
+    ChangeControlGateChanged,
+    ErpCorrectionApproved,
+    ErpHeldMessageReleased
 }

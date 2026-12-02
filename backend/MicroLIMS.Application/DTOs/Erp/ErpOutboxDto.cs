@@ -25,3 +25,30 @@ public sealed record ErpOutboxRetryDto(
     IntegrationOutboxStatus Status,
     int Attempts,
     DateTime NextAttemptAtUtc);
+
+public sealed record ReleaseHeldOutboxMessageRequest(
+    string QaUsername,
+    string QaPassword,
+    string Reason);
+
+public sealed record ErpOutboxReleaseDto(
+    long Id,
+    Guid MessageGuid,
+    IntegrationOutboxStatus Status,
+    int Attempts,
+    DateTime NextAttemptAtUtc,
+    bool PayloadRebuilt);
+
+public sealed record CloseManualCorrectionTaskRequest(string Comment);
+
+public sealed record ErpManualCorrectionTaskDto(
+    int Id,
+    uint Version,
+    int SampleId,
+    string InspectionLotNumber,
+    DateTime CreatedAtUtc,
+    int CreatedByUserId,
+    string Reason,
+    int? ClosedByUserId,
+    DateTime? ClosedAtUtc,
+    string? ClosedComment);

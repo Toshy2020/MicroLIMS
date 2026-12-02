@@ -41,4 +41,6 @@ public static class UniqueIndexNames
     public const string ExpectedSampleInspectionLotNumber = "IX_ExpectedSamples_InspectionLotNumber";
     public const string ItemCode = "IX_Items_Code";
     public const string ItemExternalCode = "IX_Items_ExternalCode";
+
+    public const string ErpManualCorrectionOpenSample = "UX_ErpManualCorrectionTasks_OpenSample";
 }

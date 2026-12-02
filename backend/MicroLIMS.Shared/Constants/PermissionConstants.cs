@@ -291,7 +291,7 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure
+        ErpConfigure, ErpMonitor, ErpApproveCorrection
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

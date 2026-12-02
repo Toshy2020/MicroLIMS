@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Responses;
@@ -38,9 +39,9 @@ public record AssignAnalystRequest(int? AnalystUserId, string? Reason);
 
 public record AssignTestAnalystsRequest(List<TestAnalystAssignment> Assignments, string? Reason);
 
-public record VoidSampleRequest(string Reason, string Password);
+public record VoidSampleRequest(string Reason, string Password, PostDecisionApproval? QaApproval = null);
 
-public record AddLaboratoryRequest(int SectionId, string Password, string Reason);
+public record AddLaboratoryRequest(int SectionId, string Password, string Reason, PostDecisionApproval? QaApproval = null);
 
 public record SelectSampleTestsRequest(List<string> TestCodes, string Password, string? Comment);
 
@@ -179,7 +180,7 @@ public class SampleController : ControllerBase
     {
         await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct);
         var sample = await _correctionService.VoidAsync(
-            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct, request.QaApproval);
         return Ok(ApiResponse<object>.Ok(sample));
     }
 
@@ -205,10 +206,10 @@ public class SampleController : ControllerBase
     // same sample, same reference number.
     [HttpPost("{id}/laboratories")]
     [Authorize(Policy = PermissionConstants.SamplesReceive)]
-    public async Task<IActionResult> AddLaboratory(int id, AddLaboratoryRequest request)
+    public async Task<IActionResult> AddLaboratory(int id, AddLaboratoryRequest request, CancellationToken ct = default)
     {
         await _addLaboratory.AddAsync(id, request.SectionId, CurrentUserId, request.Password, request.Reason,
-            HttpContext.Connection.RemoteIpAddress?.ToString());
+            HttpContext.Connection.RemoteIpAddress?.ToString(), request.QaApproval, ct);
         return Ok(ApiResponse<object>.Ok(new { }));
     }
 }

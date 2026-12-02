@@ -318,6 +318,8 @@ EquipmentWorkController.GetMaintenanceLog(Int32): SystemAdministrator,SectionHea
 EquipmentWorkController.RecordCalibration(Int32, RecordCalibrationRequest): SectionHead,Reviewer,Analyst
 EquipmentWorkController.VoidLogEntry(Int32, VoidLogEntryRequest): SectionHead,Reviewer,Analyst
 ErpInboundController.Receive(ErpInboundEnvelope, CancellationToken): (agent)
+ErpManualCorrectionTasksController.Close(Int32, CloseManualCorrectionTaskRequest, CancellationToken): Qa
+ErpManualCorrectionTasksController.List(Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpMappingController.CreateCategory(SaveErpCategoryMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.CreateCharacteristic(SaveErpCharacteristicMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.CreateDecision(SaveErpDecisionMappingRequest, CancellationToken): SystemAdministrator
@@ -341,6 +343,7 @@ ErpMappingController.UpdateDecision(Int32, SaveErpDecisionMappingRequest, Cancel
 ErpMappingController.UpdatePlant(Int32, SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
 ErpOutboundAgentController.ConfirmWritten(Guid, CancellationToken): (agent)
 ErpOutboundAgentController.GetNext(CancellationToken): (agent)
+ErpOutboxController.ReleaseHold(Int64, ReleaseHeldOutboxMessageRequest, CancellationToken): Qa
 ErpOutboxController.Retry(Int64, CancellationToken): SystemAdministrator
 ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst
 ExpectedSampleController.Receive(Int32, ReceiveFromExpectedRequest, CancellationToken): SectionHead,Reviewer,Analyst
@@ -722,7 +725,7 @@ RoleController.Update(Int32, UpdateRoleRequest): SystemAdministrator
 RoleController.UpdatePermissions(Int32, UpdateRolePermissionsRequest): SystemAdministrator
 SampleApprovalController.CloseTesting(Int32, Int32, CloseSectionTestingRequest, CancellationToken): SectionHead
 SampleApprovalController.Decide(Int32, DecideSampleApprovalRequest, CancellationToken): SectionHead
-SampleController.AddLaboratory(Int32, AddLaboratoryRequest): SectionHead
+SampleController.AddLaboratory(Int32, AddLaboratoryRequest, CancellationToken): SectionHead
 SampleController.AssignAnalyst(Int32, AssignAnalystRequest, CancellationToken): SectionHead
 SampleController.AssignTestAnalysts(Int32, AssignTestAnalystsRequest, CancellationToken): SectionHead
 SampleController.AssignmentOptions(Int32, CancellationToken): SectionHead

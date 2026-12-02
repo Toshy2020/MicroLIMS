@@ -1,4 +1,5 @@
 using MicroLIMS.Application.Services.Competency;
+using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
@@ -58,12 +59,20 @@ public class SampleCorrectionService
     private readonly IAuditEventService _audit;
     private readonly TimeProvider _time;
     private readonly ICompetencyGuard? _competency;
+    private readonly PostDecisionCorrectionGate? _postDecisionGate;
 
-    public SampleCorrectionService(IMicroLimsDbContext db, IElectronicSignatureService signatures, IAuditEventService audit, TimeProvider? timeProvider = null, ICompetencyGuard? competency = null)
+    public SampleCorrectionService(
+        IMicroLimsDbContext db,
+        IElectronicSignatureService signatures,
+        IAuditEventService audit,
+        TimeProvider? timeProvider = null,
+        ICompetencyGuard? competency = null,
+        PostDecisionCorrectionGate? postDecisionGate = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _competency = competency;
+        _postDecisionGate = postDecisionGate;
         _signatures = signatures;
         _audit = audit;
     }
@@ -317,10 +326,24 @@ public class SampleCorrectionService
     internal static ActionCheck CheckVoid(Sample sample) =>
         sample.Status == SampleStatus.Voided ? ActionCheck.No("Sample is already voided.") : ActionCheck.Ok;
 
-    public Task<SampleDto> VoidAsync(int sampleId, string reason, string password, int actingUserId, string? ipAddress, CancellationToken ct = default) =>
-        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, ct), ct);
+    public Task<SampleDto> VoidAsync(
+        int sampleId,
+        string reason,
+        string password,
+        int actingUserId,
+        string? ipAddress,
+        CancellationToken ct = default,
+        PostDecisionApproval? qaApproval = null) =>
+        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, qaApproval, ct), ct);
 
-    private async Task<SampleDto> VoidCoreAsync(int sampleId, string reason, string password, int actingUserId, string? ipAddress, CancellationToken ct = default)
+    private async Task<SampleDto> VoidCoreAsync(
+        int sampleId,
+        string reason,
+        string password,
+        int actingUserId,
+        string? ipAddress,
+        PostDecisionApproval? qaApproval = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
@@ -334,6 +357,9 @@ public class SampleCorrectionService
 
         // Signs first - a failed verification voids nothing.
         _db.CurrentUserId = actingUserId;
+        if (_postDecisionGate is not null)
+            await _postDecisionGate.EnsureAllowedAsync(sample.Id, PostDecisionChangeKind.Void, qaApproval, ipAddress, ct);
+
         await _signatures.SignAsync(actingUserId, password, SignatureMeaning.SampleVoided,
             ReviewEntityTypes.Sample, sample.Id, trimmedReason, ipAddress, ct);
 

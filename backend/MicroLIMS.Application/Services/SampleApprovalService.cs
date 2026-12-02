@@ -481,7 +481,7 @@ public class SampleApprovalService
         ArchivedRecord? archived = null;
         if (document is not null)
         {
-            archived = await _archive.ArchiveAsync(ReviewEntityTypes.Sample, sample.Id, document, archiveLabel, userId);
+            archived = await _archive.ArchiveAsync(ReviewEntityTypes.Sample, sample.Id, document, archiveLabel, userId, sample.CustomerId, ct);
         }
 
         foreach (var hook in _finalDecisionHooks)

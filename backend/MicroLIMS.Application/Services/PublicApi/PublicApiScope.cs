@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.PublicApi;
 
-public sealed record PublicApiPrincipal(int ClientId, int KeyId, ServiceAccountType AccountType, int? CustomerId);
+public sealed record PublicApiPrincipal(int ClientId, int KeyId, ServiceAccountType AccountType, int? CustomerId, string? ClientCode = null);
 
 public sealed class PublicApiScope(IMicroLimsDbContext db)
 {
@@ -28,10 +28,13 @@ public sealed class PublicApiScope(IMicroLimsDbContext db)
 
     public IQueryable<Sample> ApplySamples(IQueryable<Sample> samples, PublicApiPrincipal principal,
         PublicApiResource resource)
+        => ApplySampleSections(PublicApiCustomerScope.Apply(samples, principal), principal, resource);
+
+    internal IQueryable<Sample> ApplySampleSections(IQueryable<Sample> samples, PublicApiPrincipal principal,
+        PublicApiResource resource)
     {
         var sections = AllowedSections(principal, resource);
-
-        return ApplySampleCustomerPredicate(samples, principal).Where(s => sections.Any(section =>
+        return samples.Where(s => sections.Any(section =>
             section == null || s.LabSectionId == section
             || s.TestOrders.Any(o => o.SectionId == section)
             || s.SectionSignoffs.Any(so => so.SectionId == section)
@@ -39,9 +42,6 @@ public sealed class PublicApiScope(IMicroLimsDbContext db)
                 && ("," + s.PendingTargetSectionIds + ",").Contains("," + section.ToString() + ","))));
     }
 
-    // E3 T3: add the Sample.CustomerId match and final-decision predicate here.
-    private static IQueryable<Sample> ApplySampleCustomerPredicate(IQueryable<Sample> samples, PublicApiPrincipal principal) =>
-        principal.AccountType == ServiceAccountType.Internal ? samples : samples.Where(_ => false);
 
     public async Task<PublicApiGrants> LoadAsync(PublicApiPrincipal principal, CancellationToken ct = default)
     {

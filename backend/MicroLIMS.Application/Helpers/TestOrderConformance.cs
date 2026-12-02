@@ -14,6 +14,60 @@ public static class TestOrderConformance
     internal static bool UsesLocationResults(int locationCount, bool hasParameterResults) =>
         locationCount > 0 && (locationCount != 1 || !hasParameterResults);
 
+    internal static (string Value, ResultStatus Status) LocationPathogenResult(
+        GrowthObservation growth, string? locationValue, ResultStatus? locationStatus,
+        IReadOnlyCollection<GrowthObservation> plates)
+    {
+        string reportedResult;
+        ResultStatus status;
+
+        if (plates.Count > 0)
+        {
+            var allConforming = plates.All(p => p == GrowthObservation.GrowthConforming);
+            var allNoGrowth = plates.All(p => p == GrowthObservation.NoGrowth);
+
+            if (allConforming)
+            {
+                reportedResult = "Detected (+)";
+                status = ResultStatus.OutOfSpecification;
+            }
+            else if (allNoGrowth)
+            {
+                reportedResult = "Not Detected (-)";
+                status = ResultStatus.WithinLimits;
+            }
+            else
+            {
+                reportedResult = "Inconclusive (Retest)";
+                status = ResultStatus.RequiresReview;
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(locationValue) && locationStatus != ResultStatus.PendingConfirmation)
+        {
+            reportedResult = locationValue;
+            status = locationStatus switch
+            {
+                ResultStatus.Detected => ResultStatus.OutOfSpecification,
+                ResultStatus.Absent or null => ResultStatus.WithinLimits,
+                _ => locationStatus.Value
+            };
+        }
+        else
+        {
+            reportedResult = growth switch
+            {
+                GrowthObservation.NoGrowth => "Not Detected (-)",
+                GrowthObservation.GrowthNonConforming => "Growth Non-Conforming",
+                GrowthObservation.GrowthConforming => "Growth Conforming (Presumptive +)",
+                _ => "—"
+            };
+            status = growth == GrowthObservation.NoGrowth
+                ? ResultStatus.WithinLimits
+                : ResultStatus.PendingConfirmation;
+        }
+        return (reportedResult, status);
+    }
+
     // One verdict per recorded result: each location, each measured
     // parameter, the count reading, or the single qualitative call.
     public static IEnumerable<ResultConformance> Outcomes(TestOrderSummaryDetailDto t) =>

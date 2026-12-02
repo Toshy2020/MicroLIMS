@@ -105,6 +105,8 @@ public class DataExportAuditService
             // Service accounts have no human UserId.
             UserId = 0,
             UserName = $"IntegrationClient:{principal.ClientId}",
+            ServiceAccountClientId = principal.ClientId,
+            ServiceAccountClientCode = principal.ClientCode,
             ExportedAt = _time.GetUtcNow().UtcDateTime,
             FilterJson = JsonSerializer.Serialize(new { principal.ClientId, principal.KeyId, number, archiveId, contentSha256 }),
             RowCount = 1,

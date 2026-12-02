@@ -191,49 +191,9 @@ public static class SampleSummaryTestOrderBuilder
         {
             locationDtos = orderPathogenObs.Select(obs =>
             {
-                string reportedResult;
-                ResultStatus status;
-
-                if (obs.ConfirmatoryPlateObservations != null && obs.ConfirmatoryPlateObservations.Count > 0)
-                {
-                    var plates = obs.ConfirmatoryPlateObservations.ToList();
-                    var allConforming = plates.All(p => p.Observation == GrowthObservation.GrowthConforming);
-                    var allNoGrowth = plates.All(p => p.Observation == GrowthObservation.NoGrowth);
-
-                    if (allConforming)
-                    {
-                        reportedResult = "Detected (+)";
-                        status = ResultStatus.OutOfSpecification;
-                    }
-                    else if (allNoGrowth)
-                    {
-                        reportedResult = "Not Detected (-)";
-                        status = ResultStatus.WithinLimits;
-                    }
-                    else
-                    {
-                        reportedResult = "Inconclusive (Retest)";
-                        status = ResultStatus.RequiresReview;
-                    }
-                }
-                else if (obs.SampleLocation != null && !string.IsNullOrWhiteSpace(obs.SampleLocation.ReportedResult) && obs.SampleLocation.Status != ResultStatus.PendingConfirmation)
-                {
-                    reportedResult = obs.SampleLocation.ReportedResult;
-                    status = obs.SampleLocation.Status == ResultStatus.Detected ? ResultStatus.OutOfSpecification : obs.SampleLocation.Status == ResultStatus.Absent ? ResultStatus.WithinLimits : obs.SampleLocation.Status ?? ResultStatus.WithinLimits;
-                }
-                else
-                {
-                    reportedResult = obs.GrowthObservation switch
-                    {
-                        GrowthObservation.NoGrowth => "Not Detected (-)",
-                        GrowthObservation.GrowthNonConforming => "Growth Non-Conforming",
-                        GrowthObservation.GrowthConforming => "Growth Conforming (Presumptive +)",
-                        _ => "—"
-                    };
-                    status = obs.GrowthObservation == GrowthObservation.NoGrowth
-                        ? ResultStatus.WithinLimits
-                        : ResultStatus.PendingConfirmation;
-                }
+                var (reportedResult, status) = TestOrderConformance.LocationPathogenResult(obs.GrowthObservation,
+                    obs.SampleLocation?.ReportedResult, obs.SampleLocation?.Status,
+                    obs.ConfirmatoryPlateObservations?.Select(p => p.Observation).ToArray() ?? []);
 
                 return new SampleLocationDetailDto
                 {

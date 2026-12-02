@@ -36,7 +36,7 @@ public class RecordArchiveService
     }
 
     public async Task<ArchivedRecord?> ArchiveAsync(
-        string entityType, int entityId, ReportDocument document, string reason, int userId)
+        string entityType, int entityId, ReportDocument document, string reason, int userId, int? customerId = null, CancellationToken ct = default)
     {
         try
         {
@@ -47,14 +47,15 @@ public class RecordArchiveService
             var path = await _storage.SaveAsync(fileName, bytes);
 
             var performedByName = await _db.Users
-                .Where(u => u.Id == userId)
+                .AsNoTracking().Where(u => u.Id == userId)
                 .Select(u => u.FullName)
-                .FirstOrDefaultAsync() ?? "Unknown";
+                .FirstOrDefaultAsync(ct) ?? "Unknown";
 
             var archived = new ArchivedRecord
             {
                 EntityType = entityType,
                 EntityId = entityId,
+                CustomerId = customerId,
                 DocumentId = document.DocumentId,
                 FileName = fileName,
                 StoragePath = path,
@@ -67,7 +68,7 @@ public class RecordArchiveService
             };
 
             _db.ArchivedRecords.Add(archived);
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             return archived;
         }
         catch (Exception ex)

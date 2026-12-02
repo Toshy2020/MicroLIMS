@@ -12,15 +12,17 @@ namespace MicroLIMS.Tests.UnitTests;
 public sealed class PublicV1QueryTests
 {
     [Fact]
-    public void Archives_without_frozen_attribution_are_hidden_from_customer_accounts()
+    public void Archives_use_frozen_customer_attribution_for_customer_accounts()
     {
-        var archive = new ArchivedRecord { DocumentId = "SAMPLE-1" };
-        var archives = new[] { archive }.AsQueryable();
+        var legacy = new ArchivedRecord { DocumentId = "SAMPLE-1" };
+        var own = new ArchivedRecord { DocumentId = "SAMPLE-2", CustomerId = 42 };
+        var other = new ArchivedRecord { DocumentId = "SAMPLE-3", CustomerId = 43 };
+        var archives = new[] { legacy, own, other }.AsQueryable();
         var customer = new PublicApiPrincipal(1, 1, ServiceAccountType.Customer, 42);
         var internalAccount = new PublicApiPrincipal(2, 2, ServiceAccountType.Internal, null);
 
-        Assert.Empty(PublicV1Query.ApplyArchiveCustomerPredicate(archives, customer));
-        Assert.Same(archive, Assert.Single(PublicV1Query.ApplyArchiveCustomerPredicate(archives, internalAccount)));
+        Assert.Same(own, Assert.Single(PublicV1Query.ApplyArchiveCustomerPredicate(archives, customer)));
+        Assert.Equal(3, PublicV1Query.ApplyArchiveCustomerPredicate(archives, internalAccount).Count());
     }
 
     [Fact]
@@ -32,13 +34,19 @@ public sealed class PublicV1QueryTests
         var principal = new PublicApiPrincipal(1, 1, ServiceAccountType.Internal, null);
         var samples = scope.ApplySamples(db.Samples.AsNoTracking(), principal);
         var sampleSql = samples.ToQueryString();
+        var customer = new PublicApiPrincipal(2, 2, ServiceAccountType.Customer, 42);
+        var retestSql = scope.ApplySamples(db.Samples.AsNoTracking(), customer, PublicApiResource.Results)
+            .Select(PublicV1Query.RetestSampleProjection).ToQueryString();
+        Assert.Contains("CustomerId", retestSql);
+        Assert.Contains("OosGroupCode", retestSql);
+        Assert.Contains("IsSuperseded", retestSql);
         Assert.Contains("ServiceAccountScopes", sampleSql);
         Assert.Contains("DocumentSections", sampleSql);
         Assert.Contains("PendingTargetSectionIds", sampleSql);
 
         var resultSql = PublicV1Query.ProjectResults(db,
             scope.ApplySamples(db.Samples.AsNoTracking(), principal, PublicApiResource.Results),
-            scope.AllowedSections(principal, PublicApiResource.Results)).ToQueryString();
+            scope.AllowedSections(principal, PublicApiResource.Results), [1]).ToQueryString();
         Assert.Contains("ServiceAccountScopes", resultSql);
         Assert.Contains("SampleSectionSignoffs", resultSql);
         Assert.Contains("IsInvalidated", resultSql);

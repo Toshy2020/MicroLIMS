@@ -354,6 +354,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DocumentId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1827,6 +1830,12 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ServiceAccountClientCode")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ServiceAccountClientId")
                         .HasColumnType("integer");
 
                     b.Property<int>("UserId")

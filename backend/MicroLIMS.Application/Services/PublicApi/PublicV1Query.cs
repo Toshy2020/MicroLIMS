@@ -53,12 +53,16 @@ public sealed class PublicV1Query(IMicroLimsDbContext db, PublicApiScope scope,
     {
         var samples = scope.ApplySamples(db.Samples.AsNoTracking(), principal, PublicApiResource.Results)
             .Where(s => s.ReferenceNumber == number);
-        var sample = await samples.Select(s => new { s.Id }).SingleOrDefaultAsync(ct);
+        var sample = await samples.Select(RetestSampleProjection).SingleOrDefaultAsync(ct);
         if (sample is null) return null;
 
+        var (effectiveOrders, _, _) = await EffectiveSampleTestOrders.ResolveAsync(db,
+            id => db.Samples.AsNoTracking().Where(s => s.OriginSampleId == id).Select(RetestSampleProjection),
+            sample, ct: ct);
+        var orderIds = effectiveOrders.Where(o => !o.IsSuperseded).Select(o => o.Id).ToArray();
         var rows = await ProjectResults(db, samples.Where(s => s.Id == sample.Id),
-            scope.AllowedSections(principal, PublicApiResource.Results)).ToListAsync(ct);
-        return rows.SelectMany(row => TestOrderConformance.Outcomes(row,
+            scope.AllowedSections(principal, PublicApiResource.Results), orderIds).ToListAsync(ct);
+        return rows.SelectMany(row => TestOrderConformance.Outcomes(row.ToReportOrder(),
                 (status, value, unit, spec) => new PublicResult(row.TestDisplayName, value ?? "", unit, spec,
                     (PublicResultConformance)ResultConformanceRules.FromStatus(status)),
                 (outcome, value) => new PublicResult(row.TestDisplayName, value ?? "", null, null, (PublicResultConformance)outcome)))
@@ -66,19 +70,56 @@ public sealed class PublicV1Query(IMicroLimsDbContext db, PublicApiScope scope,
             .ToList();
     }
 
-    internal static IQueryable<TestOrderSummaryDetailDto> ProjectResults(IMicroLimsDbContext db,
-        IQueryable<Sample> samples, IQueryable<int?> sections)
+    internal static readonly Expression<Func<Sample, Sample>> RetestSampleProjection = s => new Sample
     {
-        var orders = samples.Where(s => s.Status != SampleStatus.Voided && s.Status != SampleStatus.Cancelled)
-            .SelectMany(s => s.TestOrders.Where(o => !o.IsSuperseded && o.Status == ApprovalStatus.Approved
-                && sections.Any(section => section == null || section == o.SectionId)
+        Id = s.Id,
+        ReferenceNumber = s.ReferenceNumber,
+        OosGroupCode = s.OosGroupCode,
+        TestOrders = s.TestOrders.Select(o => new TestOrder
+        {
+            Id = o.Id, TestCode = o.TestCode, IsSuperseded = o.IsSuperseded
+        }).ToList()
+    };
+
+    internal sealed record LocationObservation(GrowthObservation Growth, string? ReportedResult,
+        ResultStatus? Status, List<GrowthObservation> Plates);
+
+    internal sealed record ProjectedResults(TestOrderSummaryDetailDto Order, List<LocationObservation> Observations)
+    {
+        internal string TestDisplayName => Order.TestDisplayName;
+
+        internal TestOrderSummaryDetailDto ToReportOrder()
+        {
+            if (Order.Locations.Count == 1 && !TestOrderConformance.UsesLocationResults(1, Order.Analysis?.ParameterResults.Count > 0))
+                Order.Locations = [];
+            else if (Observations.Count > 0)
+                Order.Locations = Observations.Select(o =>
+                {
+                    var (value, status) = TestOrderConformance.LocationPathogenResult(o.Growth, o.ReportedResult, o.Status, o.Plates);
+                    return new SampleLocationDetailDto { ReportedResult = value, Status = status };
+                }).ToList();
+            return Order;
+        }
+    }
+
+    internal static IQueryable<ProjectedResults> ProjectResults(IMicroLimsDbContext db,
+        IQueryable<Sample> samples, IQueryable<int?> sections, int[] orderIds)
+    {
+        var orders = db.TestOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)
+            && !o.IsSuperseded && o.Status == ApprovalStatus.Approved
+            && sections.Any(section => section == null || section == o.SectionId)
+            && samples.Any(s => s.Status != SampleStatus.Voided && s.Status != SampleStatus.Cancelled
                 && (s.SectionSignoffs.Any(so => so.SectionId == o.SectionId && so.Status == SectionSignoffStatus.Approved)
                     || (s.Status == SampleStatus.Approved && !s.SectionSignoffs.Any()))
-                && !db.OosInvestigationResults.Any(r => r.TestOrderId == o.Id && r.IsInvalidated)));
+                && (s.Id == o.SampleId || db.Samples.Any(source => source.Id == o.SampleId
+                    && source.Status != SampleStatus.Voided && source.Status != SampleStatus.Cancelled
+                    && (source.SectionSignoffs.Any(so => so.SectionId == o.SectionId && so.Status == SectionSignoffStatus.Approved)
+                        || (source.Status == SampleStatus.Approved && !source.SectionSignoffs.Any())))))
+            && !db.OosInvestigationResults.Any(r => r.TestOrderId == o.Id && r.IsInvalidated));
 
         // Read the report's source rows and reuse its result selection and conformance rules.
         // Limits come from the recorded result snapshots.
-        return orders.OrderBy(o => o.Id).Select(o => new TestOrderSummaryDetailDto
+        return orders.OrderBy(o => o.Id).Select(o => new ProjectedResults(new TestOrderSummaryDetailDto
         {
             TestDisplayName = db.TestDefinitions.Where(t => t.Code == o.TestCode).Select(t => t.DisplayName).FirstOrDefault() ?? o.TestCode,
             Locations = db.SampleLocations.Where(l => l.TestOrderId == o.Id).OrderBy(l => l.Id)
@@ -109,17 +150,24 @@ public sealed class PublicV1Query(IMicroLimsDbContext db, PublicApiScope scope,
                 .Select(r => new ResultDetailDto { RawValue = r.RawValue, InterpretedValue = r.InterpretedValue }).ToList(),
             PathogenObservations = db.PathogenObservations.Where(p => p.TestOrderId == o.Id)
                 .Select(p => new PathogenObservationDetailDto { Observation = p.Observation.ToString() }).ToList(),
-            BiochemicalResults = db.WorkflowStepResults.Where(r => r.TestOrderId == o.Id && r.BiochemicalResultText != null)
+            BiochemicalResults = db.WorkflowStepResults.Where(r => r.TestOrderId == o.Id && r.BiochemicalResultText != null
+                    && r.BiochemicalOrganismDetected != null)
                 .OrderByDescending(r => r.Id).Take(1)
                 .Select(r => new BiochemicalResultDetailDto { OrganismDetected = r.BiochemicalOrganismDetected }).ToList()
-        }).AsSplitQuery();
+        }, db.LocationPathogenObservations.Where(obs => obs.TestOrderId == o.Id)
+            .OrderBy(obs => obs.ObservedAt)
+            .Select(obs => new LocationObservation(obs.GrowthObservation,
+                obs.SampleLocation == null ? null : obs.SampleLocation.ReportedResult,
+                obs.SampleLocation == null ? null : obs.SampleLocation.Status,
+                obs.ConfirmatoryPlateObservations.Select(p => p.Observation).ToList()))
+            .ToList())).AsSplitQuery();
     }
 
     public async Task<(string FileName, byte[] Bytes, string Hash)?> CertificateAsync(
         PublicApiPrincipal principal, string number, CancellationToken ct = default)
     {
         var sections = scope.AllowedSections(principal, PublicApiResource.Certificates);
-        var samples = scope.ApplySamples(db.Samples.AsNoTracking(), principal, PublicApiResource.Certificates)
+        var samples = scope.ApplySampleSections(db.Samples.AsNoTracking(), principal, PublicApiResource.Certificates)
             .Where(s => s.ReferenceNumber == number
                 && (s.Status == SampleStatus.Approved || s.Status == SampleStatus.Rejected));
         // The immutable full report cannot be redacted to a restricted section.
@@ -154,12 +202,16 @@ public sealed class PublicV1Query(IMicroLimsDbContext db, PublicApiScope scope,
         }
     }
 
-    // E3 T3: ArchivedRecord has no customer attribution. Keep customer downloads
-    // closed until the archive can match its own immutable customer ID to the caller.
-    // The current Sample.CustomerId must never stand in for the archive's customer.
+    // Certificate ownership follows the frozen archive even after a sample correction.
     internal static IQueryable<ArchivedRecord> ApplyArchiveCustomerPredicate(
         IQueryable<ArchivedRecord> archives, PublicApiPrincipal principal) =>
-        principal.AccountType == ServiceAccountType.Internal ? archives : archives.Where(_ => false);
+        principal.AccountType switch
+        {
+            ServiceAccountType.Internal => archives,
+            ServiceAccountType.Customer when principal.CustomerId is > 0 =>
+                archives.Where(a => a.CustomerId == principal.CustomerId),
+            _ => archives.Where(_ => false)
+        };
 
     public async Task<PublicPage<PublicItem>?> ItemsAsync(PublicApiPrincipal principal, DateTimeOffset? changedSince,
         int page, int pageSize, CancellationToken ct = default)

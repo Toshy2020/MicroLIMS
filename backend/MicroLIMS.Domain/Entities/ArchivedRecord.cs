@@ -20,6 +20,9 @@ public class ArchivedRecord
     public string EntityType { get; set; } = string.Empty;
     public int EntityId { get; set; }
 
+    // Frozen attribution at certificate issuance.
+    public int? CustomerId { get; set; }
+
     // The human-facing identifier printed on the document itself
     // (sample reference number, media lot number, cryovial code).
     public string DocumentId { get; set; } = string.Empty;

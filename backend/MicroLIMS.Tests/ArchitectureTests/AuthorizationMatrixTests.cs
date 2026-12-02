@@ -107,6 +107,15 @@ public class AuthorizationMatrixTests
     }
 
     [Fact]
+    public void ErpSectionHeadCanMonitorButCannotRetryOrReprocess()
+    {
+        Assert.Contains(RoleType.SectionHead, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("ListInbox") ?? []);
+        Assert.Contains(RoleType.SectionHead, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("ListOutbox") ?? []);
+        Assert.Equal(new[] { RoleType.SystemAdministrator }, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpOutboxController>("Retry") ?? []);
+        Assert.Equal(new[] { RoleType.SystemAdministrator }, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("Reprocess") ?? []);
+    }
+
+    [Fact]
     public void EffectiveAccess_MatchesTheReviewedMatrix()
     {
         var actual = Compute();

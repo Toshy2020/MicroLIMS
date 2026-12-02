@@ -109,6 +109,8 @@ const QualificationMatrixPage = lazy(() => import("../modules/competency/Qualifi
 const MyQualificationsPage = lazy(() => import("../modules/competency/MyQualificationsPage").then((m) => ({ default: m.MyQualificationsPage })));
 const AccessReviewPage = lazy(() => import("../modules/admin/AccessReviewPage").then((m) => ({ default: m.AccessReviewPage })));
 const SettingsPage = lazy(() => import("../modules/admin/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const ErpMessagesPage = lazy(() => import("../modules/erp/ErpMessagesPage").then(m => ({ default: m.ErpMessagesPage })));
+const ErpMappingPage = lazy(() => import("../modules/erp/ErpMappingPage").then(m => ({ default: m.ErpMappingPage })));
 const IntegrationsPage = lazy(() => import("../modules/admin/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
 const OrganizationPage = lazy(() => import("../modules/admin/OrganizationPage").then((m) => ({ default: m.OrganizationPage })));
 const ReassignmentsPage = lazy(() => import("../modules/documentControl/pages/ReassignmentsPage").then((m) => ({ default: m.ReassignmentsPage })));
@@ -271,6 +273,12 @@ export function AppRoutes() {
 
             <Route path="/working-standards" element={<WorkingStandardsPage />} />
 
+            <Route element={<PermissionRoute code={PERMISSIONS.ERP_MONITOR} />}>
+              <Route path="erp/messages" element={<AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><ErpMessagesPage /></Suspense></AppErrorBoundary>} />
+            </Route>
+            <Route element={<PermissionRoute code={PERMISSIONS.ERP_CONFIGURE} />}>
+              <Route path="erp/mappings" element={<AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><ErpMappingPage /></Suspense></AppErrorBoundary>} />
+            </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.OOS_VIEW} />}>
               <Route path="/oos-tracking" element={<OosTrackingPage />} />
               <Route path="/oos-tracking/trends" element={<OosTrendsPage />} />

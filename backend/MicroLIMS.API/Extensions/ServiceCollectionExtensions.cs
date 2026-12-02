@@ -363,6 +363,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Erp.ExpectedSampleService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpDecisionPayloadBuilder>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.PostDecisionCorrectionGate>();
+        services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMonitorService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpCorrectionService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>();
         services.AddScoped<IFinalDecisionHook>(sp => sp.GetRequiredService<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>());

@@ -274,11 +274,14 @@ public sealed class ErpCorrectionService(
         bool? openOnly = null,
         int page = 1,
         int pageSize = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IQueryable<int>? readableSampleIds = null)
     {
         var (clampedPage, clampedSize) = Paging.Normalize(page, pageSize, 50);
 
         var query = db.ErpManualCorrectionTasks.AsNoTracking();
+        if (readableSampleIds is not null)
+            query = query.Where(t => readableSampleIds.Contains(t.SampleId));
         if (openOnly == true)
             query = query.Where(t => t.ClosedAtUtc == null);
         else if (openOnly == false)
@@ -287,7 +290,7 @@ public sealed class ErpCorrectionService(
         return await query
             .OrderByDescending(t => t.CreatedAtUtc)
             .ThenByDescending(t => t.Id)
-            .Skip((clampedPage - 1) * clampedSize)
+            .Skip((int)Math.Min((long)(clampedPage - 1) * clampedSize, int.MaxValue))
             .Take(clampedSize)
             .Select(t => new ErpManualCorrectionTaskDto(
                 t.Id,

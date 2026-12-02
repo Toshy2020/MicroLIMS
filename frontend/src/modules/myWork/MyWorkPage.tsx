@@ -17,6 +17,7 @@ import { getErrorMessage } from "../../utils/errorMessage";
 import { MyWorkGroup } from "./components/MyWorkGroup";
 import { useMyWork } from "./hooks/useMyWork";
 import type { MyWorkItem, MyWorkUrgency } from "./myWorkTypes";
+import { ManualCorrectionTasks } from "../erp/ManualCorrectionTasks";
 import { myWorkService } from "./services/myWorkService";
 
 const FILTERABLE_URGENCIES: ReadonlySet<string> = new Set<MyWorkUrgency>([
@@ -45,6 +46,9 @@ function markRedirectedToDashboard(): void {
 }
 
 export function MyWorkPage() {
+  const canCloseErpTasks = useHasPermission(PERMISSIONS.ERP_APPROVE_CORRECTION);
+  const canReadErpTasks = useHasPermission(PERMISSIONS.ERP_MONITOR);
+  const showErpTasks = canCloseErpTasks && canReadErpTasks;
   const { t } = useTranslation("myWork");
   const navigate = useNavigate();
   const hasDashboardPermission = useHasPermission([
@@ -250,11 +254,11 @@ export function MyWorkPage() {
   const hasNonEmptyServerGroups = (data?.groups ?? []).some((g) => g.items.length > 0);
 
   useEffect(() => {
-    if (loading || error || data === null || hasNonEmptyServerGroups) return;
+    if (loading || error || data === null || hasNonEmptyServerGroups || showErpTasks) return;
     if (!hasDashboardPermission || hasRedirectedToDashboard()) return;
     markRedirectedToDashboard();
     navigate("/dashboard", { replace: true });
-  }, [loading, error, data, hasNonEmptyServerGroups, hasDashboardPermission, navigate]);
+  }, [loading, error, data, hasNonEmptyServerGroups, hasDashboardPermission, navigate, showErpTasks]);
 
   return (
     <LabPage
@@ -327,6 +331,7 @@ export function MyWorkPage() {
         </Stack>
       }
     >
+      {showErpTasks && <ManualCorrectionTasks />}
       <Box data-tour="my-work-queue">
         {loading && !data ? (
           <Stack spacing={2} data-testid="my-work-loading">

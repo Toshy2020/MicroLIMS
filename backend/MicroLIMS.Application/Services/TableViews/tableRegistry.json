@@ -656,5 +656,103 @@
       { "key": "raised", "label": "Raised", "defaultVisible": false }
     ],
     "filters": ["type", "status", "classificationId", "sectionId", "ownerUserId", "overdue", "from", "to"]
+  },
+  {
+    "key": "erp.messages",
+    "title": "ERP Messages",
+    "idColumn": "id",
+    "columns": [
+      { "key": "id", "label": "Message ID", "defaultVisible": true },
+      { "key": "type", "label": "Message type", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "inspectionLotNumber", "label": "Inspection lot", "defaultVisible": true },
+      { "key": "sampleId", "label": "Sample ID", "defaultVisible": true },
+      { "key": "timestampUtc", "label": "Timestamp", "defaultVisible": true },
+      { "key": "attempts", "label": "Attempts", "defaultVisible": true },
+      { "key": "externalMessageId", "label": "External message ID", "defaultVisible": true },
+      { "key": "detail", "label": "Details", "defaultVisible": true }
+    ],
+    "filters": ["status", "type", "inspectionLotNumber", "sampleId", "from", "to"]
+  },
+  {
+    "key": "erp.plantMappings",
+    "title": "ERP Plant Mappings",
+    "idColumn": "plant",
+    "columns": [
+      { "key": "plant", "label": "Plant", "defaultVisible": true },
+      { "key": "sectionId", "label": "Laboratory section ID", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.categoryMappings",
+    "title": "ERP Category Mappings",
+    "idColumn": "sapCategory",
+    "columns": [
+      { "key": "sapCategory", "label": "SAP category", "defaultVisible": true },
+      { "key": "sampleCategory", "label": "Sample category", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.decisionMappings",
+    "title": "ERP Usage Decision Mappings",
+    "idColumn": "decision",
+    "columns": [
+      { "key": "decision", "label": "Usage decision", "defaultVisible": true },
+      { "key": "sapCode", "label": "SAP code", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.characteristicMappings",
+    "title": "ERP Characteristic Mappings",
+    "idColumn": "testCode",
+    "columns": [
+      { "key": "testCode", "label": "Test code", "defaultVisible": true },
+      { "key": "parameterName", "label": "Parameter name", "defaultVisible": true },
+      { "key": "characteristic", "label": "SAP characteristic", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.expectedSamples",
+    "title": "ERP Expected Samples",
+    "idColumn": "inspectionLotNumber",
+    "columns": [
+      { "key": "inspectionLotNumber", "label": "Inspection lot", "defaultVisible": true },
+      { "key": "itemCode", "label": "Code", "defaultVisible": true },
+      { "key": "itemName", "label": "Name", "defaultVisible": true },
+      { "key": "batchNumber", "label": "Batch", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.integrationClients",
+    "title": "ERP Integration Clients",
+    "idColumn": "code",
+    "columns": [
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "name", "label": "Name", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
+      { "key": "keys", "label": "Key prefixes", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "erp.manualCorrectionTasks",
+    "title": "SAP Manual Correction Tasks",
+    "idColumn": "inspectionLotNumber",
+    "columns": [
+      { "key": "inspectionLotNumber", "label": "Inspection lot", "defaultVisible": true },
+      { "key": "sampleId", "label": "Sample ID", "defaultVisible": true },
+      { "key": "createdAtUtc", "label": "Timestamp", "defaultVisible": true },
+      { "key": "reason", "label": "Reason", "defaultVisible": true }
+    ],
+    "filters": []
   }
 ]

@@ -35,6 +35,14 @@ public class KpiDashboardService
         string? category, string? location, string? testCode, int? analystId, CancellationToken ct = default)
     {
         var q = await BuildQueryAsync(userId, canViewTeam, from, to, category, location, testCode, analystId, ct);
+        return await ComputeDashboardAsync(q, ct);
+    }
+
+    internal Task<KpiDashboardDto> GetSectionDashboardAsync(int sectionId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        ComputeDashboardAsync(CreateQuery(from, to, [sectionId], null, null, null, null, 0, false), ct);
+
+    private async Task<KpiDashboardDto> ComputeDashboardAsync(KpiQuery q, CancellationToken ct)
+    {
         var entries = new List<KpiEntryDto>();
         // Sequential on purpose: one DbContext, and one failing KPI must not take the page down.
         foreach (var kpi in _registry.All)
@@ -119,12 +127,15 @@ public class KpiDashboardService
         KpiScope.ParseCategory(category);   // reject an unknown category up front, as a 400
 
         var sections = await _scope.GetReadableSectionIdsAsync(userId, ct);   // null = unrestricted, empty = nothing
-        var now = _time.GetUtcNow().UtcDateTime;
-        return new KpiQuery(
+        return CreateQuery(from, to, sections, category, location, testCode, analystId, userId, canViewTeam);
+    }
+
+    private KpiQuery CreateQuery(DateOnly from, DateOnly to, IReadOnlyList<int>? sections,
+        string? category, string? location, string? testCode, int? analystId, int userId, bool canViewTeam) =>
+        new(
             from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            sections, Blank(category), Blank(location), Blank(testCode), analystId, now, userId, canViewTeam);
-    }
+            sections, Blank(category), Blank(location), Blank(testCode), analystId, _time.GetUtcNow().UtcDateTime, userId, canViewTeam);
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

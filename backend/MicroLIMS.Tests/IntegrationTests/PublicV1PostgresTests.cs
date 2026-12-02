@@ -21,7 +21,7 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
-public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
+public sealed partial class PublicV1PostgresTests(PostgresTestFixture fixture)
 {
     private const string Prefix = "/api/public/v1";
     private static readonly DateTimeOffset Boundary = new(2046, 12, 2, 10, 0, 0, TimeSpan.Zero);
@@ -351,6 +351,14 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         await using var db = fixture.CreateDbContext();
         var user = await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => u.Id).FirstAsync();
         var plain = $"lims_client_{Guid.NewGuid():N}";
+        int? customerId = null;
+        if (accountType == ServiceAccountType.Customer)
+        {
+            var customer = new Customer { Code = Tag().ToUpperInvariant(), Name = "Public API test customer" };
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+            customerId = customer.Id;
+        }
         var key = new IntegrationClientKey
         {
             KeyPrefix = plain[..20], KeyHash = IntegrationClientService.HashKey(plain),
@@ -359,7 +367,7 @@ public sealed class PublicV1PostgresTests(PostgresTestFixture fixture)
         var identity = new IntegrationClient
         {
             Kind = IntegrationClientKind.ServiceAccount, AccountType = accountType, Code = Tag(),
-            CustomerId = accountType == ServiceAccountType.Customer ? 1234 : null, Name = "API test account",
+            CustomerId = customerId, Name = "API test account",
             CreatedAtUtc = Boundary.UtcDateTime, CreatedByUserId = user, Keys = [key],
             Scopes = grants.Select(g => new ServiceAccountScope { Resource = g.Resource, SectionId = g.Section }).ToList()
         };

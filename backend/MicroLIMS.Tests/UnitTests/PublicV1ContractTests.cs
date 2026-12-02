@@ -28,6 +28,8 @@ public sealed class PublicV1ContractTests(ITestOutputHelper output)
         var expected = JsonNode.Parse(File.ReadAllText(baseline));
         var actual = JsonNode.Parse(generated);
         Assert.NotNull(actual?["paths"]?["/api/public/v1/samples"]?["get"]?["responses"]?["200"]);
+        foreach (var endpoint in new[] { "oos-investigations", "quality-records", "documents", "documents/{code}/file", "kpis" })
+            Assert.NotNull(actual?["paths"]?[$"/api/public/v1/{endpoint}"]?["get"]?["responses"]?["200"]);
         AssertContains(expected, actual, "$");
 
         if (!JsonNode.DeepEquals(expected, actual))

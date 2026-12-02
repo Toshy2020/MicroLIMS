@@ -55,6 +55,29 @@ public static class PublicV1OpenApi
                     size.Description = "Defaults to 25 and is capped at 100.";
             }
 
+            if (document.Paths.TryGetValue("/api/public/v1/documents/{code}/file", out var documentFile)
+                && documentFile.Operations?.TryGetValue(HttpMethod.Get, out var documentDownload) == true
+                && documentDownload.Responses?.TryGetValue("200", out var documentResponse) == true
+                && documentResponse is OpenApiResponse controlledPdf)
+            {
+                controlledPdf.Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["application/pdf"] = new() { Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" } }
+                };
+            }
+
+            if (document.Paths.TryGetValue("/api/public/v1/kpis", out var kpis)
+                && kpis.Operations?.TryGetValue(HttpMethod.Get, out var kpiOperation) == true)
+            {
+                foreach (var parameter in kpiOperation.Parameters?.OfType<OpenApiParameter>() ?? [])
+                {
+                    parameter.Required = true;
+                    parameter.Description = parameter.Name == "month"
+                        ? "UTC calendar month in YYYY-MM format."
+                        : "Laboratory section identifier.";
+                }
+            }
+
             if (document.Paths.TryGetValue("/api/public/v1/samples/{number}/certificate", out var certificate)
                 && certificate.Operations?.TryGetValue(HttpMethod.Get, out var download) == true
                 && download.Responses?.TryGetValue("200", out var response) == true && response is OpenApiResponse pdf)

@@ -658,6 +658,11 @@ PublicV1Controller.Results(String, CancellationToken): (agent)
 PublicV1Controller.Sample(String, CancellationToken): (agent)
 PublicV1Controller.Samples(Nullable`1, Nullable`1, String, String, Int32, Int32, CancellationToken): (agent)
 PublicV1OpenApiController.Get(): (agent)
+PublicV1QualityController.Documents(Nullable`1, Nullable`1, Int32, Int32, CancellationToken): (agent)
+PublicV1QualityController.Download(String, CancellationToken): (agent)
+PublicV1QualityController.Investigations(Nullable`1, Nullable`1, Int32, Int32, CancellationToken): (agent)
+PublicV1QualityController.Kpis(String, Nullable`1, CancellationToken): (agent)
+PublicV1QualityController.Records(Nullable`1, Nullable`1, Nullable`1, Int32, Int32, CancellationToken): (agent)
 QualityConfigController.Answer(Int32, String, SaveQualityAnswerRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityConfigController.CreateClassification(SaveQualityClassificationRequest, CancellationToken): Qa
 QualityConfigController.DecideExtension(Int32, DecideQualityExtensionRequest, CancellationToken): Qa

@@ -97,8 +97,18 @@ public class DataExportAuditService
         return new ListExportLogDto(log.Id, log.ExportedAt, log.UserName);
     }
 
-    public async Task LogPublicCertificateAsync(PublicApi.PublicApiPrincipal principal, string number,
+    public Task LogPublicCertificateAsync(PublicApi.PublicApiPrincipal principal, string number,
         int archiveId, string contentSha256, CancellationToken ct = default)
+        => LogPublicDownloadAsync(principal, "PublicApiV1Certificate",
+            new { principal.ClientId, principal.KeyId, number, archiveId, contentSha256 }, ct);
+
+    public Task LogPublicDocumentAsync(PublicApi.PublicApiPrincipal principal, string code,
+        int revisionId, int fileId, string contentSha256, CancellationToken ct = default)
+        => LogPublicDownloadAsync(principal, "PublicApiV1Document",
+            new { principal.ClientId, principal.KeyId, code, revisionId, fileId, contentSha256 }, ct);
+
+    private async Task LogPublicDownloadAsync<T>(PublicApi.PublicApiPrincipal principal, string exportType,
+        T metadata, CancellationToken ct)
     {
         _db.DataExportLogs.Add(new DataExportLog
         {
@@ -108,9 +118,9 @@ public class DataExportAuditService
             ServiceAccountClientId = principal.ClientId,
             ServiceAccountClientCode = principal.ClientCode,
             ExportedAt = _time.GetUtcNow().UtcDateTime,
-            FilterJson = JsonSerializer.Serialize(new { principal.ClientId, principal.KeyId, number, archiveId, contentSha256 }),
+            FilterJson = JsonSerializer.Serialize(metadata),
             RowCount = 1,
-            ExportType = "PublicApiV1Certificate"
+            ExportType = exportType
         });
 
         await _db.SaveChangesAsync(ct);

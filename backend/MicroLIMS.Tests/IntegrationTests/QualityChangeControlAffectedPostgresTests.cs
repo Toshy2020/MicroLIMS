@@ -97,7 +97,7 @@ public sealed class QualityChangeControlAffectedPostgresTests(PostgresTestFixtur
         var specB = Spec(codeB, "ParamB");
         db.Specifications.AddRange(specA, specB);
 
-        var number = "CC-2087-" + suffix[..4].ToUpperInvariant();
+        var number = $"CC-AFF-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
         var record = new QualityRecord
         {
             Number = number, Type = QualityRecordType.ChangeControl, Title = "Affected CC", Description = "d",

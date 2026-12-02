@@ -126,6 +126,8 @@ public class Sample : IVersionedEntity
     public string? OosGroupCode { get; set; }
 
     // ERP / SAP QM integration link when the sample was received from an ExpectedSample.
+    public int? CustomerId { get; set; }
+
     public int? ExpectedSampleId { get; set; }
     public ExpectedSample? ExpectedSample { get; set; }
     public string? InspectionLotNumber { get; set; }

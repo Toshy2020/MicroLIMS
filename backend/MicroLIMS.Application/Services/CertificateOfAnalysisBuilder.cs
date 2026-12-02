@@ -41,6 +41,7 @@ public static class CertificateOfAnalysisBuilder
 
         return new CertificateOfAnalysisDto
         {
+            CustomerName = summary.CustomerName,
             Sample = sample,
             Sections = summary.Sections
                 .Select(s => new CoaSectionScopeDto

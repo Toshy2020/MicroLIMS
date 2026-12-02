@@ -79,6 +79,7 @@ public sealed class RetestSampleFactory(IMicroLimsDbContext db, ReferenceNumberG
             Status = SampleStatus.Received,
             PreparationStatus = SamplePreparationStatus.NeedsPreparation,
             OriginSampleId = original.Id,
+            CustomerId = original.CustomerId,
             OosGroupCode = oosGroupCode
         };
     }

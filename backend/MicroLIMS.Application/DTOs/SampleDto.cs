@@ -40,6 +40,7 @@ public class TestOrderSummaryDto
 // domain/persistence details (Frozen Principle #3).
 public class SampleDto
 {
+    public int? CustomerId { get; set; }
     public string LabTimeZoneId { get; set; } = "UTC";
     public DateTime? SopCaptureStartDateUtc { get; set; }
     public int SampleId { get; set; }

@@ -16,6 +16,7 @@ using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Tests.Fixtures;
 using Xunit;
@@ -210,7 +211,16 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         var analyst = await _scenarios.AnalystAsync(section);
         var seed = await SeedExpectedAsync(section);
 
-        var baseRequest = new ReceiveFromExpectedRequest("10 g", "", seed.CauseId);
+        int customerId;
+        await using (var arrange = fixture.CreateDbContext(Clock))
+        {
+            var customer = new Customer { Code = $"C-{Guid.NewGuid():N}".ToUpperInvariant(), Name = "Expected receipt customer" };
+            arrange.Customers.Add(customer);
+            await arrange.SaveChangesAsync();
+            customerId = customer.Id;
+        }
+
+        var baseRequest = new ReceiveFromExpectedRequest("10 g", "", seed.CauseId, CustomerId: customerId);
         await AssertReceiptRefusalAsync(seed.Id, analyst.Id, baseRequest, MessageCodes.ReceivingValidationFailed);
         baseRequest = baseRequest with { SampledBy = "Laboratory sampler" };
         await AssertReceiptRefusalAsync(seed.Id, analyst.Id, baseRequest, MessageCodes.ReceivingProductionStageRequired);
@@ -233,6 +243,8 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(received.Id, sample.ExpectedSampleId);
         Assert.Equal(received.InspectionLotNumber, sample.InspectionLotNumber);
         Assert.Equal(received.ItemId, sample.ItemId);
+        Assert.Equal(customerId, received.CustomerId);
+        Assert.Equal(customerId, sample.CustomerId);
         Assert.Equal(received.BatchNumber, sample.BatchNumber);
         Assert.Equal(received.ControlNumber, sample.ControlNumber);
         Assert.Equal(received.MfgDate, sample.MfgDate);
@@ -251,8 +263,11 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
             (int)ExpectedSampleStatus.Expected, (int)ExpectedSampleStatus.Received);
         await AssertAuditChangeAsync(verify, nameof(ExpectedSample), seed.Id, analyst.Id, nameof(ExpectedSample.SampleId), null, sampleId);
         await AssertAuditChangeAsync(verify, nameof(Sample), sampleId, analyst.Id, nameof(Sample.ExpectedSampleId), null, seed.Id);
-        Assert.True(await verify.AuditLogs.AsNoTracking().AnyAsync(a => a.EntityName == nameof(Sample) &&
-            a.EntityId == sampleId.ToString() && a.UserId == analyst.Id && a.Action == "Create"));
+        await AssertAuditChangeAsync(verify, nameof(ExpectedSample), seed.Id, analyst.Id, nameof(ExpectedSample.CustomerId), null, customerId);
+        var createAudit = await verify.AuditLogs.AsNoTracking().SingleAsync(a => a.EntityName == nameof(Sample) &&
+            a.SampleId == sampleId && a.UserId == analyst.Id && a.Action == "Create");
+        using var created = JsonDocument.Parse(Assert.IsType<string>(createAudit.NewValue));
+        Assert.Equal(customerId, created.RootElement.GetProperty(nameof(Sample.CustomerId)).GetInt32());
 
         ReceiveFromExpectedRequest ReceiptWithDetails(string? grade) =>
             baseRequest with { ProductionStage = seed.Stage, Grade = grade };

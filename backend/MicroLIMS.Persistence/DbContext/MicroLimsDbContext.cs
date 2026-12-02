@@ -365,6 +365,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<LabelFormat> LabelFormats => Set<LabelFormat>();
 
     // Integration / ERP (E2)
+    public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<ServiceAccountScope> ServiceAccountScopes => Set<ServiceAccountScope>();
     public DbSet<ApiAccessLogEntry> ApiAccessLogEntries => Set<ApiAccessLogEntry>();
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();

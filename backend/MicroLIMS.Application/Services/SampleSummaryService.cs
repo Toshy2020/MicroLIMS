@@ -7,6 +7,7 @@ using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Application.Abstractions.Word;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.SystemSettings;
 
 namespace MicroLIMS.Application.Services;
 
@@ -23,9 +24,10 @@ public class SampleSummaryService
     private readonly TimeProvider _time;
     private readonly OosGate _oosGate;
     private readonly TimeZoneInfo? _labZone;
+    private readonly Interfaces.ISystemSettingsReader? _settings;
     private readonly Interfaces.ISopCaptureStartDateReader? _sopCaptureStartDateReader;
 
-    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null)
+    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null, Interfaces.ISystemSettingsReader? settings = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -35,6 +37,7 @@ public class SampleSummaryService
         _oosGate = oosGate;
         _labZone = labClock?.LabTimeZone;
         _sopCaptureStartDateReader = sopCaptureStartDateReader;
+        _settings = settings;
     }
 
     // A retest can be partial - only the TestCode(s) actually selected for
@@ -464,6 +467,13 @@ public class SampleSummaryService
         dto.AllSectionsVisible = dto.Sections.All(x => x.CanView);
         dto.OverallStatus = SampleSectionRollup.Overall(sample).ToString();
         dto.CombinedCoaAvailable = sample.Status is SampleStatus.Approved or SampleStatus.Rejected;
+        if (sample.CustomerId is int customerId && _settings is not null &&
+            await _settings.GetBoolAsync(SystemSettingKeys.CertificatesShowCustomer, ct))
+        {
+            dto.CustomerName = await _db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => c.Name).SingleOrDefaultAsync(ct);
+        }
+
         dto.Certificate = CertificateOfAnalysisBuilder.Build(dto, await SupportingRowsAsync(sample.ItemId, sample.Grade, ct), sectionIds);
 
         return dto;
@@ -555,6 +565,8 @@ public class SampleSummaryService
             $"Mfg Date: {(s.MfgDate is null ? "-" : s.MfgDate.Value.ToString("dd-MMM-yyyy"))}",
             $"Exp Date: {(s.ExpDate is null ? "-" : s.ExpDate.Value.ToString("dd-MMM-yyyy"))}",
         };
+        if (s.CustomerName is not null)
+            lines.Add($"Customer: {s.CustomerName}");
         if (s.WaterSamplingPointCode is not null)
             lines.Add($"Sampling Point: {s.WaterSamplingPointCode} - {s.WaterSamplingPointLocation}");
         if (s.StorageCondition is not null)

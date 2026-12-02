@@ -183,6 +183,9 @@ public sealed class ServiceAccountService(IMicroLimsDbContext db, ILabClock cloc
             throw new BusinessRuleException(MessageCodes.PublicApiInvalidCustomer,
                 "Customer accounts require a positive customer ID. Internal accounts must leave it blank.");
 
+        if (isCustomer && !await db.Customers.AsNoTracking().AnyAsync(c => c.Id == settings.CustomerId, ct))
+            throw new BusinessRuleException(MessageCodes.CustomerNotFound, "The customer could not be found.");
+
         if (settings.RequestsPerMinute is < 1 or > MaxRequestsPerMinute)
             throw new BusinessRuleException(MessageCodes.PublicApiInvalidRate, "Requests per minute must be between 1 and 6000.");
 

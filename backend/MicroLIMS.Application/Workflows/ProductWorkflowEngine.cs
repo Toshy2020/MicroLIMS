@@ -9,6 +9,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Shared.Constants;
 
 namespace MicroLIMS.Application.Workflows;
@@ -24,7 +25,7 @@ public record ItemBasedReceiveRequest(
     IReadOnlyCollection<int>? TargetSectionIds = null,
     // Raw materials: the grade stated on the supplier's CoA. Required when the
     // item has graded specifications; decides which assigned tests apply.
-    string? Grade = null);
+    string? Grade = null, int? CustomerId = null);
 
 public interface IProductWorkflowEngine : IStatefulWorkflowEngine
 {
@@ -87,6 +88,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
 
     private async Task<Sample> ReceiveCoreAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
     {
+        await CustomerService.EnsureActiveAsync(_db, request.CustomerId, ct);
         await EnsureNoActiveSampleWithSameBatchAndControlAsync(request, ct);
 
         var item = await _db.Items
@@ -140,6 +142,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             ReferenceNumber = string.Empty, // generated just before the save, to hold the number's lock as briefly as possible
             Category = item.Category,
             ItemId = item.Id,
+            CustomerId = request.CustomerId,
             ProductionStage = item.Category == SampleCategory.FinishedProduct ? request.ProductionStage : null,
             ProductionStageId = item.Category == SampleCategory.FinishedProduct ? productionStageId : null,
             CauseOfTestingId = request.CauseOfTestingId,
@@ -150,6 +153,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             MfgDate = request.MfgDate,
             ExpDate = request.ExpDate,
             ReceivedByUserId = request.ReceivedByUserId,
+            ReceivedAt = _time.GetUtcNow().UtcDateTime,
             Status = SampleStatus.Received,
             PreparationStatus = SamplePreparationStatus.NeedsPreparation
         };
@@ -264,6 +268,9 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         // through it; the unique index stays as the backstop. A failed save
         // is rolled back to a savepoint by EF Core, so the one retry is valid
         // inside the transaction. A second clash in a row is reported.
+        if (request.CustomerId is not null)
+            _db.CurrentUserId = request.ReceivedByUserId;
+
         if (!await _db.TrySaveChangesAsync(ct, UniqueIndexNames.SampleReferenceNumber))
         {
             sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category, ct);

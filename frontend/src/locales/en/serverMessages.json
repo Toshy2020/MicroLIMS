@@ -1,4 +1,9 @@
 {
+  "Customers.NotFound": "The customer could not be found.",
+  "Customers.Invalid": "Provide a valid customer code and name.",
+  "Customers.DuplicateCode": "A customer with this code already exists.",
+  "Customers.Unavailable": "Select an active customer.",
+  "Customers.ChangeSectionHeadRequired": "A Section Head must make a post-decision customer correction.",
   "PublicApi.RateLimited": "Too many public API requests. Retry after the indicated delay.",
   "PublicApi.InvalidAccount": "Provide a valid service account type, name, owner, purpose, and contact.",
   "PublicApi.InvalidCustomer": "Customer accounts require a positive customer ID. Internal accounts must leave it blank.",

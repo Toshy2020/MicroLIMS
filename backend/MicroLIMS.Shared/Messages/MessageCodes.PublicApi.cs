@@ -3,6 +3,11 @@ namespace MicroLIMS.Shared.Messages;
 public static partial class MessageCodes
 {
     public const string PublicApiInvalidAccount = "PublicApi.InvalidAccount";
+    public const string CustomerNotFound = "Customers.NotFound";
+    public const string CustomerInvalid = "Customers.Invalid";
+    public const string CustomerDuplicateCode = "Customers.DuplicateCode";
+    public const string CustomerUnavailable = "Customers.Unavailable";
+    public const string CustomerChangeSectionHeadRequired = "Customers.ChangeSectionHeadRequired";
     public const string PublicApiInvalidCustomer = "PublicApi.InvalidCustomer";
     public const string PublicApiInvalidRate = "PublicApi.InvalidRate";
     public const string PublicApiInvalidScopes = "PublicApi.InvalidScopes";
@@ -20,6 +25,11 @@ public static partial class MessageCodes
     private static Dictionary<string, string[]> PublicApiParameters() => new()
     {
         [PublicApiInvalidAccount] = [],
+        [CustomerNotFound] = [],
+        [CustomerInvalid] = [],
+        [CustomerDuplicateCode] = [],
+        [CustomerUnavailable] = [],
+        [CustomerChangeSectionHeadRequired] = [],
         [PublicApiInvalidCustomer] = [],
         [PublicApiInvalidRate] = [],
         [PublicApiInvalidScopes] = [],

@@ -10,8 +10,10 @@ using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Persistence.Helpers;
@@ -28,6 +30,200 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly FixedTimeProvider Clock = new(ActionGuardScenarios.Now);
     private readonly ActionGuardScenarios _scenarios = new(fixture);
+
+    [PostgresFact]
+    public async Task Customer_filter_is_in_the_query_and_counts_match()
+    {
+        var section = await _scenarios.SectionAsync();
+        var approved = await _scenarios.InTestingAsync(section);
+        var rejected = await _scenarios.InTestingAsync(section);
+        var pending = await _scenarios.InTestingAsync(section);
+        var other = await _scenarios.InTestingAsync(section);
+        var unassigned = await _scenarios.InTestingAsync(section);
+        var ids = new[] { approved.Sample.Id, rejected.Sample.Id, pending.Sample.Id, other.Sample.Id, unassigned.Sample.Id };
+        var customer = await CreateCustomerAsync();
+        var otherCustomer = await CreateCustomerAsync();
+        await using (var arrange = fixture.CreateDbContext(Clock))
+        {
+            var rows = await arrange.Samples.Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id);
+            rows[approved.Sample.Id].CustomerId = customer.Id;
+            rows[approved.Sample.Id].Status = SampleStatus.Approved;
+            rows[rejected.Sample.Id].CustomerId = customer.Id;
+            rows[rejected.Sample.Id].Status = SampleStatus.Rejected;
+            rows[pending.Sample.Id].CustomerId = customer.Id;
+            rows[other.Sample.Id].CustomerId = otherCustomer.Id;
+            rows[other.Sample.Id].Status = SampleStatus.Approved;
+            rows[unassigned.Sample.Id].Status = SampleStatus.Approved;
+            await arrange.SaveChangesAsync();
+        }
+
+        await using var act = fixture.CreateDbContext(Clock);
+        var query = act.Samples.AsNoTracking().Where(s => ids.Contains(s.Id));
+        var principal = new PublicApiPrincipal(1, 1, ServiceAccountType.Customer, customer.Id);
+        var scoped = PublicApiCustomerScope.Apply(query, principal);
+        var sql = scoped.Select(s => s.Id).ToQueryString();
+        var count = await scoped.CountAsync();
+        var seen = await scoped.OrderBy(s => s.Id).Take(10).Select(s => s.Id).ToArrayAsync();
+        Assert.Contains("WHERE", sql);
+        Assert.Contains("""."CustomerId" =""", sql);
+        Assert.Contains("""."Status" """, sql);
+        Assert.Equal(2, count);
+        Assert.Equal(new[] { approved.Sample.Id, rejected.Sample.Id }.Order(), seen);
+        Assert.Equal(5, await PublicApiCustomerScope.Apply(query,
+            principal with { AccountType = ServiceAccountType.Internal, CustomerId = null }).CountAsync());
+        Assert.Equal(0, await PublicApiCustomerScope.Apply(query, principal with { CustomerId = null }).CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task Customer_change_before_decision_requires_reason_and_records_old_and_new_values()
+    {
+        var section = await _scenarios.SectionAsync();
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var seed = await _scenarios.InTestingAsync(section);
+        var customer = await CreateCustomerAsync();
+
+        await using (var rejected = fixture.CreateDbContext(Clock))
+        {
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                SampleCustomers(rejected).ChangeAsync(seed.Sample.Id, new(customer.Id, " "), reviewer.Id, null));
+            Assert.Equal(MessageCodes.SampleCorrectionReasonRequired, error.Code);
+        }
+
+        const string reason = "Customer confirmed by intake";
+        await using (var act = fixture.CreateDbContext(Clock))
+            await SampleCustomers(act).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), reviewer.Id, null);
+
+        await using var verify = fixture.CreateDbContext(Clock);
+        await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, reviewer.Id, reason, SampleStatus.InTesting);
+    }
+
+    [PostgresFact]
+    public async Task Non_SAP_customer_change_after_decision_requires_section_head_and_reason()
+    {
+        var section = await _scenarios.SectionAsync();
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var head = await _scenarios.HeadAsync(section);
+        var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        var customer = await CreateCustomerAsync();
+        await using (var arrange = fixture.CreateDbContext(Clock))
+            await DecideAsync(arrange, seed.Sample.Id, head.Id, section.Id, ApprovalDecision.Reject);
+
+        const string reason = "Correct the contract giver";
+        await using (var rejected = fixture.CreateDbContext(Clock))
+        {
+            var error = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                SampleCustomers(rejected).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), reviewer.Id, null));
+            Assert.Equal(MessageCodes.CustomerChangeSectionHeadRequired, error.Code);
+        }
+
+        await using (var act = fixture.CreateDbContext(Clock))
+            await SampleCustomers(act).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), head.Id, null);
+
+        await using var verify = fixture.CreateDbContext(Clock);
+        await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, head.Id, reason, SampleStatus.Rejected);
+        Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.EntityId == seed.Sample.Id &&
+            s.EntityType == ReviewEntityTypes.Sample && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved));
+    }
+
+    [PostgresFact]
+    public async Task Customer_change_after_SAP_decision_requires_QA_and_preserves_archived_certificate()
+    {
+        var section = await _scenarios.SectionAsync();
+        var reviewer = await _scenarios.ReviewerAsync(section);
+        var head = await _scenarios.HeadAsync(section);
+        var qa = await CreateQaWithErpApprovalAsync();
+        var seed = await _scenarios.UnderApprovalAsync(section, reviewer.Id);
+        var customer = await CreateCustomerAsync();
+        var storage = new InMemoryFileStorageService();
+        await SeedMappedResultAsync(section, seed.Orders[0]);
+        await LinkAsync(seed.Sample.Id, SampleStatus.Approved, "A");
+        await using (var decide = fixture.CreateDbContext(Clock))
+            await DecideAsync(decide, seed.Sample.Id, head.Id, section.Id, ApprovalDecision.Approve, storage);
+
+        ArchivedRecord archive;
+        uint signedVersion;
+        await using (var snapshot = fixture.CreateDbContext(Clock))
+        {
+            archive = await snapshot.ArchivedRecords.AsNoTracking().SingleAsync(a =>
+                a.EntityType == ReviewEntityTypes.Sample && a.EntityId == seed.Sample.Id);
+            signedVersion = await snapshot.Samples.AsNoTracking().Where(s => s.Id == seed.Sample.Id)
+                .Select(s => s.Version).SingleAsync();
+        }
+
+        var archivedBytes = await storage.ReadAsync(archive.StoragePath);
+
+        const string reason = "Correct the contract giver";
+        await using (var rejected = fixture.CreateDbContext(Clock))
+        {
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                SampleCustomers(rejected).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), head.Id, null));
+            Assert.Equal(MessageCodes.ErpCorrectionApprovalRequired, error.Code);
+        }
+        await using (var afterRejection = fixture.CreateDbContext(Clock))
+        {
+            var sample = await afterRejection.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
+            Assert.Equal(signedVersion, sample.Version);
+            Assert.Null(sample.CustomerId);
+        }
+
+        const string qaReason = "QA verified the contract";
+        await using (var act = fixture.CreateDbContext(Clock))
+        {
+            act.ExpectedVersion = signedVersion;
+            await SampleCustomers(act).ChangeAsync(seed.Sample.Id,
+                new(customer.Id, reason, new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, qaReason)),
+                head.Id, "127.0.0.1");
+        }
+
+        await using var verify = fixture.CreateDbContext(Clock);
+        var persisted = await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, head.Id, reason, SampleStatus.Approved);
+        Assert.NotEqual(signedVersion, persisted.Version);
+        var signature = await verify.ElectronicSignatures.AsNoTracking().SingleAsync(s =>
+            s.EntityType == ReviewEntityTypes.Sample && s.EntityId == seed.Sample.Id &&
+            s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved);
+        Assert.Equal(qa.Id, signature.UserId);
+        Assert.Equal(ActionGuardScenarios.Now, signature.SignedAt);
+        Assert.Contains($"[CustomerChange] (v{signedVersion}) {qaReason}", signature.Comment);
+        var approvalAudit = await verify.AuditLogs.AsNoTracking().SingleAsync(a =>
+            a.SampleId == seed.Sample.Id && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode);
+        Assert.Equal(qa.Id, approvalAudit.UserId);
+        Assert.Equal(qaReason, approvalAudit.Reason);
+        var frozen = await verify.ArchivedRecords.AsNoTracking().SingleAsync(a =>
+            a.EntityType == ReviewEntityTypes.Sample && a.EntityId == seed.Sample.Id);
+        Assert.Equal(archive.Id, frozen.Id);
+        Assert.Equal(archive.StoragePath, frozen.StoragePath);
+        Assert.Equal(archive.ContentSha256, frozen.ContentSha256);
+        Assert.Equal(archivedBytes, await storage.ReadAsync(frozen.StoragePath));
+    }
+
+    private async Task<Customer> CreateCustomerAsync()
+    {
+        await using var arrange = fixture.CreateDbContext(Clock);
+        var customer = new Customer { Code = $"C-{Guid.NewGuid():N}".ToUpperInvariant(), Name = "Customer" };
+        arrange.Customers.Add(customer);
+        await arrange.SaveChangesAsync();
+        return customer;
+    }
+
+    private static SampleCustomerService SampleCustomers(MicroLimsDbContext db) =>
+        new(db, new UserSectionScopeService(db), Gate(db));
+
+    private static async Task<Sample> AssertCustomerChangeAsync(MicroLimsDbContext db,
+        int sampleId, int customerId, int userId, string reason, SampleStatus status)
+    {
+        var sample = await db.Samples.AsNoTracking().SingleAsync(s => s.Id == sampleId);
+        Assert.Equal(customerId, sample.CustomerId);
+        Assert.Equal(status, sample.Status);
+        var audit = await db.AuditLogs.AsNoTracking().SingleAsync(a =>
+            a.SampleId == sampleId && a.EntityName == nameof(Sample) && a.Action == "Update" && a.Reason == reason);
+        Assert.Equal(userId, audit.UserId);
+        Assert.Equal(ActionGuardScenarios.Now, audit.Timestamp);
+        using var previous = JsonDocument.Parse(Assert.IsType<string>(audit.PreviousValue));
+        using var current = JsonDocument.Parse(Assert.IsType<string>(audit.NewValue));
+        Assert.Equal(JsonValueKind.Null, previous.RootElement.GetProperty(nameof(Sample.CustomerId)).ValueKind);
+        Assert.Equal(customerId, current.RootElement.GetProperty(nameof(Sample.CustomerId)).GetInt32());
+        return sample;
+    }
 
     [PostgresFact]
     public Task Every_post_decision_change_path_requires_qa_approval() =>

@@ -87,16 +87,16 @@ public class SampleController : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = PermissionConstants.SamplesReceiveOwnLab)]
-    public async Task<IActionResult> Receive(ReceiveItemBasedSampleRequest request)
+    public async Task<IActionResult> Receive(ReceiveItemBasedSampleRequest request, CancellationToken ct = default)
     {
         // UnauthorizedAccessException (targeting a lab outside the
         // user's scope) is mapped globally by ExceptionMiddleware to
         // 403, so it is deliberately left uncaught here.
-        var targets = await _receiptLabs.ResolveTargetsAsync(CurrentUserId, CanReceiveForAnyLab, request.TargetSectionIds);
+        var targets = await _receiptLabs.ResolveTargetsAsync(CurrentUserId, CanReceiveForAnyLab, request.TargetSectionIds, ct);
         var sample = await _receivingService.ReceiveSampleAsync(new ItemBasedReceiveRequest(
             request.ItemId, request.CauseOfTestingId, request.SampleQuantity, request.SampledBy,
             request.BatchNumber, request.ControlNumber, request.MfgDate, request.ExpDate,
-            request.ProductionStage, CurrentUserId, targets, request.Grade));
+            request.ProductionStage, CurrentUserId, targets, request.Grade, request.CustomerId), ct);
         return Ok(ApiResponse<object>.Ok(sample));
     }
 

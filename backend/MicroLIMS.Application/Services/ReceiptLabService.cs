@@ -34,6 +34,6 @@ public class ReceiptLabService
             .ToListAsync();
     }
 
-    public Task<IReadOnlyCollection<int>> ResolveTargetsAsync(int userId, bool canReceiveForAnyLab, IReadOnlyCollection<int>? requested) =>
-        ReceiptLabGuard.ResolveTargetsAsync(_db, _scope, userId, canReceiveForAnyLab, requested);
+    public Task<IReadOnlyCollection<int>> ResolveTargetsAsync(int userId, bool canReceiveForAnyLab, IReadOnlyCollection<int>? requested, CancellationToken ct = default) =>
+        ReceiptLabGuard.ResolveTargetsAsync(_db, _scope, userId, canReceiveForAnyLab, requested, ct);
 }

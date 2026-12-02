@@ -178,6 +178,7 @@ public class ErpClientAndSchemaPostgresTests
             var codesToGrant = roleType switch
             {
                 RoleType.SystemAdministrator => PermissionConstants.SystemAdministratorGrants,
+                RoleType.SectionHead => [PermissionConstants.CustomersManage],
                 RoleType.Qa => PermissionConstants.QaGrants.Where(c => c != PermissionConstants.AccessReviewSign),
                 _ => Array.Empty<string>()
             };

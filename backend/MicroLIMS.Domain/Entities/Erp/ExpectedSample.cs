@@ -13,6 +13,8 @@ public class ExpectedSample : IVersionedEntity
     public int ItemId { get; set; }
     public Item? Item { get; set; }
 
+    public int? CustomerId { get; set; }
+
     public string BatchNumber { get; set; } = string.Empty;
     public string? ControlNumber { get; set; }
     public string Plant { get; set; } = string.Empty;

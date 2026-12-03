@@ -110,7 +110,11 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
             [CharacterisationOp.ReplicateCreate] = new("Finished:3", [new("TestDefinitionStageReplicate", "Create", null)]),
             [CharacterisationOp.ReplicateUpdate] = new("Bulk:5", [new("TestDefinitionStageReplicate", "Update", null)]),
             [CharacterisationOp.ReplicateDelete] = new("", [new("TestDefinitionStageReplicate", "Delete", null)]),
-            [CharacterisationOp.ItemDelete] = new("False|False", [new("Item", "Delete", "Deleting unused item for char")])
+            [CharacterisationOp.ItemDelete] = new("False|False", [
+                new("Item", "Delete", "Deleting unused item for char"),
+                new("SampleTest", "Delete", "Deleting unused item for char"),
+                new("Specification", "Delete", "Deleting unused item for char")
+            ])
         };
 
     public static IEnumerable<object[]> AllGatedMethods()
@@ -203,7 +207,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
         var node = JsonNode.Parse(json);
         if (node is JsonObject obj)
         {
-            foreach (var key in new[] { "Id", "Version", "RetiredAt", "RetiredByUserId", "CreatedAt", "UpdatedAt", "TestDefinitionId", "ItemId", "SpecificationId", "SectionId" })
+            foreach (var key in new[] { "Id", "Version", "xmin", "RetiredAt", "RetiredByUserId", "CreatedAt", "UpdatedAt", "TestDefinitionId", "ItemId", "SpecificationId", "SectionId" })
             {
                 if (obj.ContainsKey(key))
                     obj[key] = "<normalized>";
@@ -508,6 +512,9 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
             .ToListAsync();
 
         Assert.NotEmpty(audits);
+        if (op == CharacterisationOp.ItemDelete)
+            audits = audits.OrderBy(a => a.EntityName, StringComparer.Ordinal).ToList();
+
         if (ccLinkId is int linkId)
         {
             var link = await assertDb.QualityRecordLinks.AsNoTracking().SingleAsync(l => l.Id == linkId);

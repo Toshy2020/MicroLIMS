@@ -291,13 +291,24 @@ public class ItemService
         await _reasonGuard.EnsureAsync(MasterRecordType.Item, id, ChangeKind.Delete, changeReason, currentUserId, cancellationToken);
         if (_db.CurrentUserId is null && currentUserId > 0)
             _db.CurrentUserId = currentUserId;
-        // Keep assignment rows untracked so deletion retains the existing database cascade.
         var testCodes = await _db.SampleTests.AsNoTracking().Where(t => t.ItemId == id)
             .Select(t => t.TestCode).ToArrayAsync(cancellationToken);
         var grant = await _gate.EnsureAllowedForTestsAsync(testCodes, QualityLinkTargetType.Item,
             id, null, cancellationToken, _scope, currentUserId > 0 ? currentUserId : _db.CurrentUserId);
         using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
+        // Track the dependents so the same save audits every deletion.
+        var specifications = await _db.Specifications.AsTracking().Where(s => s.ItemId == id)
+            .Include(s => s.Stages).ToListAsync(cancellationToken);
+        var supplierAttributes = await _db.SupplierStatedAttributes.AsTracking().Where(a => a.ItemId == id)
+            .ToListAsync(cancellationToken);
+        var assignments = await _db.SampleTests.AsTracking().Where(t => t.ItemId == id)
+            .ToListAsync(cancellationToken);
+
+        _db.SpecificationStages.RemoveRange(specifications.SelectMany(s => s.Stages).ToArray());
+        _db.Specifications.RemoveRange(specifications);
+        _db.SupplierStatedAttributes.RemoveRange(supplierAttributes);
+        _db.SampleTests.RemoveRange(assignments);
         _db.Items.Remove(item);
         await _db.SaveChangesAsync(cancellationToken);
         await _gate.RecordAppliedAsync(grant, nameof(Item), item.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);

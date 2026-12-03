@@ -83,16 +83,37 @@ Uploaded documents, discussion attachments and archived record PDFs must not liv
 ---
 
 ### Step 2: Deploy Backend API on Render
+
+> **Render does not build the API.** Compiling `MicroLIMS.Persistence` (hundreds of EF
+> migrations, over 100 MB of generated C#) needs several GB of memory, more than
+> Render's builder gives a free service: the build is killed partway through
+> `dotnet publish` with no compiler error. The image is built on GitHub instead by
+> `.github/workflows/deploy-backend.yml`, and Render only pulls and runs it.
+>
+> For every push to `main` whose **CI** run passes, the workflow:
+> 1. builds `backend/Dockerfile` for the commit CI tested;
+> 2. runs `scripts/Deployment/docker-smoke-test.sh`, which starts the image in Production
+>    mode against an empty PostgreSQL 18 database, applies every migration and requires
+>    `/health/ready` to answer `200` (a startup crash fails here, not on Render);
+> 3. pushes `ghcr.io/toshy2020/microlims-api:<commit sha>` and `:latest`;
+> 4. warns in the run summary if the deploy adds migrations (see `APPLY_MIGRATIONS` below);
+> 5. calls Render's deploy hook with that exact image.
+>
+> If any step fails, nothing reaches Render. Pull requests run the same build and smoke
+> test in CI (**API image build and startup smoke test**) before they can be merged.
+
 1. Go to [Render.com](https://render.com) and log in with GitHub.
-2. Click **New +** → **Web Service**.
-3. Select your **MicroLIMS** repository.
+2. Click **New +** → **Web Service** → **Existing Image**.
+3. Image URL: `ghcr.io/toshy2020/microlims-api:latest`.
+   The package is created by the first run of **Deploy backend** (run it once from the
+   Actions tab with **Run workflow**; it fails at the last step until step 7 is done, which
+   is expected). On GitHub → your profile → **Packages** → `microlims-api` →
+   **Package settings**, either make it **Public**, or keep it private and add a
+   Render registry credential (GitHub username + a classic personal access token with
+   only `read:packages`).
 4. Fill in the service details:
    - **Name**: `microlims-api` (or your chosen name)
    - **Region**: Same region as Neon if available.
-   - **Branch**: `main`
-   - **Root Directory**: Leave blank (repo root).
-   - **Runtime**: **Docker**
-   - **Dockerfile Path**: `backend/Dockerfile`
    - **Instance Type**: **Free**
    - **Health Check Path**: `/health/ready` — see [Health Check Endpoints](#41-health-check-endpoints) before setting this.
 5. Scroll down to **Environment Variables** and add the following keys:
@@ -101,6 +122,8 @@ Uploaded documents, discussion attachments and archived record PDFs must not liv
 | :--- | :--- | :--- |
 | `ConnectionStrings__Default` | `Host=ep-...neon.tech;Database=neondb;...` | Your full Neon PostgreSQL connection string |
 | `Jwt__Key` | `A_VERY_LONG_RANDOM_SECRET_KEY_AT_LEAST_32_CHARS_LONG!` | Random secure signing key for JWT tokens |
+| `Mfa__ActiveKeyId` | `k1` | **Required.** Name of the key that encrypts enrolled MFA (authenticator) secrets. The default MFA policy is `RequiredForRoles`, and the API **refuses to start** without a valid key. Any short name without `:`. |
+| `Mfa__EncryptionKeys__k1` | *(output of `openssl rand -base64 32`)* | **Required.** The key itself: base64 of exactly 32 random bytes; the suffix after `EncryptionKeys__` must match `Mfa__ActiveKeyId`. Never committed to git. **Never delete or change it** while users are enrolled: their authenticators can no longer be read. To rotate, add a second key (`Mfa__EncryptionKeys__k2`), point `Mfa__ActiveKeyId` at it, and keep the old one. |
 | `ForwardedHeaders__KnownNetworks` | `10.0.0.0/8` | *(Recommended)* CIDR range(s) of the reverse proxy in front of the API, comma-separated. When set, `X-Forwarded-For` is believed only from these addresses, so a request that bypasses the proxy cannot choose the client IP recorded in login history, on electronic signatures and in rate limits. Unset, it is accepted from any source (a startup warning says so). `ForwardedHeaders__KnownProxies` takes individual addresses the same way. |
 | `RateLimiting__Authentication__PermitLimit` | `20` | *(Optional)* Login, password-reset and admin-recovery requests allowed per client IP per `RateLimiting__Authentication__WindowSeconds` (default `60`). `RateLimiting__TokenRefresh__*` (default 60 per 60 s per IP) and `RateLimiting__PasswordChange__*` (default 5 per 900 s per user) work the same way. `RateLimiting__AgentPreAuth__*` (default 30 per 60 s per client IP) limits requests that carry an `X-Agent-Key` before the key is checked; `RateLimiting__Agent__*` (default 120 per 60 s) is the per-agent limit after it. |
 | `Jwt__AccessTokenMinutes` | `15` | *(Optional)* Access-token lifetime in minutes, 1–480 (default: `15`). The frontend refreshes expired tokens silently. Disabling, locking, re-roling or a password change takes effect on the next request regardless. |
@@ -121,10 +144,15 @@ Uploaded documents, discussion attachments and archived record PDFs must not liv
 | `Storage__S3__SecretAccessKey` | *(B2 applicationKey)* | Application key secret (never committed to git). |
 
 6. Click **Create Web Service**.
-7. Once deployment finishes, your API URL will be: `https://microlims-api.onrender.com`.
-8. Verify by opening `https://microlims-api.onrender.com/health` in your browser. It should return `{"status":"Healthy",...}`.
-9. Also open `https://microlims-api.onrender.com/health/ready`. It should return `{"status":"Healthy","checks":[{"name":"postgresql",...}]}` with HTTP 200. A `503` here means the API is running but cannot serve requests — see [Health Check Endpoints](#41-health-check-endpoints).
-10. **After first successful startup**: Edit `APPLY_MIGRATIONS` to `false` in Render Environment Variables so migrations do not run on every regular restart.
+7. **Connect GitHub to the service:** in Render → `microlims-api` → **Settings** →
+   **Deploy Hook**, copy the URL. In GitHub → repository **Settings** →
+   **Secrets and variables** → **Actions**, add it as the secret
+   `RENDER_DEPLOY_HOOK_URL` (it is a credential: anyone with it can trigger a deploy).
+   Also set Render's **Auto-Deploy** to **No**, so only the workflow deploys.
+8. Once deployment finishes, your API URL will be: `https://microlims-api.onrender.com`.
+9. Verify by opening `https://microlims-api.onrender.com/health` in your browser. It should return `{"status":"Healthy",...}`.
+10. Also open `https://microlims-api.onrender.com/health/ready`. It should return `{"status":"Healthy","checks":[{"name":"postgresql",...}]}` with HTTP 200. A `503` here means the API is running but cannot serve requests — see [Health Check Endpoints](#41-health-check-endpoints).
+11. **After first successful startup**: Edit `APPLY_MIGRATIONS` to `false` in Render Environment Variables so migrations do not run on every regular restart.
 
 ---
 
@@ -182,7 +210,7 @@ The backend contains 52 Code-First migrations that manage the database schema.
 - **Normal Operation**:
   Set `APPLY_MIGRATIONS=false` in Render. The API will start quickly without checking migration status.
 - **Applying New Migrations in the Future**:
-  When you add new database features, push your changes to GitHub, temporarily set `APPLY_MIGRATIONS=true` in Render, redeploy, and then set it back to `false`.
+  When you add new database features, push your changes to GitHub, temporarily set `APPLY_MIGRATIONS=true` in Render, redeploy, and then set it back to `false`. The **Deploy backend** workflow tells you when this is needed: its run summary lists the new migrations and shows a warning.
 
 > **Important once the health check path is set to `/health/ready`:** deploying code that
 > contains a new migration while `APPLY_MIGRATIONS=false` will now **fail the deploy**.

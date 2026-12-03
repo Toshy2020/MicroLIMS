@@ -25,33 +25,39 @@ public class RecordArchiveService
     private readonly IFileStorageService _storage;
     private readonly ILogger<RecordArchiveService> _logger;
     private readonly TimeProvider _time;
+    private readonly PendingArchiveFiles? _pendingFiles;
 
-    public RecordArchiveService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IFileStorageService storage, ILogger<RecordArchiveService> logger, TimeProvider? timeProvider = null)
+    public RecordArchiveService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IFileStorageService storage,
+        ILogger<RecordArchiveService> logger, TimeProvider? timeProvider = null, PendingArchiveFiles? pendingFiles = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _pdfGenerator = pdfGenerator;
         _storage = storage;
         _logger = logger;
+        _pendingFiles = pendingFiles;
     }
 
     public async Task<ArchivedRecord?> ArchiveAsync(
         string entityType, int entityId, ReportDocument document, string reason, int userId, int? customerId = null, CancellationToken ct = default)
     {
+        string? path = null;
+        ArchivedRecord? archived = null;
         try
         {
             var bytes = await _pdfGenerator.GenerateReportAsync(document);
 
             var safeId = new string(document.DocumentId.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
             var fileName = $"{entityType}_{safeId}_{_time.GetUtcNow().UtcDateTime:yyyyMMddHHmmss}.pdf";
-            var path = await _storage.SaveAsync(fileName, bytes);
+            // Each attempt owns its key, even when two archives share a display filename.
+            path = await _storage.SaveAsync($"archives/{Guid.NewGuid():N}/{fileName}", bytes);
 
             var performedByName = await _db.Users
                 .AsNoTracking().Where(u => u.Id == userId)
                 .Select(u => u.FullName)
                 .FirstOrDefaultAsync(ct) ?? "Unknown";
 
-            var archived = new ArchivedRecord
+            archived = new ArchivedRecord
             {
                 EntityType = entityType,
                 EntityId = entityId,
@@ -69,7 +75,6 @@ public class RecordArchiveService
 
             _db.ArchivedRecords.Add(archived);
             await _db.SaveChangesAsync(ct);
-            return archived;
         }
         catch (Exception ex)
         {
@@ -77,8 +82,34 @@ public class RecordArchiveService
                 "Failed to archive {EntityType} {EntityId} ({DocumentId}) after: {Reason}. " +
                 "The decision itself stands - the archived copy can be regenerated.",
                 entityType, entityId, document.DocumentId, reason);
+            if (path is not null)
+            {
+                if (archived is not null)
+                {
+                    try
+                    {
+                        _db.Entry(archived).State = EntityState.Detached;
+                    }
+                    catch (Exception trackingError)
+                    {
+                        _logger.LogError(trackingError, "Failed to detach unpersisted archive for {StoragePath}.", path);
+                    }
+                }
+
+                await PendingArchiveFiles.DeleteBestEffortAsync(_storage, path, _logger);
+            }
+
             return null;
         }
+        if (_db.Database.CurrentTransaction is not null)
+        {
+            if (_pendingFiles is null)
+                _logger.LogWarning("No scope-end cleanup is available for archive file {StoragePath}.", path);
+            else
+                _pendingFiles.Register(path);
+        }
+
+        return archived;
     }
 
     public async Task<List<ArchivedRecordResponse>> GetForEntityAsync(string entityType, int entityId) =>

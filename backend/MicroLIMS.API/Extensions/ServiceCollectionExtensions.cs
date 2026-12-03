@@ -112,6 +112,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IElectronicSignatureService>(sp => sp.GetRequiredService<ElectronicSignatureService>());
         services.AddScoped<SegregationOfDutiesGuard>();
         services.AddScoped<ReviewGateService>();
+        services.AddScoped<PendingArchiveFiles>();
         services.AddScoped<RecordArchiveService>();
         services.AddScoped<MediaReleaseService>();
         services.AddScoped<MediaSummaryService>();

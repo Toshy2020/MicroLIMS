@@ -1,5 +1,9 @@
 {
   "item": {
+    "serviceAccounts": "Service Accounts",
+    "webhooks": "Webhooks",
+    "apiAccessLog": "API Access Log",
+    "customers": "Customers",
     "erpMessages": "ERP Messages",
     "myWork": "My Work",
     "dashboard": "Dashboard",

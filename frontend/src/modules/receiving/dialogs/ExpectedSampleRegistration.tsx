@@ -5,6 +5,7 @@ import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { erpService, type ExpectedSample } from "../../../services/erpService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
+import { CustomerSelect } from "../../publicApi/AdminControls";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import type { CreatedSampleRef, NamedOption } from "../types/receivingTypes";
 
@@ -16,6 +17,7 @@ export function ExpectedSampleRegistration({ expected, onClose, onSuccess }: {
   const { t } = useTranslation("admin");
   const { t: receiving } = useTranslation("receiving");
   const [options, setOptions] = useState<{ causes: NamedOption[]; samplers: NamedOption[]; stages: NamedOption[] }>();
+  const [customerId, setCustomerId] = useState(expected.customerId ?? null);
   const [sampledBy, setSampledBy] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -49,6 +51,7 @@ export function ExpectedSampleRegistration({ expected, onClose, onSuccess }: {
         sampleQuantity: value("quantity"), causeOfTestingId: Number(value("cause")), sampledBy: sampledBy.trim(),
         controlNumber: expected.controlNumber ?? (value("control") || undefined), productionStage: value("stage") || undefined,
         grade: value("grade") || undefined,
+        ...(customerId !== null ? { customerId } : {}),
       });
       onSuccess([sample]);
       onClose();
@@ -77,6 +80,8 @@ export function ExpectedSampleRegistration({ expected, onClose, onSuccess }: {
       {expected.expDate && <TextField label={t("erp.expires")} value={expected.expDate.slice(0, 10)} slotProps={readOnlyTabular} />}
       {expected.quantity !== null && <TextField label={t("erp.lotQuantity")}
         value={`${expected.quantity}${expected.unit ? ` ${expected.unit}` : ""}`} slotProps={readOnlyTabular} />}
+      <CustomerSelect value={customerId} existing={expected.customerId} onChange={setCustomerId}
+        clearable={expected.customerId == null} disabled={busy} />
       <TextField required name="quantity" label={t("erp.quantity")} />
       {options && <>
         <TextField required select name="cause" label={t("erp.cause")} defaultValue="">

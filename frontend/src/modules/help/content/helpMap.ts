@@ -89,6 +89,10 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/quality/config": { chapterId: "46-quality-events" },
 
   // Administration
+  "/public-api/accounts": { chapterId: "41-integrations" },
+  "/public-api/webhooks": { chapterId: "41-integrations" },
+  "/public-api/access-log": { chapterId: "41-integrations" },
+  "/customers": { chapterId: "41-integrations" },
   "/admin/users": { chapterId: "39-users-roles-administration" },
   "/admin/roles": { chapterId: "39-users-roles-administration" },
   "/admin/audit": { chapterId: "35-audit-trail" },
@@ -114,6 +118,7 @@ export const HELP_MAP: Record<string, HelpTarget> = {
 
 // Parent sections for locations no key owns.
 const SECTION_FALLBACKS: [string, string][] = [
+  ["/public-api", "41-integrations"],
   ["/erp", "41-integrations"],
   ["/oos-tracking", "20-oos-tracking"],
   ["/laboratory-configuration", "32-laboratory-configuration"],

@@ -120,6 +120,10 @@ const trackingBoardItem: MenuItem = { label: "Tracking Board", path: "/receiving
 // GxP data. The tabs themselves live in modules/admin/adminTabs.ts.
 const ADMIN_GROUP = "ADMINISTRATION";
 const adminItems: MenuItem[] = [
+  { label: "Service Accounts", path: "/public-api/accounts", icon: AdminPanelSettingsOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.API_MANAGE },
+  { label: "Webhooks", path: "/public-api/webhooks", icon: SwapHorizOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.API_MANAGE },
+  { label: "API Access Log", path: "/public-api/access-log", icon: ManageSearchOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.API_VIEW_ACCESS_LOG },
+  { label: "Customers", path: "/customers", icon: PeopleAltOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.CUSTOMERS_MANAGE },
   { label: "Users", path: "/admin/users", description: "Create accounts, lock or unlock them, reset passwords.", icon: PeopleAltOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.USERS_MANAGE },
   { label: "Roles", path: "/admin/roles", description: "Roles, permissions and segregation of duties.", icon: AdminPanelSettingsOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.ROLES_MANAGE },
   { label: "Audit Trail", path: "/admin/audit", description: "Search the audit trail of every record and signature.", icon: ManageSearchOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.AUDIT_VIEW },

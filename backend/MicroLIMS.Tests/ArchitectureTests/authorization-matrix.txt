@@ -135,6 +135,7 @@ CryovialController.GetSummaryWord(Int32): SectionHead,Reviewer,Analyst
 CryovialController.MoveStorage(Int32, MoveCryovialStorageRequest): SectionHead
 CryovialController.PrepareCryovials(PrepareCryovialsHttpRequest): SectionHead,Reviewer,Analyst
 CryovialController.ThawVial(Int32, ThawVialRequest): SectionHead,Reviewer,Analyst
+CustomersController.Active(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst
 CustomersController.Create(SaveCustomerRequest, CancellationToken): SystemAdministrator,SectionHead
 CustomersController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead
 CustomersController.List(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead

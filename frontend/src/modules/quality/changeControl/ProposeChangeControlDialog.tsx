@@ -143,7 +143,7 @@ export function ProposeChangeControlDialog({ open, onClose, onCreated }: Propose
         {affected.length > 0 && (
           <List dense disablePadding sx={{ mb: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
             {affected.map((item, index) => {
-              const text = `${t(`steps.changeControl.affected.kinds.${item.targetType}`)}: ${item.label}`;
+              const text = `${t([`steps.changeControl.affected.kinds.${item.targetType}`, `links.targetTypes.${item.targetType}`])}: ${item.label}`;
               return (
                 <ListItem
                   key={`${item.targetType}-${item.targetId}-${item.newRecordCode}`}

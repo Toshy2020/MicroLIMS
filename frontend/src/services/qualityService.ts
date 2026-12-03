@@ -1,3 +1,4 @@
+import { globalSearchApi, type GlobalSearchResultDto } from "../api/globalSearchApi";
 import { apiClient, ifMatch } from "./apiClient";
 import type { PagedResult } from "./oosInvestigationService";
 
@@ -22,7 +23,20 @@ export type QualityActionKind = "Corrective" | "Preventive" | "ChangeTask";
 export type QualityLinkTargetType =
   | "Sample" | "TestOrder" | "OosInvestigation" | "MonitoringDeviation" | "Equipment" | "MediaLot"
   | "StockLot" | "Item" | "Specification" | "TestDefinition" | "DocumentMaster" | "DocumentRevision"
-  | "AuditTrailReviewFinding" | "QualityRecord";
+  | "AuditTrailReviewFinding" | "QualityRecord" | ChangeControlSearchTargetType;
+
+// Backend QualityLinkTargetType values. Global search takes their names as categories.
+export const CHANGE_CONTROL_SEARCH_TARGETS = {
+  14: "WaterSamplingConfiguration",
+  15: "RoomTestConfiguration",
+  16: "MachinePartConfiguration",
+  17: "HplcMethod",
+  18: "WaterSamplingPoint",
+  19: "Room"
+} as const;
+
+export type ChangeControlSearchTargetId = keyof typeof CHANGE_CONTROL_SEARCH_TARGETS;
+type ChangeControlSearchTargetType = (typeof CHANGE_CONTROL_SEARCH_TARGETS)[ChangeControlSearchTargetId];
 
 export type QualityStepKind =
   | "DeviationAssessed" | "DeviationRejected" | "DeviationLabConclusion" | "DeviationApproved"
@@ -163,8 +177,7 @@ export interface QualityChangeControlDetailDto {
 
 // One affected record of a change control. number is the target number or code (the planned code for a record
 // that does not exist yet); label is null and isRestricted true when the reader may not read the target.
-// unchanged is the server's rule for the closure: a specification or test definition never changed under this
-// change control.
+// unchanged is the server's closure flag for an affected record with no recorded change.
 export interface QualityChangeControlAffectedDto {
   linkId: number;
   targetType: QualityLinkTargetType;
@@ -224,9 +237,10 @@ export interface QualityRecordDetailDto {
   linksCount: number;
 }
 
-// QualityLinkDto: a restricted link carries only its number (label and route are null).
+// The target type is available for readable records and planned codes.
 export interface QualityLinkDto {
   id: number;
+  targetType?: QualityLinkTargetType | null;
   number: string | null;
   label: string | null;
   route: string | null;
@@ -649,6 +663,12 @@ export const qualityService = {
   },
 
   // ---- Change control (api/quality/change-controls) ----
+  async searchChangeControlTargets(
+    targetTypeId: ChangeControlSearchTargetId, query: string, limit: number, signal: AbortSignal
+  ): Promise<GlobalSearchResultDto> {
+    return globalSearchApi.search(query, CHANGE_CONTROL_SEARCH_TARGETS[targetTypeId], limit, signal);
+  },
+
   async proposeChangeControl(request: ProposeChangeControlRequest): Promise<QualityCreatedDto> {
     return (await apiClient.post("/quality/change-controls", request)).data.data;
   },

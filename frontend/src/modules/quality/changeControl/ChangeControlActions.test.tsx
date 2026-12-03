@@ -13,6 +13,7 @@ vi.mock("../../../services/apiClient", async (importOriginal) => {
   return { ...actual, apiClient: http };
 });
 
+import { translateServerErrorBody } from "../../../i18n/serverMessages";
 import { ChangeControlActions } from "./ChangeControlActions";
 import { actionDetail, recordDetail, refusal } from "../testFixtures";
 import { QA, SECTION_HEAD, ok, renderStep, serveLookups, versionHeader } from "../steps/stepTestUtils";
@@ -354,7 +355,7 @@ describe("ChangeControlActions", () => {
     const approvedWith = (list: QualityChangeControlAffectedDto[]) =>
       changeControl("ApprovedForImplementation", { impactSummary: "x", affected: list }, { actions: [task({ doneAtUtc: "2026-12-01T09:00:00Z" })] });
 
-    it("asks for the justification only when an affected specification or test was not changed, and names them", async () => {
+    it("names unchanged specifications and tests and marks the justification required", async () => {
       renderStep(
         ChangeControlActions,
         approvedWith([
@@ -374,10 +375,29 @@ describe("ChangeControlActions", () => {
       expect(within(list).getByText(/SECRET/)).toBeTruthy();
       expect(within(list).getByText(/Restricted/)).toBeTruthy();
       expect(within(list).queryByText(/pH limit/)).toBeNull();
-      expect(screen.getByLabelText(/^Why affected specifications or tests were not changed/)).toBeTruthy();
+      expect(screen.getByLabelText(/^Why affected records were not changed/)).toBeTruthy();
     });
 
-    it("shows no justification field when every affected specification and test was changed or none is listed", async () => {
+    it.each([
+      ["Item", "Item"],
+      ["WaterSamplingConfiguration", "Water limit (point + test)"]
+    ] as const)("requires a justification for an unmarked %s link", async (targetType, label) => {
+      const user = userEvent.setup();
+      renderStep(ChangeControlActions, approvedWith([affected({ targetType, number: "REC-42" })]), {
+        permissions: QA,
+        currentUserId: 9
+      });
+
+      const list = screen.getByRole("list", { name: "Affected records not changed" });
+      expect(within(list).getByText(label + ": REC-42")).toBeTruthy();
+      await user.type(screen.getByLabelText(/^Post-change review/), "Reviewed");
+      const close = screen.getByRole<HTMLButtonElement>("button", { name: "Close and sign" });
+      expect(close.disabled).toBe(true);
+      await user.type(screen.getByLabelText(/^Why affected records were not changed/), "Record remains applicable");
+      expect(close.disabled).toBe(false);
+    });
+
+    it("shows no justification field when every affected record was changed or none is listed", async () => {
       renderStep(
         ChangeControlActions,
         approvedWith([
@@ -387,11 +407,11 @@ describe("ChangeControlActions", () => {
         { permissions: QA, currentUserId: 9 }
       );
 
-      expect(screen.queryByLabelText(/^Why affected specifications or tests were not changed/)).toBeNull();
+      expect(screen.queryByLabelText(/^Why affected records were not changed/)).toBeNull();
       expect(screen.queryByRole("list", { name: "Affected records not changed" })).toBeNull();
       cleanup();
       renderStep(ChangeControlActions, approved(), { permissions: QA, currentUserId: 9 });
-      expect(screen.queryByLabelText(/^Why affected specifications or tests were not changed/)).toBeNull();
+      expect(screen.queryByLabelText(/^Why affected records were not changed/)).toBeNull();
     });
 
     it("closes with the review and the unchanged justification, signed with the server's meaning", async () => {
@@ -399,7 +419,7 @@ describe("ChangeControlActions", () => {
       const { onChanged } = renderStep(ChangeControlActions, approvedWith([affected()]), { permissions: QA, currentUserId: 9 });
 
       await user.type(screen.getByLabelText(/^Post-change review/), "Both incubators qualified");
-      await user.type(screen.getByLabelText(/^Why affected specifications or tests were not changed/), "The limits did not move");
+      await user.type(screen.getByLabelText(/^Why affected records were not changed/), "The limits did not move");
       await user.click(screen.getByRole("button", { name: "Close and sign" }));
       expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("Quality record closed")).toBeTruthy();
       await signWith(user, "pw");
@@ -414,11 +434,16 @@ describe("ChangeControlActions", () => {
       await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     });
 
-    it("sends no justification as null and shows the server's refusal in the dialog, which stays open", async () => {
+    it("shows the coded closure refusal in the open signature dialog", async () => {
       const user = userEvent.setup();
-      http.post.mockRejectedValue(
-        refusal("Record a justification for affected specifications or test definitions that were not changed.")
-      );
+      const message = "Unchanged justification required.";
+      const error = refusal(message);
+      const body = Object.assign(error.response!.data as { message: string }, {
+        errorDetails: [{ code: "ChangeControl.UnchangedJustificationRequired", message }]
+      });
+      // The real apiClient applies this translation before handing the rejection to the form.
+      await translateServerErrorBody(body);
+      http.post.mockRejectedValue(error);
       const { onChanged } = renderStep(ChangeControlActions, approved(), { permissions: QA, currentUserId: 9 });
 
       await user.type(screen.getByLabelText(/^Post-change review/), "Done");
@@ -426,7 +451,7 @@ describe("ChangeControlActions", () => {
       await signWith(user, "pw");
 
       expect(
-        await screen.findByText("Record a justification for affected specifications or test definitions that were not changed.")
+        await screen.findByText("Record a justification for affected records that were not changed.")
       ).toBeTruthy();
       expect(http.post).toHaveBeenCalledWith(
         "/quality/change-controls/1/close",

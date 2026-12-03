@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Box, Button, FormControl, FormControlLabel, FormLabel, MenuItem, Radio, RadioGroup, Stack, TextField } from "@mui/material";
 import { useTranslation } from "../../../i18n";
-import type { QualityLinkTargetType } from "../../../services/qualityService";
+import { CHANGE_CONTROL_SEARCH_TARGETS, qualityService, type ChangeControlSearchTargetId, type QualityLinkTargetType } from "../../../services/qualityService";
 import { RecordPicker } from "../steps/RecordPicker";
 
 // An affected record of a change control as chosen in a form: an existing record found with the search, or a new
@@ -13,18 +13,28 @@ export interface AffectedItem {
   label: string;
 }
 
-// What the system's search can find, and the link target it stands for.
-const SEARCHABLE: { entityType: string; targetType: QualityLinkTargetType }[] = [
-  { entityType: "Item", targetType: "Item" },
-  { entityType: "Specification", targetType: "Specification" },
-  { entityType: "TestDefinition", targetType: "TestDefinition" },
-  { entityType: "Equipment", targetType: "Equipment" },
-  { entityType: "DocumentMaster", targetType: "DocumentMaster" }
+const EXTENDED_TYPES = [14, 15, 16, 17, 18, 19] as const satisfies readonly ChangeControlSearchTargetId[];
+
+const SEARCHABLE: { targetType: QualityLinkTargetType; typeId?: ChangeControlSearchTargetId }[] = [
+  { targetType: "Item" },
+  { targetType: "Specification" },
+  { targetType: "TestDefinition" },
+  { targetType: "Equipment" },
+  { targetType: "DocumentMaster" },
+  ...EXTENDED_TYPES.map((typeId) => ({ targetType: CHANGE_CONTROL_SEARCH_TARGETS[typeId], typeId }))
 ];
 
-// A new record can be an item, a test, equipment or a controlled document. A new specification is listed by its
-// item or test, so it is not offered here (the server refuses it without an id).
-const NEW_TYPES: QualityLinkTargetType[] = ["Item", "TestDefinition", "Equipment", "DocumentMaster"];
+const NEW_TYPES = [
+  "Item", "TestDefinition", "Equipment", "DocumentMaster",
+  "WaterSamplingConfiguration", "RoomTestConfiguration", "MachinePartConfiguration", "HplcMethod"
+] as const;
+
+const PLANNED_CODE_HELP: Partial<Record<(typeof NEW_TYPES)[number], string>> = {
+  WaterSamplingConfiguration: "steps.changeControl.affected.waterLimitCodeHelp",
+  RoomTestConfiguration: "steps.changeControl.affected.emLimitCodeHelp",
+  MachinePartConfiguration: "steps.changeControl.affected.cleaningCodeHelp",
+  HplcMethod: "steps.changeControl.affected.methodCodeHelp"
+};
 
 const CODE_MAX = 100;
 
@@ -36,17 +46,27 @@ interface AffectedPickerProps {
 export function AffectedPicker({ onAdd, disabled = false }: AffectedPickerProps) {
   const { t } = useTranslation("quality");
   const [mode, setMode] = useState<"existing" | "new">("existing");
-  const [searchType, setSearchType] = useState(SEARCHABLE[0].entityType);
-  const [newType, setNewType] = useState<QualityLinkTargetType>("TestDefinition");
+  const [searchType, setSearchType] = useState<string>(SEARCHABLE[0].targetType);
+  const [newType, setNewType] = useState<(typeof NEW_TYPES)[number]>("TestDefinition");
   const [code, setCode] = useState("");
 
-  const target = SEARCHABLE.find((entry) => entry.entityType === searchType) ?? SEARCHABLE[0];
+  const target = SEARCHABLE.find((entry) => entry.targetType === searchType) ?? SEARCHABLE[0];
+
+  const id = useId();
+  const typeId = target.typeId;
+  const search = useMemo(
+    () => typeId === undefined ? undefined : (query: string, limit: number, signal: AbortSignal) =>
+      qualityService.searchChangeControlTargets(typeId, query, limit, signal),
+    [typeId]
+  );
+  const typeLabel = (type: QualityLinkTargetType) =>
+    t([`steps.changeControl.affected.kinds.${type}`, `links.targetTypes.${type}`]);
 
   return (
     <Stack spacing={1.5}>
       <FormControl component="fieldset" disabled={disabled}>
-        <FormLabel component="legend">{t("steps.changeControl.affected.mode")}</FormLabel>
-        <RadioGroup row value={mode} onChange={(e) => setMode(e.target.value === "new" ? "new" : "existing")}>
+        <FormLabel component="legend" id={`${id}-mode`}>{t("steps.changeControl.affected.mode")}</FormLabel>
+        <RadioGroup aria-labelledby={`${id}-mode`} row value={mode} onChange={(e) => setMode(e.target.value === "new" ? "new" : "existing")}>
           <FormControlLabel value="existing" control={<Radio />} label={t("steps.changeControl.affected.existing")} />
           <FormControlLabel value="new" control={<Radio />} label={t("steps.changeControl.affected.new")} />
         </RadioGroup>
@@ -56,6 +76,7 @@ export function AffectedPicker({ onAdd, disabled = false }: AffectedPickerProps)
         <>
           <TextField
             select
+            id={id}
             size="small"
             label={t("steps.changeControl.affected.kind")}
             value={searchType}
@@ -63,14 +84,16 @@ export function AffectedPicker({ onAdd, disabled = false }: AffectedPickerProps)
             onChange={(e) => setSearchType(e.target.value)}
           >
             {SEARCHABLE.map((entry) => (
-              <MenuItem key={entry.entityType} value={entry.entityType}>
-                {t(`steps.changeControl.affected.kinds.${entry.targetType}`)}
+              <MenuItem key={entry.targetType} value={entry.targetType}>
+                {typeLabel(entry.targetType)}
               </MenuItem>
             ))}
           </TextField>
           <RecordPicker
             label={t("steps.changeControl.affected.search")}
-            entityTypes={[target.entityType]}
+            key={target.targetType}
+            entityTypes={[target.targetType]}
+            search={search}
             disabled={disabled}
             onPick={(hit) => onAdd({ targetType: target.targetType, targetId: hit.id, newRecordCode: null, label: hit.title })}
           />
@@ -79,22 +102,27 @@ export function AffectedPicker({ onAdd, disabled = false }: AffectedPickerProps)
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
           <TextField
             select
+            id={id}
             size="small"
             label={t("steps.changeControl.affected.newKind")}
             value={newType}
             disabled={disabled}
-            onChange={(e) => setNewType(e.target.value as QualityLinkTargetType)}
+            onChange={(e) => {
+              setNewType(e.target.value as (typeof NEW_TYPES)[number]);
+              setCode("");
+            }}
           >
             {NEW_TYPES.map((type) => (
               <MenuItem key={type} value={type}>
-                {t(`steps.changeControl.affected.kinds.${type}`)}
+                {typeLabel(type)}
               </MenuItem>
             ))}
           </TextField>
           <TextField
             size="small"
+            id={`${id}-code`}
             label={t("steps.changeControl.affected.code")}
-            helperText={t("steps.changeControl.affected.codeHelp")}
+            helperText={t(PLANNED_CODE_HELP[newType] ?? "steps.changeControl.affected.codeHelp")}
             value={code}
             disabled={disabled}
             onChange={(e) => setCode(e.target.value)}

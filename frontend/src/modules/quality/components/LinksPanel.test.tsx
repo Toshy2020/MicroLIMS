@@ -122,6 +122,29 @@ describe("LinksPanel", () => {
     expect(screen.getByText("Amoxicillin 500mg")).toBeTruthy();
   });
 
+  it.each([
+    ["WaterSamplingConfiguration", "Water limit (point + test)"],
+    ["RoomTestConfiguration", "EM limit (room + test)"],
+    ["MachinePartConfiguration", "Cleaning location"],
+    ["HplcMethod", "HPLC/GC method"],
+    ["WaterSamplingPoint", "Water sampling point"],
+    ["Room", "Room"]
+  ] as const)("labels a readable %s link", (targetType, label) => {
+    renderPanel({ links: [link({ targetType, number: "REC-42", label: "Configuration 42" })] });
+
+    expect(within(screen.getByRole("listitem")).getByText(label)).toBeTruthy();
+  });
+
+  it("labels a planned method code", () => {
+    renderPanel({ links: [link({
+      number: "4:GC-01", targetType: "HplcMethod", label: null, route: null, isRestricted: true
+    })] });
+
+    const item = screen.getByRole("listitem");
+    expect(within(item).getByText("HPLC/GC method")).toBeTruthy();
+    expect(within(item).getByText("4:GC-01")).toBeTruthy();
+  });
+
   it("shows a restricted link as its number only, with the reason in words", () => {
     renderPanel({ links: [link({ id: 32, number: "EQ-0042", label: null, route: null, isRestricted: true })] });
 

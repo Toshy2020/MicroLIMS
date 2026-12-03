@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="fixture.test.ts">
+    <testcase classname="fixture.test.ts" name="renders &lt;result&gt; &amp; status [FS-MIC-001]" />
+    <testcase classname="fixture.test.ts" name="has skipped evidence [FS-MIC-002]"><skipped /></testcase>
+  </testsuite>
+</testsuites>

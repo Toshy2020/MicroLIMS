@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDocuments } from "./check-documents.mjs";
+import { checkDocuments, classifyRisk } from "./check-documents.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -223,4 +223,83 @@ test("no_unlisted_rounding_site", () => {
     (f) => !whereCells.some((w) => w.includes(f)) && !notCalc.some((n) => n.file === f && n.reason.length > 0),
   );
   assert.deepEqual(unlisted, [], `Rounding sites neither registered nor listed as not a laboratory calculation:\n${unlisted.join("\n")}`);
+});
+
+function checkRisk(t, rows, { nonGxp = false, oq } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "riskdocs-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(fixture("valid"), dir, { recursive: true });
+  if (nonGxp) {
+    const urs = path.join(dir, "URS", "URS-MIC.md");
+    fs.writeFileSync(urs, fs.readFileSync(urs, "utf8").replace("**GxP:** Yes", "**GxP:** No"));
+  }
+  const riskDir = path.join(dir, "Validation", "RiskAssessment");
+  fs.mkdirSync(riskDir, { recursive: true });
+  fs.writeFileSync(path.join(riskDir, "RA-MIC.md"), rows.join("\n"));
+  if (oq) {
+    const oqDir = path.join(dir, "Validation", "OQ");
+    fs.mkdirSync(oqDir);
+    fs.writeFileSync(path.join(oqDir, "OQ-MIC.md"), oq);
+  }
+  return checkDocuments(dir, repoRoot).errors;
+}
+
+const highRisk = "| URS-MIC-002 | Failure | 3 | 2 | 2 | 12 | High | Control | Test |";
+
+test("risk_class_must_match_rpn", (t) => {
+  assert.deepEqual([5, 6, 11, 12].map(classifyRisk), ["Low", "Medium", "Medium", "High"]);
+  assertError(checkRisk(t, [
+    "| URS-MIC-001 | Failure | 2 | 2 | 1 | 4 | Medium | Control | Test |", highRisk,
+  ]), "URS-MIC-001", "expected Low");
+  assert.deepEqual(checkRisk(t, [
+    "| URS-MIC-001 | Failure | 2 | 2 | 1 | 4 | Low | Control | Test |", highRisk,
+  ]), []);
+});
+
+test("rpn_must_equal_product", (t) => {
+  assertError(checkRisk(t, [highRisk.replace("| 12 |", "| 18 |")]), "URS-MIC-002", "S × P × D");
+});
+
+test("score_out_of_range_fails", (t) => {
+  for (const [score, row] of [
+    ["S", highRisk.replace("| 3 |", "| 4 |")],
+    ["P", highRisk.replace("| 2 |", "| 0 |")],
+    ["D", highRisk.replace("| 2 | 12 |", "| 1.5 | 12 |")],
+  ]) {
+    assertError(checkRisk(t, [row]), "URS-MIC-002", `${score} must be an integer from 1 to 3`);
+  }
+});
+
+test("gxp_urs_without_risk_row_fails", (t) => {
+  assertError(checkRisk(t, [highRisk]), "URS-MIC-001", "has no risk row");
+});
+
+test("non_gxp_row_needs_no_scores", (t) => {
+  assert.deepEqual(checkRisk(t, [
+    "| URS-MIC-001 | Not GxP — not assessed | | | | | | | |", highRisk,
+  ], { nonGxp: true }), []);
+});
+
+test("risk_row_for_unknown_urs_fails", (t) => {
+  assertError(checkRisk(t, [highRisk.replace("URS-MIC-002", "URS-MIC-099")]), "unknown URS-MIC-099");
+});
+
+test("duplicate_risk_row_fails", (t) => {
+  assertError(checkRisk(t, [highRisk, highRisk]), "URS-MIC-002", "duplicate risk row");
+});
+
+test("invalid_or_duplicate_oq_id_and_unknown_requirement_fail", (t) => {
+  const errors = checkRisk(t, [
+    "| URS-MIC-001 | Failure | 2 | 2 | 1 | 4 | Low | Control | Test |", highRisk,
+  ], { oq: [
+    "### OQ-MIC-1",
+    "### OQ-MIC-01",
+    "**Requirements:** URS-MIC-001, URS-MIC-999",
+    "### OQ-MIC-01",
+    "**Requirements:** URS-MIC-002",
+  ].join("\n") });
+  assert.equal(errors.length, 3);
+  assertError(errors, "invalid OQ ID OQ-MIC-1");
+  assertError(errors, "duplicate OQ ID OQ-MIC-01");
+  assertError(errors, "unknown URS-MIC-999");
 });

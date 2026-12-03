@@ -1,4 +1,10 @@
 {
+  "csvExport": {
+    "label": "تصدير CSV",
+    "loading": "انتظر حتى يكتمل تحميل البيانات.",
+    "exporting": "جارٍ تجهيز تنزيل ملف CSV.",
+    "failed": "تعذّر تصدير CSV."
+  },
   "actions": {
     "save": "حفظ",
     "cancel": "إلغاء",

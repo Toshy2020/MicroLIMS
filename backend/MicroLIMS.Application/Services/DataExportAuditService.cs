@@ -27,21 +27,22 @@ public class DataExportAuditService
         _db = db;
     }
 
-    public async Task LogExportAsync(int userId, string filterJson, int rowCount, string exportType)
+    public async Task LogExportAsync(int userId, string filterJson, int rowCount, string exportType, CancellationToken cancellationToken = default)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var userName = await _db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
 
         _db.DataExportLogs.Add(new DataExportLog
         {
             UserId = userId,
-            UserName = user?.FullName ?? string.Empty,
+            UserName = userName ?? string.Empty,
             ExportedAt = _time.GetUtcNow().UtcDateTime,
             FilterJson = filterJson,
             RowCount = rowCount,
             ExportType = exportType
         });
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<DataExportLog> LogListExportAsync(

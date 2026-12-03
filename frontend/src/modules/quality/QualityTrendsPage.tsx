@@ -3,6 +3,7 @@ import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Select, Stack, T
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
+import { CsvExportButton } from "../../components/lab/CsvExportButton";
 import { PageHeader } from "../../components/PageHeader";
 import { EmptyState } from "../../components/lab/EmptyState";
 import { TrendTable, type TrendColumn } from "../../components/lab/TrendTable";
@@ -60,17 +61,21 @@ export function QualityTrendsPage() {
   const parsedWindow = Number.parseInt(windowDays, 10);
   const repeatWindowDays = Number.isFinite(parsedWindow) && parsedWindow > 0 ? parsedWindow : QUALITY_REPEAT_WINDOW_DEFAULT_DAYS;
 
+  const currentFilter = useCallback((): QualityTrendFilter => ({
+    groupBy, repeatWindowDays,
+    ...(fromDate && { from: fromDate }),
+    ...(toDate && { to: toDate })
+  }), [groupBy, fromDate, toDate, repeatWindowDays]);
+
   useEffect(() => {
     const controller = new AbortController();
-    const filter: QualityTrendFilter = { groupBy, repeatWindowDays };
-    if (fromDate) filter.from = fromDate;
-    if (toDate) filter.to = toDate;
 
     setLoading(true);
     setError(null);
     qualityTrendsService
-      .getTrends(filter, controller.signal)
+      .getTrends(currentFilter(), controller.signal)
       .then((res) => {
+        if (controller.signal.aborted) return;
         setReport(res);
         setLoading(false);
       })
@@ -81,7 +86,7 @@ export function QualityTrendsPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [groupBy, fromDate, toDate, repeatWindowDays, attempt, t]);
+  }, [currentFilter, attempt, t]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -158,6 +163,7 @@ export function QualityTrendsPage() {
         <Button component={Link} to="/quality" startIcon={<ArrowBackIcon />}>
           {t("trends.back")}
         </Button>
+        <CsvExportButton loading={loading} exportCsv={() => qualityTrendsService.exportCsv(currentFilter())} />
       </PageHeader>
 
       <Stack spacing={2}>

@@ -48,8 +48,8 @@ export function buildCsv(
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
-export function downloadCsv(filename: string, csvContent: string): void {
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+export function downloadCsv(filename: string, csvContent: string | Blob): void {
+  const blob = typeof csvContent === "string" ? new Blob([csvContent], { type: "text/csv;charset=utf-8;" }) : csvContent;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

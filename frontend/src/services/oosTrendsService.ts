@@ -1,3 +1,4 @@
+import { downloadServerCsv } from "./csvDownload";
 import { apiClient } from "./apiClient";
 import type { OosInvestigationKind } from "./oosInvestigationService";
 
@@ -44,6 +45,9 @@ export interface OosTrendFilter {
 }
 
 export const oosTrendsService = {
+  exportCsv: (filter: OosTrendFilter) =>
+    downloadServerCsv("/oos-investigations/trends/export", filter, "microlims-oos-trends.csv"),
+
   async getTrends(filter: OosTrendFilter, signal?: AbortSignal): Promise<OosTrendReportDto> {
     return (await apiClient.get("/oos-investigations/trends", { params: filter, signal })).data.data;
   }

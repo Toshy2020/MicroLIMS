@@ -240,7 +240,7 @@ public sealed class CompetencyMatrixService(
         var sb = new StringBuilder();
         var headers = new List<string> { "Analyst" };
         headers.AddRange(matrix.Tests.Select(t => $"{t.Code} ({t.DisplayName})"));
-        sb.AppendLine(string.Join(",", headers.Select(EscapeCsv)));
+        sb.AppendLine(string.Join(",", headers.Select(CsvExport.Escape)));
 
         foreach (var row in matrix.Analysts)
         {
@@ -261,20 +261,10 @@ public sealed class CompetencyMatrixService(
                     values.Add(cell.Status.ToString());
                 }
             }
-            sb.AppendLine(string.Join(",", values.Select(EscapeCsv)));
+            sb.AppendLine(string.Join(",", values.Select(CsvExport.Escape)));
         }
 
         return sb.ToString();
-    }
-
-    private static string EscapeCsv(string? value)
-    {
-        var text = value ?? string.Empty;
-        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@')
-            text = "'" + text;
-        return text.IndexOfAny([',', '"', '\n', '\r']) >= 0
-            ? $"\"{text.Replace("\"", "\"\"")}\""
-            : text;
     }
 
     private async Task RequireViewAsync(int actingUserId, CancellationToken cancellationToken)

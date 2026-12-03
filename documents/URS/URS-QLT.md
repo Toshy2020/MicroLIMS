@@ -126,7 +126,7 @@
 
 ### URS-QLT-015
 *(Draft — pending approval)*
-**Requirement:** The system shall provide quality trending (defaulting to the last 365 laboratory days, capped at 5 years) across type, classification, cause, section, item (including sample-linked items) and source, excluding cancelled and rejected records from performance rates and repeat-cause detection, hiding restricted equipment names, and reporting repeat-cause clusters within the configured window; and shall provide a role-scoped dashboard capped at 50 items per list with total counts and Section Head laboratory open lists.
+**Requirement:** The system shall provide quality trending (defaulting to the last 365 laboratory days, capped at 5 years) across type, classification, cause, section, item (including sample-linked items) and source, excluding cancelled and rejected records from performance rates and repeat-cause detection, hiding restricted equipment names, and reporting repeat-cause clusters within the configured window, with an audited CSV export using the current report filters and read scope; and shall provide a role-scoped dashboard capped at 50 items per list with total counts and Section Head laboratory open lists.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(d), 211.192; EU GMP Annex 11 clause 12 (to be confirmed by QA)
 **Status:** Active

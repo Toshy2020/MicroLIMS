@@ -86,7 +86,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 
 ### URS-OOS-010
 *(Draft — pending approval)*
-**Requirement:** The system shall provide a paged OOS register (open, overdue, concluded, excursions, and legacy groups), investigation detail view with signed timeline, printable PDF report with signature manifestations and export audit logging, and server-side trending by product, test, analyst, instrument, cause, or conclusion, scoped to the user's readable laboratory sections (and for analysts without `Oos.Manage`, only investigations containing a test they performed).
+**Requirement:** The system shall provide a paged OOS register (open, overdue, concluded, excursions, and legacy groups), investigation detail view with signed timeline, printable PDF report with signature manifestations and export audit logging, and server-side trending by product, test, analyst, instrument, cause, or conclusion, scoped to the user's readable laboratory sections (and for analysts without `Oos.Manage`, only investigations containing a test they performed), with an audited CSV export of the trend report using the current filters and read scope.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(d), 11.50; EU GMP Annex 11 clause 12 (to be confirmed by QA)
 **Status:** Active

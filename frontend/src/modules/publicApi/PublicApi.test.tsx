@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,7 +15,7 @@ import { CustomersPage } from "../customers/CustomersPage";
 vi.mock("../../services/publicApiService", async importOriginal => {
   const original = await importOriginal<typeof import("../../services/publicApiService")>();
   return { ...original, publicApiService: {
-    accounts: vi.fn(), issueKey: vi.fn(), accessLog: vi.fn(), subscriptions: vi.fn(), deliveries: vi.fn(),
+    accounts: vi.fn(), issueKey: vi.fn(), accessLog: vi.fn(), exportAccessLogCsv: vi.fn(), subscriptions: vi.fn(), deliveries: vi.fn(),
     createSubscription: vi.fn(), resume: vi.fn(), resend: vi.fn(), customers: vi.fn(), updateCustomer: vi.fn(),
   } };
 });
@@ -93,6 +94,26 @@ it("applies and clears the access-log account filter", async () => {
   await user.clear(input);
   await user.click(screen.getByRole("button", { name: "Apply filters" }));
   await waitFor(() => expect(publicApiService.accessLog).toHaveBeenLastCalledWith(undefined, 0, expect.any(AbortSignal)));
+});
+
+it("exports the applied access-log filter and reports download failure", async () => {
+  const user = userEvent.setup();
+  const toastError = vi.spyOn(toast, "error");
+  vi.mocked(publicApiService.accessLog).mockResolvedValue([]);
+  vi.mocked(publicApiService.exportAccessLogCsv).mockRejectedValueOnce(new Error("offline"));
+  try {
+    mount(<AccessLogPage />);
+    await screen.findByText("No records found");
+    await user.type(screen.getByRole("spinbutton", { name: "Account ID" }), "7");
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Export CSV" });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await user.click(button);
+    expect(publicApiService.exportAccessLogCsv).toHaveBeenCalledExactlyOnceWith(7);
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Could not export CSV."));
+  } finally {
+    toastError.mockRestore();
+  }
 });
 
 it("displays a webhook secret once and prevents redisplay after masking", async () => {

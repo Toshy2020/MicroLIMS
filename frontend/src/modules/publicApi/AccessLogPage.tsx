@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Stack, TableCell, TextField } from "@mui/material";
+import { CsvExportButton } from "../../components/lab/CsvExportButton";
 import { LabPage } from "../../components/lab/LabPage";
 import { useTranslation } from "../../i18n";
 import { publicApiService } from "../../services/publicApiService";
@@ -26,6 +27,7 @@ export function AccessLogPage() {
     <TextField label={t("accountId")} type="number" value={input} onChange={e => setInput(e.target.value)}
       slotProps={{ htmlInput: { min: 1, max: 2147483647, step: 1 } }} />
     <Button type="submit" variant="outlined">{t("applyFilters")}</Button>
+    <CsvExportButton loading={data.loading} exportCsv={() => publicApiService.exportAccessLogCsv(clientId)} />
   </Stack>}>
     <Register {...page} data={data} onRetry={() => setRevision(i => i + 1)}
       columns={["timeUtc", "accountId", "keyPrefix", "request", "query", "status", "resultCount", "duration", "ip", "correlation"].map(key => t(key))}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="case-1" testName="Fixture.Tests.ProvesRequirement(value: 1)" outcome="Passed" />
+    <UnitTestResult testId="other" testName="Fixture.Tests.SomethingElse" outcome="Passed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest id="case-1"><TestMethod className="Fixture.Tests" name="ProvesRequirement" /></UnitTest>
+    <UnitTest id="other"><TestMethod className="Fixture.Tests" name="SomethingElse" /></UnitTest>
+    <UnitTest id="missing"><TestMethod className="Fixture.Tests" name="Missing" /></UnitTest>
+  </TestDefinitions>
+</TestRun>

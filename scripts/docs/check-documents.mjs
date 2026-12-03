@@ -6,6 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Ordinal comparison: localeCompare depends on the host locale, so output would differ between Windows and Linux CI.
+const ordinal = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const AREAS = new Set(
   "RCV MIC PAT WAT ENV ACL PHY INS MED SOL CRY WST INV EQP OOS MON REV SIG AUD RPT MDM NTF ADM SEC QLT ERP".split(" "),
 );
@@ -21,7 +24,7 @@ const HEADER_FIELDS = [
 ];
 
 function listMarkdown(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => ordinal(a.name, b.name))) {
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRS.has(entry.name)) listMarkdown(path.join(dir, entry.name), out);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
@@ -33,11 +36,112 @@ function listMarkdown(dir, out = []) {
 
 const idRegex = /\b(?:URS|FS|CALC|CONF)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
 
+
+export const classifyRisk = (rpn) => rpn >= 12 ? "High" : rpn >= 6 ? "Medium" : "Low";
+export const isNonGxp = (entry) => /^No\b/i.test(entry.fields.GxP?.value ?? "");
+export const isWithdrawn = (entry) => /^Withdrawn\b/.test(entry.fields.Status?.value ?? "");
+
+function validationFiles(rootDir, folder, prefix) {
+  const dir = path.join(rootDir, "Validation", folder);
+  const pattern = new RegExp(`^${prefix}-[A-Z]{3}\\.md$`);
+  return fs.existsSync(dir)
+    ? fs.readdirSync(dir).sort().filter((name) => pattern.test(name)).map((name) => path.join(dir, name))
+    : [];
+}
+
+export function parseRiskRows(rootDir, ursIds, err = () => {}) {
+  const rows = new Map();
+  for (const file of validationFiles(rootDir, "RiskAssessment", "RA")) {
+    const area = path.basename(file).slice(3, 6);
+    const seen = new Set();
+    let inFence = false;
+    fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((line, index) => {
+      if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; return; }
+      if (inFence) return;
+      if (!/^\s*\|\s*`?URS-/.test(line)) return;
+      const cells = line.trim().slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
+      const [idCell, failure, severity, probability, detectability, priority, writtenClass] = cells;
+      const id = idCell.replace(/^`|`$/g, "");
+      const report = (message) => err(file, index + 1, message);
+      if (seen.has(id) || rows.has(id)) report(`${id} has a duplicate risk row`);
+      seen.add(id);
+      const urs = ursIds?.get(id);
+      if (ursIds && !urs) report(`risk row names unknown ${id}`);
+      if (ID_PATTERNS.URS.exec(id)?.[1] !== area) report(`${id} is in the wrong risk area`);
+      if (cells.length !== 9 || !line.trimEnd().endsWith("|")) {
+        report(`${id} risk row must have nine cells`);
+        return;
+      }
+      if (failure === "Not GxP — not assessed") {
+        if ((urs && !isNonGxp(urs)) || cells.slice(2).some(Boolean)) report(`${id} has an invalid Not GxP risk row`);
+        else rows.set(id, { s: 0, p: 0, d: 0, rpn: 0, riskClass: "NotGxP" });
+        return;
+      }
+      if (urs && isNonGxp(urs)) report(`${id} must use the Not GxP risk row`);
+      const scores = [severity, probability, detectability];
+      scores.forEach((score, i) => {
+        if (!/^[1-3]$/.test(score)) report(`${id} ${"SPD"[i]} must be an integer from 1 to 3`);
+      });
+      if (!scores.every((score) => /^[1-3]$/.test(score))) return;
+      const [s, p, d] = scores.map(Number);
+      const rpn = s * p * d;
+      const riskClass = classifyRisk(rpn);
+      if (!/^\d+$/.test(priority) || Number(priority) !== rpn) report(`${id} RPN must equal S × P × D (${rpn})`);
+      if (writtenClass !== riskClass) report(`${id} has class ${writtenClass}, expected ${riskClass} for RPN ${rpn}`);
+      rows.set(id, { s, p, d, rpn, riskClass });
+    });
+    for (const [id, urs] of ursIds ?? []) {
+      if (id.startsWith(`URS-${area}-`) && /^Yes\b/i.test(urs.fields.GxP?.value ?? "") &&
+          !isWithdrawn(urs) && !seen.has(id)) err(file, 1, `${id} has no risk row`);
+    }
+  }
+  return rows;
+}
+
+function parseOqEntries(rootDir, ursIds, err) {
+  const scripts = new Map();
+  for (const file of validationFiles(rootDir, "OQ", "OQ")) {
+    const area = path.basename(file).slice(3, 6);
+    let current;
+    let inFence = false;
+    fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((line, index) => {
+      if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; return; }
+      if (inFence) return;
+      const n = index + 1;
+      const heading = /^###\s+(OQ-\S+)/.exec(line);
+      if (/^#{1,3}\s/.test(line)) current = undefined;
+      if (heading) {
+        const [, id] = heading;
+        if (!new RegExp(`^###\\s+OQ-${area}-\\d{2}\\s*$`).test(line)) err(file, n, `invalid OQ ID ${id}`);
+        else if (scripts.has(id)) err(file, n, `duplicate OQ ID ${id}`);
+        else {
+          current = { file, line: n, requirements: new Set() };
+          scripts.set(id, current);
+        }
+      }
+      if (current && line.startsWith("**Requirements:**")) {
+        for (const id of line.match(/\bURS-[A-Z0-9-]+\b/g) ?? []) {
+          if (!ursIds.has(id)) err(file, n, `OQ names unknown ${id}`);
+          else current.requirements.add(id);
+        }
+      }
+    });
+  }
+  for (const [id, script] of scripts) {
+    if (script.requirements.size === 0) err(script.file, script.line, `${id} has no known Requirements URS IDs`);
+  }
+  return scripts;
+}
+
 export function checkDocuments(rootDir, repoRoot) {
+  return { errors: readDocuments(rootDir, repoRoot).errors };
+}
+
+export function readDocuments(rootDir, repoRoot) {
   const errors = [];
   const display = (file) => {
     const rel = path.relative(repoRoot, file);
-    return (rel.startsWith("..") ? path.relative(rootDir, file) : rel).split(path.sep).join("/");
+    return (rel.startsWith("..") || path.isAbsolute(rel) ? path.relative(rootDir, file) : rel).split(path.sep).join("/");
   };
   const err = (file, line, msg) => errors.push(`${display(file)}:${line} ${msg}`);
 
@@ -197,14 +301,16 @@ export function checkDocuments(rootDir, repoRoot) {
   }
 
   for (const [id, e] of ursIds) {
-    if (/^Withdrawn\b/.test(e.fields.Status?.value ?? "")) continue;
+    if (isWithdrawn(e)) continue;
     const inConflict = conflictBodies.some((c) => c.text.match(idRegex)?.includes(id));
     if (!satisfied.has(id) && !inConflict) {
       err(e.file, e.line, `${id} is Active but no FS entry Satisfies it and no Conflicts.md entry names it`);
     }
   }
 
-  return { errors };
+  const riskRows = parseRiskRows(rootDir, ursIds, err);
+  const oqEntries = parseOqEntries(rootDir, ursIds, err);
+  return { errors, entries, riskRows, oqEntries };
 }
 
 // CLI: node check-documents.mjs <documents-dir>

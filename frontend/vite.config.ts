@@ -34,7 +34,11 @@ export default defineConfig({
     testTimeout: 20000,
     hookTimeout: 20000,
     setupFiles: ['./src/setupTests.ts'],
-    maxWorkers: 4
+    maxWorkers: 4,
+    ...(process.env.CI ? {
+      reporters: ['default', 'junit'],
+      outputFile: { junit: 'test-results/vitest-junit.xml' }
+    } : {})
   },
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : 5173,

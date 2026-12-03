@@ -141,6 +141,7 @@ jobs:
       # the committed EF migrations to it, runs the suite, and drops it.
       - name: Test - full suite against PostgreSQL
         env:
+          MICROLIMS_RTM_TAGS_PATH: backend/TestResults/requirement-tags.json
           MICROLIMS_TEST_POSTGRES: "Host=localhost;Port=5432;Database=postgres;Username=microlims_ci"
           MICROLIMS_TEST_LDAP: "Host=localhost;Port=636;PlainPort=389;BaseDn=dc=example,dc=org;BindDn=cn=admin,dc=example,dc=org;BindPassword=ldap-admin-ci;UsernameAttribute=uid;SubjectAttribute=entryUUID"
           # The container's certificate is self-signed for another host name; libldap would reject it.
@@ -171,7 +172,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
-          path: backend/TestResults/*.trx
+          path: |
+            backend/TestResults/*.trx
+            backend/TestResults/requirement-tags.json
           retention-days: 7
 
   # ---------------------------------------------------------------------
@@ -298,6 +301,14 @@ jobs:
       - name: Unit tests (Vitest)
         run: npm test
 
+      - name: Upload frontend test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-test-results
+          path: frontend/test-results/vitest-junit.xml
+          retention-days: 7
+
       - name: Build
         run: npm run build
 
@@ -327,6 +338,53 @@ jobs:
 
       - name: Check documents
         run: node scripts/docs/check-documents.mjs documents
+
+  # ---------------------------------------------------------------------
+  # Traceability check and release test evidence.
+  # ---------------------------------------------------------------------
+  traceability:
+    name: Requirements traceability
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/TestResults
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: frontend-test-results
+          path: frontend/test-results
+
+      - name: Verify traceability
+        run: |
+          node --test scripts/docs/*.test.mjs
+          node scripts/docs/check-documents.mjs documents
+          node scripts/docs/build-rtm.mjs --documents documents \
+            --tags backend/TestResults/requirement-tags.json --trx backend/TestResults/integration.trx \
+            --junit frontend/test-results/vitest-junit.xml --frontend-src frontend/src --check
+
+      - name: Assemble validation evidence
+        run: |
+          node scripts/docs/build-rtm.mjs --documents documents \
+            --tags backend/TestResults/requirement-tags.json --trx backend/TestResults/integration.trx \
+            --junit frontend/test-results/vitest-junit.xml --frontend-src frontend/src --with-results
+          cp backend/TestResults/integration.trx backend/TestResults/requirement-tags.json \
+            frontend/test-results/vitest-junit.xml evidence/
+
+      - name: Upload validation evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: validation-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: error
 
   # ---------------------------------------------------------------------
   # Instrument Agent: Windows Worker Service + SQLite outbox + tests.

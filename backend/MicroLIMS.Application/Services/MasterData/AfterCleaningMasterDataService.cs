@@ -5,6 +5,7 @@ using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -18,11 +19,13 @@ namespace MicroLIMS.Application.Services.MasterData;
 public class AfterCleaningMasterDataService
 {
     private readonly IMicroLimsDbContext _db;
+    private readonly ChangeControlGate _gate;
     private readonly IUserSectionScopeService _scope;
 
-    public AfterCleaningMasterDataService(IMicroLimsDbContext db, IUserSectionScopeService scope)
+    public AfterCleaningMasterDataService(IMicroLimsDbContext db, IUserSectionScopeService scope, ChangeControlGate? gate = null)
     {
         _db = db;
+        _gate = gate ?? new ChangeControlGate(db, NullChangeControlContext.Instance, TimeProvider.System);
         _scope = scope;
     }
 
@@ -187,12 +190,18 @@ public class AfterCleaningMasterDataService
         }
     }
 
-    public async Task<MachinePartConfigurationResponse> CreateMachinePartConfigurationAsync(int currentUserId, CreateMachinePartConfigRequest request)
+    public Task<MachinePartConfigurationResponse> CreateMachinePartConfigurationAsync(int currentUserId, CreateMachinePartConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, request.TestCode, "Machine part configuration");
         LocationChemistryLimitRules.Validate(request.LimitType, request.LowerLimit, request.UpperLimit, request.ExpectedResultText);
         await EnsureNoLocationLimitOnMethodTestAsync(request.TestCode, request.LimitType);
         await EnsureNotDuplicateAsync(request.MachinePartId, request.TestType, request.TestCode, null);
+        var grant = await _gate.EnsureAllowedForTestsAsync([request.TestCode],
+            QualityLinkTargetType.MachinePartConfiguration, null, PlannedChangeControlTarget.Code(request.MachinePartId, request.TestType, request.TestCode), ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, request.TestCode, "Machine part configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         var entity = new MachinePartConfiguration
         {
             MachinePartId = request.MachinePartId,
@@ -211,22 +220,29 @@ public class AfterCleaningMasterDataService
             ExpectedResultText = request.ExpectedResultText
         };
         _db.MachinePartConfigurations.Add(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(MachinePartConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct, createdTargetId: entity.Id);
         return MachinePartConfigurationResponse.From(entity);
-    }
+    }, ct);
 
-    public async Task<MachinePartConfigurationResponse> UpdateMachinePartConfigurationAsync(int currentUserId, int id, UpdateMachinePartConfigRequest request)
+    public Task<MachinePartConfigurationResponse> UpdateMachinePartConfigurationAsync(int currentUserId, int id, UpdateMachinePartConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.MachinePartConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.MachinePartConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.AfterCleaningMachinePartConfigNotFound,
                 $"Machine part configuration {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, entity);
 
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, new[] { entity.TestCode, request.TestCode }, "Machine part configuration");
         LocationChemistryLimitRules.Validate(request.LimitType, request.LowerLimit, request.UpperLimit, request.ExpectedResultText);
         await EnsureNoLocationLimitOnMethodTestAsync(request.TestCode, request.LimitType);
+
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode, request.TestCode],
+            QualityLinkTargetType.MachinePartConfiguration, id, null, ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, new[] { entity.TestCode, request.TestCode }, "Machine part configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         if (request.IsActive.HasValue) entity.IsActive = request.IsActive.Value;
         await EnsureNotDuplicateAsync(entity.MachinePartId, request.TestType, request.TestCode, entity.Id);
@@ -243,24 +259,23 @@ public class AfterCleaningMasterDataService
         entity.LowerInclusive = request.LowerInclusive;
         entity.UpperInclusive = request.UpperInclusive;
         entity.ExpectedResultText = request.ExpectedResultText;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(MachinePartConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return MachinePartConfigurationResponse.From(entity);
-    }
+    }, ct);
 
     // TestOrder.TestCode is a copied string, but SampleLocation keeps a
     // restricted FK to this row - refuse with a clear message rather than
     // a raw FK error once samples have used it.
-    public async Task<object> DeleteMachinePartConfigurationAsync(int currentUserId, int id)
+    public Task<object> DeleteMachinePartConfigurationAsync(int currentUserId, int id, CancellationToken ct = default) => UnitOfWork.RunAsync<object>(_db, async () =>
     {
-        var entity = await _db.MachinePartConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.MachinePartConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.AfterCleaningMachinePartConfigNotFound,
                 $"Machine part configuration {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
 
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, entity.TestCode, "Machine part configuration");
-
-        var usedBy = await _db.SampleLocations.CountAsync(l => l.MachinePartConfigurationId == id);
+        var usedBy = await _db.SampleLocations.CountAsync(l => l.MachinePartConfigurationId == id, ct);
         if (usedBy > 0)
             throw new BusinessRuleException(
                 MessageCodes.AfterCleaningMachinePartConfigUsedBySamples,
@@ -270,8 +285,16 @@ public class AfterCleaningMasterDataService
                     ["testCode"] = entity.TestCode,
                     ["usedBy"] = usedBy.ToString(CultureInfo.InvariantCulture)
                 });
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode],
+            QualityLinkTargetType.MachinePartConfiguration, id, null, ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, entity.TestCode, "Machine part configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         _db.MachinePartConfigurations.Remove(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(MachinePartConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return new { };
-    }
+    }, ct);
 }

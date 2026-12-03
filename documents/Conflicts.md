@@ -1238,6 +1238,18 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
   - **D3 (item delete cascade):** `ItemService.DeleteAsync` cascades to `Specifications` without the gate. When the item has any specification whose test belongs to a section with the gate ON, `DeleteAsync` refuses with a coded error ("Delete or retire this item's specifications first; each specification change needs an approved change control."). When the gate is off for all those sections, behaviour is unchanged.
   - **D4 (header validation):** An invalid `X-Change-Control` header is refused with HTTP 400 on every endpoint, including when the gate is off.
 
+**Extension decided 2026-12-03**
+
+1. List the exact water sampling, room test, machine-part configuration or HPLC/GC method record. ICP uses TestDefinition and assignments use Item. Existing Specification and TestDefinition matching rules still apply.
+2. A validated planned code covers creation and later edits under the same open change control.
+3. If any laboratory gate is on, an unmapped test code must be mapped to Test Master before a gated write. No backfill is required.
+4. One approved site-wide change control listing the affected record covers a save spanning laboratories.
+5. Gate item test additions and removals using the changed tests, as well as item deletion and availability changes. Display text edits remain outside this scope.
+6. Gate HPLC and GC method children, location parent changes affecting limit applicability, and all cleaning limit configurations. ICP run calibration stays outside this scope.
+7. Require an unchanged justification at closure for every listed record without a recorded change.
+8. Workbook rollback validation reports gated rows. Import enforces the gate. Seeding runs on fresh install before gate settings can be enabled.
+9. Deactivation, reactivation and permitted deletion of a water sampling point or EM room require an approved control listing the location by ID, including a location with no limit configurations. Listing a configuration alone does not authorize a location availability change. Shared locations with no laboratory or test assignment require site-wide approval when any laboratory gate is on.
+
 ### CONF-228
 - **Area:** Quality records
 - **Status:** Decided

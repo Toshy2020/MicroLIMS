@@ -346,7 +346,7 @@ public class MasterDataBatchPostgresTests
     private static EnvironmentalMonitoringMasterDataService BuildEmService(MicroLimsDbContext db) =>
         new(db, new MasterDataBatchService(db));
 
-    private async Task<(int HeadUserId, int DeptId, int SecondDeptId, int ExistingRoomId)> SeedEmScopeAsync(string suffix)
+    private async Task<(int HeadUserId, int DeptId, int SecondDeptId, int ExistingRoomId)> SeedEmScopeAsync(string suffix, params string[] testCodes)
     {
         await using var db = _fixture.CreateDbContext();
 
@@ -377,6 +377,25 @@ public class MasterDataBatchPostgresTests
         };
         db.Rooms.Add(existingRoom);
         await db.SaveChangesAsync();
+
+        if (testCodes.Length > 0)
+        {
+            var section = new DocumentSection
+            {
+                DepartmentId = _fixture.SeededDepartmentId, Code = "EM-" + suffix, Name = "EM configuration tests " + suffix,
+                IsActive = true
+            };
+            db.DocumentSections.Add(section);
+            await db.SaveChangesAsync();
+
+            db.UserOrgMemberships.Add(new UserOrgMembership { UserId = user.Id, DepartmentId = section.DepartmentId, SectionId = section.Id });
+            db.TestDefinitions.AddRange(testCodes.Select(code => new TestDefinition
+            {
+                Code = code, DisplayName = code, SectionId = section.Id, IsActive = true,
+                WorkflowType = WorkflowType.Observation, EquationType = EquationType.None
+            }));
+            await db.SaveChangesAsync();
+        }
 
         return (user.Id, dept.Id, secondDept.Id, existingRoom.Id);
     }
@@ -621,7 +640,7 @@ public class MasterDataBatchPostgresTests
     public async Task RoomTestConfigs_AllValid_CreatesAll_AuditedLikeSingleCreate()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix);
+        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix, $"TC-S-{suffix}", $"TC-B-{suffix}");
         var fixedNow = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero);
 
         RoomTestConfigurationResponse singleResult;
@@ -804,7 +823,7 @@ public class MasterDataBatchPostgresTests
     public async Task RoomTestConfigs_InactiveExisting_DoesNotBlockANewActiveRow()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix);
+        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix, $"TC-OLD-{suffix}");
         var code = $"TC-OLD-{suffix}";
 
         await using (var arrangeDb = _fixture.CreateDbContext())
@@ -1001,7 +1020,7 @@ public class MasterDataBatchPostgresTests
     public async Task SingleConfig_InactiveExisting_Allowed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix);
+        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix, $"TC-S-OLD-{suffix}");
         var code = $"TC-S-OLD-{suffix}";
 
         await using (var arrangeDb = _fixture.CreateDbContext())
@@ -1098,7 +1117,7 @@ public class MasterDataBatchPostgresTests
     public async Task UpdateRoomTestConfig_DuplicateActive_Refused_AndSelfUpdateAllowed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix);
+        var (userId, _, _, roomId) = await SeedEmScopeAsync(suffix, $"TC-ACT-{suffix}", $"TC-SEC-{suffix}");
         var activeCode = $"TC-ACT-{suffix}";
         var secondCode = $"TC-SEC-{suffix}";
         int activeId;

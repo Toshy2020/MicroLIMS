@@ -174,7 +174,7 @@ public sealed class QualityChangeControlAffectedPostgresTests(PostgresTestFixtur
         Assert.True(newCode.Unchanged);
 
         var item = Assert.Single(cc.Affected, a => a.LinkId == w.ItemLink);
-        Assert.False(item.Unchanged);
+        Assert.True(item.Unchanged);
         Assert.Equal("Affected item", item.Label);
 
         var hiddenSpec = Assert.Single(cc.Affected, a => a.LinkId == w.RestrictedSpecLink);

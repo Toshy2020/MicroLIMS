@@ -47,13 +47,13 @@ public class WaterMasterDataController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPut("water-sampling-points/{id}")]
-    public async Task<IActionResult> UpdateWaterSamplingPoint(int id, UpdateWaterSamplingPointRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterSamplingPointAsync(CurrentUserId, id, request)));
+    public async Task<IActionResult> UpdateWaterSamplingPoint(int id, UpdateWaterSamplingPointRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterSamplingPointAsync(CurrentUserId, id, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpDelete("water-sampling-points/{id}")]
-    public async Task<IActionResult> DeleteWaterSamplingPoint(int id) =>
-        Ok(ApiResponse<object>.Ok(await _service.DeleteWaterSamplingPointAsync(CurrentUserId, id)));
+    public async Task<IActionResult> DeleteWaterSamplingPoint(int id, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.DeleteWaterSamplingPointAsync(CurrentUserId, id, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpGet("water/points/{id}/lab-frequencies/{sectionId}")]
@@ -82,8 +82,8 @@ public class WaterMasterDataController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPut("water-departments/{id}")]
-    public async Task<IActionResult> UpdateWaterDepartment(int id, UpdateWaterDepartmentRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterDepartmentAsync(id, request)));
+    public async Task<IActionResult> UpdateWaterDepartment(int id, UpdateWaterDepartmentRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterDepartmentAsync(id, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpDelete("water-departments/{id}")]
@@ -97,16 +97,16 @@ public class WaterMasterDataController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("water-sampling-configurations")]
-    public async Task<IActionResult> CreateWaterSamplingConfiguration(CreateWaterSamplingConfigRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.CreateWaterSamplingConfigurationAsync(CurrentUserId, request)));
+    public async Task<IActionResult> CreateWaterSamplingConfiguration(CreateWaterSamplingConfigRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.CreateWaterSamplingConfigurationAsync(CurrentUserId, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPut("water-sampling-configurations/{id}")]
-    public async Task<IActionResult> UpdateWaterSamplingConfiguration(int id, UpdateWaterSamplingConfigRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterSamplingConfigurationAsync(CurrentUserId, id, request)));
+    public async Task<IActionResult> UpdateWaterSamplingConfiguration(int id, UpdateWaterSamplingConfigRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.UpdateWaterSamplingConfigurationAsync(CurrentUserId, id, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpDelete("water-sampling-configurations/{id}")]
-    public async Task<IActionResult> DeleteWaterSamplingConfiguration(int id) =>
-        Ok(ApiResponse<object>.Ok(await _service.DeleteWaterSamplingConfigurationAsync(CurrentUserId, id)));
+    public async Task<IActionResult> DeleteWaterSamplingConfiguration(int id, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.DeleteWaterSamplingConfigurationAsync(CurrentUserId, id, ct)));
 }

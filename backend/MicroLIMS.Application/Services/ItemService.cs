@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.MasterData;
 using MicroLIMS.Shared.Exceptions;
@@ -19,6 +20,8 @@ public class ItemService
 {
     private readonly IMicroLimsDbContext _db;
     private readonly ChangeReasonGuard _reasonGuard;
+    private readonly ChangeControlGate _gate;
+    private readonly IUserSectionScopeService _scope;
 
     private static readonly SampleCategory[] AllowedItemCategories =
     {
@@ -30,10 +33,14 @@ public class ItemService
     public ItemService(
         IMicroLimsDbContext db,
         IUserSectionScopeService? scope = null,
-        ChangeReasonGuard? reasonGuard = null)
+        ChangeReasonGuard? reasonGuard = null,
+        ChangeControlGate? gate = null,
+        TimeProvider? timeProvider = null)
     {
         _db = db;
-        _reasonGuard = reasonGuard ?? new ChangeReasonGuard(db, new MasterDataUsageService(db, scope ?? new UserSectionScopeService(db)));
+        _scope = scope ?? new UserSectionScopeService(db);
+        _gate = gate ?? new ChangeControlGate(db, NullChangeControlContext.Instance, timeProvider ?? TimeProvider.System);
+        _reasonGuard = reasonGuard ?? new ChangeReasonGuard(db, new MasterDataUsageService(db, _scope));
     }
 
     public async Task<List<ItemResponse>> GetAllAsync() =>
@@ -52,7 +59,7 @@ public class ItemService
 
     // Builds the Item from the fields a client may set. Id, IsActive and
     // Specifications are never taken from the request - see ItemSaveRequest.
-    public async Task<ItemResponse> CreateAsync(ItemSaveRequest request, int currentUserId = 0, CancellationToken cancellationToken = default)
+    public Task<ItemResponse> CreateAsync(ItemSaveRequest request, int currentUserId = 0, CancellationToken cancellationToken = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         EnsureAllowedCategory(request.Category);
         EnsureMinimumQuantity(request);
@@ -78,10 +85,15 @@ public class ItemService
             MinSampleQuantityUnit = request.MinSampleQuantityUnit
         };
 
+        var grant = await _gate.EnsureAllowedForTestsAsync(item.AssignedTests.Select(t => t.TestCode), QualityLinkTargetType.Item,
+            null, item.Code, cancellationToken, _scope, currentUserId > 0 ? currentUserId : _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         _db.Items.Add(item);
         await _db.SaveChangesAsync(cancellationToken);
+        await _gate.RecordAppliedAsync(grant, nameof(Item), item.Id.ToString(CultureInfo.InvariantCulture), cancellationToken, createdTargetId: item.Id);
         return ItemResponse.From(item);
-    }
+    }, cancellationToken);
 
     // Loads the tracked entity and mutates it in place rather than
     // Update()-ing a detached graph from the client - a naive Update()
@@ -89,15 +101,18 @@ public class ItemService
     // without removing the old ones, and would wipe Specifications
     // (managed on its own page, never sent by this form) since the
     // incoming graph never populates that collection.
-    public async Task UpdateAsync(
+    public Task UpdateAsync(
         int id,
         ItemSaveRequest update,
         string? changeReason = null,
         int currentUserId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         EnsureAllowedCategory(update.Category);
         EnsureMinimumQuantity(update);
+
+        if (_db.Database.IsRelational())
+            await _db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM "Items" WHERE "Id" = {id} FOR UPDATE""", cancellationToken);
 
         var item = await _db.Items.Include(i => i.AssignedTests).FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new NotFoundException(
@@ -113,6 +128,16 @@ public class ItemService
                 $"An item with code '{update.Code}' already exists.",
                 new Dictionary<string, string> { ["code"] = update.Code });
 
+        var incoming = ToSampleTests(update.AssignedTests);
+        var existingCounts = item.AssignedTests.GroupBy(t => t.TestCode).ToDictionary(g => g.Key, g => g.Count());
+        var incomingCounts = incoming.GroupBy(t => t.TestCode).ToDictionary(g => g.Key, g => g.Count());
+        var changedCodes = existingCounts.Keys.Union(incomingCounts.Keys)
+            .Where(code => existingCounts.GetValueOrDefault(code) != incomingCounts.GetValueOrDefault(code));
+
+        var grant = await _gate.EnsureAllowedForTestsAsync(changedCodes, QualityLinkTargetType.Item,
+            id, null, cancellationToken, _scope, currentUserId > 0 ? currentUserId : _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         item.Name = update.Name;
         item.Code = update.Code;
         item.Category = update.Category;
@@ -121,13 +146,32 @@ public class ItemService
         item.MinRetestSampleQuantity = update.MinRetestSampleQuantity;
         item.MinSampleQuantityUnit = update.MinSampleQuantityUnit;
 
-        _db.RemoveRange(item.AssignedTests);
-        item.AssignedTests = ToSampleTests(update.AssignedTests);
+        var previousAssignments = item.AssignedTests.ToArray();
+        var remaining = previousAssignments.GroupBy(t => t.TestCode)
+            .ToDictionary(g => g.Key, g => new Queue<SampleTest>(g));
+        foreach (var assignment in incoming)
+        {
+            if (remaining.TryGetValue(assignment.TestCode, out var matches) && matches.TryDequeue(out var existing))
+                existing.DisplayName = assignment.DisplayName;
+            else
+                item.AssignedTests.Add(assignment);
+        }
+        foreach (var assignment in remaining.Values.SelectMany(q => q))
+        {
+            item.AssignedTests.Remove(assignment);
+            _db.Remove(assignment);
+        }
 
         if (_db.CurrentUserId is null && currentUserId > 0)
             _db.CurrentUserId = currentUserId;
         await _db.SaveChangesAsync(cancellationToken);
-    }
+        var assignmentIds = previousAssignments.Concat(item.AssignedTests)
+            .Select(t => t.Id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var itemId = id.ToString(CultureInfo.InvariantCulture);
+        await _gate.RecordAppliedAsync(grant, audit =>
+            (audit.EntityName == nameof(Item) && audit.EntityId == itemId) ||
+            (audit.EntityName == nameof(SampleTest) && assignmentIds.Contains(audit.EntityId)), cancellationToken);
+    }, cancellationToken);
 
     private static void EnsureMinimumQuantity(ItemSaveRequest r)
     {
@@ -163,14 +207,17 @@ public class ItemService
     // but ProductWorkflowEngine.ReceiveAsync refuses to use them for new
     // samples. This is the safe way to retire an Item that has already
     // been used - see DeleteAsync for why a hard delete can't always happen.
-    public async Task SetActiveAsync(
+    public Task SetActiveAsync(
         int id,
         bool isActive,
         string? changeReason = null,
         int currentUserId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
+        if (_db.Database.IsRelational())
+            await _db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM "Items" WHERE "Id" = {id} FOR UPDATE""", cancellationToken);
+
+        var item = await _db.Items.Include(i => i.AssignedTests).FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.HplcProductItemNotFound,
                 $"Item {id} not found.",
@@ -182,22 +229,33 @@ public class ItemService
             changeReason,
             currentUserId,
             cancellationToken);
+        if (item.IsActive == isActive)
+            return;
+
+        var grant = await _gate.EnsureAllowedForTestsAsync(item.AssignedTests.Select(t => t.TestCode), QualityLinkTargetType.Item,
+            id, null, cancellationToken, _scope, currentUserId > 0 ? currentUserId : _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         item.IsActive = isActive;
         if (_db.CurrentUserId is null && currentUserId > 0)
             _db.CurrentUserId = currentUserId;
         await _db.SaveChangesAsync(cancellationToken);
-    }
+        await _gate.RecordAppliedAsync(grant, nameof(Item), item.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
+    }, cancellationToken);
 
     // Sample.ItemId is a Restrict FK (see SampleConfiguration) - deleting
     // an Item that has ever received a sample would otherwise surface as
     // a raw database constraint error. Guard it here with a clear message
     // and point at Freeze as the alternative.
-    public async Task DeleteAsync(
+    public Task DeleteAsync(
         int id,
         string? changeReason = null,
         int currentUserId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => UnitOfWork.RunAsync(_db, async () =>
     {
+        if (_db.Database.IsRelational())
+            await _db.Database.ExecuteSqlInterpolatedAsync($"""SELECT "Id" FROM "Items" WHERE "Id" = {id} FOR UPDATE""", cancellationToken);
+
         var item = await _db.Items.FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.HplcProductItemNotFound,
@@ -233,7 +291,15 @@ public class ItemService
         await _reasonGuard.EnsureAsync(MasterRecordType.Item, id, ChangeKind.Delete, changeReason, currentUserId, cancellationToken);
         if (_db.CurrentUserId is null && currentUserId > 0)
             _db.CurrentUserId = currentUserId;
+        // Keep assignment rows untracked so deletion retains the existing database cascade.
+        var testCodes = await _db.SampleTests.AsNoTracking().Where(t => t.ItemId == id)
+            .Select(t => t.TestCode).ToArrayAsync(cancellationToken);
+        var grant = await _gate.EnsureAllowedForTestsAsync(testCodes, QualityLinkTargetType.Item,
+            id, null, cancellationToken, _scope, currentUserId > 0 ? currentUserId : _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         _db.Items.Remove(item);
         await _db.SaveChangesAsync(cancellationToken);
-    }
+        await _gate.RecordAppliedAsync(grant, nameof(Item), item.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
+    }, cancellationToken);
 }

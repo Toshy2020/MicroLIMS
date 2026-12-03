@@ -79,6 +79,9 @@ public static partial class MessageCodes
     public const string ChangeControlInvalidOwner = "ChangeControl.InvalidOwner";
     public const string ChangeControlAssessmentAlreadySigned = "ChangeControl.AssessmentAlreadySigned";
     public const string ChangeControlHeaderInvalid = "ChangeControl.HeaderInvalid";
+    public const string ChangeControlGateTestCodeUnmapped = "ChangeControl.GateTestCodeUnmapped";
+    public const string ChangeControlInvalidPlannedCode = "ChangeControl.InvalidPlannedCode";
+    public const string ChangeControlLocationRequiresId = "ChangeControl.LocationRequiresId";
     public const string ChangeControlGateRequired = "ChangeControl.GateRequired";
     public const string ChangeControlGateNotFound = "ChangeControl.GateNotFound";
     public const string ChangeControlGateNotApproved = "ChangeControl.GateNotApproved";
@@ -117,6 +120,9 @@ public static partial class MessageCodes
         [ChangeControlInvalidOwner] = [],
         [ChangeControlAssessmentAlreadySigned] = [],
         [ChangeControlHeaderInvalid] = [],
+        [ChangeControlGateTestCodeUnmapped] = ["testCode"],
+        [ChangeControlInvalidPlannedCode] = [],
+        [ChangeControlLocationRequiresId] = [],
         [ChangeControlGateRequired] = [],
         [ChangeControlGateNotFound] = ["number"],
         [ChangeControlGateNotApproved] = ["number"],

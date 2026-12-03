@@ -83,7 +83,13 @@ public enum QualityLinkTargetType
     DocumentMaster = 10,
     DocumentRevision = 11,
     AuditTrailReviewFinding = 12,
-    QualityRecord = 13
+    QualityRecord = 13,
+    WaterSamplingConfiguration = 14,
+    RoomTestConfiguration = 15,
+    MachinePartConfiguration = 16,
+    HplcMethod = 17,
+    WaterSamplingPoint = 18,
+    Room = 19
 }
 
 public enum QualityStepKind

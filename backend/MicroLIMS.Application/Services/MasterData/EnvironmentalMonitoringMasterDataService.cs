@@ -5,6 +5,7 @@ using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Application.Services.Monitoring;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -20,11 +21,15 @@ namespace MicroLIMS.Application.Services.MasterData;
 public class EnvironmentalMonitoringMasterDataService
 {
     private readonly IMicroLimsDbContext _db;
+    private readonly ChangeControlGate _gate;
+    private readonly IUserSectionScopeService _scope;
     private readonly MasterDataBatchService _batch;
 
-    public EnvironmentalMonitoringMasterDataService(IMicroLimsDbContext db, MasterDataBatchService? batchService = null)
+    public EnvironmentalMonitoringMasterDataService(IMicroLimsDbContext db, MasterDataBatchService? batchService = null, ChangeControlGate? gate = null, IUserSectionScopeService? scope = null)
     {
         _db = db;
+        _gate = gate ?? new ChangeControlGate(db, NullChangeControlContext.Instance, TimeProvider.System);
+        _scope = scope ?? new UserSectionScopeService(db);
         _batch = batchService ?? new MasterDataBatchService(db);
     }
 
@@ -48,22 +53,37 @@ public class EnvironmentalMonitoringMasterDataService
         return EmDepartmentResponse.From(dept);
     }
 
-    public async Task<EmDepartmentResponse> UpdateDepartmentAsync(int id, UpdateDepartmentRequest request)
+    public Task<EmDepartmentResponse> UpdateDepartmentAsync(int id, UpdateDepartmentRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var dept = await _db.Departments.FirstOrDefaultAsync(d => d.Id == id)
+        var dept = await _db.Departments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringDepartmentNotFound,
                 $"Department {id} not found.",
                 new Dictionary<string, string> { ["departmentId"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, dept);
+        var allLimitsAffected = request.IsActive is bool active && active != dept.IsActive;
+        IReadOnlyList<ChangeControlGrant> grants = [];
+        if (allLimitsAffected)
+        {
+            var configurations = await _db.RoomTestConfigurations.AsNoTracking().Where(c => c.Room != null && c.Room.DepartmentId == id && c.Room.IsActive && c.IsActive)
+                .Select(c => new { c.Id, c.TestCode }).ToListAsync(ct);
+            grants = await _gate.EnsureAllowedForLocationsAsync(
+                configurations.Select(c => (c.Id, c.TestCode)).ToArray(),
+                QualityLinkTargetType.RoomTestConfiguration, _scope, _db.CurrentUserId, ct);
+        }
+        var grant = grants.FirstOrDefault();
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         if (request.IsActive.HasValue) dept.IsActive = request.IsActive.Value;
         dept.Name = request.Name;
         dept.Class = request.Class;
         dept.TestingFrequency = request.TestingFrequency;
         ApplyFrequency(dept, request.Frequency);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        foreach (var applied in grants)
+            await _gate.RecordAppliedAsync(applied, nameof(Department), id.ToString(CultureInfo.InvariantCulture), ct);
         return EmDepartmentResponse.From(dept);
-    }
+    }, ct);
 
     // Blocked (not a raw FK error) if this department still has Rooms -
     // same "guard with a clear message" pattern as ItemService.DeleteAsync.
@@ -335,9 +355,9 @@ public class EnvironmentalMonitoringMasterDataService
             RoomKeyComparer.Instance);
     }
 
-    public async Task<RoomResponse> UpdateRoomAsync(int id, UpdateRoomRequest request)
+    public Task<RoomResponse> UpdateRoomAsync(int id, UpdateRoomRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Id == id)
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringRoomNotFound,
                 $"Room {id} not found.",
@@ -349,47 +369,70 @@ public class EnvironmentalMonitoringMasterDataService
         if (nameOrDeptChanged)
             await EnsureRoomNameUniqueInDepartmentAsync(request.DepartmentId, request.Name, excludeRoomId: id);
 
+        var locationGrant = request.IsActive is bool active && active != room.IsActive
+            ? await _gate.EnsureAllowedForLocationAsync(QualityLinkTargetType.Room, id, [], _scope, _db.CurrentUserId, ct)
+            : null;
+        var allLimitsAffected = room.DepartmentId != request.DepartmentId;
+        IReadOnlyList<ChangeControlGrant> grants = [];
+        if (allLimitsAffected)
+        {
+            var configurations = await _db.RoomTestConfigurations.AsNoTracking().Where(c => c.RoomId == id && c.IsActive)
+                .Select(c => new { c.Id, c.TestCode }).ToListAsync(ct);
+            grants = await _gate.EnsureAllowedForLocationsAsync(
+                configurations.Select(c => (c.Id, c.TestCode)).ToArray(),
+                QualityLinkTargetType.RoomTestConfiguration, _scope, _db.CurrentUserId, ct);
+        }
+        var grant = locationGrant ?? grants.FirstOrDefault();
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         if (request.IsActive.HasValue) room.IsActive = request.IsActive.Value;
         room.Name = request.Name;
         room.DepartmentId = request.DepartmentId;
         room.GradeClassification = request.GradeClassification;
         await ApplyKindAsync(room, request.Kind ?? room.Kind, request.Kind is null && request.ParentRoomId is null ? room.ParentRoomId : request.ParentRoomId);
         ApplyFrequency(room, request.Frequency);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(locationGrant, nameof(Room), id.ToString(CultureInfo.InvariantCulture), ct);
+        foreach (var applied in grants)
+            await _gate.RecordAppliedAsync(applied, nameof(Room), id.ToString(CultureInfo.InvariantCulture), ct);
         return RoomResponse.From(room);
-    }
+    }, ct);
 
     // Blocked if this room still has test configurations or monitoring
     // history - same reasoning as ItemService.DeleteAsync guarding on
     // Samples. Configurations have no downstream dependents of their own
     // (TestOrder.TestCode is a copied string, not an FK) so removing
     // those first is enough to unblock a room delete.
-    public async Task<object> DeleteRoomAsync(int id)
+    public Task<object> DeleteRoomAsync(int id, CancellationToken ct = default) => UnitOfWork.RunAsync<object>(_db, async () =>
     {
-        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Id == id)
+        var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringRoomNotFound,
                 $"Room {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
 
-        var configCount = await _db.RoomTestConfigurations.CountAsync(c => c.RoomId == id);
+        var configCount = await _db.RoomTestConfigurations.CountAsync(c => c.RoomId == id, ct);
         if (configCount > 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringRoomDeleteHasConfigs,
                 $"Cannot delete '{room.Name}' - it still has {configCount} test configuration(s). Delete those first.",
                 new Dictionary<string, string> { ["name"] = room.Name, ["configCount"] = configCount.ToString(CultureInfo.InvariantCulture) });
 
-        var monitoringCount = await _db.RoomMonitorings.CountAsync(m => m.RoomId == id);
+        var monitoringCount = await _db.RoomMonitorings.CountAsync(m => m.RoomId == id, ct);
         if (monitoringCount > 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringRoomDeleteHasMonitorings,
                 $"Cannot delete '{room.Name}' - it has {monitoringCount} monitoring record(s) in its history.",
                 new Dictionary<string, string> { ["name"] = room.Name, ["monitoringCount"] = monitoringCount.ToString(CultureInfo.InvariantCulture) });
 
+        var grant = await _gate.EnsureAllowedForLocationAsync(QualityLinkTargetType.Room, id,
+            [], _scope, _db.CurrentUserId, ct);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
         _db.Rooms.Remove(room);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(Room), id.ToString(CultureInfo.InvariantCulture), ct);
         return new { };
-    }
+    }, ct);
 
     public async Task<List<RoomTestConfigurationResponse>> GetRoomTestConfigurationsAsync(int roomId) =>
         (await _db.RoomTestConfigurations.AsNoTracking().Where(c => c.RoomId == roomId).ToListAsync()).Select(RoomTestConfigurationResponse.From).ToList();
@@ -414,10 +457,14 @@ public class EnvironmentalMonitoringMasterDataService
                 new Dictionary<string, string> { ["testType"] = testType });
     }
 
-    public async Task<RoomTestConfigurationResponse> CreateRoomTestConfigurationAsync(CreateRoomTestConfigRequest request)
+    public Task<RoomTestConfigurationResponse> CreateRoomTestConfigurationAsync(CreateRoomTestConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         ValidateRoomTestConfiguration(request.TestType, request.Unit);
-        await EnsureRoomTestConfigUniqueAsync(request.RoomId, request.TestType, request.TestCode);
+        await EnsureRoomTestConfigUniqueAsync(request.RoomId, request.TestType, request.TestCode, ct: ct);
+        var grant = await _gate.EnsureAllowedForTestsAsync([request.TestCode],
+            QualityLinkTargetType.RoomTestConfiguration, null, PlannedChangeControlTarget.Code(request.RoomId, request.TestType, request.TestCode), ct, _scope, _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         var entity = new RoomTestConfiguration
         {
             RoomId = request.RoomId, TestType = request.TestType, TestCode = request.TestCode,
@@ -425,9 +472,10 @@ public class EnvironmentalMonitoringMasterDataService
             Unit = request.Unit?.Trim() ?? string.Empty
         };
         _db.RoomTestConfigurations.Add(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(RoomTestConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct, createdTargetId: entity.Id);
         return RoomTestConfigurationResponse.From(entity);
-    }
+    }, ct);
 
     public Task<IReadOnlyList<RoomTestConfigurationResponse>> CreateRoomTestConfigurationsBatchAsync(
         IReadOnlyList<CreateRoomTestConfigRequest>? requests,
@@ -435,7 +483,7 @@ public class EnvironmentalMonitoringMasterDataService
         _batch.ExecuteAsync(
             requests,
             ValidateCreateRoomTestConfigRowAsync,
-            CreateRoomTestConfigurationAsync,
+            request => CreateRoomTestConfigurationAsync(request, ct),
             validateBatchAsync: ValidateRoomTestConfigsBatchUniquenessAsync,
             ct: ct);
 
@@ -632,9 +680,9 @@ public class EnvironmentalMonitoringMasterDataService
                 StringComparer.OrdinalIgnoreCase.GetHashCode(obj.TestCode));
     }
 
-    public async Task<RoomTestConfigurationResponse> UpdateRoomTestConfigurationAsync(int id, UpdateRoomTestConfigRequest request)
+    public Task<RoomTestConfigurationResponse> UpdateRoomTestConfigurationAsync(int id, UpdateRoomTestConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.RoomTestConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.RoomTestConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringRoomTestConfigurationNotFound,
                 $"Room test configuration {id} not found.",
@@ -649,7 +697,11 @@ public class EnvironmentalMonitoringMasterDataService
             || !string.Equals(entity.TestCode.Trim(), request.TestCode.Trim(), StringComparison.OrdinalIgnoreCase);
 
         if (willBeActive && (!wasActive || typeOrCodeChanged))
-            await EnsureRoomTestConfigUniqueAsync(entity.RoomId, request.TestType, request.TestCode, excludeConfigId: id);
+            await EnsureRoomTestConfigUniqueAsync(entity.RoomId, request.TestType, request.TestCode, excludeConfigId: id, ct: ct);
+
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode, request.TestCode],
+            QualityLinkTargetType.RoomTestConfiguration, id, null, ct, _scope, _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         if (request.IsActive.HasValue) entity.IsActive = request.IsActive.Value;
         entity.TestType = request.TestType;
@@ -658,29 +710,35 @@ public class EnvironmentalMonitoringMasterDataService
         entity.ActionLimit = request.ActionLimit;
         entity.SpecLimit = request.SpecLimit;
         entity.Unit = request.Unit?.Trim() ?? string.Empty;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(RoomTestConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return RoomTestConfigurationResponse.From(entity);
-    }
+    }, ct);
 
     // Blocked once any sample location has been recorded against this
     // configuration, so results keep their link to the limits they used.
-    public async Task<object> DeleteRoomTestConfigurationAsync(int id)
+    public Task<object> DeleteRoomTestConfigurationAsync(int id, CancellationToken ct = default) => UnitOfWork.RunAsync<object>(_db, async () =>
     {
-        var entity = await _db.RoomTestConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.RoomTestConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringRoomTestConfigurationNotFound,
                 $"Room test configuration {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
 
-        var locationCount = await _db.SampleLocations.CountAsync(l => l.RoomTestConfigurationId == id);
+        var locationCount = await _db.SampleLocations.CountAsync(l => l.RoomTestConfigurationId == id, ct);
         if (locationCount > 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringRoomTestConfigDeleteReferenced,
                 $"Cannot delete this room test configuration - it is referenced by {locationCount} sample location(s).",
                 new Dictionary<string, string> { ["locationCount"] = locationCount.ToString(CultureInfo.InvariantCulture) });
 
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode],
+            QualityLinkTargetType.RoomTestConfiguration, id, null, ct, _scope, _db.CurrentUserId);
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         _db.RoomTestConfigurations.Remove(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(RoomTestConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return new { };
-    }
+    }, ct);
 }

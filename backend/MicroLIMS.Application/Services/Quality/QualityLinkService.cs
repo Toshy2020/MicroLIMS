@@ -30,7 +30,7 @@ public class QualityLinkService(IMicroLimsDbContext db, QualityRecordCore core, 
                 throw new BusinessRuleException(MessageCodes.QualityInvalidType, "Only change controls can have affected records.");
             if (!ChangeControlService.IsAllowedAffectedType(targetType))
                 throw new BusinessRuleException(MessageCodes.ChangeControlInvalidAffectedType,
-                    "Affected records must be an item, specification, test definition, equipment, or controlled document.");
+                    "Select a supported affected record type.");
             var detail = await db.ChangeControlDetails.AsNoTracking().SingleOrDefaultAsync(d => d.RecordId == recordId, ct)
                 ?? throw QualityRecordCore.Missing();
             if (detail.Status != ChangeControlStatus.Proposed)
@@ -51,7 +51,7 @@ public class QualityLinkService(IMicroLimsDbContext db, QualityRecordCore core, 
         };
         db.QualityRecordLinks.Add(link);
         await db.SaveChangesAsync(ct);
-        return new QualityLinkDto(link.Id, target.Number, target.Label, target.Route, false);
+        return new QualityLinkDto(link.Id, target.Number, target.Label, target.Route, false) { TargetType = link.TargetType };
     }, ct);
 
     public Task RemoveAsync(int recordId, int linkId, int userId, uint version, CancellationToken ct = default) =>
@@ -104,10 +104,13 @@ public class QualityLinkService(IMicroLimsDbContext db, QualityRecordCore core, 
             {
                 var target = resolved.Target;
                 return resolved.IsReadable
-                    ? new QualityLinkDto(link.Id, target.Number, target.Label, target.Route, false)
+                    ? new QualityLinkDto(link.Id, target.Number, target.Label, target.Route, false) { TargetType = link.TargetType }
                     : new QualityLinkDto(link.Id, target.Number, null, null, true);
             }
-            return new QualityLinkDto(link.Id, link.NewRecordCode, null, null, true);
+            return new QualityLinkDto(link.Id, link.NewRecordCode, null, null, true)
+            {
+                TargetType = link.TargetId is null && link.NewRecordCode is not null ? link.TargetType : null
+            };
         }).ToList();
 
         return new PagedResult<QualityLinkDto>

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MicroLIMS.Application.Services.Quality;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Search;
@@ -137,6 +138,26 @@ public class GlobalSearchService : IGlobalSearchService
             if (definitionResults.Count > 0)
             {
                 categories.Add(new GlobalSearchCategoryDto("Test Definitions", definitionResults.Count, definitionResults));
+            }
+        }
+
+        foreach (var type in new[] { QualityLinkTargetType.WaterSamplingConfiguration, QualityLinkTargetType.RoomTestConfiguration,
+                     QualityLinkTargetType.MachinePartConfiguration, QualityLinkTargetType.HplcMethod,
+                     QualityLinkTargetType.WaterSamplingPoint, QualityLinkTargetType.Room })
+        {
+            var name = type.ToString();
+            if (!searchAll && !name.Equals(targetCategory, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var query = ChangeControlTargetSearch.Readable(_db, type, scope);
+            var matches = await query.Where(x => x.Code.ToLower().Contains(q) || x.Label.ToLower().Contains(q))
+                .OrderBy(x => x.Label).ThenBy(x => x.Id).Take(limit).ToListAsync(ct);
+            if (matches.Count > 0)
+            {
+                var route = ChangeControlTargetSearch.Route(type);
+                var items = matches.Select(x => new GlobalSearchItemDto(x.Id, name, x.Label + " / " + x.Code,
+                    x.Code, "", "Code", x.Code, "primary", route)).ToList();
+                categories.Add(new GlobalSearchCategoryDto(name, items.Count, items));
             }
         }
 

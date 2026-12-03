@@ -18,7 +18,7 @@ namespace MicroLIMS.Application.Services.MasterData;
 
 // Master data: test definition. Behind TestDefinitionMasterDataController
 // (api/masterdata/...); the controller only maps HTTP to these calls.
-public class TestDefinitionMasterDataService
+public partial class TestDefinitionMasterDataService
 {
     private readonly IMicroLimsDbContext _db;
     private readonly IUserSectionScopeService _scope;
@@ -584,6 +584,7 @@ public class TestDefinitionMasterDataService
             [currentSectionId, targetSectionId], QualityLinkTargetType.TestDefinition, id, entity.Code, cancellationToken);
         using var _ = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
+        var previousElements = entity.IcpElements.ToArray();
         var titrationBefore = entity.WorkflowType == WorkflowType.Titration
             ? JsonSerializer.Serialize(TitrationDefinitionRules.Snapshot(entity), SnapshotJson.Options) : null;
         var moistureRoleBefore = entity.MoistureRole;
@@ -617,7 +618,13 @@ public class TestDefinitionMasterDataService
         if (_db.CurrentUserId is null && currentUserId > 0)
             _db.CurrentUserId = currentUserId;
         await _db.SaveChangesAsync(cancellationToken);
-        await _gate.RecordAppliedAsync(grant, nameof(TestDefinition), entity.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
+        var elementIds = previousElements.Concat(entity.IcpElements)
+            .Select(e => e.Id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var testId = entity.Id.ToString(CultureInfo.InvariantCulture);
+        await _gate.RecordAppliedAsync(grant, audit =>
+            (audit.EntityName == nameof(TestDefinition) && audit.EntityId == testId) ||
+            (audit.EntityName == nameof(TestDefinitionIcpElement) && elementIds.Contains(audit.EntityId)),
+            cancellationToken);
 
         if (titrationAudit is { } a)
         {
@@ -1444,54 +1451,4 @@ public class TestDefinitionMasterDataService
         await _gate.RecordAppliedAsync(grant, nameof(TestDefinition), entity.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
         return TestDefinitionResponse.From(entity);
     }, cancellationToken);
-
-    // Equation Types (REQ-FP-030/042)
-    public IReadOnlyList<EquationTypeDto> GetEquationTypes()
-    {
-        var types = new[]
-        {
-            new EquationTypeDto(
-                Code: nameof(EquationType.None),
-                Name: "None",
-                FormulaText: string.Empty,
-                RequiredInputs: Array.Empty<string>()),
-            new EquationTypeDto(
-                Code: nameof(EquationType.SystemSuitability),
-                Name: "System Suitability",
-                FormulaText: "RSD <= MaxRSD, Resolution >= MinResolution, Tailing <= MaxTailing, Plates >= MinPlates",
-                RequiredInputs: new[]
-                {
-                    "RsdPercent",
-                    "Resolution",
-                    "TailingFactor",
-                    "TheoreticalPlates"
-                }),
-            new EquationTypeDto(
-                Code: nameof(EquationType.Measurement),
-                Name: "Numeric Measurement",
-                FormulaText: "Mean, Min, Max, SD, RSD over replicate readings; evaluated against specification",
-                RequiredInputs: new[] { "Readings" }),
-            new EquationTypeDto(
-                Code: nameof(EquationType.GravimetricLoss),
-                Name: "Gravimetric % Loss",
-                FormulaText: "% Loss = (W1 - W2) / W1 * 100",
-                RequiredInputs: new[] { "W1", "W2" }),
-            new EquationTypeDto(
-                Code: nameof(EquationType.GravimetricResidue),
-                Name: "Gravimetric % Residue",
-                FormulaText: "% Residue = W2 / W1 * 100",
-                RequiredInputs: new[] { "W1", "W2" }),
-            new EquationTypeDto(
-                Code: nameof(EquationType.Qualitative),
-                Name: "Qualitative / Identification",
-                FormulaText: "Conforms / Does Not Conform evaluated against expected text",
-                RequiredInputs: new[] { "Conforms" }),
-            new EquationTypeDto(
-                Code: nameof(EquationType.UvSpectrophotometry),
-                Name: "UV Spectrophotometry",
-                FormulaText: "Assay against standard, specific absorbance assay/value, or absorbance limit",
-                RequiredInputs: new[] { "Absorbance" })
-        };
-        return types;
-    }
 }

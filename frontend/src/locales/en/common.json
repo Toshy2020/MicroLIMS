@@ -830,5 +830,45 @@
   "dateTime": {
     "time": "Time",
     "timeOf": "{{label}} (time)"
+  },
+  "instrumentData": {
+    "title": "Instrument data",
+    "subtitle": "Pending export files received from the instrument agent. Review matches and confirm rows before adopting onto this run.",
+    "refresh": "Refresh",
+    "loadingPending": "Loading pending instrument data...",
+    "loadPendingError": "Could not load pending instrument data.",
+    "emptyPending": "No pending export files for this instrument.",
+    "sequence": "Sequence",
+    "injection": "Injection #{{number}}",
+    "file": "File",
+    "rowsCount_one": "{{count}} row",
+    "rowsCount_other": "{{count}} rows",
+    "receivedAt": "Received",
+    "reviewMatches": "Review matches",
+    "loadingProposals": "Loading proposed matches...",
+    "loadProposalsError": "Could not load proposed matches for this file.",
+    "columns": {
+      "confirm": "Confirm",
+      "row": "Row",
+      "sampleName": "Sample name",
+      "batch": "Batch",
+      "analyte": "Analyte",
+      "result": "Result",
+      "targetSample": "Target sample",
+      "replicate": "Replicate"
+    },
+    "confirmRowAria": "Confirm row {{row}}",
+    "targetSampleAria": "Target sample for row {{row}}",
+    "replicateAria": "Replicate number for row {{row}}",
+    "selectCandidate": "Select sample...",
+    "noMatch": "No matching sample on this run",
+    "ambiguousCount": "{{count}} candidate matches — choose carefully",
+    "passwordLabel": "Signing password",
+    "passwordAria": "Signing password to adopt confirmed rows",
+    "adoptButton": "Adopt confirmed rows",
+    "adopting": "Adopting...",
+    "adoptedToast_one": "Adopted {{count}} row from {{file}}.",
+    "adoptedToast_other": "Adopted {{count}} rows from {{file}}.",
+    "adoptError": "Could not adopt confirmed rows."
   }
 }

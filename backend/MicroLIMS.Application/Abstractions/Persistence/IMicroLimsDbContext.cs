@@ -1,4 +1,7 @@
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
+using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -182,6 +185,15 @@ public interface IMicroLimsDbContext
     DbSet<WorkingStandardQualification> WorkingStandardQualifications { get; }
     DbSet<WorkingStandardDocument> WorkingStandardDocuments { get; }
     DbSet<InstrumentAgent> InstrumentAgents { get; }
+    DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments { get; }
+    DbSet<InstrumentFormat> InstrumentFormats { get; }
+    DbSet<InstrumentFormatVersion> InstrumentFormatVersions { get; }
+    DbSet<InstrumentReading> InstrumentReadings { get; }
+    DbSet<InstrumentReadingUse> InstrumentReadingUses { get; }
+    DbSet<BalanceCheckConfig> BalanceCheckConfigs { get; }
+    DbSet<BalanceCheckWeight> BalanceCheckWeights { get; }
+    DbSet<BalanceCheckRecord> BalanceCheckRecords { get; }
+    DbSet<BalanceCheckResult> BalanceCheckResults { get; }
     DbSet<InstrumentIngest> InstrumentIngests { get; }
     DbSet<InstrumentIngestVersion> InstrumentIngestVersions { get; }
     DbSet<InstrumentIngestPayload> InstrumentIngestPayloads { get; }
@@ -292,6 +304,22 @@ public interface IMicroLimsDbContext
     DbSet<LabelPrintLog> LabelPrintLogs { get; }
     DbSet<LabelFormat> LabelFormats { get; }
 
+    // Integration / ERP (E2)
+    DbSet<Customer> Customers { get; }
+    DbSet<ServiceAccountScope> ServiceAccountScopes { get; }
+    DbSet<ApiAccessLogEntry> ApiAccessLogEntries { get; }
+    DbSet<IntegrationClient> IntegrationClients { get; }
+    DbSet<IntegrationClientKey> IntegrationClientKeys { get; }
+    DbSet<IntegrationInboxMessage> IntegrationInboxMessages { get; }
+    DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages { get; }
+    DbSet<WebhookSubscription> WebhookSubscriptions { get; }
+    DbSet<ErpPlantMapping> ErpPlantMappings { get; }
+    DbSet<ErpCategoryMapping> ErpCategoryMappings { get; }
+    DbSet<ErpDecisionMapping> ErpDecisionMappings { get; }
+    DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings { get; }
+    DbSet<ExpectedSample> ExpectedSamples { get; }
+    DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks { get; }
+
     DbSet<TEntity> Set<TEntity>() where TEntity : class;
     DatabaseFacade Database { get; }
     ChangeTracker ChangeTracker { get; }
@@ -314,6 +342,7 @@ public interface IMicroLimsDbContext
     // unique index(es) (see UniqueIndexNames). False when another user took the
     // same identifier first, so the caller can pick a fresh one and retry.
     Task<bool> TrySaveChangesAsync(params string[] uniqueIndexNames);
+    Task<bool> TrySaveChangesAsync(CancellationToken ct, params string[] uniqueIndexNames);
 
     // Queues a live invalidation signal for the current unit of work.
     // Signals are deduplicated per DbContext, flushed once after the outermost

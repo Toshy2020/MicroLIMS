@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Validators;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Shared.Constants;
@@ -44,7 +46,7 @@ public class SampleBatchReceivePostgresTests
             _beforeNthCall = beforeNthCall;
         }
 
-        public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request)
+        public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
         {
             var current = _calls++;
             if (current == _targetCallIndex)
@@ -52,7 +54,7 @@ public class SampleBatchReceivePostgresTests
                 await _beforeNthCall();
             }
 
-            return await _inner.ReceiveSampleAsync(request);
+            return await _inner.ReceiveSampleAsync(request, ct);
         }
     }
 
@@ -147,6 +149,61 @@ public class SampleBatchReceivePostgresTests
 
         await db.SaveChangesAsync();
         return (user.Id, micro.Id, other.Id, cause.Id, item1.Id, item2.Id, waterDept.Id);
+    }
+
+    [PostgresFact]
+    public async Task Customer_set_at_receipt_is_persisted_and_audited()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, sectionId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
+        int customerId;
+        int inactiveId;
+        await using (var arrange = _fixture.CreateDbContext(clock))
+        {
+            var customer = new Customer { Code = $"ACTIVE-{suffix}".ToUpperInvariant(), Name = "Active customer" };
+            var inactive = new Customer { Code = $"INACTIVE-{suffix}".ToUpperInvariant(), Name = "Inactive customer", IsActive = false };
+            arrange.Customers.AddRange(customer, inactive);
+            await arrange.SaveChangesAsync();
+            customerId = customer.Id;
+            inactiveId = inactive.Id;
+        }
+
+        ItemBasedReceiveRequest Request(int id) => new(itemId, causeId, "10 g", "Sampler A",
+            $"B-{suffix}", $"C-{suffix}", null, null, $"Bulk-{suffix}", userId, [sectionId], CustomerId: id);
+
+        await using (var rejected = _fixture.CreateDbContext(clock))
+        {
+            var receiving = new ReceivingService(new ProductWorkflowEngine(rejected,
+                new ReferenceNumberGenerator(rejected, clock), clock), new ReceiveSampleValidator());
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => receiving.ReceiveSampleAsync(Request(inactiveId)));
+            Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.CustomerUnavailable, error.Code);
+        }
+
+        SampleDto received;
+        await using (var act = _fixture.CreateDbContext(clock))
+        {
+            var receiving = new ReceivingService(new ProductWorkflowEngine(act,
+                new ReferenceNumberGenerator(act, clock), clock), new ReceiveSampleValidator());
+            received = await receiving.ReceiveSampleAsync(Request(customerId));
+        }
+
+        await using var verify = _fixture.CreateDbContext(clock);
+        var sample = await verify.Samples.AsNoTracking().SingleAsync(s => s.BatchNumber == $"B-{suffix}");
+        Assert.Equal(received.Id, sample.Id);
+        Assert.Equal(customerId, received.CustomerId);
+        Assert.Equal(customerId, sample.CustomerId);
+        Assert.Equal(SampleStatus.Received, sample.Status);
+        Assert.Equal(userId, sample.ReceivedByUserId);
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, sample.ReceivedAt);
+        Assert.NotEqual(0u, sample.Version);
+        var audit = await verify.AuditLogs.AsNoTracking().SingleAsync(a =>
+            a.EntityName == nameof(Sample) && a.SampleId == sample.Id && a.Action == "Create");
+        Assert.Equal(userId, audit.UserId);
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, audit.Timestamp);
+        Assert.Null(audit.PreviousValue);
+        using var values = JsonDocument.Parse(Assert.IsType<string>(audit.NewValue));
+        Assert.Equal(customerId, values.RootElement.GetProperty(nameof(Sample.CustomerId)).GetInt32());
     }
 
     [PostgresFact]

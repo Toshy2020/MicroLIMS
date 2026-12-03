@@ -97,3 +97,12 @@
 - CONF-223 and CONF-224: the CAPA-required rule and source raise rules are decided and apply as written in section 8 and section 11.
 - CONF-240: impact assessment is free text with linked records.
 - [SITE: due rules, classification names, cause categories, QA users, laboratory sections and owners.]
+
+## 14. Manual SAP QM correction (QA)
+
+1. For a correction after final decision on an ERP-linked sample, obtain QA approval with the required electronic signature and reason before changing the MicroLIMS record. QA reviews the open ERP manual-correction task, the inspection lot number, the approved correction and the status of outbound messages.
+2. After the approved change, QA verifies what SAP received. If SAP already has the decision, QA makes the correction in SAP QM or coordinates it with the authorized SAP QM operator (site assignment to confirm). Verify the corrected SAP record against the approved MicroLIMS record. Allow for in-flight delivery when checking SAP.
+3. QA with `Erp.ApproveCorrection` closes the ERP manual-correction task with a comment. Record the inspection lot, what was verified or changed in SAP, and the SAP change or evidence reference. If SAP had received nothing, record that finding and the disposition of any held messages. MicroLIMS records the closer, closure time and comment.
+4. Review any remaining held rows against the corrected record and SAP before signing a release. Correction-held rows retain their original payload. A final decision after reopening does not generate replacement ERP messages when an earlier usage decision row exists.
+
+Traceability: FS-ERP-006, FS-ERP-007.

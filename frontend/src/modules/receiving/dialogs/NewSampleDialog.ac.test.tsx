@@ -8,6 +8,10 @@ import { NewSampleDialog } from "./NewSampleDialog";
 import { ReceiveService } from "../services/ReceiveService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 
+vi.mock("../../../services/publicApiService", () => ({
+  publicApiService: { activeCustomers: vi.fn().mockResolvedValue([]) }
+}));
+
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: {
     receiveBatch: vi.fn(),
@@ -217,7 +221,7 @@ describe("NewSampleDialog After Cleaning Receipt", () => {
 
     await user.click(screen.getByRole("button", { name: /Add Another Sample/i }));
     const allCombos = screen.getAllByRole("combobox");
-    await user.click(allCombos[3]);
+    await user.click(allCombos[row1Combos.length]);
     await user.click(await screen.findByRole("option", { name: "Lactose Monohydrate" }));
 
     await user.click(screen.getByRole("button", { name: /Save All Samples/i }));

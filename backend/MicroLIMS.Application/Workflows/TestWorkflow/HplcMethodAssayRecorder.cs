@@ -1,8 +1,10 @@
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using System.Text.Json;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -55,6 +57,11 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
         var crInputs = c.IsCleaningResidue ? c.BuildCleaningResidueInputs() : new List<HplcCleaningResidueInput>();
         var individual = HplcAssayCalculator.IsIndividualBasis(c.StageRole);
         var sst = c.Run.Sst!;
+        var resultProv = await InstrumentResultProvenanceHelper.ReadLatestAsync(_db, nameof(HplcRunSample), c.RunSample.Id, cancellationToken);
+        ValueProvenanceDto? ReplicateResponseProv(int repNo) =>
+            resultProv is not null && (resultProv.ReplicateNos is null || resultProv.ReplicateNos.Contains(repNo))
+                ? resultProv.Provenance
+                : null;
 
         // Content-basis rows: enough to reproduce the reported value (as-is value, moisture used, basis).
         (string? ResultBasis, decimal? Moisture, decimal? AsIs) ContentFields(HplcAssayRow row, HplcAssayAnalyteInput input)
@@ -72,7 +79,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
         {
             string calculationJson;
             if (c.IsRelatedSubstances)
-                calculationJson = RelatedSubstancesJson(c, relatedSubstances.First(x => ReferenceEquals(x.Row, row)));
+                calculationJson = RelatedSubstancesJson(c, relatedSubstances.First(x => ReferenceEquals(x.Row, row)), resultProv, ReplicateResponseProv);
             else if (c.IsResidualSolvents)
             {
                 var rs = rsInputs.First(i => i.AnalyteId == row.AnalyteId);
@@ -85,16 +92,24 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     standardConcentrationUgPerMl = rs.StandardConcentrationUgPerMl,
                     sampleSolutionVolumeMl = rs.SampleSolutionVolumeMl,
                     standardMeanResponse = rs.StandardMeanResponse,
-                    replicates = row.Readings.Select(r => new
+                    replicates = row.Readings.Select(r =>
                     {
-                        replicateNo = r.ReplicateNo,
-                        sampleWeightMg = rs.Reps.First(x => x.ReplicateNo == r.ReplicateNo).SampleWeightMg,
-                        response = r.Response,
-                        ppm = r.AssayPercent,
-                        ppmDisplay = ResidualSolventCalculator.FormatPpm(r.AssayPercent),
+                        var rep = c.RunSample.Replicates.First(x => x.ReplicateNo == r.ReplicateNo);
+                        return new
+                        {
+                            replicateNo = r.ReplicateNo,
+                            sampleWeightMg = rs.Reps.First(x => x.ReplicateNo == r.ReplicateNo).SampleWeightMg,
+                            weightProvenance = CapturedValueMapper.ToDto(rep.WeightProvenance),
+                            responseProvenance = ReplicateResponseProv(r.ReplicateNo),
+                            response = r.Response,
+                            ppm = r.AssayPercent,
+                            ppmDisplay = ResidualSolventCalculator.FormatPpm(r.AssayPercent),
+                        };
                     }),
                     reportedValue = row.Value,
                     notDetected = HplcResidualSolventEvaluator.IsNotDetected(rs),
+                    ingestVersionId = resultProv?.IngestVersionId,
+                    reportSha256 = resultProv?.ReportSha256,
                     runCode = c.Run.Code,
                     sstCode = sst.Code,
                     hplcMethodId = c.Run.HplcMethodId,
@@ -121,11 +136,14 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     {
                         replicateNo = r.ReplicateNo,
                         response = r.Response,
+                        responseProvenance = ReplicateResponseProv(r.ReplicateNo),
                         value = r.AssayPercent,
                         display = CleaningResidueCalculator.FormatValue(r.AssayPercent, cr.MacoUnit),
                     }),
                     reportedValue = row.Value,
                     notDetected = CleaningResidueCalculator.IsNotDetected(cr),
+                    ingestVersionId = resultProv?.IngestVersionId,
+                    reportSha256 = resultProv?.ReportSha256,
                     runCode = c.Run.Code,
                     sstCode = sst.Code,
                     hplcMethodId = c.Run.HplcMethodId,
@@ -136,6 +154,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
             else if (!string.IsNullOrWhiteSpace(c.Snapshot.InternalStandardName))
             {
                 var input = inputs.First(i => i.AnalyteId == row.AnalyteId);
+                var sstAnalyte = sst.Analytes.First(a => a.HplcMethodAnalyteId == row.AnalyteId);
                 var content = ContentFields(row, input);
                 calculationJson = JsonSerializer.Serialize(new
                 {
@@ -148,6 +167,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     thWtStdMg = input.ThWtStdMg,
                     thWtTestMg = input.ThWtTestMg,
                     standardWeightMg = input.Std.StandardWeightMg,
+                    standardWeightProvenance = CapturedValueMapper.ToDto(sstAnalyte.StandardWeightProvenance),
                     standardPurityPercent = input.Std.PurityPercent,
                     standardMoisturePercent = input.Std.MoisturePercent,
                     standardMeanRatio = input.Std.MeanResponse,
@@ -159,6 +179,8 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                         {
                             replicateNo = r.ReplicateNo,
                             actualWeightMg = rep.ActualWeightMg,
+                            weightProvenance = CapturedValueMapper.ToDto(rep.WeightProvenance),
+                            responseProvenance = ReplicateResponseProv(r.ReplicateNo),
                             response = rep.Responses.First(x => x.HplcMethodAnalyteId == row.AnalyteId).Response,
                             internalStandardResponse = rep.InternalStandardResponse,
                             ratio = r.Response,
@@ -170,6 +192,8 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     moisturePercent = content.Moisture,
                     asIsValue = content.AsIs,
                     reportedValue = row.Value,
+                    ingestVersionId = resultProv?.IngestVersionId,
+                    reportSha256 = resultProv?.ReportSha256,
                     runCode = c.Run.Code,
                     sstCode = sst.Code,
                     hplcMethodId = c.Run.HplcMethodId,
@@ -180,6 +204,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
             else
             {
                 var input = inputs.First(i => i.AnalyteId == row.AnalyteId);
+                var sstAnalyte = sst.Analytes.First(a => a.HplcMethodAnalyteId == row.AnalyteId);
                 var content = ContentFields(row, input);
                 calculationJson = JsonSerializer.Serialize(new
                 {
@@ -191,22 +216,31 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     thWtStdMg = input.ThWtStdMg,
                     thWtTestMg = input.ThWtTestMg,
                     standardWeightMg = input.Std.StandardWeightMg,
+                    standardWeightProvenance = CapturedValueMapper.ToDto(sstAnalyte.StandardWeightProvenance),
                     standardPurityPercent = input.Std.PurityPercent,
                     standardMoisturePercent = input.Std.MoisturePercent,
                     standardMeanResponse = input.Std.MeanResponse,
                     labelClaim = row.Basis == ResultBasis.MgPerUnit ? row.Spec.LabelClaim : null,
-                    replicates = row.Readings.Select(r => new
+                    replicates = row.Readings.Select(r =>
                     {
-                        replicateNo = r.ReplicateNo,
-                        actualWeightMg = input.Reps.First(x => x.ReplicateNo == r.ReplicateNo).ActualWeightMg,
-                        response = r.Response,
-                        assayPercent = r.AssayPercent,
-                        assayPercentDisplay = HplcSampleAssayEvaluator.FormatPercent(r.AssayPercent),
+                        var rep = c.RunSample.Replicates.First(x => x.ReplicateNo == r.ReplicateNo);
+                        return new
+                        {
+                            replicateNo = r.ReplicateNo,
+                            actualWeightMg = input.Reps.First(x => x.ReplicateNo == r.ReplicateNo).ActualWeightMg,
+                            weightProvenance = CapturedValueMapper.ToDto(rep.WeightProvenance),
+                            responseProvenance = ReplicateResponseProv(r.ReplicateNo),
+                            response = r.Response,
+                            assayPercent = r.AssayPercent,
+                            assayPercentDisplay = HplcSampleAssayEvaluator.FormatPercent(r.AssayPercent),
+                        };
                     }),
                     resultBasis = content.ResultBasis,
                     moisturePercent = content.Moisture,
                     asIsValue = content.AsIs,
                     reportedValue = row.Value,
+                    ingestVersionId = resultProv?.IngestVersionId,
+                    reportSha256 = resultProv?.ReportSha256,
                     runCode = c.Run.Code,
                     sstCode = sst.Code,
                     hplcMethodId = c.Run.HplcMethodId,
@@ -279,7 +313,11 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
 
     // What the related-substance row was calculated from: the reference solution, and per replicate every
     // entered peak (including disregarded ones, carrying impurity id or unspecified, RRT, area, pct, and disregarded: true/false).
-    private static string RelatedSubstancesJson(HplcSampleEntryContext c, RsRowResult rs)
+    private static string RelatedSubstancesJson(
+        HplcSampleEntryContext c,
+        RsRowResult rs,
+        StoredResultProvenance? resultProv,
+        Func<int, ValueProvenanceDto?> replicateResponseProv)
     {
         var analyte = c.Snapshot.Analytes.First();
         return JsonSerializer.Serialize(new
@@ -296,6 +334,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
             {
                 replicateNo = d.ReplicateNo,
                 referenceArea = d.ReferenceArea,
+                responseProvenance = replicateResponseProv(d.ReplicateNo),
                 percent = d.Percent,
                 peaks = d.Peaks.Select(p => new
                 {
@@ -310,6 +349,8 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
             }),
             reportedValue = rs.Row.Value,
             notDetected = rs.Row.Display == RelatedSubstancesEvaluator.NotDetected,
+            ingestVersionId = resultProv?.IngestVersionId,
+            reportSha256 = resultProv?.ReportSha256,
             runCode = c.Run.Code,
             sstCode = c.Run.Sst!.Code,
             hplcMethodId = c.Run.HplcMethodId,

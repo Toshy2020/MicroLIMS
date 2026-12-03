@@ -36,7 +36,7 @@ public class RecordArchiveService
     }
 
     public async Task<ArchivedRecord?> ArchiveAsync(
-        string entityType, int entityId, ReportDocument document, string reason, int userId)
+        string entityType, int entityId, ReportDocument document, string reason, int userId, int? customerId = null, CancellationToken ct = default)
     {
         try
         {
@@ -47,14 +47,15 @@ public class RecordArchiveService
             var path = await _storage.SaveAsync(fileName, bytes);
 
             var performedByName = await _db.Users
-                .Where(u => u.Id == userId)
+                .AsNoTracking().Where(u => u.Id == userId)
                 .Select(u => u.FullName)
-                .FirstOrDefaultAsync() ?? "Unknown";
+                .FirstOrDefaultAsync(ct) ?? "Unknown";
 
             var archived = new ArchivedRecord
             {
                 EntityType = entityType,
                 EntityId = entityId,
+                CustomerId = customerId,
                 DocumentId = document.DocumentId,
                 FileName = fileName,
                 StoragePath = path,
@@ -62,11 +63,12 @@ public class RecordArchiveService
                 ContentSha256 = Convert.ToHexString(SHA256.HashData(bytes)),
                 Reason = reason,
                 GeneratedByUserId = userId,
-                GeneratedByNameSnapshot = performedByName
+                GeneratedByNameSnapshot = performedByName,
+                GeneratedAt = _time.GetUtcNow().UtcDateTime
             };
 
             _db.ArchivedRecords.Add(archived);
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             return archived;
         }
         catch (Exception ex)
@@ -87,9 +89,9 @@ public class RecordArchiveService
 
     // Reads an archived file back and re-hashes it. A mismatch means the
     // stored file no longer matches what was signed for.
-    public async Task<(ArchivedRecordResponse Record, byte[] Bytes, bool IntegrityOk)?> ReadAsync(int archivedRecordId)
+    public async Task<(ArchivedRecordResponse Record, byte[] Bytes, bool IntegrityOk)?> ReadAsync(int archivedRecordId, CancellationToken ct = default)
     {
-        var record = await _db.ArchivedRecords.FirstOrDefaultAsync(a => a.Id == archivedRecordId);
+        var record = await _db.ArchivedRecords.AsNoTracking().FirstOrDefaultAsync(a => a.Id == archivedRecordId, ct);
         if (record is null) return null;
 
         var bytes = await _storage.ReadAsync(record.StoragePath);

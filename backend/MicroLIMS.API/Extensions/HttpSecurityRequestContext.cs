@@ -34,9 +34,10 @@ public sealed class HttpSecurityRequestContext : ISecurityRequestContext
 
     public string? IpAddress => Context?.Connection.RemoteIpAddress?.ToString();
 
-    public string? UserAgent => Context?.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null;
+    public string? UserAgent => Context?.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua
+        ? Authorization.ClientKeyDefaults.RedactCredential(ua) : null;
 
-    public string? RequestPath => Context?.Request.Path.Value;
+    public string? RequestPath => Authorization.ClientKeyDefaults.RedactCredential(Context?.Request.Path.Value);
 
     // No HttpContext means this is background work, not a request.
     public string Source => Context is null ? "System" : "Api";

@@ -1,0 +1,46 @@
+{
+  "Agent": {
+    "ServerBaseUrl": "https://lims.example.local",
+    "EncryptedKeyPath": "C:\\ProgramData\\MicroLIMS\\Agent\\agent.key.dpapi",
+    "HeartbeatIntervalSeconds": 60,
+    "OutboxDatabasePath": "C:\\ProgramData\\MicroLIMS\\Agent\\outbox.db",
+    "DispatchIntervalSeconds": 5,
+    "AllowInsecureLoopbackForTesting": false,
+    "Instruments": [
+      {
+        "EquipmentId": 1,
+        "EquipmentCode": "BAL-01",
+        "Transport": "Serial",
+        "PortName": "COM3",
+        "BaudRate": 9600,
+        "DataBits": 8,
+        "Parity": "None",
+        "StopBits": "One",
+        "FormatId": 1
+      },
+      {
+        "EquipmentId": 2,
+        "EquipmentCode": "BAL-02",
+        "Transport": "Tcp",
+        "Host": "192.168.1.50",
+        "TcpPort": 4001,
+        "FormatId": 1
+      }
+    ],
+    "Folders": [
+      {
+        "EquipmentId": 3,
+        "WatchPath": "C:\\ChemStation\\Export",
+        "ArchivePath": "C:\\ProgramData\\MicroLIMS\\Agent\\Archive\\HPLC-01",
+        "StabilityDelayMs": 1500,
+        "SequencePattern": null
+      }
+    ]
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.Hosting.Lifetime": "Information"
+    }
+  }
+}

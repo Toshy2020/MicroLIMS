@@ -62,7 +62,8 @@ public class CorrelationIdMiddleware
             return null;
 
         var candidate = values.ToString();
-        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > MaxLength)
+        if (string.IsNullOrWhiteSpace(candidate) || candidate.Length > MaxLength
+            || candidate.Contains(Authorization.ClientKeyDefaults.KeyPrefix, StringComparison.OrdinalIgnoreCase))
             return null;
 
         foreach (var c in candidate)

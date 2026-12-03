@@ -1,3 +1,4 @@
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Workflows;
 
@@ -25,7 +26,13 @@ public record RecordDissolutionResultRequest(DateTime AnalysedAt, int? Equipment
 public record RecordDissolutionStageRequest(List<decimal> VesselAreas, string Password, string? Comment = null);
 public record RecordDisintegrationResultRequest(DateTime AnalysedAt, int? EquipmentId, Dictionary<string, string>? Conditions, List<decimal?> UnitMinutes, string Password, string? Comment = null);
 public record RecordDisintegrationStageRequest(List<decimal?> UnitMinutes, string Password, string? Comment = null);
-public record RecordWeightVariationUnitRequest(decimal? WeightMg = null, decimal? GrossMg = null, decimal? ShellMg = null);
+public record RecordWeightVariationUnitRequest(
+    decimal? WeightMg = null,
+    decimal? GrossMg = null,
+    decimal? ShellMg = null,
+    CapturedValueInput? WeightCapture = null,
+    CapturedValueInput? GrossCapture = null,
+    CapturedValueInput? ShellCapture = null);
 public record RecordWeightVariationResultRequest(DateTime AnalysedAt, int? EquipmentId, Dictionary<string, string>? Conditions, List<RecordWeightVariationUnitRequest> Units, string Password, string? Comment = null);
 public record RecordWeightVariationStageRequest(List<RecordWeightVariationUnitRequest> Units, string Password, string? Comment = null);
 public record BatchResultLocationRequest(int SampleLocationId, List<decimal> Readings);
@@ -59,19 +66,20 @@ public record ConfirmatorySelectionRequest(int StepMediaId, int MediaLotId, int 
 public record SubmitConfirmatorySetupRequest(string StepName, List<ConfirmatorySelectionRequest> Selections,
     DateTime IncubationStartUtc, DateTime IncubationEndUtc);
 
-public record TitrationStandardRequest(int MaterialId, decimal WeightMg, decimal TitreMl);
-public record TitrationReplicateRequest(decimal SampleWeightMg, decimal TitrantVolumeMl);
+public record TitrationStandardRequest(int MaterialId, decimal WeightMg, decimal TitreMl, CapturedValueInput? WeightCapture = null);
+public record TitrationReplicateRequest(decimal SampleWeightMg, decimal TitrantVolumeMl, CapturedValueInput? WeightCapture = null);
 public record RecordTitrationResultRequest(
     DateTime AnalysedAt, int? EquipmentId, int TitrantPreparationId, int? ExcessPreparationId, decimal? BlankVolumeMl,
     decimal? TitrationTemperatureC, decimal? LossOnDryingPercent, decimal? AverageUnitWeightMg,
     List<TitrationStandardRequest>? Standards, List<int> SpecificationIds, List<TitrationReplicateRequest> Replicates,
     string Password, string? Comment = null, bool? DueTitrantAcknowledged = null, string? DueTitrantJustification = null);
 
-public record UvReplicateRequest(decimal? WeightG, decimal? Absorbance);
+public record UvReplicateRequest(decimal? WeightG, decimal? Absorbance, CapturedValueInput? WeightCapture = null);
 public record RecordUvParameterRequest(int SpecificationId, decimal WavelengthNm, decimal? ReferenceAbsorbance, List<UvReplicateRequest> Replicates);
 public record RecordUvResultRequest(
     DateTime AnalysedAt, int EquipmentId, int? StandardMaterialId, decimal? StandardWeightG, decimal? StandardAbsorbance,
-    List<RecordUvParameterRequest> Parameters, string Password, string? Comment = null);
+    List<RecordUvParameterRequest> Parameters, string Password, string? Comment = null,
+    CapturedValueInput? StandardWeightCapture = null);
 
 public record ConfirmatoryObservationRequest(int MaterialId, GrowthObservation Observation);
 public record SubmitConfirmatoryObservationsRequest(string StepName, List<ConfirmatoryObservationRequest> Observations);

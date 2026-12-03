@@ -391,6 +391,8 @@ export interface SampleMoistureResult {
   testCode: string;
 }
 
+import type { CapturedValueInput } from "../../../services/instrumentService";
+
 export interface RecordTitrationResultRequest {
   analysedAt: string;
   equipmentId: number | null;
@@ -400,9 +402,9 @@ export interface RecordTitrationResultRequest {
   titrationTemperatureC: number | null;
   lossOnDryingPercent?: number | null;
   averageUnitWeightMg: number | null;
-  standards: { materialId: number; weightMg: number; titreMl: number }[] | null;
+  standards: { materialId: number; weightMg: number; titreMl: number; weightCapture?: CapturedValueInput | null }[] | null;
   specificationIds: number[];
-  replicates: { sampleWeightMg: number; titrantVolumeMl: number }[];
+  replicates: { sampleWeightMg: number; titrantVolumeMl: number; weightCapture?: CapturedValueInput | null }[];
   dueTitrantAcknowledged?: boolean | null;
   dueTitrantJustification?: string | null;
   password: string;
@@ -416,6 +418,7 @@ export type { UvCalculationMode };
 export interface UvReplicateRequest {
   weightG?: number | null;
   absorbance: number;
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface RecordUvParameterRequest {
@@ -434,6 +437,7 @@ export interface RecordUvResultRequest {
   parameters: RecordUvParameterRequest[];
   password: string;
   comment?: string | null;
+  standardWeightCapture?: CapturedValueInput | null;
 }
 
 export interface ExternalReportDocument {

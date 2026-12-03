@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { IntegrationsService } from "./services/IntegrationsService";
@@ -18,9 +19,19 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); auth.permissions = ["System.Con
 
 function mockStatus() {
   vi.mocked(IntegrationsService.agents).mockResolvedValue([
-    { id: 1, code: "AGT-HPLC1", name: "Lab PC", equipmentId: 4, equipmentCode: "HPLC-01", keyPrefix: "abcd1234", status: "Active",
-      lastSeenAt: "2026-10-28T08:00:00Z", createdAt: "2026-10-01T08:00:00Z", revokedAt: null, revokeReason: null },
-    { id: 2, code: "AGT-HPLC2", name: "Old PC", equipmentId: 5, equipmentCode: "HPLC-02", keyPrefix: "zzzz9999", status: "Revoked",
+    { id: 1, code: "AGT-HPLC1", name: "Lab PC", equipmentId: 4, equipmentCode: "HPLC-01", keyPrefix: "abcd1234", status: "Online",
+      lastSeenAt: "2026-10-28T08:00:00Z", createdAt: "2026-10-01T08:00:00Z", revokedAt: null, revokeReason: null,
+      linkedEquipmentCodes: ["HPLC-01", "BAL-01"], lateThresholdMinutes: 5 },
+    { id: 2, code: "AGT-LATE", name: "Bench PC", equipmentId: 6, equipmentCode: "BAL-02", keyPrefix: "efgh5678", status: "Late",
+      lastSeenAt: "2026-10-28T07:52:00Z", createdAt: "2026-10-01T08:00:00Z", revokedAt: null, revokeReason: null,
+      linkedEquipmentCodes: ["BAL-02"], lateThresholdMinutes: 5 },
+    { id: 3, code: "AGT-OFF", name: "ICP PC", equipmentId: 7, equipmentCode: "ICP-01", keyPrefix: "ijkl9012", status: "Offline",
+      lastSeenAt: "2026-10-28T07:30:00Z", createdAt: "2026-10-01T08:00:00Z", revokedAt: null, revokeReason: null,
+      linkedEquipmentCodes: ["ICP-01"], lateThresholdMinutes: 5 },
+    { id: 4, code: "AGT-NEW", name: "New PC", equipmentId: 8, equipmentCode: "PH-01", keyPrefix: "mnop3456", status: "Never seen",
+      lastSeenAt: null, createdAt: "2026-10-28T08:00:00Z", revokedAt: null, revokeReason: null,
+      linkedEquipmentCodes: ["PH-01"], lateThresholdMinutes: 5 },
+    { id: 5, code: "AGT-HPLC2", name: "Old PC", equipmentId: 5, equipmentCode: "HPLC-02", keyPrefix: "zzzz9999", status: "Revoked",
       lastSeenAt: null, createdAt: "2026-09-01T08:00:00Z", revokedAt: "2026-10-02T08:00:00Z", revokeReason: "retired" }
   ]);
   vi.mocked(IntegrationsService.smtp).mockResolvedValue({
@@ -33,10 +44,16 @@ function mockStatus() {
 const renderPage = () => render(<PinnedLightTheme><IntegrationsPage /></PinnedLightTheme>);
 
 describe("IntegrationsPage", () => {
-  it("shows agents, masked SMTP password and storage free space", async () => {
+  it("shows agents with health statuses, linked equipment codes, masked SMTP password and storage free space", async () => {
     mockStatus();
     renderPage();
     expect(await screen.findByText("AGT-HPLC1")).toBeTruthy();
+    expect(screen.getByText("HPLC-01, BAL-01")).toBeTruthy();
+    expect(screen.getByText("2 instruments")).toBeTruthy();
+    expect(screen.getByText("Online")).toBeTruthy();
+    expect(screen.getByText("Late")).toBeTruthy();
+    expect(screen.getByText("Offline")).toBeTruthy();
+    expect(screen.getByText("Never seen")).toBeTruthy();
     expect(screen.getByText("Revoked")).toBeTruthy();
     expect(screen.getByText("smtp.example.test")).toBeTruthy();
     expect(screen.getByText("********")).toBeTruthy();
@@ -59,42 +76,45 @@ describe("IntegrationsPage", () => {
   });
 
   it("sends a test email only with an address and a reason, and shows the outcome", async () => {
+    const user = userEvent.setup();
     mockStatus();
     vi.mocked(IntegrationsService.sendTestEmail).mockResolvedValue({
       recipientCount: 1, sent: 1, outcomes: [{ recipient: "ops@example.test", outcome: "Sent", error: null }]
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Send test email" }));
+    await user.click(await screen.findByRole("button", { name: "Send test email" }));
     const send = screen.getAllByRole("button", { name: "Send test email" }).slice(-1)[0] as HTMLButtonElement;
     expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Send to/), { target: { value: "ops@example.test" } });
-    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Relay change" } });
-    fireEvent.click(send);
+    await user.type(screen.getByLabelText(/Send to/), "ops@example.test");
+    await user.type(screen.getByLabelText(/Reason/), "Relay change");
+    await user.click(send);
     await waitFor(() => expect(IntegrationsService.sendTestEmail).toHaveBeenCalledWith("ops@example.test", "Relay change"));
     expect(await screen.findByText("ops@example.test: Sent")).toBeTruthy();
   });
 
   it("shows the server's message when the rate limit refuses a probe", async () => {
+    const user = userEvent.setup();
     mockStatus();
     vi.mocked(IntegrationsService.probeStorage).mockRejectedValue(
       Object.assign(new Error("x"), { isAxiosError: true, response: { data: { message: "Try again in 40 s." } } }));
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Run storage probe" }));
-    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Check" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run probe" }));
+    await user.click(await screen.findByRole("button", { name: "Run storage probe" }));
+    await user.type(screen.getByLabelText(/Reason/), "Check");
+    await user.click(screen.getByRole("button", { name: "Run probe" }));
     expect(await screen.findByText("Try again in 40 s.")).toBeTruthy();
   });
 
   it("reports each step of a successful probe", async () => {
+    const user = userEvent.setup();
     mockStatus();
     vi.mocked(IntegrationsService.probeStorage).mockResolvedValue({
       succeeded: true, warning: null,
       steps: [{ step: "Write", succeeded: true, elapsedMs: 3, error: null }, { step: "Read back", succeeded: true, elapsedMs: 2, error: null }, { step: "Delete", succeeded: true, elapsedMs: 1, error: null }]
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Run storage probe" }));
-    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Check" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run probe" }));
+    await user.click(await screen.findByRole("button", { name: "Run storage probe" }));
+    await user.type(screen.getByLabelText(/Reason/), "Check");
+    await user.click(screen.getByRole("button", { name: "Run probe" }));
     expect(await screen.findByText("Write, read and delete all succeeded.")).toBeTruthy();
   });
 });

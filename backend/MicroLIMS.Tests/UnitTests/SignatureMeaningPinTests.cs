@@ -77,6 +77,8 @@ public class SignatureMeaningPinTests
             ("ComplaintConcluded", 61),
             ("QualityExtensionDecided", 62),
             ("ChangeControlGateChanged", 63),
+            ("ErpCorrectionApproved", 64),
+            ("ErpHeldMessageReleased", 65),
         };
 
         var actual = Enum.GetValues<SignatureMeaning>()

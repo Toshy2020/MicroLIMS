@@ -47,11 +47,13 @@ public class AuthorizationMatrixTests
 
     private static readonly Lazy<Dictionary<string, HashSet<RoleType>>> Grants = new(DefaultGrants);
 
-    // Actions guarded by the AgentKey scheme are for edge agents: no built-in
-    // human role (not even through a JWT) can reach them.
+    // Actions guarded by the AgentKey or ClientKey scheme are for machine clients:
+    // no built-in human role (not even through a JWT) can reach them.
     private static bool IsAgentAction(Type controller, MethodInfo action) =>
         controller.GetCustomAttributes<AuthorizeAttribute>(inherit: true).Concat(action.GetCustomAttributes<AuthorizeAttribute>())
-            .Any(a => a.AuthenticationSchemes?.Split(',').Select(s => s.Trim()).Contains(MicroLIMS.API.Authorization.AgentKeyDefaults.Scheme) == true);
+            .Any(a => a.AuthenticationSchemes?.Split(',').Select(s => s.Trim())
+                .Any(s => s == MicroLIMS.API.Authorization.AgentKeyDefaults.Scheme
+                       || s == MicroLIMS.API.Authorization.ClientKeyDefaults.Scheme) == true);
 
     // The built-in roles that may call this action on a default installation;
     // null when it is anonymous.
@@ -102,6 +104,15 @@ public class AuthorizationMatrixTests
         }
 
         return lines.OrderBy(l => l, StringComparer.Ordinal).ToList();
+    }
+
+    [Fact]
+    public void ErpSectionHeadCanMonitorButCannotRetryOrReprocess()
+    {
+        Assert.Contains(RoleType.SectionHead, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("ListInbox") ?? []);
+        Assert.Contains(RoleType.SectionHead, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("ListOutbox") ?? []);
+        Assert.Equal(new[] { RoleType.SystemAdministrator }, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpOutboxController>("Retry") ?? []);
+        Assert.Equal(new[] { RoleType.SystemAdministrator }, AllowedRoles<MicroLIMS.API.Controllers.Erp.ErpMonitorController>("Reprocess") ?? []);
     }
 
     [Fact]

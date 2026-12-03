@@ -17,12 +17,14 @@ public class BusinessRuleThrowTests
     private static readonly Regex WrapsInnerException = new(
         @"new\s+InvalidOperationException\s*\(.*,\s*[A-Za-z_][A-Za-z0-9_]*\s*\)\s*;", RegexOptions.Compiled);
 
-    // Programming-error guards, not rules a user can break: a missing
-    // transaction is a bug in the calling code and must surface as a 500, not
-    // as a 4xx business message. Each entry needs this justification.
+    // Programming-error guards, not rules a user can break: a missing or
+    // unexpected transaction is a bug in the calling code and must surface as
+    // a 500, not as a 4xx business message. Each entry needs this justification.
     private static readonly string[] ProgrammingErrorGuards =
     [
         Path.Combine("MicroLIMS.Application", "Services", "ReferenceNumberGenerator.cs"),
+        Path.Combine("MicroLIMS.Application", "Services", "PublicApi", "WebhookDeliveryState.cs"),
+        Path.Combine("MicroLIMS.Application", "Services", "PublicApi", "WebhookEventWriter.cs"),
     ];
 
     // This internal finalisation entry point requires an already closed sample.

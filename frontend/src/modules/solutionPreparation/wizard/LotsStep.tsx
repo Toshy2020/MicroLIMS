@@ -27,6 +27,9 @@ import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { SolutionPreparationService } from "../services/SolutionPreparationService";
+import { masterDataOptions } from "../../../services/masterDataOptions";
+import { CapturedValueField } from "../../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../../services/instrumentService";
 import type {
   SolutionPreparationResponse,
   RecipeSnapshot,
@@ -56,7 +59,8 @@ interface Props {
     components: PreparationComponentInput[],
     finalVolumeMl: number | null,
     measuredPh: number | null,
-    autoclave: AutoclaveRecordInput | null
+    autoclave: AutoclaveRecordInput | null,
+    measuredPhCapture?: CapturedValueInput | null
   ) => Promise<void>;
   onNext: () => void;
   saving?: boolean;
@@ -151,6 +155,28 @@ export function LotsStep({
     if (restoredDraft?.measuredPhText !== undefined) return restoredDraft.measuredPhText;
     return preparation.measuredPh != null ? String(preparation.measuredPh) : "";
   });
+  const [measuredPhCapture, setMeasuredPhCapture] = useState<CapturedValueInput | null>(null);
+  const [phMeterOptions, setPhMeterOptions] = useState<InstrumentEquipmentOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchMeters = masterDataOptions.getEquipment?.("PhMeter");
+    if (!fetchMeters) return;
+    fetchMeters
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return;
+        const filtered = (list as InstrumentEquipmentOption[]).filter(
+          (e) => e.sectionId == null || e.sectionId === preparation.sectionId
+        );
+        setPhMeterOptions(filtered);
+      })
+      .catch(() => {
+        if (active) setPhMeterOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [preparation.sectionId]);
 
   useEffect(() => {
     if (!restoredDraft) return;
@@ -281,7 +307,7 @@ export function LotsStep({
     try {
       const vol = finalVolumeText === "" ? null : Number(finalVolumeText);
       const ph = measuredPhText === "" ? null : Number(measuredPhText);
-      await onSave(getInputsList(), vol, ph, getAutoclaveRecord());
+      await onSave(getInputsList(), vol, ph, getAutoclaveRecord(), measuredPhCapture);
     } catch (err: unknown) {
       const failure = classifySaveFailure(err);
       if (benchMode && (failure.kind === "network" || failure.kind === "conflict")) return;
@@ -294,7 +320,7 @@ export function LotsStep({
     try {
       const vol = finalVolumeText === "" ? null : Number(finalVolumeText);
       const ph = measuredPhText === "" ? null : Number(measuredPhText);
-      await onSave(getInputsList(), vol, ph, getAutoclaveRecord());
+      await onSave(getInputsList(), vol, ph, getAutoclaveRecord(), measuredPhCapture);
       onNext();
     } catch (err: unknown) {
       const failure = classifySaveFailure(err);
@@ -486,15 +512,19 @@ export function LotsStep({
             />
 
             {recipe?.phTarget != null ? (
-              <NumericEntryField
+              <CapturedValueField
+                kind="Ph"
+                targetUnit="pH"
+                equipmentOptions={phMeterOptions}
                 label={t("wizard.lotsStep.measuredPhRequired")}
-                kind="decimal"
                 value={measuredPhText}
-                onChange={(v) => {
+                captureValue={measuredPhCapture}
+                onChange={(v, cap) => {
                   setMeasuredPhText(v);
+                  setMeasuredPhCapture(cap);
                   onClearFieldError?.("measuredPh");
                 }}
-                error={
+                errorText={
                   fieldErrors?.measuredPh ??
                   (phOutOfTolerance
                     ? t("wizard.lotsStep.phOutOfTolerance", { value: measuredPhText, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 })
@@ -505,18 +535,57 @@ export function LotsStep({
                     ? t("wizard.lotsStep.phTargetHelperTolerance", { target: recipe.phTarget, tolerance: recipe.phTolerance })
                     : t("wizard.lotsStep.phTargetHelper", { target: recipe.phTarget })
                 }
+                renderUnconnected={() => (
+                  <NumericEntryField
+                    label={t("wizard.lotsStep.measuredPhRequired")}
+                    kind="decimal"
+                    value={measuredPhText}
+                    onChange={(v) => {
+                      setMeasuredPhText(v);
+                      onClearFieldError?.("measuredPh");
+                    }}
+                    error={
+                      fieldErrors?.measuredPh ??
+                      (phOutOfTolerance
+                        ? t("wizard.lotsStep.phOutOfTolerance", { value: measuredPhText, target: recipe.phTarget, tolerance: recipe.phTolerance ?? 0 })
+                        : undefined)
+                    }
+                    helperText={
+                      recipe.phTolerance
+                        ? t("wizard.lotsStep.phTargetHelperTolerance", { target: recipe.phTarget, tolerance: recipe.phTolerance })
+                        : t("wizard.lotsStep.phTargetHelper", { target: recipe.phTarget })
+                    }
+                  />
+                )}
               />
             ) : (
-              <NumericEntryField
+              <CapturedValueField
+                kind="Ph"
+                targetUnit="pH"
+                equipmentOptions={phMeterOptions}
                 label={t("wizard.lotsStep.measuredPhOptional")}
-                kind="decimal"
                 value={measuredPhText}
-                onChange={(v) => {
+                captureValue={measuredPhCapture}
+                onChange={(v, cap) => {
                   setMeasuredPhText(v);
+                  setMeasuredPhCapture(cap);
                   onClearFieldError?.("measuredPh");
                 }}
-                error={fieldErrors?.measuredPh}
+                errorText={fieldErrors?.measuredPh}
                 helperText={t("wizard.lotsStep.phNotSpecifiedHelper")}
+                renderUnconnected={() => (
+                  <NumericEntryField
+                    label={t("wizard.lotsStep.measuredPhOptional")}
+                    kind="decimal"
+                    value={measuredPhText}
+                    onChange={(v) => {
+                      setMeasuredPhText(v);
+                      onClearFieldError?.("measuredPh");
+                    }}
+                    error={fieldErrors?.measuredPh}
+                    helperText={t("wizard.lotsStep.phNotSpecifiedHelper")}
+                  />
+                )}
               />
             )}
           </Box>

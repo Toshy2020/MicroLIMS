@@ -4,7 +4,7 @@ This folder holds the user requirements (URS), functional specifications (FS), t
 
 ## Areas
 
-Each of the 25 areas has one URS and one FS. Both are drafts. QLT (quality records) was added on 2026-11-25.
+Each of the 26 areas has one URS and one FS. Both are drafts. QLT (quality records) was added on 2026-11-25 and ERP (SAP QM integration) on 2026-12-02.
 
 | Area | URS file | FS file | Version | Status |
 |---|---|---|---|---|
@@ -33,6 +33,7 @@ Each of the 25 areas has one URS and one FS. Both are drafts. QLT (quality recor
 | ADM | `URS/URS-ADM.md` | `FunctionalSpecification/FS-ADM.md` | 0.1 | Draft 0.1 |
 | SEC | `URS/URS-SEC.md` | `FunctionalSpecification/FS-SEC.md` | 0.1 | Draft 0.1 |
 | QLT | `URS/URS-QLT.md` | `FunctionalSpecification/FS-QLT.md` | 0.2 | Draft — pending approval |
+| ERP | `URS/URS-ERP.md` | `FunctionalSpecification/FS-ERP.md` | 0.1 | Draft |
 
 ## Other documents
 
@@ -40,6 +41,8 @@ Each of the 25 areas has one URS and one FS. Both are drafts. QLT (quality recor
 |---|---|---|
 | Calculation register | `DesignSpecification/CalculationRegister.md` | Draft |
 | Conflicts list | `Conflicts.md` | Draft |
+| SAP QM interface specification | `Interfaces/SAP-QM-Interface-Specification.md` | Draft |
+| SAP QM integration risk assessment | `Validation/RiskAssessment/RA-ERP.md` | Draft |
 | SOP draft outline (Label printing and handling) | `SOP/SOP-Label-Printing-And-Handling.md` | Draft outline |
 | SOP draft outline (Multi-factor authentication) | `SOP/SOP-Multi-Factor-Authentication.md` | Draft outline |
 | SOP draft outline (Company sign-in, single sign-on) | `SOP/SOP-Single-Sign-On.md` | Draft outline |
@@ -51,6 +54,8 @@ Each of the 25 areas has one URS and one FS. Both are drafts. QLT (quality recor
 | Document Control set (Releases 1a to 1d) | `DocumentControl/` (see `DocumentControl/README.md`) | Moved, unchanged |
 
 ## Counts (2026-11-13)
+
+The ERP area adds seven URS entries and seven FS entries. These are outside the snapshot below.
 
 - URS entries: 271
 - FS entries: 286

@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from "axios";
 import { apiClient } from "../../../../services/apiClient";
+import type { CapturedValueInput } from "../../../../services/instrumentService";
 import type { AdditivePayload } from "../components/mediaAdditives";
 
 export interface PrepareMediaRequest {
@@ -15,6 +16,8 @@ export interface PrepareMediaRequest {
   ph: number;
   expiryDate: string;
   additives: AdditivePayload[];
+  totalWeightCapture?: CapturedValueInput | null;
+  phCapture?: CapturedValueInput | null;
 }
 
 export const MediaPreparationService = {

@@ -116,9 +116,14 @@ public static class TestServiceFactory
     public static ItemPreparationConfigurationService ItemPreparationConfiguration(MicroLimsDbContext db) =>
         new(db, new PreparationParameterValidator(), PreparationMaterial(db));
 
+    public static MicroLIMS.Application.Services.Erp.PostDecisionCorrectionGate PostDecisionCorrectionGate(MicroLimsDbContext db, TimeProvider? time = null) =>
+        new(db, new ElectronicSignatureService(db, time), new PermissionService(db),
+            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db), time), time);
+
     public static SampleCorrectionService SampleCorrection(MicroLimsDbContext db) =>
         new(db, new ElectronicSignatureService(db),
-            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)));
+            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
+            postDecisionGate: PostDecisionCorrectionGate(db));
 
     public static RecordArchiveService Archive(MicroLimsDbContext db, IFileStorageService? storage = null) =>
         new(db, new PdfGenerator(), storage ?? new InMemoryFileStorageService(), NullLogger<RecordArchiveService>.Instance);
@@ -193,7 +198,7 @@ public static class TestServiceFactory
         new(db, ReviewGate(db), new UserSectionScopeService(db), SampleApproval(db));
 
     public static AddLaboratoryService AddLaboratory(MicroLimsDbContext db) =>
-        new(db, ReviewGate(db));
+        new(db, ReviewGate(db), PostDecisionCorrectionGate(db));
 
     public static SampleTestSelectionService SampleTestSelection(MicroLimsDbContext db) =>
         new(db, new ElectronicSignatureService(db),

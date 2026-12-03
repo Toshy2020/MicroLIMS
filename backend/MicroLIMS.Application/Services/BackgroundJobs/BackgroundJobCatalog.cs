@@ -32,6 +32,11 @@ public static class BackgroundJobCatalog
             "Every 24 hours (SessionTokenCleanup:IntervalHours)",
             "Touches only RefreshTokens and PasswordResetTokens, which nothing references; no GxP record, audit trail or signature is read or changed. Safe to repeat."),
         new BackgroundJobDefinition(
+            "ApiAccessLogRetentionWorker", BackgroundJobClassification.Housekeeping,
+            "Prunes public API access log entries past retention.",
+            "Every 24 hours",
+            "Deletes expired access log entries under the approved retention policy. Safe to repeat."),
+        new BackgroundJobDefinition(
             "ErrorLogRetentionWorker", BackgroundJobClassification.Housekeeping,
             "Prunes incidents and error logs past their retention period.",
             "Every 24 hours (ErrorMonitoring:Retention:IntervalHours)",
@@ -83,7 +88,19 @@ public static class BackgroundJobCatalog
             "QualityOverdueWorker", BackgroundJobClassification.Gxp,
             "Sends daily overdue notifications for open quality records and unfinished quality actions.",
             "Every 60 minutes (QualityOverdue:IntervalMinutes)",
-            "Sends regulated quality overdue notifications on schedule only; deduplicated per item per laboratory day.")
+            "Sends regulated quality overdue notifications on schedule only; deduplicated per item per laboratory day."),
+        new BackgroundJobDefinition(
+            "InstrumentHealthWorker", BackgroundJobClassification.Gxp,
+            "Sweeps active instrument agents and notifies administrators and section heads when heartbeats go Late or Offline.",
+            "Every 60 seconds (InstrumentHealthWorker.Interval)",
+            "Notifies administrators and section heads of regulated instrument agent availability changes and advances alert state; runs on schedule only.",
+            RecordIdleScheduledPasses: false),
+        new BackgroundJobDefinition(
+            "IntegrationOutboxWorker", BackgroundJobClassification.Gxp,
+            "Dispatches queued ERP and webhook integration outbox messages and handles retry backoff.",
+            "Every 30 seconds (Erp:Outbound:IntervalSeconds), only when enabled (Erp:Outbound:Enabled)",
+            "Delivers regulated ERP usage decisions, results, certificates, and webhook events; runs on schedule only so deliveries and retries follow the configured order and backoff.",
+            RecordIdleScheduledPasses: false)
     };
 
     public static BackgroundJobDefinition? Find(string? name) =>

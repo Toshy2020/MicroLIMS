@@ -13,6 +13,7 @@ import { getErrorMessage } from "../../utils/errorMessage";
 import { TestActionDialog } from "./TestActionDialog";
 import { TestSendOutcome } from "./TestSendOutcome";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
+import { IntegrationClientsCard } from "../erp/IntegrationClientsCard";
 import { i18n, useTranslation } from "../../i18n";
 import { IntegrationAgent, IntegrationsService, SmtpStatus, StorageProbeResult, StorageStatus } from "./services/IntegrationsService";
 
@@ -26,7 +27,37 @@ const formatBytes = (bytes: number | null, notReported: string) => {
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 };
 
-const agentColor = (status: string) => (status === "Active" ? "success" : status === "Revoked" ? "default" : "warning");
+const agentColor = (status: string): "success" | "warning" | "error" | "default" => {
+  switch (status) {
+    case "Online":
+    case "Active":
+      return "success";
+    case "Late":
+    case "Never seen":
+      return "warning";
+    case "Offline":
+      return "error";
+    default:
+      return "default";
+  }
+};
+
+const agentStatusKey = (status: string): string | null => {
+  switch (status) {
+    case "Online":
+      return "integrations.statusOnline";
+    case "Late":
+      return "integrations.statusLate";
+    case "Offline":
+      return "integrations.statusOffline";
+    case "Never seen":
+      return "integrations.statusNeverSeen";
+    case "Revoked":
+      return "integrations.statusRevoked";
+    default:
+      return null;
+  }
+};
 
 // What the system talks to: instrument agents, SMTP and file storage. Status is read-only;
 // the checks (test email, storage probe) need a reason and are audited and rate limited on the server.
@@ -118,35 +149,50 @@ export function IntegrationsPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {agents.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{a.code}</Typography>
-                        <Typography variant="caption" color="text.secondary">{a.name}</Typography>
-                      </TableCell>
-                      <TableCell>{a.equipmentCode ?? `#${a.equipmentId}`}</TableCell>
-                      <TableCell>
-                        <Chip size="small" color={agentColor(a.status)} label={a.status} />
-                        {a.revokeReason && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                            {a.revokeReason}
-                          </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>{when(a.lastSeenAt)}</TableCell>
-                      <TableCell>{a.keyPrefix}...</TableCell>
-                      {canManageAgents && (
-                        <TableCell align="right">
-                          {a.status !== "Revoked" && (
-                            <>
-                              <Button size="small" onClick={() => rotate(a)} aria-label={t("integrations.rotateKeyOf", { code: a.code })}>{t("integrations.rotateKey")}</Button>
-                              <Button size="small" color="error" onClick={() => { setRevokeTarget(a); setRevokeReason(""); }} aria-label={t("integrations.revokeOf", { code: a.code })}>{t("integrations.revoke")}</Button>
-                            </>
+                  {agents.map((a) => {
+                    const equipmentCodes = a.linkedEquipmentCodes && a.linkedEquipmentCodes.length > 0
+                      ? a.linkedEquipmentCodes
+                      : [a.equipmentCode ?? `#${a.equipmentId}`];
+                    const statusKey = agentStatusKey(a.status);
+                    const statusLabel = statusKey ? t(statusKey) : a.status;
+
+                    return (
+                      <TableRow key={a.id}>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{a.code}</Typography>
+                          <Typography variant="caption" color="text.secondary">{a.name}</Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2">{equipmentCodes.join(", ")}</Typography>
+                          {equipmentCodes.length > 1 && (
+                            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                              {t("integrations.linkedEquipmentCount", { count: equipmentCodes.length })}
+                            </Typography>
                           )}
                         </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
+                        <TableCell>
+                          <Chip size="small" color={agentColor(a.status)} label={statusLabel} />
+                          {a.revokeReason && (
+                            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                              {a.revokeReason}
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell>{when(a.lastSeenAt)}</TableCell>
+                        <TableCell>{a.keyPrefix}...</TableCell>
+                        {canManageAgents && (
+                          <TableCell align="right">
+                            {a.status !== "Revoked" && (
+                              <>
+                                <Button size="small" onClick={() => rotate(a)} aria-label={t("integrations.rotateKeyOf", { code: a.code })}>{t("integrations.rotateKey")}</Button>
+                                <Button size="small" color="error" onClick={() => { setRevokeTarget(a); setRevokeReason(""); }} aria-label={t("integrations.revokeOf", { code: a.code })}>{t("integrations.revoke")}</Button>
+                              </>
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </TableContainer>
@@ -190,6 +236,7 @@ export function IntegrationsPage() {
         </Paper>
       )}
 
+      {permissions.includes(PERMISSIONS.ERP_CONFIGURE) && <IntegrationClientsCard />}
       {canManageUsers && <EmailDeliveryCard />}
 
       {storage && (

@@ -47,6 +47,8 @@ import type {
 import { useBreadcrumb } from "../../../components/breadcrumbContext";
 import { Ltr } from "../../../components/Ltr";
 import { i18n, useTranslation } from "../../../i18n";
+import { masterDataOptions } from "../../../services/masterDataOptions";
+import type { InstrumentEquipmentOption } from "../../../services/instrumentService";
 
 export function HplcSampleEntryPage() {
   const { t } = useTranslation("hplcWorkspace");
@@ -69,6 +71,7 @@ export function HplcSampleEntryPage() {
   useBreadcrumb(sampleEntry ? `${sampleEntry.sampleNumber} ${sampleEntry.testCode}` : error ? t("entry.samplePage.breadcrumbUnavailable") : null);
   const [replicates, setReplicates] = useState<HplcReplicateDto[]>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
 
   // Moisture state for content basis
   const [moisture, setMoisture] = useState<SampleMoistureResult | null>(null);
@@ -125,6 +128,22 @@ export function HplcSampleEntryPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchBalances = masterDataOptions.getEquipment?.("Balance");
+    if (!fetchBalances) return;
+    fetchBalances
+      .then((list) => {
+        if (active && Array.isArray(list)) setBalanceOptions(list as InstrumentEquipmentOption[]);
+      })
+      .catch(() => {
+        if (active) setBalanceOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isResidualSolvents = sampleEntry?.resultMode === "ResidualSolvents";
   const isRelatedSubstances = sampleEntry?.resultMode === "RelatedSubstances";
@@ -413,6 +432,7 @@ export function HplcSampleEntryPage() {
               isResidualSolvents={isResidualSolvents}
               hasInternalStandard={hasInternalStandard}
               internalStandardName={sampleEntry.internalStandardName}
+              equipmentOptions={balanceOptions}
               footer={
                 <Box
                   sx={{

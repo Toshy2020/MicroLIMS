@@ -24,6 +24,7 @@ public static class SystemSettingKeys
     public const string SsoMode = "security.sso.mode";
     public const string SsoSessionMaxHours = "security.sso.sessionMaxHours";
 
+    public const string PublicApiAccessLogRetentionDays = "retention.apiAccessLog.retentionDays";
     public const string ErrorLogLowSeverityDays = "retention.errorLog.lowSeverityDays";
     public const string ErrorLogHighSeverityDays = "retention.errorLog.highSeverityDays";
     public const string ErrorLogIntervalHours = "retention.errorLog.intervalHours";
@@ -50,6 +51,7 @@ public static class SystemSettingKeys
     // Bench and tablet mode (C2): how long a tablet keeps an analyst's unsaved local drafts.
     public const string BenchDraftRetentionHours = "bench.draftRetentionHours";
     // Faster data entry (C4): whether entry forms offer the analyst's last valid choice as a default.
+    public const string CertificatesShowCustomer = "Certificates:ShowCustomer";
     public const string LastChoiceDefaultsEnabled = "entry.lastChoiceDefaults.enabled";
 
     // Notification centre and daily digest (C5).
@@ -60,6 +62,9 @@ public static class SystemSettingKeys
     // Internal system fact (not listed in SystemSettingDefinitions.All and not user-editable):
     // UTC instant when SOP revision capture was installed on this database.
     public const string SopCaptureStartDateUtc = "sopCapture.startDateUtc";
+
+    // Instrument connectivity (E1).
+    public const string InstrumentsAgentLateThresholdMinutes = "Instruments.AgentLateThresholdMinutes";
 }
 
 // One setting as defined in code: type, default, bounds, GxP relevance.
@@ -239,6 +244,9 @@ public static class SystemSettingDefinitions
             "Maximum hours a directory sign-in session may stay active before requiring a fresh sign-in with the company provider.",
             "hours", 1, 24, IsGxpRelevant: true),
 
+        new(SystemSettingKeys.PublicApiAccessLogRetentionDays, RetentionCategory, SystemSettingValueType.Integer, "730",
+            "How long public API access log entries are kept before pruning.",
+            "days", 30, 3650, LegacyConfigKey: "PublicApi:AccessLogRetentionDays"),
         new(SystemSettingKeys.ErrorLogLowSeverityDays, RetentionCategory, SystemSettingValueType.Integer, "180",
             "How long Info and Warning incidents are kept in the technical error log before they are pruned.",
             "days", 30, 3650, LegacyConfigKey: "ErrorMonitoring:Retention:LowSeverityRetentionDays"),
@@ -294,6 +302,9 @@ public static class SystemSettingDefinitions
         new(SystemSettingKeys.BenchDraftRetentionHours, BenchCategory, SystemSettingValueType.Integer, "24",
             "How long a bench tablet keeps an analyst's unsaved entries (local drafts, never records) before they are removed from the tablet. Read by the browser through the client-settings endpoint.",
             "hours", 1, 72),
+        new(SystemSettingKeys.CertificatesShowCustomer, WorkflowCategory, SystemSettingValueType.Boolean, "false",
+            "Show the customer on sample reports and certificates.", IsGxpRelevant: true,
+            LegacyConfigKey: SystemSettingKeys.CertificatesShowCustomer),
         new(SystemSettingKeys.LastChoiceDefaultsEnabled, WorkflowCategory, SystemSettingValueType.Boolean, "true",
             "Whether entry forms pre-fill the analyst's last valid equipment, media lot, sampled-by or cause of testing choice. A pre-filled media lot still requires confirmation before saving.",
             IsGxpRelevant: true),
@@ -307,6 +318,9 @@ public static class SystemSettingDefinitions
         new(SystemSettingKeys.NotificationsLookAheadDays, NotificationsCategory, SystemSettingValueType.Integer, "7",
             "How many days ahead expiring media, solutions and reference strains generate notifications.",
             "days", 1, 30),
+        new(SystemSettingKeys.InstrumentsAgentLateThresholdMinutes, MonitoringCategory, SystemSettingValueType.Integer, "5",
+            "Minutes without a heartbeat before an active instrument agent is marked Late; three times this marks it Offline.",
+            "minutes", 1, 1440, LegacyConfigKey: "Instruments:AgentLateThresholdMinutes"),
     };
 
     private static readonly Dictionary<string, SystemSettingDefinition> ByKey =

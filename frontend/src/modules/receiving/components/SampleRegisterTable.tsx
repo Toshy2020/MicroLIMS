@@ -78,6 +78,7 @@ export interface SampleRegisterTableProps {
   onPrepareSample: (sample: SampleRecord) => void;
   onAssignAnalyst?: (sample: SampleRecord) => void;
   onVoid?: (sample: SampleRecord) => void;
+  onChangeCustomer?: (sample: SampleRecord) => void;
   onAddLaboratory?: (sample: SampleRecord) => void;
   // Periodic retest awaiting its tests: opens the test-selection dialog.
   onSelectTests?: (sample: SampleRecord) => void;
@@ -412,6 +413,7 @@ function SampleRegisterTableInner({
   onAssignAnalyst,
   onVoid,
   onAddLaboratory,
+  onChangeCustomer,
   onSelectTests
 }: SampleRegisterTableProps & { tableState: UseTableState }) {
   const theme = useTheme();
@@ -912,6 +914,7 @@ function SampleRegisterTableInner({
       onAssignAnalyst={onAssignAnalyst}
       onVoid={onVoid}
       onAddLaboratory={onAddLaboratory}
+      onChangeCustomer={onChangeCustomer}
       onSelectTests={onSelectTests}
     />
   );

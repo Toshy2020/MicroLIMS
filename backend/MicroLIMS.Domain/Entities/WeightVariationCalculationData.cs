@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Domain.Entities;
 
@@ -25,7 +26,10 @@ public record WeightVariationUnitData(
     decimal? ShellMg,
     decimal NetMg,
     decimal DeviationPercent,
-    bool Passed);
+    bool Passed,
+    ValueProvenance? WeightProvenance = null,
+    ValueProvenance? GrossProvenance = null,
+    ValueProvenance? ShellProvenance = null);
 
 public record WeightVariationCalculationData(
     DosageForm DosageForm,

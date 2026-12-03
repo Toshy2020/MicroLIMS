@@ -102,7 +102,20 @@ export function IcpReportAutofill({ runSampleId, hasReport, disabled = false, on
               </Stack>
               <Button
                 variant="contained"
-                onClick={() => onUse(values.elements)}
+                onClick={() => {
+                  const isOcr =
+                    values.isOcr === true ||
+                    values.resultSource === "InstrumentOcr" ||
+                    values.source === "Ocr";
+                  const nextElements = isOcr
+                    ? values.elements.map((el) => ({
+                        ...el,
+                        fromOcrReport: true,
+                        resultSource: "InstrumentOcr" as const
+                      }))
+                    : values.elements;
+                  onUse(nextElements);
+                }}
                 disabled={disabled || usable.length === 0}
                 sx={{ textTransform: "none", fontWeight: 600 }}
               >

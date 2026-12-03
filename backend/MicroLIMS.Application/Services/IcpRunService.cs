@@ -10,6 +10,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Services.InstrumentImport;
+using MicroLIMS.Application.Services.Instruments;
 
 namespace MicroLIMS.Application.Services;
 
@@ -72,6 +73,7 @@ public partial class IcpRunService
     private readonly IFileStorageService _storage;
     private readonly IReportTextReader? _reportReader;
     private readonly ILabClock _clock;
+    private readonly CapturedValueService? _capturedValues;
 
     public IcpRunService(
         IMicroLimsDbContext db,
@@ -79,7 +81,8 @@ public partial class IcpRunService
         IElectronicSignatureService signatures,
         IFileStorageService storage,
         ILabClock? clock = null,
-        IReportTextReader? reportReader = null)
+        IReportTextReader? reportReader = null,
+        CapturedValueService? capturedValues = null)
     {
         _reportReader = reportReader;
         _db = db;
@@ -87,6 +90,7 @@ public partial class IcpRunService
         _signatures = signatures;
         _storage = storage;
         _clock = clock ?? LabClock.Default;
+        _capturedValues = capturedValues;
     }
 
     // ---- Instruments / methods ----

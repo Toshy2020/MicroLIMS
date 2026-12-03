@@ -36,7 +36,11 @@ import { useBenchDraft } from "../../../hooks/useBenchDraft";
 import { errorsByField, errorsByRow } from "../../../utils/fieldErrors";
 import { getErrorMessage } from "../../../utils/errorMessage";
 
+import { ExpectedSampleRegistration } from "./ExpectedSampleRegistration";
+import type { ExpectedSample } from "../../../services/erpService";
+
 interface Props {
+  expected?: ExpectedSample;
   open: boolean;
   onClose: () => void;
   onSuccess: (created: CreatedSampleRef[]) => void;
@@ -70,6 +74,7 @@ function pickReceivingDraft(values: { rows: ReceiveRowItem[] }): Partial<{ rows:
       previousProductBatchNumber: r.previousProductBatchNumber,
       techniques: r.techniques ? [...r.techniques] : [],
       productionStage: r.productionStage,
+      customerId: r.customerId,
       waterSamplingPointId: r.waterSamplingPointId,
       departmentId: r.departmentId,
       machineId: r.machineId,
@@ -110,7 +115,15 @@ const createEmptyRow = (defaultValues?: Partial<ReceiveRowItem>): ReceiveRowItem
   errors: {}
 });
 
-export function NewSampleDialog({ open, onClose, onSuccess, allowedCategories, labMode }: Props) {
+export function NewSampleDialog(props: Props) {
+  if (props.expected) {
+    return props.open ? <ExpectedSampleRegistration key={props.expected.id} expected={props.expected}
+      onClose={props.onClose} onSuccess={props.onSuccess} /> : null;
+  }
+  return <BatchSampleRegistration {...props} />;
+}
+
+function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, labMode }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("receiving");
   const [step, setStep] = useState<1 | 2>(1);
@@ -482,6 +495,7 @@ export function NewSampleDialog({ open, onClose, onSuccess, allowedCategories, l
         category: "Product",
         items: rows.map((row) => ({
           itemId: Number(row.itemId),
+          ...(row.customerId != null ? { customerId: row.customerId } : {}),
           causeOfTestingId: Number(row.causeOfTestingId),
           sampleQuantity: row.sampleQuantity || "",
           sampledBy: row.sampledBy || "",
@@ -761,6 +775,7 @@ export function NewSampleDialog({ open, onClose, onSuccess, allowedCategories, l
           category && (
             <MultiSampleEntryGrid
               category={category}
+              showCustomer
               rows={rows}
               masterData={masterData}
               labMode={labMode}

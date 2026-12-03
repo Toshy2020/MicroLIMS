@@ -40,6 +40,7 @@ interface Props {
   onAssignAnalyst?: (sample: SampleRecord) => void;
   onVoid?: (sample: SampleRecord) => void;
   // Receiving page only - adds a second laboratory's tests to the sample (requires Samples.Receive).
+  onChangeCustomer?: (sample: SampleRecord) => void;
   onAddLaboratory?: (sample: SampleRecord) => void;
   // Periodic retest awaiting its tests - Section Head / Supervisor only (Samples.Correct).
   onSelectTests?: (sample: SampleRecord) => void;
@@ -55,10 +56,11 @@ export function SampleActionMenu({
   onAssignAnalyst,
   onVoid,
   onAddLaboratory,
+  onChangeCustomer,
   onSelectTests
 }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "publicApi"]);
   const { permissions, role } = useAuth();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const isMenuOpen = Boolean(anchorEl);
@@ -82,6 +84,7 @@ export function SampleActionMenu({
   const canReceive = permissions.includes(PERMISSIONS.SAMPLES_RECEIVE);
   const canManageSample = permissions.includes(PERMISSIONS.SAMPLES_CORRECT);
   const isEditable = Boolean(sample.canEditDetails);
+  const decided = sample.status === "Approved" || sample.status === "Rejected";
   const canEdit = canManageSample && Boolean(onEdit);
   const canVoid = Boolean(onVoid);
   const needsPreparation = sample.preparationStatus === "NeedsPreparation";
@@ -166,6 +169,15 @@ export function SampleActionMenu({
           }
         }}
       >
+        {canManageSample && onChangeCustomer && (
+          <MenuItem disabled={decided && role !== "SectionHead"} onClick={() => {
+            handleCloseMenu();
+            onChangeCustomer(sample);
+          }}>
+            <ListItemText primary={t("publicApi:changeCustomer")}
+              secondary={decided && role !== "SectionHead" ? t("publicApi:sectionHeadRequired") : undefined} />
+          </MenuItem>
+        )}
         {onAssignAnalyst && (
           <GatedMenuItem
             action="sample.assign"

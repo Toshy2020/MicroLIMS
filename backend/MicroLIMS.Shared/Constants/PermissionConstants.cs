@@ -187,6 +187,20 @@ public static class PermissionConstants
     public const string QualityLabConclude = "Quality.LabConclude";
     public const string QualityApprove = "Quality.Approve";
 
+    // Instrument connectivity (E1).
+    public const string InstrumentsConfigure = "Instruments.Configure";
+    public const string InstrumentsRead = "Instruments.Read";
+    public const string InstrumentsManageChecks = "Instruments.ManageChecks";
+
+    // ERP / SAP QM integration (E2).
+    public const string ErpConfigure = "Erp.Configure";
+    public const string ErpMonitor = "Erp.Monitor";
+    public const string ErpApproveCorrection = "Erp.ApproveCorrection";
+
+    public const string CustomersManage = "Customers.Manage";
+    public const string ApiManage = "Api.Manage";
+    public const string ApiViewAccessLog = "Api.ViewAccessLog";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
@@ -216,7 +230,9 @@ public static class PermissionConstants
         TableViewsShare, DataExport,
         CompetencyView, CompetencyManage, CompetencyOverride,
         NotificationsConfigure,
-        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove
+        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -235,7 +251,8 @@ public static class PermissionConstants
         SignaturesManage,   // read-only signature trail
         DashboardsLabOverview, DashboardsReview, KpiView, KpiViewTeam,
         SamplesTrackAll, MonitoringPlanView, DocumentsTrainingViewMatrix,
-        SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview
+        SectionsViewAll, SectionsConfigureAll, SystemManageJobs, AccessReview,
+        InstrumentsConfigure, ErpConfigure, ErpMonitor, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // Default grants for the built-in Quality Assurance role (RoleType.Qa):
@@ -248,7 +265,8 @@ public static class PermissionConstants
         SectionsViewAll, SamplesTrackAll, DashboardsLabOverview, DashboardsReview,
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
-        QualityView, QualityRaise, QualityApprove
+        QualityView, QualityRaise, QualityApprove, InstrumentsRead,
+        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -275,7 +293,9 @@ public static class PermissionConstants
         LabelsReprint, LabelsConfigure,
         TableViewsShare, DataExport,
         NotificationsConfigure,
-        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove
+        QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
+        InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

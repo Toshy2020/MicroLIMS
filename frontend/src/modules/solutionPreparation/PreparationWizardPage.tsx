@@ -29,6 +29,7 @@ import { ReviewStep } from "./wizard/ReviewStep";
 import { SolutionPreparationService } from "./services/SolutionPreparationService";
 import type { LabelTarget } from "../../services/labelService";
 import { toast } from "sonner";
+import type { CapturedValueInput } from "../../services/instrumentService";
 import type {
   SolutionType,
   SolutionPreparationResponse,
@@ -196,7 +197,8 @@ export function PreparationWizardPage() {
     components: PreparationComponentInput[],
     finalVolumeMl: number | null,
     measuredPh: number | null,
-    autoclave: AutoclaveRecordInput | null
+    autoclave: AutoclaveRecordInput | null,
+    measuredPhCapture?: CapturedValueInput | null
   ) => {
     if (!preparation) return;
     setSaving(true);
@@ -210,6 +212,7 @@ export function PreparationWizardPage() {
           components,
           finalVolumeMl,
           measuredPh,
+          ...(measuredPhCapture ? { measuredPhCapture } : {}),
           ...(autoclave ?? {})
         },
         ...draftHeaderArgs(draft.submitHeaders())

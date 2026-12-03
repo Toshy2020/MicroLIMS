@@ -38,6 +38,9 @@ import { formatMoistureLabel, getMissingMoistureMessage } from "./utils/moisture
 import { getErrorMessage } from "../../utils/errorMessage";
 import { EquipmentConfigurationService, ConfiguredEquipmentSummary } from "../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigurationService";
 import { getSections, LaboratorySection } from "../../services/laboratorySectionService";
+import { masterDataOptions } from "../../services/masterDataOptions";
+import { CapturedValueField, filterConnectedEquipment } from "../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../services/instrumentService";
 import { meanAndRsd, previewResult, PreviewInput } from "./titrationPreview";
 
 interface Props {
@@ -77,8 +80,9 @@ const validNum = (s: string, positive = true) => {
   return n !== null && (positive ? n > 0 : n >= 0);
 };
 const fmt = (n: number | null | undefined, d = 2) => (n == null ? "—" : n.toFixed(d));
+const previewKeyFor = (specId: number) => `r_${specId}`;
 
-type StdRow = { weightMg: string; titreMl: string };
+type StdRow = { weightMg: string; titreMl: string; weightCapture?: CapturedValueInput | null };
 
 function PreparationPicker({
   id,
@@ -145,6 +149,7 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
   const [error, setError] = useState<string | null>(null);
   const [ctx, setCtx] = useState<TitrationContext | null>(null);
   const [fpEquipment, setFpEquipment] = useState<ConfiguredEquipmentSummary[]>([]);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
   const [equipmentId, setEquipmentId] = useState<number | "">("");
 
   const [analysedAt, setAnalysedAt] = useState(() => getLocalIsoString());
@@ -159,8 +164,9 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
   const [moistureError, setMoistureError] = useState("");
   const [avgWt, setAvgWt] = useState("");
   const [lotId, setLotId] = useState<number | "">("");
-  const [stdRows, setStdRows] = useState<StdRow[]>([{ weightMg: "", titreMl: "" }]);
+  const [stdRows, setStdRows] = useState<StdRow[]>([{ weightMg: "", titreMl: "", weightCapture: null }]);
   const [reps, setReps] = useState<Record<string, string>[]>([]);
+  const [repCaptures, setRepCaptures] = useState<(CapturedValueInput | null)[]>([]);
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
   const [outcome, setOutcome] = useState<{ outcomeSummary?: string; status?: string } | null>(null);
@@ -192,11 +198,20 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
       try {
         const c = await TestWorkflowService.getTitrationContext(testOrderId);
         let instruments: ConfiguredEquipmentSummary[] = [];
+        let balances: InstrumentEquipmentOption[] = [];
         try {
-          const [sections, allEquip] = await Promise.all([getSections(), EquipmentConfigurationService.getConfiguredSummary()]);
+          const [sections, allEquip, fetchedBalances] = await Promise.all([
+            getSections(),
+            EquipmentConfigurationService.getConfiguredSummary(),
+            (masterDataOptions.getEquipment?.("Balance") ?? Promise.resolve([])).catch(() => [])
+          ]);
           const fpSec = (sections ?? []).find((s: LaboratorySection) => s.sectionCode === "FP");
           instruments = (allEquip ?? []).filter(
             (e) => (fpSec && e.sectionId === fpSec.sectionId) || e.section?.code === "FP" || e.section?.sectionCode === "FP"
+          );
+          const rawBalances = Array.isArray(fetchedBalances) ? (fetchedBalances as InstrumentEquipmentOption[]) : [];
+          balances = rawBalances.filter(
+            (e) => !fpSec || e.sectionId == null || e.sectionId === fpSec.sectionId
           );
         } catch {
           // equipment is optional
@@ -204,6 +219,17 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
         if (!active) return;
         setCtx(c);
         setFpEquipment(instruments);
+        setBalanceOptions(
+          balances.length > 0
+            ? balances
+            : instruments.map((e) => ({
+                id: e.id,
+                code: e.code,
+                name: e.name,
+                type: e.type,
+                sectionId: e.sectionId ?? null
+              }))
+        );
         const hasLod = c.specifications.some(
           (s) => s.resultBasis === "PercentDriedBasis" || s.resultBasis === "PercentAnhydrousBasis"
         );
@@ -227,6 +253,7 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
           setMoistureStatus("idle");
         }
         setReps(Array.from({ length: c.replicateCount }, () => ({ weight: "", volume: "" })));
+        setRepCaptures(Array.from({ length: c.replicateCount }, () => null));
         const onlyLot = c.standardLots.length === 1 ? c.standardLots[0].materialId : "";
         setLotId(onlyLot);
       } catch (err: unknown) {
@@ -376,10 +403,19 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
         titrationTemperatureC: ctx.tempCorrection ? num(tempC) : null,
         averageUnitWeightMg: needsAvgWt ? num(avgWt) : null,
         standards: isRelative
-          ? stdRows.map((r) => ({ materialId: Number(lotId), weightMg: Number(r.weightMg), titreMl: Number(r.titreMl) }))
+          ? stdRows.map((r) => ({
+              materialId: Number(lotId),
+              weightMg: Number(r.weightMg),
+              titreMl: Number(r.titreMl),
+              weightCapture: r.weightCapture ?? null
+            }))
           : null,
         specificationIds: ctx.specifications.map((s) => s.specificationId),
-        replicates: reps.map((r) => ({ sampleWeightMg: Number(r.weight), titrantVolumeMl: Number(r.volume) })),
+        replicates: reps.map((r, i) => ({
+          sampleWeightMg: Number(r.weight),
+          titrantVolumeMl: Number(r.volume),
+          weightCapture: repCaptures[i] ?? null
+        })),
         dueTitrantAcknowledged: hasDueWarning ? Boolean(dueAcknowledged) : null,
         dueTitrantJustification: hasDueWarning ? dueJustification.trim() : null,
         password,
@@ -695,16 +731,22 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
                 </Select>
               </FormControl>
               {stdRows.map((r, i) => (
-                <Stack key={i} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                  <Typography variant="body2" sx={{ width: 56 }}>{t("titration.stdLabel", { index: i + 1 })}</Typography>
-                  <TextField
-                    size="small"
-                    type="number"
-                    label={t("titration.standardWeightLabel")}
-                    value={r.weightMg}
-                    onChange={(e) => setStdRows((p) => p.map((x, j) => (j === i ? { ...x, weightMg: e.target.value } : x)))}
-                    slotProps={{ htmlInput: { step: "any", min: 0, dir: "ltr" } }}
-                  />
+                <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
+                  <Typography variant="body2" sx={{ width: 56, pt: 1 }}>{t("titration.stdLabel", { index: i + 1 })}</Typography>
+                  <Box sx={{ minWidth: 200 }}>
+                    <CapturedValueField
+                      kind="Weight"
+                      targetUnit="mg"
+                      equipmentOptions={balanceOptions}
+                      label={t("titration.standardWeightLabel")}
+                      value={r.weightMg}
+                      captureValue={r.weightCapture ?? null}
+                      onChange={(val, weightCapture) =>
+                        setStdRows((p) => p.map((x, j) => (j === i ? { ...x, weightMg: val, weightCapture } : x)))
+                      }
+                      compact
+                    />
+                  </Box>
                   <TextField
                     size="small"
                     type="number"
@@ -728,7 +770,7 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
                   size="small"
                   startIcon={<AddIcon />}
                   disabled={stdRows.length >= 3}
-                  onClick={() => setStdRows((p) => [...p, { weightMg: "", titreMl: "" }])}
+                  onClick={() => setStdRows((p) => [...p, { weightMg: "", titreMl: "", weightCapture: null }])}
                   sx={{ textTransform: "none" }}
                 >
                   {t("titration.addStandardBtn")}
@@ -739,14 +781,67 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
         )}
 
         <ResultSection step={step} title={t("titration.sampleTitrationsTitle", { count: ctx.replicateCount })}>
-          <UnitEntryGrid
-            rowCount={ctx.replicateCount}
-            rowLabel={(i) => t("titration.repLabel", { index: i + 1 })}
-            columns={columns}
-            values={reps}
-            onChange={setReps}
-            readOnlyValues={previews}
-          />
+          {filterConnectedEquipment(balanceOptions, "Weight").length > 0 ? (
+            <Stack spacing={1.5}>
+              {reps.map((r, i) => (
+                <Stack
+                  key={i}
+                  direction={{ xs: "column", md: "row" }}
+                  spacing={1.5}
+                  sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1, alignItems: { md: "flex-start" } }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 64, pt: 1 }}>
+                    {t("titration.repLabel", { index: i + 1 })}
+                  </Typography>
+                  <Box sx={{ flex: 1 }}>
+                    <CapturedValueField
+                      kind="Weight"
+                      targetUnit="mg"
+                      equipmentOptions={balanceOptions}
+                      label={t("titration.sampleWeightCol")}
+                      value={r.weight ?? ""}
+                      captureValue={repCaptures[i] ?? null}
+                      onChange={(val, weightCapture) => {
+                        setReps((prev) => prev.map((row, idx) => (idx === i ? { ...row, weight: val } : row)));
+                        setRepCaptures((prev) => prev.map((c, idx) => (idx === i ? weightCapture : c)));
+                      }}
+                      compact
+                    />
+                  </Box>
+                  <TextField
+                    size="small"
+                    type="number"
+                    label={t("titration.titrantVolumeCol")}
+                    value={r.volume ?? ""}
+                    onChange={(e) =>
+                      setReps((prev) => prev.map((row, idx) => (idx === i ? { ...row, volume: e.target.value } : row)))
+                    }
+                    slotProps={{ htmlInput: { step: "any", min: 0, dir: "ltr" } }}
+                    sx={{ minWidth: 160 }}
+                  />
+                  <Stack direction="row" spacing={1.5} sx={{ pt: 1, flexWrap: "wrap" }}>
+                    {(ctx.specifications ?? []).map((s) => {
+                      const previewVal = previews[i]?.[previewKeyFor(s.specificationId)] ?? "—";
+                      return (
+                        <Typography key={s.specificationId} variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                          {s.parameterName} <strong>{previewVal}</strong>
+                        </Typography>
+                      );
+                    })}
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
+          ) : (
+            <UnitEntryGrid
+              rowCount={ctx.replicateCount}
+              rowLabel={(i) => t("titration.repLabel", { index: i + 1 })}
+              columns={columns}
+              values={reps}
+              onChange={setReps}
+              readOnlyValues={previews}
+            />
+          )}
           <Box sx={{ mt: 1.5 }}>
             {summaries.map(({ spec, stats, complete }) => (
               <Typography key={spec.specificationId} variant="body2" sx={{ color: "text.secondary" }}>

@@ -28,13 +28,20 @@ public class QaRoleTests
     [Fact]
     public void Qa_only_permissions_are_enforced_and_not_granted_to_system_administrator()
     {
-        var qaOnlyCodes = new[] { PermissionConstants.AuditReview, PermissionConstants.AccessReviewSign };
+        var qaOnlyCodes = new[]
+        {
+            PermissionConstants.AuditReview,
+            PermissionConstants.AccessReviewSign,
+            PermissionConstants.QualityApprove,
+            PermissionConstants.ErpApproveCorrection
+        };
 
         foreach (var code in qaOnlyCodes)
         {
             Assert.Contains(code, PermissionConstants.All);
             Assert.Contains(code, PermissionConstants.Enforced);
             Assert.Contains(code, PermissionConstants.QaGrants);
+            Assert.Contains(code, SegregationOfDutiesRules.QaOnlyCodes);
             Assert.DoesNotContain(code, PermissionConstants.SystemAdministratorGrants);
         }
     }

@@ -5,7 +5,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using MicroLIMS.API.Authorization;
 using MicroLIMS.API.Extensions;
 using MicroLIMS.Application.DTOs;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Shared.Responses;
@@ -26,7 +29,18 @@ public class InstrumentIngestController : ControllerBase
     private const int RetryAfterSeconds = 5;
 
     private readonly InstrumentIngestService _service;
-    public InstrumentIngestController(InstrumentIngestService service) => _service = service;
+    private readonly InstrumentReadingService _readingService;
+    private readonly InstrumentHealthService _healthService;
+
+    public InstrumentIngestController(
+        InstrumentIngestService service,
+        InstrumentReadingService readingService,
+        InstrumentHealthService healthService)
+    {
+        _service = service;
+        _readingService = readingService;
+        _healthService = healthService;
+    }
 
     private int ClaimInt(string type) => int.Parse(User.FindFirst(type)!.Value, CultureInfo.InvariantCulture);
 
@@ -50,6 +64,29 @@ public class InstrumentIngestController : ControllerBase
             Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
             return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<object>.Fail("Temporary conflict, retry"));
         }
+    }
+
+    [HttpPost("frame")]
+    public async Task<IActionResult> SubmitFrame([FromBody] SubmitInstrumentFrameRequest request, CancellationToken ct)
+    {
+        var frameBytes = InstrumentFramePayload.Decode(request);
+        var agentId = ClaimInt(AgentKeyDefaults.AgentIdClaim);
+        var reading = await _readingService.SubmitFrameAsync(
+            request.EquipmentId,
+            frameBytes,
+            InstrumentRoute.Agent,
+            userId: null,
+            agentId: agentId,
+            ct);
+        return Ok(ApiResponse<InstrumentReadingDto>.Ok(reading));
+    }
+
+    [HttpPost("heartbeat")]
+    public async Task<IActionResult> Heartbeat(CancellationToken ct)
+    {
+        var agentId = ClaimInt(AgentKeyDefaults.AgentIdClaim);
+        var response = await _healthService.RecordHeartbeatAsync(agentId, ct);
+        return Ok(ApiResponse<AgentHeartbeatResponse>.Ok(response));
     }
 
     // Lets the agent confirm an upload. Only this agent's equipment is searched.

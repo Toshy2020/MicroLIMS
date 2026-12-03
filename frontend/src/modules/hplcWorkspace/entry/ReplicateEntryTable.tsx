@@ -11,7 +11,6 @@ import {
   TableHead,
   TableRow,
   TextField,
-  InputAdornment,
   IconButton,
   Tooltip,
   useTheme
@@ -23,6 +22,8 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { useGridNavigation } from "../../../components/entry/useGridNavigation";
+import { CapturedValueField } from "../../../components/instruments";
+import type { CapturedValueInput, InstrumentEquipmentOption } from "../../../services/instrumentService";
 import type { HplcMethodWeightDto, HplcReplicateDto } from "../types";
 
 export interface ReplicateEntryTableProps {
@@ -34,6 +35,7 @@ export interface ReplicateEntryTableProps {
   isResidualSolvents?: boolean;
   hasInternalStandard?: boolean;
   internalStandardName?: string | null;
+  equipmentOptions?: InstrumentEquipmentOption[];
   onSave?: () => void;
   // Rendered under the table (the page puts the sticky Save button here).
   footer?: ReactNode;
@@ -78,6 +80,7 @@ export function ReplicateEntryTable({
   isResidualSolvents = false,
   hasInternalStandard = false,
   internalStandardName,
+  equipmentOptions = [],
   onSave,
   footer
 }: ReplicateEntryTableProps) {
@@ -122,10 +125,14 @@ export function ReplicateEntryTable({
     onChange(updated);
   };
 
-  const handleWeightChange = (index: number, rawVal: string) => {
+  const handleWeightChange = (index: number, rawVal: string, captureInput?: CapturedValueInput | null) => {
     setDraft(weightKey(replicates[index].replicateNo), rawVal);
     const parsed = parseDraft(rawVal);
-    onChange(replicates.map((rep, idx) => (idx !== index ? rep : { ...rep, actualWeightMg: parsed })));
+    onChange(
+      replicates.map((rep, idx) =>
+        idx !== index ? rep : { ...rep, actualWeightMg: parsed, weightCapture: captureInput ?? null }
+      )
+    );
   };
 
   const handleResponseChange = (repIndex: number, analyteId: number, rawVal: string) => {
@@ -261,30 +268,29 @@ export function ReplicateEntryTable({
                 <TableRow key={rep.replicateNo} hover>
                   <TableCell sx={{ fontWeight: 700 }}><Ltr>#{rep.replicateNo}</Ltr></TableCell>
                   <TableCell align="right">
-                    <TextField
-                      type="number"
-                      size="small"
+                    <CapturedValueField
+                      kind="Weight"
+                      targetUnit="mg"
+                      equipmentOptions={equipmentOptions}
                       value={cellText(weightKey(rep.replicateNo), rep.actualWeightMg)}
-                      onChange={(e) => handleWeightChange(repIdx, e.target.value)}
-                      onKeyDown={weightNav.onKeyDown}
+                      captureValue={rep.weightCapture ?? null}
+                      onChange={(rawVal, captureInput) => handleWeightChange(repIdx, rawVal, captureInput)}
+                      onInputKeyDown={weightNav.onKeyDown}
                       inputRef={weightNav.ref}
                       placeholder="0.00"
+                      label=""
+                      compact
                       disabled={disabled}
-                      error={!disabled && !isPositive(rep.actualWeightMg)}
-                      helperText={helper(rep.actualWeightMg)}
-                      slotProps={{
-                        htmlInput: {
-                          min: 0,
-                          step: "any",
-                          "data-cell": `w-${repIdx}`,
-                          "data-grid-cell": weightNav["data-grid-cell"],
-                          "aria-label": isResidualSolvents
-                            ? t("entry.replicateTable.ariaSampleWeight", { repNo: rep.replicateNo })
-                            : t("entry.replicateTable.ariaActualWeight", { repNo: rep.replicateNo })
-                        },
-                        input: { endAdornment: <InputAdornment position="end">mg</InputAdornment> }
+                      errorText={!disabled && !isPositive(rep.actualWeightMg) ? helper(rep.actualWeightMg) : undefined}
+                      ariaLabel={
+                        isResidualSolvents
+                          ? t("entry.replicateTable.ariaSampleWeight", { repNo: rep.replicateNo })
+                          : t("entry.replicateTable.ariaActualWeight", { repNo: rep.replicateNo })
+                      }
+                      inputDataAttributes={{
+                        "data-cell": `w-${repIdx}`,
+                        "data-grid-cell": weightNav["data-grid-cell"]
                       }}
-                      sx={cellSx}
                     />
                   </TableCell>
                   {methodWeights.map((mw, mwIdx) => {

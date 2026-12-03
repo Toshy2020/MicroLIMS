@@ -7,6 +7,7 @@ using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Application.Abstractions.Word;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.SystemSettings;
 
 namespace MicroLIMS.Application.Services;
 
@@ -23,9 +24,10 @@ public class SampleSummaryService
     private readonly TimeProvider _time;
     private readonly OosGate _oosGate;
     private readonly TimeZoneInfo? _labZone;
+    private readonly Interfaces.ISystemSettingsReader? _settings;
     private readonly Interfaces.ISopCaptureStartDateReader? _sopCaptureStartDateReader;
 
-    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null)
+    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null, Interfaces.ISystemSettingsReader? settings = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -35,72 +37,7 @@ public class SampleSummaryService
         _oosGate = oosGate;
         _labZone = labClock?.LabTimeZone;
         _sopCaptureStartDateReader = sopCaptureStartDateReader;
-    }
-
-    // A retest can be partial - only the TestCode(s) actually selected for
-    // retest go superseded on this sample, every other TestCode is left
-    // live right here (SampleApprovalService.DecideAsync's retest branches
-    // only touch `selectedOrders`). So pull-through has to work per
-    // TestCode, never as an all-or-nothing decision for the whole sample:
-    // otherwise a sample with e.g. three passing live tests and one
-    // superseded (failing) one would show only the three passers, silently
-    // dropping the very test that triggered the OOS investigation from its
-    // own Summary/Report/COA. For each of this sample's own superseded
-    // TestCodes, this pulls in the TestOrder(s) of whichever descendant(s)
-    // actually carried that retest to its conclusion - recursing through
-    // NewSampleRequest's two siblings and multi-level escalation the same
-    // way SampleApprovalService.PropagateOosOutcomeAsync does.
-    private async Task<(List<TestOrder> Orders, Dictionary<int, string> SourceReferenceByOrderId, Dictionary<int, ResolvedPlanRetest> ReportableByOrderId)> ResolveEffectiveTestOrdersAsync(Sample sample, int depth = 0, CancellationToken ct = default)
-    {
-        var orders = new List<TestOrder>(sample.TestOrders);
-        var sourceRef = new Dictionary<int, string>();
-        var reportableByOrder = new Dictionary<int, ResolvedPlanRetest>();
-
-        var supersededTestCodes = sample.TestOrders.Where(o => o.IsSuperseded).Select(o => o.TestCode).ToHashSet();
-        if (supersededTestCodes.Count == 0 || sample.OosGroupCode is null || depth > 10)
-            return (orders, sourceRef, reportableByOrder);
-
-        HashSet<int>? excludedChildIds = null;
-        Dictionary<int, ResolvedPlanRetest>? reportableBySample = null;
-        if (depth == 0)
-        {
-            var resolution = await OosReportableRetest.ResolveAsync(_db, sample.Id, ct);
-            if (resolution.ByInvestigationId.Count > 0)
-            {
-                reportableBySample = resolution.ByInvestigationId.Values.ToDictionary(r => r.ReportableSampleId);
-                excludedChildIds = resolution.SignedPlanSampleToInvestigationId
-                    .Where(kv => resolution.ByInvestigationId.TryGetValue(kv.Value, out var resolved) && kv.Key != resolved.ReportableSampleId)
-                    .Select(kv => kv.Key)
-                    .ToHashSet();
-            }
-        }
-
-        var children = await _db.Samples.Include(c => c.TestOrders)
-            .Where(c => c.OriginSampleId == sample.Id)
-            .ToListAsync(ct);
-
-        foreach (var child in children)
-        {
-            if (excludedChildIds is not null && excludedChildIds.Contains(child.Id))
-                continue;
-
-            var (childOrders, childSourceRef, childReportable) = await ResolveEffectiveTestOrdersAsync(child, depth + 1, ct);
-            foreach (var order in childOrders)
-            {
-                // Only pull in TestCodes this sample actually superseded -
-                // a child only ever carries the tests selected for its
-                // retest, so this is mostly a defensive filter.
-                if (!supersededTestCodes.Contains(order.TestCode)) continue;
-                orders.Add(order);
-                sourceRef[order.Id] = childSourceRef.TryGetValue(order.Id, out var deeper) ? deeper : child.ReferenceNumber;
-                if (childReportable.TryGetValue(order.Id, out var deeperRep))
-                    reportableByOrder[order.Id] = deeperRep;
-                else if (reportableBySample is not null && reportableBySample.TryGetValue(child.Id, out var directRep))
-                    reportableByOrder[order.Id] = directRep;
-            }
-        }
-
-        return (orders, sourceRef, reportableByOrder);
+        _settings = settings;
     }
 
     // sectionIds: the viewer's laboratory sections (null = unrestricted). Only
@@ -135,7 +72,8 @@ public class SampleSummaryService
 
         var timeline = await _reviewGate.GetTimelineAsync(ReviewEntityTypes.Sample, sampleId, ct);
 
-        var (effectiveTestOrders, sourceRefByOrderId, reportableByOrderId) = await ResolveEffectiveTestOrdersAsync(sample, ct: ct);
+        var (effectiveTestOrders, sourceRefByOrderId, reportableByOrderId) = await EffectiveSampleTestOrders.ResolveAsync(_db,
+            id => _db.Samples.Include(s => s.TestOrders).Where(s => s.OriginSampleId == id), sample, ct: ct);
         if (sectionIds is not null)
             effectiveTestOrders = effectiveTestOrders.Where(t => sectionIds.Contains(t.SectionId)).ToList();
         var sectionRows = await _db.DocumentSections.AsNoTracking()
@@ -398,6 +336,9 @@ public class SampleSummaryService
             TestOrders = effectiveTestOrders.Select(order => SampleSummaryTestOrderBuilder.Build(order, data, NameOf)).ToList()
         };
 
+        if (dto.TestOrders.Any(o => o.ProvenanceSummary is not null))
+            dto.ManualEntryCount = dto.TestOrders.Sum(o => o.ProvenanceSummary?.ManualCount ?? 0);
+
         var sopNotices = await TestOrderSopDisplay.ReadNoticesAsync(_db, effectiveTestOrders, data.Now, ct);
         foreach (var orderDto in dto.TestOrders)
             orderDto.NewerSopRevision = sopNotices.GetValueOrDefault(orderDto.TestOrderId);
@@ -461,6 +402,13 @@ public class SampleSummaryService
         dto.AllSectionsVisible = dto.Sections.All(x => x.CanView);
         dto.OverallStatus = SampleSectionRollup.Overall(sample).ToString();
         dto.CombinedCoaAvailable = sample.Status is SampleStatus.Approved or SampleStatus.Rejected;
+        if (sample.CustomerId is int customerId && _settings is not null &&
+            await _settings.GetBoolAsync(SystemSettingKeys.CertificatesShowCustomer, ct))
+        {
+            dto.CustomerName = await _db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => c.Name).SingleOrDefaultAsync(ct);
+        }
+
         dto.Certificate = CertificateOfAnalysisBuilder.Build(dto, await SupportingRowsAsync(sample.ItemId, sample.Grade, ct), sectionIds);
 
         return dto;
@@ -552,6 +500,8 @@ public class SampleSummaryService
             $"Mfg Date: {(s.MfgDate is null ? "-" : s.MfgDate.Value.ToString("dd-MMM-yyyy"))}",
             $"Exp Date: {(s.ExpDate is null ? "-" : s.ExpDate.Value.ToString("dd-MMM-yyyy"))}",
         };
+        if (s.CustomerName is not null)
+            lines.Add($"Customer: {s.CustomerName}");
         if (s.WaterSamplingPointCode is not null)
             lines.Add($"Sampling Point: {s.WaterSamplingPointCode} - {s.WaterSamplingPointLocation}");
         if (s.StorageCondition is not null)

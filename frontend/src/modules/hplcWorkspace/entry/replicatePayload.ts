@@ -16,6 +16,9 @@ export function buildReplicatePayload(
     if (hasInternalStandard) {
       item.internalStandardResponse = r.internalStandardResponse ?? null;
     }
+    if (!isRelatedSubstances && r.weightCapture) {
+      item.weightCapture = r.weightCapture;
+    }
     if (isRelatedSubstances && r.peaks) {
       item.peaks = r.peaks
         .filter((p) => p.hplcMethodImpurityId != null || (typeof p.area === "number" && p.area > 0))

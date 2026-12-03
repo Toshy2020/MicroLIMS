@@ -22,8 +22,15 @@ public class InstrumentAgentController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] RegisterInstrumentAgentRequest r, CancellationToken ct)
     {
-        var (agent, plainKey) = await _service.RegisterAsync(r.EquipmentId, r.Name, r.TimeZoneId, CurrentUserId, ct);
+        var (agent, plainKey) = await _service.RegisterAsync(r.EquipmentId, r.Name, r.TimeZoneId, CurrentUserId, r.AdditionalEquipmentIds, ct);
         return Ok(ApiResponse<object>.Ok(new InstrumentAgentKeyResponse(agent, plainKey)));
+    }
+
+    [HttpPost("{id:int}/equipment")]
+    public async Task<IActionResult> AddEquipment(int id, [FromBody] AddInstrumentAgentEquipmentRequest r, CancellationToken ct)
+    {
+        var agent = await _service.AddEquipmentAsync(id, r.EquipmentId, CurrentUserId, ct);
+        return Ok(ApiResponse<object>.Ok(agent));
     }
 
     [HttpPost("{id:int}/rotate-key")]

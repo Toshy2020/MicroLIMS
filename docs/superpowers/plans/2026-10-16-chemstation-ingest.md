@@ -10,6 +10,11 @@
 
 **Spec:** `docs/reviews/chemstation-integration-review.md` (findings 1-30, §4 design changes). Decisions below override the original proposal where they differ.
 
+> **Implementation Status (R4 Epic E1, `E1 T1`–`E1 T8`):**
+> - **Implemented generic instrument ingest infrastructure:** `InstrumentAgent` / multi-instrument `InstrumentAgentEquipment` links, `InstrumentFormat` / `InstrumentFormatVersion` registry, `MtSicsFrameParser` / `SbiFrameParser` / `PatternFrameParser`, `CsvMappedExportParser` / `XmlMappedExportParser`, `InstrumentIngestService` quarantine & SHA-256 idempotency, `PendingInstrumentDataService` / `InjectionMatcher` / `PendingInstrumentDataController`, standalone `MicroLIMS.Agent` Worker Service with `DpapiKeyStore` & SQLite `Outbox`, `InstrumentHealthService` / `IntegrationsPage` status badges, and `InstrumentDataPanel` adoption UI.
+> - **Held phases (Phases 3–5):** ChemStation-specific proprietary report templates/exports, production pilot, and CSV/commissioning package remain **held** pending site answers Q8–Q11 and sample exports.
+> - **Note:** No feature or artifact listed above is claimed as validated.
+
 ## Decisions made here (so tasks don't re-open them)
 
 - **Entities:** `InstrumentAgent`, `InstrumentIngest`, `InstrumentIngestVersion`, `InstrumentIngestPayload`. No `InstrumentRun`, no `PeakResult` rows — peaks live in the payload JSON (one audited row, not N).

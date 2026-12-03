@@ -1,5 +1,10 @@
 {
   "item": {
+    "serviceAccounts": "حسابات الخدمة",
+    "webhooks": "الويب هوك",
+    "apiAccessLog": "سجل الوصول إلى API",
+    "customers": "العملاء",
+    "erpMessages": "رسائل ERP",
     "myWork": "عملي",
     "dashboard": "لوحة المتابعة",
     "reports": "التقارير",

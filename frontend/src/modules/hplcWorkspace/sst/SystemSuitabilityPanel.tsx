@@ -15,6 +15,8 @@ import { SignatureDialog } from "../../../components/SignatureDialog";
 import { ReasonDialog } from "../../laboratoryConfiguration/masterDataSimple/solutionMaster/ReasonDialog";
 import { i18n, useTranslation } from "../../../i18n";
 import { useTechnique } from "../useTechnique";
+import { masterDataOptions } from "../../../services/masterDataOptions";
+import type { InstrumentEquipmentOption } from "../../../services/instrumentService";
 import type { HplcRunDto, HplcSstRecordDto, SaveSstAnalyteInput } from "../types";
 import type { HplcMethodResponse } from "../../laboratoryConfiguration/masterDataSimple/services/HplcMethodService";
 
@@ -47,6 +49,7 @@ export function SystemSuitabilityPanel({
   // Reference standard lots
   const [standardLots, setStandardLots] = useState<StandardMaterialOption[]>([]);
   const [loadingLots, setLoadingLots] = useState(true);
+  const [balanceOptions, setBalanceOptions] = useState<InstrumentEquipmentOption[]>([]);
 
   // Form state: analyteId -> SaveSstAnalyteInput
   const [analyteInputs, setAnalyteInputs] = useState<Record<number, SaveSstAnalyteInput>>({});
@@ -86,6 +89,26 @@ export function SystemSuitabilityPanel({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const fetchBalances = masterDataOptions.getEquipment?.("Balance");
+    if (!fetchBalances) return;
+    fetchBalances
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return;
+        const filtered = (list as InstrumentEquipmentOption[]).filter(
+          (e) => currentRun.sectionId == null || e.sectionId == null || e.sectionId === currentRun.sectionId
+        );
+        setBalanceOptions(filtered);
+      })
+      .catch(() => {
+        if (active) setBalanceOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentRun.sectionId]);
 
   // Initialize form values from current SST record
   useEffect(() => {
@@ -290,6 +313,7 @@ export function SystemSuitabilityPanel({
                   standardIsWeighed={standardIsWeighed}
                   hasInternalStandard={hasInternalStandard}
                   internalStandardName={run.internalStandardName}
+                  equipmentOptions={balanceOptions}
                 />
               );
             })}

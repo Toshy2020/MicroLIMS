@@ -4,6 +4,7 @@ namespace MicroLIMS.Application.DTOs;
 // CertificateOfAnalysisBuilder). The page renders it and decides nothing.
 public class CertificateOfAnalysisDto
 {
+    public string? CustomerName { get; set; }
     // The whole sample: the single-laboratory certificate, or the combined
     // one across every laboratory.
     public CoaScopeDto Sample { get; set; } = new();

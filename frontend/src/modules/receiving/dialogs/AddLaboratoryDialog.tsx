@@ -18,6 +18,8 @@ import { SampleRecord, ReceiptLabOption } from "../types/receivingTypes";
 import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
+import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
@@ -39,7 +41,7 @@ const MEANING_STATEMENT = "I add this laboratory to the sample; it creates that 
 // labs already have a TestOrder on this sample.
 export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "admin"]);
   const [options, setOptions] = useState<ReceiptLabOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,9 +49,14 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
 
   useEffect(() => {
-    if (!open || !sample) return;
+    if (!open || !sample) {
+      setQaSubmit(null);
+      return;
+    }
+    setQaSubmit(null);
     setReason("");
     setReasonError(false);
     setSectionId("");
@@ -60,12 +67,20 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
       return;
     }
 
+    const abort = new AbortController();
     setLoading(true);
     const existingSectionIds = new Set(sample.assignedTests.map((assigned) => assigned.sectionId));
-    ReceiveService.receiptLabs(sample.itemId)
-      .then((labs) => setOptions(labs.filter((l) => l.testCount > 0 && !existingSectionIds.has(l.sectionId))))
-      .catch((err) => setLoadError(getErrorMessage(err, t("addLab.loadFailed"))))
-      .finally(() => setLoading(false));
+    ReceiveService.receiptLabs(sample.itemId, abort.signal)
+      .then(labs => {
+        if (!abort.signal.aborted) setOptions(labs.filter(lab => lab.testCount > 0 && !existingSectionIds.has(lab.sectionId)));
+      })
+      .catch(err => {
+        if (!abort.signal.aborted) setLoadError(getErrorMessage(err, t("addLab.loadFailed")));
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLoading(false);
+      });
+    return () => abort.abort();
   }, [open, sample, t]);
 
   if (!sample) return null;
@@ -81,7 +96,20 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
 
   const handleSign = async (password: string) => {
     if (!sectionId) return;
-    await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password);
+    try {
+      await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password);
+    } catch (failure) {
+      if (!isQaApprovalRequired(failure)) throw failure;
+      setSigning(false);
+      setQaSubmit(() => async (approval: QaApproval) => {
+        await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password, approval);
+        setQaSubmit(null);
+        setReason("");
+        setSectionId("");
+        onSuccess();
+      });
+      return;
+    }
     setSigning(false);
     setReason("");
     setSectionId("");
@@ -89,6 +117,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   };
 
   const handleCancel = () => {
+    setQaSubmit(null);
     setReason("");
     setReasonError(false);
     setSectionId("");
@@ -230,6 +259,8 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
+        onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
         meaningStatement={MEANING_STATEMENT}

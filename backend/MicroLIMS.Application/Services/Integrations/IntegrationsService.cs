@@ -8,6 +8,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Application.Services.SystemSettings;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -17,7 +18,8 @@ namespace MicroLIMS.Application.Services.Integrations;
 
 public record IntegrationAgentDto(
     int Id, string Code, string Name, int EquipmentId, string? EquipmentCode, string KeyPrefix,
-    string Status, DateTime? LastSeenAt, DateTime CreatedAt, DateTime? RevokedAt, string? RevokeReason);
+    string Status, DateTime? LastSeenAt, DateTime CreatedAt, DateTime? RevokedAt, string? RevokeReason,
+    IReadOnlyList<string>? LinkedEquipmentCodes = null, int? LateThresholdMinutes = null);
 
 public record SmtpStatusDto(
     bool IsConfigured, string Host, int Port, string FromAddress, bool EnableSsl, bool AuthenticationConfigured,
@@ -66,6 +68,7 @@ public class IntegrationsService : IIntegrationsService
     private readonly AdminActionThrottle _throttle;
     private readonly ISystemSettingsReader? _settings;
     private readonly TimeProvider _time;
+    private readonly InstrumentHealthService? _health;
 
     public IntegrationsService(
         IMicroLimsDbContext db,
@@ -77,7 +80,8 @@ public class IntegrationsService : IIntegrationsService
         CriticalAlertOptions alertOptions,
         AdminActionThrottle throttle,
         ISystemSettingsReader? settings = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        InstrumentHealthService? healthService = null)
     {
         _db = db;
         _email = email;
@@ -89,10 +93,15 @@ public class IntegrationsService : IIntegrationsService
         _throttle = throttle;
         _settings = settings;
         _time = timeProvider ?? TimeProvider.System;
+        _health = healthService;
     }
 
     public async Task<IReadOnlyList<IntegrationAgentDto>> ListInstrumentAgentsAsync(CancellationToken cancellationToken = default)
     {
+        var healthService = _health ?? new InstrumentHealthService(_db, new LabClock(_time, TimeZoneInfo.Utc), _settings);
+        var lateThresholdMinutes = await healthService.GetLateThresholdMinutesAsync(cancellationToken);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+
         var rows = await (from a in _db.InstrumentAgents.AsNoTracking()
                           join e in _db.Equipment.AsNoTracking() on a.EquipmentId equals e.Id into eq
                           from e in eq.DefaultIfEmpty()
@@ -101,10 +110,41 @@ public class IntegrationsService : IIntegrationsService
                                        a.IsActive, a.LastSeenAt, a.CreatedAt, a.RevokedAt, a.RevokeReason })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(r => new IntegrationAgentDto(
-            r.Id, r.Code, r.Name, r.EquipmentId, r.EquipmentCode, r.KeyPrefix,
-            !r.IsActive ? "Revoked" : r.LastSeenAt is null ? "Never seen" : "Active",
-            r.LastSeenAt, r.CreatedAt, r.RevokedAt, r.RevokeReason)).ToList();
+        var links = await (
+            from l in _db.InstrumentAgentEquipments.AsNoTracking()
+            join e in _db.Equipment.AsNoTracking() on l.EquipmentId equals e.Id
+            orderby l.Id
+            select new { l.InstrumentAgentId, e.Code }
+        ).ToListAsync(cancellationToken);
+
+        var linkedByAgent = links
+            .GroupBy(x => x.InstrumentAgentId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Code).ToList());
+
+        return rows.Select(r =>
+        {
+            var codes = new List<string>();
+            if (!string.IsNullOrWhiteSpace(r.EquipmentCode))
+                codes.Add(r.EquipmentCode);
+            if (linkedByAgent.TryGetValue(r.Id, out var extra))
+            {
+                foreach (var code in extra)
+                {
+                    if (!codes.Contains(code, StringComparer.Ordinal))
+                        codes.Add(code);
+                }
+            }
+
+            var health = InstrumentHealthService.ComputeHealth(r.IsActive, r.LastSeenAt, nowUtc, lateThresholdMinutes);
+            var status = InstrumentHealthService.ToDisplayStatus(health);
+
+            return new IntegrationAgentDto(
+                r.Id, r.Code, r.Name, r.EquipmentId, r.EquipmentCode, r.KeyPrefix,
+                status,
+                r.LastSeenAt, r.CreatedAt, r.RevokedAt, r.RevokeReason,
+                LinkedEquipmentCodes: codes,
+                LateThresholdMinutes: lateThresholdMinutes);
+        }).ToList();
     }
 
     public SmtpStatusDto GetSmtpStatus()

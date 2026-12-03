@@ -5,6 +5,9 @@ using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Attributes;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities.PublicApi;
+using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Persistence.Helpers;
 using System.Collections.Concurrent;
@@ -227,6 +230,15 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<WorkingStandardQualification> WorkingStandardQualifications => Set<WorkingStandardQualification>();
     public DbSet<WorkingStandardDocument> WorkingStandardDocuments => Set<WorkingStandardDocument>();
     public DbSet<InstrumentAgent> InstrumentAgents => Set<InstrumentAgent>();
+    public DbSet<InstrumentAgentEquipment> InstrumentAgentEquipments => Set<InstrumentAgentEquipment>();
+    public DbSet<InstrumentFormat> InstrumentFormats => Set<InstrumentFormat>();
+    public DbSet<InstrumentFormatVersion> InstrumentFormatVersions => Set<InstrumentFormatVersion>();
+    public DbSet<InstrumentReading> InstrumentReadings => Set<InstrumentReading>();
+    public DbSet<InstrumentReadingUse> InstrumentReadingUses => Set<InstrumentReadingUse>();
+    public DbSet<BalanceCheckConfig> BalanceCheckConfigs => Set<BalanceCheckConfig>();
+    public DbSet<BalanceCheckWeight> BalanceCheckWeights => Set<BalanceCheckWeight>();
+    public DbSet<BalanceCheckRecord> BalanceCheckRecords => Set<BalanceCheckRecord>();
+    public DbSet<BalanceCheckResult> BalanceCheckResults => Set<BalanceCheckResult>();
     public DbSet<InstrumentIngest> InstrumentIngests => Set<InstrumentIngest>();
     public DbSet<InstrumentIngestVersion> InstrumentIngestVersions => Set<InstrumentIngestVersion>();
     public DbSet<InstrumentIngestPayload> InstrumentIngestPayloads => Set<InstrumentIngestPayload>();
@@ -351,6 +363,22 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
     public DbSet<LabelPrintLog> LabelPrintLogs => Set<LabelPrintLog>();
     public DbSet<LabelFormat> LabelFormats => Set<LabelFormat>();
+
+    // Integration / ERP (E2)
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<ServiceAccountScope> ServiceAccountScopes => Set<ServiceAccountScope>();
+    public DbSet<ApiAccessLogEntry> ApiAccessLogEntries => Set<ApiAccessLogEntry>();
+    public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
+    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
+    public DbSet<IntegrationClientKey> IntegrationClientKeys => Set<IntegrationClientKey>();
+    public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
+    public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
+    public DbSet<ErpPlantMapping> ErpPlantMappings => Set<ErpPlantMapping>();
+    public DbSet<ErpCategoryMapping> ErpCategoryMappings => Set<ErpCategoryMapping>();
+    public DbSet<ErpDecisionMapping> ErpDecisionMappings => Set<ErpDecisionMapping>();
+    public DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings => Set<ErpCharacteristicMapping>();
+    public DbSet<ExpectedSample> ExpectedSamples => Set<ExpectedSample>();
+    public DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks => Set<ErpManualCorrectionTask>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -602,7 +630,10 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     }
 
     public Task<bool> TrySaveChangesAsync(params string[] uniqueIndexNames) =>
-        UniqueIndexSave.TrySaveChangesAsync(this, uniqueIndexNames);
+        TrySaveChangesAsync(CancellationToken.None, uniqueIndexNames);
+
+    public Task<bool> TrySaveChangesAsync(CancellationToken ct, params string[] uniqueIndexNames) =>
+        UniqueIndexSave.TrySaveChangesAsync(this, ct, uniqueIndexNames);
 
     public void QueueSignal(string kind, string key) =>
         QueueSignal(kind, key, CurrentUserId);
@@ -842,6 +873,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     // architecture test scans exactly the entities that DO reach AuditLogs.
     public static readonly IReadOnlySet<Type> AuditCaptureExcludedTypes = new HashSet<Type>
     {
+        // append-only API access log; user-approved 2026-11-11, re-confirmed 2026-12-02
+        typeof(ApiAccessLogEntry),
         typeof(AuditLog),
         typeof(AuditEventChange), // append-only; excluded to prevent recursive audit
         typeof(MaterialDocumentAccessLog), // append-only; excluded to prevent recursive audit
@@ -864,7 +897,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         typeof(AccessReview), // immutable snapshot (DB trigger); audited explicitly by AccessReviewService, which would otherwise copy the whole report into AuditLogs
         typeof(AccessReviewFinding), // immutable once signed (DB trigger); audited explicitly by AccessReviewService
         typeof(UserUiState), // per-user interface preferences; no laboratory data (approved 2026-11-11)
-        typeof(RecentRecord) // convenience list, not an access log (approved 2026-11-11)
+        typeof(RecentRecord), // convenience list, not an access log (approved 2026-11-11)
+        typeof(IntegrationInboxMessage), // integration message log; business effects audited by their services
+        typeof(IntegrationOutboxMessage) // integration message log; business effects audited by their services
     };
 
     private List<PendingAuditEntry> CapturePendingAuditEntries()

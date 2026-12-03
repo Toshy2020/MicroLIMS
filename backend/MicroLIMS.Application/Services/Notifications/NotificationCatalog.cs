@@ -56,6 +56,16 @@ public static class NotificationCatalog
         new("QualityRecordCancelled", "warning", false, "Quality record cancelled"),
         new("QualityRecordOverdue", "warning", false, "Quality record overdue"),
         new("QualityActionOverdue", "warning", false, "Quality action overdue"),
+        new("InstrumentFormatUpdated", "info", false, "Instrument format updated"),
+        new("BalanceCheckFailed", "warning", false, "Daily balance check failed"),
+        new("InstrumentAgentLate", "warning", false, "Instrument agent late"),
+        new("InstrumentAgentOffline", "error", false, "Instrument agent offline"),
+        new("ErpDecisionMessageHeld", "warning", false, "ERP decision message held"),
+        new("ErpNewInactiveItem", "info", false, "New ERP material requires test & specification setup"),
+        new("ErpItemLinkedByCode", "info", false, "Existing item linked to ERP material by code"),
+        new("ErpLotCancelledAfterReceipt", "warning", false, "ERP inspection lot cancelled after sample receipt"),
+        new("ErpOutboxDeliveryFailed", "error", false, "ERP outbox delivery failed"),
+        new("WebhookPaused", "error", false, "Webhook subscription paused"),
     ];
 
     public static IReadOnlyDictionary<string, NotificationTypeInfo> Types { get; } =

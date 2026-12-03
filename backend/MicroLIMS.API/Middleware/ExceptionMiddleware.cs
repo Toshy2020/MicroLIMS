@@ -88,6 +88,12 @@ public class ExceptionMiddleware
             await WriteResponse(context, ApiResponse<object>.Fail(
                 details is null ? ConcurrencyConflictMessage : ex.Message, null, null, details));
         }
+        catch (ServiceUnavailableException ex)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
+            await CaptureAsync(context, ex, ErrorSource.Backend, ErrorSeverity.Warning);
+            await WriteResponse(context, ApiResponse<object>.Fail(ex.Message, null, null, DetailsOf(ex)));
+        }
         catch (Exception ex) when (DatabaseErrorClassifier.IsDatabaseFailure(ex))
         {
             // Matched on the whole inner chain, not the outermost type, and
@@ -140,6 +146,7 @@ public class ExceptionMiddleware
         catch (UnauthorizedAccessException ex)
         {
             context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            context.Items[Authorization.ClientKeyDefaults.DenialReasonKey] = ex.Message;
             await CaptureAsync(context, ex, ErrorSource.Backend, ErrorSeverity.Warning);
             await WriteResponse(context, ApiResponse<object>.Fail(ex.Message, null, null, DetailsOf(ex)));
         }

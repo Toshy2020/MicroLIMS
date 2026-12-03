@@ -29,6 +29,7 @@ public class AppendOnlyTriggerCatalogPostgresTests
     // check below fails if a table gets an _immutable trigger without an entry.
     private static readonly IReadOnlyDictionary<string, int> ProtectedTables = new Dictionary<string, int>
     {
+        ["ApiAccessLogEntries"] = Update, // Retention deletes are permitted.
         ["AuditLogs"] = Update | Delete,
         ["AuditEventChanges"] = Update | Delete,
         ["ElectronicSignatures"] = Update | Delete,
@@ -62,6 +63,11 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["QualityRecordLinks"] = Delete,
         ["QualityAttachments"] = Delete,
         ["QualityExtensionRequests"] = Update | Delete,
+        ["InstrumentFormatVersions"] = Update | Delete,
+        ["InstrumentReadings"] = Update | Delete,
+        ["InstrumentReadingUses"] = Update | Delete,
+        ["BalanceCheckRecords"] = Update | Delete,
+        ["BalanceCheckResults"] = Update | Delete,
     };
 
     // Non-append-only column guards: the table stays mutable, but these exact
@@ -126,7 +132,7 @@ public class AppendOnlyTriggerCatalogPostgresTests
         foreach (var (table, rowEvents) in ProtectedTables)
         {
             var lower = table.ToLowerInvariant();
-            CheckTrigger(problems, triggers, table, $"trg_{lower}_immutable", Row | Before | rowEvents, forbidden: Truncate);
+            CheckTrigger(problems, triggers, table, $"trg_{lower}_immutable", Row | Before | rowEvents, forbidden: Truncate | (table == "ApiAccessLogEntries" ? Delete | Insert : 0));
             CheckTrigger(problems, triggers, table, $"trg_{lower}_no_truncate", Before | Truncate, forbidden: Row);
         }
 

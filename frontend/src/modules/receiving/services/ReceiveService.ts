@@ -1,3 +1,4 @@
+import type { QaApproval } from "../../../services/erpService";
 import { apiClient, ifMatch } from "../../../services/apiClient";
 import {
   CreatedSampleRef,
@@ -88,8 +89,8 @@ export const ReceiveService = {
 
   // Which laboratories the item's assigned tests belong to, with each
   // lab's test count - feeds the Laboratories column and Add Laboratory dialog.
-  async receiptLabs(itemId: number): Promise<ReceiptLabOption[]> {
-    const res = await apiClient.get("/samples/receipt-labs", { params: { itemId } });
+  async receiptLabs(itemId: number, signal?: AbortSignal): Promise<ReceiptLabOption[]> {
+    const res = await apiClient.get("/samples/receipt-labs", { params: { itemId }, signal });
     return res.data.data;
   },
 
@@ -100,8 +101,8 @@ export const ReceiveService = {
   },
 
   // Signed: adds a second laboratory's tests to an already-received sample.
-  async addLaboratory(sampleId: number, sectionId: number, reason: string, password: string): Promise<void> {
-    await apiClient.post(`/samples/${sampleId}/laboratories`, { sectionId, reason, password });
+  async addLaboratory(sampleId: number, sectionId: number, reason: string, password: string, qaApproval?: QaApproval): Promise<void> {
+    await apiClient.post(`/samples/${sampleId}/laboratories`, { sectionId, reason, password, qaApproval });
   },
 
   receiveWater: (r: WaterReceiveRequest): Promise<SampleRecord> =>
@@ -188,8 +189,8 @@ export const ReceiveService = {
     return res.data.data;
   },
 
-  async voidSample(sampleId: number, reason: string, password: string): Promise<SampleRecord> {
-    const res = await apiClient.post(`/samples/${sampleId}/void`, { reason, password });
+  async voidSample(sampleId: number, reason: string, password: string, qaApproval?: QaApproval): Promise<SampleRecord> {
+    const res = await apiClient.post(`/samples/${sampleId}/void`, { reason, password, qaApproval });
     return res.data.data;
   },
 

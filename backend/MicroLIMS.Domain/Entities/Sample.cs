@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Domain.Entities;
@@ -123,6 +124,13 @@ public class Sample : IVersionedEntity
     // System-generated group code for out-of-specification investigation tracking (e.g. OOS0826001).
     // Generated on the root sample upon its first OOS decision and inherited by all descendant retests.
     public string? OosGroupCode { get; set; }
+
+    // ERP / SAP QM integration link when the sample was received from an ExpectedSample.
+    public int? CustomerId { get; set; }
+
+    public int? ExpectedSampleId { get; set; }
+    public ExpectedSample? ExpectedSample { get; set; }
+    public string? InspectionLotNumber { get; set; }
 
     public List<TestOrder> TestOrders { get; set; } = new();
     public List<SampleSectionSignoff> SectionSignoffs { get; set; } = new();

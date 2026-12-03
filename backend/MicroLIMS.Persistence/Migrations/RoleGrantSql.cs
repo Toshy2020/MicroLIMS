@@ -53,13 +53,20 @@ namespace MicroLIMS.Persistence.Migrations
                   SELECT 1 FROM "RolePermissions" rp JOIN "Permissions" p ON p."Id" = rp."PermissionId"
                   WHERE rp."RoleId" = ro."Id" AND p."Code" IN ('Users.Manage', 'Roles.Manage'))
             """,
-            $"""
+            InsertGrants(codes),
+            process, reason);
+
+        public static string GrantToSystemAdministrator(string[] codes, string process, string reason) => Loop(
+            """SELECT ro."Id" FROM "Roles" ro WHERE ro."Type" = 0 AND ro."IsSystemRole" IS TRUE""",
+            InsertGrants(codes),
+            process, reason);
+
+        private static string InsertGrants(string[] codes) => $"""
             INSERT INTO "RolePermissions" ("RoleId", "PermissionId")
             SELECT r."Id", p."Id" FROM "Permissions" p
             WHERE p."Code" IN ({InList(codes)})
               AND NOT EXISTS (SELECT 1 FROM "RolePermissions" rp WHERE rp."RoleId" = r."Id" AND rp."PermissionId" = p."Id");
-            """,
-            process, reason);
+            """;
 
         // Revokes codes from every role holding any of them.
         public static string Revoke(string[] codes, string process, string reason) => Loop(

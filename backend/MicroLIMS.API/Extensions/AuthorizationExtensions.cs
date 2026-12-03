@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using MicroLIMS.API.Authorization;
+using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.API.Extensions;
 
@@ -25,6 +26,19 @@ public static class AuthorizationExtensions
                 .AddAuthenticationSchemes(AgentKeyDefaults.Scheme)
                 .RequireAuthenticatedUser()
                 .RequireClaim(AgentKeyDefaults.AgentIdClaim));
+
+            // Integration clients (X-Api-Key). Each policy names ClientKey and
+            // requires the matching client_kind claim so an ERP key cannot call
+            // ServiceAccount endpoints and vice versa, and a human JWT never matches.
+            options.AddPolicy(ClientKeyDefaults.ErpPolicy, policy => policy
+                .AddAuthenticationSchemes(ClientKeyDefaults.Scheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(ClientKeyDefaults.ClientKindClaim, nameof(IntegrationClientKind.Erp)));
+
+            options.AddPolicy(ClientKeyDefaults.ServiceAccountPolicy, policy => policy
+                .AddAuthenticationSchemes(ClientKeyDefaults.Scheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(ClientKeyDefaults.ClientKindClaim, nameof(IntegrationClientKind.ServiceAccount)));
         });
 
         // Permission-based authorization, running alongside the existing role-

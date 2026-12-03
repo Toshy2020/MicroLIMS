@@ -21,6 +21,7 @@ import { IcpCalibrationPanel } from "../calibration/IcpCalibrationPanel";
 import { IcpSampleAssignmentPanel } from "../samples/IcpSampleAssignmentPanel";
 import { IcpEvidencePanel } from "../evidence/IcpEvidencePanel";
 import { IcpRunHistoryTable } from "../history/IcpRunHistoryTable";
+import { InstrumentDataPanel } from "../../../components/instruments/InstrumentDataPanel";
 import { ReasonDialog } from "../../laboratoryConfiguration/masterDataSimple/solutionMaster/ReasonDialog";
 import type { IcpRunDto, IcpRunListItem } from "../types";
 import { useBreadcrumb } from "../../../components/breadcrumbContext";
@@ -230,13 +231,24 @@ export function IcpRunWorkspace() {
         />
       )}
 
-      {/* Tab: Samples (placeholder in slice 1) */}
+      {/* Tab: Samples */}
       {activeTab === "samples" && run && (
-        <IcpSampleAssignmentPanel
-          run={run}
-          canOperate={canOperate}
-          onRunUpdated={loadRunData}
-        />
+        <>
+          <IcpSampleAssignmentPanel
+            run={run}
+            canOperate={canOperate}
+            onRunUpdated={loadRunData}
+          />
+          {run.status === "Open" && (
+            <InstrumentDataPanel
+              equipmentId={run.equipmentId}
+              runId={run.id}
+              runKind="icp"
+              canOperate={canOperate}
+              onAdopted={loadRunData}
+            />
+          )}
+        </>
       )}
 
       {/* Tab: Evidence */}

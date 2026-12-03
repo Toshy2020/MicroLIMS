@@ -5,10 +5,13 @@ using System.Text.Json.Serialization;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 
 namespace MicroLIMS.Application.Services;
 
@@ -21,12 +24,23 @@ public record EligibleTestDto(
 public record HplcReplicateResponseInput(int HplcMethodAnalyteId, decimal Response);
 // A peak of a related-substances chromatogram: a method impurity, or (no impurity) an unspecified peak.
 public record HplcReplicatePeakInput(int? HplcMethodImpurityId, decimal? RelativeRetention, decimal Area);
-public record HplcReplicateInput(decimal ActualWeightMg, List<HplcReplicateResponseInput> Responses, List<HplcReplicatePeakInput>? Peaks = null, decimal? InternalStandardResponse = null);
+public record HplcReplicateInput(
+    decimal ActualWeightMg,
+    List<HplcReplicateResponseInput> Responses,
+    List<HplcReplicatePeakInput>? Peaks = null,
+    decimal? InternalStandardResponse = null,
+    CapturedValueInput? WeightCapture = null);
 public record AssignHplcSamplesRequest(List<int> TestOrderIds);
 public record SaveReplicatesRequest(List<HplcReplicateInput> Replicates);
 public record SubmitHplcSampleRequest(string Password, string? Comment);
 
-public record HplcReplicateDto(int ReplicateNo, decimal ActualWeightMg, List<HplcReplicateResponseInput> Responses, List<HplcReplicatePeakInput> Peaks, decimal? InternalStandardResponse = null);
+public record HplcReplicateDto(
+    int ReplicateNo,
+    decimal ActualWeightMg,
+    List<HplcReplicateResponseInput> Responses,
+    List<HplcReplicatePeakInput> Peaks,
+    decimal? InternalStandardResponse = null,
+    ValueProvenanceDto? WeightProvenance = null);
 public record HplcMethodWeightDto(int HplcMethodAnalyteId, string AnalyteName, decimal TheoreticalWeightStdMg, decimal TheoreticalWeightTestMg);
 public record HplcPreviewResultDto(
     int HplcMethodAnalyteId, string ParameterName, string Quantity, int? ReplicateNo,
@@ -255,6 +269,9 @@ public partial class HplcRunService
         if (!hasIs && inputs.Any(x => x.InternalStandardResponse.HasValue))
             throw new BusinessRuleException(MessageCodes.HplcMethodHasNoInternalStandard, "This method has no internal standard.");
         var analyteIds = context.Snapshot.Analytes.Select(a => a.Id).ToList();
+        var requireWeight = !context.IsRelatedSubstances && !context.IsCleaningResidue;
+        var resolvedWeights = new List<(decimal WeightMg, ValueProvenance? Provenance, int? ReadingId)>(inputs.Count);
+        var usedReadingIds = new HashSet<int>();
         for (var i = 0; i < inputs.Count; i++)
         {
             var input = inputs[i];
@@ -263,20 +280,8 @@ public partial class HplcRunService
                     MessageCodes.HplcReplicateInternalStandardRequired,
                     $"Replicate {i + 1}: the internal standard response is required.",
                     new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
-            // A related-substances sample is not weighed: its calculation uses no sample weight.
-            // Cleaning-residue swabs are also not weighed.
-            if (!context.IsRelatedSubstances && !context.IsCleaningResidue)
-            {
-                if (input.ActualWeightMg <= 0)
-                    throw new BusinessRuleException(
-                        MessageCodes.HplcReplicateSampleWeightMustBePositive,
-                        $"Replicate {i + 1}: the sample weight must be greater than zero.",
-                        new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
-            }
-            else if (input.ActualWeightMg < 0)
-            {
-                throw new BusinessRuleException(MessageCodes.HplcSampleWeightCannotBeNegative, "The sample weight cannot be negative.");
-            }
+            var resolvedWeight = await ResolveReplicateWeightAsync(input, i + 1, context.Run.SectionId, requireWeight, usedReadingIds, ct);
+            resolvedWeights.Add(resolvedWeight);
             ValidatePeaks(context, input.Peaks);
 
             var responses = input.Responses ?? new List<HplcReplicateResponseInput>();
@@ -297,52 +302,140 @@ public partial class HplcRunService
                             ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture),
                             ["analyte"] = analyte.Name
                         });
-                switch (context.Snapshot.ResultMode)
-                {
-                    case HplcResultMode.Assay:
-                        if (matches[0].Response <= 0)
-                            throw new BusinessRuleException(
-                                MessageCodes.HplcReplicateResponseMustBePositive,
-                                $"Replicate {i + 1}: the response for {analyte.Name} must be greater than zero.",
-                                new Dictionary<string, string>
-                                {
-                                    ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture),
-                                    ["analyte"] = analyte.Name
-                                });
-                        break;
-                    case HplcResultMode.ResidualSolvents:
-                    case HplcResultMode.CleaningResidue:
-                        // A solvent or cleaning residue that is not detected gives a zero response.
-                        if (matches[0].Response < 0)
-                            throw new BusinessRuleException(
-                                MessageCodes.HplcReplicateResponseCannotBeNegative,
-                                $"Replicate {i + 1}: the response for {analyte.Name} must be zero or more.",
-                                new Dictionary<string, string>
-                                {
-                                    ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture),
-                                    ["analyte"] = analyte.Name
-                                });
-                        break;
-                    case HplcResultMode.RelatedSubstances:
-                        // The response is the reference solution's principal-peak area; a missing (zero) one is reported by the entry problem.
-                        if (matches[0].Response < 0)
-                            throw new BusinessRuleException(
-                                MessageCodes.HplcReplicateReferenceAreaCannotBeNegative,
-                                $"Replicate {i + 1}: the reference solution area must be zero or more.",
-                                new Dictionary<string, string> { ["replicate"] = (i + 1).ToString(CultureInfo.InvariantCulture) });
-                        break;
-                    default:
-                        throw new BusinessRuleException(
-                            MessageCodes.HplcUnsupportedResultMode,
-                            $"Unsupported result mode {context.Snapshot.ResultMode}.",
-                            new Dictionary<string, string> { ["mode"] = context.Snapshot.ResultMode.ToString() });
-                }
+                ValidateResponseForMode(context.Snapshot.ResultMode, i + 1, analyte.Name, matches[0].Response);
             }
         }
 
-        await ReplaceReplicatesAsync(context.RunSample, inputs, ct);
+        await ReplaceReplicatesAsync(context.RunSample, inputs, resolvedWeights, userId, ct);
 
         return await GetSampleEntryAsync(runSampleId, userId, ct);
+    }
+
+    internal async Task AdoptExportResponsesAsync(
+        int runSampleId,
+        IReadOnlyList<(int ReplicateNo, int HplcMethodAnalyteId, decimal Response)> entries,
+        int userId,
+        CancellationToken ct = default)
+    {
+        var context = await HplcSampleEntryContext.LoadAsync(_db, runSampleId, ct);
+        await EnsureAccessAsync(context.Run, userId, ct);
+
+        var problem = context.EditableProblemWithCode();
+        if (problem != null)
+        {
+            var (code, message) = problem.Value;
+            throw new BusinessRuleException(code, message);
+        }
+        if (await IsDissolutionOrderAsync(context.Order.Id, ct))
+            throw new BusinessRuleException(
+                MessageCodes.HplcDissolutionResultsNotReplicates,
+                "Dissolution results are entered on the Testing page, not as replicates.");
+
+        var analytesById = context.Snapshot.Analytes.ToDictionary(a => a.Id);
+        var requireWeight = !context.IsRelatedSubstances && !context.IsCleaningResidue;
+
+        foreach (var group in entries.GroupBy(e => e.ReplicateNo))
+        {
+            var repNo = group.Key;
+            var rep = context.RunSample.Replicates.FirstOrDefault(r => r.ReplicateNo == repNo);
+            if (rep is null)
+            {
+                if (requireWeight)
+                {
+                    throw new BusinessRuleException(
+                        MessageCodes.InstrumentAdoptReplicateWeightRequired,
+                        $"Replicate {repNo} on test order {context.Order.Id} needs a sample weight saved before adopting responses.",
+                        new Dictionary<string, string>
+                        {
+                            ["replicateNo"] = repNo.ToString(CultureInfo.InvariantCulture),
+                            ["testOrderId"] = context.Order.Id.ToString(CultureInfo.InvariantCulture)
+                        });
+                }
+
+                rep = new HplcSampleReplicate
+                {
+                    ReplicateNo = repNo,
+                    ActualWeightMg = 0m
+                };
+                context.RunSample.Replicates.Add(rep);
+            }
+            else if (requireWeight && rep.ActualWeightMg <= 0m)
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.InstrumentAdoptReplicateWeightRequired,
+                    $"Replicate {repNo} on test order {context.Order.Id} needs a sample weight saved before adopting responses.",
+                    new Dictionary<string, string>
+                    {
+                        ["replicateNo"] = repNo.ToString(CultureInfo.InvariantCulture),
+                        ["testOrderId"] = context.Order.Id.ToString(CultureInfo.InvariantCulture)
+                    });
+            }
+
+            foreach (var (_, analyteId, response) in group)
+            {
+                if (!analytesById.TryGetValue(analyteId, out var analyte))
+                {
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcReplicateResponseAnalyteNotInMethod,
+                        $"Replicate {repNo}: a response belongs to an analyte that is not in the method.",
+                        new Dictionary<string, string> { ["replicate"] = repNo.ToString(CultureInfo.InvariantCulture) });
+                }
+
+                ValidateResponseForMode(context.Snapshot.ResultMode, repNo, analyte.Name, response);
+
+                var existing = rep.Responses.FirstOrDefault(x => x.HplcMethodAnalyteId == analyteId);
+                if (existing is null)
+                    rep.Responses.Add(new HplcReplicateResponse { HplcMethodAnalyteId = analyteId, Response = response });
+                else
+                    existing.Response = response;
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private static void ValidateResponseForMode(HplcResultMode mode, int replicateNo, string analyteName, decimal response)
+    {
+        switch (mode)
+        {
+            case HplcResultMode.Assay:
+                if (response <= 0)
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcReplicateResponseMustBePositive,
+                        $"Replicate {replicateNo}: the response for {analyteName} must be greater than zero.",
+                        new Dictionary<string, string>
+                        {
+                            ["replicate"] = replicateNo.ToString(CultureInfo.InvariantCulture),
+                            ["analyte"] = analyteName
+                        });
+                break;
+            case HplcResultMode.ResidualSolvents:
+            case HplcResultMode.CleaningResidue:
+                // A solvent or cleaning residue that is not detected gives a zero response.
+                if (response < 0)
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcReplicateResponseCannotBeNegative,
+                        $"Replicate {replicateNo}: the response for {analyteName} must be zero or more.",
+                        new Dictionary<string, string>
+                        {
+                            ["replicate"] = replicateNo.ToString(CultureInfo.InvariantCulture),
+                            ["analyte"] = analyteName
+                        });
+                break;
+            case HplcResultMode.RelatedSubstances:
+                // The response is the reference solution's principal-peak area; a missing (zero) one is reported by the entry problem.
+                if (response < 0)
+                    throw new BusinessRuleException(
+                        MessageCodes.HplcReplicateReferenceAreaCannotBeNegative,
+                        $"Replicate {replicateNo}: the reference solution area must be zero or more.",
+                        new Dictionary<string, string> { ["replicate"] = replicateNo.ToString(CultureInfo.InvariantCulture) });
+                break;
+            default:
+                throw new BusinessRuleException(
+                    MessageCodes.HplcUnsupportedResultMode,
+                    $"Unsupported result mode {mode}.",
+                    new Dictionary<string, string> { ["mode"] = mode.ToString() });
+        }
     }
 
     // Peaks belong to related-substances entry only; an impurity must be one of the run's method impurities.
@@ -367,9 +460,72 @@ public partial class HplcRunService
         }
     }
 
+    private async Task<(decimal WeightMg, ValueProvenance? Provenance, int? ReadingId)> ResolveReplicateWeightAsync(
+        HplcReplicateInput input,
+        int replicateNo,
+        int sectionId,
+        bool requireWeight,
+        HashSet<int> usedReadingIds,
+        CancellationToken ct)
+    {
+        decimal weight;
+        ValueProvenance? provenance = null;
+        int? readingId = null;
+
+        // Related-substances and cleaning-residue modes do not weigh samples unless a weight or capture is explicitly provided.
+        if (requireWeight || input.WeightCapture is not null || input.ActualWeightMg > 0)
+        {
+            if (_capturedValues is not null)
+            {
+                var bare = input.ActualWeightMg > 0 ? input.ActualWeightMg : (decimal?)null;
+                (weight, provenance, readingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+                    input.WeightCapture,
+                    bare,
+                    new CapturedFieldSpec(InstrumentReadingKind.Weight, "mg", sectionId),
+                    ct);
+
+                if (readingId.HasValue && !usedReadingIds.Add(readingId.Value))
+                {
+                    throw new BusinessRuleException(
+                        MessageCodes.InstrumentReadingAlreadyUsed,
+                        $"Instrument reading {readingId.Value} has already been used.",
+                        new Dictionary<string, string> { ["readingId"] = readingId.Value.ToString(CultureInfo.InvariantCulture) });
+                }
+            }
+            else
+            {
+                weight = input.WeightCapture?.Value ?? input.ActualWeightMg;
+            }
+        }
+        else
+        {
+            weight = input.ActualWeightMg;
+        }
+
+        if (requireWeight)
+        {
+            if (weight <= 0)
+                throw new BusinessRuleException(
+                    MessageCodes.HplcReplicateSampleWeightMustBePositive,
+                    $"Replicate {replicateNo}: the sample weight must be greater than zero.",
+                    new Dictionary<string, string> { ["replicate"] = replicateNo.ToString(CultureInfo.InvariantCulture) });
+        }
+        else if (weight < 0)
+        {
+            throw new BusinessRuleException(MessageCodes.HplcSampleWeightCannotBeNegative, "The sample weight cannot be negative.");
+        }
+
+        return (weight, provenance, readingId);
+    }
+
     // Replace-all: the old rows are removed first so the (sample, replicate no)
     // unique index never sees both generations at once.
-    private async Task ReplaceReplicatesAsync(HplcRunSample runSample, List<HplcReplicateInput> inputs, CancellationToken ct)
+    private async Task ReplaceReplicatesAsync(
+        HplcRunSample runSample,
+        List<HplcReplicateInput> inputs,
+        IReadOnlyList<(decimal WeightMg, ValueProvenance? Provenance, int? ReadingId)> resolvedWeights,
+        int userId,
+        CancellationToken ct)
     {
         await UnitOfWork.RunAsync(_db, async () =>
         {
@@ -377,20 +533,34 @@ public partial class HplcRunService
             runSample.Replicates.Clear();
             await _db.SaveChangesAsync(ct);
 
+            var added = new List<(HplcSampleReplicate Entity, int? ReadingId)>(inputs.Count);
             for (var i = 0; i < inputs.Count; i++)
             {
-                runSample.Replicates.Add(new HplcSampleReplicate
+                var entity = new HplcSampleReplicate
                 {
                     ReplicateNo = i + 1,
-                    ActualWeightMg = inputs[i].ActualWeightMg,
+                    ActualWeightMg = resolvedWeights[i].WeightMg,
+                    WeightProvenance = resolvedWeights[i].Provenance,
                     InternalStandardResponse = inputs[i].InternalStandardResponse,
                     Responses = inputs[i].Responses
                         .Select(x => new HplcReplicateResponse { HplcMethodAnalyteId = x.HplcMethodAnalyteId, Response = x.Response }).ToList(),
                     Peaks = (inputs[i].Peaks ?? new List<HplcReplicatePeakInput>())
                         .Select(p => new HplcReplicatePeak { HplcMethodImpurityId = p.HplcMethodImpurityId, RelativeRetention = p.RelativeRetention, Area = p.Area }).ToList(),
-                });
+                };
+                runSample.Replicates.Add(entity);
+                added.Add((entity, resolvedWeights[i].ReadingId));
             }
             await _db.SaveChangesAsync(ct);
+
+            if (_capturedValues is not null)
+            {
+                var uses = added
+                    .Where(x => x.ReadingId.HasValue)
+                    .Select(x => (x.ReadingId!.Value, nameof(HplcSampleReplicate), x.Entity.Id, nameof(HplcSampleReplicate.ActualWeightMg)))
+                    .ToList();
+                if (uses.Count > 0)
+                    await _capturedValues.RecordReadingUsesAsync(uses, userId, ct);
+            }
         });
     }
 
@@ -481,7 +651,8 @@ public partial class HplcRunService
             .Select(r => new HplcReplicateDto(r.ReplicateNo, r.ActualWeightMg,
                 r.Responses.OrderBy(x => x.HplcMethodAnalyteId).Select(x => new HplcReplicateResponseInput(x.HplcMethodAnalyteId, x.Response)).ToList(),
                 r.Peaks.OrderBy(p => p.Id).Select(p => new HplcReplicatePeakInput(p.HplcMethodImpurityId, p.RelativeRetention, p.Area)).ToList(),
-                r.InternalStandardResponse))
+                r.InternalStandardResponse,
+                CapturedValueMapper.ToDto(r.WeightProvenance)))
             .ToList();
 
         var weights = c.Snapshot.Analytes.OrderBy(a => a.DisplayOrder)

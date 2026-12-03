@@ -4,6 +4,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -20,7 +21,8 @@ public sealed class CapaService(
     ILabClock clock,
     QualityDueDateService dueDates,
     IQualityNotifier? notifier = null,
-    ILogger<CapaService>? logger = null)
+    ILogger<CapaService>? logger = null,
+    WebhookEventWriter? webhooks = null)
 {
     public async Task<CapaDto> CreateAsync(CreateCapaRequest request, int userId, CancellationToken ct = default)
     {
@@ -50,6 +52,9 @@ public sealed class CapaService(
                 SourceRecordId = request.SourceRecordId
             };
             db.CapaDetails.Add(detail);
+            if (webhooks is not null)
+                await webhooks.WriteAsync(WebhookEventWriter.CapaOpened, nameof(QualityRecord),
+                    record.Id, record.Number, record.SectionId, null, ct);
             await db.SaveChangesAsync(ct);
             return CapaDto.From(record, detail, []);
         }, ct);
@@ -286,6 +291,9 @@ public sealed class CapaService(
                 request.Password, null, userId, ip, ct);
 
             detail.Status = CapaStatus.Closed;
+            if (webhooks is not null)
+                await webhooks.WriteAsync(WebhookEventWriter.CapaClosed, nameof(QualityRecord),
+                    record.Id, record.Number, record.SectionId, null, ct);
             await db.SaveChangesAsync(ct);
         }, ct);
         await QualityNotifier.SendPostCommitAsync(notifier, n => n.ClosedAsync(dto.Id, CancellationToken.None), logger, dto.Id);

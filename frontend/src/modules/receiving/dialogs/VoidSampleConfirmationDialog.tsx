@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Typography,
@@ -15,6 +15,8 @@ import { SampleRecord } from "../types/receivingTypes";
 import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
+import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
@@ -31,11 +33,16 @@ const MEANING_STATEMENT = "I void this sample record; it is struck from the regi
 
 export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "admin"]);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) setQaSubmit(null);
+  }, [open]);
 
   if (!sample) return null;
 
@@ -50,13 +57,26 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
   // A failed signature or a refusal is thrown back to the signature dialog,
   // which shows the server's message and stays open.
   const handleSign = async (password: string) => {
-    await ReceiveService.voidSample(sample.sampleId, reason.trim(), password);
+    try {
+      await ReceiveService.voidSample(sample.sampleId, reason.trim(), password);
+    } catch (failure) {
+      if (!isQaApprovalRequired(failure)) throw failure;
+      setSigning(false);
+      setQaSubmit(() => async (approval: QaApproval) => {
+        await ReceiveService.voidSample(sample.sampleId, reason.trim(), password, approval);
+        setQaSubmit(null);
+        setReason("");
+        onSuccess();
+      });
+      return;
+    }
     setSigning(false);
     setReason("");
     onSuccess();
   };
 
   const handleCancel = () => {
+    setQaSubmit(null);
     setReason("");
     setReasonError(false);
     setSigning(false);
@@ -69,7 +89,11 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
         open={open}
         onClose={handleCancel}
         // Voiding is destructive: focus starts on Cancel, so an accidental Enter never opens the signature step.
-        onEntered={() => cancelRef.current?.focus()}
+        onEntered={() => {
+          const cancel = cancelRef.current;
+          const dialog = cancel?.closest('[role="dialog"]');
+          if (document.activeElement === dialog || !dialog?.contains(document.activeElement)) cancel?.focus();
+        }}
         maxWidth="sm"
         paperSx={{ borderRadius: 2.5, p: 1 }}
         titleSx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1 }}
@@ -221,6 +245,8 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
           />
       </FloatingDialog>
 
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
+        onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
         meaningStatement={MEANING_STATEMENT}

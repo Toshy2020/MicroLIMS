@@ -8,8 +8,11 @@ using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Competency;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.ValueObjects;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Messages;
 
@@ -34,6 +37,7 @@ public class TestWorkflowSupport
     protected readonly ICompetencyGuard _competency;
     protected readonly ISopRevisionCapture _sopCapture;
     protected readonly INotificationPublisher _publisher;
+    protected readonly CapturedValueService? _capturedValues;
 
     public TestWorkflowSupport(TestWorkflowDependencies deps)
     {
@@ -50,7 +54,45 @@ public class TestWorkflowSupport
         _competency = deps.Competency;
         _sopCapture = deps.SopCapture;
         _publisher = deps.Publisher ?? new NotificationPublisher(deps.Db, deps.TimeProvider);
+        _capturedValues = deps.CapturedValues;
     }
+
+    protected async Task<(decimal Value, ValueProvenance? Provenance, int? ReadingId)> ResolveCapturedWeightWithoutUseAsync(
+        CapturedValueInput? captureInput,
+        decimal? bareValue,
+        string targetUnit,
+        int sectionId,
+        HashSet<int> usedReadingIds,
+        CancellationToken ct)
+    {
+        if (_capturedValues is null)
+        {
+            var fallback = captureInput?.Value ?? bareValue ?? 0m;
+            return (fallback, null, null);
+        }
+
+        var (value, provenance, readingId) = await _capturedValues.ResolveFieldWithoutUseAsync(
+            captureInput,
+            bareValue,
+            new CapturedFieldSpec(InstrumentReadingKind.Weight, targetUnit, sectionId),
+            ct);
+
+        if (readingId.HasValue && !usedReadingIds.Add(readingId.Value))
+        {
+            throw new BusinessRuleException(
+                MessageCodes.InstrumentReadingAlreadyUsed,
+                $"Instrument reading {readingId.Value} has already been used.",
+                new Dictionary<string, string> { ["readingId"] = readingId.Value.ToString(CultureInfo.InvariantCulture) });
+        }
+
+        return (value, provenance, readingId);
+    }
+
+    protected Task RecordCapturedReadingUsesAsync(
+        IEnumerable<(int ReadingId, string TargetEntity, int TargetId, string FieldKey)> uses,
+        int userId,
+        CancellationToken ct) =>
+        _capturedValues is null ? Task.CompletedTask : _capturedValues.RecordReadingUsesAsync(uses, userId, ct);
 
     protected async Task<IDisposable> RequireCompetentAsync(int userId, int testOrderId, CancellationToken ct)
     {
@@ -994,4 +1036,5 @@ public sealed record TestWorkflowDependencies(
     ICompetencyGuard Competency,
     ISopRevisionCapture SopCapture,
     INotificationPublisher? Publisher = null,
-    TimeProvider? TimeProvider = null);
+    TimeProvider? TimeProvider = null,
+    CapturedValueService? CapturedValues = null);

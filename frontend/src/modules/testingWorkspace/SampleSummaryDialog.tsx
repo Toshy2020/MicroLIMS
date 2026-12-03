@@ -525,11 +525,19 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               }}
             >
               <Box>
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5, flexWrap: "wrap" }}>
                   <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary" }}>
                     {t("sampleSummary.dialog.overallStatus")}
                   </Typography>
                   <StatusBadge status={summary.overallStatus} />
+                  {summary.manualEntryCount != null && summary.manualEntryCount > 0 && (
+                    <Chip
+                      size="small"
+                      color="warning"
+                      variant="outlined"
+                      label={t("review.manualEntriesCount", { ns: "instruments", count: summary.manualEntryCount })}
+                    />
+                  )}
                 </Stack>
                 <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
                   {t("sampleSummary.dialog.subtitle")}

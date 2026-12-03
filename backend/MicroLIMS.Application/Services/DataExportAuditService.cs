@@ -97,6 +97,35 @@ public class DataExportAuditService
         return new ListExportLogDto(log.Id, log.ExportedAt, log.UserName);
     }
 
+    public Task LogPublicCertificateAsync(PublicApi.PublicApiPrincipal principal, string number,
+        int archiveId, string contentSha256, CancellationToken ct = default)
+        => LogPublicDownloadAsync(principal, "PublicApiV1Certificate",
+            new { principal.ClientId, principal.KeyId, number, archiveId, contentSha256 }, ct);
+
+    public Task LogPublicDocumentAsync(PublicApi.PublicApiPrincipal principal, string code,
+        int revisionId, int fileId, string contentSha256, CancellationToken ct = default)
+        => LogPublicDownloadAsync(principal, "PublicApiV1Document",
+            new { principal.ClientId, principal.KeyId, code, revisionId, fileId, contentSha256 }, ct);
+
+    private async Task LogPublicDownloadAsync<T>(PublicApi.PublicApiPrincipal principal, string exportType,
+        T metadata, CancellationToken ct)
+    {
+        _db.DataExportLogs.Add(new DataExportLog
+        {
+            // Service accounts have no human UserId.
+            UserId = 0,
+            UserName = $"IntegrationClient:{principal.ClientId}",
+            ServiceAccountClientId = principal.ClientId,
+            ServiceAccountClientCode = principal.ClientCode,
+            ExportedAt = _time.GetUtcNow().UtcDateTime,
+            FilterJson = JsonSerializer.Serialize(metadata),
+            RowCount = 1,
+            ExportType = exportType
+        });
+
+        await _db.SaveChangesAsync(ct);
+    }
+
     private static void ValidateFilterJsonRecordIds(string filterJson, int rowCount)
     {
         if (string.IsNullOrWhiteSpace(filterJson))

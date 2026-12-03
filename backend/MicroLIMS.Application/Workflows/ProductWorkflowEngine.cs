@@ -9,6 +9,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Shared.Constants;
 
 namespace MicroLIMS.Application.Workflows;
@@ -24,7 +25,7 @@ public record ItemBasedReceiveRequest(
     IReadOnlyCollection<int>? TargetSectionIds = null,
     // Raw materials: the grade stated on the supplier's CoA. Required when the
     // item has graded specifications; decides which assigned tests apply.
-    string? Grade = null);
+    string? Grade = null, int? CustomerId = null);
 
 public interface IProductWorkflowEngine : IStatefulWorkflowEngine
 {
@@ -32,7 +33,7 @@ public interface IProductWorkflowEngine : IStatefulWorkflowEngine
     // receiving shape (Item.Category on the resolved Item determines which
     // of the three this actually is). ProductionStage is Product-only,
     // descriptive only - it does not change which tests get assigned.
-    Task<Sample> ReceiveAsync(ItemBasedReceiveRequest request);
+    Task<Sample> ReceiveAsync(ItemBasedReceiveRequest request, CancellationToken ct = default);
 }
 
 // Receive Sample -> Read Item Configuration -> Generate Test Orders ->
@@ -54,8 +55,8 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
     // The reference number is counted from the database, so generating it and
     // saving the sample run as one transaction with the number's lock held
     // (see ReferenceNumberGenerator).
-    public Task<Sample> ReceiveAsync(ItemBasedReceiveRequest request) =>
-        UnitOfWork.RunAsync(_db, () => ReceiveCoreAsync(request));
+    public Task<Sample> ReceiveAsync(ItemBasedReceiveRequest request, CancellationToken ct = default) =>
+        UnitOfWork.RunAsync(_db, () => ReceiveCoreAsync(request, ct), ct);
 
     // User decision (2026-11-16): an item-based sample is refused when a sample with the same
     // batch number AND control number (trimmed, case-insensitive) is already registered, unless
@@ -64,7 +65,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
     internal const string DuplicateBatchAndControlMessage =
         "A sample with this batch and control number is already registered.";
 
-    private async Task EnsureNoActiveSampleWithSameBatchAndControlAsync(ItemBasedReceiveRequest request)
+    private async Task EnsureNoActiveSampleWithSameBatchAndControlAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.BatchNumber) || string.IsNullOrWhiteSpace(request.ControlNumber))
             return;
@@ -76,7 +77,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             s.Status != SampleStatus.Cancelled &&
             s.Status != SampleStatus.Voided &&
             s.BatchNumber.Trim().ToLower() == batch &&
-            s.ControlNumber.Trim().ToLower() == control);
+            s.ControlNumber.Trim().ToLower() == control, ct);
 
         if (exists)
             throw new FieldValidationException(
@@ -85,13 +86,14 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                 new[] { new FieldError("controlNumber", DuplicateBatchAndControlMessage) });
     }
 
-    private async Task<Sample> ReceiveCoreAsync(ItemBasedReceiveRequest request)
+    private async Task<Sample> ReceiveCoreAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
     {
-        await EnsureNoActiveSampleWithSameBatchAndControlAsync(request);
+        await CustomerService.EnsureActiveAsync(_db, request.CustomerId, ct);
+        await EnsureNoActiveSampleWithSameBatchAndControlAsync(request, ct);
 
         var item = await _db.Items
             .Include(i => i.AssignedTests)
-            .FirstOrDefaultAsync(i => i.Id == request.ItemId)
+            .FirstOrDefaultAsync(i => i.Id == request.ItemId, ct)
             ?? throw new BusinessRuleException(
                 MessageCodes.ReceivingItemNotConfigured,
                 $"Item {request.ItemId} not found or not configured.",
@@ -124,14 +126,14 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             productionStageId = await _db.ProductionStages
                 .Where(p => p.Name.ToLower() == stageName.ToLower())
                 .Select(p => (int?)p.Id)
-                .FirstOrDefaultAsync()
+                .FirstOrDefaultAsync(ct)
                 ?? throw new BusinessRuleException(
                     MessageCodes.ReceivingProductionStageUnknown,
                     $"Production stage '{stageName}' is not a known stage.",
                     new Dictionary<string, string> { ["stage"] = stageName });
         }
 
-        var itemSpecs = await _db.Specifications.AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync();
+        var itemSpecs = await _db.Specifications.AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync(ct);
         var grade = ResolveGrade(itemSpecs, request.Grade);
 
         var sample = new Sample
@@ -140,6 +142,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             ReferenceNumber = string.Empty, // generated just before the save, to hold the number's lock as briefly as possible
             Category = item.Category,
             ItemId = item.Id,
+            CustomerId = request.CustomerId,
             ProductionStage = item.Category == SampleCategory.FinishedProduct ? request.ProductionStage : null,
             ProductionStageId = item.Category == SampleCategory.FinishedProduct ? productionStageId : null,
             CauseOfTestingId = request.CauseOfTestingId,
@@ -150,20 +153,21 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             MfgDate = request.MfgDate,
             ExpDate = request.ExpDate,
             ReceivedByUserId = request.ReceivedByUserId,
+            ReceivedAt = _time.GetUtcNow().UtcDateTime,
             Status = SampleStatus.Received,
             PreparationStatus = SamplePreparationStatus.NeedsPreparation
         };
 
         var testSections = await TestSectionLookup.ResolveAsync(
             _db,
-            item.AssignedTests.Select(t => t.TestCode));
+            item.AssignedTests.Select(t => t.TestCode), ct);
 
         // A targeted receipt (the Receiving page's lab picker) only creates
         // test orders for the chosen laboratories - a lab user receiving
         // from inside its own workspace must never silently create the
         // other lab's work. Null keeps every assigned test (internal
         // callers that predate this).
-        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, item.Id);
+        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, item.Id, ct);
         var assigned = item.AssignedTests.Where(t => AppliesToGrade(itemSpecs, notApplicable, t.TestCode, grade)).ToList();
         if (assigned.Count == 0)
         {
@@ -184,7 +188,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             {
                 if (!assigned.Any(t => testSections[t.TestCode] == sectionId))
                 {
-                    var name = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync()
+                    var name = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync(ct)
                         ?? $"section {sectionId}";
                     throw new BusinessRuleException(
                         MessageCodes.ReceivingItemHasNoTestsForSection,
@@ -200,7 +204,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         var requiresSelection = await _db.CausesOfTesting
             .Where(c => c.Id == request.CauseOfTestingId)
             .Select(c => c.RequiresTestSelection)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(ct);
         if (requiresSelection)
         {
             sample.AwaitingTestSelection = true;
@@ -220,7 +224,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                 });
             }
 
-            sample.PreparationStatus = await PreparationRules.InitialStatusAsync(_db, sample.TestOrders.Select(o => o.SectionId));
+            sample.PreparationStatus = await PreparationRules.InitialStatusAsync(_db, sample.TestOrders.Select(o => o.SectionId), ct);
         }
 
         var warnings = new List<string>();
@@ -257,17 +261,20 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         }
         sample.Warnings = warnings;
 
-        sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category);
+        sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category, ct);
         _db.Samples.Add(sample);
 
         // The number's lock makes a clash impossible while every receipt goes
         // through it; the unique index stays as the backstop. A failed save
         // is rolled back to a savepoint by EF Core, so the one retry is valid
         // inside the transaction. A second clash in a row is reported.
-        if (!await _db.TrySaveChangesAsync(UniqueIndexNames.SampleReferenceNumber))
+        if (request.CustomerId is not null)
+            _db.CurrentUserId = request.ReceivedByUserId;
+
+        if (!await _db.TrySaveChangesAsync(ct, UniqueIndexNames.SampleReferenceNumber))
         {
-            sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category);
-            if (!await _db.TrySaveChangesAsync(UniqueIndexNames.SampleReferenceNumber))
+            sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category, ct);
+            if (!await _db.TrySaveChangesAsync(ct, UniqueIndexNames.SampleReferenceNumber))
                 throw new BusinessRuleException(
                     MessageCodes.ReceivingReferenceNumberClash,
                     $"Reference number {sample.ReferenceNumber} was taken by another receipt at the same moment. Nothing was saved - receive the sample again.",

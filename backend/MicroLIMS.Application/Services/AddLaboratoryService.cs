@@ -1,4 +1,5 @@
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
@@ -15,17 +16,35 @@ public class AddLaboratoryService
 {
     private readonly IMicroLimsDbContext _db;
     private readonly ReviewGateService _reviewGate;
+    private readonly PostDecisionCorrectionGate? _postDecisionGate;
 
-    public AddLaboratoryService(IMicroLimsDbContext db, ReviewGateService reviewGate)
+    public AddLaboratoryService(IMicroLimsDbContext db, ReviewGateService reviewGate, PostDecisionCorrectionGate? postDecisionGate = null)
     {
         _db = db;
         _reviewGate = reviewGate;
+        _postDecisionGate = postDecisionGate;
     }
 
-    public Task AddAsync(int sampleId, int sectionId, int userId, string password, string reason, string? ipAddress) =>
-        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress));
+    public Task AddAsync(
+        int sampleId,
+        int sectionId,
+        int userId,
+        string password,
+        string reason,
+        string? ipAddress,
+        PostDecisionApproval? qaApproval = null,
+        CancellationToken ct = default) =>
+        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress, qaApproval, ct), ct);
 
-    private async Task AddCoreAsync(int sampleId, int sectionId, int userId, string password, string reason, string? ipAddress)
+    private async Task AddCoreAsync(
+        int sampleId,
+        int sectionId,
+        int userId,
+        string password,
+        string reason,
+        string? ipAddress,
+        PostDecisionApproval? qaApproval = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
@@ -71,6 +90,10 @@ public class AddLaboratoryService
                 $"Item '{item.Name}' has no tests for {name}.",
                 new Dictionary<string, string> { ["item"] = item.Name, ["section"] = name });
         }
+
+        _db.CurrentUserId = userId;
+        if (_postDecisionGate is not null)
+            await _postDecisionGate.EnsureAllowedAsync(sample.Id, PostDecisionChangeKind.Reopen, qaApproval, ipAddress, ct);
 
         SampleSectionRollup.FreezeOpenSections(sample);
         await _reviewGate.SignAndLogAsync(ReviewEntityTypes.Sample, sampleId, userId, password,

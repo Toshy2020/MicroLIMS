@@ -11,6 +11,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Services.Notifications;
+using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Shared.Constants;
 
 namespace MicroLIMS.Application.Workflows;
@@ -56,7 +57,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
         IUserSectionScopeService? sectionScope = null,
         ILabClock? clock = null,
         INotificationPublisher? publisher = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        CapturedValueService? capturedValues = null)
     {
         var deps = new TestWorkflowDependencies(
             db, sampleReviewService, resultProjection, incubatorEligibility, appearanceSnapshot,
@@ -67,7 +69,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
             competency,
             sopCapture,
             publisher,
-            timeProvider);
+            timeProvider,
+            capturedValues);
         _clock = clock ?? LabClock.Default;
         _support = new TestWorkflowSupport(deps);
         _testStepNavigator = new TestStepNavigator(deps);

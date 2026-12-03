@@ -354,6 +354,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DocumentId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1827,6 +1830,12 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ServiceAccountClientCode")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ServiceAccountClientId")
                         .HasColumnType("integer");
 
                     b.Property<int>("UserId")
@@ -3468,8 +3477,19 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("EquipmentInventoryId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("InstrumentFormatId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Location")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("MinimumWeight")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<string>("MinimumWeightUnit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -3501,6 +3521,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("EquipmentInventoryId")
                         .IsUnique()
                         .HasFilter("\"EquipmentInventoryId\" IS NOT NULL");
+
+                    b.HasIndex("InstrumentFormatId");
 
                     b.HasIndex("SectionId");
 
@@ -3958,6 +3980,629 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("EquipmentTaskId");
 
                     b.ToTable("EquipmentTaskEvents");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpCategoryMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SampleCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SapCategory")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SapCategory")
+                        .IsUnique();
+
+                    b.ToTable("ErpCategoryMappings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpCharacteristicMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Characteristic")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ParameterName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TestCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestCode")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ErpCharacteristicMappings_TestCode_NullParam")
+                        .HasFilter("\"ParameterName\" IS NULL");
+
+                    b.HasIndex("TestCode", "ParameterName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ErpCharacteristicMappings_TestCode_ParameterName")
+                        .HasFilter("\"ParameterName\" IS NOT NULL");
+
+                    b.ToTable("ErpCharacteristicMappings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpDecisionMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SapCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Decision")
+                        .IsUnique();
+
+                    b.ToTable("ErpDecisionMappings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpManualCorrectionTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ClosedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ClosedComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InspectionLotNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("InspectionLotNumber");
+
+                    b.HasIndex("SampleId");
+
+                    b.HasIndex(new[] { "SampleId" }, "UX_ErpManualCorrectionTasks_OpenSample")
+                        .IsUnique()
+                        .HasFilter("\"ClosedAtUtc\" IS NULL");
+
+                    b.ToTable("ErpManualCorrectionTasks");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpPlantMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Plant")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("Plant", "SectionId")
+                        .IsUnique();
+
+                    b.ToTable("ErpPlantMappings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ExpectedSample", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BatchNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ControlNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ExpDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InspectionLotNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("MfgDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Plant")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<DateTime?>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SectionIdsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SupplierBatch")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("InspectionLotNumber")
+                        .IsUnique();
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("SampleId")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("ExpectedSamples");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AccountType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("RequestsPerMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("IntegrationClients");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClientKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("KeyPrefix")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime?>("LastSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SupersededAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ValidUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.ToTable("IntegrationClientKeys");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationInboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ExternalMessageId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("LastProcessingAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResultEntity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("ResultId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Transport")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "ExternalMessageId")
+                        .IsUnique()
+                        .HasFilter("\"ClientId\" IS NOT NULL");
+
+                    b.HasIndex("Status", "ReceivedAtUtc");
+
+                    b.ToTable("IntegrationInboxMessages");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationOutboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AttachmentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AttachmentStorageKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HeldByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("HeldReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("InspectionLotNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("MessageGuid")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OrderingKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("PickedUpAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PickedUpByAgentCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("SampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("WebhookSubscriptionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageGuid")
+                        .IsUnique();
+
+                    b.HasIndex("WebhookSubscriptionId");
+
+                    b.HasIndex("OrderingKey", "Id");
+
+                    b.HasIndex("Status", "NextAttemptAtUtc");
+
+                    b.ToTable("IntegrationOutboxMessages");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ErrorLog", b =>
@@ -5659,6 +6304,42 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("InstrumentAgents");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentAgentEquipment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("AddedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InstrumentAgentId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId");
+
+                    b.HasIndex("InstrumentAgentId", "EquipmentId")
+                        .IsUnique();
+
+                    b.ToTable("InstrumentAgentEquipments");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentIngest", b =>
                 {
                     b.Property<int>("Id")
@@ -5819,6 +6500,373 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("InstrumentIngestVersions");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DailyCheckEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId")
+                        .IsUnique();
+
+                    b.ToTable("BalanceCheckConfigs");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("LabDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PerformedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SignatureId");
+
+                    b.HasIndex("EquipmentId", "LabDate", "Passed");
+
+                    b.ToTable("BalanceCheckRecords");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<int>("WeightId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordId");
+
+                    b.HasIndex("WeightId");
+
+                    b.ToTable("BalanceCheckResults");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConfigId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("Limit")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<int>("LimitType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Nominal")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfigId", "DisplayOrder");
+
+                    b.ToTable("BalanceCheckWeights");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("InstrumentFormats");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormatVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ConfigJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FormatId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ParserKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FormatId", "VersionNo")
+                        .IsUnique();
+
+                    b.ToTable("InstrumentFormatVersions");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentReading", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AgentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FormatVersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InstrumentTimeText")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParseStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("RawFrame")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("RawSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Route")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("Value")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<string>("ValueText")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentId");
+
+                    b.HasIndex("FormatVersionId");
+
+                    b.HasIndex("RawSha256");
+
+                    b.HasIndex("EquipmentId", "ReceivedAtUtc", "Id");
+
+                    b.ToTable("InstrumentReadings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentReadingUse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ReadingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TargetEntity")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReadingId")
+                        .IsUnique();
+
+                    b.HasIndex("TargetEntity", "TargetId");
+
+                    b.ToTable("InstrumentReadingUses");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Item", b =>
                 {
                     b.Property<int>("Id")
@@ -5834,6 +6882,10 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ExternalCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -5869,6 +6921,10 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("ExternalCode")
+                        .IsUnique()
+                        .HasFilter("\"ExternalCode\" IS NOT NULL");
 
                     b.ToTable("Items");
                 });
@@ -9556,6 +10612,194 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("ProductionStages");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.ApiAccessLogEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KeyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("KeyPrefix")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("QueryParamsJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int?>("ResultCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyId");
+
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.HasIndex("ClientId", "OccurredAtUtc");
+
+                    b.ToTable("ApiAccessLogEntries");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Customers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Customers_Code_Uppercase", " \"Code\" = upper(\"Code\") ");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.ServiceAccountScope", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Resource")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("ClientId", "Resource", "SectionId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ClientId", "Resource", "SectionId"), false);
+
+                    b.ToTable("ServiceAccountScopes");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ConsecutiveFailuresSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<string[]>("Events")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PausedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecretProtected")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("WebhookSubscriptions");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.QualificationAttachment", b =>
                 {
                     b.Property<int>("Id")
@@ -11518,15 +12762,25 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("ExpDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("ExpectedSampleId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Grade")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("InspectionLotNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int?>("ItemId")
                         .HasColumnType("integer");
@@ -11641,7 +12895,13 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("ControlNumber");
 
+                    b.HasIndex("CustomerId");
+
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ExpectedSampleId");
+
+                    b.HasIndex("InspectionLotNumber");
 
                     b.HasIndex("ItemId");
 
@@ -16296,6 +17556,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("EquipmentInventoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", "InstrumentFormat")
+                        .WithMany()
+                        .HasForeignKey("InstrumentFormatId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
                         .WithMany()
                         .HasForeignKey("SectionId")
@@ -16303,6 +17568,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("EquipmentInventory");
+
+                    b.Navigation("InstrumentFormat");
 
                     b.Navigation("Section");
                 });
@@ -16425,6 +17692,101 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("ElectronicSignature");
 
                     b.Navigation("EquipmentTask");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpManualCorrectionTask", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Sample", "Sample")
+                        .WithMany()
+                        .HasForeignKey("SampleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Sample");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ErpPlantMapping", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.ExpectedSample", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Sample", "Sample")
+                        .WithMany()
+                        .HasForeignKey("SampleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Sample");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClient", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClientKey", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", "Client")
+                        .WithMany("Keys")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationInboxMessage", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationOutboxMessage", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", "WebhookSubscription")
+                        .WithMany()
+                        .HasForeignKey("WebhookSubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("WebhookSubscription");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ErrorLog", b =>
@@ -16727,7 +18089,38 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "WeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("HplcSampleReplicateId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("HplcSampleReplicateId");
+
+                            b1.ToTable("HplcSampleReplicates");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HplcSampleReplicateId");
+                        });
+
                     b.Navigation("HplcRunSample");
+
+                    b.Navigation("WeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.HplcSstAnalyte", b =>
@@ -16743,9 +18136,40 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("StandardMaterialId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "StandardWeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("HplcSstAnalyteId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("HplcSstAnalyteId");
+
+                            b1.ToTable("HplcSstAnalytes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HplcSstAnalyteId");
+                        });
+
                     b.Navigation("HplcSstRecord");
 
                     b.Navigation("StandardMaterial");
+
+                    b.Navigation("StandardWeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.HplcSstInjection", b =>
@@ -16876,11 +18300,42 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "WeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("IcpRunSampleId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("IcpRunSampleId");
+
+                            b1.ToTable("IcpRunSamples");
+
+                            b1.WithOwner()
+                                .HasForeignKey("IcpRunSampleId");
+                        });
+
                     b.Navigation("AssignmentSignature");
 
                     b.Navigation("IcpRun");
 
                     b.Navigation("TestOrder");
+
+                    b.Navigation("WeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.IcpSampleConcentration", b =>
@@ -16997,6 +18452,25 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Section");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentAgentEquipment", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.InstrumentAgent", "InstrumentAgent")
+                        .WithMany("EquipmentLinks")
+                        .HasForeignKey("InstrumentAgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("InstrumentAgent");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentIngest", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
@@ -17036,6 +18510,146 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("InstrumentIngest");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "Signature")
+                        .WithMany()
+                        .HasForeignKey("SignatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("Signature");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckResult", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", "Record")
+                        .WithMany("Results")
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", "Weight")
+                        .WithMany()
+                        .HasForeignKey("WeightId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "Provenance", b1 =>
+                        {
+                            b1.Property<int>("BalanceCheckResultId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("BalanceCheckResultId");
+
+                            b1.ToTable("BalanceCheckResults");
+
+                            b1.WithOwner()
+                                .HasForeignKey("BalanceCheckResultId");
+                        });
+
+                    b.Navigation("Provenance")
+                        .IsRequired();
+
+                    b.Navigation("Record");
+
+                    b.Navigation("Weight");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckWeight", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", "Config")
+                        .WithMany("Weights")
+                        .HasForeignKey("ConfigId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Config");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormatVersion", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", "Format")
+                        .WithMany("Versions")
+                        .HasForeignKey("FormatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Format");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentReading", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.InstrumentAgent", "Agent")
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.InstrumentFormatVersion", "FormatVersion")
+                        .WithMany()
+                        .HasForeignKey("FormatVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Agent");
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("FormatVersion");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentReadingUse", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Instruments.InstrumentReading", "Reading")
+                        .WithOne("Use")
+                        .HasForeignKey("MicroLIMS.Domain.Entities.Instruments.InstrumentReadingUse", "ReadingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reading");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ItemDocument", b =>
@@ -17398,9 +19012,71 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "PhProvenance", b1 =>
+                        {
+                            b1.Property<int>("MediaId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("MediaId");
+
+                            b1.ToTable("Media");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MediaId");
+                        });
+
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "TotalWeightProvenance", b1 =>
+                        {
+                            b1.Property<int>("MediaId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("MediaId");
+
+                            b1.ToTable("Media");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MediaId");
+                        });
+
                     b.Navigation("AutoclaveEquipment");
 
                     b.Navigation("Material");
+
+                    b.Navigation("PhProvenance");
+
+                    b.Navigation("TotalWeightProvenance");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.MediaAdditive", b =>
@@ -18066,6 +19742,48 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("RoleId");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.ApiAccessLogEntry", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClientKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.ServiceAccountScope", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", "Client")
+                        .WithMany("Scopes")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.QualificationAttachment", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.AnalystQualification", null)
@@ -18594,9 +20312,19 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.Department", "Department")
                         .WithMany()
                         .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.ExpectedSample", "ExpectedSample")
+                        .WithMany()
+                        .HasForeignKey("ExpectedSampleId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Item", "Item")
@@ -18658,6 +20386,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("CauseOfTesting");
 
                     b.Navigation("Department");
+
+                    b.Navigation("ExpectedSample");
 
                     b.Navigation("Item");
 
@@ -19020,9 +20750,40 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("MicroLIMS.Domain.ValueObjects.ValueProvenance", "MeasuredPhProvenance", b1 =>
+                        {
+                            b1.Property<int>("SolutionPreparationId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("EquipmentId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ManualReason")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<int?>("ReadingId")
+                                .HasColumnType("integer");
+
+                            b1.Property<int?>("Route")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Source")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("SolutionPreparationId");
+
+                            b1.ToTable("SolutionPreparations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SolutionPreparationId");
+                        });
+
                     b.Navigation("AutoclaveEquipment");
 
                     b.Navigation("HplcMethod");
+
+                    b.Navigation("MeasuredPhProvenance");
 
                     b.Navigation("ReleaseSignature");
 
@@ -19859,6 +21620,13 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Events");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationClient", b =>
+                {
+                    b.Navigation("Keys");
+
+                    b.Navigation("Scopes");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.HplcMethod", b =>
                 {
                     b.Navigation("Analytes");
@@ -19929,6 +21697,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("ErrorLogs");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentAgent", b =>
+                {
+                    b.Navigation("EquipmentLinks");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentIngest", b =>
                 {
                     b.Navigation("Versions");
@@ -19937,6 +21710,26 @@ namespace MicroLIMS.Persistence.Migrations
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentIngestVersion", b =>
                 {
                     b.Navigation("Payloads");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckConfig", b =>
+                {
+                    b.Navigation("Weights");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.BalanceCheckRecord", b =>
+                {
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentFormat", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Instruments.InstrumentReading", b =>
+                {
+                    b.Navigation("Use");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Item", b =>

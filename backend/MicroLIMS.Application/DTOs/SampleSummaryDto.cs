@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -10,6 +12,7 @@ namespace MicroLIMS.Application.DTOs;
 // sample-level lifecycle timeline, and its signature trail.
 public class SampleSummaryDto
 {
+    public string? CustomerName { get; set; }
     public int SampleId { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
@@ -82,6 +85,9 @@ public class SampleSummaryDto
     // laboratory, verdicts included - built on the server by
     // CertificateOfAnalysisBuilder from the test orders above.
     public CertificateOfAnalysisDto Certificate { get; set; } = new();
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ManualEntryCount { get; set; }
 }
 
 public class SampleSectionSummaryDto
@@ -186,6 +192,8 @@ public class TestOrderSummaryDetailDto
     public List<CountTestReadingDetailDto> CountTestReadings { get; set; } = new();
     // Shared Result Foundation - generic test analysis, null if not a TestAnalysis workflow
     public AnalysisDetailDto? Analysis { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProvenanceSummaryDto? ProvenanceSummary { get; set; }
     public List<PathogenObservationDetailDto> PathogenObservations { get; set; } = new();
     public List<BiochemicalResultDetailDto> BiochemicalResults { get; set; } = new();
     public List<WorkflowHistoryDetailDto> WorkflowHistory { get; set; } = new();
@@ -314,6 +322,7 @@ public class ResultReadingDetailDto
 
 public class CountTestReadingDetailDto
 {
+    internal string? Unit { get; set; }
     public string? StepName { get; set; }
     public string PlateReadings { get; set; } = string.Empty;
     public decimal DilutionFactor { get; set; }

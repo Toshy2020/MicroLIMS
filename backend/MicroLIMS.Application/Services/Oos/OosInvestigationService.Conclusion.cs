@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
@@ -83,6 +84,9 @@ public sealed partial class OosInvestigationService
                 await SaveSignedEvidenceAsync(ct);
                 await SetOriginInvalidationAsync(investigation, invalidatedAtUtc: null, ct);
             }
+            if (webhooks is not null)
+                await webhooks.WriteAsync(WebhookEventWriter.OosConcluded, nameof(OosInvestigation),
+                    investigation.Id, investigation.Number, investigation.SectionId, null, ct);
             await db.SaveChangesAsync(ct);
         }, ct);
 
@@ -190,6 +194,7 @@ public sealed partial class OosInvestigationService
                 ?? throw new BusinessRuleException(MessageCodes.OosManualOpenUnavailable, "Manual opening requires a reviewed failing section without an investigation.");
             db.Entry(sample).Property(nameof(Sample.OosGroupCode)).IsModified = true;
             await db.SaveChangesAsync(ct);
+            await QueueOpenedWebhookAsync(investigation, ct);
             return investigation;
         }, ct);
 

@@ -44,6 +44,18 @@ describe("IcpReportAutofill", () => {
     expect(onUse).toHaveBeenCalledWith(dto().elements);
   });
 
+  it("marks elements with InstrumentOcr provenance when autofilling from an OCR report", async () => {
+    const ocrDto = dto({ source: "Ocr", isOcr: true, resultSource: "InstrumentOcr", requiresVerification: true });
+    vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(ocrDto);
+    const onUse = vi.fn();
+    render(<IcpReportAutofill runSampleId={5} hasReport onUse={onUse} />);
+    await userEvent.click(screen.getByRole("button", { name: /read values/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /use these values/i }));
+    expect(onUse).toHaveBeenCalledWith(
+      ocrDto.elements.map((el) => ({ ...el, fromOcrReport: true, resultSource: "InstrumentOcr" }))
+    );
+  });
+
   it("asks the analyst to choose when no solution is selected, and warns when verification is needed", async () => {
     vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(
       dto({ selectedIndex: null, requiresVerification: true, problems: ["2 solutions in the report match sample FP-7777 - choose the one to use."] })

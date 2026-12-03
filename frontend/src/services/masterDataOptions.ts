@@ -233,19 +233,19 @@ export const masterDataOptions = {
   getWaterDepartments: () => apiClient.get("/masterdata/water-departments").then((r) => r.data.data),
   getRooms: () => apiClient.get("/masterdata/rooms").then((r) => r.data.data),
   getMachines: () => apiClient.get("/masterdata/machines").then((r) => r.data.data),
-  getCausesOfTesting: () => apiClient.get("/masterdata/causes-of-testing").then((r) => r.data.data),
+  getCausesOfTesting: (signal?: AbortSignal) => apiClient.get("/masterdata/causes-of-testing", signal ? { signal } : undefined).then((r) => r.data.data),
   createCauseOfTesting: (name: string) =>
     apiClient.post("/masterdata/causes-of-testing", JSON.stringify(name), { headers: { "Content-Type": "application/json" } }).then((r) => r.data.data),
   updateCauseOfTesting: (id: number, name: string, version?: number) =>
     apiClient.put(`/masterdata/causes-of-testing/${id}`, JSON.stringify(name), { headers: { "Content-Type": "application/json", ...ifMatch(version).headers } }).then((r) => r.data.data),
   deleteCauseOfTesting: (id: number) => apiClient.delete(`/masterdata/causes-of-testing/${id}`),
-  getSamplers: () => apiClient.get("/masterdata/samplers").then((r) => r.data.data),
+  getSamplers: (signal?: AbortSignal) => apiClient.get("/masterdata/samplers", signal ? { signal } : undefined).then((r) => r.data.data),
   createSampler: (name: string) =>
     apiClient.post("/masterdata/samplers", JSON.stringify(name), { headers: { "Content-Type": "application/json" } }).then((r) => r.data.data),
   updateSampler: (id: number, name: string, version?: number) =>
     apiClient.put(`/masterdata/samplers/${id}`, JSON.stringify(name), { headers: { "Content-Type": "application/json", ...ifMatch(version).headers } }).then((r) => r.data.data),
   deleteSampler: (id: number) => apiClient.delete(`/masterdata/samplers/${id}`),
-  getProductionStages: (): Promise<ProductionStageOption[]> => apiClient.get("/masterdata/production-stages").then((r) => r.data.data),
+  getProductionStages: (signal?: AbortSignal): Promise<ProductionStageOption[]> => apiClient.get("/masterdata/production-stages", signal ? { signal } : undefined).then((r) => r.data.data),
   // Role is always sent: the backend keys behaviour on it, so a caller must
   // choose one rather than falling back to Other by accident.
   createProductionStage: (payload: { name: string; role: ProductionStageRole }): Promise<ProductionStageOption> =>

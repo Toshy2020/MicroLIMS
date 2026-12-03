@@ -42,6 +42,8 @@ import { PastePreviewDialog } from "../../../components/entry/PastePreviewDialog
 import type { PasteAcceptedRow, PasteColumn, PastePlan } from "../../../components/entry/PastePreviewDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
+import { CustomerPicker, useRows } from "../../publicApi/AdminControls";
+import { publicApiService } from "../../../services/publicApiService";
 import { getChoiceColumnLabels, getPasteableColumns, isPasteableKey } from "./receivingPaste";
 
 export const MAX_RECEIVE_ROWS = 100;
@@ -82,6 +84,7 @@ function CellError({ rowIdx, field, message }: { rowIdx: number; field: string; 
 }
 
 interface Props {
+  showCustomer?: boolean;
   category: SampleCategoryKey;
   rows: ReceiveRowItem[];
   masterData: ReceivingMasterData;
@@ -115,11 +118,14 @@ export function MultiSampleEntryGrid({
   retryingCoaRow,
   onRetryCoa,
   receivedByRow,
-  firstRowDefaults
+  firstRowDefaults,
+  showCustomer
 }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "publicApi"]);
   const isItemBased = category === "product" || category === "rm" || category === "pm";
+  const customerColumn = showCustomer && isItemBased;
+  const customers = useRows(publicApiService.activeCustomers, 0, customerColumn && !receivedByRow);
   const isWater = category === "water";
   const isEM = category === "em";
   const isAC = category === "ac";
@@ -300,6 +306,9 @@ export function MultiSampleEntryGrid({
         onChangeRow(rowIndex, "sampledBy", above.sampledBy ?? "");
       }
     });
+    if (customerColumn) {
+      cols.push({ key: "customerId", isEditable: () => !customers.loading && !customers.error });
+    }
     if (isItemBased) {
       cols.push({
         key: "batchNumber",
@@ -337,7 +346,7 @@ export function MultiSampleEntryGrid({
       });
     }
     return cols;
-  }, [category, isAC, isEM, isItemBased, isPhyschem, isWater, onChangeRow, showCoaColumn, showGradeColumn, showLabColumn]);
+  }, [category, customerColumn, customers.error, customers.loading, isAC, isEM, isItemBased, isPhyschem, isWater, onChangeRow, showCoaColumn, showGradeColumn, showLabColumn]);
 
   const colIndexByKey = useMemo(() => {
     const map: Record<string, number> = {};
@@ -553,6 +562,8 @@ export function MultiSampleEntryGrid({
                 <TableCell sx={{ minWidth: 145 }}>
                   {t("grid.headers.sampledBy")} <span style={{ color: theme.custom.status.detected.text }}>*</span>
                 </TableCell>
+
+                {customerColumn && <TableCell sx={{ minWidth: 190 }}>{t("publicApi:customer")}</TableCell>}
 
                 {isItemBased && (
                   <TableCell sx={{ minWidth: 120 }}>
@@ -1122,6 +1133,11 @@ export function MultiSampleEntryGrid({
                       </LastChoiceField>
                       <CellError rowIdx={idx} field="sampledBy" message={errors.sampledBy} />
                     </TableCell>
+
+                    {customerColumn && <TableCell {...cellProps(idx, colIndexByKey.customerId)}>
+                      {!receivedByRow && <CustomerPicker row={idx + 1} options={customers} value={row.customerId ?? null}
+                        existing={row.customerId} onChange={value => onChangeRow(idx, "customerId", value)} />}
+                    </TableCell>}
 
                     {/* Batch Number */}
                     {isItemBased && (

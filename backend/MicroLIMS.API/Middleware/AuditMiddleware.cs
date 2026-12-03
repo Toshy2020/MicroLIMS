@@ -27,6 +27,11 @@ public class AuditMiddleware
             var agentCode = context.User.FindFirst(AgentKeyDefaults.AgentCodeClaim)?.Value;
             if (!string.IsNullOrEmpty(agentCode))
                 db.CurrentAgentCode = agentCode;
+
+            // Integration clients carry no NameIdentifier; attribute them as System process.
+            var clientCode = context.User.FindFirst(ClientKeyDefaults.ClientCodeClaim)?.Value;
+            if (!string.IsNullOrEmpty(clientCode))
+                db.CurrentSystemProcessName = $"IntegrationClient:{clientCode}";
         }
 
         await _next(context);

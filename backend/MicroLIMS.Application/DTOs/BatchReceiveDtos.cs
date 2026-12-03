@@ -12,7 +12,7 @@ public record ReceiveItemBasedSampleRequest(
     DateTime? ExpDate,
     string? ProductionStage,
     List<int>? TargetSectionIds,
-    string? Grade = null);
+    string? Grade = null, int? CustomerId = null);
 
 public record ReceiveWaterRequest(
     int WaterDepartmentId,

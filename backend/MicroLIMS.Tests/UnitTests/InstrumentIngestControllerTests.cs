@@ -17,6 +17,8 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Application.Services.Instruments.FrameParsers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Infrastructure.Authentication;
@@ -117,6 +119,13 @@ public class InstrumentIngestControllerTests
         builder.Services.AddSingleton<IErrorCaptureService, NoCapture>();
         builder.Services.AddSingleton<ILabClock>(sp => new LabClock(sp.GetRequiredService<TimeProvider>(), TimeZoneInfo.Utc));
         builder.Services.AddSingleton<IFileStorageService>(storage ?? new InMemoryFileStorageService());
+        builder.Services.AddScoped<IUserSectionScopeService, UserSectionScopeService>();
+        builder.Services.AddSingleton<IFrameParser, MtSicsFrameParser>();
+        builder.Services.AddSingleton<IFrameParser, SbiFrameParser>();
+        builder.Services.AddSingleton<IFrameParser, PatternFrameParser>();
+        builder.Services.AddSingleton<IFrameParserRegistry, FrameParserRegistry>();
+        builder.Services.AddScoped<InstrumentReadingService>();
+        builder.Services.AddScoped<InstrumentHealthService>();
         builder.Services.AddScoped<InstrumentIngestService>();
         builder.Services.AddMicroLimsJwtAuthentication(new JwtSettings(
             JwtTokenServiceTests.TestSigningKey, "MicroLIMS", "MicroLIMS.Client", TimeSpan.FromMinutes(15)));

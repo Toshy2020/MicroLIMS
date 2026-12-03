@@ -34,4 +34,13 @@ public static class UniqueIndexNames
     // passes racing on the same rule and record hit IX_EscalationEvents_Rule_Record;
     // the loser skips publishing a second notification.
     public const string EscalationEventRuleRecord = "IX_EscalationEvents_Rule_Record";
+
+    // ERP inbound (ErpInboxService.ReceiveAsync): concurrent delivery of the same
+    // message id, inspection lot number, or material code/external code.
+    public const string IntegrationInboxClientMessage = "IX_IntegrationInboxMessages_ClientId_ExternalMessageId";
+    public const string ExpectedSampleInspectionLotNumber = "IX_ExpectedSamples_InspectionLotNumber";
+    public const string ItemCode = "IX_Items_Code";
+    public const string ItemExternalCode = "IX_Items_ExternalCode";
+
+    public const string ErpManualCorrectionOpenSample = "UX_ErpManualCorrectionTasks_OpenSample";
 }

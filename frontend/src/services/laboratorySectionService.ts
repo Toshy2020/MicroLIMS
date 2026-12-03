@@ -18,8 +18,8 @@ export interface UserMembership {
   physchemArea?: PhyschemArea | null;
 }
 
-export async function getSections(): Promise<LaboratorySection[]> {
-  return (await apiClient.get("/org/sections")).data.data;
+export async function getSections(signal?: AbortSignal): Promise<LaboratorySection[]> {
+  return (await apiClient.get("/org/sections", { signal })).data.data;
 }
 
 export async function getMySections(signal?: AbortSignal): Promise<LaboratorySection[]> {

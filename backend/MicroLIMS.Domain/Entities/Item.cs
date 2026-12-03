@@ -10,6 +10,7 @@ public class Item : IVersionedEntity
     public uint Version { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
+    public string? ExternalCode { get; set; }
     public SampleCategory Category { get; set; }
     public string SopNumber { get; set; } = string.Empty;
     public List<Specification> Specifications { get; set; } = new();

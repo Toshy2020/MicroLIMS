@@ -1,5 +1,7 @@
-import { Box, Typography, Table, TableHead, TableRow, TableCell, TableBody, TableContainer } from "@mui/material";
+import { Box, Typography, Stack, Table, TableHead, TableRow, TableCell, TableBody, TableContainer } from "@mui/material";
 import { StatusBadge } from "../../../components/StatusBadge";
+import { SourceBadge, findReadingProvenances, findStandardProvenances } from "../../../components/instruments";
+import type { ProvenanceSummaryDto } from "../../../services/instrumentService";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { AnalysisDetail, ParameterResultDetail, ResultReadingDetail } from "../types/sampleSummaryTypes";
@@ -17,8 +19,15 @@ import { SummaryField } from "./SummaryCards";
 export const num = (v: number | null | undefined, digits?: number) =>
   v === null || v === undefined ? "—" : digits === undefined ? String(v) : v.toFixed(digits);
 
-export function AnalysisResultBlock({ analysis }: { analysis: AnalysisDetail }) {
+export function AnalysisResultBlock({
+  analysis,
+  provenanceSummary
+}: {
+  analysis: AnalysisDetail;
+  provenanceSummary?: ProvenanceSummaryDto | null;
+}) {
   const { t } = useTranslation("testingWorkspace");
+  const stdProvenances = findStandardProvenances(provenanceSummary);
   const cellSx = { fontSize: 12, py: 0.75 };
   const headSx = { fontSize: 12, fontWeight: 700, color: "text.secondary", textTransform: "uppercase" as const, py: 0.75 };
 
@@ -62,6 +71,18 @@ export function AnalysisResultBlock({ analysis }: { analysis: AnalysisDetail }) 
         <SummaryField label={t("sampleSummary.analysis.analysisTime")} value={<Ltr>{formatDate(analysis.analysedAt)}</Ltr>} />
         {analysis.unitAmount !== null && <SummaryField label={t("sampleSummary.analysis.unitAmount")} value={<Ltr>{num(analysis.unitAmount)}</Ltr>} />}
         {conditionsDisplay && <SummaryField label={t("sampleSummary.analysis.conditions")} value={conditionsDisplay} />}
+        {stdProvenances.length > 0 && (
+          <SummaryField
+            label={t("review.standardWeightSource", { ns: "instruments" })}
+            value={
+              <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+                {stdProvenances.map((prov, idx) => (
+                  <SourceBadge key={idx} provenance={prov} />
+                ))}
+              </Stack>
+            }
+          />
+        )}
         <SummaryField
           label={t("sampleSummary.analysis.enteredByAt")}
           value={
@@ -139,14 +160,27 @@ export function AnalysisResultBlock({ analysis }: { analysis: AnalysisDetail }) 
         analysis.parameterResults
           .filter((p) => p.readings.length > 0 && !isIcpCalculation(p.calculationJson) && !isUvCalculation(p.calculationJson))
           .map((p) => (
-            <AnalysisReadingsTable key={p.id} parameter={p} analysisType={analysis.analysisType} />
+            <AnalysisReadingsTable
+              key={p.id}
+              parameter={p}
+              analysisType={analysis.analysisType}
+              provenanceSummary={provenanceSummary}
+            />
           ))}
     </Box>
   );
 }
 
 // Raw readings behind one parameter result; only columns with a value are shown.
-export function AnalysisReadingsTable({ parameter, analysisType }: { parameter: ParameterResultDetail; analysisType?: string }) {
+export function AnalysisReadingsTable({
+  parameter,
+  analysisType,
+  provenanceSummary
+}: {
+  parameter: ParameterResultDetail;
+  analysisType?: string;
+  provenanceSummary?: ProvenanceSummaryDto | null;
+}) {
   const { t } = useTranslation("testingWorkspace");
   const cellSx = { fontSize: 12, py: 0.5 };
   const headSx = { fontSize: 12, fontWeight: 700, color: "text.secondary", py: 0.5 };
@@ -234,6 +268,9 @@ export function AnalysisReadingsTable({ parameter, analysisType }: { parameter: 
     }
   ];
   const cols = allCols.filter((c) => r.some((x) => c.get(x) !== null));
+  const hasSourceColumn =
+    Boolean(provenanceSummary?.entries?.length) &&
+    r.some((x) => findReadingProvenances(provenanceSummary, analysisType, x).length > 0);
 
   return (
     <Box sx={{ mt: 1.5 }}>
@@ -246,10 +283,15 @@ export function AnalysisReadingsTable({ parameter, analysisType }: { parameter: 
             <TableRow>
               <TableCell sx={headSx}>#</TableCell>
               {cols.map((c) => <TableCell key={c.id} sx={headSx}>{c.label}</TableCell>)}
+              {hasSourceColumn && <TableCell sx={headSx}>{t("review.sourceHeader", { ns: "instruments" })}</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
-            {r.map((x) => (
+            {r.map((x) => {
+              const rowProvenances = hasSourceColumn
+                ? findReadingProvenances(provenanceSummary, analysisType, x)
+                : [];
+              return (
               <TableRow key={x.id}>
                 <TableCell sx={cellSx}><Ltr>{x.index}</Ltr></TableCell>
                 {cols.map((c) => {
@@ -260,8 +302,22 @@ export function AnalysisReadingsTable({ parameter, analysisType }: { parameter: 
                     </TableCell>
                   );
                 })}
+                {hasSourceColumn && (
+                  <TableCell sx={cellSx}>
+                    {rowProvenances.length > 0 ? (
+                      <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+                        {rowProvenances.map((prov, pIdx) => (
+                          <SourceBadge key={pIdx} provenance={prov} />
+                        ))}
+                      </Stack>
+                    ) : (
+                      <SourceBadge provenance={null} />
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </TableContainer>

@@ -1381,3 +1381,36 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** What date should `{date}` be, where is it stored, and who can edit it?
 - **Decision:** Pre-capture test orders must show `"Not recorded (before {date})"` in the laboratory time zone, where `{date}` is the date this update was installed on that database, stored automatically once by migration `RecordSopCaptureStartDate` in `SystemSettings` (`sopCapture.startDateUtc`) and never editable or listed as editable in the settings UI. `NoSopNumber`, `NotFound`, `NoEffectiveRevision`, and `Ambiguous` keep their existing `"SOP not recorded: {reason}"` wording.
 - **Date:** 2026-11-26
+
+### CONF-244
+- **Area:** ERP
+- **Status:** Open
+- **What the code does:** File transport and wire format. ErpInboundController exposes REST only. RestErpTransport and ErpOutboundAgentService use JSON. The agent API exposes pickup and written confirmation.
+- **What the other source says:** E2 design sections 5.1–5.2 specify inbound file relay and XML or CSV for files.
+- **Question:** Which file formats and inbound relay are required at the SAP site?
+- **Decision:** Pending site review (to confirm).
+- **Date:** 2026-12-02
+
+### CONF-245
+- **Area:** ERP
+- **Status:** Open
+- **What the code does:** Receipt and envelope metadata. ErpInboundController returns a synchronous receipt. ErpInboxService dispatches by type and uses server receive time. Outbound envelopes have no version field.
+- **What the other source says:** E2 design section 5.1 lists receipt status as outbound and describes time and version on each message.
+- **Question:** Is the synchronous receipt and current metadata sufficient for the SAP middleware?
+- **Decision:** Pending site review (to confirm).
+- **Date:** 2026-12-02
+
+### CONF-246
+- **Area:** ERP
+- **Status:** Open
+- **What the code does:** Correction timing and held payloads. PostDecisionCorrectionGate applies once the linked sample is finally decided or a usage decision row exists. ErpCorrectionService can release existing correction-held rows without rebuilding them once the task closes and the sample is finally decided.
+- **What the other source says:** E2 design section 5.7 describes gating once a UsageDecision exists and directs undelivered messages to be held while QA corrects SAP manually.
+- **Question:** What is the approved disposition of correction-held messages with stale payloads?
+- **Decision:** Pending site review (to confirm).
+- **Date:** 2026-12-02
+
+### CONF-247
+- **Area:** ERP
+- **Status:** Pending merge (E2 T6)
+- **Note:** Inbox monitoring and reprocessing: `ErpInboxService.ReprocessAsync` exists in the code read for Task 7; controller route added by E2 T6 (pending merge) alongside the ERP messages monitoring UI (not a design conflict).
+- **Date:** 2026-12-02

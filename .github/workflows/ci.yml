@@ -307,3 +307,34 @@ jobs:
 
       - name: Check documents
         run: node scripts/docs/check-documents.mjs documents
+
+  # ---------------------------------------------------------------------
+  # Instrument Agent: Windows Worker Service + SQLite outbox + tests.
+  # ---------------------------------------------------------------------
+  agent:
+    name: Instrument Agent build and tests
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-agent-${{ hashFiles('agent/**/*.csproj', 'agent/Directory.Packages.props', 'agent/Directory.Build.props') }}
+          restore-keys: nuget-${{ runner.os }}-agent-
+
+      - name: Restore
+        run: dotnet restore agent/MicroLIMS.Agent.sln
+
+      - name: Build (Release)
+        run: dotnet build agent/MicroLIMS.Agent.sln --configuration Release --no-restore
+
+      - name: Test (Release)
+        run: dotnet test agent/MicroLIMS.Agent.sln --configuration Release --no-build --logger "trx;LogFileName=agent.trx" --results-directory agent/TestResults

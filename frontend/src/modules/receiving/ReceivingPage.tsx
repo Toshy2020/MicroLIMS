@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Box, Button, Snackbar, Alert } from "@mui/material";
+import { Box, Button, Snackbar, Alert, Tab, Tabs } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Trans } from "react-i18next";
@@ -14,8 +14,11 @@ import { CreatedSampleRef, SampleRecord } from "./types/receivingTypes";
 import { ReceiveService } from "./services/ReceiveService";
 import { SampleRegisterTable, SAMPLE_REGISTER_DEFAULTS } from "./components/SampleRegisterTable";
 import { NewSampleDialog } from "./dialogs/NewSampleDialog";
+import { ExpectedSamples } from "../erp/ExpectedSamples";
+import type { ExpectedSample } from "../../services/erpService";
 import { EditSampleDetailsDialog } from "./dialogs/EditSampleDetailsDialog";
 import { VoidSampleConfirmationDialog } from "./dialogs/VoidSampleConfirmationDialog";
+import { ChangeCustomerDialog } from "./dialogs/ChangeCustomerDialog";
 import { AddLaboratoryDialog } from "./dialogs/AddLaboratoryDialog";
 import { SelectRetestTestsDialog } from "./dialogs/SelectRetestTestsDialog";
 import { SampleSummaryDialog } from "../testingWorkspace/SampleSummaryDialog";
@@ -36,7 +39,7 @@ const RECEIVING_CATEGORY_NAMES = ["FinishedProduct", "RawMaterial", "PackagingMa
 // "Receive" wizard with a required target-lab choice, and a signed
 // "Add Laboratory" action for samples already on the register (requires Samples.Receive).
 export function ReceivingPage() {
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "admin"]);
   const { permissions, role } = useAuth();
   const canReceive = permissions.includes(PERMISSIONS.SAMPLES_RECEIVE);
   const canReceiveOwnLab = permissions.includes(PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB);
@@ -57,10 +60,16 @@ export function ReceivingPage() {
   const selection = useRowSelection<number>(selectionResetKey);
 
   const [samples, setSamples] = useState<SampleRecord[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [registerFailed, setRegisterFailed] = useState(false);
   const [newSampleOpen, setNewSampleOpen] = useState(false);
+  const [tab, setTab] = useState<"register" | "expected">("register");
+  const [expected, setExpected] = useState<ExpectedSample>();
+  const [expectedRevision, setExpectedRevision] = useState(0);
+  const showExpected = canReceiveOwnLab && tab === "expected";
   const [editSample, setEditSample] = useState<SampleRecord | null>(null);
   const [voidingSample, setVoidingSample] = useState<SampleRecord | null>(null);
+  const [changingCustomer, setChangingCustomer] = useState<SampleRecord | null>(null);
   const [addingLabSample, setAddingLabSample] = useState<SampleRecord | null>(null);
   const [selectingTestsSample, setSelectingTestsSample] = useState<SampleRecord | null>(null);
   const [summarySampleId, setSummarySampleId] = useState<number | null>(null);
@@ -70,6 +79,7 @@ export function ReceivingPage() {
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
+    setRegisterFailed(false);
     try {
       // Every page of every category (the workspace list API filters to a
       // single category at a time and caps a page at 100) merged into one register.
@@ -81,6 +91,7 @@ export function ReceivingPage() {
       merged.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
       setSamples(merged);
     } catch {
+      setRegisterFailed(true);
       setNotification({ text: t("toast.loadFailed"), severity: "error" });
     } finally {
       setLoading(false);
@@ -116,10 +127,6 @@ export function ReceivingPage() {
     );
   };
 
-  if (samples === null) {
-    return <WorkspaceSkeleton tiles={0} rows={6} />;
-  }
-
   return (
     <Box>
       <PageHeader
@@ -129,14 +136,14 @@ export function ReceivingPage() {
         <Box sx={{ display: "flex", gap: 1.5 }}>
           <Button
             variant="outlined"
-            onClick={() => loadRecords()}
-            disabled={loading}
+            onClick={() => { if (showExpected) setExpectedRevision(value => value + 1); else void loadRecords(); }}
+            disabled={!showExpected && loading}
             startIcon={<RefreshIcon />}
             sx={{ fontWeight: 600 }}
           >
             {t("actions.refresh")}
           </Button>
-          {canReceiveAny && (
+          {canReceiveAny && !showExpected && (
             <Button
               variant="contained"
               onClick={() => setNewSampleOpen(true)}
@@ -149,8 +156,19 @@ export function ReceivingPage() {
         </Box>
       </PageHeader>
 
-      <SampleRegisterTable
-        samples={samples}
+      {canReceiveOwnLab && <Tabs value={tab} onChange={(_, value: "register" | "expected") => setTab(value)}
+        aria-label={t("page.title")}>
+        <Tab value="register" id="receiving-register-tab" aria-controls="receiving-register-panel" label={t("admin:erp.register")} />
+        <Tab value="expected" id="receiving-expected-tab" aria-controls="receiving-expected-panel" label={t("admin:erp.expected")} />
+      </Tabs>}
+      {showExpected ? <Box role="tabpanel" id="receiving-expected-panel" aria-labelledby="receiving-expected-tab">
+        <ExpectedSamples revision={expectedRevision} onReceive={row => { setExpected(row); setNewSampleOpen(true); }} />
+      </Box> : <Box role={canReceiveOwnLab ? "tabpanel" : undefined} id="receiving-register-panel"
+        aria-labelledby={canReceiveOwnLab ? "receiving-register-tab" : undefined}>
+        {registerFailed && <Alert severity="error">{t("toast.loadFailed")}</Alert>}
+        {samples === null && !registerFailed ? <WorkspaceSkeleton tiles={0} rows={6} /> : samples && (
+          <SampleRegisterTable
+            samples={samples}
         tableKey="samples.receiving"
         tableState={tableState}
         selection={canExport ? selection : undefined}
@@ -162,15 +180,22 @@ export function ReceivingPage() {
         onViewAuditHistory={(sample) => setAuditSampleId(sample.sampleId)}
         onPrepareSample={(sample) => setSummarySampleId(sample.sampleId)}
         onVoid={canCorrect ? ((sample) => setVoidingSample(sample)) : undefined}
+        onChangeCustomer={canCorrect ? setChangingCustomer : undefined}
         onAddLaboratory={canReceive ? ((sample) => setAddingLabSample(sample)) : undefined}
-        onSelectTests={(sample) => setSelectingTestsSample(sample)}
-      />
+            onSelectTests={(sample) => setSelectingTestsSample(sample)}
+          />
+        )}
+      </Box>}
 
       {canReceiveAny && (
         <NewSampleDialog
           open={newSampleOpen}
-          onClose={() => setNewSampleOpen(false)}
-          onSuccess={handleReceiveSuccess}
+          expected={expected}
+          onClose={() => { setNewSampleOpen(false); setExpected(undefined); }}
+          onSuccess={created => {
+            if (expected) setExpectedRevision(value => value + 1);
+            handleReceiveSuccess(created);
+          }}
           allowedCategories={["product", "rm", "pm"]}
           labMode={{ kind: "choose" }}
         />
@@ -201,6 +226,9 @@ export function ReceivingPage() {
           }}
         />
       )}
+
+      {canCorrect && changingCustomer && <ChangeCustomerDialog sample={changingCustomer}
+        onClose={() => setChangingCustomer(null)} onSaved={() => { setChangingCustomer(null); void loadRecords(); }} />}
 
       {canReceive && (
         <AddLaboratoryDialog

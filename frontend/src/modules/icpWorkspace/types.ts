@@ -2,6 +2,8 @@
 // The run carries no method: the analyst lists the calibrated elements; the tests define what is measured.
 // Enums serialize as strings via JsonStringEnumConverter.
 
+import type { CapturedValueInput, ValueProvenanceDto } from "../../services/instrumentService";
+
 export type IcpRunStatus = "Open" | "Completed" | "Abandoned";
 export type IcpCalibrationStatus = "Pending" | "Confirmed";
 export type IcpRunSampleStatus = "Assigned" | "Removed";
@@ -176,9 +178,14 @@ export interface IcpConcentrationInput {
   resultPpm: number;
 }
 
+export type ValueSource = "Manual" | "Instrument" | "InstrumentOcr";
+
 export interface SaveIcpSampleEntryRequest {
   actualWeightG?: number | null;
   concentrations: IcpConcentrationInput[];
+  resultSource?: ValueSource;
+  fromOcrReport?: boolean;
+  weightCapture?: CapturedValueInput | null;
 }
 
 export interface AssignIcpSamplesRequest {
@@ -245,6 +252,7 @@ export interface IcpSampleEntryDto {
   submitted: boolean;
   canSubmit: boolean;
   canSubmitReason?: string | null;
+  weightProvenance?: ValueProvenanceDto | null;
 }
 
 export interface IcpReportSolutionDto {
@@ -261,6 +269,8 @@ export interface IcpReportElementValueDto {
   resultPpm?: number | null;
   wavelengthNm?: number | null;
   note?: string | null;
+  fromOcrReport?: boolean;
+  resultSource?: ValueSource;
 }
 
 export interface IcpReportValuesDto {
@@ -273,4 +283,6 @@ export interface IcpReportValuesDto {
   matchedIndex?: number | null;
   selectedIndex?: number | null;
   elements: IcpReportElementValueDto[];
+  isOcr?: boolean;
+  resultSource?: ValueSource;
 }

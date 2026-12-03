@@ -40,18 +40,22 @@ public class SampleApprovalService
     private readonly RetestSampleFactory _retests;
     private readonly ICompetencyGuard? _competency;
 
+    private readonly IReadOnlyList<IFinalDecisionHook> _finalDecisionHooks;
+
     public SampleApprovalService(IMicroLimsDbContext db, ReviewGateService reviewGate,
         SampleSummaryService summary, RecordArchiveService archive, ResultProjectionService resultProjection,
         ReferenceNumberGenerator refNumbers, IUserSectionScopeService scope,
         SegregationOfDutiesGuard segregationOfDuties, ITestOrderOutcomeService outcomes, OosGate oosGate,
         TimeProvider? timeProvider = null,
-        INotificationPublisher? publisher = null, ICompetencyGuard? competency = null)
+        INotificationPublisher? publisher = null, ICompetencyGuard? competency = null,
+        IEnumerable<IFinalDecisionHook>? finalDecisionHooks = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _scope = scope;
         _segregationOfDuties = segregationOfDuties;
         _db = db;
         _competency = competency;
+        _finalDecisionHooks = finalDecisionHooks?.ToList() ?? [];
         _reviewGate = reviewGate;
         _summary = summary;
         _archive = archive;
@@ -474,10 +478,17 @@ public class SampleApprovalService
 
         await _resultProjection.RefreshApprovalFieldsAsync(sample.Id);
         var document = await _summary.BuildReportDocumentAsync(sample.Id, ct);
+        ArchivedRecord? archived = null;
         if (document is not null)
         {
-            var archived = await _archive.ArchiveAsync(ReviewEntityTypes.Sample, sample.Id, document, archiveLabel, userId);
+            archived = await _archive.ArchiveAsync(ReviewEntityTypes.Sample, sample.Id, document, archiveLabel, userId, sample.CustomerId, ct);
         }
+
+        foreach (var hook in _finalDecisionHooks)
+            await hook.OnFinalDecisionAsync(sample, archived, ct);
+
+        if (_finalDecisionHooks.Count > 0)
+            await _db.SaveChangesAsync(ct);
     }
 
     private async Task PropagateOosOutcomeAsync(Sample sample, ApprovalDecision decision, int sectionHeadUserId, CancellationToken ct = default)

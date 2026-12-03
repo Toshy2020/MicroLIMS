@@ -20,7 +20,7 @@ public class ReceivingService : IReceivingService
         _validator = validator;
     }
 
-    public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request)
+    public async Task<SampleDto> ReceiveSampleAsync(ItemBasedReceiveRequest request, CancellationToken ct = default)
     {
         var errors = _validator.Validate(request);
         if (errors.Count > 0)
@@ -32,7 +32,7 @@ public class ReceivingService : IReceivingService
                 new Dictionary<string, string> { ["message"] = message });
         }
 
-        var sample = await _workflow.ReceiveAsync(request);
+        var sample = await _workflow.ReceiveAsync(request, ct);
         return TestingWorkspaceService.ToDto(sample);
     }
 }

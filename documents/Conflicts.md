@@ -1179,7 +1179,7 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Area:** REV
 - **Status:** Decided
 - **Question:** Which results should appear on the origin certificate after invalidation when several signed-plan retest samples exist?
-- **Decision:** The signed retest plan names which retest result is reportable (`ReportableRetestNumber`, bound to `ReportableSampleId` on signing); the origin certificate shows that named reportable retest result with its 21 CFR 11.50 signer manifestation (`OosReportableRetest.ResolveAsync`); the investigation report lists all retest results across all revisions and marks the reportable sample. An amended retest plan may name only one of its own retest samples as reportable (enforced by composite FK `FK_OosRetestPlans_ReportableSample`); the signed plan with the highest revision governs. A failing non-reportable retest keeps blocking origin approval (every plan sample must be approved). R3 supports one named reportable retest only; combining results (averaging etc.) is tracked separately as CONF-242 (user, 2026-11-26).
+- **Decision:** The signed retest plan names which retest result is reportable (`ReportableRetestNumber`, bound to `ReportableSampleId` on signing); the origin certificate shows that named reportable retest result with its 21 CFR 11.50 signer manifestation (`OosReportableRetest.ResolveAsync`); the investigation report lists all retest results across all revisions and marks the reportable sample. An amended retest plan may name only one of its own retest samples as reportable (enforced by composite FK `FK_OosRetestPlans_ReportableSample`); the signed plan with the highest revision governs. A failing non-reportable retest keeps blocking origin approval (every plan sample must be approved). The decision to keep one named reportable retest without combining results is recorded in CONF-242 (user, 2026-12-03).
 - **Date:** 2026-11-26
 
 ### CONF-221
@@ -1368,10 +1368,11 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-242
 - **Area:** REV / RPT
-- **Status:** Open
+- **Status:** Decided
 - **Question:** Combining several retest results (averaging, rounding, and eligibility rules) on an origin certificate after OOS invalidation.
-- **Current behavior:** R3 supports one named reportable retest (`OosRetestPlan.ReportableRetestNumber` / `ReportableSampleId`, per CONF-220). Combining several retest results needs a formula, rounding rule, and eligibility specification from the approved documents before implementation.
-- **Date:** 2026-11-26
+- **Current behavior:** R3 supports one named reportable retest (`OosRetestPlan.ReportableRetestNumber` / `ReportableSampleId`, per CONF-220).
+- **Decision (user 2026-12-03):** keep one named reportable retest per the signed retest plan (CONF-220); several retest results are not combined (no averaging). Not needed.
+- **Date:** 2026-12-03
 
 ### CONF-243
 - **Area:** MDM / RPT (D5 pre-capture SOP display)

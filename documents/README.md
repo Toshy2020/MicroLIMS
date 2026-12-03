@@ -61,7 +61,7 @@ The ERP area adds seven URS entries and seven FS entries. These are outside the 
 - FS entries: 286
 - Calculation register rows (CALC): 83
 - Conflicts (CONF) entries: 108. Open: 103. Decided: 5. (This snapshot predates the quality entries.)
-- QLT added 2026-11-25 and extended 2026-11-26 (D2 Task 9, the master-data change-control gate): 19 URS entries (URS-QLT-001..019) and 24 FS entries (FS-QLT-001..024). The R3 quality decisions are in Conflicts CONF-221 to CONF-241, all Decided or Fixed; CONF-242 (combining retest results) is Open. The totals above are the 2026-11-13 snapshot and do not include QLT.
+- QLT added 2026-11-25 and extended 2026-11-26 (D2 Task 9, the master-data change-control gate): 19 URS entries (URS-QLT-001..019) and 24 FS entries (FS-QLT-001..024). The R3 quality decisions are in Conflicts CONF-221 to CONF-241, all Decided or Fixed; CONF-242 was decided on 2026-12-03 and retains one named reportable retest with no averaging. The totals above are the 2026-11-13 snapshot and do not include QLT.
 
 | Area | URS entries | FS entries |
 |---|---|---|

@@ -71,8 +71,10 @@ test("malformed_id_fails", () => {
 });
 
 test("missing_root_folder_fails", () => {
-  const errors = checkDocuments(path.join(here, "fixtures", "nope"), repoRoot).errors;
-  assertError(errors, "nope");
+  const missingRoot = path.join(here, "fixtures", "nope");
+  assert.deepEqual(checkDocuments(missingRoot, repoRoot).errors, [
+    `${missingRoot}:1 documents folder not found`,
+  ]);
 });
 
 // Document Control IDs used in code must still resolve after the move.

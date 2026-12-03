@@ -307,12 +307,13 @@ describe("SpecificationWizard", () => {
     await waitFor(() => expect((saveButton as HTMLButtonElement).disabled).toBe(false));
     await user.click(saveButton);
 
-    await waitFor(() => expect(SpecificationService.create).toHaveBeenCalledTimes(1));
+    // The wizard closes after the save callbacks and asynchronous draft cleanup.
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(SpecificationService.create).toHaveBeenCalledTimes(1);
     expect(vi.mocked(SpecificationService.create).mock.calls[0][0]).toStrictEqual(
       SPEC_PAYLOAD_FIXTURES.range
     );
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("creates CountTiered fixture payload and shows table wording on Review", async () => {

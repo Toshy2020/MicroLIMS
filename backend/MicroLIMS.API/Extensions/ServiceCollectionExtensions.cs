@@ -370,6 +370,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Infrastructure.Erp.AgentFileErpTransport>();
         services.AddScoped<MicroLIMS.Application.Interfaces.IIntegrationChannelRouter, MicroLIMS.Infrastructure.Erp.IntegrationChannelRouter>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.IntegrationOutboxDispatcher>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.WebhookService>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.WebhookEventWriter>();
+        services.AddScoped<MicroLIMS.Application.Services.PublicApi.WebhookDeliveryState>();
+        services.AddScoped<IFinalDecisionHook>(sp => sp.GetRequiredService<MicroLIMS.Application.Services.PublicApi.WebhookEventWriter>());
+        services.AddSingleton<IWebhookEndpointValidator, MicroLIMS.Infrastructure.Erp.WebhookEndpointValidator>();
+        services.AddScoped<IChannelOutboxTransport, MicroLIMS.Infrastructure.Erp.WebhookTransport>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpOutboundAgentService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ExpectedSampleService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpDecisionPayloadBuilder>();

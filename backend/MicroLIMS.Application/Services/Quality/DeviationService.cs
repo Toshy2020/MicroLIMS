@@ -5,6 +5,7 @@ using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Domain.Enums;
@@ -16,7 +17,8 @@ namespace MicroLIMS.Application.Services.Quality;
 
 public sealed partial class DeviationService(IMicroLimsDbContext db, QualityRecordCore core,
     PermissionService permissions, IUserSectionScopeService scope, SegregationOfDutiesGuard duties, ILabClock clock,
-    QualityDueDateService dueDates, IQualityNotifier? notifier = null, ILogger<DeviationService>? logger = null)
+    QualityDueDateService dueDates, IQualityNotifier? notifier = null, ILogger<DeviationService>? logger = null,
+    WebhookEventWriter? webhooks = null)
 {
     public async Task<DeviationDto> RaiseAsync(RaiseDeviationRequest request, uint? expectedVersion, int userId,
         string? ip = null, CancellationToken ct = default)
@@ -44,6 +46,12 @@ public sealed partial class DeviationService(IMicroLimsDbContext db, QualityReco
         var record = await core.CreateAsync(QualityRecordType.Deviation,
             new(request.Title, request.Description, request.SectionId, request.Links), userId, ct,
             initialDeviation: detail, fromSource: fromSource);
+        if (webhooks is not null)
+        {
+            await webhooks.WriteAsync(WebhookEventWriter.DeviationOpened, nameof(QualityRecord),
+                record.Id, record.Number, record.SectionId, null, ct);
+            await db.SaveChangesAsync(ct);
+        }
         return DeviationDto.From(record, detail);
     }
 
@@ -188,6 +196,12 @@ public sealed partial class DeviationService(IMicroLimsDbContext db, QualityReco
             detail.Status = QualityDeviationStatus.Closed;
             await core.SignStepAsync(record, QualityStepKind.DeviationClosed, SignatureMeaning.QualityClosed,
                 new { detail.CapaRequired, CapaId = capaId }, password, null, userId, ip, ct);
+            if (webhooks is not null)
+            {
+                await webhooks.WriteAsync(WebhookEventWriter.DeviationClosed, nameof(QualityRecord),
+                    record.Id, record.Number, record.SectionId, null, ct);
+                await db.SaveChangesAsync(ct);
+            }
         }, ct);
         await NotifyAsync(n => n.ClosedAsync(dto.Id, CancellationToken.None), dto.Id);
         return dto;

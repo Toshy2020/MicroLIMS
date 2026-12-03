@@ -238,6 +238,8 @@ public class SampleReviewService
         _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{reviewerUserId}");
 
         await _db.SaveChangesAsync(ct);
+        if (opened && investigation is not null)
+            await _oos.QueueOpenedWebhookAsync(investigation, ct);
         return investigation is null && excursion is null
             ? null
             : (investigation?.Id ?? 0, opened, phaseTwoStarted, excursion?.Id, excursionOpened);

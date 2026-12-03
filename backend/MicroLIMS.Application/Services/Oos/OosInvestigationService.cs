@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Monitoring;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -10,7 +11,8 @@ namespace MicroLIMS.Application.Services.Oos;
 
 public sealed partial class OosInvestigationService(
     IMicroLimsDbContext db, OosOpeningRule rule, ReferenceNumberGenerator numbers, TimeProvider time, ILabClock clock,
-    IUserSectionScopeService scope, PermissionService permissions, SegregationOfDutiesGuard duties, IElectronicSignatureService signatures)
+    IUserSectionScopeService scope, PermissionService permissions, SegregationOfDutiesGuard duties, IElectronicSignatureService signatures,
+    WebhookEventWriter? webhooks = null)
 {
     public async Task<OosInvestigation?> OpenForReviewedSectionAsync(
         Sample sample, int sectionId, IReadOnlyCollection<TestOrder> reviewedOrders, int reviewerUserId,
@@ -99,6 +101,16 @@ public sealed partial class OosInvestigationService(
             ? await ApplyReviewedExcursionsAsync(sample, sectionId, reviewerUserId, excursions, now, ct)
             : default;
         return (oosInvestigation, oosOpened, phaseTwoStarted, excursion, excursionOpened);
+    }
+
+    internal async Task QueueOpenedWebhookAsync(OosInvestigation investigation, CancellationToken ct)
+    {
+        if (webhooks is null)
+            return;
+
+        await webhooks.WriteAsync(WebhookEventWriter.OosOpened, nameof(OosInvestigation),
+            investigation.Id, investigation.Number, investigation.SectionId, null, ct);
+        await db.SaveChangesAsync(ct);
     }
 
     internal Task<OosInvestigation?> LockOpenAsync(IQueryable<OosInvestigation> candidates, CancellationToken ct = default) =>

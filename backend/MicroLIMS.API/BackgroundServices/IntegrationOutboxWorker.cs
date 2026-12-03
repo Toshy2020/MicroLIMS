@@ -1,6 +1,7 @@
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.BackgroundJobs;
 using MicroLIMS.Application.Services.Erp;
+using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.API.BackgroundServices;
 
@@ -15,6 +16,7 @@ public sealed class IntegrationOutboxWorker : BackgroundService
     private readonly ILogger<IntegrationOutboxWorker> _logger;
     private readonly TimeSpan _interval;
     private readonly bool _enabled;
+    private readonly IntegrationOutboxChannel? _channel;
     private readonly IBackgroundJobRunRecorder? _recorder;
 
     public IntegrationOutboxWorker(
@@ -27,7 +29,15 @@ public sealed class IntegrationOutboxWorker : BackgroundService
         _logger = logger;
         _recorder = recorder;
 
-        _enabled = configuration.GetValue("Erp:Outbound:Enabled", false);
+        var erpEnabled = configuration.GetValue("Erp:Outbound:Enabled", false);
+        var webhooksEnabled = configuration.GetValue("Webhooks:Enabled", true);
+        _enabled = erpEnabled || webhooksEnabled;
+        _channel = (erpEnabled, webhooksEnabled) switch
+        {
+            (true, false) => IntegrationOutboxChannel.Erp,
+            (false, true) => IntegrationOutboxChannel.Webhook,
+            _ => null
+        };
         var seconds = configuration.GetValue("Erp:Outbound:IntervalSeconds", 30);
         _interval = TimeSpan.FromSeconds(Math.Max(5, seconds));
     }
@@ -37,7 +47,7 @@ public sealed class IntegrationOutboxWorker : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         scope.ServiceProvider.GetRequiredService<IMicroLimsDbContext>().CurrentSystemProcessName = ProcessName;
         var dispatcher = scope.ServiceProvider.GetRequiredService<IntegrationOutboxDispatcher>();
-        return await dispatcher.DispatchBatchAsync(ct: cancellationToken);
+        return await dispatcher.DispatchBatchAsync(ct: cancellationToken, channel: _channel);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -45,7 +55,7 @@ public sealed class IntegrationOutboxWorker : BackgroundService
         if (!_enabled)
         {
             _logger.LogInformation(
-                "Integration outbox worker is disabled (Erp:Outbound:Enabled). No outbox messages will be dispatched automatically.");
+                "Integration outbox worker is disabled for both ERP and webhooks.");
             return;
         }
 

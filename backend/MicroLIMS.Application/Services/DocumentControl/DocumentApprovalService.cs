@@ -11,6 +11,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Notifications;
+using MicroLIMS.Application.Services.PublicApi;
 
 namespace MicroLIMS.Application.Services.DocumentControl;
 
@@ -22,6 +23,7 @@ public class DocumentApprovalService : IDocumentApprovalService
     private readonly IElectronicSignatureService _signatureService;
     private readonly TimeProvider _time;
     private readonly INotificationPublisher _publisher;
+    private readonly WebhookEventWriter? _webhooks;
 
     public DocumentApprovalService(
         IMicroLimsDbContext db,
@@ -29,7 +31,8 @@ public class DocumentApprovalService : IDocumentApprovalService
         IDocumentAuthorizationService auth,
         IElectronicSignatureService signatureService,
         TimeProvider? timeProvider = null,
-        INotificationPublisher? publisher = null)
+        INotificationPublisher? publisher = null,
+        WebhookEventWriter? webhooks = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -37,6 +40,7 @@ public class DocumentApprovalService : IDocumentApprovalService
         _auth = auth;
         _signatureService = signatureService;
         _publisher = publisher ?? new NotificationPublisher(db, _time);
+        _webhooks = webhooks;
     }
 
     private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
@@ -732,6 +736,9 @@ public class DocumentApprovalService : IDocumentApprovalService
         await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}");
 
         _db.CurrentUserId = userId;
+        if (!isFutureEffective && _webhooks is not null)
+            await _webhooks.WriteAsync(WebhookEventWriter.RevisionEffective, nameof(DocumentRevision),
+                revision.Id, revision.RevisionNumber, master.SectionId, null);
         await _db.SaveChangesAsync();
 
         // Semantic Audit Trail for Part 11 Signature & Approval (DC-URS-077, DC-URS-079, FS-1b-077)

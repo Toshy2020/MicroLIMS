@@ -4582,6 +4582,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("WebhookSubscriptionId")
+                        .HasColumnType("integer");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -4592,6 +4595,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("MessageGuid")
                         .IsUnique();
+
+                    b.HasIndex("WebhookSubscriptionId");
 
                     b.HasIndex("OrderingKey", "Id");
 
@@ -10747,6 +10752,52 @@ namespace MicroLIMS.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ClientId", "Resource", "SectionId"), false);
 
                     b.ToTable("ServiceAccountScopes");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ConsecutiveFailuresSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<string[]>("Events")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PausedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecretProtected")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("WebhookSubscriptions");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.QualificationAttachment", b =>
@@ -17728,6 +17779,16 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Erp.IntegrationOutboxMessage", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", "WebhookSubscription")
+                        .WithMany()
+                        .HasForeignKey("WebhookSubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("WebhookSubscription");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ErrorLog", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.Incident", "Incident")
@@ -19710,6 +19771,17 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.PublicApi.WebhookSubscription", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationClient", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.QualificationAttachment", b =>

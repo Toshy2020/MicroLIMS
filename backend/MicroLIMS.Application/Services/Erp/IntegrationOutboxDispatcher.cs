@@ -9,6 +9,7 @@ using MicroLIMS.Application.DTOs.Erp;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Notifications;
+using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -40,6 +41,7 @@ public sealed class IntegrationOutboxDispatcher
     private readonly ILabClock _clock;
     private readonly INotificationPublisher? _notifications;
     private readonly ILogger<IntegrationOutboxDispatcher>? _logger;
+    private readonly WebhookDeliveryState? _webhooks;
 
     /// <summary>
     /// Internal test hook invoked inside <see cref="ClaimNextEligibleAsync"/> after acquiring the
@@ -55,7 +57,8 @@ public sealed class IntegrationOutboxDispatcher
         IConfiguration configuration,
         ILabClock? clock = null,
         INotificationPublisher? notifications = null,
-        ILogger<IntegrationOutboxDispatcher>? logger = null)
+        ILogger<IntegrationOutboxDispatcher>? logger = null,
+        WebhookDeliveryState? webhooks = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _router = router ?? throw new ArgumentNullException(nameof(router));
@@ -65,6 +68,7 @@ public sealed class IntegrationOutboxDispatcher
         _clock = clock ?? LabClock.Default;
         _notifications = notifications;
         _logger = logger;
+        _webhooks = webhooks;
     }
 
     public static TimeSpan RetryDelayForAttempt(int attemptNumber) => attemptNumber switch
@@ -75,13 +79,14 @@ public sealed class IntegrationOutboxDispatcher
         _ => TimeSpan.FromMinutes(60)
     };
 
-    public async Task<int?> DispatchBatchAsync(int maxMessages = DefaultBatchSize, CancellationToken ct = default)
+    public async Task<int?> DispatchBatchAsync(int maxMessages = DefaultBatchSize, CancellationToken ct = default,
+        IntegrationOutboxChannel? channel = null)
     {
         var limit = Math.Max(1, maxMessages);
         var processed = 0;
         while (processed < limit && !ct.IsCancellationRequested)
         {
-            if (!await DispatchOnceAsync(ct))
+            if (!await DispatchOnceAsync(ct, channel))
                 break;
             processed++;
         }
@@ -89,7 +94,7 @@ public sealed class IntegrationOutboxDispatcher
         return processed > 0 ? processed : null;
     }
 
-    public async Task<bool> DispatchOnceAsync(CancellationToken ct = default)
+    public async Task<bool> DispatchOnceAsync(CancellationToken ct = default, IntegrationOutboxChannel? channel = null)
     {
         var now = _clock.UtcNow.UtcDateTime;
         var maxAttempts = Math.Max(1, GetIntConfig("Erp:MaxAttempts", DefaultMaxAttempts));
@@ -100,15 +105,17 @@ public sealed class IntegrationOutboxDispatcher
         var pickupTimeout = TimeSpan.FromMinutes(Math.Max(1, GetIntConfig("Erp:Outbound:AgentPickupTimeoutMinutes", DefaultAgentPickupTimeoutMinutes)));
 
         // 0. Recover expired Sending leases / timed-out agent pickups before claiming new work.
-        await RecoverExpiredSendingAsync(now, maxAttempts, ct);
+        await RecoverExpiredSendingAsync(now, maxAttempts, channel, ct);
 
         // 1. Short transaction 1: claim the oldest eligible Pending row with FOR UPDATE SKIP LOCKED.
-        var claimed = await ClaimNextEligibleAsync(now, now + sendLease, ct);
+        var claimed = await ClaimNextEligibleAsync(now, now + sendLease, channel, ct);
         if (claimed is null)
             return false;
 
         // 2. Transport step: strictly OUTSIDE any database transaction.
         var result = await ExecuteTransportAsync(claimed, timeoutSeconds, ct);
+        if (claimed.Channel == IntegrationOutboxChannel.Webhook && _webhooks is not null)
+            return await _webhooks.CompleteAsync(claimed, result, ct);
 
         // 3. Short transaction 2: guarded completion (never overwrites Delivered or a newer attempt).
         var (persisted, failedOutbox) = await CompleteDeliveryAsync(claimed, result, maxAttempts, pickupTimeout, ct);
@@ -172,7 +179,7 @@ public sealed class IntegrationOutboxDispatcher
         return new ErpOutboxRetryDto(message.Id, message.MessageGuid, IntegrationOutboxStatus.Pending, 0, now);
     }
 
-    private async Task RecoverExpiredSendingAsync(DateTime now, int maxAttempts, CancellationToken ct)
+    private async Task RecoverExpiredSendingAsync(DateTime now, int maxAttempts, IntegrationOutboxChannel? channel, CancellationToken ct)
     {
         List<IntegrationOutboxMessage> failedNotifications = new();
         const string timeoutReason = "Delivery lease or agent pickup timed out.";
@@ -187,11 +194,13 @@ public sealed class IntegrationOutboxDispatcher
                 FROM "IntegrationOutboxMessages" AS candidate
                 WHERE candidate."Status" = {0}
                   AND candidate."NextAttemptAtUtc" <= {1}
+                  AND ({2} = 0 OR candidate."Channel" = {2})
                 ORDER BY candidate."Id"
                 FOR UPDATE OF candidate SKIP LOCKED
                 """,
                 (int)IntegrationOutboxStatus.Sending,
-                now)
+                now,
+                (int?)channel ?? 0)
                 .ToListAsync(ct);
 
             if (expiredIds.Count == 0)
@@ -210,7 +219,7 @@ public sealed class IntegrationOutboxDispatcher
                 row.LastError = timeoutReason;
                 row.PickedUpByAgentCode = null;
                 row.PickedUpAtUtc = null;
-                if (row.Attempts >= maxAttempts)
+                if (row.Channel == IntegrationOutboxChannel.Erp && row.Attempts >= maxAttempts)
                 {
                     row.Status = IntegrationOutboxStatus.Failed;
                     failedNotifications.Add(row);
@@ -233,7 +242,8 @@ public sealed class IntegrationOutboxDispatcher
         else
         {
             var expired = await _db.IntegrationOutboxMessages
-                .Where(m => m.Status == IntegrationOutboxStatus.Sending && m.NextAttemptAtUtc <= now)
+                .Where(m => m.Status == IntegrationOutboxStatus.Sending && m.NextAttemptAtUtc <= now
+                    && (channel == null || m.Channel == channel))
                 .OrderBy(m => m.Id)
                 .ToListAsync(ct);
 
@@ -245,7 +255,7 @@ public sealed class IntegrationOutboxDispatcher
                 row.LastError = timeoutReason;
                 row.PickedUpByAgentCode = null;
                 row.PickedUpAtUtc = null;
-                if (row.Attempts >= maxAttempts)
+                if (row.Channel == IntegrationOutboxChannel.Erp && row.Attempts >= maxAttempts)
                 {
                     row.Status = IntegrationOutboxStatus.Failed;
                     failedNotifications.Add(row);
@@ -267,17 +277,23 @@ public sealed class IntegrationOutboxDispatcher
             await NotifyDeliveryFailedSafeAsync(failed, ct);
     }
 
-    private async Task<IntegrationOutboxMessage?> ClaimNextEligibleAsync(DateTime now, DateTime leaseUntil, CancellationToken ct)
+    private async Task<IntegrationOutboxMessage?> ClaimNextEligibleAsync(DateTime now, DateTime leaseUntil,
+        IntegrationOutboxChannel? channel, CancellationToken ct)
     {
         if (!_db.Database.IsRelational())
         {
             var candidate = await _db.IntegrationOutboxMessages
                 .Where(m => m.Status == IntegrationOutboxStatus.Pending
                     && m.NextAttemptAtUtc <= now
+                    && (channel == null || m.Channel == channel)
+                    && (m.Channel != IntegrationOutboxChannel.Webhook || WebhookDeliveryState.Eligible(_db)
+                        .Any(s => s.Id == m.WebhookSubscriptionId))
                     && !_db.IntegrationOutboxMessages.Any(prior =>
-                        prior.OrderingKey == m.OrderingKey
-                        && prior.Id < m.Id
-                        && prior.Status != IntegrationOutboxStatus.Delivered))
+                        prior.Channel == m.Channel && prior.OrderingKey == m.OrderingKey
+                        && (prior.Id < m.Id || (m.Channel == IntegrationOutboxChannel.Webhook
+                            && prior.Status == IntegrationOutboxStatus.Sending))
+                        && prior.Status != IntegrationOutboxStatus.Delivered
+                        && (m.Channel != IntegrationOutboxChannel.Webhook || prior.Status != IntegrationOutboxStatus.Failed)))
                 .OrderBy(m => m.Id)
                 .FirstOrDefaultAsync(ct);
 
@@ -302,12 +318,22 @@ public sealed class IntegrationOutboxDispatcher
             FROM "IntegrationOutboxMessages" AS candidate
             WHERE candidate."Status" = {0}
               AND candidate."NextAttemptAtUtc" <= {1}
+              AND ({7} = 0 OR candidate."Channel" = {7})
+              AND (candidate."Channel" <> {3} OR EXISTS (
+                  SELECT 1 FROM "WebhookSubscriptions" AS subscription
+                  JOIN "IntegrationClients" AS account ON account."Id" = subscription."AccountId"
+                  WHERE subscription."Id" = candidate."WebhookSubscriptionId"
+                    AND subscription."IsActive" AND subscription."PausedAtUtc" IS NULL
+                    AND account."IsActive" AND account."Kind" = {4}
+              ))
               AND NOT EXISTS (
                   SELECT 1
                   FROM "IntegrationOutboxMessages" AS prior
-                  WHERE prior."OrderingKey" = candidate."OrderingKey"
-                    AND prior."Id" < candidate."Id"
+                  WHERE prior."Channel" = candidate."Channel"
+                    AND prior."OrderingKey" = candidate."OrderingKey"
+                    AND (prior."Id" < candidate."Id" OR (candidate."Channel" = {3} AND prior."Status" = {6}))
                     AND prior."Status" <> {2}
+                    AND (candidate."Channel" <> {3} OR prior."Status" <> {5})
               )
             ORDER BY candidate."Id"
             LIMIT 1
@@ -315,7 +341,12 @@ public sealed class IntegrationOutboxDispatcher
             """,
             (int)IntegrationOutboxStatus.Pending,
             now,
-            (int)IntegrationOutboxStatus.Delivered)
+            (int)IntegrationOutboxStatus.Delivered,
+            (int)IntegrationOutboxChannel.Webhook,
+            (int)IntegrationClientKind.ServiceAccount,
+            (int)IntegrationOutboxStatus.Failed,
+            (int)IntegrationOutboxStatus.Sending,
+            (int?)channel ?? 0)
             .ToListAsync(ct);
 
         if (claimedIds.Count == 0)
@@ -408,7 +439,12 @@ public sealed class IntegrationOutboxDispatcher
             _logger?.LogWarning(
                 "Outbox dispatch timed out after {TimeoutSeconds}s for message {MessageId} ({MessageGuid}).",
                 timeoutSeconds, claimed.Id, claimed.MessageGuid);
-            return new DeliveryResult(Succeeded: false, ErrorMessage: $"Outbox dispatch timed out after {timeoutSeconds}s.");
+            return new DeliveryResult(Succeeded: false, ErrorMessage: claimed.Channel == IntegrationOutboxChannel.Webhook
+                ? MessageCodes.WebhookTimeout : $"Outbox dispatch timed out after {timeoutSeconds}s.");
+        }
+        catch (Exception) when (claimed.Channel == IntegrationOutboxChannel.Webhook)
+        {
+            return new DeliveryResult(Succeeded: false, ErrorMessage: MessageCodes.WebhookDeliveryFailed);
         }
         catch (Exception ex)
         {

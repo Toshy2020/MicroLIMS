@@ -148,7 +148,11 @@ describe("InvestigationPage", () => {
     renderInvestigation(["Oos.View"], "Reviewer");
 
     expect(await screen.findByRole("heading", { name: "Attachments" })).toBeTruthy();
-    expect(OosTrackingService.getDocuments).toHaveBeenCalledWith("OOS1126042", expect.anything());
+    // The heading renders before AttachmentsPanel's load effect runs, so on a busy
+    // runner the call can land just after the heading appears: wait for it.
+    await waitFor(() =>
+      expect(OosTrackingService.getDocuments).toHaveBeenCalledWith("OOS1126042", expect.anything())
+    );
     expect(screen.queryByLabelText(/^Upload file\. Accepted formats/)).toBeNull();
 
     cleanup();

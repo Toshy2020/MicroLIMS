@@ -18,13 +18,9 @@ public class RetireCalibrationRunsMigrationTests
     [PostgresFact]
     public async Task Migration_RepairsMisSavedHplcTest_AndKeepsItsData()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -87,13 +83,7 @@ public class RetireCalibrationRunsMigrationTests
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.tables WHERE table_name = 'TestAnalytes'"));
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE table_name = 'Specifications' AND column_name = 'TestAnalyteId'"));
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE table_name = 'ParameterResults' AND column_name = 'ValidityRecordItemId'"));
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        });
     }
 
     internal static async Task<(int order, int analysis, int result)> OrderChain(NpgsqlConnection c, string code)
@@ -151,13 +141,6 @@ public class RetireCalibrationRunsMigrationTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return Convert.ToInt64(await cmd.ExecuteScalarAsync());
-    }
-
-    internal static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await Exec(c, sql);
     }
 
     internal static async Task Exec(NpgsqlConnection c, string sql)

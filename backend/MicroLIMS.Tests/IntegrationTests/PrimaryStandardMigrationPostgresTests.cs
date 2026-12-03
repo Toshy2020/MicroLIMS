@@ -17,13 +17,9 @@ public class PrimaryStandardMigrationPostgresTests
     [PostgresFact]
     public async Task Migration_PromotesTitrantStandards_AndRevertsOnDown()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -65,11 +61,7 @@ public class PrimaryStandardMigrationPostgresTests
 
             Assert.Equal(0, await Scalar(c, $"SELECT \"Category\" FROM \"MaterialMasterEntries\" WHERE \"Id\" = {khp}"));
             Assert.Equal(6, await Scalar(c, $"SELECT \"MaterialType\" FROM \"Materials\" WHERE \"Id\" = {khpLot}"));
-        }
-        finally
-        {
-            await ScratchPostgresDatabase.DropAsync(admin, name);
-        }
+        });
     }
 
     // Inserts one row; every NOT NULL column without a default gets a type-based filler unless overridden.
@@ -116,13 +108,6 @@ public class PrimaryStandardMigrationPostgresTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return Convert.ToInt64(await cmd.ExecuteScalarAsync());
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await Exec(c, sql);
     }
 
     private static async Task Exec(NpgsqlConnection c, string sql)

@@ -8,12 +8,19 @@ namespace MicroLIMS.Tests.Fixtures;
 // PostgresTestConfiguration and validated before DROP, so a misconfigured environment cannot drop a real database.
 public static class ScratchPostgresDatabase
 {
+    // Shared across ScratchPostgresDatabase and PostgresTestFixture so CREATE DATABASE and DROP DATABASE
+    // never execute concurrently against template1 / pg_database.
+    private static readonly SemaphoreSlim DatabaseDdlLock = new(1, 1);
+
+    // Serialisation via DatabaseDdlLock is the fix for parallel contention; this timeout covers a slow disk, not contention.
+    internal const int DatabaseDdlCommandTimeoutSeconds = 120;
+
     public static async Task RunAsync(Func<string, Task> body)
     {
         var admin = PostgresTestConfiguration.AdminConnectionString!;
         var name = PostgresTestConfiguration.NewTestDatabaseName();
         var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
+        await ExecAdminDdlAsync(admin, $"CREATE DATABASE \"{name}\"");
         try
         {
             await body(cs);
@@ -29,13 +36,16 @@ public static class ScratchPostgresDatabase
     // and must not fail an otherwise green test.
     public static async Task DropAsync(string admin, string name)
     {
-        NpgsqlConnection.ClearAllPools();
         PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
+        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
+        using (var scratchConn = new NpgsqlConnection(cs))
+            NpgsqlConnection.ClearPool(scratchConn);
+
         for (var attempt = 1; attempt <= 5; attempt++)
         {
             try
             {
-                await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+                await ExecAdminDdlAsync(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
                 return;
             }
             catch (PostgresException ex) when (ex.SqlState == "42501" || ex.SqlState == "55006")
@@ -49,11 +59,33 @@ public static class ScratchPostgresDatabase
     public static MicroLimsDbContext NewContext(string connectionString) =>
         new(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(connectionString).Options);
 
-    private static async Task Exec(string cs, string sql)
+    internal static async Task WithAdminDdlConnectionAsync(string adminConnectionString, Func<NpgsqlConnection, Task> action)
     {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await using var cmd = new NpgsqlCommand(sql, c);
-        await cmd.ExecuteNonQueryAsync();
+        var unpooledAdmin = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Pooling = false
+        }.ConnectionString;
+
+        await DatabaseDdlLock.WaitAsync();
+        try
+        {
+            await using var c = new NpgsqlConnection(unpooledAdmin);
+            await c.OpenAsync();
+            await action(c);
+        }
+        finally
+        {
+            DatabaseDdlLock.Release();
+        }
     }
+
+    private static Task ExecAdminDdlAsync(string adminConnectionString, string sql) =>
+        WithAdminDdlConnectionAsync(adminConnectionString, async c =>
+        {
+            await using var cmd = new NpgsqlCommand(sql, c)
+            {
+                CommandTimeout = DatabaseDdlCommandTimeoutSeconds
+            };
+            await cmd.ExecuteNonQueryAsync();
+        });
 }

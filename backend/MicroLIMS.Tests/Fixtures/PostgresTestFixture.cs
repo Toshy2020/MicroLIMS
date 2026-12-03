@@ -97,22 +97,20 @@ public class PostgresTestFixture : IAsyncLifetime
         _testConnectionString =
             PostgresTestConfiguration.BuildTestConnectionString(_adminConnectionString, _testDatabaseName);
 
-        // 1. Create the isolated test database
-        await using (var adminConn = new NpgsqlConnection(_adminConnectionString))
+        // 1. Create the isolated test database (serialised with scratch DB DDL on an unpooled admin connection)
+        await ScratchPostgresDatabase.WithAdminDdlConnectionAsync(_adminConnectionString, async adminConn =>
         {
-            await adminConn.OpenAsync();
-
             // The name is per-run, so nothing should exist - but a DROP
             // IF EXISTS keeps the fixture idempotent if a previous run was
             // killed mid-flight. Guarded like every other destructive call.
             await DropDatabaseAsync(adminConn, _testDatabaseName);
 
-            await using (var createCmd = adminConn.CreateCommand())
-            {
-                createCmd.CommandText = $"CREATE DATABASE \"{_testDatabaseName}\";";
-                await createCmd.ExecuteNonQueryAsync();
-            }
-        }
+            await using var createCmd = adminConn.CreateCommand();
+            // Serialisation via DatabaseDdlLock is the fix for parallel contention; this timeout covers a slow disk, not contention.
+            createCmd.CommandTimeout = ScratchPostgresDatabase.DatabaseDdlCommandTimeoutSeconds;
+            createCmd.CommandText = $"CREATE DATABASE \"{_testDatabaseName}\";";
+            await createCmd.ExecuteNonQueryAsync();
+        });
 
         IsAvailable = true;
 
@@ -217,9 +215,14 @@ public class PostgresTestFixture : IAsyncLifetime
 
         try
         {
-            await using var adminConn = new NpgsqlConnection(_adminConnectionString);
-            await adminConn.OpenAsync();
-            await DropDatabaseAsync(adminConn, _testDatabaseName);
+            if (_testConnectionString is not null)
+            {
+                using var testConn = new NpgsqlConnection(_testConnectionString);
+                NpgsqlConnection.ClearPool(testConn);
+            }
+
+            await ScratchPostgresDatabase.WithAdminDdlConnectionAsync(_adminConnectionString,
+                adminConn => DropDatabaseAsync(adminConn, _testDatabaseName));
         }
         catch
         {
@@ -248,6 +251,8 @@ public class PostgresTestFixture : IAsyncLifetime
         }
 
         await using var dropCmd = adminConn.CreateCommand();
+        // Serialisation via DatabaseDdlLock is the fix for parallel contention; this timeout covers a slow disk, not contention.
+        dropCmd.CommandTimeout = ScratchPostgresDatabase.DatabaseDdlCommandTimeoutSeconds;
         dropCmd.CommandText = $"DROP DATABASE IF EXISTS \"{databaseName}\";";
         await dropCmd.ExecuteNonQueryAsync();
     }

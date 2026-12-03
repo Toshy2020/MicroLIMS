@@ -20,13 +20,9 @@ public class IcpTestLevelElementsMigrationTests
     [PostgresFact]
     public async Task Migration_RemovesOldIcpData_KeepsEverythingElse_AndCreatesTheNewSchema()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -93,12 +89,6 @@ public class IcpTestLevelElementsMigrationTests
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('IcpMethods', 'IcpMethodElements', 'IcpCcvReadings', 'IcpSampleReplicates', 'IcpReplicateConcentrations')"));
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE table_name = 'Specifications' AND column_name = 'IcpMethodElementId'"));
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE table_name = 'IcpRuns' AND column_name IN ('IcpMethodId', 'MethodSnapshotJson')"));
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        });
     }
 }

@@ -17,13 +17,9 @@ public class PhyschemAreasMigrationPostgresTests
     [PostgresFact]
     public async Task Migration_BackfillsTestAreasFromSpecifications_AndDownDropsColumns()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -65,13 +61,7 @@ public class PhyschemAreasMigrationPostgresTests
 
             await migrator.MigrateAsync(Before);
             Assert.Equal(0L, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE column_name = 'PhyschemArea'"));
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        });
     }
 
     private static async Task<int> Section(NpgsqlConnection c, string code)
@@ -126,13 +116,6 @@ public class PhyschemAreasMigrationPostgresTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return Convert.ToInt64(await cmd.ExecuteScalarAsync());
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await Exec(c, sql);
     }
 
     private static async Task Exec(NpgsqlConnection c, string sql)

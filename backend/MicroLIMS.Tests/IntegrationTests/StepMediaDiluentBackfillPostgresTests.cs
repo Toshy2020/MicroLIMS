@@ -19,13 +19,9 @@ public class StepMediaDiluentBackfillPostgresTests
     [PostgresFact]
     public async Task Migration_LinksStepMediaAndDiluentTypesToProducts_ReportsTheRest_AndAuditsEverything()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -101,11 +97,7 @@ public class StepMediaDiluentBackfillPostgresTests
             // The old DiluentTypes.MaterialId is gone; the new unique index allows one row per product on a step.
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM information_schema.columns WHERE table_name = 'DiluentTypes' AND column_name = 'MaterialId'"));
             await Assert.ThrowsAsync<PostgresException>(() => StepMediumWithProduct(c, s1, tsb));
-        }
-        finally
-        {
-            await ScratchPostgresDatabase.DropAsync(admin, name);
-        }
+        });
     }
 
     private static Task<int> Lot(NpgsqlConnection c, int section, string batch, int? product) =>
@@ -169,13 +161,5 @@ public class StepMediaDiluentBackfillPostgresTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return (string)(await cmd.ExecuteScalarAsync())!;
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await using var cmd = new NpgsqlCommand(sql, c);
-        await cmd.ExecuteNonQueryAsync();
     }
 }

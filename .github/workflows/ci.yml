@@ -1,8 +1,8 @@
 name: CI
 
 # Build and test gate. This workflow deliberately does NOT deploy anything -
-# it ends at a green build. Deployment remains a separate, manual concern
-# (see DEPLOYMENT.md).
+# it ends at a green build. A green run on main triggers the separate
+# "Deploy backend" workflow (deploy-backend.yml; see DEPLOYMENT.md).
 on:
   pull_request:
   push:
@@ -173,6 +173,26 @@ jobs:
           name: backend-test-results
           path: backend/TestResults/*.trx
           retention-days: 7
+
+  # ---------------------------------------------------------------------
+  # Deployable image: build backend/Dockerfile exactly as the deploy
+  # workflow does and start it in Production mode against an empty
+  # PostgreSQL 18 database. Catches a broken image, a failing migration,
+  # or a startup check that crashes the API before a merge, not on Render.
+  # Builds only - nothing is pushed or deployed from here.
+  # ---------------------------------------------------------------------
+  docker-image:
+    name: API image build and startup smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -f backend/Dockerfile -t microlims-api:ci backend
+
+      - name: Smoke test (Production mode, fresh PostgreSQL 18)
+        run: scripts/Deployment/docker-smoke-test.sh microlims-api:ci
 
   # ---------------------------------------------------------------------
   # Migration drift: has the model changed without a migration being

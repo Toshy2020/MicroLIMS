@@ -1,0 +1,125 @@
+name: Deploy backend
+
+# Builds the API image on GitHub's runners and tells Render to run it.
+#
+# Why: compiling MicroLIMS.Persistence (hundreds of migrations, >100 MB of
+# generated C#) needs several GB of memory. Render's builder ran out partway
+# through `dotnet publish` and the deploy died without a compiler error.
+# Render now only pulls a finished image; it never compiles anything.
+#
+# Gates, in order - a failure at any of them leaves production untouched:
+#   1. CI must have passed on the exact commit (workflow_run on main).
+#   2. The image must start in Production mode, apply every migration to an
+#      empty PostgreSQL 18 database and answer /health/ready with 200
+#      (scripts/Deployment/docker-smoke-test.sh).
+#   3. Only then is the image pushed to GHCR and Render's deploy hook called.
+#      Render still runs its own health check before switching traffic.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deploys run one at a time and are never cancelled half-way.
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, smoke-test and deploy API image
+    # Only a green CI run for a push to main, or a manual run from main.
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+      actions: read     # find the previous successful deploy
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI actually tested, not whatever main points at now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Resolve image name
+        run: |
+          sha="$(git rev-parse HEAD)"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          echo "Deploying $sha as $image:$sha"
+
+      - name: Build image
+        run: |
+          docker build \
+            -f backend/Dockerfile \
+            -t "$IMAGE:$SHA" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=$SHA" \
+            backend
+
+      - name: Smoke test (Production mode, fresh PostgreSQL 18)
+        run: scripts/Deployment/docker-smoke-test.sh "$IMAGE:$SHA"
+
+      - name: Push image to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:$SHA" "$IMAGE:latest"
+          docker push "$IMAGE:$SHA"
+          docker push "$IMAGE:latest"
+
+      # Render only applies migrations when APPLY_MIGRATIONS=true. With it off
+      # and new migrations in the image, /health/ready answers 503 and Render
+      # keeps the old version running - so say so before deploying.
+      - name: Check for new migrations since the last deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-backend.yml/runs?branch=main&status=success&per_page=1" \
+                    --jq '.workflow_runs[0].head_sha // empty' || true)"
+          if [ -z "$prev" ] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then
+            echo "No previous successful deploy found; skipping the migration comparison."
+            exit 0
+          fi
+          added="$(git diff --name-only --diff-filter=A "$prev" "$SHA" -- backend/MicroLIMS.Persistence/Migrations \
+                    | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' || true)"
+          if [ -n "$added" ]; then
+            count="$(echo "$added" | wc -l)"
+            echo "::warning::This deploy adds $count database migration(s). Render must have APPLY_MIGRATIONS=true for this deploy, or /health/ready returns 503 and Render keeps the previous version. Set it back to false afterwards."
+            {
+              echo "### ⚠️ $count new database migration(s) in this deploy"
+              echo "Set \`APPLY_MIGRATIONS=true\` on Render for this deploy, then back to \`false\`."
+              echo '```'
+              echo "$added"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No new migrations since $prev."
+          fi
+
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set. The image $IMAGE:$SHA was pushed but Render was not told to deploy it. See DEPLOYMENT.md, Step 2."
+            exit 1
+          fi
+          img_url="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$IMAGE:$SHA")"
+          curl -fsS -X POST -o /dev/null "${RENDER_DEPLOY_HOOK_URL}&imgURL=${img_url}"
+          echo "Render deploy requested for $IMAGE:$SHA"
+          echo "Deployed image: \`$IMAGE:$SHA\`" >> "$GITHUB_STEP_SUMMARY"

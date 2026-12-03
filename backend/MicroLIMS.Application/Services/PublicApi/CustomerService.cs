@@ -19,10 +19,16 @@ public sealed class CustomerService(IMicroLimsDbContext db)
         c => new CustomerDto(c.Id, c.Code, c.Name, c.IsActive);
 
     public async Task<IReadOnlyList<CustomerDto>> ListAsync(
-        int afterId = 0, int pageSize = 25, CancellationToken ct = default)
+        int afterId = 0, int pageSize = 25, CancellationToken ct = default) =>
+        await ListCoreAsync(afterId, pageSize, activeOnly: false, ct);
+
+    public Task<IReadOnlyList<CustomerDto>> ListActiveAsync(int afterId, int pageSize, CancellationToken ct) =>
+        ListCoreAsync(afterId, pageSize, activeOnly: true, ct);
+
+    private async Task<IReadOnlyList<CustomerDto>> ListCoreAsync(int afterId, int pageSize, bool activeOnly, CancellationToken ct)
     {
         var (_, size) = Paging.Normalize(1, pageSize, defaultPageSize: 25);
-        return await db.Customers.AsNoTracking().Where(c => c.Id > afterId)
+        return await db.Customers.AsNoTracking().Where(c => c.Id > afterId && (!activeOnly || c.IsActive))
             .OrderBy(c => c.Id).Take(size).Select(Project).ToListAsync(ct);
     }
 

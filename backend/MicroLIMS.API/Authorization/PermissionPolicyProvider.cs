@@ -13,6 +13,8 @@ namespace MicroLIMS.API.Authorization;
 // standard DefaultAuthorizationPolicyProvider.
 public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 {
+    public const string ActiveCustomerLookup = "Customers.ActiveLookup";
+
     public const string OosContributeOrManage = "Oos.ContributeOrManage";
 
     public const string QualityApproveOrInvestigate = "Quality.ApproveOrInvestigate";
@@ -27,6 +29,8 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public static IReadOnlyList<string> PermissionsFor(string policyName) => policyName switch
     {
+        ActiveCustomerLookup => [PermissionConstants.CustomersManage, PermissionConstants.SamplesReceiveOwnLab,
+            PermissionConstants.SamplesCorrect, PermissionConstants.ApiManage],
         OosContributeOrManage => [PermissionConstants.OosContribute, PermissionConstants.OosManage],
         QualityApproveOrInvestigate => [PermissionConstants.QualityApprove, PermissionConstants.QualityInvestigate],
         QualityApproveOrMasterDataManage => [PermissionConstants.QualityApprove, PermissionConstants.MasterDataManage],
@@ -56,7 +60,7 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
-        if (policyName is OosContributeOrManage or QualityApproveOrInvestigate or QualityApproveOrMasterDataManage or InstrumentsReadOrConfigure or InstrumentsReadOrManageChecks or InstrumentsSubmitFrame)
+        if (policyName is ActiveCustomerLookup or OosContributeOrManage or QualityApproveOrInvestigate or QualityApproveOrMasterDataManage or InstrumentsReadOrConfigure or InstrumentsReadOrManageChecks or InstrumentsSubmitFrame)
         {
             var permissions = PermissionsFor(policyName);
             return Task.FromResult<AuthorizationPolicy?>(new AuthorizationPolicyBuilder()

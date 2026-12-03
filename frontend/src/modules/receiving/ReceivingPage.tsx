@@ -18,6 +18,7 @@ import { ExpectedSamples } from "../erp/ExpectedSamples";
 import type { ExpectedSample } from "../../services/erpService";
 import { EditSampleDetailsDialog } from "./dialogs/EditSampleDetailsDialog";
 import { VoidSampleConfirmationDialog } from "./dialogs/VoidSampleConfirmationDialog";
+import { ChangeCustomerDialog } from "./dialogs/ChangeCustomerDialog";
 import { AddLaboratoryDialog } from "./dialogs/AddLaboratoryDialog";
 import { SelectRetestTestsDialog } from "./dialogs/SelectRetestTestsDialog";
 import { SampleSummaryDialog } from "../testingWorkspace/SampleSummaryDialog";
@@ -38,8 +39,7 @@ const RECEIVING_CATEGORY_NAMES = ["FinishedProduct", "RawMaterial", "PackagingMa
 // "Receive" wizard with a required target-lab choice, and a signed
 // "Add Laboratory" action for samples already on the register (requires Samples.Receive).
 export function ReceivingPage() {
-  const { t } = useTranslation("receiving");
-  const { t: erp } = useTranslation("admin");
+  const { t } = useTranslation(["receiving", "admin"]);
   const { permissions, role } = useAuth();
   const canReceive = permissions.includes(PERMISSIONS.SAMPLES_RECEIVE);
   const canReceiveOwnLab = permissions.includes(PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB);
@@ -69,6 +69,7 @@ export function ReceivingPage() {
   const showExpected = canReceiveOwnLab && tab === "expected";
   const [editSample, setEditSample] = useState<SampleRecord | null>(null);
   const [voidingSample, setVoidingSample] = useState<SampleRecord | null>(null);
+  const [changingCustomer, setChangingCustomer] = useState<SampleRecord | null>(null);
   const [addingLabSample, setAddingLabSample] = useState<SampleRecord | null>(null);
   const [selectingTestsSample, setSelectingTestsSample] = useState<SampleRecord | null>(null);
   const [summarySampleId, setSummarySampleId] = useState<number | null>(null);
@@ -157,8 +158,8 @@ export function ReceivingPage() {
 
       {canReceiveOwnLab && <Tabs value={tab} onChange={(_, value: "register" | "expected") => setTab(value)}
         aria-label={t("page.title")}>
-        <Tab value="register" id="receiving-register-tab" aria-controls="receiving-register-panel" label={erp("erp.register")} />
-        <Tab value="expected" id="receiving-expected-tab" aria-controls="receiving-expected-panel" label={erp("erp.expected")} />
+        <Tab value="register" id="receiving-register-tab" aria-controls="receiving-register-panel" label={t("admin:erp.register")} />
+        <Tab value="expected" id="receiving-expected-tab" aria-controls="receiving-expected-panel" label={t("admin:erp.expected")} />
       </Tabs>}
       {showExpected ? <Box role="tabpanel" id="receiving-expected-panel" aria-labelledby="receiving-expected-tab">
         <ExpectedSamples revision={expectedRevision} onReceive={row => { setExpected(row); setNewSampleOpen(true); }} />
@@ -179,6 +180,7 @@ export function ReceivingPage() {
         onViewAuditHistory={(sample) => setAuditSampleId(sample.sampleId)}
         onPrepareSample={(sample) => setSummarySampleId(sample.sampleId)}
         onVoid={canCorrect ? ((sample) => setVoidingSample(sample)) : undefined}
+        onChangeCustomer={canCorrect ? setChangingCustomer : undefined}
         onAddLaboratory={canReceive ? ((sample) => setAddingLabSample(sample)) : undefined}
             onSelectTests={(sample) => setSelectingTestsSample(sample)}
           />
@@ -224,6 +226,9 @@ export function ReceivingPage() {
           }}
         />
       )}
+
+      {canCorrect && changingCustomer && <ChangeCustomerDialog sample={changingCustomer}
+        onClose={() => setChangingCustomer(null)} onSaved={() => { setChangingCustomer(null); void loadRecords(); }} />}
 
       {canReceive && (
         <AddLaboratoryDialog

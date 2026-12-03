@@ -90,6 +90,7 @@ export interface CreatedSampleRef {
 
 // Mirrors backend SampleDto exactly.
 export interface SampleRecord {
+  customerId?: number | null;
   id?: number;
   sampleId: number;
   // Row version, sent back as If-Match when this record is edited.
@@ -169,6 +170,7 @@ export interface SampleCorrectionPayload {
 
 // Mirrors backend ItemBasedReceiveRequest (Product/RM/PM).
 export interface ItemBasedReceiveRequest {
+  customerId?: number | null;
   itemId: number;
   causeOfTestingId: number;
   sampleQuantity: string;
@@ -290,6 +292,7 @@ export interface SampleKpiCounts {
 }
 
 export interface ReceiveRowItem {
+  customerId?: number | null;
   id: string; // unique client-side key for row rendering
   itemId?: number | "";
   previousProductItemId?: number | null;

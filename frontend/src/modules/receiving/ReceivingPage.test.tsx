@@ -3,6 +3,8 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { publicApiService } from "../../services/publicApiService";
 import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
@@ -14,6 +16,7 @@ import { ReceivingPage } from "./ReceivingPage";
 import { exportLogService } from "../../components/lab/table/services/exportLogService";
 import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
 
+vi.mock("../../services/publicApiService", () => ({ publicApiService: { activeCustomers: vi.fn() } }));
 vi.mock("./services/ReceiveService", () => ({
   ReceiveService: {
     getRecordsPaged: vi.fn(),
@@ -85,17 +88,17 @@ const createdSample: SampleRecord = {
 
 function renderPage() {
   return render(
-    <ThemeProvider theme={lightTheme}>
+    <PinnedLightTheme>
       <AuthProvider>
         <MemoryRouter>
           <ReceivingPage />
         </MemoryRouter>
       </AuthProvider>
-    </ThemeProvider>
+    </PinnedLightTheme>
   );
 }
 
-async function receiveRawMaterialSample(user: ReturnType<typeof userEvent.setup>) {
+async function receiveRawMaterialSample(user: ReturnType<typeof userEvent.setup>, chooseCustomer = false) {
   const receiveButton = await screen.findByRole("button", { name: "Receive" });
   await user.click(receiveButton);
 
@@ -113,6 +116,10 @@ async function receiveRawMaterialSample(user: ReturnType<typeof userEvent.setup>
   const sampledByInput = screen.getByPlaceholderText("Sampled By");
   await user.type(sampledByInput, "Analyst Alice");
 
+  if (chooseCustomer) {
+    await user.click(await screen.findByRole("combobox", { name: "Customer for row 1" }));
+    await user.click(await screen.findByRole("option", { name: /Demo Customer/ }));
+  }
   await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
 }
 
@@ -137,6 +144,7 @@ describe("ReceivingPage label printing offer", () => {
       { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", testCount: 1 }
     ]);
     vi.mocked(ReceiveService.itemGrades).mockResolvedValue([]);
+    vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true }]);
 
     vi.mocked(masterDataOptions.getCausesOfTesting).mockResolvedValue([{ id: 1, name: "Routine" }]);
     vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([{ id: 1, name: "Analyst Alice" }]);
@@ -155,7 +163,7 @@ describe("ReceivingPage label printing offer", () => {
     localStorage.clear();
   });
 
-  it("offers label printing after sample is created", async () => {
+  it("saves the selected customer with the receipt and offers label printing", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.getStatus).mockResolvedValue([
       {
@@ -169,9 +177,12 @@ describe("ReceivingPage label printing offer", () => {
     ]);
 
     renderPage();
-    await receiveRawMaterialSample(user);
+    await receiveRawMaterialSample(user, true);
 
     expect(await screen.findByText("Print labels")).toBeTruthy();
+    expect(ReceiveService.receiveBatch).toHaveBeenCalledWith(expect.objectContaining({
+      items: [expect.objectContaining({ customerId: 51, itemId: 11 })],
+    }));
     expect(await screen.findByText("RM-2026-0501")).toBeTruthy();
   }, 15000);
 

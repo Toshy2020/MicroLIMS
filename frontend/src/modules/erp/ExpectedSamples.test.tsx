@@ -8,10 +8,12 @@ import { erpService, type ExpectedSample } from "../../services/erpService";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { ReceivingPage } from "../receiving/ReceivingPage";
 import { ReceiveService } from "../receiving/services/ReceiveService";
+import { publicApiService } from "../../services/publicApiService";
 import { labelService } from "../../services/labelService";
 
 vi.mock("../receiving/services/ReceiveService", () => ({ ReceiveService: { getRecordsPaged: vi.fn() } }));
 vi.mock("../../services/labelService", () => ({ labelService: { getStatus: vi.fn() } }));
+vi.mock("../../services/publicApiService", () => ({ publicApiService: { activeCustomers: vi.fn() } }));
 vi.mock("../../services/erpService", () => ({ erpService: { expectedSamples: vi.fn(), receiveExpected: vi.fn() } }));
 vi.mock("../../services/masterDataOptions", () => ({
   masterDataOptions: { getCausesOfTesting: vi.fn(), getSamplers: vi.fn(), getProductionStages: vi.fn() },
@@ -31,6 +33,7 @@ it("opens registration with the SAP values and submits the expected-sample recei
   vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([]);
   vi.mocked(masterDataOptions.getProductionStages).mockResolvedValue([]);
   vi.mocked(ReceiveService.getRecordsPaged).mockRejectedValue(new Error("Register unavailable"));
+  vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true }]);
   vi.mocked(labelService.getStatus).mockResolvedValue([]);
   localStorage.setItem("microlims_permissions", JSON.stringify(["Samples.ReceiveOwnLab"]));
   render(<PinnedLightTheme><MemoryRouter><AuthProvider><ReceivingPage /></AuthProvider></MemoryRouter></PinnedLightTheme>);
@@ -40,13 +43,15 @@ it("opens registration with the SAP values and submits the expected-sample recei
   expect(dialog.getByLabelText<HTMLInputElement>("Inspection lot").value).toBe("SAP-205");
   expect(dialog.getByLabelText<HTMLInputElement>("Batch").value).toBe("B-42");
   expect(dialog.getByLabelText<HTMLInputElement>("SAP lot quantity").value).toBe("5 g");
+  await user.click(await dialog.findByRole("combobox", { name: "Customer" }));
+  await user.click(await screen.findByRole("option", { name: /Demo Customer/ }));
   await user.type(dialog.getByLabelText(/Sample quantity/), "2 g");
   await user.click(await dialog.findByRole("combobox", { name: /Cause of testing/ }));
   await user.click(await screen.findByRole("option", { name: "Routine receipt" }));
   await user.type(dialog.getByRole("combobox", { name: /Sampled by/ }), "Sam");
   await user.click(dialog.getByRole("button", { name: "Receive" }));
   await waitFor(() => expect(erpService.receiveExpected).toHaveBeenCalledWith(4, expect.objectContaining({
-    controlNumber: "C-2", sampledBy: "Sam", causeOfTestingId: 8, sampleQuantity: "2 g",
+    customerId: 51, controlNumber: "C-2", sampledBy: "Sam", causeOfTestingId: 8, sampleQuantity: "2 g",
   })));
   expect(await screen.findByText("No expected samples")).toBeTruthy();
 });

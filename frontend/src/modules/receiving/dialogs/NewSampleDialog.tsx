@@ -74,6 +74,7 @@ function pickReceivingDraft(values: { rows: ReceiveRowItem[] }): Partial<{ rows:
       previousProductBatchNumber: r.previousProductBatchNumber,
       techniques: r.techniques ? [...r.techniques] : [],
       productionStage: r.productionStage,
+      customerId: r.customerId,
       waterSamplingPointId: r.waterSamplingPointId,
       departmentId: r.departmentId,
       machineId: r.machineId,
@@ -494,6 +495,7 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
         category: "Product",
         items: rows.map((row) => ({
           itemId: Number(row.itemId),
+          ...(row.customerId != null ? { customerId: row.customerId } : {}),
           causeOfTestingId: Number(row.causeOfTestingId),
           sampleQuantity: row.sampleQuantity || "",
           sampledBy: row.sampledBy || "",
@@ -773,6 +775,7 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
           category && (
             <MultiSampleEntryGrid
               category={category}
+              showCustomer
               rows={rows}
               masterData={masterData}
               labMode={labMode}

@@ -113,6 +113,7 @@ export interface ExpectedSample {
   supplier: string | null;
   supplierBatch: string | null;
   sectionIds: number[];
+  customerId?: number | null;
 }
 interface ExpectedReceipt {
   sampleQuantity: string;
@@ -122,6 +123,7 @@ interface ExpectedReceipt {
   productionStage?: string;
   grade?: string;
   controlNumber?: string;
+  customerId?: number | null;
 }
 export const erpService = {
   async messages(direction: ErpDirection, params: ErpFilter, signal: AbortSignal) {

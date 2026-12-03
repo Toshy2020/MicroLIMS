@@ -33,11 +33,10 @@ const MEANING_STATEMENT = "I void this sample record; it is struck from the regi
 
 export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "admin"]);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
-  const { t: erp } = useTranslation("admin");
   const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -246,7 +245,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
           />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={erp("erp.approvalTitle")} meaning={erp("erp.correctionMeaning")}
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
         onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}

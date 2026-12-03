@@ -41,7 +41,7 @@ const MEANING_STATEMENT = "I add this laboratory to the sample; it creates that 
 // labs already have a TestOrder on this sample.
 export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation("receiving");
+  const { t } = useTranslation(["receiving", "admin"]);
   const [options, setOptions] = useState<ReceiptLabOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -49,7 +49,6 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
-  const { t: erp } = useTranslation("admin");
   const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
 
   useEffect(() => {
@@ -260,7 +259,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={erp("erp.approvalTitle")} meaning={erp("erp.correctionMeaning")}
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
         onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}

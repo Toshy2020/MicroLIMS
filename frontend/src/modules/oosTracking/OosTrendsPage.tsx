@@ -3,6 +3,7 @@ import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Select, Stack, T
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
+import { CsvExportButton } from "../../components/lab/CsvExportButton";
 import { PageHeader } from "../../components/PageHeader";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { TrendTable, type TrendColumn } from "../../components/lab/TrendTable";
@@ -61,19 +62,23 @@ export function OosTrendsPage() {
     return () => controller.abort();
   }, [sectionsAttempt]);
 
+  const currentFilter = useCallback((): OosTrendFilter => ({
+    groupBy,
+    ...(fromDate && { from: fromDate }),
+    ...(toDate && { to: toDate }),
+    ...(kind && { kind }),
+    ...(sectionId !== "" && { sectionId })
+  }), [groupBy, fromDate, toDate, kind, sectionId]);
+
   useEffect(() => {
     const controller = new AbortController();
-    const filter: OosTrendFilter = { groupBy };
-    if (fromDate) filter.from = fromDate;
-    if (toDate) filter.to = toDate;
-    if (kind) filter.kind = kind;
-    if (sectionId !== "") filter.sectionId = sectionId;
 
     setLoading(true);
     setError(null);
     oosTrendsService
-      .getTrends(filter, controller.signal)
+      .getTrends(currentFilter(), controller.signal)
       .then((res) => {
+        if (controller.signal.aborted) return;
         setReport(res);
         setLoading(false);
       })
@@ -84,7 +89,7 @@ export function OosTrendsPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [groupBy, fromDate, toDate, kind, sectionId, attempt, t]);
+  }, [currentFilter, attempt, t]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -116,6 +121,7 @@ export function OosTrendsPage() {
         <Button component={Link} to="/oos-tracking" startIcon={<ArrowBackIcon />}>
           {t("investigation.backToRegister")}
         </Button>
+        <CsvExportButton loading={loading} exportCsv={() => oosTrendsService.exportCsv(currentFilter())} />
       </PageHeader>
 
       <Stack spacing={2}>

@@ -148,6 +148,17 @@ def verify(secret: str, timestamp: str, signature: str,
 
 The sender retries transient failures after approximately 1, 5 and 15 minutes, then hourly. It pauses the subscription after 24 hours of consecutive delivery failures and notifies the owner contact and administrators. Resolve connectivity or receiver failures before resuming. Use an absolute HTTPS URL with public DNS addresses only, without credentials or fragments. MicroLIMS checks addresses again when connecting, rejects private and other disallowed addresses, and disallows redirects. The receiver should answer promptly within the five-second delivery timeout.
 
+## Administrative access-log export
+
+Signed-in staff with `Api.ViewAccessLog` can export matching access-log entries as UTF-8 CSV through
+`GET /api/public-api/access-log/export`. The optional `clientId` filters by account. The export includes all
+matching rows, newest first. Requests matching more than 10,000 rows are refused.
+The file contains log and account IDs, the key record ID, method, path,
+allow-listed query parameters, status code, result count, duration, UTC timestamp and client IP.
+The key prefix, credentials and correlation IDs (which may originate in a request header) are excluded.
+Each download records the exporting user, filters and row count
+in the data export log as `ApiAccessLogCsv`.
+
 ## Versioning
 
 Changes to v1 are additive. Consumers should tolerate additional fields and handle values they do not recognize. Breaking changes require a new API version. MicroLIMS provides at least six months’ notice before retiring an old version.

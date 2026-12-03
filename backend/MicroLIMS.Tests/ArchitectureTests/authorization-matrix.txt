@@ -46,6 +46,7 @@ AfterCleaningMasterDataController.GetMachines(): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachine(Int32, UpdateMachineRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePart(Int32, UpdateMachinePartRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePartConfiguration(Int32, UpdateMachinePartConfigRequest, CancellationToken): SystemAdministrator,SectionHead
+ApiAccessLogController.Export(DataExportAuditService, TimeProvider, Nullable`1, CancellationToken): SystemAdministrator,Qa
 ApiAccessLogController.List(Nullable`1, Nullable`1, Int32, CancellationToken): SystemAdministrator,Qa
 ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -605,6 +606,7 @@ OosInvestigationsController.AddressDeviationRequest(Int32, OosDeviationAddressRe
 OosInvestigationsController.AnswerChecklist(Int32, Int32, String, OosChecklistAnswerRequest, CancellationToken): SectionHead,Analyst
 OosInvestigationsController.CloseExcursion(Int32, CloseExcursionRequest, CancellationToken): SectionHead
 OosInvestigationsController.Conclude(Int32, ConcludeRequest, CancellationToken): SectionHead
+OosInvestigationsController.ExportTrends(DataExportAuditService, TimeProvider, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 OosInvestigationsController.GetById(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 OosInvestigationsController.GetFacts(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 OosInvestigationsController.GetForSample(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -682,6 +684,7 @@ QualityConfigController.SetSectionSetting(Int32, UpdateQualitySectionSettingRequ
 QualityRecordsController.AddComment(Int32, AddQualityCommentRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.AddLink(Int32, QualityLinkRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.DownloadAttachment(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+QualityRecordsController.ExportTrends(DataExportAuditService, TimeProvider, String, Nullable`1, Nullable`1, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.ForTarget(QualityLinkTargetType, Int32, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.GetById(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.GetDashboard(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa

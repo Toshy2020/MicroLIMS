@@ -1,3 +1,4 @@
+import { downloadServerCsv } from "./csvDownload";
 import { apiClient } from "./apiClient";
 import type { QualityLinkTargetType } from "./qualityService";
 
@@ -62,6 +63,9 @@ export interface QualityTrendFilter {
 }
 
 export const qualityTrendsService = {
+  exportCsv: (filter: QualityTrendFilter) =>
+    downloadServerCsv("/quality-records/trends/export", filter, "microlims-quality-trends.csv"),
+
   async getTrends(filter: QualityTrendFilter, signal?: AbortSignal): Promise<QualityTrendReportDto> {
     return (await apiClient.get("/quality/trends", { params: filter, signal })).data.data;
   }

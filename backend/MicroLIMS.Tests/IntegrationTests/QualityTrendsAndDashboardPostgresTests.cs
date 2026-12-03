@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Net;
+using MicroLIMS.Infrastructure.Authentication;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
@@ -91,6 +95,81 @@ public sealed class QualityTrendsAndDashboardPostgresTests(PostgresTestFixture f
         db.DocumentSections.Add(s2);
         await db.SaveChangesAsync();
         return (sections[0], s2.Id);
+    }
+
+    [PostgresFact]
+    public async Task Quality_trends_csv_respects_filters_and_section_scope_and_records_the_export()
+    {
+        var clock = new MutableClock(Utc(2088, 6, 2));
+        int headId;
+        int roleId;
+        int permissionVersion;
+        int sectionA;
+        int sectionB;
+        var sectionName = $"=1+2-{Guid.NewGuid():N}";
+        await using (var arrange = Context(clock))
+        {
+            sectionB = (await TwoSectionsAsync(arrange)).SectionB;
+            var departmentId = await arrange.DocumentSections.AsNoTracking()
+                .Where(s => s.Id == sectionB).Select(s => s.DepartmentId).SingleAsync();
+            var visibleSection = new DocumentSection
+            {
+                Name = sectionName, Code = $"CSV-{Guid.NewGuid():N}"[..10],
+                DepartmentId = departmentId, IsActive = true
+            };
+            arrange.DocumentSections.Add(visibleSection);
+            await arrange.SaveChangesAsync();
+            sectionA = visibleSection.Id;
+            headId = await CreateUserAsync(arrange, RoleType.SectionHead, sectionA, "Export Head A");
+            var headB = await CreateUserAsync(arrange, RoleType.SectionHead, sectionB, "Export Head B");
+            var role = await arrange.Users.AsNoTracking().Where(u => u.Id == headId)
+                .Select(u => new { u.RoleId, Version = u.Role!.PermissionVersion }).SingleAsync();
+            roleId = role.RoleId;
+            permissionVersion = role.Version;
+
+            var deviations = new DeviationService(arrange, Core(arrange, clock), new PermissionService(arrange),
+                new UserSectionScopeService(arrange), new SegregationOfDutiesGuard(arrange),
+                new LabClock(clock, TimeZoneInfo.Utc), new QualityDueDateService(arrange));
+            await deviations.RaiseAsync(new RaiseDeviationRequest("Visible export row", "Desc",
+                clock.CurrentUtc, null, "Action", sectionA, null), null, headId);
+            await deviations.RaiseAsync(new RaiseDeviationRequest("Out of scope export row", "Desc",
+                clock.CurrentUtc, null, "Action", sectionB, null), null, headB);
+            clock.CurrentUtc = Utc(2088, 5, 2);
+            await deviations.RaiseAsync(new RaiseDeviationRequest("Out of range export row", "Desc",
+                clock.CurrentUtc, null, "Action", sectionA, null), null, headId);
+        }
+
+        clock.CurrentUtc = Utc(2088, 7, 2);
+        var (app, http) = await new ErpClientAndSchemaPostgresTests(fixture).StartHostAsync(clock);
+        await using var host = app;
+        using var client = http;
+        string token;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var permissions = await scope.ServiceProvider.GetRequiredService<PermissionService>()
+                .GetPermissionCodesForRoleAsync(roleId);
+            token = scope.ServiceProvider.GetRequiredService<IJwtTokenService>()
+                .IssueToken(headId.ToString(CultureInfo.InvariantCulture), nameof(RoleType.SectionHead),
+                    permissions, roleId, permissionVersion);
+        }
+
+        using var response = await ErpClientAndSchemaPostgresTests.SendAsync(http, HttpMethod.Get,
+            "/api/quality-records/trends/export?groupBy=section&from=2088-06-01&to=2088-06-30&repeatWindowDays=14",
+            bearer: token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
+        var lines = (await response.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Equal("Row Type,Group Key,Group,Total,Open,Closed,Cancelled,Rejected," +
+            "Average Days to Close,On-Time Rate,CAPA Effectiveness Rate,Cause Category ID,Cause," +
+            "Target Type,Target ID,Target,Occurrences,First Raised UTC,Last Raised UTC,Record Numbers", lines[0]);
+        Assert.StartsWith($"Group,{sectionA},'{sectionName},1,1,0,", lines[1]);
+
+        await using var verify = Context(clock);
+        var log = await verify.DataExportLogs.AsNoTracking()
+            .SingleAsync(l => l.UserId == headId && l.ExportType == "QualityTrendsCsv");
+        Assert.Equal(1, log.RowCount);
+        Assert.Contains("\"RepeatWindowDays\":14", log.FilterJson);
     }
 
     [PostgresFact]

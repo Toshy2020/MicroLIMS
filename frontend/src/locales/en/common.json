@@ -1,4 +1,10 @@
 {
+  "csvExport": {
+    "label": "Export CSV",
+    "loading": "Wait for the data to finish loading.",
+    "exporting": "Preparing the CSV download.",
+    "failed": "Could not export CSV."
+  },
   "actions": {
     "save": "Save",
     "cancel": "Cancel",

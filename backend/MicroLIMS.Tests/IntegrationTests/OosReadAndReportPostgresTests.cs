@@ -1,4 +1,8 @@
+using System.Globalization;
+using System.Net;
 using System.Security.Claims;
+using Microsoft.Extensions.DependencyInjection;
+using MicroLIMS.Infrastructure.Authentication;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +43,82 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     ];
 
     private static DateTime Utc(int month, int day, int hour = 9) => new(2026, month, day, hour, 0, 0, DateTimeKind.Utc);
+
+    [PostgresFact]
+    public async Task Oos_trends_csv_respects_filters_and_section_scope_and_records_the_export()
+    {
+        var lab = await _seed.SectionAsync();
+        var otherLab = await _seed.SectionAsync();
+        var head = await _seed.UserAsync(RoleType.SectionHead, ViewCodes, lab);
+        var openedAt = Utc(8, 20);
+        var causeName = $"=1+2-{Guid.NewGuid():N}";
+        int causeId;
+        int permissionVersion;
+
+        var visible = await _seed.SampleAsync(lab, SampleStatus.InTesting, ApprovalStatus.Pending, WorkflowStep.Running);
+        var outsideScope = await _seed.SampleAsync(otherLab, SampleStatus.InTesting, ApprovalStatus.Pending, WorkflowStep.Running);
+        var outsideDates = await _seed.SampleAsync(lab, SampleStatus.InTesting, ApprovalStatus.Pending, WorkflowStep.Running);
+        var outsideKind = await _seed.SampleAsync(lab, SampleStatus.InTesting, ApprovalStatus.Pending, WorkflowStep.Running);
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            permissionVersion = await arrange.Roles.AsNoTracking().Where(r => r.Id == head.RoleId)
+                .Select(r => r.PermissionVersion).SingleAsync();
+            var cause = new OosCauseCategory { Name = causeName, IsActive = true };
+            arrange.OosCauseCategories.Add(cause);
+            await arrange.SaveChangesAsync();
+            causeId = cause.Id;
+            OosInvestigation Investigation(int sampleId, int sectionId, DateTime opened, OosInvestigationKind kind) => new()
+            {
+                Number = $"OOS-CSV-{Guid.NewGuid():N}"[..19],
+                Kind = kind,
+                Status = OosInvestigationStatus.PhaseOne,
+                SampleId = sampleId,
+                SectionId = sectionId,
+                OpenedAtUtc = opened,
+                OpenedByUserId = head.Id,
+                PhaseOneCauseCategoryId = causeId,
+                TemplateSnapshotJson = """{"items":[]}"""
+            };
+            arrange.OosInvestigations.AddRange(
+                Investigation(visible.Sample.Id, lab.Id, openedAt, OosInvestigationKind.Oos),
+                Investigation(outsideScope.Sample.Id, otherLab.Id, openedAt, OosInvestigationKind.Oos),
+                Investigation(outsideDates.Sample.Id, lab.Id, openedAt.AddMonths(-1), OosInvestigationKind.Oos),
+                Investigation(outsideKind.Sample.Id, lab.Id, openedAt, OosInvestigationKind.Excursion));
+            await arrange.SaveChangesAsync();
+        }
+
+        var time = new ErpClientAndSchemaPostgresTests.MutableTimeProvider(openedAt.AddDays(2));
+        var (app, http) = await new ErpClientAndSchemaPostgresTests(fixture).StartHostAsync(time);
+        await using var host = app;
+        using var client = http;
+        string token;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            token = scope.ServiceProvider.GetRequiredService<IJwtTokenService>()
+                .IssueToken(head.Id.ToString(CultureInfo.InvariantCulture), nameof(RoleType.SectionHead),
+                    ViewCodes, head.RoleId, permissionVersion);
+        }
+
+        const string path = "/api/oos-investigations/trends/export?groupBy=cause&kind=Oos&from=2026-08-20&to=2026-08-20";
+        using var response = await ErpClientAndSchemaPostgresTests.SendAsync(http, HttpMethod.Get, path, bearer: token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
+        var lines = (await response.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        const string header = "Group Key,Group,Total,Open,Concluded,Confirmed,Invalidated,Excursion Closed,Median Working Days to Conclude";
+        Assert.Equal(new[] { header, $"{causeId},'{causeName},1,1,0,0,0,0," }, lines);
+
+        using var other = await ErpClientAndSchemaPostgresTests.SendAsync(http, HttpMethod.Get,
+            $"{path}&sectionId={otherLab.Id}", bearer: token);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        Assert.Equal(header + "\r\n", await other.Content.ReadAsStringAsync());
+
+        await using var verify = fixture.CreateDbContext();
+        var logs = await verify.DataExportLogs.AsNoTracking()
+            .Where(l => l.UserId == head.Id && l.ExportType == "OosTrendsCsv")
+            .OrderBy(l => l.RowCount).ToListAsync();
+        Assert.Equal(new[] { 0, 1 }, logs.Select(l => l.RowCount));
+        Assert.Contains($"\"sectionId\":{otherLab.Id}", logs[0].FilterJson);
+    }
 
     [PostgresFact]
     public async Task Kpi_oos_rate_and_retest_rate_unchanged_for_fixed_dataset()

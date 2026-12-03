@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +11,7 @@ import { laboratorySectionService } from "../../services/laboratorySectionServic
 
 vi.mock("../../services/oosTrendsService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../services/oosTrendsService")>();
-  return { ...actual, oosTrendsService: { getTrends: vi.fn() } };
+  return { ...actual, oosTrendsService: { getTrends: vi.fn(), exportCsv: vi.fn() } };
 });
 
 vi.mock("../../services/laboratorySectionService", () => ({
@@ -136,6 +137,32 @@ describe("OosTrendsPage", () => {
         expect.anything()
       )
     );
+  });
+
+  it("exports the selected OOS filters and reports download failure", async () => {
+    const user = userEvent.setup();
+    const toastError = vi.spyOn(toast, "error");
+    vi.mocked(oosTrendsService.exportCsv).mockRejectedValueOnce(new Error("offline"));
+    try {
+      renderPage();
+      await screen.findByText("Analyst technique");
+      await user.type(screen.getByLabelText("Opened from"), "2026-02-01");
+      await user.type(screen.getByLabelText("Opened to"), "2026-02-28");
+      await user.click(screen.getByRole("combobox", { name: /Kind/ }));
+      await user.click(screen.getByRole("option", { name: "Excursion" }));
+      await user.click(screen.getByRole("combobox", { name: /Section/ }));
+      await user.click(await screen.findByRole("option", { name: "Microbiology" }));
+
+      const button = screen.getByRole<HTMLButtonElement>("button", { name: "Export CSV" });
+      await waitFor(() => expect(button.disabled).toBe(false));
+      await user.click(button);
+      expect(oosTrendsService.exportCsv).toHaveBeenCalledWith({
+        groupBy: "cause", from: "2026-02-01", to: "2026-02-28", kind: "Excursion", sectionId: 4
+      });
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith("Could not export CSV."));
+    } finally {
+      toastError.mockRestore();
+    }
   });
 
   it("shows the server's refusal and lets the user retry", async () => {

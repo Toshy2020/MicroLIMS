@@ -120,6 +120,67 @@ public class PublicApiFoundationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    public async Task Access_log_csv_enforces_permission_filters_and_records_the_export()
+    {
+        var clock = new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0);
+        var (app, http) = await _host.StartHostAsync(clock, MapProbe);
+        await using var host = app;
+        using var client = http;
+        var admin = await _host.IssueTokenForRoleAsync(app, RoleType.SystemAdministrator);
+        var analyst = await _host.IssueTokenForRoleAsync(app, RoleType.Analyst);
+        var issued = await CreateAsync(http, admin, Request());
+        var other = await CreateAsync(http, admin, Request());
+        const string formula = "=2+3";
+        const string prefix = "hidden00";
+        ApiAccessLogEntry Entry(IssuedServiceAccountKey key, string path) => new()
+        {
+            ClientId = key.Account.Id, KeyId = key.KeyId, KeyPrefix = prefix,
+            Method = "GET", Path = path, OccurredAtUtc = T0.UtcDateTime, StatusCode = 200, CorrelationId = "header-value"
+        };
+        const int matchingCount = 30;
+        long[] expectedIds;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var matching = Enumerable.Range(1, matchingCount - 1)
+                .Select(i => Entry(issued, $"/matching-{i}")).ToList();
+            var visible = Entry(issued, formula);
+            visible.QueryParamsJson = JsonSerializer.Serialize(new { itemCode = issued.PlainKey });
+            matching.Add(visible);
+            arrange.ApiAccessLogEntries.AddRange(matching);
+            arrange.ApiAccessLogEntries.Add(Entry(other, "/other-account"));
+            await arrange.SaveChangesAsync();
+            expectedIds = matching.Select(entry => entry.Id).OrderByDescending(id => id).ToArray();
+        }
+
+        var path = $"/api/public-api/access-log/export?clientId={issued.Account.Id}";
+        using var denied = await SendAsync(http, HttpMethod.Get, path, bearer: analyst);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var response = await SendAsync(http, HttpMethod.Get, path, bearer: admin);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var csv = await response.Content.ReadAsStringAsync();
+        var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(matchingCount + 1, lines.Length);
+        Assert.Equal(expectedIds, lines.Skip(1).Select(line =>
+            long.Parse(line.AsSpan(0, line.IndexOf(',')), System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.DoesNotContain("/other-account", csv);
+        Assert.Equal("ID,Client ID,Key ID,Method,Path,Query Parameters,Status Code,Result Count,Duration (ms),Occurred At UTC,Client IP", lines[0]);
+        Assert.Contains($",{issued.Account.Id},{issued.KeyId},GET,'{formula},[redacted],200,", csv);
+        Assert.DoesNotContain(prefix, csv);
+        Assert.DoesNotContain("header-value", csv);
+        Assert.DoesNotContain(issued.PlainKey, csv);
+
+        await using var verify = fixture.CreateDbContext();
+        var actor = Actor(admin);
+        var log = await verify.DataExportLogs.AsNoTracking()
+            .SingleAsync(l => l.UserId == actor && l.ExportType == "ApiAccessLogCsv");
+        Assert.Equal(matchingCount, log.RowCount);
+        Assert.Equal(JsonSerializer.Serialize(new { clientId = issued.Account.Id }), log.FilterJson);
+        var deniedActor = Actor(analyst);
+        Assert.False(await verify.DataExportLogs.AsNoTracking()
+            .AnyAsync(l => l.UserId == deniedActor && l.ExportType == "ApiAccessLogCsv"));
+    }
+
+    [PostgresFact]
     public async Task One_time_key_and_account_scope_mutations_have_attributable_redacted_audit()
     {
         var clock = new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0);

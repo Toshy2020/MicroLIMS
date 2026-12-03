@@ -1,4 +1,5 @@
 import { apiClient, ifMatch } from "./apiClient";
+import { downloadServerCsv } from "./csvDownload";
 import type { ApiResponse } from "./apiTypes";
 import type { QaApproval } from "./erpService";
 
@@ -118,6 +119,8 @@ export const publicApiService = {
   revokeKey: (id: number, keyId: number, reason: string) => apiClient.post(`${accounts}/${id}/keys/${keyId}/revoke`, { reason }),
   accessLog: (clientId: number | undefined, beforeId: number, signal: AbortSignal) =>
     list<AccessEntry>("/public-api/access-log", { clientId, beforeId: beforeId || undefined }, signal),
+  exportAccessLogCsv: (clientId: number | undefined) =>
+    downloadServerCsv("/public-api/access-log/export", { clientId }, "microlims-api-access-log.csv"),
   customers: (afterId: number, signal: AbortSignal) => list<Customer>(customers, { afterId }, signal),
   async activeCustomers(signal: AbortSignal) {
     const rows: Customer[] = [];

@@ -1,8 +1,11 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.API.Authorization;
 using MicroLIMS.API.Middleware;
+using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -71,6 +74,33 @@ public sealed class OosInvestigationsController(
         [FromQuery] int? sectionId = null,
         CancellationToken ct = default) =>
         Ok(ApiResponse<OosTrendReportDto>.Ok(await trends.GetTrendsAsync(groupBy, from, to, kind, sectionId, ct)));
+
+    [HttpGet("trends/export")]
+    [Authorize(Policy = PermissionConstants.OosView)]
+    public async Task<IActionResult> ExportTrends(
+        [FromServices] DataExportAuditService exportAudit,
+        [FromServices] TimeProvider time,
+        [FromQuery] string groupBy = "cause",
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] OosInvestigationKind? kind = null,
+        [FromQuery] int? sectionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var report = await trends.GetTrendsAsync(groupBy, from, to, kind, sectionId, cancellationToken);
+        if (report.Groups.Count > CsvExport.MaxRows)
+            throw new InvalidOperationException("This report exceeds the 10,000-row export limit. Narrow your filters and try again.");
+
+        var csv = CsvExport.Encode(
+            ["Group Key", "Group", "Total", "Open", "Concluded", "Confirmed", "Invalidated", "Excursion Closed",
+                "Median Working Days to Conclude"],
+            report.Groups.Select<OosTrendGroupDto, object?[]>(g =>
+                [g.Key, g.Label, g.TotalCount, g.OpenCount, g.ConcludedCount, g.ConfirmedCount,
+                    g.InvalidatedCount, g.ExcursionClosedCount, g.MedianWorkingDaysToConclude]));
+        var filters = JsonSerializer.Serialize(new { report.GroupBy, report.FromUtc, report.ToUtc, kind, sectionId });
+        await exportAudit.LogExportAsync(Actor(), filters, report.Groups.Count, "OosTrendsCsv", cancellationToken);
+        return File(csv, "text/csv", $"microlims-oos-trends-{time.GetUtcNow():yyyyMMdd-HHmmss}.csv");
+    }
 
     [HttpGet("for-sample/{sampleId:int}")]
     [Authorize(Policy = PermissionConstants.OosView)]

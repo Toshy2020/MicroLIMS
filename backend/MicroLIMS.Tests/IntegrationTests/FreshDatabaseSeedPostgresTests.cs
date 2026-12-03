@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Enums;
-using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Persistence.Seed;
 using MicroLIMS.Tests.Fixtures;
-using Npgsql;
 using Xunit;
 
 namespace MicroLIMS.Tests.IntegrationTests;
@@ -17,15 +15,9 @@ public class FreshDatabaseSeedPostgresTests
     [PostgresFact]
     public async Task EmptyDatabase_MigratesAndSeeds_AndSeedingTwiceChangesNothing()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var connectionString = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-
-        await ExecuteAsync(admin, $"CREATE DATABASE \"{name}\";");
-        try
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>()
-                .UseNpgsql(connectionString).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(connectionString);
             await db.Database.MigrateAsync();
 
             DbSeeder.Seed(db);
@@ -49,24 +41,6 @@ public class FreshDatabaseSeedPostgresTests
 
             Assert.Equal(equipmentCount, await db.Equipment.CountAsync());
             Assert.Equal(inventoryCount, await db.EquipmentInventories.CountAsync());
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            // No WITH (FORCE): it must signal every backend on the database,
-            // and the non-superuser CI role may not signal an autovacuum
-            // worker started by the seed. A plain DROP cancels autovacuum itself.
-            await ExecuteAsync(admin, $"DROP DATABASE IF EXISTS \"{name}\";");
-        }
-    }
-
-    private static async Task ExecuteAsync(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await command.ExecuteNonQueryAsync();
+        });
     }
 }

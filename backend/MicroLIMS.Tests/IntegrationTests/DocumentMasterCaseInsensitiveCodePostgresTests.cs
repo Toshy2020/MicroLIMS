@@ -233,13 +233,9 @@ public class EnforceCaseInsensitiveDocumentCodesMigrationPostgresTests
     [PostgresFact]
     public async Task Migration_Up_RefusesClashingCodesAndListsEveryGroup()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var target = db.Database.GetMigrations().Single(m => m.EndsWith(MigrationSuffix, StringComparison.Ordinal));
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
@@ -257,25 +253,15 @@ public class EnforceCaseInsensitiveDocumentCodesMigrationPostgresTests
             Assert.Contains("clash-01", ex.MessageText);
             Assert.Contains("DUP-02", ex.MessageText);
             Assert.Contains("dup-02", ex.MessageText);
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        });
     }
 
     [PostgresFact]
     public async Task Migration_Down_RestoresOldFilteredUniqueIndex()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var target = db.Database.GetMigrations().Single(m => m.EndsWith(MigrationSuffix, StringComparison.Ordinal));
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(target);
@@ -293,13 +279,7 @@ public class EnforceCaseInsensitiveDocumentCodesMigrationPostgresTests
 
             var ex = await Assert.ThrowsAsync<PostgresException>(() => InsertMasterAsync(c, "DOC-D-5", "DOWN-01", 1));
             Assert.Equal(PostgresErrorCodes.UniqueViolation, ex.SqlState);
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        });
     }
 
     private static async Task InsertMasterAsync(NpgsqlConnection c, string microLimsId, string companyCode, int recordStatus)
@@ -363,13 +343,5 @@ public class EnforceCaseInsensitiveDocumentCodesMigrationPostgresTests
         var n = 0;
         foreach (var v in values.Values) cmd.Parameters.AddWithValue($"p{n++}", v);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync());
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await using var cmd = new NpgsqlCommand(sql, c);
-        await cmd.ExecuteNonQueryAsync();
     }
 }

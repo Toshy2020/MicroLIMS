@@ -474,15 +474,9 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     [PostgresFact]
     public async Task Complaint_cause_of_testing_is_present_after_migration_and_seed_once()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var connectionString = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-
-        await ExecuteSqlAsync(admin, $"CREATE DATABASE \"{name}\";");
-        try
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>()
-                .UseNpgsql(connectionString).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(connectionString);
             await db.Database.MigrateAsync();
             Assert.Equal(1, await db.CausesOfTesting.CountAsync(c => c.Name == DbSeeder.ComplaintCause));
 
@@ -492,13 +486,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
             var cause = await db.CausesOfTesting.AsNoTracking().SingleAsync(c => c.Name == DbSeeder.ComplaintCause);
             Assert.True(cause.IsActive);
             Assert.False(cause.RequiresTestSelection);
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await ExecuteSqlAsync(admin, $"DROP DATABASE IF EXISTS \"{name}\";");
-        }
+        });
     }
 
     [PostgresFact]
@@ -620,15 +608,9 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     [PostgresFact]
     public async Task Complaint_cause_migration_is_idempotent_when_row_exists_and_down_preserves_referenced_cause()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var connectionString = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-
-        await ExecuteSqlAsync(admin, $"CREATE DATABASE \"{name}\";");
-        try
+        await ScratchPostgresDatabase.RunAsync(async connectionString =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>()
-                .UseNpgsql(connectionString).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(connectionString);
 
             // Migrate to the migration immediately before AddComplaintCauseOfTesting,
             // pre-insert "Complaint" manually, then apply AddComplaintCauseOfTesting.
@@ -661,21 +643,6 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
 
             await db.Database.ExecuteSqlRawAsync(AddComplaintCauseOfTesting.DeleteComplaintCauseSql);
             Assert.Equal(1, await db.CausesOfTesting.CountAsync(c => c.Name == DbSeeder.ComplaintCause));
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await ExecuteSqlAsync(admin, $"DROP DATABASE IF EXISTS \"{name}\";");
-        }
-    }
-
-    private static async Task ExecuteSqlAsync(string connectionString, string sql)
-    {
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync();
+        });
     }
 }

@@ -23,13 +23,9 @@ public class WorkflowProfileMigrationPostgresTests
     [PostgresFact]
     public async Task Migration_ImportsLegacyWeightsAsDrafts_InstallsTheTrigger_AndRevertsOnDown()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var ids = db.GetService<IMigrationsAssembly>().Migrations.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
             var target = ids.Single(k => k.EndsWith("_AddWorkflowProfileVersions", StringComparison.Ordinal));
             var before = ids[ids.IndexOf(target) - 1];
@@ -105,33 +101,7 @@ public class WorkflowProfileMigrationPostgresTests
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM \"Permissions\" WHERE \"Code\" = 'Kpi.ConfigureProfiles'"));
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM \"RolePermissions\" rp JOIN \"Permissions\" p ON p.\"Id\" = rp.\"PermissionId\" WHERE p.\"Code\" = 'Kpi.ConfigureProfiles'"));
             Assert.Equal(4, await Scalar(c, "SELECT count(*) FROM \"WorkloadWeights\"")); // legacy tables untouched
-        }
-        finally
-        {
-            NpgsqlConnection.ClearAllPools();
-            PostgresTestConfiguration.EnsureSafeToDrop(name, admin);
-            await DropWithRetry(admin, name);
-        }
-    }
-
-    // WITH (FORCE) cannot terminate a backend the CI role does not own (autovacuum, a straggling pooled
-    // session), which fails with 42501. Retry briefly; a leftover uniquely named database is harmless
-    // and must not fail an otherwise green test.
-    private static async Task DropWithRetry(string admin, string name)
-    {
-        for (var attempt = 1; attempt <= 5; attempt++)
-        {
-            try
-            {
-                await Exec(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-                return;
-            }
-            catch (PostgresException ex) when (ex.SqlState == "42501" || ex.SqlState == "55006")
-            {
-                if (attempt == 5) return;
-                await Task.Delay(500 * attempt);
-            }
-        }
+        });
     }
 
     // Inserts one row; every NOT NULL column without a default gets a type-based filler unless overridden.
@@ -173,13 +143,6 @@ public class WorkflowProfileMigrationPostgresTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return Convert.ToInt64(await cmd.ExecuteScalarAsync());
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await Exec(c, sql);
     }
 
     private static async Task Exec(NpgsqlConnection c, string sql)

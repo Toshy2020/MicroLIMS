@@ -20,13 +20,9 @@ public class MaterialStockIdBackfillPostgresTests
     [PostgresFact]
     public async Task Migration_NumbersInStockLotsInReceivingOrder_LeavesExpiredAndDepletedAlone_AndAuditsEverything()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -64,11 +60,7 @@ public class MaterialStockIdBackfillPostgresTests
             await Lot(c, micro, "G", Utc(2026, 1, 1), future, 1m);
             await Assert.ThrowsAsync<PostgresException>(() =>
                 Exec(cs, $"UPDATE \"Materials\" SET \"StockId\" = 'STK-2024-00001' WHERE \"BatchNumber\" = 'F'"));
-        }
-        finally
-        {
-            await ScratchPostgresDatabase.DropAsync(admin, name);
-        }
+        });
     }
 
     private static DateTime Utc(int y, int m, int d) => new(y, m, d, 12, 0, 0, DateTimeKind.Utc);

@@ -19,13 +19,9 @@ public class ReferenceOrganismsBackfillPostgresTests
     [PostgresFact]
     public async Task Migration_CreatesStrains_LinksLotsAndCryovials_AndAuditsEverything()
     {
-        var admin = PostgresTestConfiguration.AdminConnectionString!;
-        var name = PostgresTestConfiguration.NewTestDatabaseName();
-        var cs = PostgresTestConfiguration.BuildTestConnectionString(admin, name);
-        await Exec(admin, $"CREATE DATABASE \"{name}\"");
-        try
+        await ScratchPostgresDatabase.RunAsync(async cs =>
         {
-            await using var db = new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(cs).Options);
+            await using var db = ScratchPostgresDatabase.NewContext(cs);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Before);
 
@@ -101,11 +97,7 @@ public class ReferenceOrganismsBackfillPostgresTests
 
             // Existing media products stay selectable.
             Assert.Equal(0, await Scalar(c, "SELECT count(*) FROM \"MediaProducts\" WHERE NOT \"IsActive\""));
-        }
-        finally
-        {
-            await ScratchPostgresDatabase.DropAsync(admin, name);
-        }
+        });
     }
 
     private static Task<int> Lot(NpgsqlConnection c, int section, string batch, int type = 1, int? organism = null, string? atcc = null) =>
@@ -172,13 +164,5 @@ public class ReferenceOrganismsBackfillPostgresTests
     {
         await using var cmd = new NpgsqlCommand(sql, c);
         return (string)(await cmd.ExecuteScalarAsync())!;
-    }
-
-    private static async Task Exec(string cs, string sql)
-    {
-        await using var c = new NpgsqlConnection(cs);
-        await c.OpenAsync();
-        await using var cmd = new NpgsqlCommand(sql, c);
-        await cmd.ExecuteNonQueryAsync();
     }
 }

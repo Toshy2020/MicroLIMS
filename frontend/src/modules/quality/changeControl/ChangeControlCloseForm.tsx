@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { List, ListItem, ListItemText, TextField, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
 import { PanelFrame } from "../components/PanelFrame";
@@ -12,14 +12,15 @@ interface ChangeControlCloseFormProps {
 }
 
 // QA closes the change control once every task is done: a post-change review comment, and a justification when an
-// affected specification or test was not changed. The server names what is missing when it refuses.
+// affected record was not changed. The server names what is missing when it refuses.
 export function ChangeControlCloseForm({ record, currentUserId, onChanged }: ChangeControlCloseFormProps) {
+  const id = useId();
   const { t } = useTranslation("quality");
   const [review, setReview] = useState("");
   const [justification, setJustification] = useState("");
   const [signing, setSigning] = useState(false);
 
-  // The server decides which affected specifications or tests were never changed (the closure refuses without a
+  // The server decides which affected records were never changed (the closure refuses without a
   // justification for them); the form asks for the justification only then.
   const unchangedAffected = (record.changeControl?.affected ?? []).filter((entry) => entry.unchanged);
 
@@ -45,6 +46,7 @@ export function ChangeControlCloseForm({ record, currentUserId, onChanged }: Cha
         </Typography>
         <TextField
           required
+          id={`${id}-review`}
           multiline
           minRows={3}
           label={t("steps.changeControl.close.review")}
@@ -61,7 +63,7 @@ export function ChangeControlCloseForm({ record, currentUserId, onChanged }: Cha
               {unchangedAffected.map((entry) => (
                 <ListItem key={entry.linkId} disableGutters>
                   <ListItemText
-                    primary={`${t(`steps.changeControl.affected.kinds.${entry.targetType}`)}: ${entry.number ?? ""}`}
+                    primary={`${t(`links.targetTypes.${entry.targetType}`)}: ${entry.number ?? ""}`}
                     secondary={entry.isRestricted ? t("steps.changeControl.close.restricted") : (entry.label ?? undefined)}
                   />
                 </ListItem>
@@ -69,6 +71,7 @@ export function ChangeControlCloseForm({ record, currentUserId, onChanged }: Cha
             </List>
             <TextField
               required
+              id={`${id}-justification`}
               multiline
               minRows={2}
               label={t("steps.changeControl.close.justification")}

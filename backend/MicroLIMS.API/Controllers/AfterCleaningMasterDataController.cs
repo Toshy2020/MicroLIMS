@@ -72,16 +72,16 @@ public class AfterCleaningMasterDataController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("machine-part-configurations")]
-    public async Task<IActionResult> CreateMachinePartConfiguration(CreateMachinePartConfigRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.CreateMachinePartConfigurationAsync(CurrentUserId, request)));
+    public async Task<IActionResult> CreateMachinePartConfiguration(CreateMachinePartConfigRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.CreateMachinePartConfigurationAsync(CurrentUserId, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPut("machine-part-configurations/{id}")]
-    public async Task<IActionResult> UpdateMachinePartConfiguration(int id, UpdateMachinePartConfigRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.UpdateMachinePartConfigurationAsync(CurrentUserId, id, request)));
+    public async Task<IActionResult> UpdateMachinePartConfiguration(int id, UpdateMachinePartConfigRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.UpdateMachinePartConfigurationAsync(CurrentUserId, id, request, ct)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpDelete("machine-part-configurations/{id}")]
-    public async Task<IActionResult> DeleteMachinePartConfiguration(int id) =>
-        Ok(ApiResponse<object>.Ok(await _service.DeleteMachinePartConfigurationAsync(CurrentUserId, id)));
+    public async Task<IActionResult> DeleteMachinePartConfiguration(int id, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.DeleteMachinePartConfigurationAsync(CurrentUserId, id, ct)));
 }

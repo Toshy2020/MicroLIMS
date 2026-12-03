@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Alert, List, ListItem, ListItemButton, ListItemText, TextField, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
-import { globalSearchApi } from "../../../api/globalSearchApi";
+import { globalSearchApi, type GlobalSearchResultDto } from "../../../api/globalSearchApi";
 
 const MIN_QUERY_LENGTH = 2;
 const SEARCH_LIMIT = 10;
@@ -15,10 +15,15 @@ export interface PickedRecord {
   subtitle: string;
 }
 
+type SearchRecords = (query: string, limit: number, signal: AbortSignal) => Promise<GlobalSearchResultDto>;
+
+const searchGlobally: SearchRecords = (query, limit, signal) => globalSearchApi.search(query, undefined, limit, signal);
+
 interface RecordPickerProps {
   label: string;
   // Only hits of these entity types are offered.
   entityTypes: readonly string[];
+  search?: SearchRecords;
   disabled?: boolean;
   onPick: (record: PickedRecord) => void;
 }
@@ -27,7 +32,8 @@ type SearchState = "idle" | "loading" | "done" | "error";
 
 // Chooses a laboratory record with the system's search: never typed in as free text, so the link always points at a
 // record that exists and that the person may read.
-export function RecordPicker({ label, entityTypes, disabled = false, onPick }: RecordPickerProps) {
+export function RecordPicker({ label, entityTypes, search = searchGlobally, disabled = false, onPick }: RecordPickerProps) {
+  const id = useId();
   const { t } = useTranslation("quality");
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PickedRecord[]>([]);
@@ -36,7 +42,7 @@ export function RecordPicker({ label, entityTypes, disabled = false, onPick }: R
 
   useEffect(() => {
     const text = query.trim();
-    if (text.length < MIN_QUERY_LENGTH) {
+    if (disabled || text.length < MIN_QUERY_LENGTH) {
       setHits([]);
       setState("idle");
       return undefined;
@@ -44,8 +50,7 @@ export function RecordPicker({ label, entityTypes, disabled = false, onPick }: R
     const controller = new AbortController();
     setState("loading");
     const handle = window.setTimeout(() => {
-      globalSearchApi
-        .search(text, undefined, SEARCH_LIMIT, controller.signal)
+      search(text, SEARCH_LIMIT, controller.signal)
         .then((result) => {
           if (controller.signal.aborted) return;
           const found: PickedRecord[] = [];
@@ -69,13 +74,14 @@ export function RecordPicker({ label, entityTypes, disabled = false, onPick }: R
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [query, allowed]);
+  }, [query, allowed, disabled, search]);
 
   return (
     <div>
       <TextField
         size="small"
         fullWidth
+        id={id}
         label={label}
         helperText={t("steps.picker.hint")}
         value={query}
@@ -92,7 +98,7 @@ export function RecordPicker({ label, entityTypes, disabled = false, onPick }: R
           {t("steps.picker.error")}
         </Alert>
       )}
-      {hits.length > 0 && (
+      {state === "done" && hits.length > 0 && (
         <List dense disablePadding sx={{ mt: 1, border: 1, borderColor: "divider", borderRadius: 1 }}>
           {hits.map((hit) => (
             <ListItem key={`${hit.entityType}-${hit.id}`} disablePadding>

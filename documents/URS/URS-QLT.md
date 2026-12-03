@@ -140,7 +140,7 @@
 
 ### URS-QLT-017
 *(Draft — pending approval)*
-**Requirement:** Where a laboratory has the master-data change-control gate switched on, the system shall refuse each specification, test definition, test workflow step and test stage replicate write made outside an approved change control; shall accept such a write only when the change control is approved for implementation, not cancelled, belongs to that laboratory, and lists the record changed (by a specification's own link, or by an item or test link for a new specification or a created test); and shall record on that link when the listed record was changed.
+**Requirement:** Where a laboratory has the master-data change-control gate switched on, the system shall require an approved change control for specification, Test Master (including ICP elements), workflow step and stage replicate writes, as well as water sampling, room test and cleaning limit configuration writes, location changes that affect limit applicability, and water sampling point and EM room deactivation, reactivation and permitted deletion even when no configurations exist, HPLC and GC method writes including children, and item test assignment, deletion and availability changes. The change control shall be approved for implementation, apply to the laboratories touched and list each affected record. The system shall record the change time and audit reference on the matching link. Workbook validation shall report rows requiring change control and import shall enforce it.
 **GxP:** Yes
 **Serves:** 21 CFR 211.100, 11.10(e); EU GMP Annex 11 clause 10 (to be confirmed by QA)
 **Status:** Active

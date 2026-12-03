@@ -24,6 +24,12 @@ public sealed class ChangeControlService(
     ILogger<ChangeControlService>? logger = null)
 {
     internal static bool IsAllowedAffectedType(QualityLinkTargetType targetType) => targetType is
+        QualityLinkTargetType.WaterSamplingPoint or
+        QualityLinkTargetType.Room or
+        QualityLinkTargetType.WaterSamplingConfiguration or
+        QualityLinkTargetType.RoomTestConfiguration or
+        QualityLinkTargetType.MachinePartConfiguration or
+        QualityLinkTargetType.HplcMethod or
         QualityLinkTargetType.Item or
         QualityLinkTargetType.Specification or
         QualityLinkTargetType.TestDefinition or
@@ -320,7 +326,7 @@ public sealed class ChangeControlService(
             {
                 if (hasUnchangedGatedTarget)
                     throw new BusinessRuleException(MessageCodes.ChangeControlUnchangedJustificationRequired,
-                        "Record a justification for affected specifications or test definitions that were not changed.");
+                        "Record a justification for affected records that were not changed.");
             }
             else
             {
@@ -362,7 +368,7 @@ public sealed class ChangeControlService(
     {
         if (!IsAllowedAffectedType(input.TargetType))
             throw new BusinessRuleException(MessageCodes.ChangeControlInvalidAffectedType,
-                "Affected records must be an item, specification, test definition, equipment, or controlled document.");
+                "Select a supported affected record type.");
 
         string? newCode = null;
         if (input.TargetId is int targetId)
@@ -374,9 +380,16 @@ public sealed class ChangeControlService(
             throw new BusinessRuleException(MessageCodes.ChangeControlSpecificationRequiresId,
                 "List a new specification by its item or test.");
         }
+        else if (LocationChangeControlScope.IsLocation(input.TargetType))
+        {
+            throw new BusinessRuleException(MessageCodes.ChangeControlLocationRequiresId,
+                "Select the existing water sampling point or room.");
+        }
         else if (!string.IsNullOrWhiteSpace(input.NewRecordCode))
         {
             newCode = QualityRecordCore.RequiredText(input.NewRecordCode, 100);
+            if (PlannedChangeControlTarget.IsExtendedType(input.TargetType))
+                newCode = await PlannedChangeControlTarget.ValidateAsync(db, scope, input.TargetType, newCode, userId, ct);
         }
         else
         {

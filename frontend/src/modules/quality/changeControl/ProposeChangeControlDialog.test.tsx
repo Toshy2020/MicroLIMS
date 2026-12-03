@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 
 const http = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ vi.mock("../../../services/apiClient", async (importOriginal) => {
 });
 
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { qualityService } from "../../../services/qualityService";
 import { ProposeChangeControlDialog } from "./ProposeChangeControlDialog";
 import { refusal } from "../testFixtures";
 import { ok, serveLookups } from "../steps/stepTestUtils";
@@ -44,7 +46,9 @@ const SEARCH = {
 function renderDialog(onCreated = vi.fn().mockResolvedValue(undefined), onClose = vi.fn()) {
   render(
     <PinnedLightTheme>
-      <ProposeChangeControlDialog open onClose={onClose} onCreated={onCreated} />
+      <MemoryRouter>
+        <ProposeChangeControlDialog open onClose={onClose} onCreated={onCreated} />
+      </MemoryRouter>
     </PinnedLightTheme>
   );
   return { onCreated, onClose };
@@ -70,6 +74,7 @@ describe("ProposeChangeControlDialog", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   it("proposes with the section, the owner and the affected records found with the search", async () => {
@@ -159,6 +164,71 @@ describe("ProposeChangeControlDialog", () => {
         ownerUserId: null
       });
     });
+  });
+
+  it.each([
+    [14, "WaterSamplingConfiguration", "Water limit (point + test)"],
+    [15, "RoomTestConfiguration", "EM limit (room + test)"],
+    [16, "MachinePartConfiguration", "Cleaning location"],
+    [17, "HplcMethod", "HPLC/GC method"],
+    [18, "WaterSamplingPoint", "Water sampling point"],
+    [19, "Room", "Room"]
+  ] as const)("searches affected target %i (%s) and submits the selected ID", async (typeId, targetType, label) => {
+    const user = userEvent.setup();
+    const search = vi.spyOn(qualityService, "searchChangeControlTargets");
+    serveLookups(http, {
+      "/search/global": () => ok({
+        query: "Config",
+        totalMatches: 1,
+        executionTimeMs: 1,
+        categories: [{
+          categoryName: targetType,
+          count: 1,
+          items: [{ ...SEARCH.categories[0].items[0], id: 42, entityType: targetType, title: "Configuration 42" }]
+        }]
+      })
+    });
+    renderDialog();
+    const dialog = await fillBasics(user);
+    await user.click(within(dialog).getByRole("combobox", { name: "Kind of record" }));
+    await user.click(await screen.findByRole("option", { name: label }));
+    await user.type(within(dialog).getByLabelText("Search for the record"), "Config");
+    await user.click(await within(dialog).findByRole("button", { name: "Choose Configuration 42" }));
+
+    expect(search).toHaveBeenCalledWith(typeId, "Config", 10, expect.any(AbortSignal));
+    expect(http.get).toHaveBeenCalledWith("/search/global", {
+      params: { q: "Config", category: targetType, limit: 10 },
+      signal: expect.any(AbortSignal)
+    });
+    expect(within(dialog).getByText(label + ": Configuration 42")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Propose" }));
+    expect(http.post).toHaveBeenCalledWith("/quality/change-controls", expect.objectContaining({
+      affected: [{ targetType, targetId: 42, newRecordCode: null }]
+    }));
+  });
+
+  it("offers planned codes for limits and methods and hides the two ID-only location types", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const dialog = await fillBasics(user);
+    await user.click(within(dialog).getByRole("radio", { name: "New record" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Kind of new record" }));
+    const options = await screen.findByRole("listbox");
+
+    for (const label of ["Water limit (point + test)", "EM limit (room + test)", "Cleaning location", "HPLC/GC method"]) {
+      expect(within(options).getByRole("option", { name: label })).toBeTruthy();
+    }
+    expect(within(options).queryByRole("option", { name: "Water sampling point" })).toBeNull();
+    expect(within(options).queryByRole("option", { name: "Room" })).toBeNull();
+
+    await user.click(within(options).getByRole("option", { name: "HPLC/GC method" }));
+    expect(within(dialog).getByText("Use laboratory section ID:method abbreviation.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Planned code or name"), "4:GC-01");
+    await user.click(within(dialog).getByRole("button", { name: "Add new record" }));
+    await user.click(within(dialog).getByRole("button", { name: "Propose" }));
+    expect(http.post).toHaveBeenCalledWith("/quality/change-controls", expect.objectContaining({
+      affected: [{ targetType: "HplcMethod", targetId: null, newRecordCode: "4:GC-01" }]
+    }));
   });
 
   it("removes an affected record from the list before proposing", async () => {

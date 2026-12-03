@@ -26,7 +26,7 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
-public class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
+public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime BaseNow = new(2086, 9, 1, 10, 0, 0, DateTimeKind.Utc);
 

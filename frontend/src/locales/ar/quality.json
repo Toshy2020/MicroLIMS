@@ -168,7 +168,6 @@
     "remove": "إزالة الرابط {{number}}",
     "close": "إغلاق البحث",
     "moreAvailable": "عرض {{shown}} من أصل {{total}} ({{more}} إضافية)",
-    "changeFailed": "تعذّر تغيير الرابط.",
     "targetTypes": {
       "Sample": "عينة",
       "TestOrder": "اختبار",
@@ -183,8 +182,15 @@
       "DocumentMaster": "مستند",
       "DocumentRevision": "مراجعة مستند",
       "AuditTrailReviewFinding": "ملاحظة في مراجعة سجل التدقيق",
-      "QualityRecord": "سجل جودة"
-    }
+      "QualityRecord": "سجل جودة",
+      "WaterSamplingConfiguration": "حد المياه (نقطة + اختبار)",
+      "RoomTestConfiguration": "حد الرصد البيئي (غرفة + اختبار)",
+      "MachinePartConfiguration": "موقع التنظيف",
+      "HplcMethod": "طريقة HPLC/GC",
+      "WaterSamplingPoint": "نقطة أخذ عينات مياه",
+      "Room": "غرفة"
+    },
+    "changeFailed": "تعذّر تغيير الرابط."
   },
   "actions": {
     "title": "الإجراءات",
@@ -480,6 +486,10 @@
         "newKind": "نوع السجل الجديد",
         "code": "الرمز أو الاسم المخطط",
         "codeHelp": "الاسم الذي سيحمله السجل الجديد.",
+        "waterLimitCodeHelp": "استخدم معرّف نقطة أخذ العينات:رمز الاختبار.",
+        "emLimitCodeHelp": "استخدم معرّف الغرفة:نوع الاختبار:رمز الاختبار.",
+        "cleaningCodeHelp": "استخدم معرّف جزء الماكينة:نوع الاختبار:رمز الاختبار.",
+        "methodCodeHelp": "استخدم معرّف قسم المختبر:اختصار الطريقة.",
         "addNew": "إضافة سجل جديد",
         "addFailed": "تعذرت إضافة السجل المتأثر."
       },
@@ -526,12 +536,12 @@
         "title": "الإغلاق",
         "intro": "أغلق طلب التحكم في التغيير بعد إنجاز كل مهمة.",
         "review": "المراجعة بعد التغيير",
-        "justification": "سبب عدم تغيير المواصفات أو الاختبارات المتأثرة",
-        "justificationHelp": "مطلوب عندما لا تتغير المواصفات أو الاختبار المدرج كمتأثر.",
-        "unchangedTitle": "لم تتغير هذه المواصفات أو الاختبارات المتأثرة. اذكر السبب.",
+        "justification": "سبب عدم تغيير السجلات المتأثرة",
+        "justificationHelp": "مطلوب عندما لا يتغير أي سجل متأثر مدرج.",
+        "unchangedTitle": "اذكر سبب عدم تغيير هذه السجلات المتأثرة.",
         "unchangedList": "سجلات متأثرة لم تتغير",
         "restricted": "مقيّد",
-        "needsJustification": "اشرح أولاً سبب عدم تغيير المواصفات أو الاختبارات.",
+        "needsJustification": "اشرح أولاً سبب عدم تغيير السجلات المتأثرة المدرجة.",
         "close": "إغلاق وتوقيع",
         "unfinished": "أكمل كل المهام أولاً. غير المكتمل: {{description}}",
         "needsReview": "اكتب المراجعة بعد التغيير أولاً."

@@ -182,7 +182,13 @@
       "DocumentMaster": "Document",
       "DocumentRevision": "Document revision",
       "AuditTrailReviewFinding": "Audit trail review finding",
-      "QualityRecord": "Quality record"
+      "QualityRecord": "Quality record",
+      "WaterSamplingConfiguration": "Water limit (point + test)",
+      "RoomTestConfiguration": "EM limit (room + test)",
+      "MachinePartConfiguration": "Cleaning location",
+      "HplcMethod": "HPLC/GC method",
+      "WaterSamplingPoint": "Water sampling point",
+      "Room": "Room"
     },
     "changeFailed": "The link could not be changed."
   },
@@ -480,6 +486,10 @@
         "newKind": "Kind of new record",
         "code": "Planned code or name",
         "codeHelp": "How the new record will be called.",
+        "waterLimitCodeHelp": "Use sampling point ID:test code.",
+        "emLimitCodeHelp": "Use room ID:test type:test code.",
+        "cleaningCodeHelp": "Use machine part ID:test type:test code.",
+        "methodCodeHelp": "Use laboratory section ID:method abbreviation.",
         "addNew": "Add new record",
         "addFailed": "The affected record could not be added."
       },
@@ -526,12 +536,12 @@
         "title": "Closure",
         "intro": "Close the change control once every task is done.",
         "review": "Post-change review",
-        "justification": "Why affected specifications or tests were not changed",
-        "justificationHelp": "Required when a specification or test listed as affected was not changed.",
-        "unchangedTitle": "These affected specifications or tests were not changed. Give the reason.",
+        "justification": "Why affected records were not changed",
+        "justificationHelp": "Required when any listed affected record was not changed.",
+        "unchangedTitle": "Give the reason these affected records were not changed.",
         "unchangedList": "Affected records not changed",
         "restricted": "Restricted",
-        "needsJustification": "Explain why the unchanged specifications or tests were not changed first.",
+        "needsJustification": "Explain why the listed affected records were not changed first.",
         "close": "Close and sign",
         "unfinished": "Complete every task first. Unfinished: {{description}}",
         "needsReview": "Write the post-change review first."

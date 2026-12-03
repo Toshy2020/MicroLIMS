@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
@@ -17,14 +18,20 @@ public sealed class MasterDataWorkbookRunner
 
     private readonly IMicroLimsDbContext _db;
     private readonly IReadOnlyList<SheetHandler> _sheets;
+    private readonly ChangeControlGate? _gate;
 
-    public MasterDataWorkbookRunner(IMicroLimsDbContext db, IReadOnlyList<SheetHandler> sheets)
+    public MasterDataWorkbookRunner(IMicroLimsDbContext db, IReadOnlyList<SheetHandler> sheets, ChangeControlGate? gate = null)
     {
         _db = db;
         _sheets = sheets;
+        _gate = gate;
     }
 
-    public async Task<(WorkbookReport Report, List<CreatedRecord> Created)> RunAsync(IReadOnlyList<WorkbookSheet> sheets, int userId)
+    public Task<(WorkbookReport Report, List<CreatedRecord> Created)> RunAsync(IReadOnlyList<WorkbookSheet> sheets, int userId) =>
+        RunAsync(sheets, userId, rehearsal: false);
+
+    internal async Task<(WorkbookReport Report, List<CreatedRecord> Created)> RunAsync(
+        IReadOnlyList<WorkbookSheet> sheets, int userId, bool rehearsal)
     {
         var tx = _db.Database.CurrentTransaction
             ?? throw new BusinessRuleException(
@@ -99,6 +106,13 @@ public sealed class MasterDataWorkbookRunner
                 await tx.CreateSavepointAsync(Savepoint);
                 try
                 {
+                    if (rehearsal && _gate is not null)
+                        _gate.RehearsalFinding = finding =>
+                        {
+                            if (!errors.Any(e => e.Sheet == sheet.Name && e.Row == row.RowNumber && e.Code == finding.Code))
+                                errors.Add(new WorkbookRowError(sheet.Name, row.RowNumber, null, finding.Message, finding.Code));
+                        };
+
                     created.Add(await handler.CreateAsync(new RowReader(row), ctx));
                     await tx.ReleaseSavepointAsync(Savepoint);
                     createdCount++;
@@ -107,10 +121,13 @@ public sealed class MasterDataWorkbookRunner
                 {
                     await tx.RollbackToSavepointAsync(Savepoint);
                     var rowError = e as RowError;
-                    errors.Add(new WorkbookRowError(rowError?.Sheet ?? sheet.Name, rowError?.Row ?? row.RowNumber, rowError?.Column, MessageOf(e)));
+                    errors.Add(new WorkbookRowError(rowError?.Sheet ?? sheet.Name, rowError?.Row ?? row.RowNumber, rowError?.Column, MessageOf(e),
+                        (e as BusinessRuleException)?.Code));
                 }
                 finally
                 {
+                    if (rehearsal && _gate is not null)
+                        _gate.RehearsalFinding = null;
                     _db.ChangeTracker.Clear();
                 }
             }

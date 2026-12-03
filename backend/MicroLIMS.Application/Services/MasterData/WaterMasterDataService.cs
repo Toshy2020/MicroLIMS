@@ -5,6 +5,7 @@ using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Application.Services.Monitoring;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -20,12 +21,14 @@ namespace MicroLIMS.Application.Services.MasterData;
 public class WaterMasterDataService
 {
     private readonly IMicroLimsDbContext _db;
+    private readonly ChangeControlGate _gate;
     private readonly IUserSectionScopeService _scope;
     private readonly MasterDataBatchService _batch;
 
-    public WaterMasterDataService(IMicroLimsDbContext db, IUserSectionScopeService scope, MasterDataBatchService? batchService = null)
+    public WaterMasterDataService(IMicroLimsDbContext db, IUserSectionScopeService scope, MasterDataBatchService? batchService = null, ChangeControlGate? gate = null)
     {
         _db = db;
+        _gate = gate ?? new ChangeControlGate(db, NullChangeControlContext.Instance, TimeProvider.System);
         _scope = scope;
         _batch = batchService ?? new MasterDataBatchService(db);
     }
@@ -243,27 +246,46 @@ public class WaterMasterDataService
         return WaterSamplingPointResponse.From(point);
     }
 
-    public async Task<WaterSamplingPointResponse> UpdateWaterSamplingPointAsync(int currentUserId, int id, UpdateWaterSamplingPointRequest request)
+    public Task<WaterSamplingPointResponse> UpdateWaterSamplingPointAsync(int currentUserId, int id, UpdateWaterSamplingPointRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         var point = await _db.WaterSamplingPoints
             .Include(p => p.LabFrequencies).ThenInclude(f => f.Section)
-            .FirstOrDefaultAsync(p => p.Id == id)
+            .FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringSamplingPointNotFound,
                 $"Sampling point {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, point);
 
-        var storedCodes = new HashSet<string>(point.AssignedTestCodes ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-        var newCodes = new HashSet<string>(request.AssignedTestCodes ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-        var changedCodes = newCodes.Except(storedCodes, StringComparer.OrdinalIgnoreCase)
-            .Concat(storedCodes.Except(newCodes, StringComparer.OrdinalIgnoreCase))
+        var storedCodes = new HashSet<string>(point.AssignedTestCodes ?? new List<string>(), StringComparer.Ordinal);
+        var newCodes = new HashSet<string>(request.AssignedTestCodes ?? new List<string>(), StringComparer.Ordinal);
+        var changedCodes = newCodes.Except(storedCodes, StringComparer.Ordinal)
+            .Concat(storedCodes.Except(newCodes, StringComparer.Ordinal))
             .ToList();
 
         if (changedCodes.Count > 0)
         {
-            await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, changedCodes, "Water sampling point");
+            await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, changedCodes, "Water sampling point", ct);
         }
+
+        var locationGrant = request.IsActive is bool active && active != point.IsActive
+            ? await _gate.EnsureAllowedForLocationAsync(QualityLinkTargetType.WaterSamplingPoint, id, storedCodes.Concat(newCodes), _scope, currentUserId, ct)
+            : null;
+        var allLimitsAffected = point.WaterDepartmentId != request.WaterDepartmentId;
+        IReadOnlyList<ChangeControlGrant> grants = [];
+        if (allLimitsAffected || changedCodes.Count > 0)
+        {
+            var configurations = await _db.SamplingConfigurations.AsNoTracking().Where(c => c.WaterSamplingPointId == id)
+                .Where(c => allLimitsAffected || changedCodes.Contains(c.TestCode))
+                .Select(c => new { c.Id, c.TestCode }).ToListAsync(ct);
+            grants = await _gate.EnsureAllowedForLocationsAsync(
+                configurations.Select(c => (c.Id, c.TestCode)).ToArray(),
+                QualityLinkTargetType.WaterSamplingConfiguration, _scope, currentUserId, ct);
+        }
+        var grant = locationGrant ?? grants.FirstOrDefault();
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         if (request.IsActive.HasValue) point.IsActive = request.IsActive.Value;
         point.Code = request.Code;
@@ -272,16 +294,19 @@ public class WaterMasterDataService
         point.AssignedTestCodes = request.AssignedTestCodes ?? new List<string>();
         point.WaterDepartmentId = request.WaterDepartmentId;
         ApplyFrequency(point, request.Frequency);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(locationGrant, nameof(WaterSamplingPoint), id.ToString(CultureInfo.InvariantCulture), ct);
+        foreach (var applied in grants)
+            await _gate.RecordAppliedAsync(applied, nameof(WaterSamplingPoint), id.ToString(CultureInfo.InvariantCulture), ct);
         return WaterSamplingPointResponse.From(point);
-    }
+    }, ct);
 
     // Blocked if any Sample, SampleLocation or SamplingConfiguration still references
     // this point - same "guard with a clear message" pattern as
     // ItemService.DeleteAsync.
-    public async Task<object> DeleteWaterSamplingPointAsync(int currentUserId, int id)
+    public Task<object> DeleteWaterSamplingPointAsync(int currentUserId, int id, CancellationToken ct = default) => UnitOfWork.RunAsync<object>(_db, async () =>
     {
-        var point = await _db.WaterSamplingPoints.FirstOrDefaultAsync(p => p.Id == id)
+        var point = await _db.WaterSamplingPoints.FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringSamplingPointNotFound,
                 $"Sampling point {id} not found.",
@@ -289,14 +314,14 @@ public class WaterMasterDataService
 
         if (point.AssignedTestCodes is { Count: > 0 })
         {
-            var editable = await TestCodeOwnership.GetEditableCodesAsync(_db, _scope, currentUserId);
+            var editable = await TestCodeOwnership.GetEditableCodesAsync(_db, _scope, currentUserId, ct);
             if (editable is not null)
             {
                 var existingCodes = await _db.TestDefinitions
                     .AsNoTracking()
                     .Where(t => point.AssignedTestCodes.Contains(t.Code))
                     .Select(t => t.Code)
-                    .ToListAsync();
+                    .ToListAsync(ct);
 
                 if (existingCodes.Any(c => !editable.Contains(c)))
                 {
@@ -306,9 +331,9 @@ public class WaterMasterDataService
             }
         }
 
-        var sampleCount = await _db.Samples.CountAsync(s => s.WaterSamplingPointId == id);
-        var configCount = await _db.SamplingConfigurations.CountAsync(c => c.WaterSamplingPointId == id);
-        var locationCount = await _db.SampleLocations.CountAsync(l => l.WaterSamplingPointId == id);
+        var sampleCount = await _db.Samples.CountAsync(s => s.WaterSamplingPointId == id, ct);
+        var configCount = await _db.SamplingConfigurations.CountAsync(c => c.WaterSamplingPointId == id, ct);
+        var locationCount = await _db.SampleLocations.CountAsync(l => l.WaterSamplingPointId == id, ct);
         if (sampleCount > 0 || locationCount > 0 || configCount > 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringSamplingPointInUse,
@@ -321,10 +346,16 @@ public class WaterMasterDataService
                     ["configCount"] = configCount.ToString(CultureInfo.InvariantCulture)
                 });
 
+        var grant = await _gate.EnsureAllowedForLocationAsync(QualityLinkTargetType.WaterSamplingPoint, id,
+            point.AssignedTestCodes ?? [], _scope, currentUserId, ct);
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
         _db.WaterSamplingPoints.Remove(point);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(WaterSamplingPoint), id.ToString(CultureInfo.InvariantCulture), ct);
         return new { };
-    }
+    }, ct);
 
     public async Task<object> GetWaterDepartmentsAsync()
     {
@@ -352,19 +383,34 @@ public class WaterMasterDataService
         return WaterDepartmentResponse.From(dept);
     }
 
-    public async Task<WaterDepartmentResponse> UpdateWaterDepartmentAsync(int id, UpdateWaterDepartmentRequest request)
+    public Task<WaterDepartmentResponse> UpdateWaterDepartmentAsync(int id, UpdateWaterDepartmentRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var dept = await _db.WaterDepartments.FirstOrDefaultAsync(d => d.Id == id)
+        var dept = await _db.WaterDepartments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringWaterDepartmentNotFound,
                 $"Water department {id} not found.",
                 new Dictionary<string, string> { ["departmentId"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, dept);
+        var allLimitsAffected = request.IsActive is bool active && active != dept.IsActive;
+        IReadOnlyList<ChangeControlGrant> grants = [];
+        if (allLimitsAffected)
+        {
+            var configurations = await _db.SamplingConfigurations.AsNoTracking().Where(c => c.WaterSamplingPoint != null && c.WaterSamplingPoint.WaterDepartmentId == id && c.WaterSamplingPoint.IsActive)
+                .Select(c => new { c.Id, c.TestCode }).ToListAsync(ct);
+            grants = await _gate.EnsureAllowedForLocationsAsync(
+                configurations.Select(c => (c.Id, c.TestCode)).ToArray(),
+                QualityLinkTargetType.WaterSamplingConfiguration, _scope, _db.CurrentUserId, ct);
+        }
+        var grant = grants.FirstOrDefault();
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         if (request.IsActive.HasValue) dept.IsActive = request.IsActive.Value;
         dept.Name = request.Name;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        foreach (var applied in grants)
+            await _gate.RecordAppliedAsync(applied, nameof(WaterDepartment), id.ToString(CultureInfo.InvariantCulture), ct);
         return WaterDepartmentResponse.From(dept);
-    }
+    }, ct);
 
     public async Task<object> DeleteWaterDepartmentAsync(int id)
     {
@@ -393,10 +439,16 @@ public class WaterMasterDataService
     public async Task<List<SamplingConfigurationResponse>> GetWaterSamplingConfigurationsAsync(int pointId) =>
         (await _db.SamplingConfigurations.AsNoTracking().Where(c => c.WaterSamplingPointId == pointId).ToListAsync()).Select(SamplingConfigurationResponse.From).ToList();
 
-    public async Task<SamplingConfigurationResponse> CreateWaterSamplingConfigurationAsync(int currentUserId, CreateWaterSamplingConfigRequest request)
+    public Task<SamplingConfigurationResponse> CreateWaterSamplingConfigurationAsync(int currentUserId, CreateWaterSamplingConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, request.TestCode, "Water sampling configuration");
         LocationChemistryLimitRules.Validate(request.LimitType, request.LowerLimit, request.UpperLimit, request.ExpectedResultText);
+
+        var grant = await _gate.EnsureAllowedForTestsAsync([request.TestCode],
+            QualityLinkTargetType.WaterSamplingConfiguration, null, PlannedChangeControlTarget.Code(request.WaterSamplingPointId, request.TestCode), ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, request.TestCode, "Water sampling configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         var entity = new SamplingConfiguration
         {
@@ -414,21 +466,28 @@ public class WaterMasterDataService
             ExpectedResultText = request.ExpectedResultText
         };
         _db.SamplingConfigurations.Add(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(SamplingConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct, createdTargetId: entity.Id);
         return SamplingConfigurationResponse.From(entity);
-    }
+    }, ct);
 
-    public async Task<SamplingConfigurationResponse> UpdateWaterSamplingConfigurationAsync(int currentUserId, int id, UpdateWaterSamplingConfigRequest request)
+    public Task<SamplingConfigurationResponse> UpdateWaterSamplingConfigurationAsync(int currentUserId, int id, UpdateWaterSamplingConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.SamplingConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.SamplingConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringWaterSamplingConfigNotFound,
                 $"Water sampling configuration {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, entity);
 
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, new[] { entity.TestCode, request.TestCode }, "Water sampling configuration");
         LocationChemistryLimitRules.Validate(request.LimitType, request.LowerLimit, request.UpperLimit, request.ExpectedResultText);
+
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode, request.TestCode],
+            QualityLinkTargetType.WaterSamplingConfiguration, id, null, ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, new[] { entity.TestCode, request.TestCode }, "Water sampling configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         entity.TestCode = request.TestCode;
         entity.AlertLimit = request.AlertLimit ?? string.Empty;
@@ -441,22 +500,30 @@ public class WaterMasterDataService
         entity.LowerInclusive = request.LowerInclusive;
         entity.UpperInclusive = request.UpperInclusive;
         entity.ExpectedResultText = request.ExpectedResultText;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(SamplingConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return SamplingConfigurationResponse.From(entity);
-    }
+    }, ct);
 
-    public async Task<object> DeleteWaterSamplingConfigurationAsync(int currentUserId, int id)
+    public Task<object> DeleteWaterSamplingConfigurationAsync(int currentUserId, int id, CancellationToken ct = default) => UnitOfWork.RunAsync<object>(_db, async () =>
     {
-        var entity = await _db.SamplingConfigurations.FirstOrDefaultAsync(c => c.Id == id)
+        var entity = await _db.SamplingConfigurations.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringWaterSamplingConfigNotFound,
                 $"Water sampling configuration {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
 
-        await TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, entity.TestCode, "Water sampling configuration");
+
+        var grant = await _gate.EnsureAllowedForTestsAsync([entity.TestCode],
+            QualityLinkTargetType.WaterSamplingConfiguration, id, null, ct,
+            ensureOwnership: token => TestCodeOwnership.EnsureCanEditAsync(_db, _scope, currentUserId, entity.TestCode, "Water sampling configuration", token));
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         _db.SamplingConfigurations.Remove(entity);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(SamplingConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
         return new { };
-    }
+    }, ct);
 }

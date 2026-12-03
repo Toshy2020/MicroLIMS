@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Services.Quality;
 using System.Globalization;
 using System.Text.Json;
 using MicroLIMS.Shared.Exceptions;
@@ -66,14 +67,17 @@ public partial class HplcMethodService
     private readonly IUserSectionScopeService _scope;
     private readonly IAuditEventService _auditEventService;
     private readonly TimeProvider _time;
+    private readonly ChangeControlGate _gate;
 
     public HplcMethodService(
         IMicroLimsDbContext db,
         IUserSectionScopeService scope,
         IAuditEventService auditEventService,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ChangeControlGate? gate = null)
     {
         _time = timeProvider ?? TimeProvider.System;
+        _gate = gate ?? new ChangeControlGate(db, NullChangeControlContext.Instance, _time);
         _db = db;
         _scope = scope;
         _auditEventService = auditEventService;
@@ -116,7 +120,7 @@ public partial class HplcMethodService
         return HplcMethodResponse.From(method);
     }
 
-    public async Task<HplcMethodResponse> CreateAsync(SaveHplcMethodRequest r, int currentUserId, CancellationToken ct = default)
+    public Task<HplcMethodResponse> CreateAsync(SaveHplcMethodRequest r, int currentUserId, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         var sectionId = await _scope.ResolveSectionForCreateAsync(currentUserId, r.SectionId, ct, SectionAccess.Configure);
 
@@ -127,6 +131,12 @@ public partial class HplcMethodService
                 MessageCodes.HplcMethodAbbreviationExists,
                 $"An HPLC method abbreviated \"{abbr}\" already exists.",
                 new Dictionary<string, string> { ["abbreviation"] = abbr });
+
+        var grant = await _gate.EnsureAllowedAsync(sectionId,
+            QualityLinkTargetType.HplcMethod, null, PlannedChangeControlTarget.Code(sectionId, abbr), ct);
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         var method = new HplcMethod
         {
@@ -146,6 +156,7 @@ public partial class HplcMethodService
 
         _db.HplcMethods.Add(method);
         await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(HplcMethod), method.Id.ToString(CultureInfo.InvariantCulture), ct, createdTargetId: method.Id);
 
         var response = await GetByIdAsync(method.Id, currentUserId, ct);
         var after = JsonSerializer.Serialize(response, JsonOptions);
@@ -154,14 +165,15 @@ public partial class HplcMethodService
             CreatedActionCode,
             AuditActionCategory.Configuration,
             RecordType,
+            reason: grant is null ? null : $"Change control {grant.Number}",
             entityId: method.Id.ToString(),
             changes: new[] { new AuditFieldChange("Method", null, after) },
             cancellationToken: ct);
 
         return response;
-    }
+    }, ct);
 
-    public async Task<HplcMethodResponse> UpdateAsync(int id, SaveHplcMethodRequest r, int currentUserId, CancellationToken ct = default)
+    public Task<HplcMethodResponse> UpdateAsync(int id, SaveHplcMethodRequest r, int currentUserId, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         var reason = ValidateReason(r.Reason);
 
@@ -279,16 +291,33 @@ public partial class HplcMethodService
             }
         }
 
+        var previousChildren = MethodChildren(method).ToArray();
+        var grant = await _gate.EnsureAllowedAsync(method.SectionId,
+            QualityLinkTargetType.HplcMethod, id, null, ct);
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
         ApplyFields(method, r, abbr);
         ReplaceMobilePhases(method, r);
         ReplaceGradientSteps(method, r);
         ReplaceOvenSteps(method, r);
         ApplyAnalytes(method, r);
         ApplyImpurities(method, r);
+        var aggregate = previousChildren.Concat(MethodChildren(method)).Append(method)
+            .ToHashSet(ReferenceEqualityComparer.Instance);
+        if (!_db.ChangeTracker.Entries().Any(entry => aggregate.Contains(entry.Entity)
+                && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            return await GetByIdAsync(id, currentUserId, ct);
+
         method.LastModifiedByUserId = currentUserId;
         method.LastModifiedAt = _time.GetUtcNow().UtcDateTime;
 
         await _db.SaveChangesAsync(ct);
+        var auditTargets = aggregate.Select(entity => (entity.GetType().Name,
+            Convert.ToString(_db.Entry(entity).Property(nameof(HplcMethod.Id)).CurrentValue, CultureInfo.InvariantCulture)))
+            .ToHashSet();
+        await _gate.RecordAppliedAsync(grant, audit => auditTargets.Contains((audit.EntityName, audit.EntityId)), ct);
 
         var response = await GetByIdAsync(id, currentUserId, ct);
         var after = JsonSerializer.Serialize(response, JsonOptions);
@@ -297,15 +326,15 @@ public partial class HplcMethodService
             UpdatedActionCode,
             AuditActionCategory.Configuration,
             RecordType,
-            reason: reason,
+            reason: grant is null ? reason : $"{reason} Change control {grant.Number}",
             entityId: id.ToString(),
             changes: new[] { new AuditFieldChange("Method", before, after) },
             cancellationToken: ct);
 
         return response;
-    }
+    }, ct);
 
-    public async Task<HplcMethodResponse> SetActiveAsync(int id, bool isActive, string reason, int currentUserId, CancellationToken ct = default)
+    public Task<HplcMethodResponse> SetActiveAsync(int id, bool isActive, string reason, int currentUserId, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
     {
         var trimmedReason = ValidateReason(reason);
 
@@ -324,11 +353,20 @@ public partial class HplcMethodService
                 $"HPLC method {id} not found.",
                 new Dictionary<string, string> { ["methodId"] = id.ToString(CultureInfo.InvariantCulture) });
 
+        var grant = await _gate.EnsureAllowedAsync(method.SectionId,
+            QualityLinkTargetType.HplcMethod, id, null, ct);
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+        using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
+
+        if (method.IsActive == isActive)
+            return await GetByIdAsync(id, currentUserId, ct);
         method.IsActive = isActive;
         method.LastModifiedByUserId = currentUserId;
         method.LastModifiedAt = _time.GetUtcNow().UtcDateTime;
 
         await _db.SaveChangesAsync(ct);
+        await _gate.RecordAppliedAsync(grant, nameof(HplcMethod), method.Id.ToString(CultureInfo.InvariantCulture), ct);
 
         var response = await GetByIdAsync(id, currentUserId, ct);
         var after = JsonSerializer.Serialize(response, JsonOptions);
@@ -337,13 +375,13 @@ public partial class HplcMethodService
             isActive ? ActivatedActionCode : DeactivatedActionCode,
             AuditActionCategory.Configuration,
             RecordType,
-            reason: trimmedReason,
+            reason: grant is null ? trimmedReason : $"{trimmedReason} Change control {grant.Number}",
             entityId: id.ToString(),
             changes: new[] { new AuditFieldChange("Method", before, after) },
             cancellationToken: ct);
 
         return response;
-    }
+    }, ct);
 
     public async Task<List<HplcMethodHistoryEntry>> GetHistoryAsync(int id, int currentUserId, CancellationToken ct = default)
     {
@@ -449,8 +487,16 @@ public partial class HplcMethodService
         method.InternalStandardName = string.IsNullOrWhiteSpace(r.InternalStandardName) ? null : r.InternalStandardName.Trim();
     }
 
+    private static IEnumerable<object> MethodChildren(HplcMethod method) =>
+        method.MobilePhases.Cast<object>().Concat(method.GradientSteps).Concat(method.OvenSteps)
+            .Concat(method.Analytes).Concat(method.Impurities);
+
     private void ReplaceOvenSteps(HplcMethod method, SaveHplcMethodRequest r)
     {
+        if (method.OvenSteps.OrderBy(x => x.StepNo).Select(x => (x.RateCPerMin, x.TemperatureC, x.HoldMin))
+            .SequenceEqual((r.OvenSteps ?? []).Select(x => (x.RateCPerMin, x.TemperatureC, x.HoldMin))))
+            return;
+
         _db.HplcMethodOvenSteps.RemoveRange(method.OvenSteps);
         method.OvenSteps.Clear();
         var no = 1;
@@ -468,6 +514,11 @@ public partial class HplcMethodService
 
     private void ReplaceMobilePhases(HplcMethod method, SaveHplcMethodRequest r)
     {
+        if (method.MobilePhases.OrderBy(x => x.Channel).Select(x => (x.Channel, x.SolutionMasterId, x.RatioPercent))
+            .SequenceEqual(r.MobilePhases.Select(x => (Channel: x.Channel.Trim().ToUpperInvariant(), x.SolutionMasterId, x.RatioPercent))
+                .OrderBy(x => x.Channel)))
+            return;
+
         _db.HplcMethodMobilePhases.RemoveRange(method.MobilePhases);
         method.MobilePhases.Clear();
         foreach (var mp in r.MobilePhases)
@@ -483,6 +534,10 @@ public partial class HplcMethodService
 
     private void ReplaceGradientSteps(HplcMethod method, SaveHplcMethodRequest r)
     {
+        if (method.GradientSteps.OrderBy(x => x.TimeMin).Select(x => (x.TimeMin, x.PercentA, x.PercentB, x.PercentC, x.PercentD))
+            .SequenceEqual(r.GradientSteps.OrderBy(x => x.TimeMin).Select(x => (x.TimeMin, x.PercentA, x.PercentB, x.PercentC, x.PercentD))))
+            return;
+
         _db.HplcMethodGradientSteps.RemoveRange(method.GradientSteps);
         method.GradientSteps.Clear();
         foreach (var gs in r.GradientSteps)

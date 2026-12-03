@@ -78,6 +78,20 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
                 await RequirePermissionAsync(userId, PermissionConstants.MonitoringPlanView, ct);
                 await EnsureSectionAsync(userId, target.ScopeId, ct);
                 break;
+            case QualityLinkTargetType.WaterSamplingPoint:
+            case QualityLinkTargetType.Room:
+                var readSections = await scope.GetReadableSectionIdsAsync(userId, ct);
+                if (!await ChangeControlTargetSearch.Readable(db, type, readSections).AnyAsync(t => t.Id == id, ct))
+                    throw QualityRecordCore.Missing();
+                break;
+            case QualityLinkTargetType.WaterSamplingConfiguration:
+            case QualityLinkTargetType.RoomTestConfiguration:
+            case QualityLinkTargetType.MachinePartConfiguration:
+            case QualityLinkTargetType.HplcMethod:
+                if (target.ScopeId is null && await scope.GetReadableSectionIdsAsync(userId, ct) is not null)
+                    throw QualityRecordCore.Missing();
+                await EnsureSectionAsync(userId, target.ScopeId, ct);
+                break;
             case QualityLinkTargetType.TestDefinition:
                 await EnsureSectionAsync(userId, target.ScopeId, ct);
                 break;
@@ -108,6 +122,11 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
         var targets = await FindAllAsync(type, ids, ct);
         switch (type)
         {
+            case QualityLinkTargetType.WaterSamplingPoint:
+            case QualityLinkTargetType.Room:
+                var locationIds = await ChangeControlTargetSearch.Readable(db, type, access.Sections)
+                    .Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
+                return Map(targets, locationIds.ToHashSet().Contains);
             case QualityLinkTargetType.QualityRecord:
                 var qualityIds = await core.ReadableRecords(userId, access).Where(r => ids.Contains(r.Id))
                     .Select(r => r.Id).ToListAsync(ct);
@@ -144,6 +163,8 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
             QualityLinkTargetType.AuditTrailReviewFinding => access.Holds(PermissionConstants.AuditView),
             QualityLinkTargetType.MonitoringDeviation =>
                 access.Holds(PermissionConstants.MonitoringPlanView) && access.ReadsSection(t.ScopeId),
+            _ when PlannedChangeControlTarget.IsExtendedType(type) =>
+                access.Sections is null || (t.ScopeId.HasValue && access.ReadsSection(t.ScopeId)),
             _ => access.ReadsSection(t.ScopeId)
         }));
     }
@@ -166,6 +187,14 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
 
     private Task<List<Target>> FindAllAsync(QualityLinkTargetType type, int[] ids, CancellationToken ct)
     {
+        if (PlannedChangeControlTarget.IsExtendedType(type) || LocationChangeControlScope.IsLocation(type))
+        {
+            var route = ChangeControlTargetSearch.Route(type);
+            return ChangeControlTargetSearch.Query(db, type).Where(x => ids.Contains(x.Id))
+                .Select(x => new Target(x.Id, x.Code, x.Label + " / " + x.Code, route, x.SectionId))
+                .ToListAsync(ct);
+        }
+
         var query = type switch
         {
             QualityLinkTargetType.Sample => db.Samples.AsNoTracking().Where(x => ids.Contains(x.Id))

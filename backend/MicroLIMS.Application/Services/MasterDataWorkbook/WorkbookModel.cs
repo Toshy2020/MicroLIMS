@@ -24,7 +24,7 @@ public sealed record WorkbookContent(
     IReadOnlyList<string> Instructions,
     IReadOnlyList<WorkbookInstructionRow> ColumnHelp);
 
-public sealed record WorkbookRowError(string Sheet, int Row, string? Column, string Message);
+public sealed record WorkbookRowError(string Sheet, int Row, string? Column, string Message, string? Code = null);
 
 public sealed record WorkbookSheetSummary(string Sheet, int Created, int Unchanged, int Errors);
 

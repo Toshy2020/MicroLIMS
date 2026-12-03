@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.MasterData;
 using MicroLIMS.Application.Services.MasterDataWorkbook;
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Infrastructure.Workbook;
@@ -21,7 +22,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
 
     public MasterDataWorkbookPostgresIntegrationTests(PostgresTestFixture fixture) { _fixture = fixture; }
 
-    internal MasterDataWorkbookService Service(MicroLimsDbContext db, InMemoryFileStorageService? storage = null)
+    internal MasterDataWorkbookService Service(MicroLimsDbContext db, InMemoryFileStorageService? storage = null, ChangeControlGate? gate = null)
     {
         var scope = new UserSectionScopeService(db);
         var signatures = new ElectronicSignatureService(db);
@@ -31,8 +32,8 @@ public class MasterDataWorkbookPostgresIntegrationTests
             new OrganismMasterDataService(db), new ReferenceListMasterDataService(db),
             new EnvironmentalMonitoringMasterDataService(db), new WaterMasterDataService(db, scope),
             new MaterialMasterService(db, scope, signatures, audit), new ReferenceOrganismService(db, scope, signatures, audit), new MediaProductService(db, signatures, audit),
-            new EquipmentMasterDataService(db, scope), new ItemService(db),
-            new SpecificationMasterDataService(db, scope));
+            new EquipmentMasterDataService(db, scope), new ItemService(db, gate: gate),
+            new SpecificationMasterDataService(db, scope, changeControlGate: gate), gate);
     }
 
     [PostgresFact]

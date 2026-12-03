@@ -5,7 +5,10 @@ namespace MicroLIMS.Application.DTOs;
 
 public record QualityLinkRequest(QualityLinkTargetType TargetType, int TargetId);
 public record CreateQualityRecordRequest(string Title, string Description, int? SectionId, IReadOnlyList<QualityLinkRequest>? Links);
-public record QualityLinkDto(int Id, string? Number, string? Label, string? Route, bool IsRestricted);
+public record QualityLinkDto(int Id, string? Number, string? Label, string? Route, bool IsRestricted)
+{
+    public QualityLinkTargetType? TargetType { get; init; }
+}
 public record QualityRecordRefDto(int Id, string Number, QualityRecordType Type, string Title);
 public record QualityRecordDto(int Id, string Number, QualityRecordType Type, string Title, string Description,
     int? SectionId, int? RaisedByUserId, DateTime RaisedAtUtc, int? OwnerUserId, uint Version)

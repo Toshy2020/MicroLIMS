@@ -7,6 +7,7 @@ using MicroLIMS.Application.Abstractions.Workbook;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services.MasterData;
+using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -53,7 +54,8 @@ public class MasterDataWorkbookService
         MediaProductService mediaProducts,
         EquipmentMasterDataService equipment,
         ItemService items,
-        SpecificationMasterDataService specifications)
+        SpecificationMasterDataService specifications,
+        ChangeControlGate? gate = null)
     {
         _db = db;
         _format = format;
@@ -64,7 +66,7 @@ public class MasterDataWorkbookService
         _materialMaster = materialMaster;
         _referenceOrganisms = referenceOrganisms;
         _sheets = MasterDataSheets.Create(organisms, referenceLists, em, water, materialMaster, referenceOrganisms, mediaProducts, equipment, items, specifications);
-        _runner = new MasterDataWorkbookRunner(db, _sheets);
+        _runner = new MasterDataWorkbookRunner(db, _sheets, gate);
     }
 
     // A role holding Sections.ViewAll gets every section's records; everyone
@@ -108,7 +110,7 @@ public class MasterDataWorkbookService
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
         {
-            var (report, _) = await _runner.RunAsync(sheets, userId);
+            var (report, _) = await _runner.RunAsync(sheets, userId, rehearsal: true);
             return report;
         }
         finally

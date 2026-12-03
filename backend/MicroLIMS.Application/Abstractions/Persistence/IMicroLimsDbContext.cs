@@ -312,6 +312,7 @@ public interface IMicroLimsDbContext
     DbSet<IntegrationClientKey> IntegrationClientKeys { get; }
     DbSet<IntegrationInboxMessage> IntegrationInboxMessages { get; }
     DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages { get; }
+    DbSet<WebhookSubscription> WebhookSubscriptions { get; }
     DbSet<ErpPlantMapping> ErpPlantMappings { get; }
     DbSet<ErpCategoryMapping> ErpCategoryMappings { get; }
     DbSet<ErpDecisionMapping> ErpDecisionMappings { get; }

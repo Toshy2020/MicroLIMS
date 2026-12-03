@@ -21,6 +21,9 @@ public class IntegrationOutboxMessageConfiguration : IEntityTypeConfiguration<In
         builder.Property(m => m.PickedUpByAgentCode).HasMaxLength(64);
         builder.Property(m => m.HeldReason).HasMaxLength(1000);
 
+        builder.HasOne(m => m.WebhookSubscription).WithMany().HasForeignKey(m => m.WebhookSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(m => m.MessageGuid).IsUnique();
         builder.HasIndex(m => new { m.Status, m.NextAttemptAtUtc });
         builder.HasIndex(m => new { m.OrderingKey, m.Id });

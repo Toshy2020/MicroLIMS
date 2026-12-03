@@ -25,8 +25,31 @@ public static partial class MessageCodes
 
     public const string PublicApiRateLimited = "PublicApi.RateLimited";
 
+    public const string WebhookEndpointRefused = "Webhook.EndpointRefused";
+    public const string WebhookEventsInvalid = "Webhook.EventsInvalid";
+    public const string WebhookSecretUnavailable = "Webhook.SecretUnavailable";
+    public const string WebhookNotPaused = "Webhook.NotPaused";
+    public const string WebhookNotFound = "Webhook.NotFound";
+    public const string WebhookCannotResend = "Webhook.CannotResend";
+    public const string WebhookSubscriptionUnavailable = "Webhook.SubscriptionUnavailable";
+    public const string WebhookScopeRefused = "Webhook.ScopeRefused";
+    public const string WebhookConnectionFailed = "Webhook.ConnectionFailed";
+    public const string WebhookTimeout = "Webhook.Timeout";
+    public const string WebhookDeliveryFailed = "Webhook.DeliveryFailed";
+
     private static Dictionary<string, string[]> PublicApiParameters() => new()
     {
+        [WebhookEndpointRefused] = [],
+        [WebhookEventsInvalid] = [],
+        [WebhookSecretUnavailable] = [],
+        [WebhookNotPaused] = [],
+        [WebhookNotFound] = [],
+        [WebhookCannotResend] = [],
+        [WebhookSubscriptionUnavailable] = [],
+        [WebhookScopeRefused] = [],
+        [WebhookConnectionFailed] = [],
+        [WebhookTimeout] = [],
+        [WebhookDeliveryFailed] = [],
         [PublicApiInvalidAccount] = [],
         [CustomerNotFound] = [],
         [CustomerInvalid] = [],

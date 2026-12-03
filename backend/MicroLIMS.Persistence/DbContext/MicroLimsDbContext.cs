@@ -369,6 +369,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<ServiceAccountScope> ServiceAccountScopes => Set<ServiceAccountScope>();
     public DbSet<ApiAccessLogEntry> ApiAccessLogEntries => Set<ApiAccessLogEntry>();
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
+    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
     public DbSet<IntegrationClientKey> IntegrationClientKeys => Set<IntegrationClientKey>();
     public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
     public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();

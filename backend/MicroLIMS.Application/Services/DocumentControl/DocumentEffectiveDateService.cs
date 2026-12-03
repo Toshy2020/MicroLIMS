@@ -9,6 +9,7 @@ using MicroLIMS.Application.Interfaces.DocumentControl;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Services.PublicApi;
 
 namespace MicroLIMS.Application.Services.DocumentControl;
 
@@ -21,16 +22,19 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
 
     public const string SystemProcessName = "DocumentEffectiveDateWorker";
     private readonly TimeProvider _time;
+    private readonly WebhookEventWriter? _webhooks;
 
     public DocumentEffectiveDateService(
         IMicroLimsDbContext db,
         IAuditEventService audit,
         ILogger<DocumentEffectiveDateService> logger,
         ITrainingAssignmentService? trainingAssignmentService = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        WebhookEventWriter? webhooks = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
+        _webhooks = webhooks;
         _audit = audit;
         _logger = logger;
         _trainingAssignmentService = trainingAssignmentService;
@@ -253,6 +257,12 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
                 // Set CurrentUserId to null to ensure system-attributed SaveChanges
                 _db.CurrentUserId = null;
                 await _db.SaveChangesAsync(cancellationToken);
+                if (_webhooks is not null)
+                {
+                    await _webhooks.WriteAsync(WebhookEventWriter.RevisionEffective, nameof(DocumentRevision),
+                        freshRevision.Id, freshRevision.RevisionNumber, master.SectionId, null, cancellationToken);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
 
                 // 5. DC-URS-180: Record system-attributed audit events in the same transactional unit
                 string activationReason = isDelayedExecution

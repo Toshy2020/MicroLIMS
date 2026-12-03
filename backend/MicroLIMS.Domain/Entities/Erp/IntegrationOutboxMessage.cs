@@ -1,4 +1,5 @@
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.Entities.PublicApi;
 
 namespace MicroLIMS.Domain.Entities.Erp;
 
@@ -10,6 +11,8 @@ public class IntegrationOutboxMessage
     public IntegrationOutboxChannel Channel { get; set; }
     public string OrderingKey { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
+    public int? WebhookSubscriptionId { get; set; }
+    public WebhookSubscription? WebhookSubscription { get; set; }
 
     public string? InspectionLotNumber { get; set; }
     public int? SampleId { get; set; }

@@ -945,6 +945,12 @@ WaterMasterDataController.SetWaterPointLabFrequency(Int32, Int32, SetWaterPointL
 WaterMasterDataController.UpdateWaterDepartment(Int32, UpdateWaterDepartmentRequest): SystemAdministrator,SectionHead
 WaterMasterDataController.UpdateWaterSamplingConfiguration(Int32, UpdateWaterSamplingConfigRequest): SystemAdministrator,SectionHead
 WaterMasterDataController.UpdateWaterSamplingPoint(Int32, UpdateWaterSamplingPointRequest): SystemAdministrator,SectionHead
+WebhooksController.Create(Int32, WebhookSettings, CancellationToken): SystemAdministrator
+WebhooksController.List(Int32, Int32, Int32, CancellationToken): SystemAdministrator
+WebhooksController.ListDeliveries(Int64, Int32, CancellationToken): SystemAdministrator
+WebhooksController.Resend(Int64, CancellationToken): SystemAdministrator
+WebhooksController.Resume(Int32, CancellationToken): SystemAdministrator
+WebhooksController.Update(Int32, WebhookSettings, CancellationToken): SystemAdministrator
 WorkflowProfilesController.Coverage(): SystemAdministrator,SectionHead,Qa
 WorkflowProfilesController.Create(CreateWorkflowProfileVersionRequest): SystemAdministrator,SectionHead
 WorkflowProfilesController.List(Nullable`1, String, Boolean, Nullable`1): SystemAdministrator,SectionHead,Qa

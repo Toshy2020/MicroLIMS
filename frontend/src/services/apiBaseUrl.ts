@@ -7,13 +7,14 @@ export function getApiBaseUrl(): string {
     return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
   }
   // When running online in production (Cloudflare Pages, Workers, or custom domain),
-  // always connect to the production Render backend API.
+  // always connect to the production Render backend API (the image-based
+  // service that the deploy workflow updates).
   if (
     typeof window !== "undefined" &&
     window.location.hostname !== "localhost" &&
     window.location.hostname !== "127.0.0.1"
   ) {
-    return "https://microlims.onrender.com/api";
+    return "https://microlims-api.onrender.com/api";
   }
   return "http://localhost:5000/api";
 }

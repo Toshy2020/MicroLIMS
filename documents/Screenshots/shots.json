@@ -1,0 +1,880 @@
+{
+  "shots": [
+    {
+      "id": "SS-041",
+      "file": "ss-041-roles-list.png",
+      "role": "admin",
+      "route": "/admin/roles",
+      "waitFor": {
+        "role": "button",
+        "name": "Create Role"
+      }
+    },
+    {
+      "id": "SS-042",
+      "file": "ss-042-role-detail.png",
+      "role": "admin",
+      "route": "/admin/roles/{roleIds.analystA}",
+      "waitFor": {
+        "role": "button",
+        "name": "Save Changes"
+      }
+    },
+    {
+      "id": "SS-051",
+      "file": "ss-051-sign-in.png",
+      "role": "anonymous",
+      "route": "/login",
+      "waitFor": {
+        "role": "button",
+        "name": "Sign In"
+      }
+    },
+    {
+      "id": "SS-052",
+      "file": "ss-052-admin-password-recovery.png",
+      "role": "anonymous",
+      "route": "/admin-recovery",
+      "waitFor": {
+        "role": "button",
+        "name": "Submit Password Recovery"
+      }
+    },
+    {
+      "id": "SS-053",
+      "file": "ss-053-change-password.png",
+      "role": "analystA",
+      "route": "/change-password",
+      "waitFor": {
+        "role": "button",
+        "name": "Change Password"
+      }
+    },
+    {
+      "id": "SS-061",
+      "file": "ss-061-application-shell.png",
+      "role": "analystA",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "button",
+        "name": "Toggle navigation menu"
+      }
+    },
+    {
+      "id": "SS-071",
+      "file": "ss-071-sidebar-navigation.png",
+      "role": "sectionHead",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "navigation",
+        "name": "Main navigation"
+      }
+    },
+    {
+      "id": "SS-081",
+      "file": "ss-081-admin-dashboard.png",
+      "role": "admin",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "heading",
+        "name": "Administrator Command Center"
+      }
+    },
+    {
+      "id": "SS-082",
+      "file": "ss-082-analyst-dashboard.png",
+      "role": "analystA",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "heading",
+        "name": "Welcome back, Analyst A"
+      }
+    },
+    {
+      "id": "SS-083",
+      "file": "ss-083-reviewer-dashboard.png",
+      "role": "reviewer",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "heading",
+        "name": "Reviewer Command Center"
+      }
+    },
+    {
+      "id": "SS-084",
+      "file": "ss-084-section-head-dashboard.png",
+      "role": "sectionHead",
+      "route": "/dashboard",
+      "waitFor": {
+        "role": "heading",
+        "name": "Section Head Command Center"
+      }
+    },
+    {
+      "id": "SS-092",
+      "file": "ss-092-messages-workspace.png",
+      "role": "analystA",
+      "route": "/messages",
+      "waitFor": {
+        "role": "button",
+        "name": "New Message"
+      }
+    },
+    {
+      "id": "SS-093",
+      "file": "ss-093-discussions-feed.png",
+      "role": "analystA",
+      "route": "/discussions",
+      "waitFor": {
+        "role": "heading",
+        "name": "Discussions & Knowledge Sharing"
+      }
+    },
+    {
+      "id": "SS-101",
+      "file": "ss-101-reports-record-search.png",
+      "role": "qcManager",
+      "route": "/reports?tab=search",
+      "waitFor": {
+        "role": "button",
+        "name": "Search Records"
+      }
+    },
+    {
+      "id": "SS-102",
+      "file": "ss-102-audit-trail-search.png",
+      "role": "admin",
+      "route": "/admin/audit",
+      "waitFor": {
+        "role": "button",
+        "name": "Search Audit Trail"
+      }
+    },
+    {
+      "id": "SS-103",
+      "file": "ss-103-document-library-filters.png",
+      "role": "admin",
+      "route": "/document-control/library",
+      "waitFor": {
+        "role": "switch",
+        "name": "Review overdue only"
+      }
+    },
+    {
+      "id": "SS-111",
+      "file": "ss-111-sample-register.png",
+      "role": "analystA",
+      "route": "/receiving",
+      "waitFor": {
+        "role": "heading",
+        "name": "Receive Sample"
+      }
+    },
+    {
+      "id": "SS-112",
+      "file": "ss-112-tracking-board.png",
+      "role": "sectionHead",
+      "route": "/receiving/tracking",
+      "waitFor": {
+        "role": "heading",
+        "name": "Tracking Board"
+      }
+    },
+    {
+      "id": "SS-121",
+      "file": "ss-121-new-sample-category.png",
+      "role": "analystA",
+      "route": "/receiving",
+      "waitFor": {
+        "role": "button",
+        "name": "Next"
+      },
+      "actions": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Receive"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SS-122",
+      "file": "ss-122-multi-sample-entry-grid.png",
+      "role": "analystA",
+      "route": "/receiving",
+      "waitFor": {
+        "role": "button",
+        "name": "Save All Samples"
+      },
+      "actions": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Receive"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Product Finished pharmaceutical dosage forms (tablets, syrups, suspensions)"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SS-141",
+      "file": "ss-141-microbiology-workspace.png",
+      "role": "analystA",
+      "route": "/microbiology/workspace",
+      "waitFor": {
+        "role": "heading",
+        "name": "Microbiology Laboratory Workspace"
+      }
+    },
+    {
+      "id": "SS-201",
+      "file": "ss-201-oos-tracking.png",
+      "role": "sectionHead",
+      "route": "/oos-tracking",
+      "waitFor": {
+        "role": "heading",
+        "name": "Out-of-Specification Tracking"
+      }
+    },
+    {
+      "id": "SS-211",
+      "file": "ss-211-sample-summary-report.png",
+      "role": "sectionHead",
+      "route": "/samples/{sampleIds.approved}/report",
+      "waitFor": {
+        "role": "heading",
+        "name": "Sample Summary Report"
+      },
+      "mask": [
+        "^\\d{1,2}[ /-][A-Za-z0-9]{2,3}[ /-]\\d{4}"
+      ]
+    },
+    {
+      "id": "SS-212",
+      "file": "ss-212-certificate-of-analysis.png",
+      "role": "sectionHead",
+      "route": "/samples/{sampleIds.approved}/coa",
+      "waitFor": {
+        "role": "heading",
+        "name": "Certificate of Analysis"
+      },
+      "mask": [
+        "^\\d{1,2}[ /-][A-Za-z0-9]{2,3}[ /-]\\d{4}"
+      ]
+    },
+    {
+      "id": "SS-221",
+      "file": "ss-221-media-configurations.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/master-testing-materials?tab=media",
+      "waitFor": {
+        "role": "heading",
+        "name": "Media Configurations"
+      }
+    },
+    {
+      "id": "SS-231",
+      "file": "ss-231-em-configuration.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/environmental-monitoring",
+      "waitFor": {
+        "role": "heading",
+        "name": "Environmental Monitoring"
+      }
+    },
+    {
+      "id": "SS-241",
+      "file": "ss-241-water-configuration.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/water",
+      "waitFor": {
+        "role": "heading",
+        "name": "Water"
+      }
+    },
+    {
+      "id": "SS-251",
+      "file": "ss-251-after-cleaning-configuration.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/after-cleaning",
+      "waitFor": {
+        "role": "heading",
+        "name": "After Cleaning"
+      }
+    },
+    {
+      "id": "SS-261",
+      "file": "ss-261-reference-cryovials.png",
+      "role": "analystA",
+      "route": "/laboratory-configuration/cryovials",
+      "waitFor": {
+        "role": "heading",
+        "name": "Reference Cryovials"
+      }
+    },
+    {
+      "id": "SS-291",
+      "file": "ss-291-materials-stock-register.png",
+      "role": "analystA",
+      "route": "/inventory/materials?lab=MICRO",
+      "waitFor": {
+        "role": "heading",
+        "name": "Materials Stock"
+      }
+    },
+    {
+      "id": "SS-292",
+      "file": "ss-292-add-material-dialog.png",
+      "role": "analystA",
+      "route": "/inventory/materials?lab=MICRO",
+      "waitFor": {
+        "role": "dialog",
+        "name": "Add Material to Stock"
+      },
+      "actions": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Material"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SS-301",
+      "file": "ss-301-equipment-inventory-register.png",
+      "role": "sectionHead",
+      "route": "/inventory/equipment?lab=MICRO",
+      "waitFor": {
+        "role": "heading",
+        "name": "Equipment"
+      }
+    },
+    {
+      "id": "SS-302",
+      "file": "ss-302-register-equipment-dialog.png",
+      "role": "sectionHead",
+      "route": "/inventory/equipment?lab=MICRO",
+      "waitFor": {
+        "role": "dialog",
+        "name": "Register Equipment"
+      },
+      "actions": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Register Equipment"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SS-303",
+      "file": "ss-303-lab-config-equipment.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/equipment",
+      "waitFor": {
+        "role": "heading",
+        "name": "Equipment"
+      }
+    },
+    {
+      "id": "SS-304",
+      "file": "ss-304-chromatography-columns.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/columns",
+      "waitFor": {
+        "role": "heading",
+        "name": "Chromatography Columns"
+      }
+    },
+    {
+      "id": "SS-311",
+      "file": "ss-311-item-master-register.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/items",
+      "waitFor": {
+        "role": "heading",
+        "name": "Items"
+      }
+    },
+    {
+      "id": "SS-321",
+      "file": "ss-321-organisms-catalog.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/organisms",
+      "waitFor": {
+        "role": "heading",
+        "name": "Organisms"
+      }
+    },
+    {
+      "id": "SS-322",
+      "file": "ss-322-receiving-configuration.png",
+      "role": "sectionHead",
+      "route": "/laboratory-configuration/receiving-configuration",
+      "waitFor": {
+        "role": "heading",
+        "name": "Receiving Configuration"
+      }
+    },
+    {
+      "id": "SS-341",
+      "file": "ss-341-reports-overview.png",
+      "role": "qcManager",
+      "route": "/reports",
+      "waitFor": {
+        "role": "heading",
+        "name": "Reports"
+      }
+    },
+    {
+      "id": "SS-342",
+      "file": "ss-342-reports-record-search.png",
+      "role": "qcManager",
+      "route": "/reports?tab=search",
+      "waitFor": {
+        "role": "button",
+        "name": "Search Records"
+      }
+    },
+    {
+      "id": "SS-343",
+      "file": "ss-343-reports-trending-analysis.png",
+      "role": "qcManager",
+      "route": "/reports?tab=control-charts",
+      "waitFor": {
+        "role": "tab",
+        "name": "Trending & Control Charts"
+      }
+    },
+    {
+      "id": "SS-344",
+      "file": "ss-344-kpi-performance-workload.png",
+      "role": "qcManager",
+      "route": "/reports?tab=performance",
+      "waitFor": {
+        "role": "tab",
+        "name": "KPI / Performance"
+      }
+    },
+    {
+      "id": "SS-351",
+      "file": "ss-351-audit-trail-search.png",
+      "role": "admin",
+      "route": "/admin/audit",
+      "waitFor": {
+        "role": "button",
+        "name": "Search Audit Trail"
+      }
+    },
+    {
+      "id": "SS-381",
+      "file": "ss-381-dc-dashboard.png",
+      "role": "sectionHead",
+      "route": "/document-control",
+      "waitFor": {
+        "role": "heading",
+        "name": "Document Control Dashboard"
+      }
+    },
+    {
+      "id": "SS-382",
+      "file": "ss-382-dc-library.png",
+      "role": "sectionHead",
+      "route": "/document-control/library",
+      "waitFor": {
+        "role": "heading",
+        "name": "Document Library"
+      }
+    },
+    {
+      "id": "SS-384",
+      "file": "ss-384-dc-register-dialog.png",
+      "role": "sectionHead",
+      "route": "/document-control/library",
+      "waitFor": {
+        "role": "dialog",
+        "name": "Register New Document Master"
+      },
+      "actions": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Register New Document"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SS-387",
+      "file": "ss-387-dc-reading-list-ack.png",
+      "role": "analystA",
+      "route": "/document-control/my-reading-list",
+      "waitFor": {
+        "role": "heading",
+        "name": "My Reading List"
+      }
+    },
+    {
+      "id": "SS-388",
+      "file": "ss-388-dc-training-matrix.png",
+      "role": "sectionHead",
+      "route": "/document-control/training-matrix",
+      "waitFor": {
+        "role": "heading",
+        "name": "Training Matrix"
+      }
+    },
+    {
+      "id": "SS-389",
+      "file": "ss-389-dc-audit-trail.png",
+      "role": "admin",
+      "route": "/document-control/audit",
+      "waitFor": {
+        "role": "heading",
+        "name": "Document Control Audit Trail"
+      }
+    },
+    {
+      "id": "SS-391",
+      "file": "ss-391-user-management.png",
+      "role": "admin",
+      "route": "/admin/users",
+      "waitFor": {
+        "role": "heading",
+        "name": "User Management"
+      }
+    },
+    {
+      "id": "SS-392",
+      "file": "ss-392-role-permission-matrix.png",
+      "role": "admin",
+      "route": "/admin/roles/{roleIds.analystA}",
+      "waitFor": {
+        "role": "button",
+        "name": "Save Changes"
+      }
+    },
+    {
+      "id": "SS-401",
+      "file": "ss-401-error-monitoring-incidents.png",
+      "role": "admin",
+      "route": "/admin/error-log",
+      "waitFor": {
+        "role": "heading",
+        "name": "Error Monitoring"
+      }
+    }
+  ],
+  "notCapturable": [
+    {
+      "id": "SS-054",
+      "reason": "Requires advancing the application idle clock to the warning state."
+    },
+    {
+      "id": "SS-062",
+      "reason": "Requires a prepared signed-action dialog and a verified accessible opener."
+    },
+    {
+      "id": "SS-091",
+      "reason": "Requires an unread notification tied to a configured incubation or work item."
+    },
+    {
+      "id": "SS-113",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-114",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-131",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-132",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-142",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-143",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-144",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-151",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-152",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-153",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-154",
+      "reason": "Requires configured observation or pathogen workflows and corresponding demo samples."
+    },
+    {
+      "id": "SS-161",
+      "reason": "Requires configured observation or pathogen workflows and corresponding demo samples."
+    },
+    {
+      "id": "SS-162",
+      "reason": "Requires configured observation or pathogen workflows and corresponding demo samples."
+    },
+    {
+      "id": "SS-163",
+      "reason": "Requires configured observation or pathogen workflows and corresponding demo samples."
+    },
+    {
+      "id": "SS-164",
+      "reason": "Requires configured observation or pathogen workflows and corresponding demo samples."
+    },
+    {
+      "id": "SS-171",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-172",
+      "reason": "Requires a prepared signed-action dialog and a verified accessible opener."
+    },
+    {
+      "id": "SS-181",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-182",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-183",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-191",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-192",
+      "reason": "Requires a prepared signed-action dialog and a verified accessible opener."
+    },
+    {
+      "id": "SS-193",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-202",
+      "reason": "Requires a specific sample row action or workflow state and a verified accessible opener."
+    },
+    {
+      "id": "SS-213",
+      "reason": "Requires a multi-section approved sample or archived report copies."
+    },
+    {
+      "id": "SS-214",
+      "reason": "Requires a multi-section approved sample or archived report copies."
+    },
+    {
+      "id": "SS-222",
+      "reason": "Requires a prepared or evaluated media lot and capture navigation for its exact state."
+    },
+    {
+      "id": "SS-223",
+      "reason": "Requires a prepared or evaluated media lot and capture navigation for its exact state."
+    },
+    {
+      "id": "SS-224",
+      "reason": "Requires a prepared or evaluated media lot and capture navigation for its exact state."
+    },
+    {
+      "id": "SS-232",
+      "reason": "Requires the exact create/edit dialog sequence for monitoring configuration."
+    },
+    {
+      "id": "SS-233",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-234",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-242",
+      "reason": "Requires the exact create/edit dialog sequence for monitoring configuration."
+    },
+    {
+      "id": "SS-243",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-244",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-252",
+      "reason": "Requires the exact create/edit dialog sequence for monitoring configuration."
+    },
+    {
+      "id": "SS-253",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-254",
+      "reason": "Requires seeded monitoring locations, configuration, and a matching prepared sample."
+    },
+    {
+      "id": "SS-262",
+      "reason": "Requires a cryovial batch, storage records, and the corresponding actions."
+    },
+    {
+      "id": "SS-263",
+      "reason": "Requires a cryovial batch, storage records, and the corresponding actions."
+    },
+    {
+      "id": "SS-264",
+      "reason": "Requires a cryovial batch, storage records, and the corresponding actions."
+    },
+    {
+      "id": "SS-271",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-272",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-273",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-274",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-275",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-276",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-277",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-278",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-279",
+      "reason": "Requires configured physicochemical methods, instruments, and test/run records."
+    },
+    {
+      "id": "SS-281",
+      "reason": "Requires prepared solutions or standards and their workflow records."
+    },
+    {
+      "id": "SS-282",
+      "reason": "Requires prepared solutions or standards and their workflow records."
+    },
+    {
+      "id": "SS-283",
+      "reason": "Requires prepared solutions or standards and their workflow records."
+    },
+    {
+      "id": "SS-284",
+      "reason": "Requires prepared solutions or standards and their workflow records."
+    },
+    {
+      "id": "SS-293",
+      "reason": "Requires a stock lot with controlled document history."
+    },
+    {
+      "id": "SS-294",
+      "reason": "Requires a stock lot with controlled document history."
+    },
+    {
+      "id": "SS-312",
+      "reason": "Requires the master-data editor sequence and a matching editable record."
+    },
+    {
+      "id": "SS-313",
+      "reason": "Requires the master-data editor sequence and a matching editable record."
+    },
+    {
+      "id": "SS-314",
+      "reason": "Requires the master-data editor sequence and a matching editable record."
+    },
+    {
+      "id": "SS-323",
+      "reason": "Requires a synthetic workbook upload and validation or verification state."
+    },
+    {
+      "id": "SS-324",
+      "reason": "Requires a synthetic workbook upload and validation or verification state."
+    },
+    {
+      "id": "SS-331",
+      "reason": "Requires user-specific section membership dialog controls."
+    },
+    {
+      "id": "SS-352",
+      "reason": "Requires a specific audit event or complete traceability chain and an accessible opener."
+    },
+    {
+      "id": "SS-361",
+      "reason": "Requires a specific audit event or complete traceability chain and an accessible opener."
+    },
+    {
+      "id": "SS-371",
+      "reason": "Requires a prepared signed-action dialog and a verified accessible opener."
+    },
+    {
+      "id": "SS-383",
+      "reason": "Requires a controlled document with matching review and approval lifecycle records."
+    },
+    {
+      "id": "SS-385",
+      "reason": "Requires a controlled document with matching review and approval lifecycle records."
+    },
+    {
+      "id": "SS-386",
+      "reason": "Requires a controlled document with matching review and approval lifecycle records."
+    },
+    {
+      "id": "SS-451",
+      "reason": "Requires a received sample's label PDF and a deterministic PDF preview capture."
+    },
+    {
+      "id": "SS-452",
+      "reason": "Requires a prior print record and the Section Head reprint dialog sequence."
+    },
+    {
+      "id": "SS-453",
+      "reason": "Requires a generated label payload and a capture assertion after Ctrl+K resolves that specific sample."
+    }
+  ]
+}

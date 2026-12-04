@@ -28,7 +28,7 @@ Put the right help next to the work: the guide chapter for the page in front of 
 ## 4. Current state (from code, not run)
 
 - No help, tour, onboarding or release-note code in the frontend. No version number is shown anywhere.
-- A user guide exists: `documentation/guide/` with 45 numbered chapters and about 80 screenshots, plus a combined `USER_GUIDE.md`. `documents/UserManual/` holds only a placeholder.
+- A user guide exists: `documents/UserManual/reference/` with 45 numbered chapters and about 80 screenshots, plus a combined `USER_GUIDE.md`. `documents/UserManual/` holds only a placeholder.
 - Under the project's rules `documentation/` is descriptive, not an approved specification or SOP.
 - 193 tooltips and 295 helper texts are written inline; there is no shared hint component.
 - `TestDefinition` has a method abbreviation but no link to a controlled document.

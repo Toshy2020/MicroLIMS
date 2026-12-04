@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getGroupedMenu } from "../../../routes/menuConfig";
 import type { MenuGroup, MenuItem } from "../../../routes/menuConfig";
 import { PERMISSIONS } from "../../../routes/routes";
-import { CHAPTERS } from "./guideLoader";
+import { CHAPTERS, loadChapterText } from "./guideLoader";
 import { HELP_MAP, chapterForPath } from "./helpMap";
 import { searchGuide } from "./searchIndex";
 
@@ -67,10 +67,13 @@ describe("HELP_MAP", () => {
     expect(missing, `menu paths without a help chapter: ${missing.join(", ")}`).toEqual([]);
   });
 
-  it("every HELP_MAP chapterId exists in CHAPTERS", () => {
+  it("every HELP_MAP chapter loads from the reference", async () => {
     const ids = new Set(CHAPTERS.map((c) => c.id));
     const unknown = Object.entries(HELP_MAP).filter(([, t]) => !ids.has(t.chapterId)).map(([p, t]) => `${p} -> ${t.chapterId}`);
     expect(unknown).toEqual([]);
+    for (const chapterId of new Set(Object.values(HELP_MAP).map((target) => target.chapterId))) {
+      expect(await loadChapterText(chapterId)).toMatch(/^## \d+\./m);
+    }
   });
 });
 

@@ -16,7 +16,7 @@ export interface MarkdownViewProps {
 // Guide text is rendered with raw HTML disabled (react-markdown's default;
 // rehype-raw is deliberately not installed) so markup or script in a chapter
 // is shown as text and never becomes an element. No dangerouslySetInnerHTML.
-const SCREENSHOT = /^(?:\.\.\/|\.\/)*screenshots\/(.+)$/;
+const SCREENSHOT = /^(?:\.{1,2}\/)*[Ss]creenshots\/(.+)$/;
 const CHAPTER_LINK = /^(?:\.\/)?(\d\d-[a-z0-9-]+)(?:\.md)?(?:#(.*))?$/i;
 
 export function rewriteImageSrc(src: string): string {

@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkManual, checkSopTemplates } from "./check-manual.mjs";
+export { checkManual, checkSopTemplates } from "./check-manual.mjs";
 
 // Ordinal comparison: localeCompare depends on the host locale, so output would differ between Windows and Linux CI.
 const ordinal = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -134,7 +136,7 @@ function parseOqEntries(rootDir, ursIds, err) {
 }
 
 export function checkDocuments(rootDir, repoRoot) {
-  return { errors: readDocuments(rootDir, repoRoot).errors };
+  return { errors: [...readDocuments(rootDir, repoRoot).errors, ...checkManual(rootDir), ...checkSopTemplates(rootDir, repoRoot)] };
 }
 
 export function readDocuments(rootDir, repoRoot) {

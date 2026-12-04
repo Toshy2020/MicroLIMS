@@ -20,7 +20,7 @@
 
 ## Intended Use
 
-- Renders the in-app user guide (`documentation/guide/*.md`) inside the Help panel and the full guide page (`MarkdownView`).
+- Renders the in-app user guide (`documents/UserManual/reference/*.md`) inside the Help panel and the full guide page (`MarkdownView`).
 - Chapter text is loaded on demand from the build (`import.meta.glob(..., { query: "?raw" })`), so it is not part of the main application entry chunk.
 
 ## Excluded / Not Used For

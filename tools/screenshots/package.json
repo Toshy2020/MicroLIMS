@@ -1,0 +1,14 @@
+{
+  "name": "microlims-screenshots",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node src/main.ts",
+    "test": "node --test src/*.test.ts"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1",
+    "typescript": "6.0.3",
+    "@types/node": "18.19.130"
+  }
+}

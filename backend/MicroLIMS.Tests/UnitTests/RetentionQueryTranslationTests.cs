@@ -81,6 +81,29 @@ public sealed class RetentionQueryTranslationTests
         Assert.Contains("LIMIT", reqSql);
     }
 
+    [Fact]
+    [Trait("Requirement", "FS-RET-001")]
+    public void By_sample_translates_scope_and_sample_filter_to_sql()
+    {
+        using var db = CreateTranslationContext();
+        var sql = RetainedSampleService.QueryBySample(db, [42, 51], 99).ToQueryString();
+
+        Assert.Contains("\"SectionId\" = ANY", sql);
+        Assert.Contains("\"SampleId\" =", sql);
+    }
+
+    [Fact]
+    [Trait("Requirement", "FS-RET-001")]
+    public void Writable_sections_query_translates_active_and_id_filter_to_sql()
+    {
+        using var db = CreateTranslationContext();
+        var sql = RetainedSampleService.QuerySectionsByIds(db, [42, 51]).ToQueryString();
+
+        Assert.Contains("\"IsActive\"", sql);
+        Assert.Contains("\"Id\" = ANY", sql);
+        Assert.Matches("ORDER BY \\w+\\.\"Name\", \\w+\\.\"Id\"", sql);
+    }
+
     // ToQueryString compiles with the Npgsql provider without opening a database connection.
     private static MicroLimsDbContext CreateTranslationContext() =>
         new(new DbContextOptionsBuilder<MicroLimsDbContext>()

@@ -135,4 +135,19 @@ public class RetentionUnitTests
             Assert.Null(persisted.ApprovedByUserId);
         }
     }
+
+    [Fact]
+    [Trait("Requirement", "FS-RET-006")]
+    public void DisposalRequestDetailDto_exposes_server_signature_meanings()
+    {
+        var dto = new DisposalRequestDetailDto(
+            new DisposalRequestSummaryDto(1, "DR-2026-0001", 2, DisposalRequestStatus.Draft, null, null, 1),
+            [],
+            []);
+
+        Assert.Equal(ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.DisposalRequested)),
+            dto.SignatureMeanings[nameof(SignatureMeaning.DisposalRequested)]);
+        Assert.Equal(ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.DisposalApproved)),
+            dto.SignatureMeanings[nameof(SignatureMeaning.DisposalApproved)]);
+    }
 }

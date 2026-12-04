@@ -452,7 +452,9 @@
       "SolutionPreparation": "تحضير محلول",
       "Cryovial": "قارورة مجمدة",
       "MaterialStockLot": "تشغيلة مخزون مادة",
-      "EquipmentAsset": "معدات"
+      "EquipmentAsset": "معدات",
+      "StorageLocation": "موقع تخزين",
+      "RetainedSample": "عينة محتفظ بها"
     },
     "wizardReview": {
       "changedFieldsAria": "الحقول المتغيّرة",
@@ -793,7 +795,12 @@
     "Proposed": "مقترح",
     "Assessed": "تم التقييم",
     "ApprovedForImplementation": "معتمد للتنفيذ",
-    "LabReported": "تقرير المختبر"
+    "LabReported": "تقرير المختبر",
+    "InStorage": "في التخزين",
+    "Out": "خارج التخزين",
+    "DisposalRequested": "مطلوب الإتلاف",
+    "Disposed": "تم الإتلاف",
+    "Requested": "مطلوب"
   },
   "workflowEvents": {
     "SubmittedForReview": "قُدِّم للمراجعة",

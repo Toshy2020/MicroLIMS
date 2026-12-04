@@ -208,7 +208,14 @@ const STATUS_TONE: Record<string, StatusTone> = {
   Refused: "detected",
   Sending: "info",
   Delivered: "notDetected",
-  Held: "inconclusive"
+  Held: "inconclusive",
+
+  // Retained sample storage & disposal statuses.
+  InStorage: "notDetected",
+  Out: "action",
+  DisposalRequested: "inconclusive",
+  Disposed: "pending",
+  Requested: "info"
 };
 
 export function statusTone(status: string): StatusTone {
@@ -362,7 +369,12 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   Proposed: "statuses.Proposed",
   Assessed: "statuses.Assessed",
   ApprovedForImplementation: "statuses.ApprovedForImplementation",
-  LabReported: "statuses.LabReported"
+  LabReported: "statuses.LabReported",
+  InStorage: "statuses.InStorage",
+  Out: "statuses.Out",
+  DisposalRequested: "statuses.DisposalRequested",
+  Disposed: "statuses.Disposed",
+  Requested: "statuses.Requested"
 };
 
 export function statusLabel(status: string, t?: TFunction): string {

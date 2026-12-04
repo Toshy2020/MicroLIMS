@@ -108,7 +108,13 @@ export const APP_ROUTES = {
   // Printable Report Pages (standalone rendering outside MainLayout)
   SAMPLE_REPORT: (id: number | string) => `/samples/${id}/report`,
   MEDIA_REPORT: (id: number | string) => `/media/${id}/report`,
-  CRYOVIAL_REPORT: (id: number | string) => `/cryovials/${id}/report`
+  CRYOVIAL_REPORT: (id: number | string) => `/cryovials/${id}/report`,
+
+  // Retained Samples (F3)
+  RETENTION_SAMPLES: "/retention/samples",
+  RETENTION_LOCATIONS: "/retention/locations",
+  RETENTION_RULES: "/retention/rules",
+  RETENTION_DISPOSAL: "/retention/disposal"
 } as const;
 
 /**
@@ -294,6 +300,10 @@ export const PERMISSIONS = {
   STABILITY_MANAGE: "Stability.Manage",
   STABILITY_APPROVE: "Stability.Approve",
   STABILITY_PULL: "Stability.Pull",
+  RETENTION_VIEW: "Retention.View",
+  RETENTION_MOVE: "Retention.Move",
+  RETENTION_MANAGE: "Retention.Manage",
+  RETENTION_APPROVE_DISPOSAL: "Retention.ApproveDisposal",
   QUALITY_RAISE: "Quality.Raise",
   QUALITY_INVESTIGATE: "Quality.Investigate",
   QUALITY_LAB_CONCLUDE: "Quality.LabConclude",

@@ -105,6 +105,30 @@ const StabilityDashboardPage = lazy(() => import("../modules/stability/Stability
 function StabilityRoute({ children }: { children: React.ReactNode }) {
   return <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}>{children}</Suspense></AppErrorBoundary>;
 }
+const RetainedSamplesPage = lazy(() => import("../modules/retention/RetainedSamplesPage").then((m) => ({ default: m.RetainedSamplesPage })));
+const RetentionLocationsPage = lazy(() => import("../modules/retention/LocationsPage").then((m) => ({ default: m.LocationsPage })));
+const RetentionRulesPage = lazy(() => import("../modules/retention/RulesPage").then((m) => ({ default: m.RulesPage })));
+const RetentionDisposalPage = lazy(() => import("../modules/retention/DisposalPage").then((m) => ({ default: m.DisposalPage })));
+
+function RetentionRoute({ children }: { children: React.ReactNode }) {
+  return <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}>{children}</Suspense></AppErrorBoundary>;
+}
+
+export function retentionRoutes() {
+  return (
+    <>
+      <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_VIEW} />}>
+        <Route path="/retention" element={<Navigate to="/retention/samples" replace />} />
+        <Route path="/retention/samples" element={<RetentionRoute><RetainedSamplesPage /></RetentionRoute>} />
+        <Route path="/retention/locations" element={<RetentionRoute><RetentionLocationsPage /></RetentionRoute>} />
+        <Route path="/retention/disposal" element={<RetentionRoute><RetentionDisposalPage /></RetentionRoute>} />
+      </Route>
+      <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_MANAGE} />}>
+        <Route path="/retention/rules" element={<RetentionRoute><RetentionRulesPage /></RetentionRoute>} />
+      </Route>
+    </>
+  );
+}
 const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesPage").then((m) => ({ default: m.OosTemplatesPage })));
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
@@ -322,6 +346,7 @@ export function AppRoutes() {
                 <Route path="/stability/dashboard" element={<StabilityRoute><StabilityDashboardPage /></StabilityRoute>} />
               </Route>
             </Route>
+            {retentionRoutes()}
             <Route element={<PermissionRoute code={PERMISSIONS.QUALITY_VIEW} />}>
               <Route path="/quality" element={<QualityRegisterPage />} />
               <Route path="/quality/trends" element={<QualityTrendsPage />} />

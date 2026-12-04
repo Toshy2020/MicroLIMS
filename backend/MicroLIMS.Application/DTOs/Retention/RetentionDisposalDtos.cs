@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Application.DTOs.Retention;
@@ -23,4 +24,13 @@ public sealed record DisposalItemDto(int RetainedSampleId, string Number, string
 public sealed record DisposalSignatureDto(int Id, string Signer, DateTimeOffset SignedAtUtc,
     SignatureMeaning Meaning, string MeaningText, string? Comment);
 public sealed record DisposalRequestDetailDto(DisposalRequestSummaryDto Summary, IReadOnlyList<DisposalItemDto> Items,
-    IReadOnlyList<DisposalSignatureDto> Signatures);
+    IReadOnlyList<DisposalSignatureDto> Signatures)
+{
+    private static readonly IReadOnlyDictionary<string, string> Meanings = new[]
+    {
+        SignatureMeaning.DisposalRequested,
+        SignatureMeaning.DisposalApproved
+    }.ToDictionary(meaning => meaning.ToString(), meaning => ReportVocabulary.SignatureMeaning(meaning.ToString()));
+
+    public IReadOnlyDictionary<string, string> SignatureMeanings => Meanings;
+}

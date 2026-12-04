@@ -90,6 +90,10 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/stability/studies": { chapterId: "47-stability-studies" },
   "/stability/dashboard": { chapterId: "47-stability-studies" },
   "/stability/conditions": { chapterId: "47-stability-studies" },
+  "/retention/samples": { chapterId: "48-retained-samples" },
+  "/retention/locations": { chapterId: "48-retained-samples" },
+  "/retention/rules": { chapterId: "48-retained-samples" },
+  "/retention/disposal": { chapterId: "48-retained-samples" },
 
   // Administration
   "/public-api/accounts": { chapterId: "41-integrations" },

@@ -694,6 +694,153 @@ public class RetainedSampleRegisterPostgresTests
         }
     }
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-RET-001")]
+    public async Task GetBySampleId_is_section_scoped_and_avoids_reference_prefix_collisions()
+    {
+        var w = await SeedAsync();
+        int prefixSampleId, registeredSampleId, viewAllUserId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var sharedPrefix = Unique("REF");
+            var unregisteredSample = new Sample
+            {
+                ReferenceNumber = sharedPrefix,
+                Category = SampleCategory.FinishedProduct,
+                CauseOfTestingId = w.CauseId,
+                ReceivedByUserId = w.AnalystId,
+                Status = SampleStatus.Approved,
+                LabSectionId = w.SectionFpId
+            };
+            var registeredSample = new Sample
+            {
+                ReferenceNumber = $"{sharedPrefix}0",
+                Category = SampleCategory.FinishedProduct,
+                CauseOfTestingId = w.CauseId,
+                ReceivedByUserId = w.AnalystId,
+                Status = SampleStatus.Approved,
+                LabSectionId = w.SectionFpId
+            };
+            arrange.Samples.AddRange(unregisteredSample, registeredSample);
+
+            var viewAllPermId = await arrange.Permissions.AsNoTracking()
+                .Where(p => p.Code == PermissionConstants.SectionsViewAll).Select(p => p.Id).SingleAsync();
+            var viewRole = new Role { Type = RoleType.Qa, Name = Unique("QAView"), IsActive = true };
+            arrange.Roles.Add(viewRole);
+            await arrange.SaveChangesAsync();
+            arrange.RolePermissions.Add(new RolePermission { RoleId = viewRole.Id, PermissionId = viewAllPermId });
+            var viewAllUser = new User
+            {
+                FullName = "QA Viewer",
+                Username = Unique("qav").ToLowerInvariant(),
+                PasswordHash = TestPasswords.Hash(Password),
+                RoleId = viewRole.Id,
+                IsActive = true
+            };
+            arrange.Users.Add(viewAllUser);
+            await arrange.SaveChangesAsync();
+
+            (prefixSampleId, registeredSampleId, viewAllUserId) = (unregisteredSample.Id, registeredSample.Id, viewAllUser.Id);
+            await TestServiceFactory.RetainedSample(arrange).RegisterManualAsync(new(registeredSampleId, 10m, "g"), w.AnalystId);
+        }
+
+        await using var act = _fixture.CreateDbContext();
+        var service = TestServiceFactory.RetainedSample(act);
+        Assert.Null(await service.GetBySampleIdAsync(prefixSampleId, w.AnalystId));
+        Assert.Null(await service.GetBySampleIdAsync(registeredSampleId, w.ReviewerMicroId));
+        var fpResult = await service.GetBySampleIdAsync(registeredSampleId, w.ReviewerFpId);
+        Assert.NotNull(fpResult);
+        Assert.Equal(registeredSampleId, fpResult!.SampleId);
+        var qaResult = await service.GetBySampleIdAsync(registeredSampleId, viewAllUserId);
+        Assert.NotNull(qaResult);
+        Assert.Equal(registeredSampleId, qaResult!.SampleId);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-RET-001")]
+    public async Task GetWritableSectionsForSample_includes_pending_targets_and_excludes_view_all_non_members()
+    {
+        var w = await SeedAsync();
+        int pendingSampleId, emptySectionsSampleId, viewAllNonMemberId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var pendingSample = new Sample
+            {
+                ReferenceNumber = Unique("PEND"),
+                Category = SampleCategory.RawMaterial,
+                CauseOfTestingId = w.CauseId,
+                ReceivedByUserId = w.AnalystId,
+                Status = SampleStatus.UnderReview,
+                AwaitingTestSelection = true,
+                PendingTargetSectionIds = $"{w.SectionMicroId},{w.SectionFpId}"
+            };
+            var emptySectionsSample = new Sample
+            {
+                ReferenceNumber = Unique("EMPTY"),
+                Category = SampleCategory.Water,
+                CauseOfTestingId = w.CauseId,
+                ReceivedByUserId = w.AnalystId,
+                Status = SampleStatus.Approved
+            };
+            arrange.Samples.AddRange(pendingSample, emptySectionsSample);
+
+            var viewAllPermId = await arrange.Permissions.AsNoTracking()
+                .Where(p => p.Code == PermissionConstants.SectionsViewAll).Select(p => p.Id).SingleAsync();
+            var qaRole = new Role { Type = RoleType.Qa, Name = Unique("QAView"), IsActive = true };
+            arrange.Roles.Add(qaRole);
+            await arrange.SaveChangesAsync();
+            arrange.RolePermissions.Add(new RolePermission { RoleId = qaRole.Id, PermissionId = viewAllPermId });
+            var viewAllUser = new User
+            {
+                FullName = "QA Non-Member",
+                Username = Unique("qanon").ToLowerInvariant(),
+                PasswordHash = TestPasswords.Hash(Password),
+                RoleId = qaRole.Id,
+                IsActive = true
+            };
+            arrange.Users.Add(viewAllUser);
+            await arrange.SaveChangesAsync();
+            (pendingSampleId, emptySectionsSampleId, viewAllNonMemberId) =
+                (pendingSample.Id, emptySectionsSample.Id, viewAllUser.Id);
+        }
+
+        await using var act = _fixture.CreateDbContext();
+        var service = TestServiceFactory.RetainedSample(act);
+        var fpOnly = await service.GetWritableSectionsForSampleAsync(pendingSampleId, w.ReviewerFpId);
+        Assert.Equal(w.SectionFpId, Assert.Single(fpOnly).Id);
+
+        var both = await service.GetWritableSectionsForSampleAsync(pendingSampleId, w.AnalystId);
+        Assert.Equal(new[] { w.SectionFpId, w.SectionMicroId }.Order(), both.Select(s => s.Id).Order());
+
+        // A sample with no laboratory section is not readable by a section member (the shared
+        // sample-access rule), so it offers no writable sections either.
+        await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+            service.GetWritableSectionsForSampleAsync(emptySectionsSampleId, w.AnalystId));
+
+        Assert.Empty(await service.GetWritableSectionsForSampleAsync(pendingSampleId, viewAllNonMemberId));
+
+        int singleSectionSampleId;
+        await using (var arrange2 = _fixture.CreateDbContext())
+        {
+            var singleSectionSample = new Sample
+            {
+                ReferenceNumber = Unique("FPONLY"),
+                Category = SampleCategory.FinishedProduct,
+                CauseOfTestingId = w.CauseId,
+                ReceivedByUserId = w.AnalystId,
+                Status = SampleStatus.Approved,
+                LabSectionId = w.SectionFpId
+            };
+            arrange2.Samples.Add(singleSectionSample);
+            await arrange2.SaveChangesAsync();
+            singleSectionSampleId = singleSectionSample.Id;
+        }
+
+        await using var denyDb = _fixture.CreateDbContext();
+        await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+            TestServiceFactory.RetainedSample(denyDb).GetWritableSectionsForSampleAsync(singleSectionSampleId, w.ReviewerMicroId));
+    }
+
     private async Task<ActionCheck> AvailabilityAsync(MicroLimsDbContext db, int sampleId, int section, int actor)
     {
         var scope = new UserSectionScopeService(db);

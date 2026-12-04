@@ -18,6 +18,8 @@ interface FormDialogProps {
   // Lets a caller block submit on its own validity without spinning.
   submitDisabled?: boolean;
   initialFocus?: "firstEmptyRequired" | "none";
+  // Destructive/irreversible forms auto-focus Cancel and suppress implicit Enter submit.
+  destructive?: boolean;
 }
 
 function findFirstEmptyRequired(form: HTMLElement): HTMLElement | null {
@@ -65,11 +67,13 @@ export function FormDialog({
   children,
   maxWidth = "sm",
   submitDisabled,
-  initialFocus = "firstEmptyRequired"
+  initialFocus = "firstEmptyRequired",
+  destructive = false
 }: FormDialogProps) {
   const { t } = useTranslation();
   const formId = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -79,6 +83,10 @@ export function FormDialog({
     }
     if (wasOpenRef.current) return;
     wasOpenRef.current = true;
+    if (destructive) {
+      cancelRef.current?.focus();
+      return;
+    }
     if (initialFocus === "none") return;
 
     const frame = requestAnimationFrame(() => {
@@ -93,7 +101,7 @@ export function FormDialog({
       target?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, initialFocus]);
+  }, [open, initialFocus, destructive]);
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -101,12 +109,11 @@ export function FormDialog({
   };
 
   // Enter in a search-and-pick field (Autocomplete) picks or searches; it must
-  // not save the whole form. The field handles the key first, so by the time
-  // it bubbles here only the browser's implicit submit is left to cancel.
+  // not save the whole form. Destructive forms suppress Enter submit on inputs.
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Enter") return;
     const target = e.target as HTMLElement;
-    if (target.tagName === "INPUT" && target.getAttribute("role") === "combobox") e.preventDefault();
+    if (target.tagName === "INPUT" && (destructive || target.getAttribute("role") === "combobox")) e.preventDefault();
   };
 
   return (
@@ -115,13 +122,24 @@ export function FormDialog({
       title={title}
       onClose={onClose}
       maxWidth={maxWidth}
+      onEntered={
+        destructive
+          ? () => {
+              const active = document.activeElement;
+              if (!active || !formRef.current?.contains(active)) {
+                cancelRef.current?.focus();
+              }
+            }
+          : undefined
+      }
       actions={
         <>
-          <Button onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
+          <Button ref={cancelRef} autoFocus={destructive} onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
           <Button
             type="submit"
             form={formId}
             variant="contained"
+            color={destructive ? "error" : "primary"}
             disabled={submitting || submitDisabled}
             startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
@@ -135,8 +153,8 @@ export function FormDialog({
         {children}
         {/* The form's default button, so Enter submits whatever fields it holds.
             It mirrors the footer button's disabled state: Enter must not save
-            when that button could not. */}
-        <button type="submit" hidden tabIndex={-1} aria-hidden="true" disabled={submitting || submitDisabled} />
+            when that button could not. Destructive forms omit it so Enter never submits. */}
+        {!destructive && <button type="submit" hidden tabIndex={-1} aria-hidden="true" disabled={submitting || submitDisabled} />}
       </Box>
     </FloatingDialog>
   );

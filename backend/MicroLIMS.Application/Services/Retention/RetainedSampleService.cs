@@ -86,6 +86,75 @@ public sealed class RetainedSampleService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize));
 
+    public async Task<RetainedSampleSummaryDto?> GetBySampleIdAsync(
+        int sampleId,
+        int actingUserId,
+        CancellationToken ct = default)
+    {
+        var readable = await _scope.GetReadableSectionIdsAsync(actingUserId, ct);
+        return await QueryBySample(_db, readable, sampleId).FirstOrDefaultAsync(ct);
+    }
+
+    internal static IQueryable<RetainedSampleSummaryDto> QueryBySample(
+        IMicroLimsDbContext db, IReadOnlyList<int>? readable, int sampleId) =>
+        ProjectSummary(RetentionHelpers.ReadableSamples(db, readable)
+            .Where(r => r.SampleId == sampleId));
+
+    public async Task<IReadOnlyList<RetentionSectionOptionDto>> GetWritableSectionsForSampleAsync(
+        int sampleId,
+        int actingUserId,
+        CancellationToken ct = default)
+    {
+        var exists = await _db.Samples.AsNoTracking().AnyAsync(s => s.Id == sampleId, ct);
+        if (!exists)
+        {
+            throw new NotFoundException(
+                MessageCodes.SampleNotFound,
+                $"Sample {sampleId} not found.",
+                new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(CultureInfo.InvariantCulture) });
+        }
+
+        try
+        {
+            await _scope.EnsureSampleAccessAsync(actingUserId, sampleId, ct, SectionAccess.Read);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new CodedAccessDeniedException(
+                MessageCodes.RetentionAccessDenied,
+                "This sample belongs to a laboratory section you are not assigned to.");
+        }
+
+        var members = await _scope.GetMemberSectionIdsAsync(actingUserId, ct);
+        if (members.Count == 0)
+        {
+            return Array.Empty<RetentionSectionOptionDto>();
+        }
+
+        var sampleSections = await RetentionHelpers.GetSampleSectionIdsAsync(_db, sampleId, ct);
+        var writableIds = sampleSections.Count > 0
+            ? sampleSections.Intersect(members).ToArray()
+            : members.ToArray();
+
+        if (writableIds.Length == 0)
+        {
+            return Array.Empty<RetentionSectionOptionDto>();
+        }
+
+        return await QuerySectionsByIds(_db, writableIds).ToListAsync(ct);
+    }
+
+    internal static IQueryable<RetentionSectionOptionDto> QuerySectionsByIds(
+        IMicroLimsDbContext db, IReadOnlyList<int> sectionIds)
+    {
+        var ids = sectionIds.ToArray();
+        return db.DocumentSections.AsNoTracking()
+            .Where(s => s.IsActive && ids.Contains(s.Id))
+            .OrderBy(s => s.Name)
+            .ThenBy(s => s.Id)
+            .Select(s => new RetentionSectionOptionDto(s.Id, s.Code, s.Name));
+    }
+
     public async Task<RetainedSampleDetailDto> GetByIdAsync(int id, int actingUserId, CancellationToken ct = default)
     {
         var sectionId = await _db.RetainedSamples.AsNoTracking().Where(r => r.Id == id)

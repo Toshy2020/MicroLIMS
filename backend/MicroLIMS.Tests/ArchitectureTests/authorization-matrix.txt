@@ -743,6 +743,7 @@ ResultController.GetForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewe
 RetentionController.Correct(Int32, CorrectRetainedSampleQuantityRequest, CancellationToken): SectionHead
 RetentionController.CreateLocation(CreateStorageLocationRequest, CancellationToken): SectionHead
 RetentionController.DeactivateLocation(Int32, DeactivateStorageLocationRequest, CancellationToken): SectionHead
+RetentionController.GetBySample(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 RetentionController.GetLocation(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 RetentionController.GetSample(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 RetentionController.ListLocations(Nullable`1, Boolean, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -757,6 +758,7 @@ RetentionController.TakeOut(Int32, MoveRetainedSampleRequest, CancellationToken)
 RetentionController.Transfer(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
 RetentionController.UpdateLocation(Int32, UpdateStorageLocationRequest, CancellationToken): SectionHead
 RetentionController.Withdraw(Int32, WithdrawRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.WritableSectionsForSample(Int32, CancellationToken): SectionHead,Analyst
 RetentionDisposalController.AddItems(Int32, AddDisposalItemsRequest, CancellationToken): SectionHead
 RetentionDisposalController.Approve(Int32, ApproveDisposalRequest, CancellationToken): Qa
 RetentionDisposalController.Cancel(Int32, RetentionReasonRequest, CancellationToken): SectionHead

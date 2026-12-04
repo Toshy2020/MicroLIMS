@@ -133,6 +133,8 @@ public sealed record RetentionScanMatchDto(
     string? BlockedReason,
     string NavigationTarget);
 
+public sealed record RetentionSectionOptionDto(int Id, string Code, string Name);
+
 public sealed record PagedRetentionResult<T>(
     IReadOnlyList<T> Items,
     int TotalCount,

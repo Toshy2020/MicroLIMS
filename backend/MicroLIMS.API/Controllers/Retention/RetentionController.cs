@@ -89,6 +89,18 @@ public sealed class RetentionController(
         Ok(ApiResponse<RetainedSampleDetailDto>.Ok(
             await samples.GetByIdAsync(id, UserId, ct)));
 
+    [HttpGet("samples/by-sample/{sampleId:int}")]
+    [Authorize(Policy = PermissionConstants.RetentionView)]
+    public async Task<IActionResult> GetBySample(int sampleId, CancellationToken ct = default) =>
+        Ok(ApiResponse<RetainedSampleSummaryDto?>.Ok(
+            await samples.GetBySampleIdAsync(sampleId, UserId, ct)));
+
+    [HttpGet("samples/writable-sections/{sampleId:int}")]
+    [Authorize(Policy = PermissionConstants.RetentionMove)]
+    public async Task<IActionResult> WritableSectionsForSample(int sampleId, CancellationToken ct = default) =>
+        Ok(ApiResponse<IReadOnlyList<RetentionSectionOptionDto>>.Ok(
+            await samples.GetWritableSectionsForSampleAsync(sampleId, UserId, ct)));
+
     [HttpPost("samples")]
     [Authorize(Policy = PermissionConstants.RetentionMove)]
     public async Task<IActionResult> RegisterSample(

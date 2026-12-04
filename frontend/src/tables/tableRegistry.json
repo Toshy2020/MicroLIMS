@@ -915,5 +915,119 @@
       { "key": "reason", "label": "Reason", "defaultVisible": true }
     ],
     "filters": []
+  },
+  {
+    "key": "retention.locations",
+    "title": "Storage Locations",
+    "idColumn": "code",
+    "columns": [
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "name", "label": "Name", "defaultVisible": true },
+      { "key": "storageCondition", "label": "Storage condition", "defaultVisible": true },
+      { "key": "equipmentCode", "label": "Equipment", "defaultVisible": true },
+      { "key": "grid", "label": "Grid", "defaultVisible": true },
+      { "key": "occupiedCount", "label": "Occupied", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
+      { "key": "label", "label": "Label", "defaultVisible": true }
+    ],
+    "filters": ["section", "includeInactive"]
+  },
+  {
+    "key": "retention.register",
+    "title": "Retained Samples",
+    "idColumn": "number",
+    "columns": [
+      { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "sampleReferenceNumber", "label": "Sample", "defaultVisible": true },
+      { "key": "itemName", "label": "Item", "defaultVisible": true },
+      { "key": "batchNumber", "label": "Batch", "defaultVisible": true },
+      { "key": "remainingQuantity", "label": "Quantity", "defaultVisible": true },
+      { "key": "locationCode", "label": "Location", "defaultVisible": true },
+      { "key": "retentionEndDate", "label": "Retention end", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "label", "label": "Label", "defaultVisible": true }
+    ],
+    "filters": ["search", "status", "location"]
+  },
+  {
+    "key": "retention.outTooLong",
+    "title": "Retained Samples Out Too Long",
+    "idColumn": "number",
+    "columns": [
+      { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "sampleReferenceNumber", "label": "Sample", "defaultVisible": true },
+      { "key": "lastCheckedOutByName", "label": "Holder", "defaultVisible": true },
+      { "key": "lastCheckedOutAtUtc", "label": "Checked out (UTC)", "defaultVisible": true },
+      { "key": "locationCode", "label": "Location", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "retention.events",
+    "title": "Custody History",
+    "idColumn": "occurredAtUtc",
+    "columns": [
+      { "key": "occurredAtUtc", "label": "Time (UTC)", "defaultVisible": true },
+      { "key": "kind", "label": "Event", "defaultVisible": true },
+      { "key": "actorName", "label": "Actor", "defaultVisible": true },
+      { "key": "locations", "label": "Movement", "defaultVisible": true },
+      { "key": "quantityDelta", "label": "Quantity change", "defaultVisible": true },
+      { "key": "reason", "label": "Reason", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "retention.rules",
+    "title": "Retention Rules",
+    "idColumn": "category",
+    "columns": [
+      { "key": "sectionId", "label": "Laboratory section", "defaultVisible": true },
+      { "key": "category", "label": "Category", "defaultVisible": true },
+      { "key": "itemId", "label": "Item override", "defaultVisible": true },
+      { "key": "basis", "label": "Basis", "defaultVisible": true },
+      { "key": "months", "label": "Months", "defaultVisible": true },
+      { "key": "isActive", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": ["section"]
+  },
+  {
+    "key": "retention.due",
+    "title": "Due for Disposal",
+    "idColumn": "number",
+    "columns": [
+      { "key": "select", "label": "Select", "defaultVisible": true },
+      { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "sampleReferenceNumber", "label": "Sample", "defaultVisible": true },
+      { "key": "itemName", "label": "Item", "defaultVisible": true },
+      { "key": "batchNumber", "label": "Batch", "defaultVisible": true },
+      { "key": "retentionEndDate", "label": "Retention end", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "retention.disposalRequests",
+    "title": "Disposal Requests",
+    "idColumn": "number",
+    "columns": [
+      { "key": "number", "label": "Request", "defaultVisible": true },
+      { "key": "sectionId", "label": "Laboratory section", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "retention.disposalItems",
+    "title": "Disposal Request Items",
+    "idColumn": "number",
+    "columns": [
+      { "key": "removeCheck", "label": "Remove", "defaultVisible": true },
+      { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "itemStatus", "label": "Status", "defaultVisible": true },
+      { "key": "method", "label": "Method", "defaultVisible": true },
+      { "key": "disposedAtUtc", "label": "Disposed (UTC)", "defaultVisible": true },
+      { "key": "removedReason", "label": "Removal reason", "defaultVisible": true }
+    ],
+    "filters": []
   }
 ]

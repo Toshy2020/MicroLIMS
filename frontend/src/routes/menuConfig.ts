@@ -102,6 +102,12 @@ const stabilityItems: MenuItem[] = [
   { label: "Stability dashboard", path: "/stability/dashboard", icon: DashboardOutlinedIcon, group: "STABILITY", permission: PERMISSIONS.STABILITY_APPROVE },
   { label: "Storage conditions", path: "/stability/conditions", icon: AcUnitOutlinedIcon, group: "STABILITY", permission: PERMISSIONS.STABILITY_VIEW }
 ];
+const retentionItems: MenuItem[] = [
+  { label: "Retained samples", path: "/retention/samples", icon: Inventory2OutlinedIcon, group: "RETENTION", permission: PERMISSIONS.RETENTION_VIEW },
+  { label: "Storage locations", path: "/retention/locations", icon: AccountTreeOutlinedIcon, group: "RETENTION", permission: PERMISSIONS.RETENTION_VIEW },
+  { label: "Retention rules", path: "/retention/rules", icon: ScheduleOutlinedIcon, group: "RETENTION", permission: PERMISSIONS.RETENTION_MANAGE },
+  { label: "Disposal", path: "/retention/disposal", icon: DeleteSweepOutlinedIcon, group: "RETENTION", permission: PERMISSIONS.RETENTION_VIEW }
+];
 const monitoringPlanItem: MenuItem = { label: "Monitoring Plan", path: "/monitoring-plan", description: "Annual plan of water, environmental and after-cleaning monitoring.", icon: CalendarMonthOutlinedIcon, group: QUALITY_COMPLIANCE_GROUP, permission: PERMISSIONS.MONITORING_PLAN_VIEW };
 const qualificationMatrixItem: MenuItem = { label: "Qualification Matrix", path: "/competency/matrix", description: "Analyst qualifications per test and laboratory competency gate.", icon: SchoolOutlinedIcon, group: QUALITY_COMPLIANCE_GROUP, permission: PERMISSIONS.COMPETENCY_VIEW };
 const myQualificationsItem: MenuItem = { label: "My Qualifications", path: "/competency/my", description: "Your test qualifications, expiry dates and SOPs to read.", icon: WorkspacePremiumOutlinedIcon, group: QUALITY_COMPLIANCE_GROUP, permission: PERMISSIONS.COMPETENCY_VIEW };
@@ -321,6 +327,7 @@ export function getGroupedMenu({ role, permissions, labCodes, physchemAreas }: M
     itemsItem, masterTestingMaterialsItem, receivingConfigItem, masterDataWorkbookItem, waterItem, afterCleaningItem, workingHoursItem, escalationRulesItem, oosTemplatesItem,
     documentControlItem(role, permissions), qualificationMatrixItem, myQualificationsItem, reportsItem, monitoringPlanItem, oosTrackingItem, qualityEventsItem, qualityConfigItem,
     ...stabilityItems,
+    ...retentionItems,
     ...adminItems
   );
   return groupItems(visibleItems(items, permissions));

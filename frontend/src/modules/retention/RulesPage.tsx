@@ -1,0 +1,315 @@
+import { useCallback, useMemo, useState } from "react";
+import { Alert, Button, Checkbox, FormControlLabel, Stack, TextField } from "@mui/material";
+import { toast } from "sonner";
+import { LabPage, PartialOutageBanner, RegisterTable } from "../../components/lab";
+import { useTranslation } from "../../i18n";
+import { ItemService } from "../laboratoryConfiguration/items/services/ItemService";
+import type { Item } from "../laboratoryConfiguration/items/services/ItemService";
+import { laboratorySectionService } from "../../services/laboratorySectionService";
+import { retentionBases, retentionService, sampleCategories } from "../../services/retentionService";
+import type { RetentionBasis, RetentionRuleDto, RetentionSampleCategory } from "../../services/retentionService";
+import { Choice, Ellipsis, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
+import { useRetentionRead } from "./useRetentionRead";
+
+type RuleEditState = { mode: "create" } | { mode: "edit"; rule: RetentionRuleDto };
+
+function RuleDialog({
+  state,
+  sections,
+  items,
+  close,
+  changed
+}: {
+  state: RuleEditState;
+  sections: { sectionId: number; sectionName: string }[];
+  items: Item[];
+  close: () => void;
+  changed: () => void;
+}) {
+  const { t } = useTranslation("retention");
+  const isEdit = state.mode === "edit";
+  const [sectionId, setSectionId] = useState(() =>
+    isEdit ? String(state.rule.sectionId) : sections.length === 1 ? String(sections[0].sectionId) : ""
+  );
+  const [category, setCategory] = useState<RetentionSampleCategory>(() =>
+    isEdit ? state.rule.category : "FinishedProduct"
+  );
+  const [itemId, setItemId] = useState(() => (isEdit && state.rule.itemId !== null ? String(state.rule.itemId) : ""));
+  const [basis, setBasis] = useState<RetentionBasis>(() => (isEdit ? state.rule.basis : "MonthsAfterReceipt"));
+  const [months, setMonths] = useState(() => (isEdit ? String(state.rule.months) : "12"));
+  const [isActive, setIsActive] = useState(() => (isEdit ? state.rule.isActive : true));
+
+  const categoryItems = useMemo(() => items.filter((item) => item.category === category), [items, category]);
+  const parsedMonths = Number(months);
+  const validMonths = Number.isInteger(parsedMonths) && parsedMonths >= 1 && parsedMonths <= 600;
+
+  return (
+    <RetentionForm
+      title={t(isEdit ? "rules.editTitle" : "rules.newTitle")}
+      submitLabel={t("common:actions.save")}
+      close={close}
+      disabled={(!isEdit && !sectionId) || !validMonths}
+      submit={async () => {
+        if (isEdit) {
+          await retentionService.updateRule(state.rule.id, state.rule.version, {
+            basis,
+            months: parsedMonths,
+            isActive
+          });
+        } else {
+          await retentionService.createRule({
+            sectionId: Number(sectionId),
+            category,
+            itemId: itemId ? Number(itemId) : null,
+            basis,
+            months: parsedMonths,
+            isActive
+          });
+        }
+        changed();
+      }}
+    >
+      <Stack spacing={2}>
+        {!isEdit && (
+          <>
+            <Choice
+              label={t("fields.section")}
+              value={sectionId}
+              onChange={setSectionId}
+              items={sections.map((s) => ({ value: String(s.sectionId), label: s.sectionName }))}
+            />
+            <Choice
+              label={t("rules.category")}
+              value={category}
+              onChange={(val) => {
+                const found = sampleCategories.find((c) => c === val);
+                if (found) {
+                  setCategory(found);
+                  setItemId("");
+                }
+              }}
+              items={sampleCategories.map((c) => ({
+                value: c,
+                label: t(`common:sampleCategoryFull.${c}`, { defaultValue: c })
+              }))}
+            />
+            <Choice
+              optional
+              label={t("rules.itemOverride")}
+              value={itemId}
+              onChange={setItemId}
+              items={categoryItems.map((i) => ({ value: String(i.id), label: `${i.code} · ${i.name}` }))}
+            />
+          </>
+        )}
+        <Choice
+          label={t("rules.basis")}
+          value={basis}
+          onChange={(val) => {
+            const found = retentionBases.find((b) => b === val);
+            if (found) setBasis(found);
+          }}
+          items={retentionBases.map((b) => ({
+            value: b,
+            label: t(`rules.bases.${b}`)
+          }))}
+        />
+        <TextField
+          required
+          type="number"
+          label={t("rules.months")}
+          value={months}
+          onChange={(e) => setMonths(e.target.value)}
+          helperText={t("rules.monthsHelp")}
+          slotProps={{ htmlInput: { min: 1, max: 600, step: 1 } }}
+        />
+        <FormControlLabel
+          control={<Checkbox checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />}
+          label={t("rules.active")}
+        />
+      </Stack>
+    </RetentionForm>
+  );
+}
+
+export function RulesPage() {
+  const { t } = useTranslation("retention");
+  const [sectionFilter, setSectionFilter] = useState("");
+  const [editState, setEditState] = useState<RuleEditState>();
+  const [recalcRule, setRecalcRule] = useState<RetentionRuleDto>();
+  const [recalcReason, setRecalcReason] = useState("");
+
+  const loadRules = useCallback(
+    (signal: AbortSignal) =>
+      retentionService.listRules(sectionFilter ? Number(sectionFilter) : undefined, signal),
+    [sectionFilter]
+  );
+  const loadSections = useCallback((signal: AbortSignal) => laboratorySectionService.getMySections(signal), []);
+  const loadItems = useCallback((signal: AbortSignal) => ItemService.getAll(signal), []);
+
+  const rulesRead = useRetentionRead(loadRules);
+  const sectionsRead = useRetentionRead(loadSections);
+  const itemsRead = useRetentionRead(loadItems);
+
+  const sectionNames = useMemo(
+    () => new Map((sectionsRead.result?.data ?? []).map((s) => [s.sectionId, s.sectionName])),
+    [sectionsRead.result?.data]
+  );
+  const itemNames = useMemo(
+    () => new Map((itemsRead.result?.data ?? []).map((i) => [i.id, `${i.code} · ${i.name}`])),
+    [itemsRead.result?.data]
+  );
+
+  const outageSources = [
+    ...(sectionsRead.result?.error ? [t("fields.section")] : []),
+    ...(itemsRead.result?.error ? [t("register.item")] : [])
+  ];
+
+  return (
+    <LabPage
+      title={t("rules.title")}
+      subtitle={t("rules.subtitle")}
+      actions={
+        <Button variant="contained" onClick={() => setEditState({ mode: "create" })}>
+          {t("rules.newButton")}
+        </Button>
+      }
+      filters={
+        <Choice
+          optional
+          label={t("fields.section")}
+          value={sectionFilter}
+          onChange={setSectionFilter}
+          items={(sectionsRead.result?.data ?? []).map((s) => ({
+            value: String(s.sectionId),
+            label: s.sectionName
+          }))}
+        />
+      }
+    >
+      <PartialOutageBanner
+        sources={outageSources}
+        onRetry={() => {
+          sectionsRead.retry();
+          itemsRead.retry();
+        }}
+      />
+
+      {rulesRead.result?.error ? (
+        <ReadState error={rulesRead.result.error} retry={rulesRead.retry} />
+      ) : (
+        <RegisterTable<RetentionRuleDto>
+          tableKey="retention.rules"
+          rows={rulesRead.result?.data ?? []}
+          loading={!rulesRead.result}
+          getRowId={(row) => row.id}
+          empty={{ title: t("rules.empty") }}
+          columns={[
+            {
+              key: "sectionId",
+              label: t("fields.section"),
+              sortable: true,
+              sortValue: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`,
+              render: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`
+            },
+            {
+              key: "category",
+              label: t("rules.category"),
+              sortable: true,
+              render: (row) => t(`common:sampleCategoryFull.${row.category}`, { defaultValue: row.category })
+            },
+            {
+              key: "itemId",
+              label: t("rules.itemOverride"),
+              sortable: true,
+              sortValue: (row) =>
+                row.itemId === null ? t("rules.allItemsInCategory") : (itemNames.get(row.itemId) ?? `#${row.itemId}`),
+              render: (row) =>
+                row.itemId === null ? (
+                  t("rules.allItemsInCategory")
+                ) : (
+                  <Ellipsis value={itemNames.get(row.itemId) ?? `#${row.itemId}`} />
+                )
+            },
+            {
+              key: "basis",
+              label: t("rules.basis"),
+              sortable: true,
+              render: (row) => t(`rules.bases.${row.basis}`)
+            },
+            {
+              key: "months",
+              label: t("rules.months"),
+              numeric: true,
+              sortable: true
+            },
+            {
+              key: "isActive",
+              label: t("fields.status"),
+              sortable: true,
+              sortValue: (row) => (row.isActive ? "Active" : "Inactive"),
+              render: (row) => <RetentionStatus value={row.isActive ? "Active" : "Inactive"} />
+            }
+          ]}
+          rowActions={(row) => [
+            {
+              label: t("rules.edit"),
+              onClick: () => setEditState({ mode: "edit", rule: row })
+            },
+            {
+              label: t("rules.recalculate"),
+              onClick: () => {
+                setRecalcReason("");
+                setRecalcRule(row);
+              }
+            }
+          ]}
+        />
+      )}
+
+      {editState && (
+        <RuleDialog
+          state={editState}
+          sections={sectionsRead.result?.data ?? []}
+          items={itemsRead.result?.data ?? []}
+          close={() => setEditState(undefined)}
+          changed={() => {
+            setEditState(undefined);
+            rulesRead.retry();
+          }}
+        />
+      )}
+
+      {recalcRule && (
+        <RetentionForm
+          title={t("rules.recalculateTitle")}
+          submitLabel={t("rules.recalculate")}
+          close={() => setRecalcRule(undefined)}
+          disabled={!recalcReason.trim()}
+          submit={async () => {
+            const updated = await retentionService.recalculateRule(
+              recalcRule.id,
+              recalcRule.version,
+              recalcReason.trim()
+            );
+            toast.success(t("rules.recalculatedToast", { count: updated }));
+            setRecalcRule(undefined);
+            rulesRead.retry();
+          }}
+        >
+          <Stack spacing={2}>
+            <Alert severity="info">{t("rules.recalculateHelp")}</Alert>
+            <TextField
+              required
+              multiline
+              rows={2}
+              label={t("fields.reason")}
+              value={recalcReason}
+              onChange={(e) => setRecalcReason(e.target.value)}
+            />
+          </Stack>
+        </RetentionForm>
+      )}
+    </LabPage>
+  );
+}

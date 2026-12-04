@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
 import { FloatingDialog } from "./FloatingDialog";
 import { useAuth } from "../contexts/AuthContext";
@@ -57,6 +57,8 @@ export function SignatureDialog({
   const [secondPassword, setSecondPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   const complete = !!password && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner || (!!secondUsername.trim() && !!secondPassword));
 
@@ -89,16 +91,26 @@ export function SignatureDialog({
       open={open}
       title={t("signature.title")}
       onClose={handleCancel}
+      onEntered={
+        focusCancel
+          ? () => {
+              const active = document.activeElement;
+              if (!active || !contentRef.current?.contains(active)) {
+                cancelRef.current?.focus();
+              }
+            }
+          : undefined
+      }
       actions={
         <>
-          <Button autoFocus={focusCancel} onClick={handleCancel}>{t("actions.cancel")}</Button>
+          <Button ref={cancelRef} autoFocus={focusCancel} onClick={handleCancel}>{t("actions.cancel")}</Button>
           <Button variant="contained" onClick={handleConfirm} disabled={!complete || submitting}>
             {submitting ? t("signature.signing") : t("actions.sign")}
           </Button>
         </>
       }
     >
-      <Stack spacing={2}>
+      <Stack ref={contentRef} spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
         <Box>
           <Typography sx={{ fontWeight: 700 }}>{fullName ?? username}</Typography>

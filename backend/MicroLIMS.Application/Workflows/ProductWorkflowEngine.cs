@@ -133,7 +133,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                     new Dictionary<string, string> { ["stage"] = stageName });
         }
 
-        var itemSpecs = await _db.Specifications.AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync(ct);
+        var itemSpecs = await _db.Specifications.Routine().AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync(ct);
         var grade = ResolveGrade(itemSpecs, request.Grade);
 
         var sample = new Sample

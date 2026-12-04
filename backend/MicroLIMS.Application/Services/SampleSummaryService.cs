@@ -205,9 +205,10 @@ public class SampleSummaryService
         // A / B / Total); they are listed in display order. Only the rows
         // for the sample's production stage are shown (SpecificationLookup).
         var sampleStageRole = await SpecificationLookup.SampleStageRoleAsync(_db, sample.Id, ct);
+        var specificationScope = await SpecificationLookup.ForSampleScopeAsync(_db, sample.Id, ct);
         var specificationsByTestCode = sample.ItemId is null
             ? new Dictionary<string, List<Specification>>()
-            : (await _db.Specifications
+            : (await specificationScope.AsNoTracking()
                 .Include(sp => sp.Stages)
                 .Where(sp => sp.ItemId == sample.ItemId.Value)
                 .OrderBy(sp => sp.DisplayOrder).ThenBy(sp => sp.Id)

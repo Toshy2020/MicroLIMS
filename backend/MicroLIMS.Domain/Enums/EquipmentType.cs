@@ -27,5 +27,6 @@ public enum EquipmentType
     Gc,
     Aas,
     DigestionMicrowave,
-    Caliper
+    Caliper,
+    StabilityChamber
 }

@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -20,7 +21,7 @@ public class ItemResponse
     public string? MinSampleQuantityUnit { get; init; }
     public bool IsActive { get; init; }
 
-    public static ItemResponse From(Item e) => new()
+    public static ItemResponse From(Item e, IEnumerable<Specification>? specifications = null) => new()
     {
         Id = e.Id,
         Version = e.Version,
@@ -28,7 +29,7 @@ public class ItemResponse
         Code = e.Code,
         Category = e.Category,
         SopNumber = e.SopNumber,
-        Specifications = e.Specifications.Select(SpecificationResponse.From).ToList(),
+        Specifications = (specifications ?? e.Specifications.AsQueryable().Routine()).Select(SpecificationResponse.From).ToList(),
         AssignedTests = e.AssignedTests.Select(SampleTestResponse.From).ToList(),
         MinSampleQuantity = e.MinSampleQuantity,
         MinRetestSampleQuantity = e.MinRetestSampleQuantity,

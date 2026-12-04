@@ -19,7 +19,7 @@ public class SpecificationService
     }
 
     public async Task<List<Specification>> GetForItemAsync(int itemId) =>
-        await _db.Specifications
+        await _db.Specifications.Routine()
             .Include(s => s.Stages)
             .Where(s => s.ItemId == itemId)
             .OrderBy(s => s.DisplayOrder)
@@ -301,7 +301,7 @@ public class SpecificationService
         var grade = spec.Grade?.ToLower();
         if (grade is not null)
         {
-            var existing = await _db.Specifications
+            var existing = await _db.Specifications.Routine()
                 .Where(s => s.ItemId == spec.ItemId && s.Id != spec.Id && !s.IsRetired && s.Grade != null && s.Grade.ToLower() == grade)
                 .Select(s => s.Grade).FirstOrDefaultAsync(cancellationToken);
             if (existing is not null) spec.Grade = existing;
@@ -366,7 +366,7 @@ public class SpecificationService
         // clearer message wins over the parameter-name duplicate below.
         if (spec.HplcMethodAnalyteId is int methodAnalyteId && spec.RelatedSubstanceRow is null)
         {
-            var duplicateAnalyteBasis = await _db.Specifications.AnyAsync(
+            var duplicateAnalyteBasis = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == methodAnalyteId
                      && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
                      && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
@@ -379,7 +379,7 @@ public class SpecificationService
 
         if (spec.IcpTestElementId is int icpElementId)
         {
-            var duplicateElementBasis = await _db.Specifications.AnyAsync(
+            var duplicateElementBasis = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.IcpTestElementId == icpElementId
                      && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
                      && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
@@ -394,7 +394,7 @@ public class SpecificationService
         // that key replaces the parameter-name check, so rows may share a parameter name.
         if (spec.RelatedSubstanceRow is RelatedSubstanceRow kind)
         {
-            var relatedDuplicate = await _db.Specifications.AnyAsync(
+            var relatedDuplicate = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.RelatedSubstanceRow == kind
                      && s.HplcMethodImpurityId == spec.HplcMethodImpurityId
                      && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
@@ -428,7 +428,7 @@ public class SpecificationService
             }
         }
 
-        var duplicate = spec.RelatedSubstanceRow is null && await _db.Specifications.AnyAsync(
+        var duplicate = spec.RelatedSubstanceRow is null && await _db.Specifications.Routine().AnyAsync(
             s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ParameterName == spec.ParameterName
                  && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
                  && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
@@ -470,7 +470,7 @@ public class SpecificationService
                     MessageCodes.SpecificationDissolutionOnlyForDissolutionTests,
                     "DissolutionQ specifications are only allowed for Dissolution tests.");
 
-            var duplicateDissolution = await _db.Specifications.AnyAsync(
+            var duplicateDissolution = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
                 cancellationToken);
             if (duplicateDissolution)
@@ -493,7 +493,7 @@ public class SpecificationService
                     MessageCodes.SpecificationDisintegrationOnlyForDisintegrationTests,
                     "DisintegrationTime specifications are only allowed for Disintegration tests.");
 
-            var duplicateDisintegration = await _db.Specifications.AnyAsync(
+            var duplicateDisintegration = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
                 cancellationToken);
             if (duplicateDisintegration)
@@ -516,7 +516,7 @@ public class SpecificationService
                     MessageCodes.SpecificationWeightVariationOnlyForWeightVariationTests,
                     "WeightVariation specifications are only allowed for WeightVariation tests.");
 
-            var duplicateWeightVariation = await _db.Specifications.AnyAsync(
+            var duplicateWeightVariation = await _db.Specifications.Routine().AnyAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
                 cancellationToken);
             if (duplicateWeightVariation)
@@ -603,7 +603,7 @@ public class SpecificationService
                 if (neededRole != MoistureRole.None)
                 {
                     var opposite = neededRole == MoistureRole.LossOnDrying ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                    if (await _db.Specifications.AnyAsync(s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
+                    if (await _db.Specifications.Routine().AnyAsync(s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
                              && (s.Grade == null ? null : s.Grade.ToLower()) == grade
                              && s.ResultBasis == opposite, cancellationToken))
                         throw new BusinessRuleException(
@@ -631,7 +631,7 @@ public class SpecificationService
 
                 if (isContent)
                 {
-                    var conflict = await _db.Specifications.AnyAsync(
+                    var conflict = await _db.Specifications.Routine().AnyAsync(
                         s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == spec.HplcMethodAnalyteId
                              && s.Id != spec.Id && !s.IsRetired && s.ResultBasis != spec.ResultBasis
                              && s.ProductionStageRole == spec.ProductionStageRole && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
@@ -643,7 +643,7 @@ public class SpecificationService
                 }
                 else if (isClaim)
                 {
-                    var conflict = await _db.Specifications.AnyAsync(
+                    var conflict = await _db.Specifications.Routine().AnyAsync(
                         s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == spec.HplcMethodAnalyteId
                              && s.Id != spec.Id && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
                              && (s.Grade == null ? null : s.Grade.ToLower()) == grade
@@ -760,7 +760,7 @@ public class SpecificationService
             if (neededRole != MoistureRole.None)
             {
                 var otherBasis = spec.ResultBasis == ResultBasis.PercentDriedBasis ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                if (await _db.Specifications.AnyAsync(
+                if (await _db.Specifications.Routine().AnyAsync(
                         s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ResultBasis == otherBasis,
                         cancellationToken))
                     throw new BusinessRuleException(
@@ -862,7 +862,7 @@ public class SpecificationService
                     }
 
                     var otherBasis = spec.ResultBasis == ResultBasis.PercentDriedBasis ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                    if (await _db.Specifications.AnyAsync(
+                    if (await _db.Specifications.Routine().AnyAsync(
                             s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ResultBasis == otherBasis,
                             cancellationToken))
                         throw new BusinessRuleException(

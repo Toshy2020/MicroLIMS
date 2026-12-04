@@ -1,4 +1,11 @@
 {
+  "Stability.RoleCannotHoldPermissions": "لا يمكن لدور اعتماد الثبات المستقل امتلاك الصلاحيات التالية: {{conflicts}}.",
+  "Stability.AccessDenied": "ليست لديك صلاحية الوصول إلى عملية الثبات هذه.",
+  "Stability.ConditionNotFound": "لم يتم العثور على ظرف التخزين.",
+  "Stability.ConditionInUse": "هذا الظرف مستخدم في دراسة؛ عطّله بدلًا من ذلك.",
+  "Stability.ConditionInvalid": "أدخل رمزًا واسمًا وحدود تفاوت صالحة لظرف التخزين.",
+  "Stability.ConditionDuplicateCode": "يوجد ظرف تخزين بهذا الرمز بالفعل.",
+  "Item.CannotDeleteStabilityProtocol": "لا يمكن حذف '{{name}}' لأن بروتوكول ثبات يشير إليه. جمّد الصنف للاحتفاظ بسجله التاريخي.",
   "PublicApi.RecordNotFound": "السجل غير موجود.",
   "PublicApi.InvalidFilter": "أدخل حالة صالحة وطابعًا زمنيًا لـ changedSince متضمنًا المنطقة الزمنية.",
   "Customers.NotFound": "لم يتم العثور على العميل.",

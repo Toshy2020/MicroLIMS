@@ -28,7 +28,7 @@ public sealed class SingleResultRecorder : TestWorkflowSupport
     {
         var suppliedSpecIds = payload.Parameters?.Select(p => p.SpecificationId).ToList() ?? new List<int>();
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Measurement, userId);
+            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Measurement, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 
@@ -122,7 +122,7 @@ public sealed class SingleResultRecorder : TestWorkflowSupport
     {
         var suppliedSpecIds = payload.Parameters?.Select(p => p.SpecificationId).ToList() ?? new List<int>();
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Gravimetric, userId);
+            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Gravimetric, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 
@@ -305,7 +305,7 @@ public sealed class SingleResultRecorder : TestWorkflowSupport
     {
         var suppliedSpecIds = payload.Parameters?.Select(p => p.SpecificationId).ToList() ?? new List<int>();
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Qualitative, userId);
+            testOrderId, payload.AnalysedAt, payload.EquipmentId, suppliedSpecIds, payload.Password, WorkflowType.Qualitative, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

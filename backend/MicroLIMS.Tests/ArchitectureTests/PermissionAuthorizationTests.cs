@@ -48,7 +48,11 @@ public class PermissionAuthorizationTests
         Assert.Empty(used.Except(PermissionConstants.Enforced));
     }
 
-    private static readonly HashSet<string> ProvisionedAheadOfEnforcement = new();
+    private static readonly HashSet<string> ProvisionedAheadOfEnforcement = new()
+    {
+        PermissionConstants.StabilityManage,
+        PermissionConstants.StabilityPull
+    };
 
     [Fact]
     public void EveryEnforcedCode_IsCheckedSomewhere()

@@ -280,8 +280,9 @@ public class MasterDataWorkbookService
             .Where(filter).OrderByDescending(i => i.ImportedAt).ToListAsync();
 
         var itemIds = imports.SelectMany(i => i.Records).Where(r => r.EntityType == "Item").Select(r => r.EntityId).Distinct().ToList();
+        var routineSpecifications = _db.Specifications.Routine();
         var withoutSpecs = await _db.Items.AsNoTracking()
-            .Where(i => itemIds.Contains(i.Id) && !_db.Specifications.Any(s => s.ItemId == i.Id))
+            .Where(i => itemIds.Contains(i.Id) && !routineSpecifications.Any(s => s.ItemId == i.Id))
             .Select(i => new { i.Id, i.Code }).ToListAsync();
 
         return imports.Select(i => new MasterDataImportDto(

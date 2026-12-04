@@ -19,6 +19,7 @@ const TOUR_STEP_TARGETS: Record<RoleType, string[]> = {
   Reviewer: ["my-work-queue", "nav-my-work", "nav-document-control", "global-search", "notifications", "help-menu"],
   SectionHead: ["my-work-queue", "nav-tracking", "nav-oos-tracking", "global-search", "notifications", "help-menu"],
   QcManager: ["my-work-queue", "nav-items", "nav-reports", "global-search", "notifications", "help-menu"],
+  RdManager: [],
   Qa: ["my-work-queue", "nav-audit-reviews", "nav-access-review", "global-search", "notifications", "help-menu"],
   SystemAdministrator: ["my-work-queue", "nav-admin-users", "nav-admin-settings", "global-search", "notifications", "help-menu"]
 };

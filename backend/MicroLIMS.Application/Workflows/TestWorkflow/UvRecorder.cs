@@ -41,7 +41,7 @@ public sealed class UvRecorder : TestWorkflowSupport
             throw new BusinessRuleException(MessageCodes.UvEquipmentRequired, "Select the spectrophotometer used.");
         var (order, t, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
             testOrderId, p.AnalysedAt, p.EquipmentId, parameters.Select(x => x.SpecificationId).ToList(),
-            p.Password, WorkflowType.UvSpectrophotometry, userId);
+            p.Password, WorkflowType.UvSpectrophotometry, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

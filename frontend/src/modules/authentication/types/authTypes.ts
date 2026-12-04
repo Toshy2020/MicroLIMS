@@ -1,4 +1,4 @@
-export type Role = "SystemAdministrator" | "SectionHead" | "Reviewer" | "Analyst" | "QcManager" | "Qa";
+export type Role = "SystemAdministrator" | "SectionHead" | "Reviewer" | "Analyst" | "QcManager" | "Qa" | "RdManager";
 
 export type SignInMethod = "Local" | "Directory";
 

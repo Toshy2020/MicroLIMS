@@ -27,6 +27,8 @@ public class PermissionEnforcementMigrationPostgresTests
     // this migration never sees them.
     private static readonly string[] AddedByLaterMigrations =
     {
+        PermissionConstants.StabilityView, PermissionConstants.StabilityManage,
+        PermissionConstants.StabilityPull, PermissionConstants.StabilityApprove,
         PermissionConstants.CompetencyManage, PermissionConstants.CompetencyView, PermissionConstants.CompetencyOverride, // View: IsEnforced is set by the seeder
         PermissionConstants.OosView, PermissionConstants.OosContribute, PermissionConstants.OosRequestDeviation,
         PermissionConstants.MaterialCategoriesManage,

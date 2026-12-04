@@ -37,7 +37,7 @@ public sealed class IcpMethodAssayRecorder : TestWorkflowSupport
                 new Dictionary<string, string> { ["message"] = problem });
 
         var (order, _, _, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            c.Order.Id, _clock.UtcNow.UtcDateTime, null, null, password, WorkflowType.IcpMethodAssay, userId);
+            c.Order.Id, _clock.UtcNow.UtcDateTime, null, null, password, WorkflowType.IcpMethodAssay, userId, cancellationToken: cancellationToken);
 
         var cal = c.Run.Calibration!;
         var def = c.Definition;

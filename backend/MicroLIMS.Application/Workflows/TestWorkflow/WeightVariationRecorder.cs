@@ -32,7 +32,7 @@ public sealed class WeightVariationRecorder : TestWorkflowSupport
             throw new BusinessRuleException(MessageCodes.WeightVariationUnitsRequired, "Units are required.");
 
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, payload.AnalysedAt, payload.EquipmentId, null, payload.Password, WorkflowType.WeightVariation, userId);
+            testOrderId, payload.AnalysedAt, payload.EquipmentId, null, payload.Password, WorkflowType.WeightVariation, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

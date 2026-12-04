@@ -201,9 +201,21 @@ public static class PermissionConstants
     public const string ApiManage = "Api.Manage";
     public const string ApiViewAccessLog = "Api.ViewAccessLog";
 
+    public const string StabilityView = "Stability.View";
+    public const string StabilityManage = "Stability.Manage";
+    public const string StabilityPull = "Stability.Pull";
+    public const string StabilityApprove = "Stability.Approve";
+
+    public static readonly IReadOnlyList<string> RdManagerGrants =
+    [
+        StabilityView, StabilityApprove, SectionsViewAll, SamplesTrackAll,
+        DashboardsLabOverview, KpiView, MessagesUse, DiscussionsView
+    ];
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
+        StabilityView, StabilityManage, StabilityPull, StabilityApprove,
         SamplesReview, SamplesApprove, SamplesReceive, SamplesTrackAll, SignaturesManage,
         TestWorkflowExecute, TestWorkflowBiochemicalDecision,
         CryovialsManage, CryovialsApprove,
@@ -266,7 +278,7 @@ public static class PermissionConstants
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
         QualityView, QualityRaise, QualityApprove, InstrumentsRead,
-        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog
+        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog, StabilityView
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -275,6 +287,7 @@ public static class PermissionConstants
     // D1 Task 4 provisions the OOS investigation codes as enforced ahead of their endpoint checks.
     public static readonly IReadOnlySet<string> Enforced = new HashSet<string>
     {
+        StabilityView, StabilityManage, StabilityPull, StabilityApprove,
         AuditView, CryovialsApprove, CryovialsManage, DashboardsLabOverview, DashboardsReview,
         DiscussionsEditAny, DocumentsApprove, DocumentsConfigManage, DocumentsDraftEdit, DocumentsPeriodicReview, DocumentsReassign, DocumentsRegister, DocumentsReview, DocumentsRevisionCreate, DocumentsTrainingAssign, DocumentsTrainingViewMatrix,
         EquipmentDocumentControl, EquipmentManage, ItemsDocumentUpload, ItemsManage, KpiView, KpiViewTeam, KpiConfigureProfiles,

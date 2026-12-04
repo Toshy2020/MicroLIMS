@@ -19,6 +19,25 @@ namespace MicroLIMS.Application.Services;
 // then applies inside the chosen grade set.
 public static class SpecificationLookup
 {
+    public static Task<int?> LimitSetForSampleAsync(IMicroLimsDbContext db, int sampleId, CancellationToken ct = default) =>
+        db.Samples.AsNoTracking().Where(s => s.Id == sampleId)
+            .Select(s => s.StabilityPull == null ? null : s.StabilityPull.LimitSetId)
+            .FirstOrDefaultAsync(ct);
+
+    // A linked pull with missing limits must never fall through to the routine master.
+    public static async Task<IQueryable<Specification>> ForSampleScopeAsync(
+        IMicroLimsDbContext db, int sampleId, CancellationToken ct = default)
+    {
+        var pull = await db.Samples.AsNoTracking().Where(s => s.Id == sampleId && s.StabilityPull != null)
+            .Select(s => new { s.StabilityPull!.LimitSetId }).FirstOrDefaultAsync(ct);
+        if (pull is null)
+            return db.Specifications.Routine();
+
+        return pull.LimitSetId is int id
+            ? db.Specifications.Where(s => s.StabilityLimitSetId == id)
+            : db.Specifications.Where(s => false);
+    }
+
     // The stage role of the sample's ProductionStage, or null when it has
     // none (not a Finished Product sample, or an unreconciled stage).
     public static async Task<ProductionStageRole?> SampleStageRoleAsync(IMicroLimsDbContext db, int sampleId, CancellationToken cancellationToken = default) =>
@@ -34,35 +53,39 @@ public static class SpecificationLookup
             .Select(s => s.Grade)
             .FirstOrDefaultAsync(cancellationToken);
 
-    // The Grade value the applicable rows carry: the sample's grade when the
-    // item has rows of that grade on this test, else null (the ungraded
-    // rows). Filter with `s.Grade == result`.
-    public static async Task<string?> ApplicableGradeAsync(IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
+    // Keep grade, stage and final row selection inside the same specification source.
+    public static async Task<string?> ApplicableGradeAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
-        var grade = await SampleGradeAsync(db, sampleId, cancellationToken);
-        if (grade is null) return null;
-
-        var hasGradeRows = await db.Specifications.AnyAsync(
-            s => s.ItemId == itemId && s.TestCode == testCode && s.Grade == grade && !s.IsRetired,
-            cancellationToken);
-        return hasGradeRows ? grade : null;
+        var scope = await ActiveTestScopeAsync(db, sampleId, itemId, testCode, cancellationToken);
+        return await ResolveGradeAsync(scope, await SampleGradeAsync(db, sampleId, cancellationToken), cancellationToken);
     }
 
-    // The ProductionStageRole value the applicable rows carry: the
-    // sample's role when the item has rows for it on this test (within the
-    // applicable grade), else null (the every-stage rows). Filter with
-    // `s.ProductionStageRole == result`.
-    public static async Task<ProductionStageRole?> ApplicableStageAsync(IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
+    public static async Task<ProductionStageRole?> ApplicableStageAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
         var role = await SampleStageRoleAsync(db, sampleId, cancellationToken);
-        if (role is null) return null;
+        if (role is null)
+            return null;
 
-        var grade = await ApplicableGradeAsync(db, sampleId, itemId, testCode, cancellationToken);
-        var hasStageRows = await db.Specifications.AnyAsync(
-            s => s.ItemId == itemId && s.TestCode == testCode && s.Grade == grade && s.ProductionStageRole == role && !s.IsRetired,
-            cancellationToken);
-        return hasStageRows ? role : null;
+        var scope = await ActiveTestScopeAsync(db, sampleId, itemId, testCode, cancellationToken);
+        var grade = await ResolveGradeAsync(scope, await SampleGradeAsync(db, sampleId, cancellationToken), cancellationToken);
+        return await ResolveStageAsync(scope.Where(s => s.Grade == grade), role, cancellationToken);
     }
+
+    private static async Task<IQueryable<Specification>> ActiveTestScopeAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken ct)
+    {
+        var scope = await ForSampleScopeAsync(db, sampleId, ct);
+        return scope.AsNoTracking().Where(s => s.ItemId == itemId && s.TestCode == testCode && !s.IsRetired);
+    }
+
+    private static async Task<string?> ResolveGradeAsync(IQueryable<Specification> active, string? grade, CancellationToken ct) =>
+        grade is not null && await active.AnyAsync(s => s.Grade == grade, ct) ? grade : null;
+
+    private static async Task<ProductionStageRole?> ResolveStageAsync(
+        IQueryable<Specification> graded, ProductionStageRole? role, CancellationToken ct) =>
+        role is not null && await graded.AnyAsync(s => s.ProductionStageRole == role, ct) ? role : null;
 
     // The same rules over rows already loaded for one test.
     public static List<Specification> SelectForStage(IEnumerable<Specification> specsForTest, ProductionStageRole? stageRole, string? sampleGrade = null)
@@ -75,27 +98,28 @@ public static class SpecificationLookup
     }
 
     // The applicable rows for a sample's test, in display order.
-    public static async Task<List<Specification>> ForSampleAsync(IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
+    public static async Task<List<Specification>> ForSampleAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
-        var grade = await ApplicableGradeAsync(db, sampleId, itemId, testCode, cancellationToken);
-        var stage = await ApplicableStageAsync(db, sampleId, itemId, testCode, cancellationToken);
-        return await db.Specifications
-            .Include(s => s.Stages)
-            .Where(s => s.ItemId == itemId && s.TestCode == testCode && s.Grade == grade && s.ProductionStageRole == stage && !s.IsRetired)
-            .OrderBy(s => s.DisplayOrder)
-            .ThenBy(s => s.Id)
-            .ToListAsync(cancellationToken);
+        var rows = await ApplicableRowsAsync(db, sampleId, itemId, testCode, cancellationToken);
+        return await rows.Include(s => s.Stages).ToListAsync(cancellationToken);
     }
 
-    public static async Task<Specification?> PrimaryAsync(IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
+    public static async Task<Specification?> PrimaryAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
-        var grade = await ApplicableGradeAsync(db, sampleId, itemId, testCode, cancellationToken);
-        var stage = await ApplicableStageAsync(db, sampleId, itemId, testCode, cancellationToken);
-        return await db.Specifications
-            .Where(s => s.ItemId == itemId && s.TestCode == testCode && s.Grade == grade && s.ProductionStageRole == stage && !s.IsRetired)
-            .OrderBy(s => s.DisplayOrder)
-            .ThenBy(s => s.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var rows = await ApplicableRowsAsync(db, sampleId, itemId, testCode, cancellationToken);
+        return await rows.FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static async Task<IQueryable<Specification>> ApplicableRowsAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken ct)
+    {
+        var scope = await ActiveTestScopeAsync(db, sampleId, itemId, testCode, ct);
+        var grade = await ResolveGradeAsync(scope, await SampleGradeAsync(db, sampleId, ct), ct);
+        var graded = scope.Where(s => s.Grade == grade);
+        var stage = await ResolveStageAsync(graded, await SampleStageRoleAsync(db, sampleId, ct), ct);
+        return graded.Where(s => s.ProductionStageRole == stage).OrderBy(s => s.DisplayOrder).ThenBy(s => s.Id);
     }
 
     // Called when no active specification applies for an evaluation: if a matching
@@ -112,7 +136,8 @@ public static class SpecificationLookup
         var sampleStage = await SampleStageRoleAsync(db, sampleId, cancellationToken);
         var gradeLower = sampleGrade?.ToLower();
 
-        var hasRetired = await db.Specifications.AsNoTracking().AnyAsync(
+        var specs = await ForSampleScopeAsync(db, sampleId, cancellationToken);
+        var hasRetired = await specs.AsNoTracking().AnyAsync(
             s => s.ItemId == itemId
                  && s.TestCode == testCode
                  && s.IsRetired

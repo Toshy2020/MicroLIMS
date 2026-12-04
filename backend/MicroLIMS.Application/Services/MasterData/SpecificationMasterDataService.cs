@@ -79,7 +79,7 @@ public class SpecificationMasterDataService
         var rows = specs.Select(s =>
         {
             byCode.TryGetValue(s.TestCode, out var def);
-            var canEdit = scope is null || (def != null && scope.Contains(def.SectionId));
+            var canEdit = s.StabilityLimitSetId is null && (scope is null || (def != null && scope.Contains(def.SectionId)));
             return new SpecificationRowDto(
                 s.Id, s.ItemId, s.TestCode, s.AlertLimit, s.ActionLimit, s.SpecLimit, s.Unit, s.DilutionFactor,
                 s.ParameterName, s.DisplayOrder, s.LimitType, s.ReferenceStandard, s.LowerLimit, s.UpperLimit,
@@ -230,7 +230,7 @@ public class SpecificationMasterDataService
         CancellationToken cancellationToken = default) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var spec = await _db.Specifications.Include(s => s.Stages).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
+        var spec = await _db.Specifications.Routine().Include(s => s.Stages).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.SpecificationSpecificationNotFound,
                 $"Specification {id} not found.",
@@ -327,7 +327,7 @@ public class SpecificationMasterDataService
         CancellationToken cancellationToken = default) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var spec = await _db.Specifications.FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
+        var spec = await _db.Specifications.Routine().FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.SpecificationSpecificationNotFound,
                 $"Specification {id} not found.",
@@ -378,7 +378,7 @@ public class SpecificationMasterDataService
         CancellationToken cancellationToken = default) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var spec = await _db.Specifications.Include(s => s.Stages).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
+        var spec = await _db.Specifications.Routine().Include(s => s.Stages).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.SpecificationSpecificationNotFound,
                 $"Specification {id} not found.",
@@ -422,7 +422,7 @@ public class SpecificationMasterDataService
         int itemId = request.ItemId ?? 0;
         if (effectiveId > 0)
         {
-            var existing = await _db.Specifications.AsNoTracking()
+            var existing = await _db.Specifications.Routine().AsNoTracking()
                 .Where(s => s.Id == effectiveId)
                 .Select(s => new { s.ItemId, s.TestCode })
                 .FirstOrDefaultAsync(cancellationToken);

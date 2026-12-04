@@ -30,7 +30,8 @@ public class RolePermissionSeedDataTests
             new Role { Type = RoleType.Reviewer, Name = "Reviewer", IsSystemRole = true, IsActive = true },
             new Role { Type = RoleType.Analyst, Name = "Analyst", IsSystemRole = true, IsActive = true },
             new Role { Type = RoleType.QcManager, Name = "QC Manager", IsSystemRole = true, IsActive = true },
-            new Role { Type = RoleType.Qa, Name = "QA", IsSystemRole = true, IsActive = true }
+            new Role { Type = RoleType.Qa, Name = "QA", IsSystemRole = true, IsActive = true },
+            new Role { Type = RoleType.RdManager, Name = "R&D Manager", IsSystemRole = true, IsActive = true }
         );
         db.SaveChanges();
 
@@ -172,8 +173,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.ErpMonitor, PermissionConstants.CustomersManage
         };
 
-        Assert.Equal(76, codes.Count);
-        Assert.Equal(expected.OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(79, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull }).OrderBy(c => c), codes.OrderBy(c => c));
         // Not granted to SectionHead per the catalog:
         Assert.DoesNotContain(PermissionConstants.UsersManage, codes);
         Assert.DoesNotContain(PermissionConstants.RolesManage, codes);
@@ -209,8 +210,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(26, codes.Count);
-        Assert.Equal(expected.OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(27, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView }).OrderBy(c => c), codes.OrderBy(c => c));
         Assert.DoesNotContain(PermissionConstants.SamplesApprove, codes);
         // A reviewer does not register documents or edit drafts.
         Assert.DoesNotContain(PermissionConstants.DocumentsRegister, codes);
@@ -252,8 +253,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(25, codes.Count);
-        Assert.Equal(expected.OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(27, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityPull }).OrderBy(c => c), codes.OrderBy(c => c));
         Assert.DoesNotContain(PermissionConstants.SamplesReview, codes);
         Assert.DoesNotContain(PermissionConstants.CryovialsApprove, codes);
         // An author neither reviews nor approves - the SoD invariant (BR-013).
@@ -280,8 +281,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(13, codes.Count);
-        Assert.Equal(expected.OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(14, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView }).OrderBy(c => c), codes.OrderBy(c => c));
     }
 
     [Fact]
@@ -290,7 +291,7 @@ public class RolePermissionSeedDataTests
         var db = CreateSeededDbContext();
         var codes = await CodesForRole(db, RoleType.Qa);
 
-        Assert.Equal(28, codes.Count);
+        Assert.Equal(29, codes.Count);
         Assert.Equal(PermissionConstants.QaGrants.OrderBy(c => c), codes.OrderBy(c => c));
     }
 
@@ -298,13 +299,12 @@ public class RolePermissionSeedDataTests
     public async Task TotalGrantCount_MatchesTheCatalog()
     {
         // The System Administrator holds only PermissionConstants.SystemAdministratorGrants
-        // (32 system codes, no lab/GxP codes). The total is the sum of the six per-role
-        // sets that the tests above assert literally:
-        //   SystemAdministrator 32 + SectionHead 76 + Reviewer 26 + Analyst 25 + QcManager 13 + Qa 28 = 200.
+        // (32 system codes). The total includes the 8 R&D Manager grants and
+        // 8 stability grants across the other laboratory roles.
         // Update this only when a per-role set above changes.
         var db = CreateSeededDbContext();
         var total = await db.RolePermissions.CountAsync();
-        Assert.Equal(200, total);
+        Assert.Equal(216, total);
     }
 
     [Fact]
@@ -314,7 +314,7 @@ public class RolePermissionSeedDataTests
         DbSeeder.SeedPermissionsAndGrants(db); // second call
 
         Assert.Equal(PermissionConstants.All.Count, await db.Permissions.CountAsync());
-        Assert.Equal(200, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+        Assert.Equal(216, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
     }
 
     [Fact]

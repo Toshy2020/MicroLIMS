@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Stability;
 using System.ComponentModel.DataAnnotations.Schema;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
@@ -15,6 +16,9 @@ public class Sample : IVersionedEntity
     public string ReferenceNumber { get; set; } = string.Empty;
 
     public SampleCategory Category { get; set; }
+    public int? StabilityPullId { get; set; }
+    public StabilityPull? StabilityPull { get; set; }
+
     public int? ItemId { get; set; }              // Product/RM/PM only
     public Item? Item { get; set; }
 

@@ -654,7 +654,8 @@ public class TestWorkflowSupport
         string password,
         WorkflowType expectedWorkflowType,
         int userId,
-        bool outsourced = false)
+        bool outsourced = false,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new BusinessRuleException(
@@ -768,15 +769,11 @@ public class TestWorkflowSupport
 
         var itemId = order.Sample.ItemId.Value;
 
-        var grade = await SpecificationLookup.ApplicableGradeAsync(_db, order.SampleId, itemId, order.TestCode);
-        var stage = await SpecificationLookup.ApplicableStageAsync(_db, order.SampleId, itemId, order.TestCode);
-        var specs = await _db.Specifications
-            .Where(s => s.ItemId == itemId && s.TestCode == order.TestCode && s.Grade == grade && s.ProductionStageRole == stage && !s.IsRetired)
-            .ToListAsync();
+        var specs = await SpecificationLookup.ForSampleAsync(_db, order.SampleId, itemId, order.TestCode, cancellationToken);
 
         if (specs.Count == 0)
         {
-            await SpecificationLookup.ThrowIfRetiredAsync(_db, order.SampleId, itemId, order.TestCode);
+            await SpecificationLookup.ThrowIfRetiredAsync(_db, order.SampleId, itemId, order.TestCode, cancellationToken);
             throw new BusinessRuleException(
                 MessageCodes.TestNoSpecifications,
                 "No specifications configured for this test and item.");

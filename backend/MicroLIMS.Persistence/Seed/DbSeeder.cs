@@ -34,7 +34,8 @@ public static class DbSeeder
                 new Role { Type = RoleType.Reviewer, Name = "Reviewer", IsSystemRole = true, IsActive = true },
                 new Role { Type = RoleType.Analyst, Name = "Analyst", IsSystemRole = true, IsActive = true },
                 new Role { Type = RoleType.QcManager, Name = "QC Manager", IsSystemRole = true, IsActive = true },
-                new Role { Type = RoleType.Qa, Name = "QA", IsSystemRole = true, IsActive = true }
+                new Role { Type = RoleType.Qa, Name = "QA", IsSystemRole = true, IsActive = true },
+                new Role { Type = RoleType.RdManager, Name = "R&D Manager", IsSystemRole = true, IsActive = true }
             );
             db.SaveChanges();
         }
@@ -45,7 +46,7 @@ public static class DbSeeder
 
         // "Periodic retest" and "Complaint" are also inserted by migrations
         // (which run first), so the basic causes are seeded when only those exist.
-        if (!db.CausesOfTesting.Any(c => c.Name != PeriodicRetestCause && c.Name != ComplaintCause))
+        if (!db.CausesOfTesting.Any(c => c.Name != PeriodicRetestCause && c.Name != ComplaintCause && c.Name != "Stability"))
         {
             db.CausesOfTesting.AddRange(
                 new CauseOfTesting { Name = "Routine" },
@@ -462,6 +463,10 @@ public static class DbSeeder
         // every other code. Any future added code now lands the same way.
         var catalog = new (string Code, string Description)[]
         {
+            (PermissionConstants.StabilityView, "View stability studies."),
+            (PermissionConstants.StabilityManage, "Manage stability protocols and amendments."),
+            (PermissionConstants.StabilityPull, "Execute stability pulls and record chamber operations."),
+            (PermissionConstants.StabilityApprove, "Approve stability records and maintain storage conditions."),
             (PermissionConstants.UsersManage, "Manage user accounts (create, edit, lock/unlock, password resets)."),
             (PermissionConstants.RolesManage, "Manage roles and their granted permissions."),
             (PermissionConstants.AuditView, "View audit logs and traceability records."),
@@ -689,6 +694,14 @@ public static class DbSeeder
                 .Append(PermissionConstants.NotificationsConfigure).Append(PermissionConstants.CompetencyManage)
                 .Append(PermissionConstants.QualityRaise).Append(PermissionConstants.QualityLabConclude).ToArray())).ToArray();
             grants = grants.Append((RoleType.Qa, PermissionConstants.QaGrants.ToArray())).ToArray();
+
+            grants = grants.Select(grant => (grant.Role, Codes: grant.Role switch
+            {
+                RoleType.SectionHead => grant.Codes.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull }).ToArray(),
+                RoleType.Analyst => grant.Codes.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityPull }).ToArray(),
+                RoleType.Reviewer or RoleType.QcManager => grant.Codes.Append(PermissionConstants.StabilityView).ToArray(),
+                _ => grant.Codes
+            })).Append((RoleType.RdManager, PermissionConstants.RdManagerGrants.ToArray())).ToArray();
 
             foreach (var (roleType, codes) in grants)
             {

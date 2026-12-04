@@ -196,6 +196,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ItemStmService>();
         services.AddScoped<ItemSopResolver>();
         services.AddScoped<SpecificationService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StorageConditionService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityProtocolNumbering>();
         services.AddScoped<AdministrationContinuityGuard>();
         services.AddScoped<UserService>();
         services.AddScoped<AdminPasswordRecoveryService>();

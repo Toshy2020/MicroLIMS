@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ordinal = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const AREAS = new Set(
-  "RCV MIC PAT WAT ENV ACL PHY INS MED SOL CRY WST INV EQP OOS MON REV SIG AUD RPT MDM NTF ADM SEC QLT ERP".split(" "),
+  "RCV MIC PAT WAT ENV ACL PHY INS MED SOL CRY WST INV EQP OOS MON REV SIG AUD RPT MDM NTF ADM SEC QLT ERP STB".split(" "),
 );
 const SKIPPED_DIRS = new Set(["DocumentControl", "_templates"]);
 const ID_PATTERNS = {

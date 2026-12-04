@@ -74,7 +74,7 @@ public class MasterDataCopyService
         var requestedIds = r.SpecificationIds?.Distinct().ToList() ?? [];
 
         // Retired source rows are never offered or copied, even when explicitly named.
-        var query = _db.Specifications
+        var query = _db.Specifications.Routine()
             .AsNoTracking()
             .Include(s => s.Stages)
             .Where(s => s.ItemId == r.SourceItemId && !s.IsRetired);
@@ -85,7 +85,7 @@ public class MasterDataCopyService
         var loaded = await query.ToListAsync(ct);
         var sourceSpecs = OrderSourceSpecifications(loaded, requestedIds);
 
-        var targetSpecs = await _db.Specifications
+        var targetSpecs = await _db.Specifications.Routine()
             .AsNoTracking()
             .Where(s => s.ItemId == r.TargetItemId && !s.IsRetired)
             .ToListAsync(ct);
@@ -126,7 +126,7 @@ public class MasterDataCopyService
                 $"Target item {r.TargetItemId} not found.",
                 new Dictionary<string, string> { ["targetItemId"] = r.TargetItemId.ToString(CultureInfo.InvariantCulture) });
 
-        var loaded = await _db.Specifications
+        var loaded = await _db.Specifications.Routine()
             .AsNoTracking()
             .Include(s => s.Stages)
             .Where(s => s.ItemId == r.SourceItemId && requestedIds.Contains(s.Id))
@@ -156,7 +156,7 @@ public class MasterDataCopyService
             await SpecificationOwnership.EnsureCanEditAsync(_db, _scope, userId, spec.TestCode);
         }
 
-        var targetSpecs = await _db.Specifications
+        var targetSpecs = await _db.Specifications.Routine()
             .AsNoTracking()
             .Where(s => s.ItemId == r.TargetItemId && !s.IsRetired)
             .ToListAsync(ct);
@@ -229,7 +229,7 @@ public class MasterDataCopyService
 
             if (copyFrom.Specifications)
             {
-                var sourceSpecs = await _db.Specifications
+                var sourceSpecs = await _db.Specifications.Routine()
                     .AsNoTracking()
                     .Include(s => s.Stages)
                     .Where(s => s.ItemId == sourceItem.Id && !s.IsRetired)
@@ -255,11 +255,11 @@ public class MasterDataCopyService
             var reloaded = await _db.Items
                 .AsNoTracking()
                 .Include(i => i.AssignedTests)
-                .Include(i => i.Specifications.Where(s => !s.IsRetired))
-                    .ThenInclude(s => s.Stages)
                 .FirstAsync(i => i.Id == createdItem.Id, ct);
 
-            return ItemResponse.From(reloaded);
+            var specifications = await _db.Specifications.Routine().AsNoTracking()
+                .Where(s => s.ItemId == reloaded.Id && !s.IsRetired).Include(s => s.Stages).ToListAsync(ct);
+            return ItemResponse.From(reloaded, specifications);
         });
     }
 

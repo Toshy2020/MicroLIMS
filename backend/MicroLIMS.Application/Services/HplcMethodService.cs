@@ -224,7 +224,7 @@ public partial class HplcMethodService
         var incomingAnalyteIds = r.Analytes.Where(a => a.Id.HasValue).Select(a => a.Id!.Value).ToHashSet();
         foreach (var existingAnalyte in method.Analytes.Where(a => !incomingAnalyteIds.Contains(a.Id)))
         {
-            if (await _db.Specifications.AnyAsync(s => s.HplcMethodAnalyteId == existingAnalyte.Id, ct))
+            if (await _db.Specifications.AllScopes().AnyAsync(s => s.HplcMethodAnalyteId == existingAnalyte.Id, ct))
                 throw new BusinessRuleException(
                     MessageCodes.HplcAnalyteUsedBySpecifications,
                     $"Analyte \"{existingAnalyte.Name}\" is used by specifications; it can't be removed.",
@@ -256,7 +256,7 @@ public partial class HplcMethodService
         var removedImpurityIds = method.Impurities.Where(i => !incomingImpurityIds.Contains(i.Id)).Select(i => i.Id).ToList();
         if (removedImpurityIds.Count > 0)
         {
-            var usedImpurityId = await _db.Specifications
+            var usedImpurityId = await _db.Specifications.AllScopes()
                 .Where(s => s.HplcMethodImpurityId != null && removedImpurityIds.Contains(s.HplcMethodImpurityId.Value))
                 .Select(s => s.HplcMethodImpurityId).FirstOrDefaultAsync(ct);
             if (usedImpurityId != null)

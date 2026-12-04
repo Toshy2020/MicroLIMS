@@ -116,7 +116,7 @@ public sealed class MasterDataUsageService
 
         bool ownerReadable = readableSections is null || readableSections.Contains(td.SectionId);
 
-        int specCount = await _db.Specifications.AsNoTracking()
+        int specCount = await _db.Specifications.AllScopes().AsNoTracking()
             .CountAsync(s => s.TestCode == td.Code, ct);
         int sampleTestCount = await _db.SampleTests.AsNoTracking()
             .CountAsync(st => st.TestCode == td.Code, ct);
@@ -184,7 +184,7 @@ public sealed class MasterDataUsageService
         IReadOnlyList<int>? readableSections,
         CancellationToken ct)
     {
-        var spec = await _db.Specifications.AsNoTracking()
+        var spec = await _db.Specifications.AllScopes().AsNoTracking()
             .Where(s => s.Id == id)
             .Select(s => new { s.Id, s.ItemId, s.TestCode })
             .FirstOrDefaultAsync(ct)
@@ -282,7 +282,7 @@ public sealed class MasterDataUsageService
 
         if (readableSections is null)
         {
-            specCount = await _db.Specifications.AsNoTracking()
+            specCount = await _db.Specifications.AllScopes().AsNoTracking()
                 .CountAsync(s => s.ItemId == id, ct);
             sampleTestCount = await _db.SampleTests.AsNoTracking()
                 .CountAsync(st => st.ItemId == id, ct);
@@ -295,10 +295,10 @@ public sealed class MasterDataUsageService
         }
         else
         {
-            specCount = await _db.Specifications.AsNoTracking()
+            specCount = await _db.Specifications.AllScopes().AsNoTracking()
                 .CountAsync(s => s.ItemId == id
                     && _db.TestDefinitions.Any(td => td.Code == s.TestCode && readableSections.Contains(td.SectionId)), ct);
-            int otherSpecCount = await _db.Specifications.AsNoTracking()
+            int otherSpecCount = await _db.Specifications.AllScopes().AsNoTracking()
                 .CountAsync(s => s.ItemId == id
                     && !_db.TestDefinitions.Any(td => td.Code == s.TestCode && readableSections.Contains(td.SectionId)), ct);
 

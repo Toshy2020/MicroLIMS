@@ -5,6 +5,7 @@ namespace MicroLIMS.Domain.Entities;
 
 public class Specification : IVersionedEntity
 {
+    public int? StabilityLimitSetId { get; set; }
     public int Id { get; set; }
     public uint Version { get; set; }
     public int ItemId { get; set; }

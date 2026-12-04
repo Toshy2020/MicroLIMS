@@ -1,7 +1,7 @@
-ActionAvailabilityController.ForDocumentRevision(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ActionAvailabilityController.ForMedia(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ActionAvailabilityController.ForSample(Int32, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ActionAvailabilityController.ForTestOrder(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ActionAvailabilityController.ForDocumentRevision(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ActionAvailabilityController.ForMedia(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ActionAvailabilityController.ForSample(Int32, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ActionAvailabilityController.ForTestOrder(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AdminAccessReviewsController.AddFinding(Int32, SaveAccessReviewFindingRequest, CancellationToken): SystemAdministrator,Qa
 AdminAccessReviewsController.Export(Int32, CancellationToken): SystemAdministrator,Qa
 AdminAccessReviewsController.Generate(GenerateAccessReviewRequest, CancellationToken): SystemAdministrator,Qa
@@ -41,15 +41,15 @@ AfterCleaningMasterDataController.CreateMachinePartConfiguration(CreateMachinePa
 AfterCleaningMasterDataController.DeleteMachine(Int32): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.DeleteMachinePart(Int32): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.DeleteMachinePartConfiguration(Int32, CancellationToken): SystemAdministrator,SectionHead
-AfterCleaningMasterDataController.GetMachinePartConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-AfterCleaningMasterDataController.GetMachines(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+AfterCleaningMasterDataController.GetMachinePartConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+AfterCleaningMasterDataController.GetMachines(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AfterCleaningMasterDataController.UpdateMachine(Int32, UpdateMachineRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePart(Int32, UpdateMachinePartRequest): SystemAdministrator,SectionHead
 AfterCleaningMasterDataController.UpdateMachinePartConfiguration(Int32, UpdateMachinePartConfigRequest, CancellationToken): SystemAdministrator,SectionHead
 ApiAccessLogController.Export(DataExportAuditService, TimeProvider, Nullable`1, CancellationToken): SystemAdministrator,Qa
 ApiAccessLogController.List(Nullable`1, Nullable`1, Int32, CancellationToken): SystemAdministrator,Qa
-ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AuditController.Export(AuditSearchRequest, CancellationToken): SystemAdministrator,SectionHead,Qa
 AuditController.Get(String, String): SystemAdministrator,SectionHead,Qa
 AuditController.GetLoginHistory(String, Int32, Nullable`1): SystemAdministrator,Qa
@@ -65,15 +65,15 @@ AuditTrailReviewsController.GetEntries(Int32, Int32, Int32, CancellationToken): 
 AuditTrailReviewsController.List(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Qa
 AuditTrailReviewsController.Sign(Int32, SignAuditTrailReviewRequest, String, CancellationToken): Qa
 AuditTrailReviewsController.Start(StartAuditTrailReviewRequest, CancellationToken): Qa
-AuthenticationController.ChangePassword(ChangePasswordRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+AuthenticationController.ChangePassword(ChangePasswordRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AuthenticationController.ConfirmAdminPasswordRecovery(ConfirmAdminPasswordRecoveryRequest): anonymous
 AuthenticationController.ConfirmPasswordReset(ConfirmPasswordResetRequest): anonymous
 AuthenticationController.Login(LoginRequest): anonymous
-AuthenticationController.Logout(LogoutRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-AuthenticationController.Me(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+AuthenticationController.Logout(LogoutRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+AuthenticationController.Me(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AuthenticationController.Refresh(RefreshRequest): anonymous
 AuthenticationController.RequestPasswordReset(RequestPasswordResetRequest): anonymous
-AuthenticationController.SetInitialSigningPassword(SetInitialSigningPasswordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+AuthenticationController.SetInitialSigningPassword(SetInitialSigningPasswordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 BalanceChecksController.GetConfig(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 BalanceChecksController.ListRecords(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 BalanceChecksController.RecordCheck(Int32, RecordBalanceCheckRequest, CancellationToken): SectionHead,Reviewer,Analyst
@@ -105,7 +105,7 @@ ChangeControlsController.Propose(ProposeChangeControlRequest, CancellationToken)
 ChangeControlsController.Reject(Int32, ChangeControlRejectRequest, CancellationToken): Qa
 ChangeControlsController.SaveAssessment(Int32, SaveChangeControlAssessmentRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ChangeControlsController.SignAssessment(Int32, ChangeControlPasswordRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
-ClientSettingsController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ClientSettingsController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 CompetencyController.ExportMatrix(Int32, MatrixFilters, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 CompetencyController.GetImpact(Int32, CancellationToken): SectionHead,QcManager
 CompetencyController.GetMatrix(Int32, MatrixFilters, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -124,9 +124,9 @@ ComplaintsController.RequestInvestigation(Int32, RequestComplaintInvestigationRe
 ComplaintsController.SaveInvestigation(Int32, SaveComplaintInvestigationRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ComplaintsController.SignLabReport(Int32, ComplaintPasswordRequest, CancellationToken): SectionHead,QcManager
 ControlChartController.ApplyLimits(ApplyTrendLimitsRequest): SystemAdministrator,SectionHead
-ControlChartController.GenerateReport(ControlChartReportRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ControlChartController.GetChart(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Boolean, SettingsParameters, CapabilityBasis, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ControlChartController.GetLimitReview(String, SampleCategory, Nullable`1, Nullable`1, Boolean, SettingsParameters): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ControlChartController.GenerateReport(ControlChartReportRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ControlChartController.GetChart(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Boolean, SettingsParameters, CapabilityBasis, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ControlChartController.GetLimitReview(String, SampleCategory, Nullable`1, Nullable`1, Boolean, SettingsParameters): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 CryovialController.Approve(Int32, ApproveRequest): SectionHead
 CryovialController.Destroy(Int32): SectionHead,Reviewer,Analyst
 CryovialController.GetAll(): SectionHead,Reviewer,Analyst
@@ -141,19 +141,19 @@ CustomersController.Create(SaveCustomerRequest, CancellationToken): SystemAdmini
 CustomersController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead
 CustomersController.List(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead
 CustomersController.Update(Int32, SaveCustomerRequest, CancellationToken): SystemAdministrator,SectionHead
-DashboardController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetAnalystMetrics(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetCategoryDistribution(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetIncubationOverview(Boolean, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetKpiDeltas(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetMonthlyTrend(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetNotifications(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.GetRecentActivity(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DashboardController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetAnalystMetrics(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetCategoryDistribution(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetIncubationOverview(Boolean, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetKpiDeltas(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetMonthlyTrend(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetNotifications(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.GetRecentActivity(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DashboardController.GetReviewerDashboard(String): SystemAdministrator,SectionHead,Reviewer,Qa
-DashboardController.GetSectionHeadDashboard(String): SystemAdministrator,SectionHead,Qa
-DashboardController.GetStatusDistribution(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.MarkAllNotificationsRead(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DashboardController.MarkNotificationRead(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DashboardController.GetSectionHeadDashboard(String): SystemAdministrator,SectionHead,Qa,RdManager
+DashboardController.GetStatusDistribution(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.MarkAllNotificationsRead(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DashboardController.MarkNotificationRead(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DatabaseOverviewController.Get(CancellationToken): SystemAdministrator
 DeviationsController.Approve(Int32, ApproveDeviationRequest, CancellationToken): Qa
 DeviationsController.Assess(Int32, AssessDeviationRequest, CancellationToken): Qa
@@ -167,101 +167,101 @@ DeviationsController.Reject(Int32, DeviationReasonRequest, CancellationToken): Q
 DeviationsController.Return(Int32, ReturnDeviationRequest, CancellationToken): Qa
 DeviationsController.SaveInvestigation(Int32, SaveDeviationInvestigationRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 DeviationsController.SignLabConclusion(Int32, DeviationPasswordRequest, CancellationToken): SectionHead,QcManager
-DiscussionController.AddComment(Int32, CreateDiscussionCommentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.CreatePost(CreatePostForm): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.DeleteComment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.DeletePost(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.DownloadAttachment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.GetFeed(Nullable`1, String, Boolean, Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.GetPostHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.ToggleImportant(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.UpdateComment(Int32, Int32, UpdateDiscussionCommentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DiscussionController.UpdatePost(Int32, UpdateDiscussionPostRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAcknowledgementController.GetAcknowledgementContext(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAcknowledgementController.GetAcknowledgementStatus(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAcknowledgementController.RecordReadingProgress(Int32, ReadingProgressUpdateRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAcknowledgementController.SubmitAcknowledgement(Int32, AcknowledgementSubmissionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.CreateApprovalTask(Int32, CreateApprovalTaskRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.ExecuteApprovalDecision(Int32, ExecuteApprovalDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.GetActiveApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.GetApprovalDossier(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.GetApprovalSignature(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.GetApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.GetApprovalTasks(Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.SignApproval(Int32, SignApprovalRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentApprovalController.ValidateApprovalReadiness(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAuditController.ExportAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAuditController.GetDocumentAuditHistory(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentAuditController.SearchAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DiscussionController.AddComment(Int32, CreateDiscussionCommentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.CreatePost(CreatePostForm): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.DeleteComment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.DeletePost(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.DownloadAttachment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.GetFeed(Nullable`1, String, Boolean, Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.GetPostHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.ToggleImportant(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.UpdateComment(Int32, Int32, UpdateDiscussionCommentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DiscussionController.UpdatePost(Int32, UpdateDiscussionPostRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAcknowledgementController.GetAcknowledgementContext(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAcknowledgementController.GetAcknowledgementStatus(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAcknowledgementController.RecordReadingProgress(Int32, ReadingProgressUpdateRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAcknowledgementController.SubmitAcknowledgement(Int32, AcknowledgementSubmissionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.CreateApprovalTask(Int32, CreateApprovalTaskRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.ExecuteApprovalDecision(Int32, ExecuteApprovalDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetActiveApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalDossier(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalSignature(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalTasks(Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.SignApproval(Int32, SignApprovalRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.ValidateApprovalReadiness(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.ExportAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.GetDocumentAuditHistory(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.SearchAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentConfigurationController.CreateDepartment(CreateDocumentDepartmentRequest): SystemAdministrator
 DocumentConfigurationController.CreateSection(CreateDocumentSectionRequest): SystemAdministrator
 DocumentConfigurationController.CreateType(CreateDocumentTypeRequest): SystemAdministrator
 DocumentConfigurationController.GetDepartmentImpact(Int32): SystemAdministrator
-DocumentConfigurationController.GetDepartments(Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentConfigurationController.GetNumberingConfig(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DocumentConfigurationController.GetDepartments(Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentConfigurationController.GetNumberingConfig(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentConfigurationController.GetSectionImpact(Int32): SystemAdministrator
-DocumentConfigurationController.GetSections(Int32, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentConfigurationController.GetSettings(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentConfigurationController.GetTypes(Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DocumentConfigurationController.GetSections(Int32, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentConfigurationController.GetSettings(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentConfigurationController.GetTypes(Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentConfigurationController.UpdateDepartment(Int32, UpdateDocumentDepartmentRequest): SystemAdministrator
 DocumentConfigurationController.UpdateNumberingConfig(UpdateDocumentNumberingConfigRequest): SystemAdministrator
 DocumentConfigurationController.UpdateSection(Int32, UpdateDocumentSectionRequest): SystemAdministrator
 DocumentConfigurationController.UpdateSetting(String, UpdateConfigurationSettingRequest): SystemAdministrator
 DocumentConfigurationController.UpdateType(Int32, UpdateDocumentTypeRequest): SystemAdministrator
-DocumentControlController.AddAssignment(Int32, CreateAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.CancelDraftRevision(Int32, CancelDraftRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.GetLibrary(DocumentLibraryFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.RegisterDocument(RegisterDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.RemoveAssignment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.UpdateDraftMetadata(Int32, UpdateDocumentMasterDraftRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentControlController.VoidMaster(Int32, VoidDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentEscalationController.GetAssignmentEscalationHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentEscalationController.GetOverdueTrainingSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentEscalationController.ProcessDueEscalations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentEscalationController.ResolveEscalation(ResolveEscalationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentFilesController.DownloadFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentFilesController.UploadFile(Int32, IFormFile, FileRole): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentFilesController.ViewFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReassignmentController.GetCandidates(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReassignmentController.GetCount(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReassignmentController.GetQueue(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReassignmentController.Reassign(ReassignRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.AddReviewFinding(Int32, AddReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.DecideReview(Int32, ReviewDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.GetMyAssignedReviewTasks(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.GetReviewTasksByRevisionId(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.ResolveFinding(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.RespondToFinding(Int32, RespondToFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.SubmitForReview(Int32, SubmitForReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentReviewController.VerifyFinding(Int32, VerifyFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.AddChangeItem(Int32, AddChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.ConvertFindingToChangeItem(Int32, Int32, ConvertFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.CreateRevisionFromEffective(Int32, CreateRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.DeactivateChangeItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.GetChangeItems(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.GetImpactAssessment(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.GetRevisionDetails(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.ProposeNextRevision(Int32, ProposeNextRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.SaveImpactAssessment(Int32, SaveImpactAssessmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentRevisionController.UpdateChangeItem(Int32, UpdateChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.AssignToGroup(BulkGroupAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.AssignToUsers(ManualTrainingAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.CalculateDueDate(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.CheckSupersededGap(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.GetAssignmentById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.GetAssignments(DocumentTrainingAssignmentFilter): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.GetMyAssignments(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingAssignmentController.GetUserAssignments(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingMatrixController.GetComplianceKpis(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingMatrixController.GetDocumentCompliance(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingMatrixController.GetTrainingMatrixGrid(TrainingMatrixFilterDto): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-DocumentTrainingMatrixController.GetUserCompliance(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+DocumentControlController.AddAssignment(Int32, CreateAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.CancelDraftRevision(Int32, CancelDraftRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.GetLibrary(DocumentLibraryFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.RegisterDocument(RegisterDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.RemoveAssignment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.UpdateDraftMetadata(Int32, UpdateDocumentMasterDraftRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.VoidMaster(Int32, VoidDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentEscalationController.GetAssignmentEscalationHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentEscalationController.GetOverdueTrainingSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentEscalationController.ProcessDueEscalations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentEscalationController.ResolveEscalation(ResolveEscalationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.DownloadFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.UploadFile(Int32, IFormFile, FileRole): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.ViewFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.GetCandidates(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.GetCount(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.GetQueue(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.Reassign(ReassignRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.AddReviewFinding(Int32, AddReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.DecideReview(Int32, ReviewDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetMyAssignedReviewTasks(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetReviewTasksByRevisionId(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.ResolveFinding(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.RespondToFinding(Int32, RespondToFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.SubmitForReview(Int32, SubmitForReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.VerifyFinding(Int32, VerifyFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.AddChangeItem(Int32, AddChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.ConvertFindingToChangeItem(Int32, Int32, ConvertFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.CreateRevisionFromEffective(Int32, CreateRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.DeactivateChangeItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetChangeItems(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetImpactAssessment(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetRevisionDetails(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.ProposeNextRevision(Int32, ProposeNextRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.SaveImpactAssessment(Int32, SaveImpactAssessmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.UpdateChangeItem(Int32, UpdateChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.AssignToGroup(BulkGroupAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.AssignToUsers(ManualTrainingAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.CalculateDueDate(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.CheckSupersededGap(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.GetAssignmentById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.GetAssignments(DocumentTrainingAssignmentFilter): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.GetMyAssignments(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingAssignmentController.GetUserAssignments(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingMatrixController.GetComplianceKpis(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingMatrixController.GetDocumentCompliance(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingMatrixController.GetTrainingMatrixGrid(TrainingMatrixFilterDto): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentTrainingMatrixController.GetUserCompliance(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EMController.Prepare(PrepareEMRequest, CancellationToken): SectionHead,Reviewer,Analyst
 EMController.Receive(ReceiveEMRequest): SectionHead,Reviewer,Analyst
-EntryDefaultsController.Get(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+EntryDefaultsController.Get(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.CreateDepartment(CreateDepartmentRequest): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.CreateRoom(CreateRoomRequest): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.CreateRoomTestConfiguration(CreateRoomTestConfigRequest, CancellationToken): SystemAdministrator,SectionHead
@@ -270,9 +270,9 @@ EnvironmentalMonitoringMasterDataController.CreateRoomsBatch(List`1, Cancellatio
 EnvironmentalMonitoringMasterDataController.DeleteDepartment(Int32): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.DeleteRoom(Int32, CancellationToken): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.DeleteRoomTestConfiguration(Int32, CancellationToken): SystemAdministrator,SectionHead
-EnvironmentalMonitoringMasterDataController.GetDepartments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EnvironmentalMonitoringMasterDataController.GetRoomTestConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EnvironmentalMonitoringMasterDataController.GetRooms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+EnvironmentalMonitoringMasterDataController.GetDepartments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EnvironmentalMonitoringMasterDataController.GetRoomTestConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EnvironmentalMonitoringMasterDataController.GetRooms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.UpdateDepartment(Int32, UpdateDepartmentRequest, CancellationToken): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.UpdateRoom(Int32, UpdateRoomRequest, CancellationToken): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.UpdateRoomTestConfiguration(Int32, UpdateRoomTestConfigRequest, CancellationToken): SystemAdministrator,SectionHead
@@ -299,15 +299,15 @@ EquipmentMasterDataController.CreateColumn(CreateChromatographyColumnRequest): S
 EquipmentMasterDataController.CreateEquipment(CreateEquipmentRequest): SystemAdministrator,SectionHead
 EquipmentMasterDataController.CreateEquipmentBatch(List`1, CancellationToken): SystemAdministrator,SectionHead
 EquipmentMasterDataController.DeactivateColumn(Int32): SectionHead,Analyst
-EquipmentMasterDataController.GetAllAutoclavePrograms(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetAutoclaveProgramHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetAutoclavePrograms(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetColumnById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetColumns(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetConfiguredSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetEquipment(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetEquipmentById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-EquipmentMasterDataController.GetSetPointHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+EquipmentMasterDataController.GetAllAutoclavePrograms(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetAutoclaveProgramHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetAutoclavePrograms(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetColumnById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetColumns(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetConfiguredSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetEquipment(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetEquipmentById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetSetPointHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EquipmentMasterDataController.LinkInventory(Int32): SystemAdministrator,SectionHead
 EquipmentMasterDataController.SaveAutoclaveProgram(Int32, SaveAutoclaveProgramRequest): SystemAdministrator,SectionHead
 EquipmentMasterDataController.SetAutoclaveProgramStatus(Int32, SetAutoclaveProgramStatusHttpRequest): SystemAdministrator,SectionHead
@@ -348,18 +348,16 @@ ErpMappingController.UpdateCategory(Int32, SaveErpCategoryMappingRequest, Cancel
 ErpMappingController.UpdateCharacteristic(Int32, SaveErpCharacteristicMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.UpdateDecision(Int32, SaveErpDecisionMappingRequest, CancellationToken): SystemAdministrator
 ErpMappingController.UpdatePlant(Int32, SaveErpPlantMappingRequest, CancellationToken): SystemAdministrator
-ErpOutboundAgentController.ConfirmWritten(Guid, CancellationToken): (agent)
-ErpOutboundAgentController.GetNext(CancellationToken): (agent)
 ErpMonitorController.InboxPayload(Int64, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpMonitorController.ListInbox(ErpMonitorFilter, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpMonitorController.ListOutbox(ErpMonitorFilter, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpMonitorController.OutboxPayload(Int64, CancellationToken): SystemAdministrator,SectionHead,Qa
 ErpMonitorController.Reprocess(Int64, CancellationToken): SystemAdministrator
 ErpMonitorController.UnmappedResults(Int32, CancellationToken): SystemAdministrator,SectionHead,Qa
+ErpOutboundAgentController.ConfirmWritten(Guid, CancellationToken): (agent)
+ErpOutboundAgentController.GetNext(CancellationToken): (agent)
 ErpOutboxController.ReleaseHold(Int64, ReleaseHeldOutboxMessageRequest, CancellationToken): Qa
 ErpOutboxController.Retry(Int64, CancellationToken): SystemAdministrator
-ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst
-ExpectedSampleController.Receive(Int32, ReceiveFromExpectedRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ErrorMonitoringController.Export(Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator
 ErrorMonitoringController.Get(Guid, CancellationToken): SystemAdministrator
 ErrorMonitoringController.OverrideSeverity(Guid, SeverityOverrideRequest, CancellationToken): SystemAdministrator
@@ -370,12 +368,14 @@ EscalationRulesController.Create(CreateEscalationRuleRequest, CancellationToken)
 EscalationRulesController.List(Nullable`1, Boolean, CancellationToken): SectionHead,QcManager
 EscalationRulesController.Replace(Int32, ReplaceEscalationRuleRequest, CancellationToken): SectionHead,QcManager
 EscalationRulesController.Retire(Int32, CancellationToken): SectionHead,QcManager
+ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst
+ExpectedSampleController.Receive(Int32, ReceiveFromExpectedRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ExportsController.Log(LogListExportRequest, CancellationToken): SectionHead,Reviewer,QcManager
-GlobalSearchController.Search(String, String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+GlobalSearchController.Search(String, String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 HplcMethodController.Create(SaveHplcMethodRequest): SystemAdministrator,SectionHead
-HplcMethodController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcMethodController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcMethodController.GetHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+HplcMethodController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcMethodController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcMethodController.GetHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 HplcMethodController.SetActive(Int32, Boolean, SetActiveRequest): SystemAdministrator,SectionHead
 HplcMethodController.Update(Int32, SaveHplcMethodRequest): SystemAdministrator,SectionHead
 HplcWorkspaceController.Abandon(Int32, ReasonRequest): SectionHead,Analyst
@@ -383,17 +383,17 @@ HplcWorkspaceController.AssignQualifications(Int32, AssignQualificationsRequest)
 HplcWorkspaceController.AssignSamples(Int32, AssignHplcSamplesRequest): SectionHead,Analyst
 HplcWorkspaceController.Complete(Int32): SectionHead,Analyst
 HplcWorkspaceController.ConfirmSst(Int32, ConfirmSstRequest): SectionHead,Analyst
-HplcWorkspaceController.DownloadEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetDissolutionStandard(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetEligibleQualifications(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetEligibleTests(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetInstruments(HplcTechnique): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetMethodOptions(HplcTechnique): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetQualificationEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetRun(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetRunHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetSampleEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-HplcWorkspaceController.GetTestOrderEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+HplcWorkspaceController.DownloadEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetDissolutionStandard(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetEligibleQualifications(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetEligibleTests(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetInstruments(HplcTechnique): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetMethodOptions(HplcTechnique): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetQualificationEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetRun(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetRunHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetSampleEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+HplcWorkspaceController.GetTestOrderEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 HplcWorkspaceController.RemoveSample(Int32, Int32, ReasonRequest): SectionHead,Analyst
 HplcWorkspaceController.SaveQualificationReplicates(Int32, SaveReplicatesRequest): SectionHead,Analyst
 HplcWorkspaceController.SaveReplicates(Int32, SaveReplicatesRequest): SectionHead,Analyst
@@ -407,14 +407,14 @@ IcpWorkspaceController.Abandon(Int32, ReasonRequest): SectionHead,Analyst
 IcpWorkspaceController.AssignSamples(Int32, AssignIcpSamplesRequest): SectionHead,Analyst
 IcpWorkspaceController.Complete(Int32): SectionHead,Analyst
 IcpWorkspaceController.ConfirmCalibration(Int32, ConfirmIcpCalibrationRequest): SectionHead,Analyst
-IcpWorkspaceController.DownloadEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetEligibleTests(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetInstruments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetReportValues(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetRun(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetRunHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetSampleEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-IcpWorkspaceController.GetTestOrderEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+IcpWorkspaceController.DownloadEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetEligibleTests(Int32, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetInstruments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetReportValues(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetRun(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetRunHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetSampleEntry(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IcpWorkspaceController.GetTestOrderEvidence(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IcpWorkspaceController.RemoveSample(Int32, Int32, ReasonRequest): SectionHead,Analyst
 IcpWorkspaceController.SaveCalibration(Int32, SaveIcpCalibrationRequest): SectionHead,Analyst
 IcpWorkspaceController.SaveEntry(Int32, SaveIcpSampleEntryRequest): SectionHead,Analyst
@@ -445,36 +445,36 @@ IntegrationClientsController.RotateKey(Int32, RotateIntegrationClientKeyRequest,
 ItemController.Create(ItemSaveRequest): SystemAdministrator,SectionHead
 ItemController.Delete(Int32): SystemAdministrator,SectionHead
 ItemController.Freeze(Int32): SystemAdministrator,SectionHead
-ItemController.GetAll(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ItemController.GetGrades(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ItemController.GetStm(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ItemController.GetAll(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ItemController.GetGrades(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ItemController.GetStm(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ItemController.Unfreeze(Int32): SystemAdministrator,SectionHead
 ItemController.Update(Int32, ItemSaveRequest): SystemAdministrator,SectionHead
-ItemDocumentController.GetContent(Int32, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ItemDocumentController.GetDocuments(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ItemDocumentController.GetContent(Int32, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ItemDocumentController.GetDocuments(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ItemDocumentController.UploadDocument(Int32, IFormFile, ItemDocumentType, String, Nullable`1): SectionHead
 ItemPreparationConfigurationController.Approve(Int32): SystemAdministrator,SectionHead
-ItemPreparationConfigurationController.Get(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ItemPreparationConfigurationController.Get(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ItemPreparationConfigurationController.Upsert(Int32, UpsertPreparationConfigurationRequest): SystemAdministrator,SectionHead
-KpiDashboardController.GetDashboard(DateOnly, DateOnly, String, String, String, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa
-KpiDashboardController.GetDefinitions(DateOnly, DateOnly, CancellationToken): SystemAdministrator,SectionHead,Qa
-KpiDashboardController.GetRecords(String, DateOnly, DateOnly, String, String, String, Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Qa
+KpiDashboardController.GetDashboard(DateOnly, DateOnly, String, String, String, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
+KpiDashboardController.GetDefinitions(DateOnly, DateOnly, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
+KpiDashboardController.GetRecords(String, DateOnly, DateOnly, String, String, String, Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
 KpiWorkloadController.CreateAvailability(SaveAvailabilityRequest): SystemAdministrator,SectionHead
-KpiWorkloadController.GetSettings(Int32): SystemAdministrator,SectionHead,Qa
-KpiWorkloadController.GetWorkload(DateOnly, DateOnly, String, String, String, Nullable`1): SystemAdministrator,SectionHead,Qa
-KpiWorkloadController.GetWorkloadTests(DateOnly, DateOnly, String, String, String, Nullable`1, Int32, Int32): SystemAdministrator,SectionHead,Qa
-KpiWorkloadController.ListAvailability(Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Qa
+KpiWorkloadController.GetSettings(Int32): SystemAdministrator,SectionHead,Qa,RdManager
+KpiWorkloadController.GetWorkload(DateOnly, DateOnly, String, String, String, Nullable`1): SystemAdministrator,SectionHead,Qa,RdManager
+KpiWorkloadController.GetWorkloadTests(DateOnly, DateOnly, String, String, String, Nullable`1, Int32, Int32): SystemAdministrator,SectionHead,Qa,RdManager
+KpiWorkloadController.ListAvailability(Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Qa,RdManager
 KpiWorkloadController.UpdateAvailability(Int32, SaveAvailabilityRequest): SystemAdministrator,SectionHead
 KpiWorkloadController.UpdateSettings(Int32, UpdateKpiSettingsRequest): SystemAdministrator,SectionHead
-LabelController.GetFormats(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-LabelController.Print(PrintLabelsRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-LabelController.Status(LabelStatusRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+LabelController.GetFormats(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+LabelController.Print(PrintLabelsRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+LabelController.Status(LabelStatusRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 LabelController.UpdateFormat(Int32, UpdateLabelFormatRequest, String, CancellationToken): SectionHead
 LaboratoryOrganizationController.GetMemberships(Int32): SystemAdministrator
-LaboratoryOrganizationController.GetMySections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-LaboratoryOrganizationController.GetSections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+LaboratoryOrganizationController.GetMySections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+LaboratoryOrganizationController.GetSections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 LaboratoryOrganizationController.ReplaceMemberships(Int32, ReplaceUserMembershipsRequest): SystemAdministrator
-MasterDataUsageController.Get(MasterRecordType, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MasterDataUsageController.Get(MasterRecordType, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MasterDataWorkbookController.Download(): SystemAdministrator,SectionHead
 MasterDataWorkbookController.GetFile(Int32): SystemAdministrator,SectionHead
 MasterDataWorkbookController.GetImports(): SystemAdministrator,SectionHead
@@ -482,7 +482,7 @@ MasterDataWorkbookController.Import(IFormFile, String, String): SystemAdministra
 MasterDataWorkbookController.Validate(IFormFile): SystemAdministrator,SectionHead
 MasterDataWorkbookController.Verify(Int32, VerifyMasterDataImportRequest): SystemAdministrator,SectionHead
 MaterialCategoryController.Create(SaveMaterialCategoryRequest): SectionHead
-MaterialCategoryController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MaterialCategoryController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MaterialCategoryController.SetActive(Int32, Boolean): SectionHead
 MaterialCategoryController.Update(Int32, SaveMaterialCategoryRequest): SectionHead
 MaterialController.Create(SaveMaterialHttpRequest): SectionHead,Analyst
@@ -501,7 +501,7 @@ MaterialDocumentController.Void(Int32, Int32, VoidDocumentHttpRequest): SectionH
 MaterialMasterController.ChangeCode(Int32, ChangeMaterialMasterEntryCodeRequest): SystemAdministrator,SectionHead
 MaterialMasterController.Create(SaveMaterialMasterEntryRequest): SystemAdministrator,SectionHead
 MaterialMasterController.CreateBatch(List`1, CancellationToken): SystemAdministrator,SectionHead
-MaterialMasterController.GetAll(Nullable`1, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MaterialMasterController.GetAll(Nullable`1, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MaterialMasterController.SetActive(Int32, Boolean): SystemAdministrator,SectionHead
 MaterialMasterController.Update(Int32, SaveMaterialMasterEntryRequest): SystemAdministrator,SectionHead
 MaterialReleaseController.Decide(Int32, DecideMaterialReleaseRequest): SectionHead
@@ -533,29 +533,29 @@ MediaMasterDataController.CreateMediaProduct(CreateMediaProductRequest): SystemA
 MediaMasterDataController.DeleteMediaConfiguration(Int32): SystemAdministrator,SectionHead
 MediaMasterDataController.DeleteMediaIncubationCondition(Int32): SystemAdministrator,SectionHead
 MediaMasterDataController.DeleteMediaProduct(Int32): SystemAdministrator,SectionHead
-MediaMasterDataController.GetMediaConfigurations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MediaMasterDataController.GetMediaIncubationConditions(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MediaMasterDataController.GetMediaProducts(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MediaMasterDataController.GetMediaConfigurations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MediaMasterDataController.GetMediaIncubationConditions(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MediaMasterDataController.GetMediaProducts(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MediaMasterDataController.SetMediaProductActive(Int32, Boolean): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaConfiguration(Int32, UpdateMediaConfigurationRequest): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaIncubationCondition(Int32, UpdateMediaIncubationConditionRequest): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaProduct(Int32, UpdateMediaProductRequest): SystemAdministrator,SectionHead
-MessageController.CreateConversation(CreateConversationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.GetConversationById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.GetConversations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.GetMessages(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.GetTotalUnreadCount(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.MarkAsRead(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MessageController.SendMessage(Int32, SendMessageRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MfaController.EnrolConfirm(MfaCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MfaController.EnrolStart(MfaPasswordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MessageController.CreateConversation(CreateConversationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.GetConversationById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.GetConversations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.GetMessages(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.GetTotalUnreadCount(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.MarkAsRead(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MessageController.SendMessage(Int32, SendMessageRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MfaController.EnrolConfirm(MfaCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MfaController.EnrolStart(MfaPasswordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MfaController.EnrolTokenConfirm(MfaTokenConfirmRequest, CancellationToken): anonymous
 MfaController.EnrolTokenStart(MfaTokenRequest, CancellationToken): anonymous
-MfaController.ForgetTrustedDevice(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MfaController.ForgetTrustedDevice(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MfaController.Options(CancellationToken): anonymous
-MfaController.RegenerateRecoveryCodes(MfaPasswordAndCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MfaController.RemoveFactor(MfaPasswordAndCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MfaController.Status(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MfaController.RegenerateRecoveryCodes(MfaPasswordAndCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MfaController.RemoveFactor(MfaPasswordAndCodeRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MfaController.Status(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MfaController.Verify(MfaVerifyRequest, CancellationToken): anonymous
 MonitoringDeviationsController.Close(CloseDeviationsRequest): SectionHead
 MonitoringDeviationsController.List(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -580,21 +580,21 @@ MonitoringSettingsController.GetSettings(): SystemAdministrator,SectionHead,Revi
 MonitoringSettingsController.ImportLegacyFrequencies(): SystemAdministrator,SectionHead
 MonitoringSettingsController.RemoveCalendarDate(Int32): SectionHead
 MonitoringSettingsController.SaveSettings(MonitoringSettingsRequest): SectionHead
-MyWorkController.Get(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-MyWorkController.GetSummary(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MyWorkController.Get(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MyWorkController.GetSummary(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 NotApplicableTestController.Create(Int32, CreateNotApplicableTestRequest): SectionHead
 NotApplicableTestController.FinalApprove(Int32, NotApplicableSignRequest): QcManager
 NotApplicableTestController.HeadApprove(Int32, NotApplicableSignRequest): SectionHead
-NotApplicableTestController.ListForItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+NotApplicableTestController.ListForItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 NotApplicableTestController.Withdraw(Int32, NotApplicableWithdrawRequest): SectionHead
-NotificationPreferencesController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+NotificationPreferencesController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 NotificationPreferencesController.GetMandatory(Int32, CancellationToken): SectionHead,QcManager
 NotificationPreferencesController.SetMandatory(Int32, UpdateMandatoryNotificationTypesRequest, CancellationToken): SectionHead,QcManager
-NotificationPreferencesController.Update(UpdateNotificationPreferencesRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-NotificationsController.List(String, String, Nullable`1, String, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-NotificationsController.MarkAllRead(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-NotificationsController.MarkRead(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-NotificationsController.Summary(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+NotificationPreferencesController.Update(UpdateNotificationPreferencesRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+NotificationsController.List(String, String, Nullable`1, String, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+NotificationsController.MarkAllRead(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+NotificationsController.MarkRead(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+NotificationsController.Summary(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 OosInvestigationDocumentController.GetContent(Int32, String, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 OosInvestigationDocumentController.GetDocuments(String, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 OosInvestigationDocumentController.Supersede(Int32, String, IFormFile, String): SectionHead
@@ -628,7 +628,7 @@ OosTemplatesController.SaveCategory(Int32, SaveOosCategoryRequest, CancellationT
 OosTrackingController.Get(): SectionHead
 OrganismMasterDataController.CreateOrganism(CreateOrganismRequest): SystemAdministrator,SectionHead
 OrganismMasterDataController.DeleteOrganism(Int32): SystemAdministrator,SectionHead
-OrganismMasterDataController.GetOrganisms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+OrganismMasterDataController.GetOrganisms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 OrganismMasterDataController.UpdateOrganism(Int32, UpdateOrganismRequest): SystemAdministrator,SectionHead
 PathogenSessionController.CompleteSession(Int32, CancellationToken): SectionHead,Reviewer,Analyst
 PathogenSessionController.GetEligibleConfirmations(Int32, Nullable`1): SectionHead,Reviewer,Analyst
@@ -644,15 +644,15 @@ PendingInstrumentDataController.AdoptIcp(Int32, Int32, AdoptExportRequest, Cance
 PendingInstrumentDataController.ListPending(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 PendingInstrumentDataController.ProposeHplc(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 PendingInstrumentDataController.ProposeIcp(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.AddFinding(Int32, CreatePeriodicReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.AssignReviewer(Int32, AssignPeriodicReviewerRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.CompleteReview(Int32, CompletePeriodicReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.GetMasterReviewHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.GetReviewTasks(Nullable`1, Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.GetReviewWorkspace(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.ResolveFinding(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.TriggerGenerationManually(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+PeriodicReviewController.AddFinding(Int32, CreatePeriodicReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.AssignReviewer(Int32, AssignPeriodicReviewerRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.CompleteReview(Int32, CompletePeriodicReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetMasterReviewHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewTasks(Nullable`1, Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewWorkspace(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.ResolveFinding(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.TriggerGenerationManually(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 PreparationConfigurationQueueController.Pending(): SystemAdministrator,SectionHead
 PreparationConfigurationQueueController.Unmapped(): SystemAdministrator,SectionHead
 PublicV1Controller.Certificate(String, CancellationToken): (agent)
@@ -698,9 +698,9 @@ QualityRecordsController.RemoveLink(Int32, Int32, CancellationToken): SectionHea
 QualityRecordsController.ResolveLinks(Int32, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.UploadAttachment(Int32, IFormFile, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 QualityRecordsController.VoidAttachment(Int32, Int32, VoidQualityAttachmentRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
-RecentRecordsController.Clear(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-RecentRecordsController.List(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-RecentRecordsController.Touch(TouchRecentRecordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+RecentRecordsController.Clear(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+RecentRecordsController.List(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+RecentRecordsController.Touch(TouchRecentRecordRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReferenceListMasterDataController.CreateCauseOfTesting(String): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.CreateNeutralizer(String): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.CreateProductionStage(CreateProductionStageRequest): SystemAdministrator,SectionHead
@@ -708,38 +708,38 @@ ReferenceListMasterDataController.CreateSampler(String): SystemAdministrator,Sec
 ReferenceListMasterDataController.DeleteCauseOfTesting(Int32): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.DeleteProductionStage(Int32): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.DeleteSampler(Int32): SystemAdministrator,SectionHead
-ReferenceListMasterDataController.GetCausesOfTesting(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReferenceListMasterDataController.GetNeutralizers(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReferenceListMasterDataController.GetProductionStages(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReferenceListMasterDataController.GetSamplers(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ReferenceListMasterDataController.GetCausesOfTesting(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReferenceListMasterDataController.GetNeutralizers(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReferenceListMasterDataController.GetProductionStages(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReferenceListMasterDataController.GetSamplers(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReferenceListMasterDataController.UpdateCauseOfTesting(Int32, String): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.UpdateProductionStage(Int32, UpdateProductionStageRequest): SystemAdministrator,SectionHead
 ReferenceListMasterDataController.UpdateSampler(Int32, String): SystemAdministrator,SectionHead
 ReferenceOrganismController.ChangeCode(Int32, ChangeReferenceOrganismCodeRequest): SystemAdministrator,SectionHead
 ReferenceOrganismController.Create(SaveReferenceOrganismRequest): SystemAdministrator,SectionHead
-ReferenceOrganismController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ReferenceOrganismController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReferenceOrganismController.SetActive(Int32, Boolean): SystemAdministrator,SectionHead
 ReferenceOrganismController.Update(Int32, SaveReferenceOrganismRequest): SystemAdministrator,SectionHead
 ReportingAdminController.Backfill(): SystemAdministrator
-ReportingController.ExportMediaGpt(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.ExportReferenceStrains(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.ExportResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetCompare(String, SampleCategory, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetCompletedByMonth(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetMediaGptById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetMediaGptFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetMediaGptResults(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetMediaGptSummary(Nullable`1, Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetOverview(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetQualitativeEvents(String, String, Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetReferenceStrainById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetReferenceStrainFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetReferenceStrainResults(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ReportingController.GetTrend(String, String, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-ResultController.GetForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportingController.ExportMediaGpt(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.ExportReferenceStrains(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.ExportResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetCompare(String, SampleCategory, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetCompletedByMonth(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetMediaGptById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetMediaGptFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetMediaGptResults(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetMediaGptSummary(Nullable`1, Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetOverview(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetQualitativeEvents(String, String, Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetReferenceStrainById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetReferenceStrainFilterOptions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetReferenceStrainResults(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportingController.GetTrend(String, String, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ResultController.GetForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 RoleController.Create(CreateRoleRequest): SystemAdministrator
 RoleController.Delete(Int32, DeleteRoleRequest): SystemAdministrator
 RoleController.GetAll(): SystemAdministrator
@@ -757,35 +757,35 @@ SampleController.AssignTestAnalysts(Int32, AssignTestAnalystsRequest, Cancellati
 SampleController.AssignmentOptions(Int32, CancellationToken): SectionHead
 SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
-SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleController.ReceiptLabs(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleController.ReceiptLabs(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.ReceiveBatch(BatchReceiveRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.SelectTests(Int32, SelectSampleTestsRequest, CancellationToken): SectionHead,Reviewer
 SampleController.Void(Int32, VoidSampleRequest, CancellationToken): SectionHead,Reviewer
 SampleCustomerController.Update(Int32, ChangeSampleCustomerRequest, CancellationToken): SectionHead,Reviewer
-SampleDocumentController.GetContent(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleDocumentController.List(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SampleDocumentController.GetContent(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleDocumentController.List(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleDocumentController.Upload(Int32, IFormFile, CancellationToken, SampleDocumentType): SectionHead,Reviewer,Analyst
 SampleDocumentController.UploadExternalReport(Int32, IFormFile, CancellationToken): SectionHead,Reviewer,Analyst
 SampleDocumentController.Void(Int32, VoidDocumentHttpRequest, CancellationToken): SectionHead,Reviewer
 SamplePreparationController.BatchConfirm(BatchConfirmPreparationHttpRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SamplePreparationController.Confirm(ConfirmPreparationHttpRequest, CancellationToken): SectionHead,Reviewer,Analyst
-SamplePreparationController.GetGroups(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SamplePreparationController.GetLotOptions(Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SamplePreparationController.GetLotOptionsForMaster(PreparationMaterialSource, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SamplePreparationController.IsPrepared(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SamplePreparationController.GetGroups(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SamplePreparationController.GetLotOptions(Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SamplePreparationController.GetLotOptionsForMaster(PreparationMaterialSource, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SamplePreparationController.IsPrepared(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SamplePreparationController.Prepare(PrepareSampleHttpRequest, CancellationToken): SectionHead,Reviewer,Analyst
-SamplePreparationController.WhereUsed(Nullable`1, Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SamplePreparationController.WhereUsed(Nullable`1, Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleReviewController.Complete(Int32, CompleteSampleReviewRequest, CancellationToken): SectionHead,Reviewer
 SampleReviewController.ReturnTestToAnalyst(Int32, ReturnTestToAnalystRequest): SectionHead,Reviewer
-SampleSummaryController.GetSummary(Int32, Boolean, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleSummaryController.GetSummaryPdf(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleSummaryController.GetSummaryWord(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SampleTrackingController.Get(SampleTrackingFilterDto): SystemAdministrator,SectionHead,Qa
-ScanController.Resolve(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SectionCountersController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SectionCountersController.GetDocumentControl(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SampleSummaryController.GetSummary(Int32, Boolean, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleSummaryController.GetSummaryPdf(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleSummaryController.GetSummaryWord(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleTrackingController.Get(SampleTrackingFilterDto): SystemAdministrator,SectionHead,Qa,RdManager
+ScanController.Resolve(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SectionCountersController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SectionCountersController.GetDocumentControl(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SectionSelfAssignmentController.GetAll(CancellationToken): SectionHead
 SectionSelfAssignmentController.Update(Int32, UpdateSectionSelfAssignmentRequest, CancellationToken): SectionHead
 ServiceAccountsController.Create(CreateServiceAccountRequest, CancellationToken): SystemAdministrator
@@ -799,23 +799,23 @@ ServiceAccountsController.Update(Int32, ServiceAccountSettings, CancellationToke
 SignaturesController.GetTrail(String, Int32): SystemAdministrator,SectionHead
 SolutionMasterController.Create(SaveSolutionMasterRequest): SystemAdministrator,SectionHead
 SolutionMasterController.CreateBatch(List`1, CancellationToken): SystemAdministrator,SectionHead
-SolutionMasterController.GetAll(Nullable`1, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionMasterController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SolutionMasterController.GetAll(Nullable`1, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionMasterController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SolutionMasterController.SetActive(Int32, Boolean, SetActiveRequest): SystemAdministrator,SectionHead
 SolutionMasterController.Update(Int32, SaveSolutionMasterRequest): SystemAdministrator,SectionHead
 SolutionPreparationController.Cancel(Int32, ReasonRequest): SectionHead,Analyst
 SolutionPreparationController.Complete(Int32, CompletePreparationRequest): SectionHead,Analyst
 SolutionPreparationController.Discard(Int32, ReasonRequest): SectionHead,Analyst
-SolutionPreparationController.GetAll(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetAvailable(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetByLot(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetLotOptions(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetReferenceOptions(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetSourcePreparations(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetStandardLotOptions(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetStandardizations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SolutionPreparationController.GetUsable(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SolutionPreparationController.GetAll(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetAvailable(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetByLot(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetLotOptions(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetReferenceOptions(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetSourcePreparations(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetStandardLotOptions(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetStandardizations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SolutionPreparationController.GetUsable(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SolutionPreparationController.Release(Int32, ReleaseSolutionPreparationRequest): SectionHead,Reviewer
 SolutionPreparationController.Save(Int32, SavePreparationRequest): SectionHead,Analyst
 SolutionPreparationController.Standardize(Int32, StandardizeRequest): SectionHead,Analyst
@@ -824,8 +824,8 @@ SpecificationMasterDataController.CopySpecifications(CopySpecificationsRequest):
 SpecificationMasterDataController.CreateSpecification(CreateSpecificationRequest): SystemAdministrator,SectionHead
 SpecificationMasterDataController.CreateSpecificationsBatch(List`1, CancellationToken): SystemAdministrator,SectionHead
 SpecificationMasterDataController.DeleteSpecification(Int32): SystemAdministrator,SectionHead
-SpecificationMasterDataController.GetSpecifications(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-SpecificationMasterDataController.GetSpecificationsForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SpecificationMasterDataController.GetSpecifications(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SpecificationMasterDataController.GetSpecificationsForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SpecificationMasterDataController.PreviewCopySpecifications(CopySpecificationsRequest): SystemAdministrator,SectionHead
 SpecificationMasterDataController.ReinstateSpecification(Int32): SystemAdministrator,SectionHead
 SpecificationMasterDataController.UpdateSpecification(Int32, UpdateSpecificationRequest): SystemAdministrator,SectionHead
@@ -834,25 +834,29 @@ SsoController.Callback(String, String, String, CancellationToken): anonymous
 SsoController.Exchange(SsoExchangeRequest, CancellationToken): anonymous
 SsoController.GetMode(CancellationToken): anonymous
 SsoController.Start(CancellationToken): anonymous
+StorageConditionsController.Create(SaveStorageConditionRequest, CancellationToken): RdManager
+StorageConditionsController.List(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StorageConditionsController.SetActive(Int32, StorageConditionActiveRequest, CancellationToken): RdManager
+StorageConditionsController.Update(Int32, SaveStorageConditionRequest, CancellationToken): RdManager
 SupplierStatedAttributeController.Create(Int32, SupplierStatedAttributeRequest): SystemAdministrator,SectionHead
 SupplierStatedAttributeController.Delete(Int32): SystemAdministrator,SectionHead
-SupplierStatedAttributeController.ListForItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SupplierStatedAttributeController.ListForItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SupplierStatedAttributeController.Update(Int32, SupplierStatedAttributeRequest): SystemAdministrator,SectionHead
 SystemController.ReportClientError(ClientErrorReportRequest, CancellationToken): anonymous
 SystemStatusController.Get(CancellationToken): anonymous
-SystemVersionController.Get(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TableViewsController.Create(CreateTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TableViewsController.Delete(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TableViewsController.List(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TableViewsController.SetDefault(SetDefaultTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TableViewsController.Update(Int32, UpdateTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+SystemVersionController.Get(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TableViewsController.Create(CreateTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TableViewsController.Delete(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TableViewsController.List(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TableViewsController.SetDefault(SetDefaultTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TableViewsController.Update(Int32, UpdateTableViewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 TestDefinitionMasterDataController.CreateTestDefinition(CreateTestDefinitionRequest): SystemAdministrator,SectionHead
 TestDefinitionMasterDataController.CreateTestWithSteps(SaveTestWithStepsRequest): SystemAdministrator,SectionHead
 TestDefinitionMasterDataController.FreezeTestDefinition(Int32): SystemAdministrator,SectionHead
-TestDefinitionMasterDataController.GetEditableCodes(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestDefinitionMasterDataController.GetEquationTypes(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestDefinitionMasterDataController.GetItemsForTest(Int32, String, Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestDefinitionMasterDataController.GetTestDefinitions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+TestDefinitionMasterDataController.GetEditableCodes(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestDefinitionMasterDataController.GetEquationTypes(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestDefinitionMasterDataController.GetItemsForTest(Int32, String, Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestDefinitionMasterDataController.GetTestDefinitions(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 TestDefinitionMasterDataController.UnfreezeTestDefinition(Int32): SystemAdministrator,SectionHead
 TestDefinitionMasterDataController.UpdateTestDefinition(Int32, UpdateTestDefinitionRequest): SystemAdministrator,SectionHead
 TestDefinitionMasterDataController.ValidateTestDefinition(ValidateTestDefinitionRequest, Nullable`1): SystemAdministrator,SectionHead
@@ -860,7 +864,7 @@ TestSelfAssignmentController.Release(Int32, CancellationToken): Analyst
 TestSelfAssignmentController.Take(Int32, CancellationToken): Analyst
 TestStageReplicateMasterDataController.CreateTestDefinitionStageReplicate(Int32, CreateTestDefinitionStageReplicateRequest, CancellationToken): SystemAdministrator,SectionHead
 TestStageReplicateMasterDataController.DeleteTestDefinitionStageReplicate(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead
-TestStageReplicateMasterDataController.GetTestDefinitionStageReplicates(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+TestStageReplicateMasterDataController.GetTestDefinitionStageReplicates(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 TestStageReplicateMasterDataController.UpdateTestDefinitionStageReplicate(Int32, Int32, UpdateTestDefinitionStageReplicateRequest, CancellationToken): SystemAdministrator,SectionHead
 TestWorkflowController.BatchSelectMedia(BatchSelectMediaRequest, CancellationToken): SectionHead,Reviewer,Analyst
 TestWorkflowController.CloseIncubationWindow(Int32, CancellationToken): SectionHead,Reviewer,Analyst
@@ -905,14 +909,14 @@ TestWorkflowController.SubmitSelectivePlatingObservation(Int32, SubmitSelectiveP
 TestWorkflowController.SubmitSelectivePlating_Retired(Int32): SectionHead,Reviewer,Analyst
 TestWorkflowStepMasterDataController.CreateTestWorkflowStep(Int32, CreateTestWorkflowStepRequest): SystemAdministrator,SectionHead
 TestWorkflowStepMasterDataController.DeleteTestWorkflowStep(Int32): SystemAdministrator,SectionHead
-TestWorkflowStepMasterDataController.GetTestWorkflowSteps(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+TestWorkflowStepMasterDataController.GetTestWorkflowSteps(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 TestWorkflowStepMasterDataController.MoveTestWorkflowStep(Int32, MoveTestWorkflowStepRequest): SystemAdministrator,SectionHead
 TestWorkflowStepMasterDataController.UpdateTestWorkflowStep(Int32, UpdateTestWorkflowStepRequest): SystemAdministrator,SectionHead
 TestWorkflowStepMasterDataController.UpdateWorkflowType(Int32, UpdateWorkflowTypeRequest): SystemAdministrator,SectionHead
-TestingMaterialCatalogController.GetAll(String, String, Boolean, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestingWorkspaceController.GetActivePaged(TestingWorkspaceFilterDto): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestingWorkspaceController.GetOne(Int32, Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-TestingWorkspaceController.GetWorkloadCounts(Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+TestingMaterialCatalogController.GetAll(String, String, Boolean, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestingWorkspaceController.GetActivePaged(TestingWorkspaceFilterDto): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestingWorkspaceController.GetOne(Int32, Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+TestingWorkspaceController.GetWorkloadCounts(Nullable`1, String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 UserAnalystController.GetEligibleAnalysts(): SectionHead
 UserController.ChangeRole(Int32, ChangeRoleRequest): SystemAdministrator
 UserController.Create(CreateUserRequest): SystemAdministrator
@@ -926,11 +930,11 @@ UserController.SetStatus(Int32, SetStatusRequest): SystemAdministrator
 UserController.Unlock(Int32, UnlockUserRequest): SystemAdministrator
 UserController.UpdateEmail(Int32, UpdateEmailRequest): SystemAdministrator
 UserController.UpdateProfile(Int32, UpdateProfileRequest): SystemAdministrator
-UserDirectoryController.GetDirectory(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-UserUiStateController.GetAll(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-UserUiStateController.Remove(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-UserUiStateController.Set(String, SetUiStateRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WaterController.DailyReport(DateTime): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+UserDirectoryController.GetDirectory(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+UserUiStateController.GetAll(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+UserUiStateController.Remove(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+UserUiStateController.Set(String, SetUiStateRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WaterController.DailyReport(DateTime): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WaterController.Prepare(PrepareWaterRequest, CancellationToken): SectionHead,Reviewer,Analyst
 WaterController.Receive(ReceiveWaterRequest): SectionHead,Reviewer,Analyst
 WaterMasterDataController.CreateWaterDepartment(CreateWaterDepartmentRequest): SystemAdministrator,SectionHead
@@ -941,10 +945,10 @@ WaterMasterDataController.DeleteWaterDepartment(Int32): SystemAdministrator,Sect
 WaterMasterDataController.DeleteWaterPointLabFrequency(Int32, Int32): SystemAdministrator,SectionHead
 WaterMasterDataController.DeleteWaterSamplingConfiguration(Int32, CancellationToken): SystemAdministrator,SectionHead
 WaterMasterDataController.DeleteWaterSamplingPoint(Int32, CancellationToken): SystemAdministrator,SectionHead
-WaterMasterDataController.GetWaterDepartments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+WaterMasterDataController.GetWaterDepartments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WaterMasterDataController.GetWaterPointLabFrequency(Int32, Int32): SystemAdministrator,SectionHead
-WaterMasterDataController.GetWaterSamplingConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WaterMasterDataController.GetWaterSamplingPoints(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+WaterMasterDataController.GetWaterSamplingConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WaterMasterDataController.GetWaterSamplingPoints(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WaterMasterDataController.SetWaterPointLabFrequency(Int32, Int32, SetWaterPointLabFrequencyRequest): SystemAdministrator,SectionHead
 WaterMasterDataController.UpdateWaterDepartment(Int32, UpdateWaterDepartmentRequest, CancellationToken): SystemAdministrator,SectionHead
 WaterMasterDataController.UpdateWaterSamplingConfiguration(Int32, UpdateWaterSamplingConfigRequest, CancellationToken): SystemAdministrator,SectionHead
@@ -955,20 +959,20 @@ WebhooksController.ListDeliveries(Int64, Int32, CancellationToken): SystemAdmini
 WebhooksController.Resend(Int64, CancellationToken): SystemAdministrator
 WebhooksController.Resume(Int32, CancellationToken): SystemAdministrator
 WebhooksController.Update(Int32, WebhookSettings, CancellationToken): SystemAdministrator
-WorkflowProfilesController.Coverage(): SystemAdministrator,SectionHead,Qa
+WorkflowProfilesController.Coverage(): SystemAdministrator,SectionHead,Qa,RdManager
 WorkflowProfilesController.Create(CreateWorkflowProfileVersionRequest): SystemAdministrator,SectionHead
-WorkflowProfilesController.List(Nullable`1, String, Boolean, Nullable`1): SystemAdministrator,SectionHead,Qa
-WorkflowProfilesController.Overview(): SystemAdministrator,SectionHead,Qa
+WorkflowProfilesController.List(Nullable`1, String, Boolean, Nullable`1): SystemAdministrator,SectionHead,Qa,RdManager
+WorkflowProfilesController.Overview(): SystemAdministrator,SectionHead,Qa,RdManager
 WorkflowProfilesController.Sign(Int32, SignWorkflowProfileDraftRequest): SystemAdministrator,SectionHead
-WorkingHoursController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+WorkingHoursController.Get(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WorkingHoursController.Update(UpdateWorkingHoursRequest, CancellationToken): SectionHead,QcManager
 WorkingStandardsController.Approve(Int32, WorkingStandardSignRequest): SectionHead
 WorkingStandardsController.Create(CreateQualificationRequest): SectionHead,Analyst
-WorkingStandardsController.DownloadDocument(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WorkingStandardsController.Get(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WorkingStandardsController.GetEligibleSourceSamples(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WorkingStandardsController.GetLots(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
-WorkingStandardsController.GetQualifications(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+WorkingStandardsController.DownloadDocument(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WorkingStandardsController.Get(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WorkingStandardsController.GetEligibleSourceSamples(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WorkingStandardsController.GetLots(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+WorkingStandardsController.GetQualifications(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WorkingStandardsController.RejectAtApproval(Int32, WorkingStandardReasonRequest): SectionHead
 WorkingStandardsController.RejectAtReview(Int32, WorkingStandardReasonRequest): SectionHead,Reviewer
 WorkingStandardsController.Return(Int32, WorkingStandardReturnRequest): SectionHead,Reviewer

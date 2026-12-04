@@ -64,7 +64,7 @@ public class NotApplicableTestService
         var normalizedGrade = SpecificationService.NormalizeGrade(r.Grade);
         if (normalizedGrade != null)
         {
-            var itemGrades = await _db.Specifications.AsNoTracking()
+            var itemGrades = await _db.Specifications.Routine().AsNoTracking()
                 .Where(s => s.ItemId == r.ItemId && s.Grade != null && !s.IsRetired)
                 .Select(s => s.Grade!)
                 .Distinct()
@@ -352,8 +352,8 @@ public class NotApplicableTestService
     private static async Task<bool> SpecNeedsRoleAsync(IMicroLimsDbContext db, int itemId, MoistureRole role, string? grade)
     {
         var basis = BasisFedBy(role);
-        return basis != null && await db.Specifications.AsNoTracking().AnyAsync(s =>
-            s.ItemId == itemId && !s.IsRetired && s.ResultBasis == basis
+        return basis != null && await db.Specifications.AllScopes().AsNoTracking().AnyAsync(s =>
+            s.ItemId == itemId && (!s.IsRetired || s.StabilityLimitSetId != null) && s.ResultBasis == basis
             && (grade == null || s.Grade == null || s.Grade.ToLower() == grade.ToLower()));
     }
 

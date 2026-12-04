@@ -48,7 +48,7 @@ public sealed class SpecificationsSheet : SheetHandler
         SpecKey(Cell(c, "ItemCode"), Cell(c, "TestCode"), Cell(c, "ParameterName"), Cell(c, "ProductionStageRole"), Cell(c, "Grade"));
 
     public override async Task<List<Dictionary<string, string>>> ExportAsync(IMicroLimsDbContext db, IReadOnlyCollection<int>? sectionScope) =>
-        (await db.Specifications.AsNoTracking()
+        (await db.Specifications.Routine().AsNoTracking()
             .Include(s => s.Item)
             .Include(s => s.HplcMethodAnalyte).ThenInclude(a => a!.HplcMethod)
             .Include(s => s.IcpTestElement)
@@ -184,8 +184,12 @@ public sealed class SpecificationStagesSheet : SheetHandler
 
     public override string KeyOf(IReadOnlyDictionary<string, string> c) => ParentKey(c) + "|" + Key(Cell(c, "StageNumber"));
 
-    public override async Task<List<Dictionary<string, string>>> ExportAsync(IMicroLimsDbContext db, IReadOnlyCollection<int>? sectionScope) =>
-        (await db.SpecificationStages.AsNoTracking().Include(s => s.Specification).ThenInclude(s => s!.Item)
+    public override async Task<List<Dictionary<string, string>>> ExportAsync(IMicroLimsDbContext db, IReadOnlyCollection<int>? sectionScope)
+    {
+        var routineSpecifications = db.Specifications.Routine();
+        return (await db.SpecificationStages.AsNoTracking()
+            .Where(stage => routineSpecifications.Any(spec => spec.Id == stage.SpecificationId))
+            .Include(s => s.Specification).ThenInclude(s => s!.Item)
             .OrderBy(s => s.Specification!.Item!.Code).ThenBy(s => s.Specification!.TestCode).ThenBy(s => s.StageNumber)
             .ToListAsync())
         .Select(s => new Dictionary<string, string>
@@ -196,6 +200,7 @@ public sealed class SpecificationStagesSheet : SheetHandler
             ["Grade"] = s.Specification?.Grade ?? string.Empty,
             ["StageNumber"] = Fmt(s.StageNumber), ["StageLabel"] = s.StageLabel, ["AcceptanceCriteria"] = s.AcceptanceCriteriaText,
         }).ToList();
+    }
 
     public override async Task<CreatedRecord> CreateAsync(RowReader r, ImportContext ctx)
     {

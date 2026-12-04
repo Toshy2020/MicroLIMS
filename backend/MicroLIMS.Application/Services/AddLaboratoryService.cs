@@ -52,7 +52,7 @@ public class AddLaboratoryService
                 "A reason is required to add a laboratory.");
 
         var sample = await _db.Samples.Include(s => s.TestOrders).Include(s => s.SectionSignoffs)
-            .FirstOrDefaultAsync(s => s.Id == sampleId)
+            .FirstOrDefaultAsync(s => s.Id == sampleId, ct)
             ?? throw new NotFoundException(
                 MessageCodes.SampleNotFound,
                 $"Sample {sampleId} not found.",
@@ -75,16 +75,17 @@ public class AddLaboratoryService
                 MessageCodes.SampleAddLabCategoryNotAllowed,
                 "A laboratory can be added only to a product, raw material or packaging material sample.");
 
-        var item = await _db.Items.Include(i => i.AssignedTests).FirstAsync(i => i.Id == itemId);
-        var sections = await TestSectionLookup.ResolveAsync(_db, item.AssignedTests.Select(t => t.TestCode));
-        var itemSpecs = await _db.Specifications.AsNoTracking().Where(s => s.ItemId == itemId && !s.IsRetired).ToListAsync();
-        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, itemId);
+        var item = await _db.Items.Include(i => i.AssignedTests).FirstAsync(i => i.Id == itemId, ct);
+        var sections = await TestSectionLookup.ResolveAsync(_db, item.AssignedTests.Select(t => t.TestCode), ct);
+        var specificationScope = await SpecificationLookup.ForSampleScopeAsync(_db, sample.Id, ct);
+        var itemSpecs = await specificationScope.AsNoTracking().Where(s => s.ItemId == itemId && !s.IsRetired).ToListAsync(ct);
+        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, itemId, ct);
         var tests = item.AssignedTests
             .Where(t => sections[t.TestCode] == sectionId && ProductWorkflowEngine.AppliesToGrade(itemSpecs, notApplicable, t.TestCode, sample.Grade))
             .ToList();
         if (tests.Count == 0)
         {
-            var name = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync() ?? $"section {sectionId}";
+            var name = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync(ct) ?? $"section {sectionId}";
             throw new BusinessRuleException(
                 MessageCodes.ReceivingItemHasNoTestsForSection,
                 $"Item '{item.Name}' has no tests for {name}.",
@@ -114,10 +115,10 @@ public class AddLaboratoryService
 
         // Microbiology tests need the sample prepared; a sample made Ready by
         // physicochemical-only testing goes back to needing preparation.
-        var needs = await PreparationRules.InitialStatusAsync(_db, new[] { sectionId });
-        if (needs == SamplePreparationStatus.NeedsPreparation && !await _db.SamplePreparations.AnyAsync(p => p.SampleId == sampleId))
+        var needs = await PreparationRules.InitialStatusAsync(_db, new[] { sectionId }, ct);
+        if (needs == SamplePreparationStatus.NeedsPreparation && !await _db.SamplePreparations.AnyAsync(p => p.SampleId == sampleId, ct))
             sample.PreparationStatus = SamplePreparationStatus.NeedsPreparation;
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
     }
 }

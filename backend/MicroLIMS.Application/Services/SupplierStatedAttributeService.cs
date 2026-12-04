@@ -219,7 +219,7 @@ public class SupplierStatedAttributeService
         var normalized = SpecificationService.NormalizeGrade(grade);
         if (normalized is not null)
         {
-            var itemGrades = await _db.Specifications
+            var itemGrades = await _db.Specifications.Routine()
                 .Where(s => s.ItemId == itemId && s.Grade != null && !s.IsRetired)
                 .Select(s => s.Grade!)
                 .Distinct()

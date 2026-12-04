@@ -11,6 +11,7 @@ export interface ActionAvailabilityDto {
   // The server's message code and the values its sentence needs; omitted for an uncoded refusal.
   reasonCode?: string | null;
   reasonParams?: Record<string, string> | null;
+  retention?: { allowed: boolean; reason?: string | null; code?: string | null };
 }
 
 export const actionAvailabilityService = {

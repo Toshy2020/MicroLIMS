@@ -40,7 +40,8 @@ export const SampleSummaryService = {
     comment: string | undefined,
     sectionId?: number,
     retentionQuantity?: number,
-    retentionQuantityUnit?: string
+    retentionQuantityUnit?: string,
+    version?: number
   ): Promise<void> {
     await apiClient.post(`/samples/${sampleId}/review/complete`, {
       password,
@@ -48,7 +49,7 @@ export const SampleSummaryService = {
       ...(sectionId !== undefined ? { sectionId } : {}),
       ...(retentionQuantity !== undefined ? { retentionQuantity } : {}),
       ...(retentionQuantityUnit !== undefined ? { retentionQuantityUnit } : {})
-    });
+    }, version === undefined ? undefined : { headers: { "If-Match": String(version) } });
   },
   async returnTestToAnalyst(sampleId: number, testOrderId: number, reason?: string): Promise<void> {
     const trimmedReason = reason?.trim();

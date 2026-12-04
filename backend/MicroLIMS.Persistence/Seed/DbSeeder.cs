@@ -565,6 +565,10 @@ public static class DbSeeder
             (PermissionConstants.CustomersManage, "Manage customer master data."),
             (PermissionConstants.ApiManage, "Manage public API service accounts, keys, and scopes."),
             (PermissionConstants.ApiViewAccessLog, "View the public API access log."),
+            (PermissionConstants.RetentionView, "View retained samples, storage locations and custody logs."),
+            (PermissionConstants.RetentionMove, "Register and move retained samples and record withdrawals."),
+            (PermissionConstants.RetentionManage, "Manage retained sample storage locations."),
+            (PermissionConstants.RetentionApproveDisposal, "Approve retained sample disposal authorizations (QA only)."),
         };
 
         // Metadata (Description, IsEnforced) of rows that already exist is
@@ -697,9 +701,20 @@ public static class DbSeeder
 
             grants = grants.Select(grant => (grant.Role, Codes: grant.Role switch
             {
-                RoleType.SectionHead => grant.Codes.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull }).ToArray(),
-                RoleType.Analyst => grant.Codes.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityPull }).ToArray(),
-                RoleType.Reviewer or RoleType.QcManager => grant.Codes.Append(PermissionConstants.StabilityView).ToArray(),
+                RoleType.SectionHead => grant.Codes.Concat(new[]
+                {
+                    PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
+                    PermissionConstants.RetentionView, PermissionConstants.RetentionMove, PermissionConstants.RetentionManage
+                }).ToArray(),
+                RoleType.Analyst => grant.Codes.Concat(new[]
+                {
+                    PermissionConstants.StabilityView, PermissionConstants.StabilityPull,
+                    PermissionConstants.RetentionView, PermissionConstants.RetentionMove
+                }).ToArray(),
+                RoleType.Reviewer or RoleType.QcManager => grant.Codes
+                    .Append(PermissionConstants.StabilityView)
+                    .Append(PermissionConstants.RetentionView)
+                    .ToArray(),
                 _ => grant.Codes
             })).Append((RoleType.RdManager, PermissionConstants.RdManagerGrants.ToArray())).ToArray();
 

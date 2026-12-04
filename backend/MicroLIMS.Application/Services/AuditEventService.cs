@@ -32,6 +32,24 @@ public class AuditEventService : IAuditEventService
         CancellationToken cancellationToken = default,
         int? sampleId = null)
     {
+        var log = await StageUserEventCoreAsync(actionCode, actionCategory, recordType,
+            documentMasterId, documentRevisionId, reason, correlationId, sourceContext, changes, entityId, cancellationToken, sampleId);
+        await _db.SaveChangesAsync(cancellationToken);
+        return log;
+    }
+
+    public Task<AuditLog> StageUserEventAsync(
+        string actionCode, AuditActionCategory actionCategory, string recordType, string entityId,
+        string reason, IEnumerable<AuditFieldChange> changes, int sampleId, CancellationToken cancellationToken) =>
+        StageUserEventCoreAsync(actionCode, actionCategory, recordType, null, null, reason, null, null,
+            changes, entityId, cancellationToken, sampleId);
+
+    private async Task<AuditLog> StageUserEventCoreAsync(
+        string actionCode, AuditActionCategory actionCategory, string recordType,
+        int? documentMasterId, int? documentRevisionId, string? reason, Guid? correlationId,
+        string? sourceContext, IEnumerable<AuditFieldChange>? changes, string? entityId,
+        CancellationToken cancellationToken, int? sampleId)
+    {
         var seqVal = await _sequenceHelper.GetNextSequenceValueAsync("audit_event_seq", cancellationToken);
         var eventUid = $"EVT-{seqVal:D7}";
 
@@ -70,7 +88,6 @@ public class AuditEventService : IAuditEventService
         }
 
         _db.AuditLogs.Add(log);
-        await _db.SaveChangesAsync(cancellationToken);
         return log;
     }
 

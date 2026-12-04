@@ -818,4 +818,135 @@ describe("NewSampleDialog — batch receive, cell errors, CoA retry, draft", () 
     expect((screen.getByLabelText("Sample 1 batch number") as HTMLInputElement).value).toBe("DRAFT-B1");
     expect(screen.getByText("Attach CoA")).toBeTruthy();
   });
+
+  it("includes optional retained quantity and unit when entered on Product row", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      allowedCategories: ["product"],
+      labMode: { kind: "choose" }
+    });
+
+    await user.click(await screen.findByText("Product"));
+    await user.click(screen.getByRole("button", { name: /Next/i }));
+
+    await user.click(await screen.findByLabelText("Sample 1 item"));
+    await user.click(await screen.findByRole("option", { name: "Paracetamol 500mg" }));
+
+    await user.click(screen.getByLabelText("Sample 1 production stage"));
+    await user.click(await screen.findByRole("option", { name: "Bulk" }));
+
+    await user.click(screen.getByLabelText("Sample 1 cause of testing"));
+    await user.click(await screen.findByRole("option", { name: "Routine" }));
+
+    await user.type(screen.getByLabelText("Sample 1 quantity"), "50g");
+    await user.type(screen.getByPlaceholderText("Sampled By"), "Analyst Alice");
+    await user.type(screen.getByLabelText("Sample 1 batch number"), "BATCH-RET1");
+    await user.type(screen.getByLabelText("Sample 1 control number"), "CTRL-RET1");
+
+    await user.type(screen.getByLabelText("Sample 1 retained quantity"), "25");
+    await user.click(screen.getByLabelText("Sample 1 retained quantity unit"));
+    await user.click(await screen.findByRole("option", { name: "g" }));
+
+    await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
+
+    await waitFor(() => {
+      expect(ReceiveService.receiveBatch).toHaveBeenCalledWith({
+        category: "Product",
+        items: [
+          expect.objectContaining({
+            batchNumber: "BATCH-RET1",
+            retentionQuantity: 25,
+            retentionQuantityUnit: "g"
+          })
+        ]
+      });
+    });
+  });
+
+  it("submits the selected retention laboratory and only offers writable targets", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.receiptLabs).mockResolvedValue([
+      { sectionId: 1, sectionCode: "MICRO", sectionName: "Microbiology Laboratory", testCount: 1, canWrite: true },
+      { sectionId: 3, sectionCode: "QC2", sectionName: "Secondary Laboratory", testCount: 1, canWrite: false }
+    ]);
+    renderDialog({
+      allowedCategories: ["product"],
+      labMode: { kind: "choose" }
+    });
+
+    await user.click(await screen.findByText("Product"));
+    await user.click(screen.getByRole("button", { name: /Next/i }));
+
+    await user.click(await screen.findByLabelText("Sample 1 item"));
+    await user.click(await screen.findByRole("option", { name: "Paracetamol 500mg" }));
+
+    await user.click(screen.getByLabelText("Sample 1 production stage"));
+    await user.click(await screen.findByRole("option", { name: "Bulk" }));
+
+    await user.click(screen.getByLabelText("Sample 1 cause of testing"));
+    await user.click(await screen.findByRole("option", { name: "Routine" }));
+
+    await user.type(screen.getByLabelText("Sample 1 quantity"), "50g");
+    await user.type(screen.getByPlaceholderText("Sampled By"), "Analyst Alice");
+    await user.type(screen.getByLabelText("Sample 1 batch number"), "BATCH-RET3");
+    await user.type(screen.getByLabelText("Sample 1 control number"), "CTRL-RET3");
+
+    await user.type(screen.getByLabelText("Sample 1 retained quantity"), "25");
+    await user.click(screen.getByLabelText("Sample 1 retained quantity unit"));
+    await user.click(await screen.findByRole("option", { name: "g" }));
+
+    await user.click(await screen.findByRole("combobox", { name: "Sample 1 retention laboratory" }));
+    expect(screen.queryByRole("option", { name: "Secondary Laboratory" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Microbiology Laboratory" }));
+    await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
+
+    await waitFor(() => {
+      expect(ReceiveService.receiveBatch).toHaveBeenCalledWith({
+        category: "Product",
+        items: [
+          expect.objectContaining({
+            batchNumber: "BATCH-RET3",
+            retentionQuantity: 25,
+            retentionQuantityUnit: "g",
+            retentionSectionId: 1
+          })
+        ]
+      });
+    });
+  });
+
+  it("associates both retained quantity and unit errors with their fields", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      allowedCategories: ["product"],
+      labMode: { kind: "choose" }
+    });
+
+    await user.click(await screen.findByText("Product"));
+    await user.click(screen.getByRole("button", { name: /Next/i }));
+
+    await user.click(await screen.findByLabelText("Sample 1 item"));
+    await user.click(await screen.findByRole("option", { name: "Paracetamol 500mg" }));
+
+    await user.click(screen.getByLabelText("Sample 1 production stage"));
+    await user.click(await screen.findByRole("option", { name: "Bulk" }));
+
+    await user.click(screen.getByLabelText("Sample 1 cause of testing"));
+    await user.click(await screen.findByRole("option", { name: "Routine" }));
+
+    await user.type(screen.getByPlaceholderText("Sampled By"), "Analyst Alice");
+    await user.type(screen.getByLabelText("Sample 1 batch number"), "BATCH-RET2");
+    await user.type(screen.getByLabelText("Sample 1 control number"), "CTRL-RET2");
+    await user.type(screen.getByLabelText("Sample 1 retained quantity"), "0");
+
+    await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
+
+    const unit = screen.getByLabelText("Sample 1 retained quantity unit");
+    const quantity = screen.getByLabelText("Sample 1 retained quantity");
+    const unitError = await screen.findByText(/Choose a retention unit/i);
+    const quantityError = screen.getByText(/Enter a retention quantity between/i);
+    expect(document.getElementById(unit.getAttribute("aria-describedby") ?? "")).toBe(unitError);
+    expect(document.getElementById(quantity.getAttribute("aria-describedby") ?? "")).toBe(quantityError);
+    expect(ReceiveService.receiveBatch).not.toHaveBeenCalled();
+  });
 });

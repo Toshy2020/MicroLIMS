@@ -96,7 +96,8 @@ public class SampleController : ControllerBase
         var sample = await _receivingService.ReceiveSampleAsync(new ItemBasedReceiveRequest(
             request.ItemId, request.CauseOfTestingId, request.SampleQuantity, request.SampledBy,
             request.BatchNumber, request.ControlNumber, request.MfgDate, request.ExpDate,
-            request.ProductionStage, CurrentUserId, targets, request.Grade, request.CustomerId), ct);
+            request.ProductionStage, CurrentUserId, targets, request.Grade, request.CustomerId,
+            request.RetentionQuantity, request.RetentionQuantityUnit, request.RetentionSectionId), ct);
         return Ok(ApiResponse<object>.Ok(sample));
     }
 
@@ -113,8 +114,8 @@ public class SampleController : ControllerBase
     // Lists which laboratories the given item's assigned tests belong to,
     // so the Receiving page's lab picker only ever offers real choices.
     [HttpGet("receipt-labs")]
-    public async Task<IActionResult> ReceiptLabs([FromQuery] int itemId) =>
-        Ok(ApiResponse<object>.Ok(await _receiptLabs.GetForItemAsync(itemId, CurrentUserId, CanReceiveForAnyLab)));
+    public async Task<IActionResult> ReceiptLabs([FromQuery] int itemId, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _receiptLabs.GetForItemAsync(itemId, CurrentUserId, CanReceiveForAnyLab, ct)));
 
     // Analysts record the work; correcting or voiding the sample record is
     // for a Reviewer, Section Head or System Administrator.

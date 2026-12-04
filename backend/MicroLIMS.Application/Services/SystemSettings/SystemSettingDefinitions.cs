@@ -65,6 +65,9 @@ public static class SystemSettingKeys
 
     // Instrument connectivity (E1).
     public const string InstrumentsAgentLateThresholdMinutes = "Instruments.AgentLateThresholdMinutes";
+
+    // Retained sample storage (F3).
+    public const string RetainedSampleMaxOutHours = "Retention:MaxOutHours";
 }
 
 // One setting as defined in code: type, default, bounds, GxP relevance.
@@ -321,6 +324,9 @@ public static class SystemSettingDefinitions
         new(SystemSettingKeys.InstrumentsAgentLateThresholdMinutes, MonitoringCategory, SystemSettingValueType.Integer, "5",
             "Minutes without a heartbeat before an active instrument agent is marked Late; three times this marks it Offline.",
             "minutes", 1, 1440, LegacyConfigKey: "Instruments:AgentLateThresholdMinutes"),
+        new(SystemSettingKeys.RetainedSampleMaxOutHours, RetentionCategory, SystemSettingValueType.String, "",
+            "Maximum hours a retained sample may stay checked out before appearing on the out-too-long list. Empty disables the check.",
+            "hours", AllowEmpty: true, LegacyConfigKey: "Retention:MaxOutHours"),
     };
 
     private static readonly Dictionary<string, SystemSettingDefinition> ByKey =

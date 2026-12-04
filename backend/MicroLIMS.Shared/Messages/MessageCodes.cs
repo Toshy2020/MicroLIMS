@@ -56,6 +56,7 @@ public static partial class MessageCodes
         ReferenceListParameters(),
         ReportParameters(),
         ResultParameters(),
+        RetentionParameters(),
         SampleParameters(),
         SettingsParameters(),
         SolutionParameters(),

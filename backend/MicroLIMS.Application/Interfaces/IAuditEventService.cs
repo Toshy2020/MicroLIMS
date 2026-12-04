@@ -21,6 +21,11 @@ public interface IAuditEventService
         CancellationToken cancellationToken = default,
         int? sampleId = null);
 
+    Task<AuditLog> StageUserEventAsync(
+        string actionCode, AuditActionCategory actionCategory, string recordType, string entityId,
+        string reason, IEnumerable<AuditFieldChange> changes, int sampleId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This audit service does not support staging user events.");
+
     Task<AuditLog> RecordSystemEventAsync(
         string systemProcessName,
         string actionCode,

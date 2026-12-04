@@ -17,7 +17,9 @@ public sealed record ActionAvailability(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? ReasonCode = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyDictionary<string, string>? ReasonParams = null);
+    IReadOnlyDictionary<string, string>? ReasonParams = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ActionCheck? Retention = null);
 
 public static class GatedActions
 {
@@ -92,11 +94,21 @@ public sealed class ActionAvailabilityService
         // The guard SampleController runs before a void or an assignment.
         var memberOfSample = await ActionCheck.FromGuardAsync(() => _scope.EnsureSampleAccessAsync(userId, sampleId, ct));
 
+        var reviewSection = 0;
+        var review = await FirstRefusalAsync(GatedActions.ReviewComplete,
+            () => Holds(permissions, PermissionConstants.SamplesReview),
+            async () =>
+            {
+                var result = await _review.CheckCompleteReviewAsync(sample, userId, sectionId, ct);
+                reviewSection = result.Section;
+                return result.Check;
+            });
+        if (review.Allowed)
+            review = review with { Retention = await _review.DescribeRetentionAsync(sample, reviewSection, userId, ct) };
+
         return new[]
         {
-            await FirstRefusalAsync(GatedActions.ReviewComplete,
-                () => Holds(permissions, PermissionConstants.SamplesReview),
-                async () => (await _review.CheckCompleteReviewAsync(sample, userId, sectionId, ct)).Check),
+            review,
             await FirstRefusalAsync(GatedActions.ApprovalApprove,
                 () => Holds(permissions, PermissionConstants.SamplesApprove),
                 async () => (await _approval.CheckDecideAsync(sample, userId, ApprovalDecision.Approve, sectionId, ct)).Check),

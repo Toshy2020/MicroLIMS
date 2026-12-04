@@ -2,6 +2,7 @@ using System.Globalization;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Retention;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -50,6 +51,8 @@ public sealed class LabelDataSource(
             LabelEntityType.Cryovial => FindCryovialByIdAsync(id, userId, ct),
             LabelEntityType.MaterialStockLot => FindMaterialByIdAsync(id, userId, ct),
             LabelEntityType.EquipmentAsset => FindEquipmentByIdAsync(id, userId, ct),
+            LabelEntityType.StorageLocation => FindStorageLocationByIdAsync(id, userId, ct),
+            LabelEntityType.RetainedSample => FindRetainedSampleByIdAsync(id, userId, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")
         };
 
@@ -86,6 +89,14 @@ public sealed class LabelDataSource(
             LabelEntityType.EquipmentAsset => await _db.EquipmentInventories.AsNoTracking()
                 .Where(e => e.Code.ToLower() == normalizedLower)
                 .Select(e => (int?)e.Id)
+                .FirstOrDefaultAsync(ct),
+            LabelEntityType.StorageLocation => await _db.StorageLocations.AsNoTracking()
+                .Where(l => l.Code.ToLower() == normalizedLower)
+                .Select(l => (int?)l.Id)
+                .FirstOrDefaultAsync(ct),
+            LabelEntityType.RetainedSample => await _db.RetainedSamples.AsNoTracking()
+                .Where(r => r.Number.ToLower() == normalizedLower)
+                .Select(r => (int?)r.Id)
                 .FirstOrDefaultAsync(ct),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")
         };
@@ -558,6 +569,128 @@ public sealed class LabelDataSource(
             CreatePermission: PermissionConstants.EquipmentManage,
             Content: content,
             LinkedEquipmentId: row.LinkedEquipmentId);
+    }
+
+    private async Task<LabelRecord?> FindStorageLocationByIdAsync(int id, int userId, CancellationToken ct)
+    {
+        var readable = await _scope.GetReadableSectionIdsAsync(userId, ct);
+        var row = await RetentionHelpers.ReadableLocations(_db, readable)
+            .Where(l => l.Id == id)
+            .Select(l => new
+            {
+                l.Id,
+                l.Code,
+                l.Name,
+                l.Level,
+                l.IsActive,
+                ParentName = l.Parent != null ? l.Parent.Name : null
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        var (usable, blockedReason) = LabelUsability.StorageLocation(row.IsActive);
+        var displayName = $"{row.Code} — {row.Name}";
+        var standardFields = new List<LabelField>(3)
+        {
+            new("Location", row.Name),
+            new("Level", row.Level.ToString())
+        };
+        if (!string.IsNullOrWhiteSpace(row.ParentName))
+        {
+            standardFields.Add(new("Parent", row.ParentName));
+        }
+
+        var content = new LabelContent(
+            LabelEntityType.StorageLocation,
+            row.Code,
+            standardFields,
+            Array.Empty<LabelField>());
+
+        return new LabelRecord(
+            LabelEntityType.StorageLocation,
+            row.Id,
+            row.Code,
+            displayName,
+            row.IsActive ? "Active" : "Inactive",
+            usable,
+            blockedReason,
+            SampleId: null,
+            CreatePermission: PermissionConstants.RetentionManage,
+            Content: content,
+            LinkedEquipmentId: null);
+    }
+
+    private async Task<LabelRecord?> FindRetainedSampleByIdAsync(int id, int userId, CancellationToken ct)
+    {
+        var readable = await _scope.GetReadableSectionIdsAsync(userId, ct);
+        var row = await RetentionHelpers.ReadableSamples(_db, readable)
+            .Where(r => r.Id == id)
+            .Select(r => new
+            {
+                r.Id,
+                r.Number,
+                r.SampleId,
+                SampleRef = r.Sample != null ? r.Sample.ReferenceNumber : null,
+                ItemName = r.Sample != null && r.Sample.Item != null ? r.Sample.Item.Name : null,
+                BatchNumber = r.Sample != null ? r.Sample.BatchNumber : null,
+                r.RemainingQuantity,
+                r.Unit,
+                r.Status,
+                LocationCode = r.Location != null ? r.Location.Code : null,
+                r.Position
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        var (usable, blockedReason) = LabelUsability.RetainedSample(row.Status);
+        var displayName = string.IsNullOrWhiteSpace(row.ItemName)
+            ? row.Number
+            : $"{row.Number} — {row.ItemName}";
+
+        var standardFields = new List<LabelField>(4)
+        {
+            new("Quantity", $"{row.RemainingQuantity.ToString(CultureInfo.InvariantCulture)} {row.Unit}")
+        };
+        if (!string.IsNullOrWhiteSpace(row.SampleRef))
+        {
+            standardFields.Add(new("Sample", row.SampleRef));
+        }
+        if (!string.IsNullOrWhiteSpace(row.BatchNumber))
+        {
+            standardFields.Add(new("Batch", row.BatchNumber));
+        }
+        if (!string.IsNullOrWhiteSpace(row.LocationCode))
+        {
+            var locText = string.IsNullOrWhiteSpace(row.Position) ? row.LocationCode : $"{row.LocationCode} ({row.Position})";
+            standardFields.Add(new("Location", locText));
+        }
+
+        var content = new LabelContent(
+            LabelEntityType.RetainedSample,
+            row.Number,
+            standardFields,
+            Array.Empty<LabelField>());
+
+        return new LabelRecord(
+            LabelEntityType.RetainedSample,
+            row.Id,
+            row.Number,
+            displayName,
+            row.Status.ToString(),
+            usable,
+            blockedReason,
+            SampleId: row.SampleId,
+            CreatePermission: PermissionConstants.RetentionMove,
+            Content: content,
+            LinkedEquipmentId: null);
     }
 
     private static async Task<bool> CanReadAsync(Func<Task> ensureAccess)

@@ -327,19 +327,24 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const handleReviewConfirm = async (password: string) => {
     if (!sampleId) return;
     const activeSec = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId);
-    const showRetention = isRawMaterialPhyschemReview(summary?.category, activeSec?.sectionCode);
+    const retentionCheck = reviewAvailability.get("review.complete")?.retention;
+    const showRetention = retentionCheck
+      ? retentionCheck.code !== "Sample.RetentionNotApplicable" && retentionCheck.code !== "Sample.RetentionAlreadyInUse"
+      : isRawMaterialPhyschemReview(summary?.category, activeSec?.sectionCode);
     if (showRetention && !isRetentionValid(retentionQuantity, retentionQuantityUnit)) {
       return;
     }
     try {
-      await SampleSummaryService.completeReview(
+      const reviewArgs: Parameters<typeof SampleSummaryService.completeReview> = [
         sampleId,
         password,
         comment || undefined,
         effectiveReviewSectionId,
         showRetention ? Number(retentionQuantity) : undefined,
         showRetention ? retentionQuantityUnit : undefined
-      );
+      ];
+      if (showRetention && summary?.version != null) reviewArgs[6] = summary.version;
+      await SampleSummaryService.completeReview(...reviewArgs);
       noteOwnSave("sample", sampleId);
     } finally {
       refreshReviewAvailability();

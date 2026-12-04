@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Retention;
 using MicroLIMS.Domain.Entities.Stability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -115,6 +116,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<StabilitySectionSetting> StabilitySectionSettings => Set<StabilitySectionSetting>();
     public DbSet<StabilityReport> StabilityReports => Set<StabilityReport>();
     public DbSet<StabilityReportAttachment> StabilityReportAttachments => Set<StabilityReportAttachment>();
+    public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
+    public DbSet<RetainedSample> RetainedSamples => Set<RetainedSample>();
+    public DbSet<RetainedSampleEvent> RetainedSampleEvents => Set<RetainedSampleEvent>();
     public DbSet<SpecificationStage> SpecificationStages => Set<SpecificationStage>();
     public DbSet<SupplierStatedAttribute> SupplierStatedAttributes => Set<SupplierStatedAttribute>();
     public DbSet<Media> Media => Set<Media>();

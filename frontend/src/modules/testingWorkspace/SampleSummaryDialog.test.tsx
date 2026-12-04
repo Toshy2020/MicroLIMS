@@ -201,29 +201,26 @@ describe("SampleSummaryDialog review flow", () => {
     );
   }, 15000);
 
-  it("does not send retention fields when completing review for FinishedProduct", async () => {
+  it("uses the server retention check and submits the sample version on a FinishedProduct review", async () => {
     const user = userEvent.setup();
-    const sample = createSample({ category: "FinishedProduct" });
+    const sample = createSample({ category: "FinishedProduct", version: 41 });
     mockGetSummary.mockResolvedValue(sample);
     mockCompleteReview.mockResolvedValue(undefined);
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([{
+      action: "review.complete",
+      allowed: true,
+      retention: { allowed: false, code: "Sample.RetentionQuantityRequired", reason: "Enter the retention quantity kept for this sample." }
+    }]);
 
     mount();
 
-    const submitReviewBtn = await screen.findByRole("button", { name: /Submit Review/i });
-    expect(screen.queryByLabelText(/Retention quantity/i)).toBeNull();
-    await user.click(submitReviewBtn);
-
+    await user.type(await screen.findByLabelText(/Retention quantity/i), "25");
+    await user.click(screen.getByRole("combobox", { name: /Unit/i }));
+    await user.click(screen.getByRole("option", { name: "g" }));
+    await user.click(await screen.findByRole("button", { name: /Submit Review/i }));
     await sign(user);
 
-    await waitFor(() => expect(mockCompleteReview).toHaveBeenCalledTimes(1));
-    expect(mockCompleteReview).toHaveBeenCalledWith(
-      77,
-      "secret123",
-      undefined,
-      10,
-      undefined,
-      undefined
-    );
+    await waitFor(() => expect(mockCompleteReview).toHaveBeenCalledWith(77, "secret123", undefined, 10, 25, "g", 41));
   }, 15000);
 
   it("disables review submission when retention quantity is 0", async () => {

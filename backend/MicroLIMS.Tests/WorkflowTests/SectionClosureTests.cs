@@ -157,7 +157,8 @@ public class SectionClosureTests
         await review.AutoSubmitForReviewIfReadyAsync(w.Sample.Id, 1);
         await db.SaveChangesAsync();
         await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerMicro, Password, null, null);
-        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null);
+        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null,
+            retentionQuantity: 50m, retentionUnit: "g");
 
         // FP approved before micro rejects -> FP not open -> refused.
         await approval.DecideAsync(w.Sample.Id, w.HeadFp, Password, ApprovalDecision.Approve, null, null);

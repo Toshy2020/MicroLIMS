@@ -143,7 +143,37 @@ public static class TestServiceFactory
         new(db, new SegregationOfDutiesGuard(db), ReviewGate(db), new UserSectionScopeService(db),
             new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
             OosInvestigation(db, time),
+            time,
+            retainedSamples: RetainedSample(db, time));
+
+    public static MicroLIMS.Application.Services.Retention.StorageLocationService StorageLocation(
+        MicroLimsDbContext db,
+        TimeProvider? time = null) =>
+        new(db, new UserSectionScopeService(db),
+            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
             time);
+
+    public static MicroLIMS.Application.Services.Retention.RetainedSampleService RetainedSample(
+        MicroLimsDbContext db,
+        TimeProvider? time = null) =>
+        new(db, new UserSectionScopeService(db),
+            time is null ? LabClock.Default : new LabClock(time, LabClock.Default.LabTimeZone),
+            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
+            time);
+
+    public static MicroLIMS.Application.Services.Retention.CustodyService Custody(
+        MicroLimsDbContext db,
+        TimeProvider? time = null,
+        MicroLIMS.Application.Interfaces.ISystemSettingsReader? settings = null)
+    {
+        var clock = time is null ? LabClock.Default : new LabClock(time, LabClock.Default.LabTimeZone);
+        var scope = new UserSectionScopeService(db);
+        var audit = new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db));
+        var register = new MicroLIMS.Application.Services.Retention.RetainedSampleService(db, scope, clock, audit, time);
+        var scanResolve = new MicroLIMS.Application.Labels.ScanResolveService(
+            new MicroLIMS.Application.Labels.LabelDataSource(db, scope, clock));
+        return new(db, scope, register, scanResolve, settings, audit, time);
+    }
 
     public static OosInvestigationService OosInvestigation(MicroLimsDbContext db, TimeProvider? time = null, int? actor = null)
     {

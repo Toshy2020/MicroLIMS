@@ -12,6 +12,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.Retention;
 using MicroLIMS.Application.Workflows;
 
 namespace MicroLIMS.Application.Services;
@@ -32,12 +33,14 @@ public class SampleReviewService
     private readonly INotificationPublisher _publisher;
     private readonly NotificationRecipients _recipients;
     private readonly OosInvestigationService _oos;
+    private readonly RetainedSampleService _retainedSamples;
 
     public SampleReviewService(IMicroLimsDbContext db, SegregationOfDutiesGuard segregationOfDuties, ReviewGateService reviewGate,
         IUserSectionScopeService scope, IAuditEventService audit, OosInvestigationService oos,
         TimeProvider? timeProvider = null,
         INotificationPublisher? publisher = null,
-        NotificationRecipients? recipients = null)
+        NotificationRecipients? recipients = null,
+        RetainedSampleService? retainedSamples = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -48,6 +51,7 @@ public class SampleReviewService
         _oos = oos;
         _publisher = publisher ?? new NotificationPublisher(db, _time);
         _recipients = recipients ?? new NotificationRecipients(db, segregationOfDuties);
+        _retainedSamples = retainedSamples ?? new RetainedSampleService(db, scope, LabClock.Default, audit, _time);
     }
 
     private Task<Sample?> LoadAsync(int sampleId, CancellationToken ct = default) =>
@@ -151,7 +155,15 @@ public class SampleReviewService
         var currentOrders = SampleSectionRollup.CurrentOrders(sample, section);
 
         // Checked before anything is signed or written.
-        var retentionUnitCanonical = await ValidateRetentionAsync(sample, section, retentionQuantity, retentionUnit, ct);
+        var retentionUnitCanonical = await ValidateRetentionAsync(sample, section, reviewerUserId, retentionQuantity, retentionUnit, comment, ct);
+
+        if (retentionUnitCanonical is not null && (sample.RetentionQuantity.HasValue ||
+            await _db.RetainedSamples.AsNoTracking().AnyAsync(r => r.SampleId == sample.Id, ct)))
+        {
+            var expected = _db.ExpectedVersion
+                ?? throw new BusinessRuleException(MessageCodes.RetentionVersionRequired, "An If-Match record version is required.");
+            RetentionHelpers.EnsureVersionMatches(sample, expected);
+        }
 
         _db.CurrentUserId = reviewerUserId;
 
@@ -195,18 +207,20 @@ public class SampleReviewService
 
         await CompetencyOverrideLifecycle.EndAsync(_db, currentOrders, now, CompetencyOverrideEndReason.Reviewed, ct);
 
-        if (retentionUnitCanonical is not null)
+        if (retentionUnitCanonical is not null && retentionQuantity is decimal recordedQty)
         {
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            var unchanged = sample.RetentionQuantity == retentionQuantity && sample.RetentionQuantityUnit == retentionUnitCanonical;
-            var previous = sample.RetentionQuantity is null ? null : string.Create(inv, $"{sample.RetentionQuantity:0.######} {sample.RetentionQuantityUnit}");
-            sample.RetentionQuantity = retentionQuantity;
+            var reason = string.IsNullOrWhiteSpace(comment) ? "Retention quantity recorded at review." : comment.Trim();
+            var previous = sample.RetentionQuantity is decimal oldQuantity
+                ? string.Create(CultureInfo.InvariantCulture, $"{oldQuantity:0.######} {sample.RetentionQuantityUnit}")
+                : null;
+            var current = string.Create(CultureInfo.InvariantCulture, $"{recordedQty:0.######} {retentionUnitCanonical}");
+            await _audit.StageUserEventAsync("RetentionQuantityRecorded", AuditActionCategory.Review, ReviewEntityTypes.Sample,
+                sample.Id.ToString(CultureInfo.InvariantCulture), reason,
+                [new AuditFieldChange("RetentionQuantity", previous, current)], sample.Id, ct);
+            sample.RetentionQuantity = recordedQty;
             sample.RetentionQuantityUnit = retentionUnitCanonical;
-            if (!unchanged)
-                await _audit.RecordUserEventAsync("RetentionQuantityRecorded", AuditActionCategory.Review, ReviewEntityTypes.Sample,
-                    reason: "Retention quantity recorded at physicochemical review",
-                    changes: new[] { new AuditFieldChange("RetentionQuantity", previous, string.Create(inv, $"{retentionQuantity:0.######} {retentionUnitCanonical}")) },
-                    entityId: sampleId.ToString(), cancellationToken: ct, sampleId: sampleId);
+            _db.SetNextAuditReason(sample, reason);
+            await _retainedSamples.RegisterFromReviewAsync(sample, recordedQty, retentionUnitCanonical, section, reviewerUserId, comment, ct);
         }
 
         SampleSectionRollup.Apply(sample);
@@ -273,36 +287,112 @@ public class SampleReviewService
         return (ActionCheck.Ok, section);
     }
 
-    private static readonly string[] RetentionUnits = { "g", "mg", "kg", "mL", "L" };
-
-    // Retention is kept and recorded only by the physicochemical (FP) reviewer of a
-    // raw material. Returns the unit in canonical spelling, or null when none applies.
-    private async Task<string?> ValidateRetentionAsync(Sample sample, int sectionId, decimal? quantity, string? unit, CancellationToken ct = default)
+    internal async Task<ActionCheck> DescribeRetentionAsync(Sample sample, int sectionId, int userId, CancellationToken ct)
     {
-        var sectionCode = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Code).FirstOrDefaultAsync(ct);
-        var required = sample.Category == SampleCategory.RawMaterial && string.Equals(sectionCode, PhyschemAreas.SectionCode, StringComparison.OrdinalIgnoreCase);
-        if (!required)
+        var (applicable, retained, recordedAtReceipt) = await GetRetentionContextAsync(sample, sectionId, ct);
+        if (!applicable)
+            return new ActionCheck(true, "Retention quantity is not applicable to this review.", Code: MessageCodes.SampleRetentionNotApplicable);
+        if (retained is { } entry && (!await CanAdjustRetentionAsync(sectionId, entry.SectionId, userId, ct) ||
+            entry.HasWithdrawal || RetentionHelpers.IsDisposalLocked(entry.Status)))
+            return new ActionCheck(true, "Retained sample already in use.", Code: MessageCodes.SampleRetentionAlreadyInUse);
+        if (recordedAtReceipt)
+            return new ActionCheck(true, "Retention quantity was already entered at receipt.", Code: MessageCodes.SampleRetentionRecordedAtReceipt);
+        if (sample.RetentionQuantity.HasValue && !string.IsNullOrWhiteSpace(sample.RetentionQuantityUnit))
+            return ActionCheck.Ok;
+        return ActionCheck.No(MessageCodes.SampleRetentionQuantityRequired, "Enter the retention quantity kept for this sample.");
+    }
+
+    private sealed record Registration(int SectionId, int? RegisteredSection, bool AtReceipt,
+        RetainedSampleStatus Status, bool HasWithdrawal, decimal Quantity, string Unit);
+
+    private async Task<(bool Applicable, Registration? Retained, bool AtReceipt)> GetRetentionContextAsync(
+        Sample sample, int sectionId, CancellationToken ct)
+    {
+        if (RetentionHelpers.IsExemptSample(sample))
+            return (false, null, false);
+
+        var retained = await _db.RetainedSamples.AsNoTracking().Where(r => r.SampleId == sample.Id)
+            .Select(r => new Registration(r.SectionId,
+                r.Events.Where(e => e.Kind == RetainedSampleEventKind.Registered).Select(e => e.ToSectionId).FirstOrDefault(),
+                r.RegisteredAtReceipt,
+                r.Status, r.Events.Any(e => e.Kind == RetainedSampleEventKind.Withdrawn), r.InitialQuantity, r.Unit))
+            .SingleOrDefaultAsync(ct);
+        var fp = await RetentionHelpers.FindPhyschemSectionAsync(_db, ct);
+        if (fp is int fpId && SampleSectionRollup.CurrentOrders(sample, fpId).Count > 0)
+            return (sectionId == fpId, retained, retained?.AtReceipt == true);
+
+        var applicable = sample.RetentionQuantity.HasValue && retained?.RegisteredSection is int registeredSection
+            ? sectionId == registeredSection
+            : !sample.SectionSignoffs.Any(s => s.SectionId != sectionId && s.ReviewedAt is not null);
+        return (applicable, retained, retained?.AtReceipt == true);
+    }
+
+    private async Task<(ActionCheck Check, string? CanonicalUnit)> CheckRetentionAsync(
+        Sample sample,
+        int sectionId,
+        int userId,
+        decimal? quantity,
+        string? unit,
+        string? comment = null,
+        CancellationToken ct = default)
+    {
+        var hasInput = quantity is not null || !string.IsNullOrWhiteSpace(unit);
+        var (applicable, retained, _) = await GetRetentionContextAsync(sample, sectionId, ct);
+        if (!applicable)
+            return hasInput
+                ? (ActionCheck.No(MessageCodes.SampleRetentionNotApplicable,
+                    "Retention quantity is not applicable to this review."), null)
+                : (ActionCheck.Ok, null);
+
+        if (!hasInput)
+            return sample.RetentionQuantity.HasValue && !string.IsNullOrWhiteSpace(sample.RetentionQuantityUnit)
+                ? (ActionCheck.Ok, null)
+                : (ActionCheck.No(MessageCodes.SampleRetentionQuantityRequired,
+                    "Enter the retention quantity kept for this sample."), null);
+
+        string canonicalUnit;
+        try
         {
-            if (quantity is not null || !string.IsNullOrWhiteSpace(unit))
-                throw new BusinessRuleException(
-                    MessageCodes.SampleRetentionNotApplicable,
-                    "Retention quantity is recorded only at the physicochemical review of a raw material.");
-            return null;
+            canonicalUnit = RetentionHelpers.ValidateAndNormalizeQuantity(quantity, unit, out _);
+        }
+        catch (BusinessRuleException ex)
+        {
+            return (ActionCheck.No(ex.Code ?? MessageCodes.SampleRetentionUnitInvalid, ex.Message), null);
         }
 
-        if (quantity is null) throw new BusinessRuleException(
-            MessageCodes.SampleRetentionQuantityRequired,
-            "Enter the retention quantity kept for this raw material.");
-        if (quantity <= 0) throw new BusinessRuleException(
-            MessageCodes.SampleRetentionQuantityPositive,
-            "Retention quantity must be greater than zero.");
-        if (quantity >= 1_000_000m) throw new BusinessRuleException(
-            MessageCodes.SampleRetentionQuantityTooLarge,
-            "Retention quantity must be less than 1,000,000.");
-        return RetentionUnits.FirstOrDefault(u => string.Equals(u, unit?.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? throw new BusinessRuleException(
-                MessageCodes.SampleRetentionUnitInvalid,
-                "Retention unit must be g, mg, kg, mL or L.");
+        if (sample.RetentionQuantity == quantity && sample.RetentionQuantityUnit == canonicalUnit)
+            return (ActionCheck.Ok, null);
+
+        if (retained is not null && (retained.Quantity != quantity || retained.Unit != canonicalUnit))
+        {
+            if (!await CanAdjustRetentionAsync(sectionId, retained.SectionId, userId, ct))
+                return (ActionCheck.Denied(MessageCodes.RetentionAccessDenied,
+                    "This record belongs to a laboratory section you are not assigned to."), null);
+            if (RetentionHelpers.IsDisposalLocked(retained.Status))
+                return (ActionCheck.No(MessageCodes.RetentionCannotMoveDisposed, RetentionHelpers.DisposalLockedReason), null);
+            if (retained.HasWithdrawal)
+                return (ActionCheck.No(MessageCodes.SampleRetentionAlreadyInUse, "Retained sample already in use."), null);
+        }
+
+        if ((sample.RetentionQuantity.HasValue || retained is not null) && string.IsNullOrWhiteSpace(comment))
+            return (ActionCheck.No(MessageCodes.SampleRetentionChangeReasonRequired,
+                "A reason is required to change an already-entered retention quantity."), null);
+
+        return (ActionCheck.Ok, canonicalUnit);
+    }
+
+    private async Task<bool> CanAdjustRetentionAsync(int reviewingSection, int owningSection, int userId, CancellationToken ct) =>
+        reviewingSection == owningSection || (await _scope.GetMemberSectionIdsAsync(userId, ct)).Contains(owningSection);
+
+    // Retention is captured once for routine Finished Product, Raw Material and Packaging Material
+    // samples: optionally at receipt, else at physicochemical review (or first section review when
+    // no physicochemical test order exists). Returns the canonical unit when a new/changed value
+    // should be written, or null when exempt / not this section / already captured at receipt.
+    private async Task<string?> ValidateRetentionAsync(Sample sample, int sectionId, int userId, decimal? quantity, string? unit, string? comment, CancellationToken ct = default)
+    {
+        var (check, canonicalUnit) = await CheckRetentionAsync(sample, sectionId, userId, quantity, unit, comment, ct);
+        check.ThrowIfRefused();
+        return canonicalUnit;
     }
 
     public Task<TestReturnEventResponse> ReturnToAnalystAsync(

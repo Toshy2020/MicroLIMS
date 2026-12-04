@@ -16,6 +16,8 @@ public static class LabelPayload
         LabelEntityType.Cryovial => "CRY",
         LabelEntityType.MaterialStockLot => "MAT",
         LabelEntityType.EquipmentAsset => "EQ",
+        LabelEntityType.StorageLocation => "LOC",
+        LabelEntityType.RetainedSample => "RS",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")
     };
 
@@ -25,7 +27,9 @@ public static class LabelPayload
         LabelEntityType.MediaLot
             or LabelEntityType.SolutionPreparation
             or LabelEntityType.Cryovial
-            or LabelEntityType.MaterialStockLot => LabelSymbology.DataMatrix,
+            or LabelEntityType.MaterialStockLot
+            or LabelEntityType.StorageLocation
+            or LabelEntityType.RetainedSample => LabelSymbology.DataMatrix,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")
     };
 

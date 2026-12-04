@@ -130,7 +130,10 @@ export function ApprovalSignaturesCard({
 
   const activeReviewSectionId = reviewableSections.length === 1 ? reviewableSections[0].sectionId : reviewSectionId;
   const activeReviewSection = reviewableSections.find((s) => s.sectionId === activeReviewSectionId);
-  const showRetention = isRawMaterialPhyschemReview(summary.category, activeReviewSection?.sectionCode);
+  const retentionCheck = reviewAvailability.get("review.complete")?.retention;
+  const showRetention = retentionCheck
+    ? retentionCheck.code !== "Sample.RetentionNotApplicable" && retentionCheck.code !== "Sample.RetentionAlreadyInUse"
+    : isRawMaterialPhyschemReview(summary.category, activeReviewSection?.sectionCode);
   const retentionValid = !showRetention || isRetentionValid(retentionQuantity, retentionQuantityUnit);
 
   const oosWarning = useMemo(() => {
@@ -340,6 +343,7 @@ export function ApprovalSignaturesCard({
               ? t("sampleSummary.approval.confirmReviewSection", { section: activeReviewSection.sectionName })
               : t("sampleSummary.approval.confirmReviewSample")}
           </Alert>
+          {retentionCheck?.reason && <Typography variant="body2">{retentionCheck.reason}</Typography>}
           {showRetention && (
             <Box sx={{ display: "flex", gap: 1.5, mb: 1.5 }}>
               <TextField

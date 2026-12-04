@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Retention;
 using MicroLIMS.Domain.Entities.Stability;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
@@ -84,6 +85,9 @@ public interface IMicroLimsDbContext
     DbSet<StabilitySectionSetting> StabilitySectionSettings { get; }
     DbSet<StabilityReport> StabilityReports { get; }
     DbSet<StabilityReportAttachment> StabilityReportAttachments { get; }
+    DbSet<StorageLocation> StorageLocations { get; }
+    DbSet<RetainedSample> RetainedSamples { get; }
+    DbSet<RetainedSampleEvent> RetainedSampleEvents { get; }
     DbSet<SpecificationStage> SpecificationStages { get; }
     DbSet<SupplierStatedAttribute> SupplierStatedAttributes { get; }
     DbSet<Media> Media { get; }

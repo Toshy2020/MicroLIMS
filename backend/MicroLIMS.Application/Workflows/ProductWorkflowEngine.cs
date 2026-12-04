@@ -25,7 +25,8 @@ public record ItemBasedReceiveRequest(
     IReadOnlyCollection<int>? TargetSectionIds = null,
     // Raw materials: the grade stated on the supplier's CoA. Required when the
     // item has graded specifications; decides which assigned tests apply.
-    string? Grade = null, int? CustomerId = null)
+    string? Grade = null, int? CustomerId = null,
+    decimal? RetentionQuantity = null, string? RetentionQuantityUnit = null, int? RetentionSectionId = null)
 {
     internal IReadOnlyCollection<string>? ExplicitTestCodes { get; init; }
     internal int? StabilityPullId { get; init; }
@@ -49,12 +50,18 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
     private readonly IMicroLimsDbContext _db;
     private readonly Application.Services.ReferenceNumberGenerator _refNumbers;
     private readonly TimeProvider _time;
+    private readonly Application.Services.Retention.RetainedSampleService? _retainedSamples;
 
-    public ProductWorkflowEngine(IMicroLimsDbContext db, Application.Services.ReferenceNumberGenerator refNumbers, TimeProvider? timeProvider = null)
+    public ProductWorkflowEngine(
+        IMicroLimsDbContext db,
+        Application.Services.ReferenceNumberGenerator refNumbers,
+        TimeProvider? timeProvider = null,
+        Application.Services.Retention.RetainedSampleService? retainedSamples = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _refNumbers = refNumbers;
+        _retainedSamples = retainedSamples;
     }
 
     // The reference number is counted from the database, so generating it and
@@ -141,6 +148,23 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         var itemSpecs = await _db.Specifications.Routine().AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync(ct);
         var grade = request.ExplicitTestCodes is null ? ResolveGrade(itemSpecs, request.Grade) : null;
 
+        decimal? retentionQty = null;
+        string? retentionUnit = null;
+        if (request.RetentionQuantity is not null || !string.IsNullOrWhiteSpace(request.RetentionQuantityUnit))
+        {
+            if (request.StabilityPullId is not null
+                || !Application.Services.Retention.RetentionHelpers.IsRetentionCategory(item.Category))
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.SampleRetentionNotApplicable,
+                    "Retention quantity only applies to routine Finished Product, Raw Material and Packaging Material samples.");
+            }
+
+            retentionUnit = Application.Services.Retention.RetentionHelpers.ValidateAndNormalizeQuantity(
+                request.RetentionQuantity, request.RetentionQuantityUnit, out var validatedQty);
+            retentionQty = validatedQty;
+        }
+
         var sample = new Sample
         {
             Grade = grade,
@@ -148,6 +172,8 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             Category = item.Category,
             ItemId = item.Id,
             StabilityPullId = request.StabilityPullId,
+            RetentionQuantity = retentionQty,
+            RetentionQuantityUnit = retentionUnit,
             CustomerId = request.CustomerId,
             ProductionStage = item.Category == SampleCategory.FinishedProduct ? request.ProductionStage : null,
             ProductionStageId = item.Category == SampleCategory.FinishedProduct ? productionStageId : null,
@@ -212,6 +238,15 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                 }
             }
             assigned = assigned.Where(t => targets.Contains(testSections[t.TestCode])).ToList();
+        }
+
+        int? retentionSectionId = null;
+        if (retentionQty.HasValue)
+        {
+            ArgumentNullException.ThrowIfNull(_retainedSamples);
+            retentionSectionId = await _retainedSamples.ResolveReceiptSectionAsync(
+                assigned.Select(t => testSections[t.TestCode]).Distinct().ToArray(),
+                request.RetentionSectionId, request.ReceivedByUserId, ct);
         }
 
         // Periodic retest: no orders yet - a Section Head or Supervisor
@@ -285,7 +320,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         // through it; the unique index stays as the backstop. A failed save
         // is rolled back to a savepoint by EF Core, so the one retry is valid
         // inside the transaction. A second clash in a row is reported.
-        if (request.CustomerId is not null)
+        if (request.CustomerId is not null || retentionQty is not null)
             _db.CurrentUserId = request.ReceivedByUserId;
 
         if (!await _db.TrySaveChangesAsync(ct, UniqueIndexNames.SampleReferenceNumber))
@@ -296,6 +331,12 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                     MessageCodes.ReceivingReferenceNumberClash,
                     $"Reference number {sample.ReferenceNumber} was taken by another receipt at the same moment. Nothing was saved - receive the sample again.",
                     new Dictionary<string, string> { ["referenceNumber"] = sample.ReferenceNumber });
+        }
+
+        if (retentionQty is decimal qty && retentionUnit is string unit && retentionSectionId is int owner)
+        {
+            ArgumentNullException.ThrowIfNull(_retainedSamples);
+            await _retainedSamples.RegisterAtReceiptAsync(sample, qty, unit, owner, request.ReceivedByUserId, ct);
         }
 
         return sample;

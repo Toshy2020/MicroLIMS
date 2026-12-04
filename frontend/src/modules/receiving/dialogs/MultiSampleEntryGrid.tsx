@@ -344,6 +344,13 @@ export function MultiSampleEntryGrid({
           onChangeRow(rowIndex, "expDate", above.expDate ?? "");
         }
       });
+      cols.push({
+        key: "retentionQuantity",
+        copyDown: (above, rowIndex) => {
+          onChangeRow(rowIndex, "retentionQuantity", above.retentionQuantity ?? "");
+          onChangeRow(rowIndex, "retentionQuantityUnit", above.retentionQuantityUnit ?? "");
+        }
+      });
     }
     return cols;
   }, [category, customerColumn, customers.error, customers.loading, isAC, isEM, isItemBased, isPhyschem, isWater, onChangeRow, showCoaColumn, showGradeColumn, showLabColumn]);
@@ -582,6 +589,7 @@ export function MultiSampleEntryGrid({
                   <>
                     <TableCell sx={{ minWidth: 135 }}>{t("grid.headers.mfgDate")}</TableCell>
                     <TableCell sx={{ minWidth: 135 }}>{t("grid.headers.expDate")}</TableCell>
+                    <TableCell sx={{ minWidth: 170 }}>{t("grid.headers.retentionQuantity")}</TableCell>
                   </>
                 )}
 
@@ -1228,6 +1236,68 @@ export function MultiSampleEntryGrid({
                             ariaDescribedBy={errors.expDate ? cellErrorId(idx, "expDate") : undefined}
                           />
                           <CellError rowIdx={idx} field="expDate" message={errors.expDate} />
+                        </TableCell>
+                        <TableCell {...cellProps(idx, colIndexByKey.retentionQuantity)}>
+                          <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
+                            <TextField
+                              size="small"
+                              placeholder={t("grid.retentionQuantityPlaceholder")}
+                              value={row.retentionQuantity ?? ""}
+                              error={Boolean(errors.retentionQuantity)}
+                              onChange={(e) => onChangeRow(idx, "retentionQuantity", e.target.value)}
+                              sx={{ width: 84 }}
+                              slotProps={{
+                                htmlInput: {
+                                  "aria-label": t("grid.aria.retentionQuantity", { number: idx + 1 }),
+                                  "aria-describedby": errors.retentionQuantity ? cellErrorId(idx, "retentionQuantity") : undefined,
+                                  style: { fontSize: 12 }
+                                }
+                              }}
+                            />
+                            <Select
+                              size="small"
+                              displayEmpty
+                              value={row.retentionQuantityUnit ?? ""}
+                              error={Boolean(errors.retentionQuantityUnit)}
+                              onChange={(e) => onChangeRow(idx, "retentionQuantityUnit", e.target.value as string)}
+                              sx={{ width: 72, fontSize: 12 }}
+                              SelectDisplayProps={{
+                                "aria-describedby": errors.retentionQuantityUnit ? cellErrorId(idx, "retentionQuantityUnit") : undefined
+                              }}
+                              inputProps={{ "aria-label": t("grid.aria.retentionUnit", { number: idx + 1 }) }}
+                            >
+                              <MenuItem value="">
+                                <em style={{ color: theme.palette.text.secondary }}>{t("grid.retentionUnitPlaceholder")}</em>
+                              </MenuItem>
+                              {["g", "mg", "kg", "mL", "L"].map((u) => (
+                                <MenuItem key={u} value={u}>
+                                  {u}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </Box>
+                          <CellError rowIdx={idx} field="retentionQuantity" message={errors.retentionQuantity} />
+                          <CellError rowIdx={idx} field="retentionQuantityUnit" message={errors.retentionQuantityUnit} />
+                          {showLabColumn && row.retentionQuantity?.trim() && (() => {
+                            const targets = (labOptionsByItem[String(row.itemId)] ?? []).filter(
+                              (lab) => row.targetSectionIds?.includes(lab.sectionId)
+                            );
+                            if (targets.length < 2 || targets.some((lab) => lab.sectionCode.toUpperCase() === "FP")) return null;
+                            const writable = targets.filter((lab) => lab.canWrite);
+                            return (
+                              <Select<number | "">
+                                fullWidth
+                                size="small"
+                                displayEmpty
+                                value={writable.some((lab) => lab.sectionId === row.retentionSectionId) ? row.retentionSectionId ?? "" : ""}
+                                inputProps={{ "aria-label": t("grid.aria.retentionSection", { number: idx + 1 }) }}
+                                onChange={(event) => onChangeRow(idx, "retentionSectionId", Number(event.target.value) || undefined)}
+                              >
+                                <MenuItem value="" disabled>{t("grid.retentionSectionPlaceholder")}</MenuItem>
+                                {writable.map((lab) => <MenuItem key={lab.sectionId} value={lab.sectionId}>{lab.sectionName}</MenuItem>)}
+                              </Select>
+                            );
+                          })()}
                         </TableCell>
                       </>
                     )}

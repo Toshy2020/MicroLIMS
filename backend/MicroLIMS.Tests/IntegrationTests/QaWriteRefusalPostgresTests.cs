@@ -1,6 +1,7 @@
 using System.Reflection;
 using MicroLIMS.API.Controllers;
 using MicroLIMS.API.Controllers.Quality;
+using MicroLIMS.API.Controllers.Retention;
 using MicroLIMS.API.Controllers.Stability;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
@@ -60,6 +61,7 @@ public sealed class QaWriteRefusalPostgresTests
         bool ServiceEnforcesPolicyAlone = false);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RET-001")]
     public async Task Qa_is_refused_every_write_endpoint_group()
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);
@@ -68,7 +70,7 @@ public sealed class QaWriteRefusalPostgresTests
             .Where(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove)
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(34, expectedCodes.Count);
+        Assert.Equal(36, expectedCodes.Count);
 
         var descriptors = BuildWriteDescriptors();
         // Several endpoints may share one code; every code must be covered by at least one descriptor.
@@ -738,6 +740,51 @@ public sealed class QaWriteRefusalPostgresTests
             "NotApplicableTestService.FinalApproveAsync",
             RefusalMechanism.EndpointPolicyOnly,
             null),
+
+        new(
+            PermissionConstants.RetentionManage,
+            typeof(RetentionController),
+            nameof(RetentionController.CreateLocation),
+            "StorageLocationService.CreateAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, world) =>
+            {
+                var code = $"QA-RET-{world.Suffix}";
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    TestServiceFactory.StorageLocation(act).CreateAsync(
+                        new(code, "Attempted QA location", StorageLevel.Room, SectionId: world.SectionAId), world.QaUserId));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                Assert.False(await verify.StorageLocations.AsNoTracking().AnyAsync(l => l.Code == code));
+                await AssertNoNewAuditLogAsync(world.QaUserId, beforeAudit);
+            }),
+
+        new(
+            PermissionConstants.RetentionMove,
+            typeof(RetentionController),
+            nameof(RetentionController.TakeOut),
+            "CustodyService.MoveAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, world) =>
+            {
+                MicroLIMS.Application.DTOs.Retention.RetainedSampleDetailDto registered;
+                await using (var arrange = _fixture.CreateDbContext())
+                    registered = await TestServiceFactory.RetainedSample(arrange).RegisterManualAsync(
+                        new(world.SampleAId, 5m, "g", SectionId: world.SectionAId), world.AnalystAId);
+
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    TestServiceFactory.Custody(act).MoveAsync(registered.Summary.Id, RetainedSampleEventKind.TakenOut,
+                        new(), registered.Summary.Version, world.QaUserId));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                var row = await verify.RetainedSamples.AsNoTracking().SingleAsync(r => r.Id == registered.Summary.Id);
+                Assert.Equal(RetainedSampleStatus.InStorage, row.Status);
+                Assert.Equal(registered.Summary.Version, row.Version);
+                Assert.Single(await verify.RetainedSampleEvents.AsNoTracking().Where(e => e.RetainedSampleId == row.Id).ToListAsync());
+                await AssertNoNewAuditLogAsync(world.QaUserId, beforeAudit);
+            }),
     };
 
     private sealed record QualityState(uint Version, int StepCount, string? Status);

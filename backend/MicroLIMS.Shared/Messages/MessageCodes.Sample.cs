@@ -57,6 +57,8 @@ public static partial class MessageCodes
     public const string SamplePreparationConfigMissingToConfirm = "Sample.PreparationConfigMissingToConfirm";
     public const string SamplePreparationConfigNotFound = "Sample.PreparationConfigNotFound";
     public const string SamplePreparationRequiresItem = "Sample.PreparationRequiresItem";
+    public const string SampleRetentionAlreadyInUse = "Sample.RetentionAlreadyInUse";
+    public const string SampleRetentionChangeReasonRequired = "Sample.RetentionChangeReasonRequired";
     public const string SampleRetentionNotApplicable = "Sample.RetentionNotApplicable";
     public const string SampleRetentionQuantityPositive = "Sample.RetentionQuantityPositive";
     public const string SampleRetentionQuantityRequired = "Sample.RetentionQuantityRequired";
@@ -139,6 +141,9 @@ public static partial class MessageCodes
         [SamplePreparationConfigMissingToConfirm] = [],
         [SamplePreparationConfigNotFound] = ["configurationId"],
         [SamplePreparationRequiresItem] = [],
+        [SampleRetentionRecordedAtReceipt] = [],
+        [SampleRetentionAlreadyInUse] = [],
+        [SampleRetentionChangeReasonRequired] = [],
         [SampleRetentionNotApplicable] = [],
         [SampleRetentionQuantityPositive] = [],
         [SampleRetentionQuantityRequired] = [],

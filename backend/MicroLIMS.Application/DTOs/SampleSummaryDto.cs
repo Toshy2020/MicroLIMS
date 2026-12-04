@@ -23,6 +23,8 @@ public class SampleSummaryDto
     public string? BatchNumber { get; set; }
     // Grade stated on the supplier's CoA (raw materials); null when ungraded.
     public string? Grade { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint Version { get; set; }
     public decimal? RetentionQuantity { get; set; }
     public string? RetentionQuantityUnit { get; set; }
     public string ControlNumber { get; set; } = string.Empty;

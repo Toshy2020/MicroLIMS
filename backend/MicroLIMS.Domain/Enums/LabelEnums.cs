@@ -8,7 +8,9 @@ public enum LabelEntityType
     SolutionPreparation = 3,
     Cryovial = 4,
     MaterialStockLot = 5,
-    EquipmentAsset = 6
+    EquipmentAsset = 6,
+    StorageLocation = 7,
+    RetainedSample = 8
 }
 
 public enum LabelSymbology

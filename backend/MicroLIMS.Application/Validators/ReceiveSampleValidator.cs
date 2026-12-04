@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Services.Retention;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Shared.Responses;
 
@@ -19,6 +20,14 @@ public class ReceiveSampleValidator
         if (string.IsNullOrWhiteSpace(request.BatchNumber)) errors.Add(new FieldError("batchNumber", "Batch number is required.", row));
         if (string.IsNullOrWhiteSpace(request.ControlNumber)) errors.Add(new FieldError("controlNumber", "Control number is required.", row));
         if (string.IsNullOrWhiteSpace(request.SampledBy)) errors.Add(new FieldError("sampledBy", "Sampled By is required.", row));
+
+        if (request.RetentionQuantity is not null || !string.IsNullOrWhiteSpace(request.RetentionQuantityUnit))
+        {
+            if (request.RetentionQuantity is null || request.RetentionQuantity <= 0m || request.RetentionQuantity >= RetentionHelpers.MaxQuantityExclusive)
+                errors.Add(new FieldError("retentionQuantity", "Retention quantity must be between 0 and 1,000,000.", row));
+            if (RetentionHelpers.AllowedUnits.All(u => !string.Equals(u, request.RetentionQuantityUnit?.Trim(), StringComparison.OrdinalIgnoreCase)))
+                errors.Add(new FieldError("retentionQuantityUnit", "Retention unit must be g, mg, kg, mL or L.", row));
+        }
 
         return errors;
     }

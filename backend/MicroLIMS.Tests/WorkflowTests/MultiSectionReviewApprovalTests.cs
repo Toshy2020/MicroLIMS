@@ -1,5 +1,6 @@
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Services;
@@ -101,7 +102,8 @@ public class MultiSectionReviewApprovalTests
         await review.AutoSubmitForReviewIfReadyAsync(w.Sample.Id, 1);
         await db.SaveChangesAsync();
         await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerMicro, Password, null, null);
-        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null);
+        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null,
+            retentionQuantity: 50m, retentionUnit: "g");
         return w;
     }
 
@@ -185,7 +187,8 @@ public class MultiSectionReviewApprovalTests
         await db.SaveChangesAsync();
 
         // No section named: the FP reviewer's only waiting section is FP.
-        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null);
+        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null,
+            retentionQuantity: 50m, retentionUnit: "g");
 
         var fp = await SignoffAsync(db, w.Sample.Id, w.Fp);
         Assert.Equal(SectionSignoffStatus.UnderApproval, fp!.Status);
@@ -236,7 +239,8 @@ public class MultiSectionReviewApprovalTests
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             TestServiceFactory.SampleReview(db).CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null));
 
-        Assert.Equal("Enter the retention quantity kept for this raw material.", ex.Message);
+        Assert.Equal("Enter the retention quantity kept for this sample.", ex.Message);
+        Assert.Equal(MessageCodes.SampleRetentionQuantityRequired, ex.Code);
         Assert.Equal(SectionSignoffStatus.UnderReview, (await SignoffAsync(db, w.Sample.Id, w.Fp))!.Status);
         Assert.Empty(await db.ElectronicSignatures.ToListAsync());
     }
@@ -290,7 +294,7 @@ public class MultiSectionReviewApprovalTests
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             TestServiceFactory.SampleReview(db).CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null));
-        Assert.Equal("Enter the retention quantity kept for this raw material.", ex.Message);
+        Assert.Equal("Enter the retention quantity kept for this sample.", ex.Message);
     }
 
     [Fact]
@@ -320,7 +324,7 @@ public class MultiSectionReviewApprovalTests
             TestServiceFactory.SampleReview(db).CompleteReviewAsync(w.Sample.Id, w.ReviewerMicro, Password, null, null,
                 retentionQuantity: 50m, retentionUnit: "g"));
 
-        Assert.Equal("Retention quantity is recorded only at the physicochemical review of a raw material.", ex.Message);
+        Assert.Equal(MessageCodes.SampleRetentionNotApplicable, ex.Code);
         Assert.Equal(SectionSignoffStatus.UnderReview, (await SignoffAsync(db, w.Sample.Id, w.Micro))!.Status);
 
         // Without it, the micro review of the same raw material is unchanged.
@@ -329,7 +333,7 @@ public class MultiSectionReviewApprovalTests
     }
 
     [Fact]
-    public async Task Review_FinishedProductFp_WithRetention_IsRefused_WithoutItUnchanged()
+    public async Task Review_FinishedProductFp_WithoutRetention_IsRefused_WithRetentionSucceeds_AndWaterWithRetentionIsRefused()
     {
         await using var db = NewDb();
         var w = await SeedAsync(db);
@@ -338,13 +342,29 @@ public class MultiSectionReviewApprovalTests
         await db.SaveChangesAsync();
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null, retentionQuantity: 50m, retentionUnit: "g"));
-        Assert.Equal("Retention quantity is recorded only at the physicochemical review of a raw material.", ex.Message);
+            review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null));
+        Assert.Equal(MessageCodes.SampleRetentionQuantityRequired, ex.Code);
 
-        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null);
+        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null, retentionQuantity: 50m, retentionUnit: "g");
         var sample = await db.Samples.AsNoTracking().FirstAsync(s => s.Id == w.Sample.Id);
-        Assert.Null(sample.RetentionQuantity);
-        Assert.Empty(await db.AuditLogs.Where(a => a.ActionCode == "RetentionQuantityRecorded").ToListAsync());
+        Assert.Equal(50m, sample.RetentionQuantity);
+        Assert.Equal("g", sample.RetentionQuantityUnit);
+        Assert.Single(await db.AuditLogs.Where(a => a.ActionCode == "RetentionQuantityRecorded").ToListAsync());
+
+        // Non-retention category (Water) still refuses retention input.
+        await using var db2 = NewDb();
+        var w2 = await SeedAsync(db2);
+        var review2 = TestServiceFactory.SampleReview(db2);
+        (await db2.Samples.FirstAsync(s => s.Id == w2.Sample.Id)).Category = SampleCategory.Water;
+        await db2.SaveChangesAsync();
+        await review2.AutoSubmitForReviewIfReadyAsync(w2.Sample.Id, 1);
+        await db2.SaveChangesAsync();
+
+        var waterEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            review2.CompleteReviewAsync(w2.Sample.Id, w2.ReviewerFp, Password, null, null, retentionQuantity: 50m, retentionUnit: "mL"));
+        Assert.Equal(MessageCodes.SampleRetentionNotApplicable, waterEx.Code);
+        await review2.CompleteReviewAsync(w2.Sample.Id, w2.ReviewerFp, Password, null, null);
+        Assert.Null((await db2.Samples.AsNoTracking().FirstAsync(s => s.Id == w2.Sample.Id)).RetentionQuantity);
     }
 
     [Fact]
@@ -436,7 +456,8 @@ public class MultiSectionReviewApprovalTests
         await db.SaveChangesAsync();
         Assert.Equal(SectionSignoffStatus.UnderReview, (await SignoffAsync(db, w.Sample.Id, w.Fp))!.Status);
 
-        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null);
+        await review.CompleteReviewAsync(w.Sample.Id, w.ReviewerFp, Password, null, null,
+            retentionQuantity: 50m, retentionUnit: "g");
         await approval.DecideAsync(w.Sample.Id, w.HeadFp, Password, ApprovalDecision.Approve, null, null);
 
         Assert.Equal(SampleStatus.Rejected, await StatusAsync(db, w.Sample.Id));

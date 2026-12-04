@@ -210,6 +210,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityResultsService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportAttachments>();
+        services.AddScoped<MicroLIMS.Application.Services.Retention.StorageLocationService>();
+        services.AddScoped<MicroLIMS.Application.Services.Retention.RetainedSampleService>();
+        services.AddScoped<MicroLIMS.Application.Services.Retention.CustodyService>();
         services.AddScoped<AdministrationContinuityGuard>();
         services.AddScoped<UserService>();
         services.AddScoped<AdminPasswordRecoveryService>();

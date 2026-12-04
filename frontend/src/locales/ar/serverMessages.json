@@ -14,7 +14,7 @@
   "Stability.PullWindowClosed": "فات موعد السحب هذا في {{date}}.",
   "Stability.ExplicitTestsNotAssigned": "يجب أن يكون كل اختبار ثبات مطلوب مُسنَدًا إلى المنتج.",
   "Stability.PlacementAlreadyExists": "يوجد إيداع مسجّل بالفعل لهذه الدفعة وهذا الظرف.",
-  "Stability.TimeZeroSampleInvalid": "اختر عينة إفراج معتمدة لصنف البروتوكول ودفعته.",
+  "Stability.TimeZeroSampleInvalid": "اختر عينة إفراج معتمدة لنفس صنف ودفعة البروتوكول.",
   "Stability.ChamberOccupied": "تحتوي هذه الحجرة على وحدات مخصّصة لظرف آخر.",
   "Stability.SetupMissing": "أعدّ مرحلة الإنتاج للثبات وسبب الاختبار ومجموعة حدود البروتوكول قبل السحب.",
   "Stability.VersionConflict": "تغيّر سجل الثبات. أعد التحميل قبل الإرسال مرة أخرى.",

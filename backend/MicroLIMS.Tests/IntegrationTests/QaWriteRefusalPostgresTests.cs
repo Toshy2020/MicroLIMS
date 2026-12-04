@@ -176,6 +176,18 @@ public sealed class QaWriteRefusalPostgresTests
         StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Pull),
             (s, actor) => s.Pulls.PullAsync(1, new(1, 1), actor)),
 
+        StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Excursion),
+            (s, actor) => s.Deviations.RecordExcursionAsync(new(1, StabilityWorkflowScenario.When.AddHours(-1),
+                StabilityWorkflowScenario.When, 40m, "QA attempted excursion"), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityOperationsController), nameof(StabilityOperationsController.SaveReminder),
+            (s, actor) => s.Reminders.SaveAsync(1, new(2), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.CreateDraft),
+            (s, actor) => s.Reports.CreateDraftAsync(1, actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.SignConclusion),
+            (s, actor) => s.Reports.SignConclusionAsync(1, new("QA attempted conclusion", Password), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.UploadAttachment),
+            (s, actor) => s.Attachments.UploadAsync(1, "qa.txt", "QA attempted upload"u8.ToArray(), actor)),
+
         // --- Service-enforced refusals ---
         new(
             PermissionConstants.CompetencyOverride,
@@ -859,7 +871,7 @@ public sealed class QaWriteRefusalPostgresTests
             Assert.Equal(before, await StabilityCountsAsync(verify));
             await AssertNoNewAuditLogAsync(world.QaUserId, beforeAuditId);
             Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.UserId == world.QaUserId
-                && (s.EntityType == nameof(StabilityProtocol) || s.EntityType == nameof(StabilityPull) || s.EntityType == nameof(StabilityAmendment))));
+                && (s.EntityType == nameof(StabilityProtocol) || s.EntityType == nameof(StabilityPull) || s.EntityType == nameof(StabilityAmendment) || s.EntityType == nameof(StabilityReport))));
         });
 
     private static async Task<int[]> StabilityCountsAsync(MicroLimsDbContext db) =>
@@ -872,6 +884,11 @@ public sealed class QaWriteRefusalPostgresTests
         await db.StabilityPlacements.AsNoTracking().CountAsync(),
         await db.StabilityUnitMoves.AsNoTracking().CountAsync(),
         await db.StabilityPulls.AsNoTracking().CountAsync(),
+        await db.ChamberExcursions.AsNoTracking().CountAsync(),
+        await db.StabilitySectionSettings.AsNoTracking().CountAsync(),
+        await db.StabilityReports.AsNoTracking().CountAsync(),
+        await db.StabilityReportAttachments.AsNoTracking().CountAsync(),
+        await db.QualityRecords.AsNoTracking().CountAsync(),
         await db.Samples.AsNoTracking().CountAsync()
     ];
 

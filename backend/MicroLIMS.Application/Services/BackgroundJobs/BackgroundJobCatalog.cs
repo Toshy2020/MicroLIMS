@@ -70,6 +70,11 @@ public static class BackgroundJobCatalog
             "Every 60 minutes (MonitoringDeviations:IntervalMinutes)",
             "Opens GxP deviations and follow-up sampling occurrences."),
         new BackgroundJobDefinition(
+            "StabilityPullWorker", BackgroundJobClassification.Gxp,
+            "Marks expired stability pulls missed and opens deviations.",
+            "Every 60 minutes (StabilityPulls:IntervalMinutes)",
+            "Changes the recorded status of stability pulls and raises regulated deviations."),
+        new BackgroundJobDefinition(
             "EquipmentOverdueWorker", BackgroundJobClassification.Gxp,
             "Takes instruments with overdue calibration or maintenance out of service.",
             "Every 60 minutes (EquipmentOverdue:IntervalMinutes)",

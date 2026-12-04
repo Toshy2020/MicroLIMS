@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Domain.Entities;
@@ -7,6 +8,17 @@ namespace MicroLIMS.Application.Services;
 
 internal static class EffectiveSampleTestOrders
 {
+    internal static readonly Expression<Func<Sample, Sample>> Projection = s => new Sample
+    {
+        Id = s.Id,
+        ReferenceNumber = s.ReferenceNumber,
+        OosGroupCode = s.OosGroupCode,
+        TestOrders = s.TestOrders.Select(o => new TestOrder
+        {
+            Id = o.Id, SampleId = o.SampleId, TestCode = o.TestCode, IsSuperseded = o.IsSuperseded
+        }).ToList()
+    };
+
     // A retest can be partial - only the TestCode(s) actually selected for
     // retest go superseded on this sample, every other TestCode is left
     // live right here (SampleApprovalService.DecideAsync's retest branches

@@ -23,7 +23,7 @@ export type QualityActionKind = "Corrective" | "Preventive" | "ChangeTask";
 export type QualityLinkTargetType =
   | "Sample" | "TestOrder" | "OosInvestigation" | "MonitoringDeviation" | "Equipment" | "MediaLot"
   | "StockLot" | "Item" | "Specification" | "TestDefinition" | "DocumentMaster" | "DocumentRevision"
-  | "AuditTrailReviewFinding" | "QualityRecord" | ChangeControlSearchTargetType;
+  | "AuditTrailReviewFinding" | "QualityRecord" | "StabilityProtocol" | ChangeControlSearchTargetType;
 
 // Backend QualityLinkTargetType values. Global search takes their names as categories.
 export const CHANGE_CONTROL_SEARCH_TARGETS = {

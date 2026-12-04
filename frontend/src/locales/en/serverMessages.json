@@ -4,6 +4,7 @@
   "Stability.VersionRequired": "Provide the version of the stability record.",
   "Stability.RecordNotFound": "The stability record could not be found.",
   "Stability.Invalid": "Check the stability details and try again.",
+  "Stability.ReportOpenPulls": "Resolve these pulls before approving the stability report: {{pulls}}.",
   "Stability.TransitionRefused": "This operation is unavailable in the current stability record state.",
   "Stability.IndependentApprovalRequired": "A stability record requires approval by a different signer from its author.",
   "Stability.ChamberRequired": "Choose a stability chamber.",

@@ -204,6 +204,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Stability.ChamberService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityPlacementService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityPullService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityDeviationService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.IStabilityNotifier, MicroLIMS.Application.Services.Stability.StabilityNotifier>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReminders>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityResultsService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportService>();
+        services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportAttachments>();
         services.AddScoped<AdministrationContinuityGuard>();
         services.AddScoped<UserService>();
         services.AddScoped<AdminPasswordRecoveryService>();
@@ -250,6 +256,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.CriticalAlertWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.SolutionPreparationExpiryWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.SolutionPreparationExpiryWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.StabilityPullWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.StabilityPullWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.MonitoringDeviationWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.MonitoringDeviationWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.EquipmentOverdueWorker>();
@@ -501,6 +509,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.DocumentsSource>();
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.EquipmentSource>();
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.CompetencyMyWorkSource>();
+        services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.StabilityPullSource>();
         services.AddScoped<MicroLIMS.Application.Services.SectionSelfAssignmentService>();
         services.AddScoped<MicroLIMS.Application.Services.TestSelfAssignmentService>();
         services.AddScoped<MicroLIMS.Application.Services.ActionAvailabilityService>();

@@ -37,7 +37,7 @@ public class QualityRecordLink
     public int? TargetId { get; set; }
     public string? NewRecordCode { get; set; }
     public bool IsAffectedByChange { get; set; }
-    public int AddedByUserId { get; set; }
+    public int? AddedByUserId { get; set; }
     public DateTime AddedAtUtc { get; set; }
     public DateTime? ChangedAtUtc { get; set; }
     public int? ChangeAuditLogId { get; set; }

@@ -22,7 +22,10 @@ public record MyTaskDto(
     int? TestOrderId,
     int? MediaId,
     bool IsReturned = false,
-    string? ReturnReason = null);
+    string? ReturnReason = null,
+    int? StabilityProtocolId = null,
+    int? StabilityPullId = null,
+    int? SectionId = null);
 
 // "My Tasks" for the Analyst dashboard. Product/Water/EM/After Cleaning
 // all flow through the same Sample -> TestOrder -> Incubation tables (no
@@ -41,17 +44,21 @@ public class MyTasksService
     private readonly IUserSectionScopeService _scope;
     private readonly TimeProvider _time;
 
-    public MyTasksService(IMicroLimsDbContext db, IUserSectionScopeService scope, TimeProvider? timeProvider = null)
+    private readonly Stability.StabilityReminders? _stability;
+
+    public MyTasksService(IMicroLimsDbContext db, IUserSectionScopeService scope, TimeProvider? timeProvider = null,
+        Stability.StabilityReminders? stability = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _scope = scope;
+        _stability = stability;
     }
 
     // `lab` (a laboratory dashboard) narrows the tasks to that laboratory:
     // its test orders, and media-lot evaluations only from Microbiology
     // material. Without it every laboratory the analyst belongs to counts.
-    public async Task<List<MyTaskDto>> GetMyTasksAsync(int userId, DashboardLabScope? lab = null)
+    public async Task<List<MyTaskDto>> GetMyTasksAsync(int userId, DashboardLabScope? lab = null, CancellationToken ct = default)
     {
         var scope = lab?.LabCode != null ? lab.SectionIds : await _scope.GetReadableSectionIdsAsync(userId);
         var now = _time.GetUtcNow().UtcDateTime;
@@ -194,6 +201,9 @@ public class MyTasksService
                 TestOrderId: null,
                 MediaId: null));
         }
+
+        if (_stability is not null)
+            tasks.AddRange(await _stability.TasksAsync(userId, lab?.LabCode is not null ? lab.SectionIds : null, ct));
 
         return tasks.OrderBy(x => x.DueAt).ToList();
     }

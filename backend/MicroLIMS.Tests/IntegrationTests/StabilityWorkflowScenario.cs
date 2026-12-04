@@ -1,4 +1,6 @@
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Abstractions.Pdf;
+using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.Services.Stability;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
@@ -14,7 +16,8 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 internal sealed class StabilityTestServices
 {
-    public StabilityTestServices(MicroLimsDbContext db, TimeProvider? time = null)
+    public StabilityTestServices(MicroLimsDbContext db, TimeProvider? time = null, IStabilityNotifier? notifier = null,
+        IPdfGenerator? pdf = null, IFileStorageService? storage = null)
     {
         time ??= TimeProvider.System;
         Clock = new LabClock(time, TimeZoneInfo.Utc);
@@ -25,8 +28,17 @@ internal sealed class StabilityTestServices
         Amendments = new StabilityAmendmentService(db, access, Protocols, new SpecificationService(db), Signatures, Clock);
         Chambers = new ChamberService(db, access, Clock);
         Placements = new StabilityPlacementService(db, access, Chambers, Protocols, Clock);
-        Pulls = new StabilityPullService(db, access, Chambers, Placements,
-            new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db, time, Clock), time), Signatures, Clock, scope);
+        var numbers = new ReferenceNumberGenerator(db, time, Clock);
+        Deviations = new StabilityDeviationService(db, access, Chambers, numbers, Clock, notifier ?? new IgnoreNotifications());
+        Pulls = new StabilityPullService(db, access, Chambers, Placements, new ProductWorkflowEngine(db, numbers, time),
+            Signatures, Clock, scope, Deviations);
+        Reminders = new StabilityReminders(db, access, scope, Clock);
+        MyTasks = new MyTasksService(db, scope, time, Reminders);
+        Results = new StabilityResultsService(db, access, new DataExportAuditService(db, time));
+        Reports = new StabilityReportService(db, access, Protocols, Placements, Results, Signatures, Clock,
+            pdf ?? new MicroLIMS.Infrastructure.Pdf.PdfGenerator());
+        Attachments = new StabilityReportAttachments(db, access,
+            storage ?? new UnusedFileStorage(), Clock);
     }
 
     public LabClock Clock { get; }
@@ -36,6 +48,24 @@ internal sealed class StabilityTestServices
     public ChamberService Chambers { get; }
     public StabilityPlacementService Placements { get; }
     public StabilityPullService Pulls { get; }
+    public StabilityDeviationService Deviations { get; }
+    public StabilityReminders Reminders { get; }
+    public MyTasksService MyTasks { get; }
+    public StabilityResultsService Results { get; }
+    public StabilityReportService Reports { get; }
+    public StabilityReportAttachments Attachments { get; }
+
+    private sealed class IgnoreNotifications : IStabilityNotifier
+    {
+        public Task NotifyAsync(int deviationId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    // Accepts staged uploads (an upload stores the object before its version check) and keeps nothing.
+    private sealed class UnusedFileStorage : IFileStorageService
+    {
+        public Task<string> SaveAsync(string fileName, byte[] content) => Task.FromResult(fileName);
+        public Task<byte[]> ReadAsync(string path) => throw new NotSupportedException();
+    }
 }
 
 internal sealed class StabilityWorkflowScenario(PostgresTestFixture fixture)

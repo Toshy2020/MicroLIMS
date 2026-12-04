@@ -72,7 +72,8 @@
       "documents": "المستندات",
       "equipment": "المعدات",
       "materials": "أوساط زرعية ومحاليل وسلالات",
-      "competency": "تأهيلات الكفاءة"
+      "competency": "تأهيلات الكفاءة",
+      "StabilityPull": "مواعيد سحب الثبات"
     }
   }
 }

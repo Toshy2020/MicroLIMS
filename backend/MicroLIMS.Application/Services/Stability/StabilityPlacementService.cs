@@ -95,7 +95,7 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
     public Task<IReadOnlyList<StabilityInventory>> GetInventoryAsync(int protocolId, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, () => ReadInventoryAsync(protocolId, actor, ct), ct);
 
-    private async Task<IReadOnlyList<StabilityInventory>> ReadInventoryAsync(int protocolId, int actor, CancellationToken ct)
+    internal async Task<IReadOnlyList<StabilityInventory>> ReadInventoryAsync(int protocolId, int actor, CancellationToken ct)
     {
         await access.ProtocolAsync(protocolId, actor, SectionAccess.Read, ct);
         var inventory = await (from p in db.StabilityPlacements.AsNoTracking()

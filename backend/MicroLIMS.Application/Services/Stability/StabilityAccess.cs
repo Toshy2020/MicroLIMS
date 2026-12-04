@@ -56,9 +56,7 @@ public sealed class StabilityAccess(IMicroLimsDbContext db, PermissionService pe
         UnitOfWork.RunAsync(db, async () =>
         {
             await RequirePermissionAsync(actor, permission, ct);
-            if (db.Database.IsRelational())
-                await db.Database.ExecuteSqlAsync(
-                    $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.StabilityProtocol})", ct);
+            await LockWritesAsync(db, ct);
             db.CurrentUserId = actor;
             try
             {
@@ -69,6 +67,12 @@ public sealed class StabilityAccess(IMicroLimsDbContext db, PermissionService pe
                 throw new StabilityConcurrencyException(ex);
             }
         }, ct);
+
+    internal static async Task LockWritesAsync(IMicroLimsDbContext db, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.StabilityProtocol})", ct);
+    }
 
     internal void RequireVersion(IVersionedEntity entity)
     {

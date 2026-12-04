@@ -835,11 +835,14 @@ SsoController.Exchange(SsoExchangeRequest, CancellationToken): anonymous
 SsoController.GetMode(CancellationToken): anonymous
 SsoController.Start(CancellationToken): anonymous
 StabilityOperationsController.Assign(Int32, AssignChamberRequest, CancellationToken): SectionHead
+StabilityOperationsController.Excursion(ExcursionRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Inventory(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityOperationsController.LinkTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
 StabilityOperationsController.Move(Int32, MoveStabilityUnitsRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Place(Int32, PlaceStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Pull(Int32, PullStabilityRequest, CancellationToken): SectionHead,Analyst
+StabilityOperationsController.Reminder(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityOperationsController.SaveReminder(Int32, StabilityReminderRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.ApproveAmendment(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.Author(Int32, StabilityPasswordRequest, CancellationToken): SectionHead
@@ -852,6 +855,16 @@ StabilityProtocolsController.Return(Int32, ReturnStabilityRequest, CancellationT
 StabilityProtocolsController.ReturnAmendment(Int32, ReturnStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.SaveAmendment(Int32, AmendmentChange, CancellationToken): SectionHead
 StabilityProtocolsController.SaveDraft(Int32, ProtocolDraft, CancellationToken): SectionHead
+StabilityReportsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
+StabilityReportsController.CreateDraft(Int32, CancellationToken): SectionHead
+StabilityReportsController.Csv(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.DownloadAttachment(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Pdf(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Report(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Results(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.SignConclusion(Int32, SignStabilityConclusionRequest, CancellationToken): SectionHead
+StabilityReportsController.Trend(Int32, String, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.UploadAttachment(Int32, IFormFile, CancellationToken): SectionHead
 StorageConditionsController.Create(SaveStorageConditionRequest, CancellationToken): RdManager
 StorageConditionsController.List(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StorageConditionsController.SetActive(Int32, StorageConditionActiveRequest, CancellationToken): RdManager

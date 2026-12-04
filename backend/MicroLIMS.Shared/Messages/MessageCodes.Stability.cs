@@ -31,6 +31,7 @@ public static partial class MessageCodes
     public const string StabilitySignatureRefused = "Stability.SignatureRefused";
 
     public const string StabilityChamberSectionMismatch = "Stability.ChamberSectionMismatch";
+    public const string StabilityReportOpenPulls = "Stability.ReportOpenPulls";
     public const string StabilityMixedLimitStages = "Stability.MixedLimitStages";
 
     private static Dictionary<string, string[]> StabilityParameters() => new()
@@ -60,6 +61,7 @@ public static partial class MessageCodes
         [StabilityVersionConflict] = [],
         [StabilitySignatureRefused] = [],
         [StabilityChamberSectionMismatch] = [],
+        [StabilityReportOpenPulls] = ["pulls"],
         [StabilityMixedLimitStages] = [],
         [ItemCannotDeleteStabilityProtocol] = ["name"]
     };

@@ -17,8 +17,10 @@ public sealed record PullStabilityRequest(int EquipmentId, int UnitsTaken, strin
 public sealed record LinkTimeZeroRequest(int SampleId, string Password);
 
 public sealed class StabilityPullService(IMicroLimsDbContext db, StabilityAccess access, ChamberService chambers,
-    StabilityPlacementService placements, IProductWorkflowEngine receipt, IElectronicSignatureService signatures, ILabClock clock, IUserSectionScopeService sections)
+    StabilityPlacementService placements, IProductWorkflowEngine receipt, IElectronicSignatureService signatures, ILabClock clock, IUserSectionScopeService sections, StabilityDeviationService deviations)
 {
+    public Task<int> MarkMissedAsync(CancellationToken ct = default) => deviations.MarkMissedAsync(ct);
+
     public Task<StabilityPullResponse> PullAsync(int id, PullStabilityRequest request, int actor, CancellationToken ct = default, string? ipAddress = null) =>
         access.WriteAsync(actor, PermissionConstants.StabilityPull, async () =>
         {

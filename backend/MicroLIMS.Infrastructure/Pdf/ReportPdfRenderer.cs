@@ -1,3 +1,4 @@
+using System.Globalization;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Application.Helpers;
@@ -155,6 +156,8 @@ public class ReportPdfRenderer
             case SignatureBlock b: DrawSignatures(b); break;
             case TableBlock b: DrawTableBlock(b); break;
             case ImageBlock b: DrawImage(b); break;
+            case ParagraphBlock b: DrawParagraph(b.Text); break;
+            case TrendBlock b: DrawTrend(b); break;
             case PageBreakBlock: EnsureSpace(double.MaxValue / 2); break;
         }
     }
@@ -181,6 +184,93 @@ public class ReportPdfRenderer
         {
             _c.Text(_c.Ellipsize(b.Caption!, Width, 7.5, PdfFont.Regular), Left, _y + 1, 7.5, PdfFont.Regular, TextTertiary, PdfAlign.Center, Width);
             _y += captionH;
+        }
+        _y += BlockGap;
+    }
+
+    private void DrawParagraph(string text)
+    {
+        foreach (var line in _c.WrapText(text, Width, 9, PdfFont.Regular))
+        {
+            EnsureSpace(RowLineStep);
+            _c.Text(line, Left, _y, 9, PdfFont.Regular, TextSecondary);
+            _y += RowLineStep;
+        }
+        _y += BlockGap;
+    }
+
+    private static readonly PdfColor[] TrendColors = [PdfColor.FromHex("075985"), PdfColor.FromHex("166534"),
+        PdfColor.FromHex("7E22CE"), PdfColor.FromHex("9A3412"), PdfColor.FromHex("9D174D"), PdfColor.FromHex("155E75")];
+
+    private void DrawTrend(TrendBlock b)
+    {
+        var series = b.Series.Where(s => s.Points.Count > 0).ToList();
+        if (series.Count == 0) return;
+        var points = series.SelectMany(s => s.Points).ToList();
+        var minMonth = points.Min(p => p.Month);
+        var maxMonth = points.Max(p => p.Month);
+        var min = (double)points.Min(p => p.Value);
+        var max = (double)points.Max(p => p.Value);
+        if (min == max)
+        {
+            var padding = Math.Max(Math.Abs(min) * 0.05, 0.01);
+            min -= padding;
+            max += padding;
+        }
+
+        const double height = 118;
+        const double axisLeft = 73;
+        var graphLeft = Left + axisLeft;
+        var graphWidth = Width - axisLeft - 6;
+        EnsureSpace(height + 62);
+        var title = string.IsNullOrWhiteSpace(b.Unit) ? b.Title : $"{b.Title} ({b.Unit})";
+        _c.Text(_c.Ellipsize(title, Width, 9, PdfFont.Bold), Left, _y, 9, PdfFont.Bold, Black);
+        var top = _y + 18;
+        var bottom = top + height;
+        double X(int month) => minMonth == maxMonth
+            ? graphLeft + graphWidth / 2
+            : graphLeft + (month - minMonth) * graphWidth / (maxMonth - minMonth);
+        double Y(double value) => top + (max - value) / (max - min) * height;
+
+        for (var tick = 0; tick <= 4; tick++)
+        {
+            var value = min + (max - min) * tick / 4;
+            var y = Y(value);
+            _c.Line(graphLeft, y, graphLeft + graphWidth, y, Border, 0.45);
+            _c.Text(value.ToString("G5", CultureInfo.InvariantCulture), Left, y - 4, 7, PdfFont.Regular,
+                TextSecondary, PdfAlign.Right, axisLeft - 5);
+        }
+        _c.Line(graphLeft, top, graphLeft, bottom, BorderStrong);
+        var months = points.Select(p => p.Month).Distinct().Order().ToArray();
+        var step = Math.Max(1, (months.Length + 7) / 8);
+        foreach (var month in months.Where((_, i) => i % step == 0).Append(maxMonth).Distinct())
+            _c.Text(month.ToString(CultureInfo.InvariantCulture), X(month) - 12, bottom + 4, 7, PdfFont.Regular,
+                TextSecondary, PdfAlign.Center, 24);
+        _c.Text("Months", graphLeft, bottom + 16, 7, PdfFont.Regular, TextSecondary, PdfAlign.Center, graphWidth);
+
+        for (var i = 0; i < series.Count; i++)
+        {
+            var line = series[i];
+            var color = line.IsLimit ? Danger : TrendColors[i % TrendColors.Length];
+            ReportTrendPoint? last = null;
+            foreach (var point in line.Points.OrderBy(p => p.Month))
+            {
+                var x = X(point.Month);
+                var y = Y((double)point.Value);
+                if (last is not null)
+                    _c.Line(X(last.Month), Y((double)last.Value), x, y, color, line.IsLimit ? 0.65 : 1.2);
+                _c.FillRect(x - 2, y - 2, 4, 4, color);
+                last = point;
+            }
+        }
+        _y = bottom + 28;
+        for (var i = 0; i < series.Count; i++)
+        {
+            EnsureSpace(RowLineStep);
+            _c.FillRect(Left, _y + 2, 6, 6, series[i].IsLimit ? Danger : TrendColors[i % TrendColors.Length]);
+            _c.Text(_c.Ellipsize(series[i].Label, Width - 10, 8, PdfFont.Regular), Left + 10, _y,
+                8, PdfFont.Regular, TextSecondary);
+            _y += RowLineStep;
         }
         _y += BlockGap;
     }
@@ -570,7 +660,9 @@ public class ReportPdfRenderer
         var meaningLines = _c.WrapText(s.Meaning, colW - CardPad * 2, 7, PdfFont.Regular).Count;
         var commentLines = string.IsNullOrWhiteSpace(s.Comment)
             ? 0 : _c.WrapText($"“{s.Comment}”", colW - CardPad * 2, 7, PdfFont.Regular).Count;
-        return CardPad * 2 + 40 + meaningLines * 9 + commentLines * 9;
+        var names = _c.WrapText(s.PrintedName, colW - CardPad * 2, 10, PdfFont.Bold).Count;
+        var metadata = (string.IsNullOrWhiteSpace(s.Username) ? 0 : 9) + (string.IsNullOrWhiteSpace(s.Role) ? 0 : 10);
+        return CardPad * 2 + names * 12 + metadata + 12 + meaningLines * 9 + commentLines * 9;
     }
 
     private void DrawSignatureCard(SignatureEntry s, double x, double w, double height)
@@ -578,14 +670,20 @@ public class ReportPdfRenderer
         _c.FillAndStrokeRect(x, _y, w, height, White, BorderStrong);
 
         var y = _y + CardPad;
-        _c.Text(_c.Ellipsize(s.PrintedName, w - CardPad * 2, 10, PdfFont.Bold), x + CardPad, y, 10, PdfFont.Bold, Black);
-        // The username is what proves two signatures came from different
-        // people - full names collide across accounts.
-        _c.Text($"@{s.Username}", x + CardPad, y + 12, 7, PdfFont.Regular, TextQuaternary);
-        _c.Text(s.Role, x + CardPad, y + 21, 8, PdfFont.Regular, TextTertiary);
-        _c.Text(s.SignedAt, x + CardPad, y + 31, 8, PdfFont.Regular, TextQuaternary);
+        y += _c.TextWrapped(s.PrintedName, x + CardPad, y, w - CardPad * 2, 10, PdfFont.Bold, Black, 12);
+        if (!string.IsNullOrWhiteSpace(s.Username))
+        {
+            _c.Text($"@{s.Username}", x + CardPad, y, 7, PdfFont.Regular, TextQuaternary);
+            y += 9;
+        }
+        if (!string.IsNullOrWhiteSpace(s.Role))
+        {
+            _c.Text(s.Role, x + CardPad, y, 8, PdfFont.Regular, TextTertiary);
+            y += 10;
+        }
+        _c.Text(s.SignedAt, x + CardPad, y, 8, PdfFont.Regular, TextQuaternary);
 
-        var textY = y + 42;
+        var textY = y + 12;
         textY += _c.TextWrapped(s.Meaning, x + CardPad, textY, w - CardPad * 2, 7, PdfFont.Regular, TextQuaternary, 9);
         if (!string.IsNullOrWhiteSpace(s.Comment))
             _c.TextWrapped($"“{s.Comment}”", x + CardPad, textY, w - CardPad * 2, 7, PdfFont.Regular, TextSecondary, 9);

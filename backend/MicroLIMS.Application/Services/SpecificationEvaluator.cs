@@ -7,6 +7,12 @@ namespace MicroLIMS.Application.Services;
 
 public static class SpecificationEvaluator
 {
+    internal static (decimal Lower, decimal Upper) TargetBounds(decimal target, decimal tolerance, ToleranceMode? mode)
+    {
+        var absolute = mode == ToleranceMode.Percent ? target * tolerance / 100m : tolerance;
+        return (target - absolute, target + absolute);
+    }
+
     public static ResultStatus Evaluate(Specification spec, decimal value)
     {
         ArgumentNullException.ThrowIfNull(spec);
@@ -58,12 +64,7 @@ public static class SpecificationEvaluator
                 if (!spec.Target.HasValue || !spec.Tolerance.HasValue)
                     return ResultStatus.LimitsNotConfigured;
 
-                decimal tol = spec.ToleranceMode == ToleranceMode.Percent
-                    ? (spec.Target.Value * spec.Tolerance.Value / 100m)
-                    : spec.Tolerance.Value;
-
-                decimal min = spec.Target.Value - tol;
-                decimal max = spec.Target.Value + tol;
+                var (min, max) = TargetBounds(spec.Target.Value, spec.Tolerance.Value, spec.ToleranceMode);
 
                 if (value < min || value > max)
                     return ResultStatus.OutOfSpecification;

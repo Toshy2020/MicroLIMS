@@ -4,6 +4,7 @@
   "Stability.VersionRequired": "أدخل إصدار سجل الثبات.",
   "Stability.RecordNotFound": "لم يتم العثور على سجل الثبات.",
   "Stability.Invalid": "تحقق من تفاصيل الثبات وحاول مرة أخرى.",
+  "Stability.ReportOpenPulls": "عالج مواعيد السحب هذه قبل اعتماد تقرير الثبات: {{pulls}}.",
   "Stability.TransitionRefused": "هذه العملية غير متاحة في الحالة الحالية لسجل الثبات.",
   "Stability.IndependentApprovalRequired": "يتطلب سجل الثبات اعتمادًا من موقّع مختلف عن مؤلفه.",
   "Stability.ChamberRequired": "اختر حجرة ثبات.",

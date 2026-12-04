@@ -29,6 +29,8 @@ export interface MyWorkTarget {
   taskId?: number;
   equipmentId?: number;
   mediaId?: number;
+  stabilityProtocolId?: number;
+  stabilityPullId?: number;
 }
 
 export interface MyWorkItem {

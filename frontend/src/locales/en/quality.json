@@ -182,6 +182,7 @@
       "DocumentMaster": "Document",
       "DocumentRevision": "Document revision",
       "AuditTrailReviewFinding": "Audit trail review finding",
+      "StabilityProtocol": "Stability protocol",
       "QualityRecord": "Quality record",
       "WaterSamplingConfiguration": "Water limit (point + test)",
       "RoomTestConfiguration": "EM limit (room + test)",

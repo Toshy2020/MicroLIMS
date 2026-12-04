@@ -31,7 +31,7 @@ public sealed class StabilityProtocolService(IMicroLimsDbContext db, StabilityAc
     public Task<StabilityProtocolDetail> GetAsync(int id, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, () => ReadDetailAsync(id, actor, ct), ct);
 
-    private async Task<StabilityProtocolDetail> ReadDetailAsync(int id, int actor, CancellationToken ct)
+    internal async Task<StabilityProtocolDetail> ReadDetailAsync(int id, int actor, CancellationToken ct)
     {
         var protocol = await access.ProtocolAsync(id, actor, SectionAccess.Read, ct);
         var batches = await db.StabilityBatches.AsNoTracking().Where(b => b.ProtocolId == id).OrderBy(b => b.Id)

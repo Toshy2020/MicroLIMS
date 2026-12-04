@@ -64,17 +64,17 @@
 ### FS-STB-008
 **Satisfies:** URS-STB-008
 **Function:** A missed-window pull is closed to execution and creates one linked deviation. Its units remain in inventory. My Work uses the laboratory's working-day reminder setting. The Section Head, R&D Manager and QA receive notifications. A chamber excursion links affected studies to a deviation, whose disposition governs whether pulls proceed.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 4)
+**Code:** `backend/MicroLIMS.API/BackgroundServices/StabilityPullWorker.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityDeviationService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityReminders.cs`, `backend/MicroLIMS.Application/Services/MyWork/Sources/StabilityPullSource.cs`
 **Verified by:** Planned verification
 
 ### FS-STB-009
 **Satisfies:** URS-STB-009
 **Function:** The study reports effective results by condition, batch, time point and test, with trends and a logged CSV export. The report captures the protocol, amendments, inventory, linked investigations and attachments. Completion requires resolved pulls, a signed Section Head conclusion and approval by a different R&D Manager. Issuance freezes the snapshot and displays each signer's printed name, time with zone and signature meaning. External shelf-life evaluations can be attached.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 4)
+**Code:** `backend/MicroLIMS.Application/Services/Stability/StabilityResultsService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityReportService.cs`, `backend/MicroLIMS.API/Controllers/Stability/StabilityReportsController.cs`
 **Verified by:** Planned verification
 
 ### FS-STB-010
 **Satisfies:** URS-STB-010
 **Function:** Authorized users can access the conditions register, study editor, placement and pull forms, results grid, trends, reports and stability identifiers on linked samples.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 5)
+**Code:** `backend/MicroLIMS.API/Controllers/Stability/StorageConditionsController.cs`, `backend/MicroLIMS.API/Controllers/Stability/StabilityProtocolsController.cs`, `backend/MicroLIMS.API/Controllers/Stability/StabilityOperationsController.cs`, `backend/MicroLIMS.API/Controllers/Stability/StabilityReportsController.cs`
 **Verified by:** Planned verification

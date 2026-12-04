@@ -111,8 +111,8 @@ A protocol is written by the Section Head of the stability laboratory and contai
 | Permission | Default holders | Allows |
 |---|---|---|
 | `Stability.View` | Section Head, Reviewer, Analyst, QC Manager, QA, R&D Manager | Read studies of their laboratory (QA and R&D Manager: all) |
-| `Stability.Manage` | Section Head | Write protocols and amendments, sign as author, record placements and chamber assignments, link time zero, write the conclusion |
-| `Stability.Pull` | Analyst, Section Head | Pull, move units, record excursions |
+| `Stability.Manage` | Section Head | Write protocols and amendments, sign as author, record chamber assignments, link time zero, write the conclusion |
+| `Stability.Pull` | Analyst, Section Head | Record placements, pull, move units, record excursions |
 | `Stability.Approve` | R&D Manager | Approve protocols, amendments, discontinuation, summary reports; maintain conditions |
 
 - The author of a protocol or amendment cannot approve it. Section scope applies.

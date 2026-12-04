@@ -28,9 +28,11 @@ public sealed class StabilityOperationsConfiguration :
         b.HasOne<Sample>().WithMany().HasForeignKey(p => p.SampleId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(p => p.PulledByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ElectronicSignature>().WithMany().HasForeignKey(p => p.JustificationSignatureId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Equipment>().WithMany().HasForeignKey(p => p.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ElectronicSignature>().WithMany().HasForeignKey(p => p.TimeZeroSignatureId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<QualityRecord>().WithMany().HasForeignKey(p => p.DeviationRecordId).OnDelete(DeleteBehavior.Restrict);
 
-        b.HasOne<Sample>().WithOne(s => s.StabilityPull).HasForeignKey<Sample>(s => s.StabilityPullId)
+        b.HasMany<Sample>().WithOne(s => s.StabilityPull).HasForeignKey(s => s.StabilityPullId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,6 +1,7 @@
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
@@ -288,8 +289,19 @@ public class SpecificationService
                 "Related-substance rows have no label claim.");
     }
 
-    public async Task ValidateAsync(Specification spec, CancellationToken cancellationToken = default)
+    public Task ValidateAsync(Specification spec, CancellationToken cancellationToken = default) =>
+        ValidateAsync(spec, _db.Specifications.Routine().Where(s => s.Id != spec.Id), null, cancellationToken);
+
+    internal Task ValidateStabilityAsync(Specification spec, IReadOnlyList<Specification> resultingRows, CancellationToken cancellationToken) =>
+        ValidateAsync(spec, null, resultingRows.Where(row => !ReferenceEquals(row, spec)).ToList(), cancellationToken);
+
+    private async Task ValidateAsync(Specification spec, IQueryable<Specification>? routineRows,
+        IReadOnlyList<Specification>? candidateRows, CancellationToken cancellationToken)
     {
+        Task<bool> HasConflictingRowAsync(Expression<Func<Specification, bool>> predicate, CancellationToken ct) =>
+            routineRows is not null
+                ? routineRows.AnyAsync(predicate, ct)
+                : Task.FromResult(candidateRows?.Any(predicate.Compile()) ?? false);
         if (spec.RelatedSubstanceRow.HasValue && spec.LimitType == LimitType.NotMoreThan && !(spec.UpperLimit > 0m))
             throw new BusinessRuleException(
                 MessageCodes.SpecificationRelatedSubstanceLimitPositive,
@@ -299,10 +311,10 @@ public class SpecificationService
         // Grades match case-insensitively ("In-house" = "in-house"); reuse the item's
         // existing spelling so exact-match lookups see one value per item.
         var grade = spec.Grade?.ToLower();
-        if (grade is not null)
+        if (grade is not null && routineRows is not null)
         {
-            var existing = await _db.Specifications.Routine()
-                .Where(s => s.ItemId == spec.ItemId && s.Id != spec.Id && !s.IsRetired && s.Grade != null && s.Grade.ToLower() == grade)
+            var existing = await routineRows
+                .Where(s => s.ItemId == spec.ItemId && !s.IsRetired && s.Grade != null && s.Grade.ToLower() == grade)
                 .Select(s => s.Grade).FirstOrDefaultAsync(cancellationToken);
             if (existing is not null) spec.Grade = existing;
         }
@@ -366,9 +378,9 @@ public class SpecificationService
         // clearer message wins over the parameter-name duplicate below.
         if (spec.HplcMethodAnalyteId is int methodAnalyteId && spec.RelatedSubstanceRow is null)
         {
-            var duplicateAnalyteBasis = await _db.Specifications.Routine().AnyAsync(
+            var duplicateAnalyteBasis = await HasConflictingRowAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == methodAnalyteId
-                     && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
+                     && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired
                      && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
                 cancellationToken);
             if (duplicateAnalyteBasis)
@@ -379,9 +391,9 @@ public class SpecificationService
 
         if (spec.IcpTestElementId is int icpElementId)
         {
-            var duplicateElementBasis = await _db.Specifications.Routine().AnyAsync(
+            var duplicateElementBasis = await HasConflictingRowAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.IcpTestElementId == icpElementId
-                     && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
+                     && s.ResultBasis == spec.ResultBasis && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired
                      && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
                 cancellationToken);
             if (duplicateElementBasis)
@@ -394,10 +406,10 @@ public class SpecificationService
         // that key replaces the parameter-name check, so rows may share a parameter name.
         if (spec.RelatedSubstanceRow is RelatedSubstanceRow kind)
         {
-            var relatedDuplicate = await _db.Specifications.Routine().AnyAsync(
+            var relatedDuplicate = await HasConflictingRowAsync(
                 s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.RelatedSubstanceRow == kind
                      && s.HplcMethodImpurityId == spec.HplcMethodImpurityId
-                     && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
+                     && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired
                      && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
                 cancellationToken);
             if (relatedDuplicate)
@@ -428,9 +440,9 @@ public class SpecificationService
             }
         }
 
-        var duplicate = spec.RelatedSubstanceRow is null && await _db.Specifications.Routine().AnyAsync(
+        var duplicate = spec.RelatedSubstanceRow is null && await HasConflictingRowAsync(
             s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ParameterName == spec.ParameterName
-                 && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired
+                 && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired
                  && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
             cancellationToken);
         if (duplicate)
@@ -470,8 +482,8 @@ public class SpecificationService
                     MessageCodes.SpecificationDissolutionOnlyForDissolutionTests,
                     "DissolutionQ specifications are only allowed for Dissolution tests.");
 
-            var duplicateDissolution = await _db.Specifications.Routine().AnyAsync(
-                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
+            var duplicateDissolution = await HasConflictingRowAsync(
+                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired,
                 cancellationToken);
             if (duplicateDissolution)
                 throw new BusinessRuleException(
@@ -493,8 +505,8 @@ public class SpecificationService
                     MessageCodes.SpecificationDisintegrationOnlyForDisintegrationTests,
                     "DisintegrationTime specifications are only allowed for Disintegration tests.");
 
-            var duplicateDisintegration = await _db.Specifications.Routine().AnyAsync(
-                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
+            var duplicateDisintegration = await HasConflictingRowAsync(
+                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired,
                 cancellationToken);
             if (duplicateDisintegration)
                 throw new BusinessRuleException(
@@ -516,8 +528,8 @@ public class SpecificationService
                     MessageCodes.SpecificationWeightVariationOnlyForWeightVariationTests,
                     "WeightVariation specifications are only allowed for WeightVariation tests.");
 
-            var duplicateWeightVariation = await _db.Specifications.Routine().AnyAsync(
-                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && s.Id != spec.Id && !s.IsRetired,
+            var duplicateWeightVariation = await HasConflictingRowAsync(
+                s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.ProductionStageRole == spec.ProductionStageRole && !s.IsRetired,
                 cancellationToken);
             if (duplicateWeightVariation)
                 throw new BusinessRuleException(
@@ -603,7 +615,7 @@ public class SpecificationService
                 if (neededRole != MoistureRole.None)
                 {
                     var opposite = neededRole == MoistureRole.LossOnDrying ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                    if (await _db.Specifications.Routine().AnyAsync(s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
+                    if (await HasConflictingRowAsync(s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
                              && (s.Grade == null ? null : s.Grade.ToLower()) == grade
                              && s.ResultBasis == opposite, cancellationToken))
                         throw new BusinessRuleException(
@@ -631,9 +643,9 @@ public class SpecificationService
 
                 if (isContent)
                 {
-                    var conflict = await _db.Specifications.Routine().AnyAsync(
+                    var conflict = await HasConflictingRowAsync(
                         s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == spec.HplcMethodAnalyteId
-                             && s.Id != spec.Id && !s.IsRetired && s.ResultBasis != spec.ResultBasis
+                             && !s.IsRetired && s.ResultBasis != spec.ResultBasis
                              && s.ProductionStageRole == spec.ProductionStageRole && (s.Grade == null ? null : s.Grade.ToLower()) == grade,
                         cancellationToken);
                     if (conflict)
@@ -643,9 +655,9 @@ public class SpecificationService
                 }
                 else if (isClaim)
                 {
-                    var conflict = await _db.Specifications.Routine().AnyAsync(
+                    var conflict = await HasConflictingRowAsync(
                         s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.HplcMethodAnalyteId == spec.HplcMethodAnalyteId
-                             && s.Id != spec.Id && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
+                             && !s.IsRetired && s.ProductionStageRole == spec.ProductionStageRole
                              && (s.Grade == null ? null : s.Grade.ToLower()) == grade
                              && (s.ResultBasis == ResultBasis.PercentAsIs || s.ResultBasis == ResultBasis.PercentDriedBasis || s.ResultBasis == ResultBasis.PercentAnhydrousBasis),
                         cancellationToken);
@@ -760,8 +772,8 @@ public class SpecificationService
             if (neededRole != MoistureRole.None)
             {
                 var otherBasis = spec.ResultBasis == ResultBasis.PercentDriedBasis ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                if (await _db.Specifications.Routine().AnyAsync(
-                        s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ResultBasis == otherBasis,
+                if (await HasConflictingRowAsync(
+                        s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && !s.IsRetired && s.ResultBasis == otherBasis,
                         cancellationToken))
                     throw new BusinessRuleException(
                         MessageCodes.SpecificationTitrationBothMoistureBasesConflict,
@@ -862,8 +874,8 @@ public class SpecificationService
                     }
 
                     var otherBasis = spec.ResultBasis == ResultBasis.PercentDriedBasis ? ResultBasis.PercentAnhydrousBasis : ResultBasis.PercentDriedBasis;
-                    if (await _db.Specifications.Routine().AnyAsync(
-                            s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && s.Id != spec.Id && !s.IsRetired && s.ResultBasis == otherBasis,
+                    if (await HasConflictingRowAsync(
+                            s => s.ItemId == spec.ItemId && s.TestCode == spec.TestCode && !s.IsRetired && s.ResultBasis == otherBasis,
                             cancellationToken))
                         throw new BusinessRuleException(
                             MessageCodes.SpecificationUvBothMoistureBasesConflict,

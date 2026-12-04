@@ -76,10 +76,13 @@ public static class PlanWindowCalculator
     }
 
     // The working day on or before the date.
-    public static DateOnly PreviousWorkingDay(DateOnly date, int workingWeekdays, IReadOnlySet<DateOnly> nonWorkingDates)
+    public static DateOnly PreviousWorkingDay(DateOnly date, int workingWeekdays, IReadOnlySet<DateOnly> nonWorkingDates) =>
+        PreviousWorkingDay(date, candidate => IsWorkingDay(candidate, workingWeekdays, nonWorkingDates));
+
+    internal static DateOnly PreviousWorkingDay(DateOnly date, Func<DateOnly, bool> isWorkingDay)
     {
         var d = date;
-        for (var i = 0; i < 400 && !IsWorkingDay(d, workingWeekdays, nonWorkingDates); i++)
+        for (var i = 0; i < 400 && d > DateOnly.MinValue && !isWorkingDay(d); i++)
             d = d.AddDays(-1);
         return d;
     }

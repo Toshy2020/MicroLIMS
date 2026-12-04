@@ -42,8 +42,10 @@ public static class SpecificationLookup
     // none (not a Finished Product sample, or an unreconciled stage).
     public static async Task<ProductionStageRole?> SampleStageRoleAsync(IMicroLimsDbContext db, int sampleId, CancellationToken cancellationToken = default) =>
         await db.Samples
-            .Where(s => s.Id == sampleId && s.ProductionStageRef != null)
-            .Select(s => (ProductionStageRole?)s.ProductionStageRef!.Role)
+            .Where(s => s.Id == sampleId)
+            .Select(s => s.StabilityPullId != null
+                ? ProductionStageRole.Stability
+                : s.ProductionStageRef == null ? (ProductionStageRole?)null : s.ProductionStageRef.Role)
             .FirstOrDefaultAsync(cancellationToken);
 
     // The grade recorded at receiving, or null (ungraded / unknown sample).

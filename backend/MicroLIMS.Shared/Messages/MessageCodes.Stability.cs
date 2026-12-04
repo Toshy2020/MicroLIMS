@@ -10,6 +10,29 @@ public static partial class MessageCodes
     public const string StabilityConditionDuplicateCode = "Stability.ConditionDuplicateCode";
     public const string ItemCannotDeleteStabilityProtocol = "Item.CannotDeleteStabilityProtocol";
 
+    public const string StabilityVersionRequired = "Stability.VersionRequired";
+    public const string StabilityRecordNotFound = "Stability.RecordNotFound";
+    public const string StabilityInvalid = "Stability.Invalid";
+    public const string StabilityTransitionRefused = "Stability.TransitionRefused";
+    public const string StabilityIndependentApprovalRequired = "Stability.IndependentApprovalRequired";
+    public const string StabilityChamberRequired = "Stability.ChamberRequired";
+    public const string StabilityChamberConditionMismatch = "Stability.ChamberConditionMismatch";
+    public const string StabilityCalibrationExpired = "Stability.CalibrationExpired";
+    public const string StabilityInsufficientUnits = "Stability.InsufficientUnits";
+    public const string StabilityPullNotOpen = "Stability.PullNotOpen";
+    public const string StabilityPullWindowClosed = "Stability.PullWindowClosed";
+    public const string StabilityExplicitTestsNotAssigned = "Stability.ExplicitTestsNotAssigned";
+    public const string StabilityPlacementAlreadyExists = "Stability.PlacementAlreadyExists";
+    public const string StabilityTimeZeroSampleInvalid = "Stability.TimeZeroSampleInvalid";
+    public const string StabilityChamberOccupied = "Stability.ChamberOccupied";
+    public const string StabilitySetupMissing = "Stability.SetupMissing";
+
+    public const string StabilityVersionConflict = "Stability.VersionConflict";
+    public const string StabilitySignatureRefused = "Stability.SignatureRefused";
+
+    public const string StabilityChamberSectionMismatch = "Stability.ChamberSectionMismatch";
+    public const string StabilityMixedLimitStages = "Stability.MixedLimitStages";
+
     private static Dictionary<string, string[]> StabilityParameters() => new()
     {
         [StabilityRoleCannotHoldPermissions] = ["conflicts"],
@@ -18,6 +41,26 @@ public static partial class MessageCodes
         [StabilityConditionInUse] = [],
         [StabilityConditionInvalid] = [],
         [StabilityConditionDuplicateCode] = [],
+        [StabilityVersionRequired] = [],
+        [StabilityRecordNotFound] = [],
+        [StabilityInvalid] = [],
+        [StabilityTransitionRefused] = [],
+        [StabilityIndependentApprovalRequired] = [],
+        [StabilityChamberRequired] = [],
+        [StabilityChamberConditionMismatch] = [],
+        [StabilityCalibrationExpired] = [],
+        [StabilityInsufficientUnits] = ["available", "required", "shortfall"],
+        [StabilityPullNotOpen] = ["date"],
+        [StabilityPullWindowClosed] = ["date"],
+        [StabilityExplicitTestsNotAssigned] = [],
+        [StabilityPlacementAlreadyExists] = [],
+        [StabilityTimeZeroSampleInvalid] = [],
+        [StabilityChamberOccupied] = [],
+        [StabilitySetupMissing] = [],
+        [StabilityVersionConflict] = [],
+        [StabilitySignatureRefused] = [],
+        [StabilityChamberSectionMismatch] = [],
+        [StabilityMixedLimitStages] = [],
         [ItemCannotDeleteStabilityProtocol] = ["name"]
     };
 }

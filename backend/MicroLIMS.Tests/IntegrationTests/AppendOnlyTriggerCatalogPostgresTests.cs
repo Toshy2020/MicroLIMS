@@ -37,6 +37,8 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["StabilityStudyConditions"] = Update | Delete,
         ["StabilityTimePoints"] = Update | Delete,
         ["StabilityTimePointTests"] = Update | Delete,
+        ["StabilityUnitMoves"] = Update | Delete,
+        ["StabilityDiscontinuations"] = Update | Delete,
         ["AuditEventChanges"] = Update | Delete,
         ["ArchivedRecords"] = Update | Delete,
         ["DataExportLogs"] = Update | Delete,

@@ -76,6 +76,9 @@ public interface IMicroLimsDbContext
     DbSet<StabilityAmendment> StabilityAmendments { get; }
     DbSet<StorageCondition> StorageConditions { get; }
     DbSet<StabilityPlacement> StabilityPlacements { get; }
+    DbSet<ChamberConditionAssignment> ChamberConditionAssignments { get; }
+    DbSet<StabilityUnitMove> StabilityUnitMoves { get; }
+    DbSet<StabilityDiscontinuation> StabilityDiscontinuations { get; }
     DbSet<StabilityPull> StabilityPulls { get; }
     DbSet<SpecificationStage> SpecificationStages { get; }
     DbSet<SupplierStatedAttribute> SupplierStatedAttributes { get; }

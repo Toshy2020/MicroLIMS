@@ -49,8 +49,7 @@ public sealed class RetestSampleFactory(IMicroLimsDbContext db, ReferenceNumberG
     // retest spin-off - deliberately does NOT copy SamplePreparation (the
     // new sample "starts fresh": NeedsPreparation, no prep row) or
     // TestOrders (the caller adds only the tests actually selected for
-    // retest). OriginSampleId is the only link back to the sample whose
-    // approval decision created it.
+    // retest). OriginSampleId records the source sample and StabilityPullId preserves its protocol limits.
     private Sample BuildRetestSample(Sample original, string referenceNumber, int causeOfTestingId, int receivedByUserId, string oosGroupCode)
     {
         return new Sample
@@ -79,6 +78,7 @@ public sealed class RetestSampleFactory(IMicroLimsDbContext db, ReferenceNumberG
             Status = SampleStatus.Received,
             PreparationStatus = SamplePreparationStatus.NeedsPreparation,
             OriginSampleId = original.Id,
+            StabilityPullId = original.StabilityPullId,
             CustomerId = original.CustomerId,
             OosGroupCode = oosGroupCode
         };

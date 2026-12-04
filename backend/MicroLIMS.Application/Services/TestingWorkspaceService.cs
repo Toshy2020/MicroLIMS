@@ -8,6 +8,7 @@ using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Services.Stability;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Responses;
 
@@ -519,8 +520,11 @@ public class TestingWorkspaceService : ITestWorkspaceService
         var sopCaptureStartDateUtc = _sopCaptureStartDateReader is null
             ? null
             : await _sopCaptureStartDateReader.GetStartDateUtcAsync(ct);
+        var calibrationWarnings = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(_db, samples, ct);
         foreach (var dto in result)
         {
+            if (calibrationWarnings.Contains(dto.Id))
+                dto.Warnings = StabilitySampleWarning.AddTo(dto.Warnings);
             dto.LabTimeZoneId = _labTimeZoneId;
             dto.SopCaptureStartDateUtc = sopCaptureStartDateUtc;
         }
@@ -589,6 +593,15 @@ public class TestingWorkspaceService : ITestWorkspaceService
         var ids = assignedAnalystIds.Where(id => id != null).Select(id => id!.Value).Distinct().ToList();
         if (ids.Count == 0) return new Dictionary<int, string>();
         return await _db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+    }
+
+    internal static async Task<SampleDto> ToStoredDtoAsync(IMicroLimsDbContext db, Sample sample, DateTime nowUtc, CancellationToken ct)
+    {
+        var dto = ToDto(sample, nowUtc: nowUtc);
+        var affected = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(db, [sample], ct);
+        if (affected.Contains(sample.Id))
+            dto.Warnings = StabilitySampleWarning.AddTo(dto.Warnings);
+        return dto;
     }
 
     public static SampleDto ToDto(

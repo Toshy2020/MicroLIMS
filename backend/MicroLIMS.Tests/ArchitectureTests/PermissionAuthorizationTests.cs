@@ -48,12 +48,6 @@ public class PermissionAuthorizationTests
         Assert.Empty(used.Except(PermissionConstants.Enforced));
     }
 
-    private static readonly HashSet<string> ProvisionedAheadOfEnforcement = new()
-    {
-        PermissionConstants.StabilityManage,
-        PermissionConstants.StabilityPull
-    };
-
     [Fact]
     public void EveryEnforcedCode_IsCheckedSomewhere()
     {
@@ -68,9 +62,7 @@ public class PermissionAuthorizationTests
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToHashSet();
 
-        Assert.Empty(PermissionConstants.Enforced.Except(referenced).Except(ProvisionedAheadOfEnforcement).Order(StringComparer.Ordinal));
-        // A provisioned code leaves this list when a service or endpoint starts checking it.
-        Assert.Empty(ProvisionedAheadOfEnforcement.Intersect(referenced).Order(StringComparer.Ordinal));
+        Assert.Empty(PermissionConstants.Enforced.Except(referenced).Order(StringComparer.Ordinal));
     }
 
     [Fact]

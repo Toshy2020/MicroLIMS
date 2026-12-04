@@ -61,11 +61,23 @@ public sealed class QaWriteRefusalPostgresTests
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);
 
+        // Stability.Manage and Stability.Pull joined the set in R5 lane 2 (D3 Task 1); their endpoints arrive in
+        // lane 3. Until then no endpoint may use them; once one does, this fails until a descriptor is added here.
+        var codesWithoutEndpointsYet = new[] { PermissionConstants.StabilityManage, PermissionConstants.StabilityPull };
+        Assert.Empty(typeof(MicroLIMS.API.Controllers.ItemController).Assembly.GetTypes()
+            .Where(t => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(t))
+            .SelectMany(t => t.GetMethods().Cast<System.Reflection.MemberInfo>().Prepend(t))
+            .SelectMany(m => m.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>())
+            .Where(a => a.Policy is not null && codesWithoutEndpointsYet.Contains(a.Policy)));
+
         var expectedCodes = SegregationOfDutiesRules.GxpExecutionAndApprovalCodes
             .Where(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove)
+            .Where(c => !codesWithoutEndpointsYet.Contains(c))
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
         Assert.Equal(32, expectedCodes.Count);
+        Assert.Equal(34, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes
+            .Count(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove));
 
         var descriptors = BuildWriteDescriptors();
         // Several endpoints may share one code; every code must be covered by at least one descriptor.

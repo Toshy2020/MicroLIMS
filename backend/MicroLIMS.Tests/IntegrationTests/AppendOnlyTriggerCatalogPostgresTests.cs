@@ -38,6 +38,8 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["StabilityTimePoints"] = Update | Delete,
         ["StabilityTimePointTests"] = Update | Delete,
         ["StabilityUnitMoves"] = Update | Delete,
+        ["StabilityReports"] = Update | Delete,
+        ["StabilityReportAttachments"] = Insert | Update | Delete,
         ["StabilityDiscontinuations"] = Update | Delete,
         ["AuditEventChanges"] = Update | Delete,
         ["ArchivedRecords"] = Update | Delete,
@@ -78,6 +80,9 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["InstrumentReadingUses"] = Update | Delete,
         ["BalanceCheckRecords"] = Update | Delete,
         ["BalanceCheckResults"] = Update | Delete,
+        ["RetainedSampleEvents"] = Update | Delete,
+        ["DisposalRequests"] = Update | Delete,
+        ["DisposalRequestItems"] = Insert | Update | Delete,
     };
 
     // Non-append-only column guards: the table stays mutable, but these exact

@@ -88,7 +88,10 @@ function pickReceivingDraft(values: { rows: ReceiveRowItem[] }): Partial<{ rows:
       expDate: r.expDate,
       targetSectionIds: r.targetSectionIds ? [...r.targetSectionIds] : undefined,
       gradeOptions: r.gradeOptions ? [...r.gradeOptions] : undefined,
-      grade: r.grade
+      grade: r.grade,
+      retentionQuantity: r.retentionQuantity,
+      retentionSectionId: r.retentionSectionId,
+      retentionQuantityUnit: r.retentionQuantityUnit
     }))
   };
 }
@@ -112,6 +115,9 @@ const createEmptyRow = (defaultValues?: Partial<ReceiveRowItem>): ReceiveRowItem
   controlNumber: defaultValues?.controlNumber ?? "",
   mfgDate: defaultValues?.mfgDate ?? "",
   expDate: defaultValues?.expDate ?? "",
+  retentionQuantity: defaultValues?.retentionQuantity ?? "",
+  retentionSectionId: defaultValues?.retentionSectionId,
+  retentionQuantityUnit: defaultValues?.retentionQuantityUnit ?? "",
   errors: {}
 });
 
@@ -413,6 +419,20 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
           errors.productionStage = t("newSample.validation.stageRequired");
           isValid = false;
         }
+
+        const hasRetentionQty = Boolean(row.retentionQuantity && row.retentionQuantity.trim() !== "");
+        const hasRetentionUnit = Boolean(row.retentionQuantityUnit && row.retentionQuantityUnit.trim() !== "");
+        if (hasRetentionQty || hasRetentionUnit) {
+          const parsedRetention = Number(row.retentionQuantity?.trim());
+          if (!hasRetentionQty || Number.isNaN(parsedRetention) || parsedRetention <= 0 || parsedRetention >= 1_000_000) {
+            errors.retentionQuantity = t("newSample.validation.retentionQuantityInvalid");
+            isValid = false;
+          }
+          if (!hasRetentionUnit) {
+            errors.retentionQuantityUnit = t("newSample.validation.retentionUnitRequired");
+            isValid = false;
+          }
+        }
       } else if (category === "water") {
         if (!row.departmentId) {
           errors.departmentId = t("newSample.validation.departmentRequired");
@@ -505,7 +525,16 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
           expDate: row.expDate || null,
           productionStage: cat === "product" ? row.productionStage || null : null,
           targetSectionIds: labMode.kind === "fixed" ? [labMode.sectionId] : row.targetSectionIds || [],
-          grade: row.gradeOptions?.length ? row.grade || null : null
+          grade: row.gradeOptions?.length ? row.grade || null : null,
+          ...(row.retentionQuantity?.trim() && row.retentionQuantityUnit?.trim()
+            ? {
+                retentionQuantity: Number(row.retentionQuantity.trim()),
+                retentionQuantityUnit: row.retentionQuantityUnit.trim(),
+                ...(row.retentionSectionId != null && row.targetSectionIds?.includes(row.retentionSectionId)
+                  ? { retentionSectionId: row.retentionSectionId }
+                  : {})
+              }
+            : {})
         }))
       };
     }

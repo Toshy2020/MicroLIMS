@@ -90,6 +90,7 @@ export interface CreatedSampleRef {
 
 // Mirrors backend SampleDto exactly.
 export interface SampleRecord {
+  stability?: import("../../../services/stabilityService").SampleStability | null;
   customerId?: number | null;
   id?: number;
   sampleId: number;
@@ -184,10 +185,14 @@ export interface ItemBasedReceiveRequest {
   targetSectionIds: number[];
   // Grade stated on the supplier's CoA - required when the item has graded specifications.
   grade?: string | null;
+  retentionQuantity?: number | null;
+  retentionQuantityUnit?: string | null;
+  retentionSectionId?: number;
 }
 
 // Mirrors backend ReceiptLabOptionDto (GET /samples/receipt-labs?itemId=).
 export interface ReceiptLabOption {
+  canWrite?: boolean;
   sectionId: number;
   sectionCode: string;
   sectionName: string;
@@ -324,6 +329,9 @@ export interface ReceiveRowItem {
   grade?: string;
   // Raw materials: optional supplier CoA, uploaded once the sample is created.
   coaFile?: File | null;
+  retentionQuantity?: string;
+  retentionQuantityUnit?: string;
+  retentionSectionId?: number;
   errors?: Record<string, string>;
 }
 

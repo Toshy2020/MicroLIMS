@@ -317,7 +317,7 @@ jobs:
 
   # ---------------------------------------------------------------------
   # Specification documents: IDs, cross-references, headers and code
-  # locations in documents/. Node built-ins only, no install step.
+  # locations in documents/, plus browser-free capture tool tests.
   # ---------------------------------------------------------------------
   documents:
     name: Document checks
@@ -329,7 +329,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Checker tests
         # Node 22 treats a bare directory argument as a module path, so the
@@ -338,6 +338,17 @@ jobs:
 
       - name: Check documents
         run: node scripts/docs/check-documents.mjs documents
+
+      - name: Check generated user manual
+        run: node scripts/docs/build-manual.mjs --check
+
+      - name: Screenshot tool unit tests
+        working-directory: tools/screenshots
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          npm ci
+          npm test
 
   # ---------------------------------------------------------------------
   # Traceability check and release test evidence.

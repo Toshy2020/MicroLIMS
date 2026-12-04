@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Retention;
 using MicroLIMS.Domain.Entities.Stability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -111,6 +112,16 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<StabilityUnitMove> StabilityUnitMoves => Set<StabilityUnitMove>();
     public DbSet<StabilityDiscontinuation> StabilityDiscontinuations => Set<StabilityDiscontinuation>();
     public DbSet<StabilityPull> StabilityPulls => Set<StabilityPull>();
+    public DbSet<ChamberExcursion> ChamberExcursions => Set<ChamberExcursion>();
+    public DbSet<StabilitySectionSetting> StabilitySectionSettings => Set<StabilitySectionSetting>();
+    public DbSet<StabilityReport> StabilityReports => Set<StabilityReport>();
+    public DbSet<StabilityReportAttachment> StabilityReportAttachments => Set<StabilityReportAttachment>();
+    public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
+    public DbSet<RetainedSample> RetainedSamples => Set<RetainedSample>();
+    public DbSet<RetentionRule> RetentionRules => Set<RetentionRule>();
+    public DbSet<DisposalRequest> DisposalRequests => Set<DisposalRequest>();
+    public DbSet<DisposalRequestItem> DisposalRequestItems => Set<DisposalRequestItem>();
+    public DbSet<RetainedSampleEvent> RetainedSampleEvents => Set<RetainedSampleEvent>();
     public DbSet<SpecificationStage> SpecificationStages => Set<SpecificationStage>();
     public DbSet<SupplierStatedAttribute> SupplierStatedAttributes => Set<SupplierStatedAttribute>();
     public DbSet<Media> Media => Set<Media>();
@@ -665,8 +676,20 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         }
     }
 
+    // Transaction commit and rollback use the same flush/discard lifecycle as live signals.
+    private readonly List<Func<Task>> _afterCommit = new();
+
+    public void AfterCommit(Func<Task> callback) => _afterCommit.Add(callback);
+
     public async Task FlushSignalsAsync(CancellationToken cancellationToken = default)
     {
+        var callbacks = _afterCommit.ToArray();
+        _afterCommit.Clear();
+        foreach (var callback in callbacks)
+        {
+            try { await callback(); }
+            catch (Exception ex) { _logger?.LogError(ex, "Post-commit callback failed"); }
+        }
         var batch = DrainPendingSignals();
         if (batch is null || _signalPublisher is null)
             return;
@@ -681,24 +704,11 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         }
     }
 
-    internal void FlushSignalsSync()
-    {
-        var batch = DrainPendingSignals();
-        if (batch is null || _signalPublisher is null)
-            return;
-
-        try
-        {
-            _signalPublisher.PublishAsync(batch, CancellationToken.None).GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Live signal publish failed for {Count} signal(s) after commit", batch.Length);
-        }
-    }
+    internal void FlushSignalsSync() => FlushSignalsAsync().GetAwaiter().GetResult();
 
     public void DiscardSignals()
     {
+        _afterCommit.Clear();
         lock (_signalsLock)
         {
             _pendingSignals.Clear();

@@ -17,7 +17,10 @@ public sealed record MoveStabilityUnitsRequest(int FromEquipmentId, int ToEquipm
 public sealed record ChamberStock(int EquipmentId, long UnitsPlaced, long UnitsPulled, long UnitsMovedIn, long UnitsMovedOut, long UnitsLeft);
 public sealed record StabilityInventory(int PlacementId, uint Version, int BatchId, int StudyConditionId, long UnitsPlaced,
     long UnitsPulled, long UnitsMoved, long UnitsLeft, long UnitsNeeded, long Shortfall, IReadOnlyList<ChamberStock> Chambers,
-    IReadOnlyList<StabilityPullResponse> Pulls, IReadOnlyList<StabilitySignature> Signatures);
+    IReadOnlyList<StabilityPullResponse> Pulls, IReadOnlyList<StabilitySignature> Signatures)
+{
+    public DateOnly? PlacementDate { get; init; }
+}
 
 public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityAccess access, ChamberService chambers,
     StabilityProtocolService protocols, ILabClock clock)
@@ -95,9 +98,10 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
     public Task<IReadOnlyList<StabilityInventory>> GetInventoryAsync(int protocolId, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, () => ReadInventoryAsync(protocolId, actor, ct), ct);
 
-    private async Task<IReadOnlyList<StabilityInventory>> ReadInventoryAsync(int protocolId, int actor, CancellationToken ct)
+    internal async Task<IReadOnlyList<StabilityInventory>> ReadInventoryAsync(int protocolId, int actor, CancellationToken ct)
     {
-        await access.ProtocolAsync(protocolId, actor, SectionAccess.Read, ct);
+        var protocol = await access.ProtocolAsync(protocolId, actor, SectionAccess.Read, ct);
+        var today = clock.LabToday;
         var inventory = await (from p in db.StabilityPlacements.AsNoTracking()
                                join c in db.StabilityStudyConditions.AsNoTracking() on p.StudyConditionId equals c.Id
                                where p.ProtocolId == protocolId
@@ -140,8 +144,8 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
             var left = stock.Sum(s => s.UnitsLeft);
             return new StabilityInventory(placement.Id, placement.Version, placement.BatchId, placement.StudyConditionId,
                 placement.Units, stock.Sum(s => s.UnitsPulled), stock.Sum(s => s.UnitsMovedOut), left, required,
-                Math.Max(0, required - left), stock, placementPulls.Select(p => StabilityPullResponse.From(p.Pull)).ToList(),
-                placementPulls.SelectMany(p => signatures[p.Pull.Id]).ToList());
+                Math.Max(0, required - left), stock, placementPulls.Select(p => StabilityPullResponse.From(p.Pull, protocol.Status, today)).ToList(),
+                placementPulls.SelectMany(p => signatures[p.Pull.Id]).ToList()) { PlacementDate = placement.PlacementDate };
         }).ToList();
     }
 

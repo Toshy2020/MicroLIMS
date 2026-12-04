@@ -1,5 +1,6 @@
 using MicroLIMS.Application.DTOs.PublicV1;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.PublicApi;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Domain.Entities;
@@ -36,7 +37,7 @@ public sealed class PublicV1QueryTests
         var sampleSql = samples.ToQueryString();
         var customer = new PublicApiPrincipal(2, 2, ServiceAccountType.Customer, 42);
         var retestSql = scope.ApplySamples(db.Samples.AsNoTracking(), customer, PublicApiResource.Results)
-            .Select(PublicV1Query.RetestSampleProjection).ToQueryString();
+            .Select(EffectiveSampleTestOrders.Projection).ToQueryString();
         Assert.Contains("CustomerId", retestSql);
         Assert.Contains("OosGroupCode", retestSql);
         Assert.Contains("IsSuperseded", retestSql);

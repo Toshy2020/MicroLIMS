@@ -182,6 +182,7 @@
       "DocumentMaster": "مستند",
       "DocumentRevision": "مراجعة مستند",
       "AuditTrailReviewFinding": "ملاحظة في مراجعة سجل التدقيق",
+      "StabilityProtocol": "بروتوكول ثبات",
       "QualityRecord": "سجل جودة",
       "WaterSamplingConfiguration": "حد المياه (نقطة + اختبار)",
       "RoomTestConfiguration": "حد الرصد البيئي (غرفة + اختبار)",

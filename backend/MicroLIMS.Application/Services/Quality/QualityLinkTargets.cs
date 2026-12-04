@@ -74,6 +74,10 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
                         .AnyAsync(i => i.Id == id, ct))
                     throw QualityRecordCore.Missing();
                 break;
+            case QualityLinkTargetType.StabilityProtocol:
+                await RequirePermissionAsync(userId, PermissionConstants.StabilityView, ct);
+                await EnsureSectionAsync(userId, target.ScopeId, ct);
+                break;
             case QualityLinkTargetType.MonitoringDeviation:
                 await RequirePermissionAsync(userId, PermissionConstants.MonitoringPlanView, ct);
                 await EnsureSectionAsync(userId, target.ScopeId, ct);
@@ -163,6 +167,8 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
             QualityLinkTargetType.AuditTrailReviewFinding => access.Holds(PermissionConstants.AuditView),
             QualityLinkTargetType.MonitoringDeviation =>
                 access.Holds(PermissionConstants.MonitoringPlanView) && access.ReadsSection(t.ScopeId),
+            QualityLinkTargetType.StabilityProtocol =>
+                access.Holds(PermissionConstants.StabilityView) && access.ReadsSection(t.ScopeId),
             _ when PlannedChangeControlTarget.IsExtendedType(type) =>
                 access.Sections is null || (t.ScopeId.HasValue && access.ReadsSection(t.ScopeId)),
             _ => access.ReadsSection(t.ScopeId)
@@ -208,6 +214,8 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
             QualityLinkTargetType.MonitoringDeviation => db.MonitoringDeviations.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Number, x.Number, "/monitoring-plan?deviationId=" + FormatId(x.Id),
                     x.MonitoringOccurrence == null ? null : x.MonitoringOccurrence.LabSectionId)),
+            QualityLinkTargetType.StabilityProtocol => db.StabilityProtocols.AsNoTracking().Where(x => ids.Contains(x.Id))
+                .Select(x => new Target(x.Id, x.Number, x.Title, "/stability/protocols/" + FormatId(x.Id), x.SectionId)),
             QualityLinkTargetType.Equipment => db.Equipment.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Code, x.Name, "/laboratory-configuration/equipment?id=" + FormatId(x.Id), x.SectionId)),
             QualityLinkTargetType.MediaLot => db.Media.AsNoTracking().Where(x => ids.Contains(x.Id))

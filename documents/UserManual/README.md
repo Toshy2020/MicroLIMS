@@ -1,14 +1,21 @@
-# User Manual
+# MicroLIMS User Manual
 
-End-user documentation per role (Analyst, Reviewer, Section Head,
-System Administrator) - screenshots + step-by-step instructions for
-each frontend module.
+**Status** Draft 0.1. Human review and approval are required before controlled use.
+
+The role guides cover tasks by responsibility. The numbered chapters describe application features. Reviewer notes identify behaviour that needs confirmation. Open questions are recorded in the [documentation gaps list](../../documentation/DOCUMENTATION_GAPS.md).
+
+<!-- index-only -->
+- [Combined manual](USER_MANUAL.md)
+- Role guides for [Section Head](roles/section-head.md), [QA](roles/qa.md), and [R&D Manager](roles/rd-manager.md)
+- [Reference chapters](reference/)
+- [Screenshot plan](../Screenshots/SCREENSHOT_PLAN.md)
 
 ## Feature guides
-
-Short guides for functions that run on every role. Draft, not approved.
 
 - [Bench mode (shared tablets)](features/bench-mode.md)
 - [Tables, saved views and export](features/tables.md)
 - [Interface language (English / Arabic)](features/interface-language.md)
 - [Instrument connectivity (balances, pH meters, local agent and export files)](features/instrument-connectivity.md)
+
+Run `node scripts/docs/build-manual.mjs` from the repository root after editing a role guide or chapter.
+<!-- /index-only -->

@@ -29,6 +29,8 @@ public class PermissionEnforcementMigrationPostgresTests
     {
         PermissionConstants.StabilityView, PermissionConstants.StabilityManage,
         PermissionConstants.StabilityPull, PermissionConstants.StabilityApprove,
+        PermissionConstants.RetentionView, PermissionConstants.RetentionMove,
+        PermissionConstants.RetentionManage, PermissionConstants.RetentionApproveDisposal,
         PermissionConstants.CompetencyManage, PermissionConstants.CompetencyView, PermissionConstants.CompetencyOverride, // View: IsEnforced is set by the seeder
         PermissionConstants.OosView, PermissionConstants.OosContribute, PermissionConstants.OosRequestDeviation,
         PermissionConstants.MaterialCategoriesManage,

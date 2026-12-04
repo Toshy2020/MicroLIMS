@@ -89,7 +89,8 @@ public enum QualityLinkTargetType
     MachinePartConfiguration = 16,
     HplcMethod = 17,
     WaterSamplingPoint = 18,
-    Room = 19
+    Room = 19,
+    StabilityProtocol = 20
 }
 
 public enum QualityStepKind

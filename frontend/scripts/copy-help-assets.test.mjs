@@ -21,14 +21,14 @@ function run(root) {
 
 describe("copy-help-assets", () => {
   it("copies every referenced screenshot", () => {
-    const root = fixture("## 1. Intro\n![Alt](../screenshots/a.png)\n", ["a.png", "b.png"]);
+    const root = fixture("## 1. Intro\n![Alt](../../Screenshots/a.png)\n", ["a.png", "b.png"]);
     const result = run(root);
     expect(result.status).toBe(0);
     expect(readdirSync(path.join(root, "out")).sort()).toEqual(["a.png", "b.png"]);
   });
 
   it("fails and names the chapter and file when a chapter references a missing screenshot", () => {
-    const root = fixture("## 1. Intro\n![Alt](../screenshots/gone.png)\n", ["a.png"]);
+    const root = fixture("## 1. Intro\n![Alt](../../Screenshots/gone.png)\n", ["a.png"]);
     const result = run(root);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("01-intro.md");

@@ -521,8 +521,12 @@ public class TestingWorkspaceService : ITestWorkspaceService
             ? null
             : await _sopCaptureStartDateReader.GetStartDateUtcAsync(ct);
         var calibrationWarnings = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(_db, samples, ct);
+        var stability = await StabilitySampleContext.ReadAsync(_db, samples.Select(s => s.StabilityPullId), ct);
+        var samplePulls = samples.ToDictionary(s => s.Id, s => s.StabilityPullId);
         foreach (var dto in result)
         {
+            if (samplePulls[dto.Id] is int pullId)
+                dto.Stability = stability.GetValueOrDefault(pullId);
             if (calibrationWarnings.Contains(dto.Id))
                 dto.Warnings = StabilitySampleWarning.AddTo(dto.Warnings);
             dto.LabTimeZoneId = _labTimeZoneId;
@@ -598,6 +602,8 @@ public class TestingWorkspaceService : ITestWorkspaceService
     internal static async Task<SampleDto> ToStoredDtoAsync(IMicroLimsDbContext db, Sample sample, DateTime nowUtc, CancellationToken ct)
     {
         var dto = ToDto(sample, nowUtc: nowUtc);
+        if (sample.StabilityPullId is int pullId)
+            dto.Stability = (await StabilitySampleContext.ReadAsync(db, [pullId], ct)).GetValueOrDefault(pullId);
         var affected = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(db, [sample], ct);
         if (affected.Contains(sample.Id))
             dto.Warnings = StabilitySampleWarning.AddTo(dto.Warnings);

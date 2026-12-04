@@ -11,7 +11,7 @@ namespace MicroLIMS.API.Controllers.Stability;
 [Authorize]
 [Route("api/stability")]
 public sealed class StabilityOperationsController(ChamberService chambers, StabilityPlacementService placements,
-    StabilityPullService pulls) : ControllerBase
+    StabilityPullService pulls, StabilityDeviationService deviations, StabilityReminders reminders) : ControllerBase
 {
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
 
@@ -44,6 +44,21 @@ public sealed class StabilityOperationsController(ChamberService chambers, Stabi
     [Authorize(Policy = PermissionConstants.StabilityManage)]
     public Task<IActionResult> LinkTimeZero(int id, LinkTimeZeroRequest request, CancellationToken ct) =>
         RespondAsync(pulls.LinkTimeZeroAsync(id, request, UserId, ct, HttpContext.Connection.RemoteIpAddress?.ToString()));
+
+    [HttpPost("chambers/excursions")]
+    [Authorize(Policy = PermissionConstants.StabilityPull)]
+    public Task<IActionResult> Excursion(ExcursionRequest request, CancellationToken ct) =>
+        RespondAsync(deviations.RecordExcursionAsync(request, UserId, ct));
+
+    [HttpGet("sections/{sectionId:int}/reminder")]
+    [Authorize(Policy = PermissionConstants.StabilityView)]
+    public Task<IActionResult> Reminder(int sectionId, CancellationToken ct) =>
+        RespondAsync(reminders.GetAsync(sectionId, UserId, ct));
+
+    [HttpPut("sections/{sectionId:int}/reminder")]
+    [Authorize(Policy = PermissionConstants.StabilityManage)]
+    public Task<IActionResult> SaveReminder(int sectionId, StabilityReminderRequest request, CancellationToken ct) =>
+        RespondAsync(reminders.SaveAsync(sectionId, request, UserId, ct));
 
     private async Task<IActionResult> RespondAsync<T>(Task<T> result) => Ok(ApiResponse<T>.Ok(await result));
 }

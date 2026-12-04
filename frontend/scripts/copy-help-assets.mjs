@@ -3,14 +3,14 @@
 // not exist, so the in-app Help never ships a broken image.
 //
 // Usage: node scripts/copy-help-assets.mjs [guideDir] [screenshotsDir] [outDir]
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULTS = {
-  guideDir: path.resolve(here, "../../documentation/guide"),
-  screenshotsDir: path.resolve(here, "../../documentation/screenshots"),
+  guideDir: path.resolve(here, "../../documents/UserManual/reference"),
+  screenshotsDir: path.resolve(here, "../../documents/Screenshots"),
   outDir: path.resolve(here, "../dist/help/screenshots")
 };
 
@@ -23,7 +23,7 @@ export function findMissingScreenshots(guideDir, screenshotsDir) {
     const text = readFileSync(path.join(guideDir, chapter), "utf8");
     for (const match of text.matchAll(IMAGE)) {
       const src = match[1];
-      const idx = src.indexOf("screenshots/");
+      const idx = src.toLowerCase().indexOf("screenshots/");
       if (idx < 0 || /^[a-z]+:/i.test(src)) continue;
       const file = decodeURIComponent(src.slice(idx + "screenshots/".length));
       if (!existsSync(path.join(screenshotsDir, file))) missing.push({ chapter, file });
@@ -39,8 +39,9 @@ export function copyHelpAssets({ guideDir, screenshotsDir, outDir } = DEFAULTS) 
     throw new Error(`Help assets: ${missing.length} missing screenshot(s)\n${lines.join("\n")}`);
   }
   mkdirSync(outDir, { recursive: true });
-  cpSync(screenshotsDir, outDir, { recursive: true });
-  return readdirSync(outDir).length;
+  const pictures = readdirSync(screenshotsDir).filter((file) => file.endsWith(".png"));
+  for (const file of pictures) copyFileSync(path.join(screenshotsDir, file), path.join(outDir, file));
+  return pictures.length;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

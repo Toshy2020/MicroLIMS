@@ -206,6 +206,11 @@ public static class PermissionConstants
     public const string StabilityPull = "Stability.Pull";
     public const string StabilityApprove = "Stability.Approve";
 
+    public const string RetentionView = "Retention.View";
+    public const string RetentionMove = "Retention.Move";
+    public const string RetentionManage = "Retention.Manage";
+    public const string RetentionApproveDisposal = "Retention.ApproveDisposal";
+
     public static readonly IReadOnlyList<string> RdManagerGrants =
     [
         StabilityView, StabilityApprove, SectionsViewAll, SamplesTrackAll,
@@ -216,6 +221,7 @@ public static class PermissionConstants
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
+        RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         SamplesReview, SamplesApprove, SamplesReceive, SamplesTrackAll, SignaturesManage,
         TestWorkflowExecute, TestWorkflowBiochemicalDecision,
         CryovialsManage, CryovialsApprove,
@@ -278,7 +284,7 @@ public static class PermissionConstants
         KpiView, KpiViewTeam, MessagesUse, SystemViewSecurityAudit,
         DocumentsReview, DocumentsApprove, DocumentsPeriodicReview, DocumentsTrainingViewMatrix, CompetencyView, OosView, OosRequestDeviation,
         QualityView, QualityRaise, QualityApprove, InstrumentsRead,
-        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog, StabilityView
+        ErpMonitor, ErpApproveCorrection, ApiViewAccessLog, StabilityView, RetentionView, RetentionApproveDisposal
     };
 
     // The codes some endpoint or service actually checks. The rest are
@@ -288,6 +294,7 @@ public static class PermissionConstants
     public static readonly IReadOnlySet<string> Enforced = new HashSet<string>
     {
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
+        RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         AuditView, CryovialsApprove, CryovialsManage, DashboardsLabOverview, DashboardsReview,
         DiscussionsEditAny, DocumentsApprove, DocumentsConfigManage, DocumentsDraftEdit, DocumentsPeriodicReview, DocumentsReassign, DocumentsRegister, DocumentsReview, DocumentsRevisionCreate, DocumentsTrainingAssign, DocumentsTrainingViewMatrix,
         EquipmentDocumentControl, EquipmentManage, ItemsDocumentUpload, ItemsManage, KpiView, KpiViewTeam, KpiConfigureProfiles,

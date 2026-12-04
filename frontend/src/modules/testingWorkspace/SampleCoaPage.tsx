@@ -21,6 +21,7 @@ import {
 import { SopMethodLine, SopRevisionNotice } from "./components/SopMethodDetails";
 import { reportStyles } from "./reportStyles";
 import { SIGNATURE_STATEMENTS } from "./sampleSummary/summaryFormatting";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import { dt, d, humanize } from "./SampleReportPage";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -589,6 +590,7 @@ export function SampleCoaPage() {
             </div>
             <div className="coa-doc-id">
               {s.referenceNumber}<br />
+              <SampleStabilityChip stability={s.stability} />
               Generated {generatedAt}
             </div>
           </div>

@@ -42,8 +42,8 @@ export default defineConfig({
   },
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : 5173,
-    // The in-app Help imports the guide chapters (?raw) from ../documentation.
-    fs: { allow: ['.', '../documentation'] }
+    // The in-app Help imports the guide chapters (?raw) from ../documents/UserManual/reference.
+    fs: { allow: ['.', '../documents/UserManual/reference'] }
   },
   build: {
     chunkSizeWarningLimit: 650,

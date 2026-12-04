@@ -29,6 +29,10 @@ function hasCreatePermission(entityType: LabelEntityType, permissions: readonly 
       return permissions.includes(PERMISSIONS.MATERIALS_MANAGE);
     case "EquipmentAsset":
       return permissions.includes(PERMISSIONS.EQUIPMENT_MANAGE);
+    case "StorageLocation":
+      return permissions.includes(PERMISSIONS.RETENTION_MANAGE);
+    case "RetainedSample":
+      return permissions.includes(PERMISSIONS.RETENTION_MOVE);
   }
 }
 

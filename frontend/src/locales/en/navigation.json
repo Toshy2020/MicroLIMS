@@ -75,6 +75,13 @@
     "notifications": "Notifications",
     "receivingTestingWorkspace": "Receiving & Testing Workspace",
     "qualityEvents": "Quality Events",
+    "stabilityStudies": "Stability studies",
+    "stabilityDashboard": "Stability dashboard",
+    "storageConditions": "Storage conditions",
+    "retainedSamples": "Retained samples",
+    "storageLocations": "Storage locations",
+    "retentionRules": "Retention rules",
+    "disposal": "Disposal",
     "qualityConfiguration": "Quality Configuration"
   },
   "group": {
@@ -83,6 +90,8 @@
     "laboratories": "LABORATORIES",
     "generalLaboratoryConfiguration": "GENERAL LABORATORY CONFIGURATION",
     "qualityCompliance": "QUALITY & COMPLIANCE",
+    "stability": "STABILITY",
+    "retention": "RETENTION",
     "administration": "ADMINISTRATION",
     "account": "ACCOUNT",
     "other": "OTHER"

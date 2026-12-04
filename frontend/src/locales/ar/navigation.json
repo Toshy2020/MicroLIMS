@@ -75,6 +75,13 @@
     "notifications": "الإشعارات",
     "receivingTestingWorkspace": "مساحة عمل الاستلام والاختبار",
     "qualityEvents": "أحداث الجودة",
+    "stabilityStudies": "دراسات الثبات",
+    "stabilityDashboard": "لوحة متابعة الثبات",
+    "storageConditions": "ظروف التخزين",
+    "retainedSamples": "العينات المحتفظ بها",
+    "storageLocations": "مواقع التخزين",
+    "retentionRules": "قواعد الاحتفاظ",
+    "disposal": "الإتلاف",
     "qualityConfiguration": "إعدادات الجودة"
   },
   "group": {
@@ -83,6 +90,8 @@
     "laboratories": "المختبرات",
     "generalLaboratoryConfiguration": "تهيئة المختبر العامة",
     "qualityCompliance": "الجودة والامتثال",
+    "stability": "الثبات",
+    "retention": "الاحتفاظ",
     "administration": "الإدارة",
     "account": "الحساب",
     "other": "أخرى"

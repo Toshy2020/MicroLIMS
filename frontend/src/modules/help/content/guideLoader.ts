@@ -1,4 +1,4 @@
-// The user guide chapters (documentation/guide/NN-*.md), loaded lazily: the
+// The user guide chapters (documents/UserManual/reference/NN-*.md), loaded lazily: the
 // glob is not eager, so chapter text is split into per-chapter chunks and
 // stays out of the main bundle. REVIEW_GUIDE_BRIEF.md, WRITING_BRIEF.md and
 // _ss/ do not match the NN-*.md pattern.
@@ -10,7 +10,7 @@ export interface GuideChapter {
   load(): Promise<string>;
 }
 
-const loaders = import.meta.glob("../../../../../documentation/guide/[0-9][0-9]-*.md", {
+const loaders = import.meta.glob("../../../../../documents/UserManual/reference/[0-9][0-9]-*.md", {
   query: "?raw",
   import: "default"
 }) as Record<string, () => Promise<string>>;
@@ -64,7 +64,9 @@ const TITLES: Record<string, string> = {
   "43": "Frequently Asked Questions",
   "44": "Glossary",
   "45": "My Work",
-  "46": "Quality Events"
+  "46": "Quality Events",
+  "47": "Stability Studies",
+  "48": "Retained Sample Storage and Disposal"
 };
 
 // Chapters carry HTML comments for authors (traceability markers such as

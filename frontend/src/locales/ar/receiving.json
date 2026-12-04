@@ -489,7 +489,9 @@
       "causeRequired": "سبب الاختبار مطلوب",
       "sampledByRequired": "حقل سُحب بواسطة مطلوب",
       "expAfterMfg": "يجب أن يكون تاريخ انتهاء الصلاحية بعد تاريخ التصنيع",
-      "dateIncomplete": "أدخل تاريخًا كاملًا (يوم/شهر/سنة) أو امسح الحقل."
+      "dateIncomplete": "أدخل تاريخًا كاملًا (يوم/شهر/سنة) أو امسح الحقل.",
+      "retentionQuantityInvalid": "أدخل كمية احتفاظ بين 0 و1,000,000",
+      "retentionUnitRequired": "اختر وحدة الاحتفاظ"
     }
   },
   "grid": {
@@ -516,6 +518,7 @@
       "controlNo": "رقم الضبط",
       "mfgDate": "تاريخ التصنيع",
       "expDate": "تاريخ انتهاء الصلاحية",
+      "retentionQuantity": "كمية الاحتفاظ",
       "action": "الإجراء"
     },
     "selectItem": "اختر الصنف",
@@ -540,6 +543,9 @@
     "sampledByPlaceholder": "سُحب بواسطة",
     "batchPlaceholder": "رقم الدفعة",
     "controlPlaceholder": "رقم الضبط",
+    "retentionQuantityPlaceholder": "اختياري",
+    "retentionSectionPlaceholder": "اختر مختبر الاحتفاظ",
+    "retentionUnitPlaceholder": "الوحدة",
     "minOneRow": "مطلوب صف واحد على الأقل",
     "deleteRow": "حذف صف العينة",
     "addAnother": "إضافة عينة أخرى",
@@ -563,7 +569,10 @@
       "sampledAt": "وقت سحب العينة {{number}}",
       "control": "رقم ضبط العينة {{number}}",
       "mfgDate": "تاريخ تصنيع العينة {{number}}",
-      "expDate": "تاريخ انتهاء الصلاحية للعينة {{number}}"
+      "expDate": "تاريخ انتهاء الصلاحية للعينة {{number}}",
+      "retentionQuantity": "كمية الاحتفاظ للعينة {{number}}",
+      "retentionSection": "مختبر الاحتفاظ للعينة {{number}}",
+      "retentionUnit": "وحدة كمية الاحتفاظ للعينة {{number}}"
     }
   },
   "paste": {

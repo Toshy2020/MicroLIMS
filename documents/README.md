@@ -52,7 +52,9 @@ Each of the 27 areas has one URS and one FS. Both are drafts. QLT (quality recor
 | SOP draft template (CAPA) | `SOP/SOP-CAPA.md` | Draft template — pending approval |
 | SOP draft template (Change control) | `SOP/SOP-Change-Control.md` | Draft template — pending approval |
 | SOP draft template (Complaint handling) | `SOP/SOP-Complaint-Handling.md` | Draft template — pending approval |
-| User Manual role guide (QA) | `UserManual/roles/qa.md` | Draft |
+| User Manual | [UserManual](UserManual/README.md) | Draft |
+| Manual screenshots | [Screenshots](Screenshots/SCREENSHOT_PLAN.md) | Draft |
+| SOP templates | SOP/templates/ (planned) | Template |
 | Document Control set (Releases 1a to 1d) | `DocumentControl/` (see `DocumentControl/README.md`) | Moved, unchanged |
 
 ## Counts (2026-11-13)

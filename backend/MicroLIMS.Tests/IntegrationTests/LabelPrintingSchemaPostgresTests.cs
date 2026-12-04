@@ -234,7 +234,7 @@ public class LabelPrintingSchemaPostgresTests
             .OrderBy(f => f.EntityType)
             .ToListAsync();
 
-        Assert.Equal(6, formats.Count);
+        Assert.Equal(8, formats.Count);
 
         var byType = formats.ToDictionary(f => f.EntityType);
         Assert.Equal((50m, 25m, LabelLayout.Standard, 1), (byType[LabelEntityType.Sample].WidthMm, byType[LabelEntityType.Sample].HeightMm, byType[LabelEntityType.Sample].Layout, byType[LabelEntityType.Sample].DefaultCopies));
@@ -243,6 +243,8 @@ public class LabelPrintingSchemaPostgresTests
         Assert.Equal((25m, 10m, LabelLayout.Small, 1), (byType[LabelEntityType.Cryovial].WidthMm, byType[LabelEntityType.Cryovial].HeightMm, byType[LabelEntityType.Cryovial].Layout, byType[LabelEntityType.Cryovial].DefaultCopies));
         Assert.Equal((50m, 25m, LabelLayout.Standard, 1), (byType[LabelEntityType.MaterialStockLot].WidthMm, byType[LabelEntityType.MaterialStockLot].HeightMm, byType[LabelEntityType.MaterialStockLot].Layout, byType[LabelEntityType.MaterialStockLot].DefaultCopies));
         Assert.Equal((50m, 25m, LabelLayout.Standard, 1), (byType[LabelEntityType.EquipmentAsset].WidthMm, byType[LabelEntityType.EquipmentAsset].HeightMm, byType[LabelEntityType.EquipmentAsset].Layout, byType[LabelEntityType.EquipmentAsset].DefaultCopies));
+        Assert.Equal((50m, 25m, LabelLayout.Standard, 1), (byType[LabelEntityType.StorageLocation].WidthMm, byType[LabelEntityType.StorageLocation].HeightMm, byType[LabelEntityType.StorageLocation].Layout, byType[LabelEntityType.StorageLocation].DefaultCopies));
+        Assert.Equal((50m, 25m, LabelLayout.Standard, 1), (byType[LabelEntityType.RetainedSample].WidthMm, byType[LabelEntityType.RetainedSample].HeightMm, byType[LabelEntityType.RetainedSample].Layout, byType[LabelEntityType.RetainedSample].DefaultCopies));
     }
 
     [PostgresFact]

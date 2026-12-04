@@ -12,6 +12,7 @@ export interface ActionAvailabilityEntry {
   allowed: boolean;
   reason?: string;
   reasonCode?: string;
+  retention?: { allowed: boolean; reason?: string | null; code?: string | null };
 }
 
 export interface ActionAvailability {
@@ -79,7 +80,7 @@ export function useActionAvailability(
     return () => i18n.off("languageChanged", onChange);
   }, []);
 
-  const hasCodes = !!entries?.some((e) => !e.allowed && e.reasonCode);
+  const hasCodes = !!entries?.some((e) => (!e.allowed && e.reasonCode) || e.retention?.code);
   useEffect(() => {
     if (!hasCodes) return;
     let cancelled = false;
@@ -101,7 +102,14 @@ export function useActionAvailability(
       if (loading || failed || !entries) return null;
       const found = entries.find((e) => e.action === action);
       if (!found) return null;
-      if (found.allowed) return { allowed: true };
+      if (found.allowed) {
+        if (!found.retention) return { allowed: true };
+        const { code, reason } = found.retention;
+        return {
+          allowed: true,
+          retention: { ...found.retention, reason: translate && code ? translateServerDetail({ code, message: reason ?? "" }) : reason }
+        };
+      }
       const english = found.reason ?? undefined;
       const reasonCode = found.reasonCode ?? undefined;
       if (!translate || !found.reasonCode) return { allowed: false, reason: english, reasonCode };

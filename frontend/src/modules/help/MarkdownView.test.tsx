@@ -37,7 +37,7 @@ describe("MarkdownView", () => {
   });
 
   it("rewrites the image src, keeps alt, and lazy-loads", () => {
-    renderMarkdown("![Sign-in page](../screenshots/ss-051-sign-in.png)");
+    renderMarkdown("![Sign-in page](../../Screenshots/ss-051-sign-in.png)");
     const image = screen.getByRole("img", { name: "Sign-in page" });
     expect(image.getAttribute("src")).toBe("/help/screenshots/ss-051-sign-in.png");
     expect(image.getAttribute("loading")).toBe("lazy");

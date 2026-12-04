@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getGroupedMenu } from "../../../routes/menuConfig";
 import type { MenuGroup, MenuItem } from "../../../routes/menuConfig";
 import { PERMISSIONS } from "../../../routes/routes";
-import { CHAPTERS } from "./guideLoader";
+import { CHAPTERS, loadChapterText } from "./guideLoader";
 import { HELP_MAP, chapterForPath } from "./helpMap";
 import { searchGuide } from "./searchIndex";
 
@@ -17,9 +17,9 @@ function menuPaths(groups: MenuGroup[]): string[] {
 }
 
 describe("guide chapters", () => {
-  it("CHAPTERS has 46 entries numbered 1-46 with titles", () => {
-    expect(CHAPTERS).toHaveLength(46);
-    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 46 }, (_, i) => i + 1));
+  it("CHAPTERS has 48 entries numbered 1-48 with titles", () => {
+    expect(CHAPTERS).toHaveLength(48);
+    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 48 }, (_, i) => i + 1));
     for (const chapter of CHAPTERS) {
       expect(chapter.id).toMatch(/^\d\d-[a-z0-9-]+$/);
       expect(chapter.title.length).toBeGreaterThan(0);
@@ -67,10 +67,13 @@ describe("HELP_MAP", () => {
     expect(missing, `menu paths without a help chapter: ${missing.join(", ")}`).toEqual([]);
   });
 
-  it("every HELP_MAP chapterId exists in CHAPTERS", () => {
+  it("every HELP_MAP chapter loads from the reference", async () => {
     const ids = new Set(CHAPTERS.map((c) => c.id));
     const unknown = Object.entries(HELP_MAP).filter(([, t]) => !ids.has(t.chapterId)).map(([p, t]) => `${p} -> ${t.chapterId}`);
     expect(unknown).toEqual([]);
+    for (const chapterId of new Set(Object.values(HELP_MAP).map((target) => target.chapterId))) {
+      expect(await loadChapterText(chapterId)).toMatch(/^## \d+\./m);
+    }
   });
 });
 
@@ -79,6 +82,7 @@ describe("chapterForPath", () => {
     expect(chapterForPath("/my-work", "").chapterId).toBe("45-my-work");
     expect(chapterForPath("/quality", "").chapterId).toBe("46-quality-events");
     expect(chapterForPath("/quality/config", "").chapterId).toBe("46-quality-events");
+    expect(chapterForPath("/stability/studies/42/report", "").chapterId).toBe("47-stability-studies");
     expect(chapterForPath("/receiving", "").chapterId).toBe("12-sample-receiving");
     expect(chapterForPath("/receiving/tracking", "").chapterId).toBe("11-sample-management");
   });

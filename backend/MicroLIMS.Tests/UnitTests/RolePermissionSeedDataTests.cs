@@ -173,8 +173,12 @@ public class RolePermissionSeedDataTests
             PermissionConstants.ErpMonitor, PermissionConstants.CustomersManage
         };
 
-        Assert.Equal(79, codes.Count);
-        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull }).OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(82, codes.Count);
+        Assert.Equal(expected.Concat(new[]
+        {
+            PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
+            PermissionConstants.RetentionView, PermissionConstants.RetentionMove, PermissionConstants.RetentionManage
+        }).OrderBy(c => c), codes.OrderBy(c => c));
         // Not granted to SectionHead per the catalog:
         Assert.DoesNotContain(PermissionConstants.UsersManage, codes);
         Assert.DoesNotContain(PermissionConstants.RolesManage, codes);
@@ -210,8 +214,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(27, codes.Count);
-        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView }).OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(28, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.RetentionView }).OrderBy(c => c), codes.OrderBy(c => c));
         Assert.DoesNotContain(PermissionConstants.SamplesApprove, codes);
         // A reviewer does not register documents or edit drafts.
         Assert.DoesNotContain(PermissionConstants.DocumentsRegister, codes);
@@ -253,8 +257,12 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(27, codes.Count);
-        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.StabilityPull }).OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(29, codes.Count);
+        Assert.Equal(expected.Concat(new[]
+        {
+            PermissionConstants.StabilityView, PermissionConstants.StabilityPull,
+            PermissionConstants.RetentionView, PermissionConstants.RetentionMove
+        }).OrderBy(c => c), codes.OrderBy(c => c));
         Assert.DoesNotContain(PermissionConstants.SamplesReview, codes);
         Assert.DoesNotContain(PermissionConstants.CryovialsApprove, codes);
         // An author neither reviews nor approves - the SoD invariant (BR-013).
@@ -281,8 +289,8 @@ public class RolePermissionSeedDataTests
             PermissionConstants.InstrumentsRead
         };
 
-        Assert.Equal(14, codes.Count);
-        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView }).OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(15, codes.Count);
+        Assert.Equal(expected.Concat(new[] { PermissionConstants.StabilityView, PermissionConstants.RetentionView }).OrderBy(c => c), codes.OrderBy(c => c));
     }
 
     [Fact]
@@ -291,7 +299,7 @@ public class RolePermissionSeedDataTests
         var db = CreateSeededDbContext();
         var codes = await CodesForRole(db, RoleType.Qa);
 
-        Assert.Equal(29, codes.Count);
+        Assert.Equal(31, codes.Count);
         Assert.Equal(PermissionConstants.QaGrants.OrderBy(c => c), codes.OrderBy(c => c));
     }
 
@@ -304,7 +312,7 @@ public class RolePermissionSeedDataTests
         // Update this only when a per-role set above changes.
         var db = CreateSeededDbContext();
         var total = await db.RolePermissions.CountAsync();
-        Assert.Equal(216, total);
+        Assert.Equal(225, total);
     }
 
     [Fact]
@@ -314,7 +322,7 @@ public class RolePermissionSeedDataTests
         DbSeeder.SeedPermissionsAndGrants(db); // second call
 
         Assert.Equal(PermissionConstants.All.Count, await db.Permissions.CountAsync());
-        Assert.Equal(216, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+        Assert.Equal(225, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
     }
 
     [Fact]

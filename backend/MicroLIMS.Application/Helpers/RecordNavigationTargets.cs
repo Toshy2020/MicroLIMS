@@ -39,6 +39,10 @@ public static class RecordNavigationTargets
 
     public static string Cryovial(int id) => $"/cryovials/{id}/report";
 
+    public static string StorageLocation(int id) => $"/retention/locations?id={id}";
+
+    public static string RetainedSample(int id) => $"/retention/samples/{id}";
+
     public static string ForLabelEntity(LabelEntityType type, int id) => type switch
     {
         LabelEntityType.Sample => Sample(id),
@@ -47,6 +51,8 @@ public static class RecordNavigationTargets
         LabelEntityType.Cryovial => Cryovial(id),
         LabelEntityType.MaterialStockLot => Material(),
         LabelEntityType.EquipmentAsset => EquipmentAsset(),
+        LabelEntityType.StorageLocation => StorageLocation(id),
+        LabelEntityType.RetainedSample => RetainedSample(id),
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")
     };
 }

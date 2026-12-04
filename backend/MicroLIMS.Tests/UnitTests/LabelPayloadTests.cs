@@ -13,6 +13,8 @@ public class LabelPayloadTests
     [InlineData(LabelEntityType.Cryovial, "ECOLI/02/26", "CRY:ECOLI/02/26")]
     [InlineData(LabelEntityType.MaterialStockLot, "STK-2026-00123", "MAT:STK-2026-00123")]
     [InlineData(LabelEntityType.EquipmentAsset, "INC-F-ML-F-01-003", "EQ:INC-F-ML-F-01-003")]
+    [InlineData(LabelEntityType.StorageLocation, "ROOM-FP-01", "LOC:ROOM-FP-01")]
+    [InlineData(LabelEntityType.RetainedSample, "RS-2026-00001", "RS:RS-2026-00001")]
     public void Build_then_parse_round_trips(LabelEntityType type, string code, string payload)
     {
         var built = LabelPayload.Build(type, code);
@@ -56,6 +58,8 @@ public class LabelPayloadTests
     [InlineData("med:TSA/03/26", LabelEntityType.MediaLot, "TSA/03/26")]
     [InlineData("s:FP1026001", LabelEntityType.Sample, "FP1026001")]
     [InlineData("Eq:INC-01", LabelEntityType.EquipmentAsset, "INC-01")]
+    [InlineData("loc:BOX-01", LabelEntityType.StorageLocation, "BOX-01")]
+    [InlineData("rs:RS-2026-00001", LabelEntityType.RetainedSample, "RS-2026-00001")]
     public void Parse_is_case_insensitive_on_prefix(string input, LabelEntityType expectedType, string expectedCode)
     {
         var ok = LabelPayload.TryParse(input, out var type, out var code);
@@ -88,13 +92,15 @@ public class LabelPayloadTests
     [Fact]
     public void Enum_numbers_are_pinned()
     {
-        Assert.Equal(6, Enum.GetValues<LabelEntityType>().Length);
+        Assert.Equal(8, Enum.GetValues<LabelEntityType>().Length);
         Assert.Equal(1, (int)LabelEntityType.Sample);
         Assert.Equal(2, (int)LabelEntityType.MediaLot);
         Assert.Equal(3, (int)LabelEntityType.SolutionPreparation);
         Assert.Equal(4, (int)LabelEntityType.Cryovial);
         Assert.Equal(5, (int)LabelEntityType.MaterialStockLot);
         Assert.Equal(6, (int)LabelEntityType.EquipmentAsset);
+        Assert.Equal(7, (int)LabelEntityType.StorageLocation);
+        Assert.Equal(8, (int)LabelEntityType.RetainedSample);
 
         Assert.Equal(2, Enum.GetValues<LabelSymbology>().Length);
         Assert.Equal(1, (int)LabelSymbology.Code128);

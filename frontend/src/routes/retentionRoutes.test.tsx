@@ -1,0 +1,91 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { AuthProvider } from "../contexts/AuthContext";
+import { PinnedLightTheme } from "../theme/PinnedLightTheme";
+import { ItemService } from "../modules/laboratoryConfiguration/items/services/ItemService";
+import { laboratorySectionService } from "../services/laboratorySectionService";
+import { retentionService } from "../services/retentionService";
+import { retentionRoutes } from "./AppRoutes";
+import { getGroupedMenu } from "./menuConfig";
+import { PERMISSIONS } from "./routes";
+
+function Where() {
+  const { pathname } = useLocation();
+  return <div data-testid="where">{pathname}</div>;
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+function renderRealRetentionRoutes(path: string, permissions: string[]) {
+  localStorage.setItem("microlims_permissions", JSON.stringify(permissions));
+  localStorage.setItem("microlims_user_id", "12");
+  return render(
+    <PinnedLightTheme>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            {retentionRoutes()}
+            <Route path="/my-work" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </PinnedLightTheme>
+  );
+}
+
+describe("retention route guards match menu permissions", () => {
+  it("guards every retention route in AppRoutes by its menu permission, including Retention.Manage-only access to /retention/rules", async () => {
+    vi.spyOn(retentionService, "listRules").mockResolvedValue([]);
+    vi.spyOn(retentionService, "listSamples").mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 25 });
+    vi.spyOn(retentionService, "listLocations").mockResolvedValue([]);
+    vi.spyOn(retentionService, "dueForDisposal").mockResolvedValue([]);
+    vi.spyOn(retentionService, "listDisposalRequests").mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 25 });
+    vi.spyOn(laboratorySectionService, "getMySections").mockResolvedValue([]);
+    vi.spyOn(laboratorySectionService, "getSections").mockResolvedValue([]);
+    vi.spyOn(ItemService, "getAll").mockResolvedValue([]);
+
+    const menuItems = getGroupedMenu({
+      role: "SectionHead",
+      permissions: Object.values(PERMISSIONS),
+      labCodes: []
+    })
+      .find((g) => g.groupName === "RETENTION")
+      ?.items ?? [];
+
+    const byPath = new Map(menuItems.map((i) => [i.path, i.permission]));
+    expect(byPath.get("/retention/samples")).toBe(PERMISSIONS.RETENTION_VIEW);
+    expect(byPath.get("/retention/locations")).toBe(PERMISSIONS.RETENTION_VIEW);
+    expect(byPath.get("/retention/disposal")).toBe(PERMISSIONS.RETENTION_VIEW);
+    expect(byPath.get("/retention/rules")).toBe(PERMISSIONS.RETENTION_MANAGE);
+
+    // Retention.Manage without Retention.View reaches /retention/rules and is denied the View-guarded pages
+    renderRealRetentionRoutes("/retention/rules", [PERMISSIONS.RETENTION_MANAGE]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Retention rules" })).toBeTruthy();
+    cleanup();
+
+    renderRealRetentionRoutes("/retention/samples", [PERMISSIONS.RETENTION_MANAGE]);
+    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+    cleanup();
+
+    // Retention.View without Retention.Manage reaches View pages and is denied /retention/rules
+    renderRealRetentionRoutes("/retention/samples", [PERMISSIONS.RETENTION_VIEW]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Retained samples" })).toBeTruthy();
+    cleanup();
+
+    renderRealRetentionRoutes("/retention/locations", [PERMISSIONS.RETENTION_VIEW]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Storage locations" })).toBeTruthy();
+    cleanup();
+
+    renderRealRetentionRoutes("/retention/disposal", [PERMISSIONS.RETENTION_VIEW]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Retained sample disposal" })).toBeTruthy();
+    cleanup();
+
+    renderRealRetentionRoutes("/retention/rules", [PERMISSIONS.RETENTION_VIEW]);
+    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+  });
+});

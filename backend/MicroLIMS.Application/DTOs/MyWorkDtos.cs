@@ -5,7 +5,8 @@ public enum MyWorkUrgencyLevel { Overdue = 0, Now = 1, Today = 2, Later = 3, Non
 
 // Where a row leads. Type is one of the canonical target types the frontend maps to a route.
 public sealed record MyWorkTarget(string Type, int? SampleId = null, int? TestOrderId = null, int? IncubationId = null,
-    int? DocumentId = null, int? TaskId = null, int? EquipmentId = null, int? MediaId = null);
+    int? DocumentId = null, int? TaskId = null, int? EquipmentId = null, int? MediaId = null,
+    int? StabilityProtocolId = null, int? StabilityPullId = null);
 
 public sealed record MyWorkItem(string Key, string GroupKey, string Identifier, string Title, string? Context,
     DateTime? DueAtUtc, MyWorkUrgencyLevel Urgency, DateTime SortAtUtc, bool Locked, string? LockReason,

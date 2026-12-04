@@ -157,4 +157,14 @@ public static class LabelUsability
             _ => (false, "Not in service.")
         };
     }
+
+    public static (bool Usable, string? Reason) StorageLocation(bool isActive) =>
+        isActive ? (true, null) : (false, "Inactive.");
+
+    public static (bool Usable, string? Reason) RetainedSample(RetainedSampleStatus status) => status switch
+    {
+        RetainedSampleStatus.Disposed => (false, "Disposed."),
+        RetainedSampleStatus.DisposalRequested => (false, "Disposal requested."),
+        _ => (true, null)
+    };
 }

@@ -110,6 +110,22 @@ public class SystemSettingsService : ISystemSettingsService
                 new Dictionary<string, string> { ["key"] = key });
         var reason = AdminActionReason.Require(rawReason, "change a system setting");
         var newValue = definition.Normalize(rawValue);
+        if (key == SystemSettingKeys.RetainedSampleMaxOutHours && !string.IsNullOrEmpty(newValue))
+        {
+            if (!decimal.TryParse(newValue, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.InvariantCulture, out var maxHours) || maxHours <= 0m)
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.SettingsMustBeAtLeast,
+                    $"'{key}' must be greater than 0 hours or empty.",
+                    new Dictionary<string, string>
+                    {
+                        ["key"] = key,
+                        ["min"] = "1",
+                        ["unitSuffix"] = " hours",
+                    });
+            }
+        }
 
         var stored = await _db.SystemSettings.ToListAsync();
         var row = stored.FirstOrDefault(s => s.Key == key);

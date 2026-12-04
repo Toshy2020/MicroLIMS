@@ -21,6 +21,8 @@ public sealed class StabilityOperationsConfiguration :
     public void Configure(EntityTypeBuilder<StabilityPull> b)
     {
         b.HasIndex(p => new { p.PlacementId, p.TimePointId }).IsUnique();
+        b.HasIndex(p => p.WindowEnd).HasFilter($"\"Status\" = {(int)Domain.Enums.StabilityPullStatus.Scheduled}");
+        b.HasIndex(p => p.DeviationRecordId).IsUnique();
         b.Property(p => p.CalibrationJustification).HasMaxLength(4000);
         b.HasOne<StabilityPlacement>().WithMany().HasForeignKey(p => p.PlacementId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StabilityTimePoint>().WithMany().HasForeignKey(p => p.TimePointId).OnDelete(DeleteBehavior.Restrict);

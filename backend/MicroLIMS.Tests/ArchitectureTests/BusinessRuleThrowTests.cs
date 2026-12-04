@@ -23,6 +23,7 @@ public class BusinessRuleThrowTests
     private static readonly string[] ProgrammingErrorGuards =
     [
         Path.Combine("MicroLIMS.Application", "Services", "ReferenceNumberGenerator.cs"),
+        Path.Combine("MicroLIMS.Application", "Services", "Retention", "RetentionHelpers.cs"),
         Path.Combine("MicroLIMS.Application", "Services", "PublicApi", "WebhookDeliveryState.cs"),
         Path.Combine("MicroLIMS.Application", "Services", "PublicApi", "WebhookEventWriter.cs"),
     ];

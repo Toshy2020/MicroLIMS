@@ -12,6 +12,7 @@ namespace MicroLIMS.Application.DTOs;
 // sample-level lifecycle timeline, and its signature trail.
 public class SampleSummaryDto
 {
+    public Services.Stability.StabilitySampleContext? Stability { get; set; }
     public string? CustomerName { get; set; }
     public int SampleId { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
@@ -22,6 +23,8 @@ public class SampleSummaryDto
     public string? BatchNumber { get; set; }
     // Grade stated on the supplier's CoA (raw materials); null when ungraded.
     public string? Grade { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint Version { get; set; }
     public decimal? RetentionQuantity { get; set; }
     public string? RetentionQuantityUnit { get; set; }
     public string ControlNumber { get; set; } = string.Empty;

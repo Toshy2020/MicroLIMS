@@ -117,7 +117,8 @@ public class SampleTrackingTests
         var approval = TestServiceFactory.SampleApproval(db);
         await review.AutoSubmitForReviewIfReadyAsync(sample.Id, analyst);
         await db.SaveChangesAsync();
-        await review.CompleteReviewAsync(sample.Id, reviewer, Password, null, null);
+        await review.CompleteReviewAsync(sample.Id, reviewer, Password, null, null,
+            retentionQuantity: 50m, retentionUnit: "g");
         await approval.DecideAsync(sample.Id, head, Password, ApprovalDecision.Approve, null, null);
 
         return (sample, fp.Id, reviewer, head);

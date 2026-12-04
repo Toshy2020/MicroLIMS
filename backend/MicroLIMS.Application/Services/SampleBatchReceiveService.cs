@@ -231,7 +231,8 @@ public class SampleBatchReceiveService
         ReceiveItemBasedSampleRequest r, int userId, IReadOnlyCollection<int>? targets) =>
         new(r.ItemId, r.CauseOfTestingId, r.SampleQuantity, r.SampledBy,
             r.BatchNumber, r.ControlNumber, r.MfgDate, r.ExpDate,
-            r.ProductionStage, userId, targets, r.Grade, r.CustomerId);
+            r.ProductionStage, userId, targets, r.Grade, r.CustomerId,
+            r.RetentionQuantity, r.RetentionQuantityUnit, r.RetentionSectionId);
 
     private static WaterReceiveRequest ToWaterRequest(ReceiveWaterRequest r, int userId) =>
         new(r.WaterDepartmentId, r.CauseOfTestingId, r.SampleQuantity, r.SampledBy,

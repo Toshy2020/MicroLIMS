@@ -1,5 +1,6 @@
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Stability;
@@ -7,6 +8,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 using Microsoft.EntityFrameworkCore;
 using static MicroLIMS.Application.Services.Stability.StabilityAccess;
 
@@ -21,23 +23,95 @@ public sealed record StabilityTimePointDraft(int Months, int WindowDaysBefore, i
 public sealed record StabilityProtocolDetail(StabilityProtocolResponse Protocol, IReadOnlyList<StabilityBatchResponse> Batches,
     IReadOnlyList<StabilityConditionResponse> Conditions, IReadOnlyList<StabilityTimePointResponse> TimePoints, IReadOnlyList<StabilityTimePointTestResponse> Tests,
     IReadOnlyList<StabilityAmendmentResponse> Amendments, IReadOnlyList<StabilityDiscontinuationResponse> Discontinuations,
-    IReadOnlyList<StabilityLimitSetResponse> LimitSets, IReadOnlyList<StabilityLimitResponse> Limits, IReadOnlyList<StabilitySignature> Signatures);
-public sealed record StabilitySignature(int Id, string EntityType, int EntityId, string Signer, DateTime SignedAtUtc, SignatureMeaning Meaning, string? Comment);
+    IReadOnlyList<StabilityLimitSetResponse> LimitSets, IReadOnlyList<StabilityLimitResponse> Limits, IReadOnlyList<StabilitySignature> Signatures)
+{
+    public IReadOnlyDictionary<string, string> SignatureMeanings => StabilitySignature.Meanings;
+    public IReadOnlyList<StabilityChamberOption> Chambers { get; init; } = [];
+    public IReadOnlyList<string> TestCodes { get; init; } = [];
+}
+public sealed record StabilityChamberOption(int Id, string Code, string Name, uint Version, bool CalibrationCurrent, int? StorageConditionId);
+public sealed record StabilitySignature(int Id, string EntityType, int EntityId, string Signer, DateTime SignedAtUtc, SignatureMeaning Meaning, string? Comment)
+{
+    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning.ToString());
+
+    internal static IReadOnlyDictionary<string, string> Meanings { get; } = new[]
+    {
+        SignatureMeaning.StabilityProtocolAuthored, SignatureMeaning.StabilityProtocolApproved,
+        SignatureMeaning.StabilityAmendmentAuthored, SignatureMeaning.StabilityAmendmentApproved,
+        SignatureMeaning.StabilityDiscontinued, SignatureMeaning.StabilityTimeZeroLinked,
+        SignatureMeaning.StabilityPullJustified, SignatureMeaning.StabilityConclusionSigned, SignatureMeaning.StabilityReportApproved
+    }.ToDictionary(meaning => meaning.ToString(), meaning => ReportVocabulary.SignatureMeaning(meaning.ToString()));
+}
+public sealed record StabilityStudyRow(int Id, string Number, string Title, int ItemId, string ItemName,
+    int SectionId, string SectionName, StabilityProtocolStatus Status, int BatchesCount, IReadOnlyList<string> Conditions,
+    DateOnly? NextDuePullDate, int OpenPulls, int MissedPulls);
 public sealed record DiscontinueStabilityRequest(int? BatchId, int? StudyConditionId, string Reason, string Password);
 
 public sealed class StabilityProtocolService(IMicroLimsDbContext db, StabilityAccess access, ILabClock clock,
     IElectronicSignatureService signatures, StabilityProtocolNumbering numbering)
 {
+    public Task<PagedResult<StabilityStudyRow>> ListAsync(StabilityProtocolStatus? status, string? search,
+        int page, int pageSize, int actor, CancellationToken ct = default) =>
+        access.ReadAsync(actor, async () =>
+        {
+            var scope = await access.ReadableSectionsAsync(actor, ct);
+            var protocols = db.StabilityProtocols.AsNoTracking();
+            if (scope is not null)
+                protocols = protocols.Where(p => scope.Contains(p.SectionId));
+            if (status.HasValue)
+                protocols = protocols.Where(p => p.Status == status.Value);
+
+            var query = from protocol in protocols
+                        join item in db.Items.AsNoTracking() on protocol.ItemId equals item.Id
+                        join section in db.DocumentSections.AsNoTracking() on protocol.SectionId equals section.Id
+                        select new { Protocol = protocol, ItemName = item.Name, ItemCode = item.Code, SectionName = section.Name };
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim().ToLowerInvariant();
+                query = query.Where(r => r.Protocol.Number.ToLower().Contains(term)
+                    || r.Protocol.Title.ToLower().Contains(term) || r.ItemName.ToLower().Contains(term)
+                    || r.ItemCode.ToLower().Contains(term));
+            }
+
+            // The controller supplies 25 when omitted. A supplied non-positive size clamps to 1.
+            (page, pageSize) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+            var total = await query.CountAsync(ct);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+            page = totalPages == 0 ? 1 : Math.Min(page, totalPages);
+            var pulls = from pull in db.StabilityPulls.AsNoTracking()
+                        join placement in db.StabilityPlacements.AsNoTracking() on pull.PlacementId equals placement.Id
+                        select new { placement.ProtocolId, pull.Status, pull.TargetDate };
+            var items = await query.OrderByDescending(r => r.Protocol.Id).Skip((page - 1) * pageSize).Take(pageSize)
+                .Select(r => new StabilityStudyRow(r.Protocol.Id, r.Protocol.Number, r.Protocol.Title, r.Protocol.ItemId,
+                    r.ItemName, r.Protocol.SectionId, r.SectionName, r.Protocol.Status,
+                    db.StabilityBatches.AsNoTracking().Count(b => b.ProtocolId == r.Protocol.Id),
+                    (from study in db.StabilityStudyConditions.AsNoTracking()
+                     join condition in db.StorageConditions.AsNoTracking() on study.StorageConditionId equals condition.Id
+                     where study.ProtocolId == r.Protocol.Id
+                     orderby study.Id
+                     select condition.Code).ToList(),
+                    pulls.Where(p => p.ProtocolId == r.Protocol.Id && p.Status == StabilityPullStatus.Scheduled)
+                        .Min(p => (DateOnly?)p.TargetDate),
+                    pulls.Count(p => p.ProtocolId == r.Protocol.Id && p.Status == StabilityPullStatus.Scheduled),
+                    pulls.Count(p => p.ProtocolId == r.Protocol.Id && p.Status == StabilityPullStatus.Missed)))
+                .ToListAsync(ct);
+            return new PagedResult<StabilityStudyRow> { Items = items, TotalCount = total, Page = page, PageSize = pageSize };
+        }, ct);
+
     public Task<StabilityProtocolDetail> GetAsync(int id, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, () => ReadDetailAsync(id, actor, ct), ct);
 
-    private async Task<StabilityProtocolDetail> ReadDetailAsync(int id, int actor, CancellationToken ct)
+    internal async Task<StabilityProtocolDetail> ReadDetailAsync(int id, int actor, CancellationToken ct)
     {
         var protocol = await access.ProtocolAsync(id, actor, SectionAccess.Read, ct);
         var batches = await db.StabilityBatches.AsNoTracking().Where(b => b.ProtocolId == id).OrderBy(b => b.Id)
             .Select(b => new StabilityBatchResponse(b.Id, b.BatchNumber, b.MfgDate, b.ExpDate, b.BatchSize, b.PackagingDescription)).ToListAsync(ct);
-        var conditions = await db.StabilityStudyConditions.AsNoTracking().Where(c => c.ProtocolId == id).OrderBy(c => c.Id)
-            .Select(c => new StabilityConditionResponse(c.Id, c.StorageConditionId, c.Pack, c.Orientation, c.UnitsPerPullSpare)).ToListAsync(ct);
+        var conditions = await (from c in db.StabilityStudyConditions.AsNoTracking()
+                                join storage in db.StorageConditions.AsNoTracking() on c.StorageConditionId equals storage.Id
+                                where c.ProtocolId == id
+                                orderby c.Id
+                                select new StabilityConditionResponse(c.Id, c.StorageConditionId, c.Pack, c.Orientation, c.UnitsPerPullSpare)
+                                { ConditionLabel = storage.Name }).ToListAsync(ct);
         var protocolPoints = Points(id).AsNoTracking();
         var points = await protocolPoints.OrderBy(p => p.Months)
             .Select(p => new StabilityTimePointResponse(p.Id, p.StudyConditionId, p.Months, p.WindowDaysBefore,
@@ -62,9 +136,26 @@ public sealed class StabilityProtocolService(IMicroLimsDbContext db, StabilityAc
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new StabilitySignature(s.Id, s.EntityType, s.EntityId, s.UserFullNameSnapshot, s.SignedAt, s.MeaningOfSignature, s.Comment))
             .ToListAsync(ct);
+        var equipment = await db.Equipment.AsNoTracking()
+            .Where(e => e.SectionId == protocol.SectionId && e.Type == EquipmentType.StabilityChamber)
+            .OrderBy(e => e.Code).Select(e => new
+            {
+                e.Id, e.Code, e.Name, e.Version, e.CalibrationDueDate,
+                ConditionId = db.ChamberConditionAssignments.AsNoTracking()
+                    .Where(a => a.EquipmentId == e.Id && a.ToUtc == null)
+                    .Select(a => (int?)a.StorageConditionId).FirstOrDefault()
+            }).ToListAsync(ct);
+        var now = clock.UtcNow.UtcDateTime;
+        var testCodes = await db.Items.AsNoTracking().Where(i => i.Id == protocol.ItemId)
+            .SelectMany(i => i.AssignedTests.Select(t => t.TestCode)).Distinct().OrderBy(code => code).ToListAsync(ct);
         return new(StabilityProtocolResponse.From(protocol), batches, conditions, points, tests,
             amendments.Select(StabilityAmendmentService.ToResponse).ToList(), stops, sets,
-            limits.Select(s => new StabilityLimitResponse(s.StabilityLimitSetId.GetValueOrDefault(), SpecificationResponse.From(s))).ToList(), signed);
+            limits.Select(s => new StabilityLimitResponse(s.StabilityLimitSetId.GetValueOrDefault(), SpecificationResponse.From(s))).ToList(), signed)
+        {
+            Chambers = equipment.Select(e => new StabilityChamberOption(e.Id, e.Code, e.Name, e.Version,
+                EquipmentCalibration.IsCurrent(e.CalibrationDueDate, now), e.ConditionId)).ToList(),
+            TestCodes = testCodes
+        };
     }
 
     public Task<StabilityProtocolResponse> CreateAsync(CreateProtocolRequest request, int actor, CancellationToken ct = default) =>

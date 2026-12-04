@@ -11,6 +11,7 @@ import { PERMISSIONS } from "../../routes/routes";
 import { labelService } from "../../services/labelService";
 import { actionAvailabilityService } from "../../services/actionAvailabilityService";
 import { oosInvestigationService } from "../../services/oosInvestigationService";
+import { retentionService } from "../../services/retentionService";
 
 const mockGetSummary = vi.fn();
 const mockGetSampleVersion = vi.fn();
@@ -201,29 +202,26 @@ describe("SampleSummaryDialog review flow", () => {
     );
   }, 15000);
 
-  it("does not send retention fields when completing review for FinishedProduct", async () => {
+  it("uses the server retention check and submits the sample version on a FinishedProduct review", async () => {
     const user = userEvent.setup();
-    const sample = createSample({ category: "FinishedProduct" });
+    const sample = createSample({ category: "FinishedProduct", version: 41 });
     mockGetSummary.mockResolvedValue(sample);
     mockCompleteReview.mockResolvedValue(undefined);
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([{
+      action: "review.complete",
+      allowed: true,
+      retention: { allowed: false, code: "Sample.RetentionQuantityRequired", reason: "Enter the retention quantity kept for this sample." }
+    }]);
 
     mount();
 
-    const submitReviewBtn = await screen.findByRole("button", { name: /Submit Review/i });
-    expect(screen.queryByLabelText(/Retention quantity/i)).toBeNull();
-    await user.click(submitReviewBtn);
-
+    await user.type(await screen.findByLabelText(/Retention quantity/i), "25");
+    await user.click(screen.getByRole("combobox", { name: /Unit/i }));
+    await user.click(screen.getByRole("option", { name: "g" }));
+    await user.click(await screen.findByRole("button", { name: /Submit Review/i }));
     await sign(user);
 
-    await waitFor(() => expect(mockCompleteReview).toHaveBeenCalledTimes(1));
-    expect(mockCompleteReview).toHaveBeenCalledWith(
-      77,
-      "secret123",
-      undefined,
-      10,
-      undefined,
-      undefined
-    );
+    await waitFor(() => expect(mockCompleteReview).toHaveBeenCalledWith(77, "secret123", undefined, 10, 25, "g", 41));
   }, 15000);
 
   it("disables review submission when retention quantity is 0", async () => {
@@ -882,4 +880,116 @@ describe("SampleSummaryDialog OOS banner and retest options", () => {
     await waitFor(() => expect(mockGetSummary).toHaveBeenCalledWith(78, expect.objectContaining({ signal: expect.any(AbortSignal) })));
     expect(screen.queryByText("OOS-STALE-001")).toBeNull();
   }, 15000);
+});
+
+describe("SampleSummaryDialog retained sample lookup and registration", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("looks up retained sample via getSampleBySampleId (no search collision), shows chip, and surfaces load errors", async () => {
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.RETENTION_VIEW, PERMISSIONS.RETENTION_MOVE]));
+    const listSamplesSpy = vi.spyOn(retentionService, "listSamples");
+    const bySampleSpy = vi
+      .spyOn(retentionService, "getSampleBySampleId")
+      .mockResolvedValueOnce({
+        id: 10,
+        number: "RS-2026-00010",
+        sampleId: 77,
+        sampleReferenceNumber: "RM0926077",
+        sampleCategory: "RawMaterial",
+        itemName: "Microcrystalline Cellulose",
+        batchNumber: "LOT-MCC-01",
+        controlNumber: "CTRL-01",
+        initialQuantity: 50,
+        remainingQuantity: 40,
+        unit: "g",
+        locationId: 2,
+        locationCode: "BX-01",
+        locationName: "Box A",
+        position: "A1",
+        status: "InStorage",
+        retentionEndDate: "2027-06-30",
+        lastCheckedOutAtUtc: null,
+        lastCheckedOutByUserId: null,
+        lastCheckedOutByName: null,
+        createdAtUtc: "2026-06-30T10:00:00Z",
+        version: 4,
+        sectionId: 10
+      })
+      .mockRejectedValueOnce({ response: { data: { message: "Retention lookup failed." } } });
+
+    mockGetSummary.mockResolvedValue(createSample({ status: "Approved" }));
+    const { rerender } = mount();
+
+    const chip = await screen.findByRole("link", { name: /Retained: RS-2026-00010 · 40 g/i });
+    expect(chip.getAttribute("href")).toBe("/retention/samples?id=10");
+    expect(bySampleSpy).toHaveBeenCalledWith(77, expect.any(AbortSignal));
+    expect(listSamplesSpy).not.toHaveBeenCalled();
+
+    // Error is surfaced, never swallowed
+    mockGetSummary.mockResolvedValue(createSample({ sampleId: 78, referenceNumber: "RM09260770", status: "Approved" }));
+    rerender(dialogAt(78));
+    expect(await screen.findByText("Retention lookup failed.")).toBeTruthy();
+    expect(listSamplesSpy).not.toHaveBeenCalled();
+  });
+
+  it("offers Register retained portion when absent (even with reference prefix collision) and registers", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.RETENTION_VIEW, PERMISSIONS.RETENTION_MOVE]));
+    const listSamplesSpy = vi.spyOn(retentionService, "listSamples");
+    vi.spyOn(retentionService, "getSampleBySampleId").mockResolvedValue(null);
+    vi.spyOn(retentionService, "getWritableSectionsForSample").mockResolvedValue([
+      { id: 10, code: "FP", name: "Physicochemical" }
+    ]);
+    vi.spyOn(retentionService, "listLocations").mockResolvedValue([]);
+    const registerSpy = vi.spyOn(retentionService, "registerSample").mockResolvedValue({
+      summary: {
+        id: 15,
+        number: "RS-2026-00015",
+        sampleId: 77,
+        sampleReferenceNumber: "RM0926077",
+        sampleCategory: "RawMaterial",
+        itemName: "Microcrystalline Cellulose",
+        batchNumber: "LOT-MCC-01",
+        controlNumber: "CTRL-01",
+        initialQuantity: 25,
+        remainingQuantity: 25,
+        unit: "g",
+        locationId: null,
+        locationCode: null,
+        locationName: null,
+        position: null,
+        status: "InStorage",
+        retentionEndDate: null,
+        lastCheckedOutAtUtc: null,
+        lastCheckedOutByUserId: null,
+        lastCheckedOutByName: null,
+        createdAtUtc: "2026-06-30T10:00:00Z",
+        version: 1,
+        sectionId: 10
+      },
+      events: []
+    });
+
+    mockGetSummary.mockResolvedValue(createSample({ status: "Approved" }));
+    mount();
+
+    const registerBtn = await screen.findByRole("button", { name: "Register retained portion" });
+    expect(listSamplesSpy).not.toHaveBeenCalled();
+
+    await user.click(registerBtn);
+    const regDialog = within(await screen.findByRole("dialog", { name: "Register retained portion" }));
+    await user.type(regDialog.getByRole("spinbutton", { name: /Quantity/i }), "25");
+    await user.click(regDialog.getByRole("button", { name: "Register" }));
+
+    expect(registerSpy).toHaveBeenCalledWith({
+      sampleId: 77,
+      quantity: 25,
+      unit: "g",
+      locationId: null,
+      position: null,
+      sectionId: 10
+    });
+  });
 });

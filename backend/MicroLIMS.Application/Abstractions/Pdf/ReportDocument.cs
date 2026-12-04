@@ -109,6 +109,21 @@ public class ListBlock : ReportBlock
     public string EmptyText { get; set; } = "None recorded.";
 }
 
+public sealed class ParagraphBlock : ReportBlock
+{
+    public string Text { get; init; } = string.Empty;
+}
+
+public sealed record ReportTrendPoint(int Month, decimal Value);
+public sealed record ReportTrendSeries(string Label, IReadOnlyList<ReportTrendPoint> Points, bool IsLimit = false);
+
+public sealed class TrendBlock : ReportBlock
+{
+    public string Title { get; init; } = string.Empty;
+    public string? Unit { get; init; }
+    public IReadOnlyList<ReportTrendSeries> Series { get; init; } = [];
+}
+
 public class SignatureBlock : ReportBlock
 {
     public List<SignatureEntry> Signatures { get; set; } = new();

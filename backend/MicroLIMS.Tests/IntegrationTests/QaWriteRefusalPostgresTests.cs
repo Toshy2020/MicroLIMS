@@ -1,6 +1,7 @@
 using System.Reflection;
 using MicroLIMS.API.Controllers;
 using MicroLIMS.API.Controllers.Quality;
+using MicroLIMS.API.Controllers.Retention;
 using MicroLIMS.API.Controllers.Stability;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
@@ -60,6 +61,7 @@ public sealed class QaWriteRefusalPostgresTests
         bool ServiceEnforcesPolicyAlone = false);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RET-001")]
     public async Task Qa_is_refused_every_write_endpoint_group()
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);
@@ -68,7 +70,7 @@ public sealed class QaWriteRefusalPostgresTests
             .Where(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove)
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(34, expectedCodes.Count);
+        Assert.Equal(36, expectedCodes.Count);
 
         var descriptors = BuildWriteDescriptors();
         // Several endpoints may share one code; every code must be covered by at least one descriptor.
@@ -175,6 +177,18 @@ public sealed class QaWriteRefusalPostgresTests
             (s, actor) => s.Placements.MoveUnitsAsync(1, new(1, 2, 1, "QA attempted movement"), actor)),
         StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Pull),
             (s, actor) => s.Pulls.PullAsync(1, new(1, 1), actor)),
+
+        StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Excursion),
+            (s, actor) => s.Deviations.RecordExcursionAsync(new(1, StabilityWorkflowScenario.When.AddHours(-1),
+                StabilityWorkflowScenario.When, 40m, "QA attempted excursion"), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityOperationsController), nameof(StabilityOperationsController.SaveReminder),
+            (s, actor) => s.Reminders.SaveAsync(1, new(2), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.CreateDraft),
+            (s, actor) => s.Reports.CreateDraftAsync(1, actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.SignConclusion),
+            (s, actor) => s.Reports.SignConclusionAsync(1, new("QA attempted conclusion", Password), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityReportsController), nameof(StabilityReportsController.UploadAttachment),
+            (s, actor) => s.Attachments.UploadAsync(1, "qa.txt", "QA attempted upload"u8.ToArray(), actor)),
 
         // --- Service-enforced refusals ---
         new(
@@ -726,6 +740,104 @@ public sealed class QaWriteRefusalPostgresTests
             "NotApplicableTestService.FinalApproveAsync",
             RefusalMechanism.EndpointPolicyOnly,
             null),
+
+        new(
+            PermissionConstants.RetentionManage,
+            typeof(RetentionController),
+            nameof(RetentionController.CreateLocation),
+            "StorageLocationService.CreateAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, world) =>
+            {
+                var code = $"QA-RET-{world.Suffix}";
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    TestServiceFactory.StorageLocation(act).CreateAsync(
+                        new(code, "Attempted QA location", StorageLevel.Room, SectionId: world.SectionAId), world.QaUserId));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                Assert.False(await verify.StorageLocations.AsNoTracking().AnyAsync(l => l.Code == code));
+                await AssertNoNewAuditLogAsync(world.QaUserId, beforeAudit);
+            }),
+
+        new(
+            PermissionConstants.RetentionMove,
+            typeof(RetentionController),
+            nameof(RetentionController.TakeOut),
+            "CustodyService.MoveAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, world) =>
+            {
+                MicroLIMS.Application.DTOs.Retention.RetainedSampleDetailDto registered;
+                await using (var arrange = _fixture.CreateDbContext())
+                    registered = await TestServiceFactory.RetainedSample(arrange).RegisterManualAsync(
+                        new(world.SampleAId, 5m, "g", SectionId: world.SectionAId), world.AnalystAId);
+
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    TestServiceFactory.Custody(act).MoveAsync(registered.Summary.Id, RetainedSampleEventKind.TakenOut,
+                        new(), registered.Summary.Version, world.QaUserId));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                var row = await verify.RetainedSamples.AsNoTracking().SingleAsync(r => r.Id == registered.Summary.Id);
+                Assert.Equal(RetainedSampleStatus.InStorage, row.Status);
+                Assert.Equal(registered.Summary.Version, row.Version);
+                Assert.Single(await verify.RetainedSampleEvents.AsNoTracking().Where(e => e.RetainedSampleId == row.Id).ToListAsync());
+                await AssertNoNewAuditLogAsync(world.QaUserId, beforeAudit);
+            }),
+
+        new(
+            PermissionConstants.RetentionManage,
+            typeof(RetentionDisposalController),
+            nameof(RetentionDisposalController.Create),
+            "DisposalService.CreateAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, _) =>
+            {
+                var scenario = await RetentionDisposalScenario.SeedAsync(_fixture);
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    RetentionDisposalScenario.Disposal(act).CreateAsync(new(scenario.Section), scenario.Qa));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                Assert.False(await verify.DisposalRequests.AsNoTracking().AnyAsync(r => r.SectionId == scenario.Section));
+                Assert.False(await verify.AuditLogs.AsNoTracking().AnyAsync(a => a.UserId == scenario.Qa
+                    && a.EntityName == nameof(MicroLIMS.Domain.Entities.Retention.DisposalRequest)));
+            }),
+
+        new(
+            PermissionConstants.RetentionMove,
+            typeof(RetentionDisposalController),
+            nameof(RetentionDisposalController.DisposeItem),
+            "DisposalService.DisposeItemAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, _) =>
+            {
+                var scenario = await RetentionDisposalScenario.SeedAsync(_fixture);
+                var sample = await scenario.RegisterAsync(_fixture, await scenario.AddSampleAsync(_fixture));
+                var password = RetentionDisposalScenario.Password;
+                MicroLIMS.Application.DTOs.Retention.DisposalRequestDetailDto approved;
+                await using (var arrange = _fixture.CreateDbContext())
+                {
+                    var service = RetentionDisposalScenario.Disposal(arrange);
+                    var draft = await service.CreateAsync(new(scenario.Section, [sample.Id]), scenario.Head);
+                    var requested = await service.RequestAsync(draft.Summary.Id, new(password, "Schedule disposal"),
+                        draft.Summary.Version, scenario.Head);
+                    approved = await service.ApproveAsync(requested.Summary.Id, new(password, "Reviewed list"),
+                        requested.Summary.Version, scenario.Qa);
+                }
+
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    RetentionDisposalScenario.Disposal(act).DisposeItemAsync(approved.Summary.Id,
+                        new("Incineration", RetainedSampleId: sample.Id), approved.Summary.Version, scenario.Qa));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                var item = await verify.DisposalRequestItems.AsNoTracking().SingleAsync(i => i.RequestId == approved.Summary.Id);
+                Assert.Null(item.DisposedAtUtc);
+                Assert.Equal(approved.Summary.Version, await verify.DisposalRequests.AsNoTracking()
+                    .Where(r => r.Id == approved.Summary.Id).Select(r => r.Version).SingleAsync());
+                await AssertNoNewAuditLogAsync(scenario.Qa, beforeAudit);
+            }),
     };
 
     private sealed record QualityState(uint Version, int StepCount, string? Status);
@@ -859,7 +971,7 @@ public sealed class QaWriteRefusalPostgresTests
             Assert.Equal(before, await StabilityCountsAsync(verify));
             await AssertNoNewAuditLogAsync(world.QaUserId, beforeAuditId);
             Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.UserId == world.QaUserId
-                && (s.EntityType == nameof(StabilityProtocol) || s.EntityType == nameof(StabilityPull) || s.EntityType == nameof(StabilityAmendment))));
+                && (s.EntityType == nameof(StabilityProtocol) || s.EntityType == nameof(StabilityPull) || s.EntityType == nameof(StabilityAmendment) || s.EntityType == nameof(StabilityReport))));
         });
 
     private static async Task<int[]> StabilityCountsAsync(MicroLimsDbContext db) =>
@@ -872,6 +984,11 @@ public sealed class QaWriteRefusalPostgresTests
         await db.StabilityPlacements.AsNoTracking().CountAsync(),
         await db.StabilityUnitMoves.AsNoTracking().CountAsync(),
         await db.StabilityPulls.AsNoTracking().CountAsync(),
+        await db.ChamberExcursions.AsNoTracking().CountAsync(),
+        await db.StabilitySectionSettings.AsNoTracking().CountAsync(),
+        await db.StabilityReports.AsNoTracking().CountAsync(),
+        await db.StabilityReportAttachments.AsNoTracking().CountAsync(),
+        await db.QualityRecords.AsNoTracking().CountAsync(),
         await db.Samples.AsNoTracking().CountAsync()
     ];
 

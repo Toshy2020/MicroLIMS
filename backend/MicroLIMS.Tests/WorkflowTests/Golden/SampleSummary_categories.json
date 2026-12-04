@@ -1,5 +1,6 @@
 {
   "11": {
+    "Stability": null,
     "CustomerName": null,
     "SampleId": 11,
     "ReferenceNumber": "S-2026-0011",
@@ -61,6 +62,7 @@
     }
   },
   "12": {
+    "Stability": null,
     "CustomerName": null,
     "SampleId": 12,
     "ReferenceNumber": "S-2026-0012",
@@ -122,6 +124,7 @@
     }
   },
   "13": {
+    "Stability": null,
     "CustomerName": null,
     "SampleId": 13,
     "ReferenceNumber": "S-2026-0013",
@@ -359,6 +362,7 @@
     }
   },
   "14": {
+    "Stability": null,
     "CustomerName": null,
     "SampleId": 14,
     "ReferenceNumber": "S-2026-0014",
@@ -420,6 +424,7 @@
     }
   },
   "15": {
+    "Stability": null,
     "CustomerName": null,
     "SampleId": 15,
     "ReferenceNumber": "S-2026-0015",

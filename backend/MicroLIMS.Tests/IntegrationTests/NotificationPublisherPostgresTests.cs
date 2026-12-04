@@ -104,7 +104,9 @@ public class NotificationPublisherPostgresTests
             ReferenceNumber = UniqueCode("REF-"),
             CauseOfTestingId = cause.Id,
             ReceivedByUserId = _fixture.SeededUserId,
-            Status = SampleStatus.InTesting
+            Status = SampleStatus.InTesting,
+            RetentionQuantity = 10m,
+            RetentionQuantityUnit = "g"
         };
         var order = new TestOrder
         {
@@ -409,7 +411,9 @@ public class NotificationPublisherPostgresTests
                 ReferenceNumber = UniqueCode("REF-"),
                 CauseOfTestingId = cause.Id,
                 ReceivedByUserId = _fixture.SeededUserId,
-                Status = SampleStatus.Received
+                Status = SampleStatus.Received,
+                RetentionQuantity = 10m,
+                RetentionQuantityUnit = "g"
             };
             var o1 = new TestOrder { TestCode = "T1", Status = ApprovalStatus.Pending, CurrentStep = WorkflowStep.Waiting, SectionId = sectionId };
             var o2 = new TestOrder { TestCode = "T2", Status = ApprovalStatus.Pending, CurrentStep = WorkflowStep.Waiting, SectionId = sectionId };

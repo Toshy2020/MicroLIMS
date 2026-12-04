@@ -122,6 +122,7 @@ internal sealed class ActionGuardScenarios
         {
             ReferenceNumber = $"AG-{uid}", Category = SampleCategory.FinishedProduct, CauseOfTestingId = cause.Id,
             ReceivedAt = Now.AddHours(-3), ReceivedByUserId = receiver.Id, Status = status,
+            RetentionQuantity = 10m, RetentionQuantityUnit = "g",
             ReviewedByUserId = signoff is null ? reviewedBy : null, ReviewedAt = signoff is null && reviewedBy is not null ? Now.AddHours(-1) : null
         };
         db.Samples.Add(sample);

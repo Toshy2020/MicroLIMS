@@ -18,6 +18,11 @@ import { DashboardLabCode, DashboardLabProvider, makeDashboardLab } from "./Dash
 const LAB_ORDER: DashboardLabCode[] = ["MICRO", "FP"];
 
 export function DashboardPage() {
+  const { role } = useAuth();
+  return role === "RdManager" ? <Navigate to="/stability/dashboard" replace /> : <LaboratoryDashboard />;
+}
+
+function LaboratoryDashboard() {
   const { t } = useTranslation("dashboard");
   const { role } = useAuth();
   const { codes, physchemAreas, loading } = useMyLabs();

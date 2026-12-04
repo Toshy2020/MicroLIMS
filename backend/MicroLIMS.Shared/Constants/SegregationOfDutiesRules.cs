@@ -32,7 +32,8 @@ public static class SegregationOfDutiesRules
         PermissionConstants.SamplesPrepare, PermissionConstants.TestsOutsource, PermissionConstants.TestsSelfAssign,
         PermissionConstants.NotApplicableTestsManage, PermissionConstants.NotApplicableTestsFinalApprove,
         PermissionConstants.QualityInvestigate, PermissionConstants.QualityLabConclude,
-        PermissionConstants.StabilityManage, PermissionConstants.StabilityPull
+        PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
+        PermissionConstants.RetentionMove, PermissionConstants.RetentionManage
     };
 
     // Every (administration, GxP) pair the codes contain, in a stable order.
@@ -56,7 +57,8 @@ public static class SegregationOfDutiesRules
         PermissionConstants.AccessReviewSign,
         PermissionConstants.QualityApprove,
         PermissionConstants.ErpApproveCorrection,
-        PermissionConstants.StabilityApprove
+        PermissionConstants.StabilityApprove,
+        PermissionConstants.RetentionApproveDisposal
     };
 
     public static readonly IReadOnlySet<string> QaForbiddenCodes = AdministrationCodes

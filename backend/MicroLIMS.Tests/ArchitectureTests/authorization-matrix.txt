@@ -740,6 +740,40 @@ ReportingController.GetReferenceStrainResults(String, Nullable`1, Nullable`1, Nu
 ReportingController.GetResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReportingController.GetTrend(String, String, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ResultController.GetForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+RetentionController.Correct(Int32, CorrectRetainedSampleQuantityRequest, CancellationToken): SectionHead
+RetentionController.CreateLocation(CreateStorageLocationRequest, CancellationToken): SectionHead
+RetentionController.DeactivateLocation(Int32, DeactivateStorageLocationRequest, CancellationToken): SectionHead
+RetentionController.GetBySample(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.GetLocation(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.GetSample(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.ListLocations(Nullable`1, Boolean, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.ListOutTooLong(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.ListSamples(Nullable`1, Nullable`1, String, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.PutAway(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.ReactivateLocation(Int32, CancellationToken): SectionHead
+RetentionController.RegisterSample(RegisterRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.ResolveScan(RetentionScanResolveRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionController.ReturnSample(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.TakeOut(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.Transfer(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.UpdateLocation(Int32, UpdateStorageLocationRequest, CancellationToken): SectionHead
+RetentionController.Withdraw(Int32, WithdrawRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionController.WritableSectionsForSample(Int32, CancellationToken): SectionHead,Analyst
+RetentionDisposalController.AddItems(Int32, AddDisposalItemsRequest, CancellationToken): SectionHead
+RetentionDisposalController.Approve(Int32, ApproveDisposalRequest, CancellationToken): Qa
+RetentionDisposalController.Cancel(Int32, RetentionReasonRequest, CancellationToken): SectionHead
+RetentionDisposalController.Create(CreateDisposalRequest, CancellationToken): SectionHead
+RetentionDisposalController.DisposeItem(Int32, DisposeRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionDisposalController.Due(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.Get(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.List(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.RemoveItem(Int32, Int32, CancellationToken): SectionHead
+RetentionDisposalController.RequestDisposal(Int32, SignDisposalRequest, CancellationToken): SectionHead
+RetentionRulesController.Create(CreateRetentionRuleRequest, CancellationToken): SectionHead
+RetentionRulesController.Get(Int32, CancellationToken): SectionHead
+RetentionRulesController.List(Nullable`1, CancellationToken): SectionHead
+RetentionRulesController.Recalculate(Int32, RetentionReasonRequest, CancellationToken): SectionHead
+RetentionRulesController.Update(Int32, UpdateRetentionRuleRequest, CancellationToken): SectionHead
 RoleController.Create(CreateRoleRequest): SystemAdministrator
 RoleController.Delete(Int32, DeleteRoleRequest): SystemAdministrator
 RoleController.GetAll(): SystemAdministrator
@@ -758,7 +792,7 @@ SampleController.AssignmentOptions(Int32, CancellationToken): SectionHead
 SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
 SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-SampleController.ReceiptLabs(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleController.ReceiptLabs(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.ReceiveBatch(BatchReceiveRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.SelectTests(Int32, SelectSampleTestsRequest, CancellationToken): SectionHead,Reviewer
@@ -835,11 +869,14 @@ SsoController.Exchange(SsoExchangeRequest, CancellationToken): anonymous
 SsoController.GetMode(CancellationToken): anonymous
 SsoController.Start(CancellationToken): anonymous
 StabilityOperationsController.Assign(Int32, AssignChamberRequest, CancellationToken): SectionHead
+StabilityOperationsController.Excursion(ExcursionRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Inventory(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityOperationsController.LinkTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
 StabilityOperationsController.Move(Int32, MoveStabilityUnitsRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Place(Int32, PlaceStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Pull(Int32, PullStabilityRequest, CancellationToken): SectionHead,Analyst
+StabilityOperationsController.Reminder(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityOperationsController.SaveReminder(Int32, StabilityReminderRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.ApproveAmendment(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.Author(Int32, StabilityPasswordRequest, CancellationToken): SectionHead
@@ -848,10 +885,21 @@ StabilityProtocolsController.Create(CreateProtocolRequest, CancellationToken): S
 StabilityProtocolsController.CreateAmendment(Int32, CreateAmendmentRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Discontinue(Int32, DiscontinueStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.Get(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityProtocolsController.List(Nullable`1, String, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityProtocolsController.Return(Int32, ReturnStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.ReturnAmendment(Int32, ReturnStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.SaveAmendment(Int32, AmendmentChange, CancellationToken): SectionHead
 StabilityProtocolsController.SaveDraft(Int32, ProtocolDraft, CancellationToken): SectionHead
+StabilityReportsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
+StabilityReportsController.CreateDraft(Int32, CancellationToken): SectionHead
+StabilityReportsController.Csv(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.DownloadAttachment(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Pdf(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Report(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.Results(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.SignConclusion(Int32, SignStabilityConclusionRequest, CancellationToken): SectionHead
+StabilityReportsController.Trend(Int32, String, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityReportsController.UploadAttachment(Int32, IFormFile, CancellationToken): SectionHead
 StorageConditionsController.Create(SaveStorageConditionRequest, CancellationToken): RdManager
 StorageConditionsController.List(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StorageConditionsController.SetActive(Int32, StorageConditionActiveRequest, CancellationToken): RdManager

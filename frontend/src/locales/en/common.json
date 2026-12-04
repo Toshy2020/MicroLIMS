@@ -1,4 +1,5 @@
 {
+  "retentionPeriodNotSet": "Retention period not set",
   "csvExport": {
     "label": "Export CSV",
     "loading": "Wait for the data to finish loading.",
@@ -415,7 +416,9 @@
       "SolutionPreparation": "Solution preparation",
       "Cryovial": "Cryovial",
       "MaterialStockLot": "Material stock lot",
-      "EquipmentAsset": "Equipment"
+      "EquipmentAsset": "Equipment",
+      "StorageLocation": "Storage location",
+      "RetainedSample": "Retained sample"
     },
     "wizardReview": {
       "changedFieldsAria": "Changed fields",
@@ -744,7 +747,12 @@
     "Proposed": "Proposed",
     "Assessed": "Assessed",
     "ApprovedForImplementation": "Approved for Implementation",
-    "LabReported": "Lab Reported"
+    "LabReported": "Lab Reported",
+    "InStorage": "In Storage",
+    "Out": "Out",
+    "DisposalRequested": "Disposal Requested",
+    "Disposed": "Disposed",
+    "Requested": "Requested"
   },
   "workflowEvents": {
     "SubmittedForReview": "Submitted for Review",

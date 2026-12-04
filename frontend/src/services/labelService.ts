@@ -6,7 +6,9 @@ export type LabelEntityType =
   | "SolutionPreparation"
   | "Cryovial"
   | "MaterialStockLot"
-  | "EquipmentAsset";
+  | "EquipmentAsset"
+  | "StorageLocation"
+  | "RetainedSample";
 
 export type LabelSymbology = "Code128" | "DataMatrix";
 export type LabelLayout = "Standard" | "Small";

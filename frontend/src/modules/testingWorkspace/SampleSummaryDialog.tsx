@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Box, Typography, Stack, Button, Alert, Paper, Chip, useTheme, alpha } from "@mui/material";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import PrintIcon from "@mui/icons-material/Print";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
@@ -33,12 +34,14 @@ import { SampleIdentityCard, SamplePreparationCard } from "./sampleSummary/Summa
 import { TestResultsSection } from "./sampleSummary/TestResultsSection";
 import { ApprovalSignaturesCard } from "./sampleSummary/ApprovalSignaturesCard";
 import { PrintLabelButton } from "../../components/labels/PrintLabelButton";
+import { RegisterRetainedPortionDialog } from "../retention/RegisterRetainedPortionDialog";
+import { retentionService, type RetainedSampleSummaryDto } from "../../services/retentionService";
 import { OosBanner } from "../oosTracking/components/OosBanner";
 import {
   oosInvestigationService,
   type OosInvestigationListItemDto
 } from "../../services/oosInvestigationService";
-import { serverMessage } from "../../utils/errorMessage";
+import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { toast } from "sonner";
 
 interface Props {
@@ -156,6 +159,11 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [investigations, setInvestigations] = useState<OosInvestigationListItemDto[]>([]);
   const [openingInvestigation, setOpeningInvestigation] = useState(false);
   const [openInvestigationError, setOpenInvestigationError] = useState<string | null>(null);
+  const [retainedSample, setRetainedSample] = useState<RetainedSampleSummaryDto | null>(null);
+  const [retainedLoadError, setRetainedLoadError] = useState<string | null>(null);
+  const [openRegisterRetained, setOpenRegisterRetained] = useState(false);
+  const canMoveRetention = permissions.includes(PERMISSIONS.RETENTION_MOVE);
+  const canViewRetention = permissions.includes(PERMISSIONS.RETENTION_VIEW);
 
   const reviewableSections = useMemo(
     () => (summary?.sections ?? []).filter((s) => s.canView && s.status === "UnderReview"),
@@ -273,6 +281,32 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     return () => controller.abort();
   }, [open, sampleId, canAssignAnalyst, reloadCount]);
 
+  useEffect(() => {
+    if (!open || !summary || !canViewRetention) {
+      setRetainedSample(null);
+      setRetainedLoadError(null);
+      return;
+    }
+    setRetainedLoadError(null);
+    const controller = new AbortController();
+    retentionService
+      .getSampleBySampleId(summary.sampleId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setRetainedSample(data ?? null);
+        }
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          const msg = serverMessage(e) ?? getErrorMessage(e, t("loadError", { ns: "retention" }));
+          setRetainedSample(null);
+          setRetainedLoadError(msg);
+          toast.error(msg);
+        }
+      });
+    return () => controller.abort();
+  }, [open, summary, canViewRetention, reloadCount, t]);
+
   const dirty = Boolean(comment || decision !== "Approve" ||
     newSampleAnalystOneId !== "" || newSampleAnalystTwoId !== "" ||
     certificateRemarks !== (approvableSections.find((section) => section.sectionId === effectiveApprovalSectionId)?.certificateRemarks ?? "") ||
@@ -326,19 +360,24 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const handleReviewConfirm = async (password: string) => {
     if (!sampleId) return;
     const activeSec = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId);
-    const showRetention = isRawMaterialPhyschemReview(summary?.category, activeSec?.sectionCode);
+    const retentionCheck = reviewAvailability.get("review.complete")?.retention;
+    const showRetention = retentionCheck
+      ? retentionCheck.code !== "Sample.RetentionNotApplicable" && retentionCheck.code !== "Sample.RetentionAlreadyInUse"
+      : isRawMaterialPhyschemReview(summary?.category, activeSec?.sectionCode);
     if (showRetention && !isRetentionValid(retentionQuantity, retentionQuantityUnit)) {
       return;
     }
     try {
-      await SampleSummaryService.completeReview(
+      const reviewArgs: Parameters<typeof SampleSummaryService.completeReview> = [
         sampleId,
         password,
         comment || undefined,
         effectiveReviewSectionId,
         showRetention ? Number(retentionQuantity) : undefined,
         showRetention ? retentionQuantityUnit : undefined
-      );
+      ];
+      if (showRetention && summary?.version != null) reviewArgs[6] = summary.version;
+      await SampleSummaryService.completeReview(...reviewArgs);
       noteOwnSave("sample", sampleId);
     } finally {
       refreshReviewAvailability();
@@ -570,6 +609,16 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
                     displayName: summary.displayName || summary.referenceNumber
                   }}
                 />
+                {canMoveRetention && !retainedSample && (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => setOpenRegisterRetained(true)}
+                    sx={{ borderColor: "divider", color: "text.secondary" }}
+                  >
+                    {t("registerPortion.action", { ns: "retention" })}
+                  </Button>
+                )}
                 <Button
                   component={Link}
                   to={`/samples/${sampleId}/report`}
@@ -609,6 +658,33 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               </Stack>
             </Box>
 
+            <SampleStabilityChip stability={summary.stability} />
+            {retainedLoadError && (
+              <Alert severity="warning" role="alert">
+                {retainedLoadError}
+              </Alert>
+            )}
+            {retainedSample && (
+              <Chip
+                size="small"
+                component={Link}
+                to={`/retention/samples?id=${retainedSample.id}`}
+                clickable
+                label={t("registerPortion.chip", {
+                  ns: "retention",
+                  number: retainedSample.number,
+                  remaining: retainedSample.remainingQuantity,
+                  unit: retainedSample.unit
+                })}
+                sx={(tTheme) => ({
+                  alignSelf: "flex-start",
+                  bgcolor: tTheme.custom.status.info.bg,
+                  color: tTheme.custom.status.info.text,
+                  border: 1,
+                  borderColor: tTheme.custom.status.info.border
+                })}
+              />
+            )}
             {/* Laboratory Sections Chips */}
             {summary.sections && summary.sections.length > 0 && (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
@@ -854,6 +930,20 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
           }
         }}
       />
+
+      {summary && (
+        <RegisterRetainedPortionDialog
+          open={openRegisterRetained}
+          sampleId={summary.sampleId}
+          sampleRef={summary.referenceNumber}
+          sections={summary.sections ?? []}
+          onClose={() => setOpenRegisterRetained(false)}
+          onSuccess={() => {
+            setOpenRegisterRetained(false);
+            setReloadCount((count) => count + 1);
+          }}
+        />
+      )}
     </>
   );
 }

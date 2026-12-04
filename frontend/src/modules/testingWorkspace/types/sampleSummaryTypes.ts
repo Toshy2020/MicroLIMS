@@ -250,6 +250,7 @@ export type OverallSampleStatus =
   | "Cancelled";
 
 export interface SampleSummary {
+  stability?: import("../../../services/stabilityService").SampleStability | null;
   labTimeZoneId?: string;
   sopCaptureStartDateUtc?: string | null;
   sampleId: number;
@@ -260,6 +261,7 @@ export interface SampleSummary {
   causeOfTesting: string;
   batchNumber: string | null;
   grade?: string | null;
+  version?: number;
   retentionQuantity?: number | null;
   retentionQuantityUnit?: string | null;
   controlNumber: string;

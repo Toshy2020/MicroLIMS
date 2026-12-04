@@ -457,7 +457,9 @@
       "causeRequired": "Cause of Testing is required",
       "sampledByRequired": "Sampled By is required",
       "expAfterMfg": "Expiry Date must be after Manufacturing Date",
-      "dateIncomplete": "Enter a complete date (DD/MM/YYYY) or clear the field."
+      "dateIncomplete": "Enter a complete date (DD/MM/YYYY) or clear the field.",
+      "retentionQuantityInvalid": "Enter a retention quantity between 0 and 1,000,000",
+      "retentionUnitRequired": "Choose a retention unit"
     }
   },
   "grid": {
@@ -484,6 +486,7 @@
       "controlNo": "Control No.",
       "mfgDate": "Mfg Date",
       "expDate": "Exp Date",
+      "retentionQuantity": "Retained Qty",
       "action": "Action"
     },
     "selectItem": "Select Item",
@@ -508,6 +511,9 @@
     "sampledByPlaceholder": "Sampled By",
     "batchPlaceholder": "Batch No.",
     "controlPlaceholder": "Control No.",
+    "retentionQuantityPlaceholder": "Optional",
+    "retentionSectionPlaceholder": "Select the retention laboratory",
+    "retentionUnitPlaceholder": "Unit",
     "minOneRow": "At least one row is required",
     "deleteRow": "Delete sample row",
     "addAnother": "Add Another Sample",
@@ -531,7 +537,10 @@
       "sampledAt": "Sample {{number}} sampled at",
       "control": "Sample {{number}} control number",
       "mfgDate": "Sample {{number}} manufacturing date",
-      "expDate": "Sample {{number}} expiry date"
+      "expDate": "Sample {{number}} expiry date",
+      "retentionQuantity": "Sample {{number}} retained quantity",
+      "retentionSection": "Sample {{number}} retention laboratory",
+      "retentionUnit": "Sample {{number}} retained quantity unit"
     }
   },
   "paste": {

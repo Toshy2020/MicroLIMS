@@ -24,11 +24,18 @@ public sealed class StabilityAccess(IMicroLimsDbContext db, PermissionService pe
         var scope = access switch
         {
             SectionAccess.Configure => await sections.GetConfigurableSectionIdsAsync(actor, ct),
-            SectionAccess.Read => await sections.GetReadableSectionIdsAsync(actor, ct),
+            SectionAccess.Read => await ReadableSectionsAsync(actor, ct),
             _ => await sections.GetMemberSectionIdsAsync(actor, ct)
         };
         if (scope is not null && !scope.Contains(sectionId))
             throw Denied();
+    }
+
+    internal async Task<IReadOnlyList<int>?> ReadableSectionsAsync(int actor, CancellationToken ct)
+    {
+        var hasCrossSectionRole = await db.Users.AsNoTracking().AnyAsync(u => u.Id == actor && u.IsActive
+            && u.Role != null && (u.Role.Type == RoleType.Qa || u.Role.Type == RoleType.RdManager), ct);
+        return hasCrossSectionRole ? null : await sections.GetReadableSectionIdsAsync(actor, ct);
     }
 
     internal async Task<StabilityProtocol> ProtocolAsync(int id, int actor, SectionAccess scope, CancellationToken ct)
@@ -56,9 +63,7 @@ public sealed class StabilityAccess(IMicroLimsDbContext db, PermissionService pe
         UnitOfWork.RunAsync(db, async () =>
         {
             await RequirePermissionAsync(actor, permission, ct);
-            if (db.Database.IsRelational())
-                await db.Database.ExecuteSqlAsync(
-                    $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.StabilityProtocol})", ct);
+            await LockWritesAsync(db, ct);
             db.CurrentUserId = actor;
             try
             {
@@ -69,6 +74,12 @@ public sealed class StabilityAccess(IMicroLimsDbContext db, PermissionService pe
                 throw new StabilityConcurrencyException(ex);
             }
         }, ct);
+
+    internal static async Task LockWritesAsync(IMicroLimsDbContext db, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.StabilityProtocol})", ct);
+    }
 
     internal void RequireVersion(IVersionedEntity entity)
     {

@@ -19,19 +19,19 @@ public class ReceiptLabService
         _scope = scope;
     }
 
-    public async Task<List<ReceiptLabOptionDto>> GetForItemAsync(int itemId, int userId, bool canReceiveForAnyLab)
+    public async Task<List<ReceiptLabOptionDto>> GetForItemAsync(int itemId, int userId, bool canReceiveForAnyLab, CancellationToken ct = default)
     {
-        var codes = await _db.Items.Where(i => i.Id == itemId).SelectMany(i => i.AssignedTests.Select(t => t.TestCode)).ToListAsync();
+        var codes = await _db.Items.AsNoTracking().Where(i => i.Id == itemId).SelectMany(i => i.AssignedTests.Select(t => t.TestCode)).ToListAsync(ct);
         // Same rule as ReceiptLabGuard: without the any-lab privilege only the
         // user's own sections count.
-        var userScope = canReceiveForAnyLab ? null : await _scope.GetMemberSectionIdsAsync(userId);
-        var defs = _db.TestDefinitions.Where(t => codes.Contains(t.Code));
-        if (userScope is not null)
+        var userScope = await _scope.GetMemberSectionIdsAsync(userId, ct);
+        var defs = _db.TestDefinitions.AsNoTracking().Where(t => codes.Contains(t.Code));
+        if (!canReceiveForAnyLab)
             defs = defs.Where(t => userScope.Contains(t.SectionId));
         return await defs
             .GroupBy(t => new { t.SectionId, t.Section!.Code, t.Section.Name })
-            .Select(g => new ReceiptLabOptionDto(g.Key.SectionId, g.Key.Code, g.Key.Name, g.Count()))
-            .ToListAsync();
+            .Select(g => new ReceiptLabOptionDto(g.Key.SectionId, g.Key.Code, g.Key.Name, g.Count(), userScope.Contains(g.Key.SectionId)))
+            .ToListAsync(ct);
     }
 
     public Task<IReadOnlyCollection<int>> ResolveTargetsAsync(int userId, bool canReceiveForAnyLab, IReadOnlyCollection<int>? requested, CancellationToken ct = default) =>

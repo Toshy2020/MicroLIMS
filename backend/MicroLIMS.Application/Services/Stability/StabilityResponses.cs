@@ -25,7 +25,10 @@ public sealed record StabilityAmendmentResponse(int Id, int ProtocolId, int Numb
 public sealed record StabilityBatchResponse(int Id, string BatchNumber, DateOnly? MfgDate, DateOnly? ExpDate, string? BatchSize,
     string? PackagingDescription);
 
-public sealed record StabilityConditionResponse(int Id, int StorageConditionId, string Pack, string? Orientation, int UnitsPerPullSpare);
+public sealed record StabilityConditionResponse(int Id, int StorageConditionId, string Pack, string? Orientation, int UnitsPerPullSpare)
+{
+    public string? ConditionLabel { get; init; }
+}
 
 public sealed record StabilityTimePointResponse(int Id, int StudyConditionId, int Months, int WindowDaysBefore, int WindowDaysAfter,
     int UnitsRequired, bool IsRemoved);
@@ -65,10 +68,14 @@ public sealed record StabilityMoveResponse(int Id, int PlacementId, int FromEqui
 
 public sealed record StabilityPullResponse(int Id, int PlacementId, int TimePointId, DateOnly TargetDate, DateOnly WindowStart, DateOnly WindowEnd,
     StabilityPullStatus Status, int? LimitSetId, int? SampleId, int? PulledByUserId, DateTime? PulledAtUtc, int? UnitsTaken, int? EquipmentId,
-    string? CalibrationJustification, int? JustificationSignatureId, int? TimeZeroSignatureId, int? DeviationRecordId, uint Version)
+    string? CalibrationJustification, int? JustificationSignatureId, int? TimeZeroSignatureId, int? DeviationRecordId, uint Version,
+    bool CanPullNow, string? PullBlockedReason)
 {
-    internal static StabilityPullResponse From(StabilityPull p) =>
-        new(p.Id, p.PlacementId, p.TimePointId, p.TargetDate, p.WindowStart, p.WindowEnd, p.Status, p.LimitSetId, p.SampleId,
+    internal static StabilityPullResponse From(StabilityPull p, StabilityProtocolStatus protocol, DateOnly today)
+    {
+        var reason = StabilityPullEligibility.BlockedReason(p, protocol, today);
+        return new(p.Id, p.PlacementId, p.TimePointId, p.TargetDate, p.WindowStart, p.WindowEnd, p.Status, p.LimitSetId, p.SampleId,
             p.PulledByUserId, p.PulledAtUtc, p.UnitsTaken, p.EquipmentId, p.CalibrationJustification, p.JustificationSignatureId,
-            p.TimeZeroSignatureId, p.DeviationRecordId, p.Version);
+            p.TimeZeroSignatureId, p.DeviationRecordId, p.Version, reason is null, reason);
+    }
 }

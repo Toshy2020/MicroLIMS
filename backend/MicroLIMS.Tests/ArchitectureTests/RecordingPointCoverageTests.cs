@@ -36,6 +36,7 @@ public class RecordingPointCoverageTests
         ["OosInvestigationService.OpenManualExcursionAsync"] = "Opens a scoped excursion review for an existing test order and links the existing result without recording a test result.",
         ["OosInvestigationService.AnswerChecklistAsync"] = "Appends an investigation checklist answer; RecordedByUserId attributes an investigation entry, guarded by Oos.Contribute.",
         ["InstrumentReadingService.SubmitFrameAsync"] = "Captures raw instrument frame readings (browser or agent) with no TestOrder or Sample context yet.",
+        ["StabilityDeviationService.RecordExcursionAsync"] = "RecordedByUserId attributes a chamber excursion and its deviation, outside test-result recording.",
         ["PublicV1Query.ResultsAsync"] = "Public API v1 results query projects approved results into read-only DTOs without recording any result.",
     };
 

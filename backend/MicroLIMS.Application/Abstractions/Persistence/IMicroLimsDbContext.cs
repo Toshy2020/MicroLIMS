@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Retention;
 using MicroLIMS.Domain.Entities.Stability;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
@@ -80,6 +81,16 @@ public interface IMicroLimsDbContext
     DbSet<StabilityUnitMove> StabilityUnitMoves { get; }
     DbSet<StabilityDiscontinuation> StabilityDiscontinuations { get; }
     DbSet<StabilityPull> StabilityPulls { get; }
+    DbSet<ChamberExcursion> ChamberExcursions { get; }
+    DbSet<StabilitySectionSetting> StabilitySectionSettings { get; }
+    DbSet<StabilityReport> StabilityReports { get; }
+    DbSet<StabilityReportAttachment> StabilityReportAttachments { get; }
+    DbSet<StorageLocation> StorageLocations { get; }
+    DbSet<RetainedSample> RetainedSamples { get; }
+    DbSet<RetentionRule> RetentionRules { get; }
+    DbSet<DisposalRequest> DisposalRequests { get; }
+    DbSet<DisposalRequestItem> DisposalRequestItems { get; }
+    DbSet<RetainedSampleEvent> RetainedSampleEvents { get; }
     DbSet<SpecificationStage> SpecificationStages { get; }
     DbSet<SupplierStatedAttribute> SupplierStatedAttributes { get; }
     DbSet<Media> Media { get; }
@@ -363,6 +374,7 @@ public interface IMicroLimsDbContext
     // transaction commits, and discarded on rollback.
     void QueueSignal(string kind, string key);
     void QueueSignal(string kind, string key, int? actorUserId);
+    void AfterCommit(Func<Task> callback);
     Task FlushSignalsAsync(CancellationToken cancellationToken = default);
     void DiscardSignals();
 }

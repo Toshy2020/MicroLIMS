@@ -156,6 +156,8 @@ public class MyWorkReviewSourcesPostgresTests
             ReferenceNumber = $"RV-{uid}",
             Category = SampleCategory.FinishedProduct,
             CauseOfTestingId = w.CauseId,
+            RetentionQuantity = 10m,
+            RetentionQuantityUnit = "g",
             ReceivedAt = Now.AddHours(-2),
             ReceivedByUserId = receivedBy,
             Status = status,

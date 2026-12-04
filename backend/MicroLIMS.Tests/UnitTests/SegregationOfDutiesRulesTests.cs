@@ -47,8 +47,10 @@ public class SegregationOfDutiesRulesTests
         Assert.All(SegregationOfDutiesRules.AdministrationCodes.Concat(SegregationOfDutiesRules.GxpExecutionAndApprovalCodes),
             code => Assert.Contains(code, PermissionConstants.All));
         Assert.Equal(2, SegregationOfDutiesRules.AdministrationCodes.Count);
-        Assert.Equal(36, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes.Count);
+        Assert.Equal(38, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes.Count);
         Assert.Contains(PermissionConstants.OosContribute, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes);
+        Assert.Contains(PermissionConstants.RetentionMove, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes);
+        Assert.Contains(PermissionConstants.RetentionManage, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes);
     }
 
     public static IEnumerable<object[]> QaForbiddenCodeRows() =>

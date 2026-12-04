@@ -24,6 +24,18 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/notifications/NotificationsPage.tsx": ["notifications.centre"],
   "/src/modules/oosTracking/OosTrackingPage.tsx": ["oosTracking.register"],
   "/src/modules/quality/QualityRegisterPage.tsx": ["quality.register"],
+  "/src/modules/stability/ConditionsPage.tsx": ["stability.conditions"],
+  "/src/modules/stability/ProtocolPage.tsx": [
+    "stability.batches", "stability.points", "stability.limits", "stability.stock", "stability.pulls", "stability.amendments"
+  ],
+  "/src/modules/stability/ReportPage.tsx": ["stability.reportAmendments", "stability.attachments"],
+  "/src/modules/stability/ResultsGrid.tsx": ["stability.results"],
+  "/src/modules/stability/StudiesPage.tsx": ["stability.register"],
+  "/src/modules/stability/TrendChart.tsx": ["stability.trend"],
+  "/src/modules/retention/LocationsPage.tsx": ["retention.locations"],
+  "/src/modules/retention/RetainedSamplesPage.tsx": ["retention.register", "retention.outTooLong", "retention.events"],
+  "/src/modules/retention/RulesPage.tsx": ["retention.rules"],
+  "/src/modules/retention/DisposalPage.tsx": ["retention.due", "retention.disposalRequests", "retention.disposalItems"],
   "/src/modules/hplcWorkspace/history/HplcRunHistoryTable.tsx": ["hplc.runHistory"],
   "/src/modules/hplcWorkspace/run/HplcInstrumentWorkspace.tsx": ["hplc.mobilePhases"],
   "/src/modules/hplcWorkspace/samples/SampleAssignmentPanel.tsx": ["hplc.runSamples"],

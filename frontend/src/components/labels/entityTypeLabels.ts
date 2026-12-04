@@ -7,7 +7,9 @@ export const ENTITY_TYPE_LABELS: Record<LabelEntityType, string> = {
   SolutionPreparation: "Solution preparation",
   Cryovial: "Cryovial",
   MaterialStockLot: "Material stock lot",
-  EquipmentAsset: "Equipment"
+  EquipmentAsset: "Equipment",
+  StorageLocation: "Storage location",
+  RetainedSample: "Retained sample"
 };
 
 // Localised label for display inside a translated message. ENTITY_TYPE_LABELS

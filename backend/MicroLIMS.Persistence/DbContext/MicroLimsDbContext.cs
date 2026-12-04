@@ -118,6 +118,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<StabilityReportAttachment> StabilityReportAttachments => Set<StabilityReportAttachment>();
     public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
     public DbSet<RetainedSample> RetainedSamples => Set<RetainedSample>();
+    public DbSet<RetentionRule> RetentionRules => Set<RetentionRule>();
+    public DbSet<DisposalRequest> DisposalRequests => Set<DisposalRequest>();
+    public DbSet<DisposalRequestItem> DisposalRequestItems => Set<DisposalRequestItem>();
     public DbSet<RetainedSampleEvent> RetainedSampleEvents => Set<RetainedSampleEvent>();
     public DbSet<SpecificationStage> SpecificationStages => Set<SpecificationStage>();
     public DbSet<SupplierStatedAttribute> SupplierStatedAttributes => Set<SupplierStatedAttribute>();

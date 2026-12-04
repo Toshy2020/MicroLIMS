@@ -56,6 +56,8 @@ public static class ReportVocabulary
         ["StabilityPullJustified"] = "Stability pull justified",
         ["StabilityConclusionSigned"] = "Stability conclusion signed",
         ["StabilityReportApproved"] = "Stability report approved",
+        ["DisposalRequested"] = "Disposal requested",
+        ["DisposalApproved"] = "Disposal approved",
     };
 
     public static string SignatureMeaning(string? meaning) =>

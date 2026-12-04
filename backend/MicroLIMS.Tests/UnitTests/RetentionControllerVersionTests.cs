@@ -36,4 +36,34 @@ public sealed class RetentionControllerVersionTests
         foreach (var write in writes)
             Assert.Equal(MessageCodes.RetentionVersionRequired, (await Assert.ThrowsAsync<BusinessRuleException>(write)).Code);
     }
+
+    [Fact]
+    [Trait("Requirement", "FS-RET-005")]
+    [Trait("Requirement", "FS-RET-006")]
+    public async Task Rule_and_disposal_existing_record_writes_refuse_missing_if_match_before_calling_a_service()
+    {
+        var rules = new RetentionRulesController(null!)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        var disposal = new RetentionDisposalController(null!)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        Func<Task>[] writes =
+        [
+            () => rules.Update(1, new(RetentionBasis.MonthsAfterReceipt, 12, true), CancellationToken.None),
+            () => rules.Recalculate(1, new("Schedule update"), CancellationToken.None),
+            () => disposal.AddItems(1, new([2]), CancellationToken.None),
+            () => disposal.RemoveItem(1, 2, CancellationToken.None),
+            () => disposal.RequestDisposal(1, new("pw", "Due"), CancellationToken.None),
+            () => disposal.Approve(1, new("pw", "Approved"), CancellationToken.None),
+            () => disposal.DisposeItem(1, new("Incineration", RetainedSampleId: 2), CancellationToken.None),
+            () => disposal.Cancel(1, new("Hold"), CancellationToken.None)
+        ];
+
+        foreach (var write in writes)
+            Assert.Equal(MessageCodes.RetentionVersionRequired, (await Assert.ThrowsAsync<BusinessRuleException>(write)).Code);
+    }
 }

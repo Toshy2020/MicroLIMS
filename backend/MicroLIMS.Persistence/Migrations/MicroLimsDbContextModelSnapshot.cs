@@ -12182,6 +12182,113 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("ResultRecords");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ApprovalSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ApprovedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int?>("RequestSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RequestedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalSignatureId")
+                        .IsUnique();
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("RequestSignatureId")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("DisposalRequests");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequestItem", b =>
+                {
+                    b.Property<int>("RequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RetainedSampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AddedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DisposedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DisposedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("PreviousStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RemovedReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("RequestId", "RetainedSampleId");
+
+                    b.HasIndex("AddedByUserId");
+
+                    b.HasIndex("DisposedByUserId");
+
+                    b.HasIndex("RetainedSampleId");
+
+                    b.ToTable("DisposalRequestItems");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.RetainedSample", b =>
                 {
                     b.Property<int>("Id")
@@ -12260,14 +12367,16 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("RetentionRuleId");
+
                     b.HasIndex("SampleId")
                         .IsUnique();
-
-                    b.HasIndex("SectionId");
 
                     b.HasIndex("LocationId", "Position")
                         .IsUnique()
                         .HasFilter("\"Status\" <> 4 AND \"LocationId\" IS NOT NULL AND \"Position\" IS NOT NULL");
+
+                    b.HasIndex("SectionId", "Status", "RetentionEndDate");
 
                     b.ToTable("RetainedSamples", t =>
                         {
@@ -12353,6 +12462,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("CorrectsEventId");
 
+                    b.HasIndex("DisposalAuthorizationId");
+
                     b.HasIndex("FromLocationId");
 
                     b.HasIndex("FromUserId");
@@ -12368,6 +12479,56 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("RetainedSampleId", "OccurredAtUtc");
 
                     b.ToTable("RetainedSampleEvents");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.RetentionRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Basis")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("SectionId", "Category")
+                        .IsUnique()
+                        .HasFilter(" \"IsActive\" AND \"ItemId\" IS NULL ");
+
+                    b.HasIndex("SectionId", "Category", "ItemId")
+                        .IsUnique()
+                        .HasFilter(" \"IsActive\" AND \"ItemId\" IS NOT NULL ");
+
+                    b.ToTable("RetentionRules", t =>
+                        {
+                            t.HasCheckConstraint("CK_RetentionRules_Months", " \"Months\" BETWEEN 1 AND 600 ");
+                        });
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.StorageLocation", b =>
@@ -21266,6 +21427,73 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("TestOrder");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequest", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "ApprovalSignature")
+                        .WithOne()
+                        .HasForeignKey("MicroLIMS.Domain.Entities.Retention.DisposalRequest", "ApprovalSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "RequestSignature")
+                        .WithOne()
+                        .HasForeignKey("MicroLIMS.Domain.Entities.Retention.DisposalRequest", "RequestSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovalSignature");
+
+                    b.Navigation("RequestSignature");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequestItem", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DisposedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Retention.DisposalRequest", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Retention.RetainedSample", "RetainedSample")
+                        .WithMany()
+                        .HasForeignKey("RetainedSampleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RetainedSample");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.RetainedSample", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.User", "CreatedBy")
@@ -21282,6 +21510,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.Retention.StorageLocation", "Location")
                         .WithMany()
                         .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Retention.RetentionRule", null)
+                        .WithMany()
+                        .HasForeignKey("RetentionRuleId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Sample", "Sample")
@@ -21318,6 +21551,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.Retention.RetainedSampleEvent", null)
                         .WithMany()
                         .HasForeignKey("CorrectsEventId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Retention.DisposalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("DisposalAuthorizationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Retention.StorageLocation", "FromLocation")
@@ -21365,6 +21603,20 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("RetainedSample");
 
                     b.Navigation("ToLocation");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.RetentionRule", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.StorageLocation", b =>
@@ -23445,6 +23697,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Links");
 
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequest", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.RetainedSample", b =>

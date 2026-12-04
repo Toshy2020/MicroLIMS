@@ -45,6 +45,6 @@
 **Status:** Active
 
 ### URS-RET-006
-**Requirement:** The system shall identify retained samples due for disposal, block disposal of samples linked to open quality investigations, deviations or complaints, require independent signed QA approval, and retain disposed records permanently.
+**Requirement:** The system shall identify retained samples due for disposal, block adding or disposing of samples covered by open OOS investigations, linked to open deviations or complaints, or matching an open complaint's item and batch regardless of batch case and whitespace, require independent signed QA approval, and retain disposed records permanently.
 **GxP:** Yes
 **Status:** Active

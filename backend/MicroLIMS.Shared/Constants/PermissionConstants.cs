@@ -294,7 +294,7 @@ public static class PermissionConstants
     public static readonly IReadOnlySet<string> Enforced = new HashSet<string>
     {
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
-        RetentionView, RetentionMove, RetentionManage,
+        RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         AuditView, CryovialsApprove, CryovialsManage, DashboardsLabOverview, DashboardsReview,
         DiscussionsEditAny, DocumentsApprove, DocumentsConfigManage, DocumentsDraftEdit, DocumentsPeriodicReview, DocumentsReassign, DocumentsRegister, DocumentsReview, DocumentsRevisionCreate, DocumentsTrainingAssign, DocumentsTrainingViewMatrix,
         EquipmentDocumentControl, EquipmentManage, ItemsDocumentUpload, ItemsManage, KpiView, KpiViewTeam, KpiConfigureProfiles,

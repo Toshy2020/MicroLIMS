@@ -636,6 +636,64 @@ public class RetainedSampleRegisterPostgresTests
         await RetentionAuditAssert.CreatedAsync(verify, "Sample", sampleId, w.AnalystId, "RetentionQuantity", 12);
     }
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-RET-005")]
+    public async Task Receipt_and_review_registration_persist_the_applicable_schedule()
+    {
+        var w = await SeedAsync();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 1, 30, 23, 0, 0, TimeSpan.Zero));
+        int receiptRuleId, reviewRuleId, reviewSampleId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var receiptRule = new MicroLIMS.Domain.Entities.Retention.RetentionRule
+            {
+                SectionId = w.SectionFpId, Category = SampleCategory.PackagingMaterial, ItemId = w.ItemPmId,
+                Basis = RetentionBasis.MonthsAfterReceipt, Months = 1, IsActive = true
+            };
+            var reviewRule = new MicroLIMS.Domain.Entities.Retention.RetentionRule
+            {
+                SectionId = w.SectionFpId, Category = SampleCategory.RawMaterial, ItemId = w.ItemRmId,
+                Basis = RetentionBasis.MonthsAfterExpiry, Months = 2, IsActive = true
+            };
+            arrange.RetentionRules.AddRange(receiptRule, reviewRule);
+            reviewSampleId = await ReadyForReviewAsync(arrange, w, w.SectionFpId);
+            var sample = await arrange.Samples.SingleAsync(s => s.Id == reviewSampleId);
+            sample.ItemId = w.ItemRmId;
+            sample.ExpDate = new DateTime(2026, 5, 31, 8, 0, 0, DateTimeKind.Utc);
+            await arrange.SaveChangesAsync();
+            (receiptRuleId, reviewRuleId) = (receiptRule.Id, reviewRule.Id);
+        }
+
+        int receiptSampleId;
+        await using (var receive = _fixture.CreateDbContext(time))
+        {
+            var engine = new ProductWorkflowEngine(receive, new ReferenceNumberGenerator(receive, time), time,
+                retainedSamples: TestServiceFactory.RetainedSample(receive, time));
+            var received = await engine.ReceiveAsync(new ItemBasedReceiveRequest(
+                w.ItemPmId, w.CauseId, "100 g", "Sampler", Unique("B"), Unique("C"),
+                null, null, null, w.AnalystId, new[] { w.SectionFpId },
+                RetentionQuantity: 15m, RetentionQuantityUnit: "g"));
+            receiptSampleId = received.Id;
+        }
+
+        await using (var review = _fixture.CreateDbContext(time))
+            await TestServiceFactory.SampleReview(review, time).CompleteReviewAsync(
+                reviewSampleId, w.ReviewerFpId, Password, null, null, w.SectionFpId, 30, "g");
+
+        await using var verify = _fixture.CreateDbContext();
+        foreach (var (sampleId, ruleId, expected, actor) in new[]
+        {
+            (receiptSampleId, receiptRuleId, new DateOnly(2026, 2, 28), w.AnalystId),
+            (reviewSampleId, reviewRuleId, new DateOnly(2026, 7, 31), w.ReviewerFpId)
+        })
+        {
+            var row = await verify.RetainedSamples.AsNoTracking().SingleAsync(r => r.SampleId == sampleId);
+            Assert.Equal(ruleId, row.RetentionRuleId);
+            Assert.Equal(expected, row.RetentionEndDate);
+            await RetentionAuditAssert.CreatedAsync(verify, "RetainedSample", row.Id, actor, "RetentionEndDate", expected);
+        }
+    }
+
     private async Task<ActionCheck> AvailabilityAsync(MicroLimsDbContext db, int sampleId, int section, int actor)
     {
         var scope = new UserSectionScopeService(db);

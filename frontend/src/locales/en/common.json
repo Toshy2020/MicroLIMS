@@ -1,4 +1,5 @@
 {
+  "retentionPeriodNotSet": "Retention period not set",
   "csvExport": {
     "label": "Export CSV",
     "loading": "Wait for the data to finish loading.",

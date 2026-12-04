@@ -80,5 +80,7 @@ public enum SignatureMeaning
     StabilityTimeZeroLinked,
     StabilityPullJustified,
     StabilityConclusionSigned,
-    StabilityReportApproved
+    StabilityReportApproved,
+    DisposalRequested,
+    DisposalApproved
 }

@@ -30,3 +30,18 @@ public enum RetainedSampleEventKind
     Disposed = 8,
     Corrected = 9
 }
+
+public enum RetentionBasis
+{
+    MonthsAfterReceipt = 1,
+    MonthsAfterExpiry = 2
+}
+
+public enum DisposalRequestStatus
+{
+    Draft = 1,
+    Requested = 2,
+    Approved = 3,
+    Closed = 4,
+    Cancelled = 5
+}

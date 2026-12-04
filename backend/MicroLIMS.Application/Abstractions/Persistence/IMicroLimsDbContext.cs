@@ -87,6 +87,9 @@ public interface IMicroLimsDbContext
     DbSet<StabilityReportAttachment> StabilityReportAttachments { get; }
     DbSet<StorageLocation> StorageLocations { get; }
     DbSet<RetainedSample> RetainedSamples { get; }
+    DbSet<RetentionRule> RetentionRules { get; }
+    DbSet<DisposalRequest> DisposalRequests { get; }
+    DbSet<DisposalRequestItem> DisposalRequestItems { get; }
     DbSet<RetainedSampleEvent> RetainedSampleEvents { get; }
     DbSet<SpecificationStage> SpecificationStages { get; }
     DbSet<SupplierStatedAttribute> SupplierStatedAttributes { get; }

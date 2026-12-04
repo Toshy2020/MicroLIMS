@@ -1,4 +1,5 @@
 {
+  "retentionPeriodNotSet": "فترة الاحتفاظ غير محددة",
   "csvExport": {
     "label": "تصدير CSV",
     "loading": "انتظر حتى يكتمل تحميل البيانات.",

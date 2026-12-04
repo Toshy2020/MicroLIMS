@@ -8,8 +8,11 @@ using MicroLIMS.Application.Services.Retention;
 using MicroLIMS.Application.Services.SystemSettings;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Retention;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
+using MicroLIMS.Persistence.Helpers;
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Xunit;
@@ -59,4 +62,77 @@ public class RetentionUnitTests
         Assert.Equal("/retention/samples/12", RecordNavigationTargets.ForLabelEntity(LabelEntityType.RetainedSample, 12));
     }
 
+    [Fact]
+    [Trait("Requirement", "FS-RET-005")]
+    public void Retention_end_date_uses_calendar_expiry_date_and_lab_local_receipt_date_in_west_of_utc_zone()
+    {
+        var nyClock = new LabClock(TimeProvider.System, LabClock.ResolveTimeZone("America/New_York"));
+        var receivedAt = new DateTime(2026, 6, 15, 2, 0, 0, DateTimeKind.Utc); // 2026-06-14 22:00 EDT
+
+        Assert.Equal(new DateOnly(2027, 6, 15),
+            RetentionRuleService.CalculateEndDate(nyClock, RetentionBasis.MonthsAfterExpiry, 12,
+                receivedAt, new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(new DateOnly(2026, 6, 30),
+            RetentionRuleService.CalculateEndDate(nyClock, RetentionBasis.MonthsAfterExpiry, 1,
+                receivedAt, new DateTime(2026, 5, 31, 0, 0, 0, DateTimeKind.Utc)));
+        Assert.Null(
+            RetentionRuleService.CalculateEndDate(nyClock, RetentionBasis.MonthsAfterExpiry, 12,
+                receivedAt, null));
+        Assert.Equal(new DateOnly(2026, 7, 14),
+            RetentionRuleService.CalculateEndDate(nyClock, RetentionBasis.MonthsAfterReceipt, 1,
+                receivedAt, null));
+    }
+
+    [Fact]
+    [Trait("Requirement", "FS-RET-006")]
+    public async Task Disposal_approval_fails_closed_when_requester_is_null()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var options = new DbContextOptionsBuilder<MicroLimsDbContext>().UseInMemoryDatabase(dbName).Options;
+        int requestId;
+        const int qaId = 200;
+
+        await using (var arrange = new MicroLimsDbContext(options))
+        {
+            var perm = new Permission { Id = 1, Code = PermissionConstants.RetentionApproveDisposal, Description = "Approve" };
+            var viewAll = new Permission { Id = 2, Code = PermissionConstants.SectionsViewAll, Description = "View all" };
+            var qaRole = new Role { Id = 10, Type = RoleType.Qa, Name = "QA", IsActive = true };
+            arrange.Permissions.AddRange(perm, viewAll);
+            arrange.Roles.Add(qaRole);
+            arrange.RolePermissions.AddRange(
+                new RolePermission { RoleId = qaRole.Id, PermissionId = perm.Id },
+                new RolePermission { RoleId = qaRole.Id, PermissionId = viewAll.Id });
+            arrange.Users.AddRange(
+                new User { Id = 100, FullName = "Creator", Username = "creator", RoleId = qaRole.Id, PasswordHash = "x", IsActive = true },
+                new User { Id = qaId, FullName = "QA", Username = "qa", RoleId = qaRole.Id, PasswordHash = "x", IsActive = true });
+            var req = new DisposalRequest
+            {
+                Number = "DR-2026-0001",
+                SectionId = 1,
+                CreatedByUserId = 100,
+                Status = DisposalRequestStatus.Requested,
+                RequestedByUserId = null
+            };
+            arrange.DisposalRequests.Add(req);
+            await arrange.SaveChangesAsync();
+            requestId = req.Id;
+        }
+
+        await using (var act = new MicroLimsDbContext(options))
+        {
+            var service = new DisposalService(act, new UserSectionScopeService(act), new PermissionService(act),
+                LabClock.Default, new ElectronicSignatureService(act, TimeProvider.System),
+                TestServiceFactory.Custody(act));
+            var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                service.ApproveAsync(requestId, new("pw", "Approve"), 0, qaId));
+            Assert.Equal(MessageCodes.RetentionDisposalSelfApproval, ex.Code);
+        }
+
+        await using (var verify = new MicroLimsDbContext(options))
+        {
+            var persisted = await verify.DisposalRequests.AsNoTracking().SingleAsync(r => r.Id == requestId);
+            Assert.Equal(DisposalRequestStatus.Requested, persisted.Status);
+            Assert.Null(persisted.ApprovedByUserId);
+        }
+    }
 }

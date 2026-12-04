@@ -207,6 +207,7 @@ public sealed class RetainedSampleService(
                 CreatedAtUtc = now
             };
 
+            await RetentionRuleService.ApplyRegistrationRuleAsync(_db, _clock, retained, sample, ct);
             _db.RetainedSamples.Add(retained);
             await _db.SaveChangesAsync(ct);
 
@@ -288,6 +289,7 @@ public sealed class RetainedSampleService(
         };
 
         _db.CurrentUserId = actingUserId;
+        await RetentionRuleService.ApplyRegistrationRuleAsync(_db, _clock, retained, sample, ct);
         _db.RetainedSamples.Add(retained);
         await _db.SaveChangesAsync(ct);
 
@@ -350,6 +352,7 @@ public sealed class RetainedSampleService(
                 CreatedAtUtc = now
             };
 
+            await RetentionRuleService.ApplyRegistrationRuleAsync(_db, _clock, retained, sample, ct);
             _db.RetainedSamples.Add(retained);
             retained.Events.Add(new RetainedSampleEvent
             {

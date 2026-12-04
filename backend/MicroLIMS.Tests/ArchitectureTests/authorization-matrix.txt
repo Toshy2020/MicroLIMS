@@ -757,6 +757,21 @@ RetentionController.TakeOut(Int32, MoveRetainedSampleRequest, CancellationToken)
 RetentionController.Transfer(Int32, MoveRetainedSampleRequest, CancellationToken): SectionHead,Analyst
 RetentionController.UpdateLocation(Int32, UpdateStorageLocationRequest, CancellationToken): SectionHead
 RetentionController.Withdraw(Int32, WithdrawRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionDisposalController.AddItems(Int32, AddDisposalItemsRequest, CancellationToken): SectionHead
+RetentionDisposalController.Approve(Int32, ApproveDisposalRequest, CancellationToken): Qa
+RetentionDisposalController.Cancel(Int32, RetentionReasonRequest, CancellationToken): SectionHead
+RetentionDisposalController.Create(CreateDisposalRequest, CancellationToken): SectionHead
+RetentionDisposalController.DisposeItem(Int32, DisposeRetainedSampleRequest, CancellationToken): SectionHead,Analyst
+RetentionDisposalController.Due(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.Get(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.List(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+RetentionDisposalController.RemoveItem(Int32, Int32, CancellationToken): SectionHead
+RetentionDisposalController.RequestDisposal(Int32, SignDisposalRequest, CancellationToken): SectionHead
+RetentionRulesController.Create(CreateRetentionRuleRequest, CancellationToken): SectionHead
+RetentionRulesController.Get(Int32, CancellationToken): SectionHead
+RetentionRulesController.List(Nullable`1, CancellationToken): SectionHead
+RetentionRulesController.Recalculate(Int32, RetentionReasonRequest, CancellationToken): SectionHead
+RetentionRulesController.Update(Int32, UpdateRetentionRuleRequest, CancellationToken): SectionHead
 RoleController.Create(CreateRoleRequest): SystemAdministrator
 RoleController.Delete(Int32, DeleteRoleRequest): SystemAdministrator
 RoleController.GetAll(): SystemAdministrator

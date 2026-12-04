@@ -115,17 +115,7 @@ internal static class RetentionHelpers
         ILabClock clock,
         CancellationToken ct)
     {
-        if (db.Database.IsRelational())
-        {
-            if (db.Database.CurrentTransaction is null)
-            {
-                throw new InvalidOperationException(
-                    "Retained sample number generation requires an active database transaction.");
-            }
-
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.RetainedSample})", ct);
-        }
+        await AcquireNumberLockAsync(db, AdvisoryLockKeys.RetainedSample, ct);
 
         var year = clock.LabToday.Year;
         var prefix = string.Create(CultureInfo.InvariantCulture, $"RS-{year:D4}-");
@@ -139,6 +129,21 @@ internal static class RetentionHelpers
             .Where(r => r.Number.StartsWith(prefix, StringComparison.Ordinal))
             .Select(r => r.Number));
 
+        return NextNumber(prefix, existing, "D5");
+    }
+
+    internal static async Task AcquireNumberLockAsync(IMicroLimsDbContext db, long key, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational())
+            return;
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Retention number generation requires an active transaction.");
+
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    }
+
+    internal static string NextNumber(string prefix, IEnumerable<string> existing, string format)
+    {
         long highest = 0;
         foreach (var number in existing)
         {
@@ -148,7 +153,7 @@ internal static class RetentionHelpers
             }
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"{prefix}{checked(highest + 1):D5}");
+        return prefix + checked(highest + 1).ToString(format, CultureInfo.InvariantCulture);
     }
 
     public static async Task EnsureSectionReadAccessAsync(
@@ -186,6 +191,23 @@ internal static class RetentionHelpers
         if (expectedVersion != entity.Version)
             throw new DbUpdateConcurrencyException(
                 $"{entity.GetType().Name} was modified concurrently (expected version {expectedVersion}, current {entity.Version}).");
+    }
+
+    internal static async Task RequirePermissionAsync(
+        PermissionService permissions, int actor, string permission, CancellationToken ct)
+    {
+        if (!await permissions.UserHasPermissionAsync(actor, permission, ct))
+            throw AccessDenied();
+    }
+
+    internal static CodedAccessDeniedException AccessDenied() =>
+        new(MessageCodes.RetentionAccessDenied, "You do not have access to this retention operation.");
+
+    internal static string RequiredReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 1000)
+            throw new BusinessRuleException(MessageCodes.RetentionReasonRequired, "Enter a reason of up to 1,000 characters.");
+        return reason.Trim();
     }
 
     public static async Task<StorageLocation> LoadPlacementLocationAsync(
@@ -350,4 +372,11 @@ internal static class RetentionHelpers
 
         return ids.Distinct().ToList();
     }
+}
+
+internal sealed class RetentionConcurrencyException(Exception? cause = null)
+    : DbUpdateConcurrencyException("The retention record changed. Reload before submitting again.", cause), ICodedMessage
+{
+    public string Code => MessageCodes.RetentionVersionConflict;
+    public IReadOnlyDictionary<string, string>? Parameters => null;
 }

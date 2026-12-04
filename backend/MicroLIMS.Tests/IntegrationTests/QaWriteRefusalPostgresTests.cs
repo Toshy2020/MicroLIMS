@@ -785,6 +785,59 @@ public sealed class QaWriteRefusalPostgresTests
                 Assert.Single(await verify.RetainedSampleEvents.AsNoTracking().Where(e => e.RetainedSampleId == row.Id).ToListAsync());
                 await AssertNoNewAuditLogAsync(world.QaUserId, beforeAudit);
             }),
+
+        new(
+            PermissionConstants.RetentionManage,
+            typeof(RetentionDisposalController),
+            nameof(RetentionDisposalController.Create),
+            "DisposalService.CreateAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, _) =>
+            {
+                var scenario = await RetentionDisposalScenario.SeedAsync(_fixture);
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    RetentionDisposalScenario.Disposal(act).CreateAsync(new(scenario.Section), scenario.Qa));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                Assert.False(await verify.DisposalRequests.AsNoTracking().AnyAsync(r => r.SectionId == scenario.Section));
+                Assert.False(await verify.AuditLogs.AsNoTracking().AnyAsync(a => a.UserId == scenario.Qa
+                    && a.EntityName == nameof(MicroLIMS.Domain.Entities.Retention.DisposalRequest)));
+            }),
+
+        new(
+            PermissionConstants.RetentionMove,
+            typeof(RetentionDisposalController),
+            nameof(RetentionDisposalController.DisposeItem),
+            "DisposalService.DisposeItemAsync",
+            RefusalMechanism.ServiceScopeCheck,
+            async (act, _) =>
+            {
+                var scenario = await RetentionDisposalScenario.SeedAsync(_fixture);
+                var sample = await scenario.RegisterAsync(_fixture, await scenario.AddSampleAsync(_fixture));
+                var password = RetentionDisposalScenario.Password;
+                MicroLIMS.Application.DTOs.Retention.DisposalRequestDetailDto approved;
+                await using (var arrange = _fixture.CreateDbContext())
+                {
+                    var service = RetentionDisposalScenario.Disposal(arrange);
+                    var draft = await service.CreateAsync(new(scenario.Section, [sample.Id]), scenario.Head);
+                    var requested = await service.RequestAsync(draft.Summary.Id, new(password, "Schedule disposal"),
+                        draft.Summary.Version, scenario.Head);
+                    approved = await service.ApproveAsync(requested.Summary.Id, new(password, "Reviewed list"),
+                        requested.Summary.Version, scenario.Qa);
+                }
+
+                var beforeAudit = await MaxAuditLogIdAsync();
+                var refused = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    RetentionDisposalScenario.Disposal(act).DisposeItemAsync(approved.Summary.Id,
+                        new("Incineration", RetainedSampleId: sample.Id), approved.Summary.Version, scenario.Qa));
+                Assert.Equal(MessageCodes.RetentionAccessDenied, refused.Code);
+                await using var verify = _fixture.CreateDbContext();
+                var item = await verify.DisposalRequestItems.AsNoTracking().SingleAsync(i => i.RequestId == approved.Summary.Id);
+                Assert.Null(item.DisposedAtUtc);
+                Assert.Equal(approved.Summary.Version, await verify.DisposalRequests.AsNoTracking()
+                    .Where(r => r.Id == approved.Summary.Id).Select(r => r.Version).SingleAsync());
+                await AssertNoNewAuditLogAsync(scenario.Qa, beforeAudit);
+            }),
     };
 
     private sealed record QualityState(uint Version, int StepCount, string? Status);

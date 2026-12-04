@@ -51,6 +51,36 @@ public sealed class RetentionQueryTranslationTests
         Assert.Matches("ORDER BY \\w+\\.\"Level\", \\w+\\.\"Code\"", sql);
     }
 
+    [Fact]
+    [Trait("Requirement", "FS-RET-005")]
+    public void Retention_rules_translate_scope_filter_and_sort_to_sql()
+    {
+        using var db = CreateTranslationContext();
+        var sql = RetentionRuleService.QueryRules(db, [42, 51], 42).ToQueryString();
+
+        Assert.Contains("\"SectionId\" = ANY", sql);
+        Assert.Contains("\"SectionId\" =", sql);
+        Assert.Matches("ORDER BY \\w+\\.\"SectionId\", \\w+\\.\"Category\", \\w+\\.\"ItemId\", \\w+\\.\"Id\"", sql);
+    }
+
+    [Fact]
+    [Trait("Requirement", "FS-RET-006")]
+    public void Disposal_due_and_requests_translate_scope_filter_sort_and_paging_to_sql()
+    {
+        using var db = CreateTranslationContext();
+        var dueSql = DisposalService.QueryDue(db, [42, 51], new DateOnly(2026, 12, 4)).ToQueryString();
+        var reqSql = DisposalService.QueryRequests(db, [42, 51]).Skip(0).Take(50).ToQueryString();
+
+        Assert.Contains("\"RetentionEndDate\" IS NOT NULL", dueSql);
+        Assert.Contains("\"RetentionEndDate\" <=", dueSql);
+        Assert.Contains("\"SectionId\" = ANY", dueSql);
+        Assert.Matches("ORDER BY \\w+\\.\"RetentionEndDate\", \\w+\\.\"Id\"", dueSql);
+
+        Assert.Contains("\"SectionId\" = ANY", reqSql);
+        Assert.Matches("ORDER BY \\w+\\.\"Id\" DESC", reqSql);
+        Assert.Contains("LIMIT", reqSql);
+    }
+
     // ToQueryString compiles with the Npgsql provider without opening a database connection.
     private static MicroLimsDbContext CreateTranslationContext() =>
         new(new DbContextOptionsBuilder<MicroLimsDbContext>()

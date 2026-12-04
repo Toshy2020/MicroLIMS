@@ -47,8 +47,33 @@ public static partial class MessageCodes
 
     public const string SampleRetentionRecordedAtReceipt = "Sample.RetentionRecordedAtReceipt";
 
+    public const string RetentionRuleNotFound = "Retention.RuleNotFound";
+    public const string RetentionRuleInvalid = "Retention.RuleInvalid";
+    public const string RetentionRuleDuplicate = "Retention.RuleDuplicate";
+    public const string RetentionDisposalNotFound = "Retention.DisposalNotFound";
+    public const string RetentionDisposalItemsRequired = "Retention.DisposalItemsRequired";
+    public const string RetentionDisposalSelfApproval = "Retention.DisposalSelfApproval";
+    public const string RetentionDisposalState = "Retention.DisposalState";
+    public const string RetentionDisposalItemUnavailable = "Retention.DisposalItemUnavailable";
+    public const string RetentionDisposalMethodRequired = "Retention.DisposalMethodRequired";
+    public const string RetentionDisposalSelectSample = "Retention.DisposalSelectSample";
+    public const string RetentionDisposalSignatureRefused = "Retention.DisposalSignatureRefused";
+    public const string RetentionDisposalLinked = "Retention.DisposalLinked";
+
     private static Dictionary<string, string[]> RetentionParameters() => new()
     {
+        [RetentionRuleNotFound] = [],
+        [RetentionRuleInvalid] = [],
+        [RetentionRuleDuplicate] = [],
+        [RetentionDisposalNotFound] = [],
+        [RetentionDisposalItemsRequired] = [],
+        [RetentionDisposalSelfApproval] = [],
+        [RetentionDisposalState] = [],
+        [RetentionDisposalItemUnavailable] = [],
+        [RetentionDisposalMethodRequired] = [],
+        [RetentionDisposalSelectSample] = [],
+        [RetentionDisposalSignatureRefused] = [],
+        [RetentionDisposalLinked] = ["record"],
         [RetentionEventNotFound] = [],
         [RetentionNotInStorage] = [],
         [RetentionSectionRequired] = [],

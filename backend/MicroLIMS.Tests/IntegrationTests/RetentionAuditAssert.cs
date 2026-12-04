@@ -8,7 +8,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 internal static class RetentionAuditAssert
 {
-    internal static async Task CreatedAsync(MicroLimsDbContext db, string entity, int id, int user, string field, object value)
+    internal static async Task CreatedAsync(MicroLimsDbContext db, string entity, int id, int user, string field, object? value)
     {
         var row = await FindAsync(db, entity, id, user, "Create");
         Assert.Null(row.PreviousValue);

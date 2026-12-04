@@ -33,7 +33,8 @@ public class QaRoleTests
             PermissionConstants.AuditReview,
             PermissionConstants.AccessReviewSign,
             PermissionConstants.QualityApprove,
-            PermissionConstants.ErpApproveCorrection
+            PermissionConstants.ErpApproveCorrection,
+            PermissionConstants.RetentionApproveDisposal
         };
 
         foreach (var code in qaOnlyCodes)

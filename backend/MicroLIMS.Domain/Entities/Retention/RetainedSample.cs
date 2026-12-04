@@ -5,7 +5,6 @@ namespace MicroLIMS.Domain.Entities.Retention;
 
 /// <summary>
 /// Retained sample registered from receipt, section review, or manual registration.
-/// RetentionEndDate and RetentionRuleId stay null until retention scheduling (lane 7).
 /// </summary>
 public sealed class RetainedSample : IVersionedEntity
 {

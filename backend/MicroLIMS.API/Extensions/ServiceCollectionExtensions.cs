@@ -213,6 +213,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Retention.StorageLocationService>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.RetainedSampleService>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.CustodyService>();
+        services.AddScoped<MicroLIMS.Application.Services.Retention.RetentionRuleService>();
+        services.AddScoped<MicroLIMS.Application.Services.Retention.DisposalService>();
         services.AddScoped<AdministrationContinuityGuard>();
         services.AddScoped<UserService>();
         services.AddScoped<AdminPasswordRecoveryService>();

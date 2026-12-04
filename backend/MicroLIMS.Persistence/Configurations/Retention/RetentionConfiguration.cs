@@ -52,6 +52,8 @@ public sealed class RetentionConfiguration :
         b.Property(r => r.Number).HasMaxLength(32).IsRequired();
         b.HasIndex(r => r.Number).IsUnique();
         b.HasIndex(r => r.SampleId).IsUnique();
+        b.HasIndex(r => new { r.SectionId, r.Status, r.RetentionEndDate });
+        b.HasOne<RetentionRule>().WithMany().HasForeignKey(r => r.RetentionRuleId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(r => new { r.LocationId, r.Position })
             .IsUnique()
             .HasFilter($"\"Status\" <> {(int)RetainedSampleStatus.Disposed} AND \"LocationId\" IS NOT NULL AND \"Position\" IS NOT NULL");
@@ -102,6 +104,7 @@ public sealed class RetentionConfiguration :
         b.Property(e => e.Purpose).HasMaxLength(1000);
         b.Property(e => e.Reason).HasMaxLength(1000);
         b.HasIndex(e => new { e.RetainedSampleId, e.OccurredAtUtc });
+        b.HasOne<DisposalRequest>().WithMany().HasForeignKey(e => e.DisposalAuthorizationId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne(e => e.RetainedSample)
             .WithMany(s => s.Events)

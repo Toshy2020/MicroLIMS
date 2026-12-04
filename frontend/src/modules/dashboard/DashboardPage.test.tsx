@@ -27,6 +27,7 @@ function renderDashboard(role: string, permissions: string[], url = "/dashboard"
       <Routes>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/laboratory-configuration/items" element={<div>Items page</div>} />
+        <Route path="/stability/dashboard" element={<div>Stability dashboard</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -61,6 +62,12 @@ describe("DashboardPage", () => {
   it("keeps the dashboard for a user who holds a dashboard permission as well", () => {
     renderDashboard("SectionHead", ["tests.not-applicable.final-approve", "Dashboards.LabOverview"]);
     expect(screen.getByText("Section head dashboard")).toBeTruthy();
+  });
+
+  it("routes R&D Manager to the stability dashboard instead of the section head dashboard", () => {
+    renderDashboard("RdManager", ["Stability.View", "Stability.Approve"]);
+    expect(screen.getByText("Stability dashboard")).toBeTruthy();
+    expect(screen.queryByText("Section head dashboard")).toBeNull();
   });
 });
 

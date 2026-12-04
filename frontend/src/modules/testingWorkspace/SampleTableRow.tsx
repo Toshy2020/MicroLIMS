@@ -10,6 +10,7 @@ import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { isInteractiveElement } from "../../utils/isInteractiveElement";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 
 interface Props {
   sample: SampleCardType;
@@ -127,6 +128,7 @@ export function SampleTableRow({
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                 <Ltr>{sample.referenceNumber}</Ltr>
               </Typography>
+              <SampleStabilityChip stability={sample.stability} />
             </Box>
           </Box>
         </TableCell>
@@ -219,6 +221,7 @@ export function SampleTableRow({
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                 <Ltr>{sample.referenceNumber}</Ltr>
               </Typography>
+              <SampleStabilityChip stability={sample.stability} />
             </Box>
           </Box>
         </TableCell>

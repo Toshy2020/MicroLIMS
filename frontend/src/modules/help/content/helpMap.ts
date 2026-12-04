@@ -87,6 +87,9 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/oos-tracking": { chapterId: "20-oos-tracking" },
   "/quality": { chapterId: "46-quality-events" },
   "/quality/config": { chapterId: "46-quality-events" },
+  "/stability/studies": { chapterId: "47-stability-studies" },
+  "/stability/dashboard": { chapterId: "47-stability-studies" },
+  "/stability/conditions": { chapterId: "47-stability-studies" },
 
   // Administration
   "/public-api/accounts": { chapterId: "41-integrations" },

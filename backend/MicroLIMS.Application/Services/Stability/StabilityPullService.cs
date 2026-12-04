@@ -25,12 +25,16 @@ public sealed class StabilityPullService(IMicroLimsDbContext db, StabilityAccess
         access.WriteAsync(actor, PermissionConstants.StabilityPull, async () =>
         {
             var (pull, placement, protocol) = await LoadAsync(id, actor, ct);
-            RequireState(protocol.Status == StabilityProtocolStatus.Approved && pull.Status == StabilityPullStatus.Scheduled);
             var today = clock.LabToday;
-            if (today < pull.WindowStart)
-                throw WindowError(MessageCodes.StabilityPullNotOpen, "This pull opens on", pull.WindowStart);
-            if (today > pull.WindowEnd)
-                throw WindowError(MessageCodes.StabilityPullWindowClosed, "This pull was missed on", pull.WindowEnd);
+            var blocked = StabilityPullEligibility.BlockedReason(pull, protocol.Status, today);
+            if (blocked is not null)
+                throw blocked switch
+                {
+                    MessageCodes.StabilityPullNotOpen => WindowError(blocked, "This pull opens on", pull.WindowStart),
+                    MessageCodes.StabilityPullWindowClosed => WindowError(blocked, "This pull was missed on", pull.WindowEnd),
+                    MessageCodes.StabilityPullNotScheduled => new BusinessRuleException(blocked, "This pull is not scheduled."),
+                    _ => new BusinessRuleException(blocked, "The protocol is not approved.")
+                };
             if (request.UnitsTaken <= 0)
                 throw StabilityProtocolService.Invalid("Provide a positive number of units taken.");
 
@@ -86,7 +90,7 @@ public sealed class StabilityPullService(IMicroLimsDbContext db, StabilityAccess
                 db.SetNextAuditReason(pull, reason);
             placements.TouchInventory(placement);
             await db.SaveChangesAsync(ct);
-            return StabilityPullResponse.From(pull);
+            return StabilityPullResponse.From(pull, protocol.Status, today);
         }, ct);
 
     public Task<StabilityPullResponse> LinkTimeZeroAsync(int id, LinkTimeZeroRequest request, int actor, CancellationToken ct = default, string? ipAddress = null) =>
@@ -117,7 +121,7 @@ public sealed class StabilityPullService(IMicroLimsDbContext db, StabilityAccess
             pull.PulledAtUtc = clock.UtcNow.UtcDateTime;
             pull.Status = StabilityPullStatus.LinkedTimeZero;
             await db.SaveChangesAsync(ct);
-            return StabilityPullResponse.From(pull);
+            return StabilityPullResponse.From(pull, protocol.Status, clock.LabToday);
         }, ct);
 
     private async Task<(StabilityPull Pull, StabilityPlacement Placement, StabilityProtocol Protocol)> LoadAsync(int id, int actor, CancellationToken ct)

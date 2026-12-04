@@ -10,6 +10,7 @@ import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { assignedAnalystsLabel } from "../receiving/utils/assignedAnalysts";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 
 interface Props {
   samples: SampleCardType[];
@@ -117,6 +118,7 @@ export function SampleCardView({
                 <Trans i18nKey="cardView.testsCount" ns="testingWorkspace" values={{ count: sample.assignedTests.length }} components={{ ltr: <Ltr>{null}</Ltr> }} />
               </Typography>
 
+              <SampleStabilityChip stability={sample.stability} />
               {due && sample.dueAt && (
                 <Tooltip
                   title={

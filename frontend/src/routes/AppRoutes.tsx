@@ -95,6 +95,16 @@ const QualityRegisterPage = lazy(() => import("../modules/quality/QualityRegiste
 const QualityTrendsPage = lazy(() => import("../modules/quality/QualityTrendsPage").then((m) => ({ default: m.QualityTrendsPage })));
 const QualityRecordPage = lazy(() => import("../modules/quality/QualityRecordRoute").then((m) => ({ default: m.QualityRecordPage })));
 const QualityConfigPage = lazy(() => import("../modules/quality/QualityConfigPage").then((m) => ({ default: m.QualityConfigPage })));
+const StudiesPage = lazy(() => import("../modules/stability/StudiesPage").then(m => ({ default: m.StudiesPage })));
+const ProtocolEditorPage = lazy(() => import("../modules/stability/ProtocolEditorPage").then(m => ({ default: m.ProtocolEditorPage })));
+const ProtocolPage = lazy(() => import("../modules/stability/ProtocolPage").then(m => ({ default: m.ProtocolPage })));
+const StabilityReportPage = lazy(() => import("../modules/stability/ReportPage").then(m => ({ default: m.ReportPage })));
+const StabilityConditionsPage = lazy(() => import("../modules/stability/ConditionsPage").then(m => ({ default: m.ConditionsPage })));
+const StabilityDashboardPage = lazy(() => import("../modules/stability/StabilityDashboardPage").then(m => ({ default: m.StabilityDashboardPage })));
+
+function StabilityRoute({ children }: { children: React.ReactNode }) {
+  return <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}>{children}</Suspense></AppErrorBoundary>;
+}
 const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesPage").then((m) => ({ default: m.OosTemplatesPage })));
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
@@ -297,6 +307,20 @@ export function AppRoutes() {
               <Route path="/oos-tracking" element={<OosTrackingPage />} />
               <Route path="/oos-tracking/trends" element={<OosTrendsPage />} />
               <Route path="/oos-tracking/:id" element={<InvestigationPage />} />
+            </Route>
+            <Route element={<PermissionRoute code={PERMISSIONS.STABILITY_VIEW} />}>
+              <Route path="/stability" element={<Navigate to="/stability/studies" replace />} />
+              <Route path="/stability/studies" element={<StabilityRoute><StudiesPage /></StabilityRoute>} />
+              <Route path="/stability/studies/:id" element={<StabilityRoute><ProtocolPage /></StabilityRoute>} />
+              <Route path="/stability/studies/:id/report" element={<StabilityRoute><StabilityReportPage /></StabilityRoute>} />
+              <Route path="/stability/conditions" element={<StabilityRoute><StabilityConditionsPage /></StabilityRoute>} />
+              <Route element={<PermissionRoute code={PERMISSIONS.STABILITY_MANAGE} />}>
+                <Route path="/stability/studies/new" element={<StabilityRoute><ProtocolEditorPage /></StabilityRoute>} />
+                <Route path="/stability/studies/:id/edit" element={<StabilityRoute><ProtocolEditorPage /></StabilityRoute>} />
+              </Route>
+              <Route element={<PermissionRoute code={PERMISSIONS.STABILITY_APPROVE} />}>
+                <Route path="/stability/dashboard" element={<StabilityRoute><StabilityDashboardPage /></StabilityRoute>} />
+              </Route>
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.QUALITY_VIEW} />}>
               <Route path="/quality" element={<QualityRegisterPage />} />

@@ -12,6 +12,7 @@ namespace MicroLIMS.Application.DTOs;
 // sample-level lifecycle timeline, and its signature trail.
 public class SampleSummaryDto
 {
+    public Services.Stability.StabilitySampleContext? Stability { get; set; }
     public string? CustomerName { get; set; }
     public int SampleId { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;

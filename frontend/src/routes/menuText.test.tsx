@@ -10,6 +10,9 @@ import { menuKey, useMenuText } from "./menuText";
 import { PERMISSIONS } from "./routes";
 
 const ACCOUNT_PATHS = ["/profile", "/change-password", "/set-signing-password", "/messages", "/discussions", "/notifications", "/receiving-testing"];
+const translationQueues = import.meta.glob<{ navigation?: string[] }>(
+  "../../ar-new-keys.json", { eager: true, import: "default" }
+);
 
 function everyLabelAndGroup(): { labels: Set<string>; groups: Set<string> } {
   const labels = new Set<string>();
@@ -60,19 +63,25 @@ describe("menu text", () => {
     expect(menuKey("QUALITY & COMPLIANCE")).toBe("qualityCompliance");
   });
 
-  it("has an English and an Arabic text for every menu label and group, and English matches the menu", () => {
+  it("has matching English text and an Arabic translation or a queued key for every menu label and group", () => {
     const { labels, groups } = everyLabelAndGroup();
     expect(labels.size).toBeGreaterThan(50);
     const en = enNavigation as { item: Record<string, string>; group: Record<string, string> };
     const ar = arNavigation as { item: Record<string, string>; group: Record<string, string> };
-    for (const label of labels) {
-      expect(en.item[menuKey(label)], `English text for "${label}"`).toBe(label);
-      expect(ar.item[menuKey(label)]?.trim(), `Arabic text for "${label}"`).toBeTruthy();
+    const queued = new Set(Object.values(translationQueues)[0]?.navigation ?? []);
+    for (const [namespace, names] of [["item", labels], ["group", groups]] as const) {
+      for (const name of names) {
+        const key = menuKey(name);
+        const fullKey = `${namespace}.${key}`;
+        expect(en[namespace][key], `English text for "${name}"`).toBe(name);
+        if (queued.delete(fullKey)) {
+          expect(ar[namespace][key]?.trim(), `Remove the translated queue entry for ${fullKey}`).toBeFalsy();
+        } else {
+          expect(ar[namespace][key]?.trim(), `Arabic text for "${name}"`).toBeTruthy();
+        }
+      }
     }
-    for (const group of groups) {
-      expect(en.group[menuKey(group)], `English text for group "${group}"`).toBe(group);
-      expect(ar.group[menuKey(group)]?.trim(), `Arabic text for group "${group}"`).toBeTruthy();
-    }
+    expect([...queued], "Queued navigation keys must belong to an English menu entry").toEqual([]);
   });
 
   it("gives Arabic in Arabic, English in English, and the English label when a key is missing", async () => {

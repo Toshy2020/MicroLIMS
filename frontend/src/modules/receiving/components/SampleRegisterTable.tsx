@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { SampleStabilityChip } from "../../stability/SampleStabilityChip";
 import {
   Table,
   TableBody,
@@ -626,6 +627,7 @@ function SampleRegisterTableInner({
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
               <Ltr>{sample.referenceNumber}</Ltr>
             </Typography>
+            <SampleStabilityChip stability={sample.stability} />
             {isNested && (
               <Chip
                 size="small"

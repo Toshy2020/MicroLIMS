@@ -31,6 +31,9 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
   const ws = workspaceBase(lab);
 
   switch (t.type) {
+    case "StabilityPull":
+      return t.stabilityProtocolId == null ? "/stability/studies"
+        : buildWorkspaceUrl(`/stability/studies/${t.stabilityProtocolId}`, { pull: t.stabilityPullId });
     case "test-step":
       return buildWorkspaceUrl(ws, {
         sampleId: t.sampleId,
@@ -94,6 +97,8 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
 export function routeForGroup(groupKey: string, lab?: string): string {
   const ws = workspaceBase(lab);
   switch (groupKey) {
+    case "StabilityPull":
+      return "/stability/studies";
     case "readyToRead":
       return `${ws}?workload=readyToRead`;
     case "returned":

@@ -28,6 +28,7 @@ interface SignatureDialogProps {
   // occurrence) ask for their username and password as well.
   requireSecondSigner?: boolean;
   secondSignerHint?: string;
+  focusCancel?: boolean;
   onCancel: () => void;
   onConfirm: (password: string, second?: SecondSignature) => Promise<void>;
 }
@@ -45,7 +46,7 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, onCancel, onConfirm
+  requireSecondSigner = false, secondSignerHint, focusCancel = false, onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -90,7 +91,7 @@ export function SignatureDialog({
       onClose={handleCancel}
       actions={
         <>
-          <Button onClick={handleCancel}>{t("actions.cancel")}</Button>
+          <Button autoFocus={focusCancel} onClick={handleCancel}>{t("actions.cancel")}</Button>
           <Button variant="contained" onClick={handleConfirm} disabled={!complete || submitting}>
             {submitting ? t("signature.signing") : t("actions.sign")}
           </Button>
@@ -128,7 +129,7 @@ export function SignatureDialog({
           helperText={
             isDirectoryUser ? t("signature.signingPasswordHelp") : undefined
           }
-          autoFocus
+          autoFocus={!focusCancel}
           required
           onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting) handleConfirm(); }}
         />

@@ -19,11 +19,34 @@ namespace MicroLIMS.Application.Services.Stability;
 public sealed record SignStabilityConclusionRequest(string Conclusion, string Password);
 
 public sealed record StabilityReportResponse(int? Id, uint? Version, string? Conclusion, DateTime? IssuedAtUtc,
-    StabilityReportSnapshot Snapshot, IReadOnlyList<StabilitySignature> Signatures);
+    StabilityReportSnapshot Snapshot, IReadOnlyList<StabilitySignature> Signatures)
+{
+    public int? ConclusionByUserId { get; init; }
+}
 
 public sealed record StabilityReportSnapshot(StabilityProtocolDetail Protocol, IReadOnlyList<StabilityResultGrid> Results,
     IReadOnlyList<StabilityInventory> Inventory, IReadOnlyList<StabilityDeviationReference> Deviations,
-    IReadOnlyList<StabilityOosReference> Investigations, IReadOnlyList<StabilityAttachmentResponse> Attachments);
+    IReadOnlyList<StabilityOosReference> Investigations, IReadOnlyList<StabilityAttachmentResponse> Attachments)
+{
+    public IReadOnlyDictionary<string, StabilityTrend> Trends
+    {
+        get
+        {
+            var sets = Protocol.LimitSets.ToDictionary(s => s.Id);
+            var limits = Protocol.Limits.ToLookup(l => l.Specification.TestCode);
+            return StabilityResultsService.TrendPoints(Results).GroupBy(p => p.TestCode)
+                .ToDictionary(group => group.Key, group => new StabilityTrend(group.Select(p => p.Point).ToList(),
+                    limits[group.Key].Select(l =>
+                    {
+                        var spec = l.Specification;
+                        var (lower, upper) = StabilityResultsService.TrendBounds(spec.LimitType, spec.SpecLimit,
+                            spec.LowerLimit, spec.UpperLimit, spec.Target, spec.Tolerance, spec.ToleranceMode);
+                        return new StabilityTrendLimit(l.LimitSetId, sets[l.LimitSetId].Sequence, spec.ParameterName,
+                            spec.Unit, spec.SpecLimit, spec.LimitType, lower, upper);
+                    }).ToList()));
+        }
+    }
+}
 
 public sealed record StabilityDeviationReference(int Id, string Number, string Title);
 public sealed record StabilityOosReference(int Id, string Number, OosInvestigationStatus Status, OosConclusion? Conclusion);
@@ -187,7 +210,10 @@ public sealed class StabilityReportService(IMicroLimsDbContext db, StabilityAcce
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new StabilitySignature(s.Id, s.EntityType, s.EntityId, s.UserFullNameSnapshot, s.SignedAt,
                 s.MeaningOfSignature, s.Comment)).ToListAsync(ct);
-        return new(reportId, report?.Version, report?.Conclusion, report?.IssuedAtUtc, snapshot, signed);
+        return new(reportId, report?.Version, report?.Conclusion, report?.IssuedAtUtc, snapshot, signed)
+        {
+            ConclusionByUserId = report?.ConclusionByUserId
+        };
     }
 
     private async Task<StabilityReportSnapshot> CaptureAsync(int protocolId, int? reportId, int actor, CancellationToken ct)

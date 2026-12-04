@@ -89,6 +89,29 @@ public sealed class StabilityPullPostgresTests(PostgresTestFixture fixture)
     [Trait("Requirement", "FS-STB-007")]
     public Task Pull_after_window_refused() => AssertWindowRefusedAsync(3, MessageCodes.StabilityPullWindowClosed);
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-STB-007")]
+    public Task Inventory_eligibility_and_pull_agree_at_both_window_boundaries() =>
+        PostgresCases.RunAsync(new[] { -1, 0, 2, 3 }, async offset =>
+        {
+            var (world, protocol, _, pull) = await ArrangeAsync();
+            var at = When.AddDays(offset);
+            var inventory = await _scenario.ActAsync(null,
+                s => s.Placements.GetInventoryAsync(protocol.Protocol.Id, world.Analyst.Id), at);
+            var row = Assert.Single(Assert.Single(inventory).Pulls);
+            Assert.Equal(pull.WindowStart, row.WindowStart);
+            Assert.Equal(pull.WindowEnd, row.WindowEnd);
+            Assert.Equal(offset is 0 or 2, row.CanPullNow);
+
+            if (row.CanPullNow)
+                Assert.Equal(StabilityPullStatus.Pulled, (await ExecuteAsync(world, pull, world.Analyst.Id, at)).Status);
+            else
+            {
+                var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => ExecuteAsync(world, pull, world.Analyst.Id, at));
+                Assert.Equal(refused.Code, row.PullBlockedReason);
+            }
+        });
+
     private async Task AssertWindowRefusedAsync(int offset, string code)
     {
         var (world, protocol, placement, pull) = await ArrangeAsync();
@@ -356,7 +379,7 @@ public sealed class StabilityPullPostgresTests(PostgresTestFixture fixture)
 
     private async Task AssertRetestLimitsAsync(OosRetestSource source)
     {
-        var (world, _, _, pull) = await ArrangeAsync(stageSpecific: true);
+        var (world, protocol, _, pull) = await ArrangeAsync(stageSpecific: true);
         var seed = new ActionGuardScenarios(fixture);
         var signer = await seed.UserAsync(RoleType.SectionHead,
             [PermissionConstants.StabilityPull, PermissionConstants.StabilityManage], world.Section);
@@ -432,6 +455,24 @@ public sealed class StabilityPullPostgresTests(PostgresTestFixture fixture)
         var workspace = TestServiceFactory.TestingWorkspace(check, new UserSectionScopeService(check));
         var retestDetails = await workspace.GetSampleAsync(retest.Id, world.Head.Id);
         Assert.NotNull(retestDetails);
+        var expectedContext = Assert.IsType<StabilitySampleContext>(retestDetails.Stability);
+        Assert.Equal(protocol.Protocol.Id, expectedContext.ProtocolId);
+        Assert.Equal(protocol.Protocol.Number, expectedContext.ProtocolNumber);
+        Assert.Equal("25-60", expectedContext.ConditionCode);
+        Assert.NotEmpty(expectedContext.ConditionLabel);
+        Assert.Equal(0, expectedContext.Months);
+        Assert.Equal(Assert.Single(protocol.Batches).BatchNumber, expectedContext.BatchNumber);
+        Assert.Equal(pull.Id, expectedContext.PullId);
+        var summaries = TestServiceFactory.SampleSummary(check);
+        Assert.Equal(expectedContext, (await summaries.GetSummaryAsync(sampleId))?.Stability);
+        Assert.Equal(expectedContext, (await summaries.GetSummaryAsync(retest.Id))?.Stability);
+        var routineId = await ReleaseSampleAsync(world, world.Section.Id, expectedContext.BatchNumber, SampleStatus.Approved);
+        var routine = await workspace.GetSampleAsync(routineId, world.Head.Id);
+        Assert.NotNull(routine);
+        Assert.Null(routine.Stability);
+        var routineSummary = await summaries.GetSummaryAsync(routineId);
+        Assert.NotNull(routineSummary);
+        Assert.Null(routineSummary.Stability);
         Assert.DoesNotContain(retestDetails.Warnings, warning => warning.Contains("expired calibration", StringComparison.Ordinal));
         Assert.Equal(completed.LimitSetId, await SpecificationLookup.LimitSetForSampleAsync(check, retest.Id));
         Assert.Equal(expectedSpec, (await SpecificationLookup.PrimaryAsync(check, retest.Id, world.Item.Id, world.TestCode))?.Id);

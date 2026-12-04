@@ -1,4 +1,6 @@
 {
+  "Stability.PullNotScheduled": "موعد السحب هذا غير مجدول.",
+  "Stability.ProtocolNotApproved": "البروتوكول غير معتمد.",
   "Stability.ChamberSectionMismatch": "اختر حجرة في قسم المختبر الخاص بالبروتوكول.",
   "Stability.MixedLimitStages": "استخدم إما الحدود العامة أو حدود مرحلة الثبات لكل اختبار في البروتوكول.",
   "Stability.VersionRequired": "أدخل إصدار سجل الثبات.",

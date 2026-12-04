@@ -35,8 +35,9 @@ export interface ItemSaveRequest {
 }
 
 export const ItemService = {
-  async getAll(): Promise<Item[]> {
-    return (await apiClient.get("/items")).data.data;
+  async getAll(signal?: AbortSignal): Promise<Item[]> {
+    const result = await (signal ? apiClient.get("/items", { signal }) : apiClient.get("/items"));
+    return result.data.data;
   },
   async create(item: ItemSaveRequest): Promise<Item> {
     return (await apiClient.post("/items", item)).data.data;

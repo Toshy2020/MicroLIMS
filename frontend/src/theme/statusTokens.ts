@@ -84,7 +84,8 @@ const STATUS_TONE: Record<string, StatusTone> = {
   WithinLimits: "notDetected", AlertLimitExceeded: "inconclusive", ActionLimitExceeded: "action", OutOfSpecification: "detected",
   WithinLimit: "notDetected", AlertLevel: "inconclusive", ActionLevel: "action", NotApplicable: "pending",
   LimitsNotConfigured: "inconclusive", "Limits Not Configured": "inconclusive",
-  Detected: "detected", Absent: "notDetected",
+  Detected: "detected", Absent: "notDetected", NotDetected: "notDetected",
+  PendingConfirmation: "inconclusive", NextStageRequired: "action", Inconclusive: "inconclusive",
   DueSoon: "action", DueToday: "action", DueTomorrow: "notDetected",
   Passed: "notDetected", Failed: "detected", Pending: "pending",
   Returned: "action",
@@ -109,6 +110,10 @@ const STATUS_TONE: Record<string, StatusTone> = {
   //   detected (red)      - terminal / do-not-use
   // Canonical 8 revision states per ML-DC-FRS-1B-001 §4:376-389.
   Draft: "pending",
+  Authored: "info", Scheduled: "pending", Unplaced: "pending", StabilityActive: "info",
+  Pulled: "notDetected", LinkedTimeZero: "notDetected",
+  Missed: "action", OosUnderInvestigation: "action", RetestPending: "pending",
+  Discontinued: "detected",
   InReview: "info",
   AwaitingApproval: "action",
   FutureEffective: "purple", "Future Effective": "purple",

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Box, Typography, Stack, Button, Alert, Paper, Chip, useTheme, alpha } from "@mui/material";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import PrintIcon from "@mui/icons-material/Print";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
@@ -609,6 +610,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               </Stack>
             </Box>
 
+            <SampleStabilityChip stability={summary.stability} />
             {/* Laboratory Sections Chips */}
             {summary.sections && summary.sections.length > 0 && (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>

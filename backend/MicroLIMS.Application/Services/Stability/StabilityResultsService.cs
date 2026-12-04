@@ -40,7 +40,11 @@ public sealed record StabilityReportedValue(string? Parameter, string? Value, st
 /// </summary>
 public sealed record StabilityResultCell(int TimePointId, int? PullId, StabilityPullStatus? PullStatus,
     int? SampleId, int? LimitSetId, string? ResultStatus, string? OosNumber, bool OosUnderInvestigation,
-    IReadOnlyList<StabilityReportedValue> Values, StabilitySignature? ReportableRetestSignature);
+    IReadOnlyList<StabilityReportedValue> Values, StabilitySignature? ReportableRetestSignature)
+{
+    public int? OosId { get; init; }
+    public OosConclusion? OosConclusion { get; init; }
+}
 
 public sealed record StabilityResultRow(string TestCode, string TestName, IReadOnlyList<StabilityResultCell> Cells);
 public sealed record StabilityResultColumn(int TimePointId, int Months, int? PullId, StabilityPullStatus? PullStatus);
@@ -66,14 +70,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
         {
             await access.ProtocolAsync(protocolId, actor, SectionAccess.Read, ct);
             var grids = await ReadGridAsync(protocolId, ct, testCode);
-            var points = (from grid in grids
-                          from row in grid.Rows
-                          from cell in row.Cells
-                          from value in cell.Values
-                          where value.NumericValue.HasValue
-                          select new StabilityTrendPoint(grid.Batch, grid.Condition,
-                              grid.Columns.First(c => c.TimePointId == cell.TimePointId).Months,
-                              cell.LimitSetId, value.Parameter, value.Unit, value.NumericValue.GetValueOrDefault())).ToList();
+            var points = TrendPoints(grids).Select(p => p.Point).ToList();
             var limits = await (from set in db.StabilityLimitSets.AsNoTracking()
                                 join limit in db.Specifications.AllScopes().AsNoTracking() on (int?)set.Id equals limit.StabilityLimitSetId
                                 where set.ProtocolId == protocolId && limit.TestCode == testCode
@@ -90,6 +87,16 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                 return new StabilityTrendLimit(l.Id, l.Sequence, l.ParameterName, l.Unit, l.SpecLimit, l.LimitType, lower, upper);
             }).ToList());
         }, ct);
+
+    internal static IEnumerable<(string TestCode, StabilityTrendPoint Point)> TrendPoints(IReadOnlyList<StabilityResultGrid> grids) =>
+        from grid in grids
+        from row in grid.Rows
+        from cell in row.Cells
+        from value in cell.Values
+        where value.NumericValue.HasValue
+        select (row.TestCode, new StabilityTrendPoint(grid.Batch, grid.Condition,
+            grid.Columns.First(c => c.TimePointId == cell.TimePointId).Months, cell.LimitSetId,
+            value.Parameter, value.Unit, value.NumericValue.GetValueOrDefault()));
 
     public Task<byte[]> ExportCsvAsync(int protocolId, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, async () =>
@@ -199,7 +206,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                             ? specs : specs.Where(s => s.ParameterName == value.Parameter).ToList()) }).ToList();
                     return new StabilityResultCell(test.TimePointId, pull?.Id, pull?.Status,
                         row?.SampleId ?? pull?.SampleId, pull?.LimitSetId, row?.ResultStatus, row?.OosNumber, row?.IsOpen ?? false,
-                        values ?? [], row?.Signature);
+                        values ?? [], row?.Signature) { OosId = row?.Oos?.Id, OosConclusion = row?.Oos?.Conclusion };
                 }).OrderBy(c => columns.FindIndex(p => p.TimePointId == c.TimePointId)).ToList())).ToList();
             var condition = group.First();
             grids.Add(new(batch.Id, batch.BatchNumber, group.Key,
@@ -232,7 +239,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                      join investigation in db.OosInvestigations.AsNoTracking() on link.InvestigationId equals investigation.Id
                      where allOrderIds.Contains(link.TestOrderId) && investigation.Kind == OosInvestigationKind.Oos
                      orderby investigation.Id descending
-                     select new OosRow(link.TestOrderId, investigation.Number, investigation.Status,
+                     select new OosRow(link.TestOrderId, investigation.Id, investigation.Number, investigation.Status,
                          investigation.Conclusion, link.IsInvalidated)).ToListAsync(ct);
         var oosByOrder = oosRows.ToLookup(r => r.OrderId);
 
@@ -337,7 +344,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
             var values = selection.Order is null ? [] : Values(selection.Order);
             var status = CellResultStatus(selection.Order, values, selection.Selection.ForceStatus);
             return new SampleCell(selection.Selection.SampleId, status, selection.Selection.Oos?.Number, selection.Selection.IsOpen,
-                values, selection.Selection.Plan?.SignatureId is int sig ? signatures.GetValueOrDefault(sig) : null);
+                values, selection.Selection.Plan?.SignatureId is int sig ? signatures.GetValueOrDefault(sig) : null, selection.Selection.Oos);
         });
     }
 
@@ -399,12 +406,12 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
 
     private sealed record Point(int Id, int Months, int StudyConditionId, string Name, string Pack, string? Orientation, bool IsRemoved);
     private sealed record PullRow(int BatchId, int Id, int PointId, StabilityPullStatus Status, int? SampleId, int? LimitSetId);
-    private sealed record OosRow(int OrderId, string Number, OosInvestigationStatus Status, OosConclusion? Conclusion, bool IsInvalidated)
+    private sealed record OosRow(int OrderId, int Id, string Number, OosInvestigationStatus Status, OosConclusion? Conclusion, bool IsInvalidated)
     {
         public bool IsOpen => Status != OosInvestigationStatus.Concluded;
     }
     private sealed record OrderSelection(int OriginId, string TestCode, int? OrderId, int SampleId, OosRow? Oos,
         ResolvedPlanRetest? Plan, bool IsOpen, string? ForceStatus);
     private sealed record SampleCell(int SampleId, string? ResultStatus, string? OosNumber, bool IsOpen, IReadOnlyList<StabilityReportedValue> Values,
-        StabilitySignature? Signature);
+        StabilitySignature? Signature, OosRow? Oos);
 }

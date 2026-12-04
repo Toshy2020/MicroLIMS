@@ -269,8 +269,10 @@ public class SampleSummaryService
             _ => sample.Item?.Name ?? string.Empty
         };
 
+        var stability = await Stability.StabilitySampleContext.ReadAsync(_db, [sample.StabilityPullId], ct);
         var dto = new SampleSummaryDto
         {
+            Stability = sample.StabilityPullId is int pullId ? stability.GetValueOrDefault(pullId) : null,
             SampleId = sample.Id,
             ReferenceNumber = sample.ReferenceNumber,
             Category = sample.Category.ToString(),

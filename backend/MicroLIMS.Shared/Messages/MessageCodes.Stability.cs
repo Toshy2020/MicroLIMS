@@ -20,6 +20,8 @@ public static partial class MessageCodes
     public const string StabilityCalibrationExpired = "Stability.CalibrationExpired";
     public const string StabilityInsufficientUnits = "Stability.InsufficientUnits";
     public const string StabilityPullNotOpen = "Stability.PullNotOpen";
+    public const string StabilityPullNotScheduled = "Stability.PullNotScheduled";
+    public const string StabilityProtocolNotApproved = "Stability.ProtocolNotApproved";
     public const string StabilityPullWindowClosed = "Stability.PullWindowClosed";
     public const string StabilityExplicitTestsNotAssigned = "Stability.ExplicitTestsNotAssigned";
     public const string StabilityPlacementAlreadyExists = "Stability.PlacementAlreadyExists";
@@ -52,6 +54,8 @@ public static partial class MessageCodes
         [StabilityCalibrationExpired] = [],
         [StabilityInsufficientUnits] = ["available", "required", "shortfall"],
         [StabilityPullNotOpen] = ["date"],
+        [StabilityPullNotScheduled] = [],
+        [StabilityProtocolNotApproved] = [],
         [StabilityPullWindowClosed] = ["date"],
         [StabilityExplicitTestsNotAssigned] = [],
         [StabilityPlacementAlreadyExists] = [],

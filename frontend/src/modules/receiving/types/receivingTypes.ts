@@ -90,6 +90,7 @@ export interface CreatedSampleRef {
 
 // Mirrors backend SampleDto exactly.
 export interface SampleRecord {
+  stability?: import("../../../services/stabilityService").SampleStability | null;
   customerId?: number | null;
   id?: number;
   sampleId: number;

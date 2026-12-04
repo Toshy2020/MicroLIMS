@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { stabilityService } from "../../services/stabilityService";
+import type { Amendment } from "../../services/stabilityService";
+import { ProtocolPage } from "./ProtocolPage";
+import { detail, pull, refusal, renderStability, storage } from "./testFixtures";
+
+beforeEach(() => {
+  vi.spyOn(stabilityService, "inventory").mockResolvedValue([]);
+  vi.spyOn(stabilityService, "conditions").mockResolvedValue([storage]);
+  vi.spyOn(stabilityService, "results").mockResolvedValue([]);
+});
+afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
+
+it.each([
+  ["Draft", "Stability.Manage", "Sign as author", "Server author statement", "author"],
+  ["Authored", "Stability.Approve", "Approve protocol", "Server approval statement", "approve"]
+] as const)("signs a %s protocol with the server meaning", async (status, permission, button, meaning, action) => {
+  const user = userEvent.setup();
+  const protocol = { ...detail.protocol, status, authoredByUserId: status === "Draft" ? null : 81 };
+  vi.spyOn(stabilityService, "detail").mockResolvedValue({ ...detail, protocol });
+  const sign = vi.spyOn(stabilityService, "signProtocol").mockResolvedValue(protocol);
+  renderStability(<ProtocolPage />, [permission]);
+  await user.click(await screen.findByRole("button", { name: button }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(meaning)).toBeTruthy();
+  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  expect(sign).toHaveBeenCalledWith(42, 19, action, "secret");
+});
+
+it("hides approval from the author and explains the independent signature requirement", async () => {
+  vi.spyOn(stabilityService, "detail").mockResolvedValue({ ...detail, protocol: { ...detail.protocol, status: "Authored", authoredByUserId: 12 } });
+  renderStability(<ProtocolPage />, ["Stability.Approve"]);
+  expect(await screen.findByText("A different signer must approve this record.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Approve protocol" })).toBeNull();
+});
+
+it("drafts, saves, authors and approves an amendment with its own record version", async () => {
+  const user = userEvent.setup();
+  const amendment: Amendment = { id: 9, protocolId: 42, number: 1, reason: "End condition",
+    change: {}, status: "Draft", authoredByUserId: null, authoredAtUtc: null, authorSignatureId: null,
+    approvedByUserId: null, approvedAtUtc: null, approvalSignatureId: null, version: 7 };
+  const protocol = { ...detail.protocol, status: "Approved" as const };
+  const record = { ...detail, protocol, conditions: [{ id: 3, storageConditionId: 8, conditionLabel: storage.name, pack: "Blister", orientation: "Upright", unitsPerPullSpare: 1 }] };
+  const read = vi.spyOn(stabilityService, "detail").mockResolvedValue(record);
+  const create = vi.spyOn(stabilityService, "createAmendment").mockResolvedValue(amendment);
+  const saved = { ...amendment, change: { discontinueConditions: [3] }, version: 8 };
+  const save = vi.spyOn(stabilityService, "saveAmendment").mockImplementation(async () => {
+    read.mockResolvedValue({ ...record, amendments: [saved] });
+    return saved;
+  });
+  const sign = vi.spyOn(stabilityService, "signAmendment").mockImplementation(async (_id, _version, action) => {
+    const updated: Amendment = { ...saved, status: action === "author" ? "Authored" : "Approved", authoredByUserId: 81, version: 9 };
+    read.mockResolvedValue({ ...record, amendments: [updated] });
+    return updated;
+  });
+  renderStability(<ProtocolPage />, ["Stability.Manage", "Stability.Approve"]);
+  await user.click(await screen.findByRole("button", { name: "New amendment" }));
+  let dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Reason", { exact: false }), "End condition");
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Change" }), "discontinueConditions");
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Storage condition" }), "3");
+  await user.click(within(dialog).getByRole("button", { name: "Save amendment" }));
+  expect(create).toHaveBeenCalledWith(42, "End condition");
+  expect(save).toHaveBeenCalledWith(9, 7, { discontinueConditions: [3] });
+
+  await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
+  dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Server amendment author statement")).toBeTruthy();
+  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "author-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  expect(sign).toHaveBeenCalledWith(9, 8, "author", "author-secret");
+
+  await user.click(await screen.findByRole("button", { name: "Approve amendment" }));
+  dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Server amendment approval statement")).toBeTruthy();
+  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "approver-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  expect(sign).toHaveBeenCalledWith(9, 9, "approve", "approver-secret");
+});
+
+it("shows a missed pull and links to its deviation", async () => {
+  vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+  vi.mocked(stabilityService.inventory).mockResolvedValue([{
+    placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
+    unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
+    pulls: [{ ...pull, status: "Missed", canPullNow: false, pullBlockedReason: "Stability.PullWindowClosed", deviationRecordId: 44 }]
+  }]);
+  renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+  expect(await screen.findByText("Missed")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open deviation" }).getAttribute("href")).toBe("/quality/44");
+});
+
+it("shows loading skeletons, error recovery with retry, partial outage banner and empty section states", async () => {
+  const user = userEvent.setup();
+  let resolveInitial!: (value: typeof detail) => void;
+  const read = vi.spyOn(stabilityService, "detail")
+    .mockImplementationOnce(() => new Promise(resolve => { resolveInitial = resolve; }))
+    .mockRejectedValueOnce(refusal("Protocol service temporarily unavailable."))
+    .mockResolvedValue(detail);
+
+  const { unmount } = renderStability(<ProtocolPage />, ["Stability.View"]);
+  expect(screen.getByRole("status", { name: "Loading stability records" })).toBeTruthy();
+  resolveInitial(detail);
+  await screen.findByText("STB-2036-042 · Lots in storage");
+  unmount();
+
+  vi.mocked(stabilityService.inventory).mockRejectedValueOnce(refusal("Inventory down"));
+  vi.mocked(stabilityService.conditions).mockRejectedValueOnce(refusal("Conditions down"));
+  renderStability(<ProtocolPage />, ["Stability.View"]);
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Protocol service temporarily unavailable.");
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  expect(read).toHaveBeenCalledTimes(3);
+
+  await screen.findByText("STB-2036-042 · Lots in storage");
+  const alerts = await screen.findAllByRole("alert");
+  expect(alerts.some(alert => alert.textContent?.includes("Placement inventory and pull schedule"))).toBe(true);
+
+  const retryButtons = screen.getAllByRole("button", { name: "Retry" });
+  await user.click(retryButtons[0]);
+
+  for (const emptyText of [
+    "No batches added.",
+    "No time points added.",
+    "No protocol limits recorded.",
+    "No signatures recorded.",
+    "No amendments recorded.",
+    "No units have been placed.",
+    "No stability results to show."
+  ]) {
+    expect(await screen.findByText(emptyText)).toBeTruthy();
+  }
+});

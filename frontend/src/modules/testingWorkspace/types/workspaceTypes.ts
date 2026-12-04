@@ -31,6 +31,7 @@ export interface TestOrderSummary extends TestOrderSop {
 
 // Mirrors backend SampleDto (backend/MicroLIMS.Application/DTOs/SampleDto.cs)
 export interface SampleCard {
+  stability?: import("../../../services/stabilityService").SampleStability | null;
   labTimeZoneId?: string;
   sopCaptureStartDateUtc?: string | null;
   sampleId: number;

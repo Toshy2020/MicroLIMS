@@ -1,4 +1,6 @@
 {
+  "Stability.PullNotScheduled": "This pull is not scheduled.",
+  "Stability.ProtocolNotApproved": "The protocol is not approved.",
   "Stability.ChamberSectionMismatch": "Choose a chamber in the protocol's laboratory section.",
   "Stability.MixedLimitStages": "Use either general limits or stability-stage limits for each protocol test.",
   "Stability.VersionRequired": "Provide the version of the stability record.",

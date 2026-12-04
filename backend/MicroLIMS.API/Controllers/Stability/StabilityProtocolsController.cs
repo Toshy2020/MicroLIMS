@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.Application.Services.Stability;
+using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Responses;
 
@@ -13,6 +14,12 @@ namespace MicroLIMS.API.Controllers.Stability;
 public sealed class StabilityProtocolsController(StabilityProtocolService protocols, StabilityAmendmentService amendments) : ControllerBase
 {
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+
+    [HttpGet]
+    [Authorize(Policy = PermissionConstants.StabilityView)]
+    public Task<IActionResult> List([FromQuery] StabilityProtocolStatus? status, [FromQuery] string? search,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        RespondAsync(protocols.ListAsync(status, search, page, pageSize, UserId, ct));
 
     [HttpGet("{id:int}")]
     [Authorize(Policy = PermissionConstants.StabilityView)]

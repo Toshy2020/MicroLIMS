@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { withLot } from "../testPreparation/preparationMaterial";
 import { useParams } from "react-router-dom";
 import { SampleSummaryService } from "./services/SampleSummaryService";
+import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import { ArchivedRecordsService, ArchivedRecordSummary } from "./services/ArchivedRecordsService";
 import { ArchivedCopiesSection } from "./reportPrimitives";
 import { SummaryMatrix } from "./SummaryMatrix";
@@ -130,6 +131,7 @@ export function SampleReportPage() {
           <div className="report-header-left">
             <div className="label">sample summary report</div>
             <div className="sample-id">{s.referenceNumber}</div>
+            <SampleStabilityChip stability={s.stability} />
             <div className="subtitle">
               {humanize(s.category)}
               {s.displayName ? <> · <strong>{s.displayName}</strong></> : ""}

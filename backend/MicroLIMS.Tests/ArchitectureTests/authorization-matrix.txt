@@ -851,6 +851,7 @@ StabilityProtocolsController.Create(CreateProtocolRequest, CancellationToken): S
 StabilityProtocolsController.CreateAmendment(Int32, CreateAmendmentRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Discontinue(Int32, DiscontinueStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.Get(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityProtocolsController.List(Nullable`1, String, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityProtocolsController.Return(Int32, ReturnStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.ReturnAmendment(Int32, ReturnStabilityRequest, CancellationToken): RdManager
 StabilityProtocolsController.SaveAmendment(Int32, AmendmentChange, CancellationToken): SectionHead

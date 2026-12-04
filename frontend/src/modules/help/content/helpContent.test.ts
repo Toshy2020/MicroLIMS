@@ -17,9 +17,9 @@ function menuPaths(groups: MenuGroup[]): string[] {
 }
 
 describe("guide chapters", () => {
-  it("CHAPTERS has 46 entries numbered 1-46 with titles", () => {
-    expect(CHAPTERS).toHaveLength(46);
-    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 46 }, (_, i) => i + 1));
+  it("CHAPTERS has 47 entries numbered 1-47 with titles", () => {
+    expect(CHAPTERS).toHaveLength(47);
+    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 47 }, (_, i) => i + 1));
     for (const chapter of CHAPTERS) {
       expect(chapter.id).toMatch(/^\d\d-[a-z0-9-]+$/);
       expect(chapter.title.length).toBeGreaterThan(0);
@@ -79,6 +79,7 @@ describe("chapterForPath", () => {
     expect(chapterForPath("/my-work", "").chapterId).toBe("45-my-work");
     expect(chapterForPath("/quality", "").chapterId).toBe("46-quality-events");
     expect(chapterForPath("/quality/config", "").chapterId).toBe("46-quality-events");
+    expect(chapterForPath("/stability/studies/42/report", "").chapterId).toBe("47-stability-studies");
     expect(chapterForPath("/receiving", "").chapterId).toBe("12-sample-receiving");
     expect(chapterForPath("/receiving/tracking", "").chapterId).toBe("11-sample-management");
   });

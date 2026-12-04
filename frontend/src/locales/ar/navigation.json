@@ -75,6 +75,9 @@
     "notifications": "الإشعارات",
     "receivingTestingWorkspace": "مساحة عمل الاستلام والاختبار",
     "qualityEvents": "أحداث الجودة",
+    "stabilityStudies": "دراسات الثبات",
+    "stabilityDashboard": "لوحة متابعة الثبات",
+    "storageConditions": "ظروف التخزين",
     "qualityConfiguration": "إعدادات الجودة"
   },
   "group": {
@@ -83,6 +86,7 @@
     "laboratories": "المختبرات",
     "generalLaboratoryConfiguration": "تهيئة المختبر العامة",
     "qualityCompliance": "الجودة والامتثال",
+    "stability": "الثبات",
     "administration": "الإدارة",
     "account": "الحساب",
     "other": "أخرى"

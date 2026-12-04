@@ -75,6 +75,9 @@
     "notifications": "Notifications",
     "receivingTestingWorkspace": "Receiving & Testing Workspace",
     "qualityEvents": "Quality Events",
+    "stabilityStudies": "Stability studies",
+    "stabilityDashboard": "Stability dashboard",
+    "storageConditions": "Storage conditions",
     "qualityConfiguration": "Quality Configuration"
   },
   "group": {
@@ -83,6 +86,7 @@
     "laboratories": "LABORATORIES",
     "generalLaboratoryConfiguration": "GENERAL LABORATORY CONFIGURATION",
     "qualityCompliance": "QUALITY & COMPLIANCE",
+    "stability": "STABILITY",
     "administration": "ADMINISTRATION",
     "account": "ACCOUNT",
     "other": "OTHER"

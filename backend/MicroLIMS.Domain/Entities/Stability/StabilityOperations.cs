@@ -2,8 +2,8 @@ using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Domain.Entities.Stability;
 
-// Placement is required by the pull foreign key. Its command handlers land with scheduling.
-public sealed class StabilityPlacement
+
+public sealed class StabilityPlacement : IVersionedEntity
 {
     public int Id { get; set; }
     public int ProtocolId { get; set; }
@@ -12,6 +12,7 @@ public sealed class StabilityPlacement
     public int EquipmentId { get; set; }
     public int Units { get; set; }
     public DateOnly PlacementDate { get; set; }
+    public uint Version { get; set; }
 }
 
 public sealed class StabilityPull : IVersionedEntity
@@ -28,8 +29,10 @@ public sealed class StabilityPull : IVersionedEntity
     public int? PulledByUserId { get; set; }
     public DateTime? PulledAtUtc { get; set; }
     public int? UnitsTaken { get; set; }
+    public int? EquipmentId { get; set; }
     public string? CalibrationJustification { get; set; }
     public int? JustificationSignatureId { get; set; }
+    public int? TimeZeroSignatureId { get; set; }
     public int? DeviationRecordId { get; set; }
     public uint Version { get; set; }
 }

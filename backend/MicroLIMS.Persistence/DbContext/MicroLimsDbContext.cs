@@ -107,6 +107,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<StabilityAmendment> StabilityAmendments => Set<StabilityAmendment>();
     public DbSet<StorageCondition> StorageConditions => Set<StorageCondition>();
     public DbSet<StabilityPlacement> StabilityPlacements => Set<StabilityPlacement>();
+    public DbSet<ChamberConditionAssignment> ChamberConditionAssignments => Set<ChamberConditionAssignment>();
+    public DbSet<StabilityUnitMove> StabilityUnitMoves => Set<StabilityUnitMove>();
+    public DbSet<StabilityDiscontinuation> StabilityDiscontinuations => Set<StabilityDiscontinuation>();
     public DbSet<StabilityPull> StabilityPulls => Set<StabilityPull>();
     public DbSet<SpecificationStage> SpecificationStages => Set<SpecificationStage>();
     public DbSet<SupplierStatedAttribute> SupplierStatedAttributes => Set<SupplierStatedAttribute>();

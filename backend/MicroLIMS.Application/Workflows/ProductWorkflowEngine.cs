@@ -25,7 +25,12 @@ public record ItemBasedReceiveRequest(
     IReadOnlyCollection<int>? TargetSectionIds = null,
     // Raw materials: the grade stated on the supplier's CoA. Required when the
     // item has graded specifications; decides which assigned tests apply.
-    string? Grade = null, int? CustomerId = null);
+    string? Grade = null, int? CustomerId = null)
+{
+    internal IReadOnlyCollection<string>? ExplicitTestCodes { get; init; }
+    internal int? StabilityPullId { get; init; }
+    internal string? StabilityWarning { get; init; }
+}
 
 public interface IProductWorkflowEngine : IStatefulWorkflowEngine
 {
@@ -76,7 +81,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         var exists = await _db.Samples.AsNoTracking().AnyAsync(s =>
             s.Status != SampleStatus.Cancelled &&
             s.Status != SampleStatus.Voided &&
-            s.BatchNumber.Trim().ToLower() == batch &&
+            s.BatchNumber != null && s.BatchNumber.Trim().ToLower() == batch &&
             s.ControlNumber.Trim().ToLower() == control, ct);
 
         if (exists)
@@ -134,7 +139,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         }
 
         var itemSpecs = await _db.Specifications.Routine().AsNoTracking().Where(s => s.ItemId == item.Id && !s.IsRetired).ToListAsync(ct);
-        var grade = ResolveGrade(itemSpecs, request.Grade);
+        var grade = request.ExplicitTestCodes is null ? ResolveGrade(itemSpecs, request.Grade) : null;
 
         var sample = new Sample
         {
@@ -142,6 +147,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             ReferenceNumber = string.Empty, // generated just before the save, to hold the number's lock as briefly as possible
             Category = item.Category,
             ItemId = item.Id,
+            StabilityPullId = request.StabilityPullId,
             CustomerId = request.CustomerId,
             ProductionStage = item.Category == SampleCategory.FinishedProduct ? request.ProductionStage : null,
             ProductionStageId = item.Category == SampleCategory.FinishedProduct ? productionStageId : null,
@@ -158,9 +164,16 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
             PreparationStatus = SamplePreparationStatus.NeedsPreparation
         };
 
-        var testSections = await TestSectionLookup.ResolveAsync(
-            _db,
-            item.AssignedTests.Select(t => t.TestCode), ct);
+        var candidates = item.AssignedTests.ToList();
+        if (request.ExplicitTestCodes is { } requested)
+        {
+            var wanted = requested.ToHashSet(StringComparer.Ordinal);
+            candidates = candidates.Where(t => wanted.Contains(t.TestCode)).ToList();
+            if (wanted.Count == 0 || !wanted.SetEquals(candidates.Select(t => t.TestCode)))
+                throw new BusinessRuleException(MessageCodes.StabilityExplicitTestsNotAssigned,
+                    "Every requested stability test must be assigned to the product.");
+        }
+        var testSections = await TestSectionLookup.ResolveAsync(_db, candidates.Select(t => t.TestCode), ct);
 
         // A targeted receipt (the Receiving page's lab picker) only creates
         // test orders for the chosen laboratories - a lab user receiving
@@ -168,7 +181,9 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
         // other lab's work. Null keeps every assigned test (internal
         // callers that predate this).
         var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, item.Id, ct);
-        var assigned = item.AssignedTests.Where(t => AppliesToGrade(itemSpecs, notApplicable, t.TestCode, grade)).ToList();
+        var assigned = request.ExplicitTestCodes is null
+            ? candidates.Where(t => AppliesToGrade(itemSpecs, notApplicable, t.TestCode, grade)).ToList()
+            : candidates;
         if (assigned.Count == 0)
         {
             if (grade is not null)
@@ -201,7 +216,7 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
 
         // Periodic retest: no orders yet - a Section Head or Supervisor
         // chooses the tests later. The laboratories are remembered on the sample.
-        var requiresSelection = await _db.CausesOfTesting
+        var requiresSelection = request.ExplicitTestCodes is null && await _db.CausesOfTesting
             .Where(c => c.Id == request.CauseOfTestingId)
             .Select(c => c.RequiresTestSelection)
             .FirstOrDefaultAsync(ct);
@@ -259,6 +274,8 @@ public class ProductWorkflowEngine : IProductWorkflowEngine
                 }
             }
         }
+        if (request.StabilityWarning is { } stabilityWarning)
+            warnings.Add(stabilityWarning);
         sample.Warnings = warnings;
 
         sample.ReferenceNumber = await _refNumbers.GenerateAsync(item.Category, ct);

@@ -314,7 +314,7 @@ public class SampleCorrectionService
         await _audit.RecordUserEventAsync(CorrectedActionCode, AuditActionCategory.Other, ReviewEntityTypes.Sample,
             reason: trimmedReason, changes: changes, entityId: sample.Id.ToString(), cancellationToken: ct, sampleId: sample.Id);
 
-        return TestingWorkspaceService.ToDto(sample, nowUtc: _time.GetUtcNow().UtcDateTime);
+        return await TestingWorkspaceService.ToStoredDtoAsync(_db, sample, _time.GetUtcNow().UtcDateTime, ct);
     }
 
     // Voiding strikes the record - the sample was received in error or its
@@ -404,7 +404,7 @@ public class SampleCorrectionService
         await _audit.RecordUserEventAsync(VoidedActionCode, AuditActionCategory.Other, ReviewEntityTypes.Sample,
             reason: trimmedReason, changes: changes, entityId: sampleId.ToString(), sampleId: sampleId, cancellationToken: ct);
 
-        return TestingWorkspaceService.ToDto(sample, nowUtc: _time.GetUtcNow().UtcDateTime);
+        return await TestingWorkspaceService.ToStoredDtoAsync(_db, sample, _time.GetUtcNow().UtcDateTime, ct);
     }
 
     private sealed record ItemOrLocationChange(string Field, string? PreviousName, string NewName, Item? NewItem, Action Apply);

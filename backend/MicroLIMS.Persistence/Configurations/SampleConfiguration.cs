@@ -37,6 +37,9 @@ public class SampleConfiguration : IEntityTypeConfiguration<Sample>
         builder.HasOne(s => s.CauseOfTesting).WithMany().HasForeignKey(s => s.CauseOfTestingId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(s => s.OriginSample).WithMany().HasForeignKey(s => s.OriginSampleId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => s.OriginSampleId);
+        builder.HasIndex(s => s.StabilityPullId);
+        builder.HasIndex(s => s.StabilityPullId, "IX_Samples_OriginalStabilityPull")
+            .IsUnique().HasFilter(""" "OriginSampleId" IS NULL AND "StabilityPullId" IS NOT NULL """);
 
         // Historical samples must survive their ProductionStage being
         // deleted - SetNull (never cascade), matching the entity comment.

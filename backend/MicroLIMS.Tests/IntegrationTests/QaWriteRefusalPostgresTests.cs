@@ -1,14 +1,17 @@
 using System.Reflection;
 using MicroLIMS.API.Controllers;
 using MicroLIMS.API.Controllers.Quality;
+using MicroLIMS.API.Controllers.Stability;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Application.Services.Quality;
+using MicroLIMS.Application.Services.Stability;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Quality;
+using MicroLIMS.Domain.Entities.Stability;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Enums;
@@ -61,23 +64,11 @@ public sealed class QaWriteRefusalPostgresTests
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);
 
-        // Stability.Manage and Stability.Pull joined the set in R5 lane 2 (D3 Task 1); their endpoints arrive in
-        // lane 3. Until then no endpoint may use them; once one does, this fails until a descriptor is added here.
-        var codesWithoutEndpointsYet = new[] { PermissionConstants.StabilityManage, PermissionConstants.StabilityPull };
-        Assert.Empty(typeof(MicroLIMS.API.Controllers.ItemController).Assembly.GetTypes()
-            .Where(t => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(t))
-            .SelectMany(t => t.GetMethods().Cast<System.Reflection.MemberInfo>().Prepend(t))
-            .SelectMany(m => m.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>())
-            .Where(a => a.Policy is not null && codesWithoutEndpointsYet.Contains(a.Policy)));
-
         var expectedCodes = SegregationOfDutiesRules.GxpExecutionAndApprovalCodes
             .Where(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove)
-            .Where(c => !codesWithoutEndpointsYet.Contains(c))
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(32, expectedCodes.Count);
-        Assert.Equal(34, SegregationOfDutiesRules.GxpExecutionAndApprovalCodes
-            .Count(c => c != PermissionConstants.DocumentsReview && c != PermissionConstants.DocumentsApprove));
+        Assert.Equal(34, expectedCodes.Count);
 
         var descriptors = BuildWriteDescriptors();
         // Several endpoints may share one code; every code must be covered by at least one descriptor.
@@ -162,6 +153,29 @@ public sealed class QaWriteRefusalPostgresTests
 
     private IReadOnlyList<WriteEndpointDescriptor> BuildWriteDescriptors() => new List<WriteEndpointDescriptor>
     {
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.Create),
+            (s, actor) => s.Protocols.CreateAsync(new("QA attempted study", 1, 1, StabilityStudyType.LongTerm, "Test"), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.SaveDraft),
+            (s, actor) => s.Protocols.SaveDraftAsync(1, new([], []), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.Author),
+            (s, actor) => s.Protocols.AuthorAsync(1, Password, actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.CreateAmendment),
+            (s, actor) => s.Amendments.CreateAmendmentAsync(1, new("QA attempted amendment"), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.SaveAmendment),
+            (s, actor) => s.Amendments.SaveAmendmentAsync(1, new(), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityProtocolsController), nameof(StabilityProtocolsController.AuthorAmendment),
+            (s, actor) => s.Amendments.AuthorAmendmentAsync(1, Password, actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Assign),
+            (s, actor) => s.Chambers.AssignAsync(1, new(1), actor)),
+        StabilityRefusal(PermissionConstants.StabilityManage, typeof(StabilityOperationsController), nameof(StabilityOperationsController.LinkTimeZero),
+            (s, actor) => s.Pulls.LinkTimeZeroAsync(1, new(1, Password), actor)),
+        StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Place),
+            (s, actor) => s.Placements.PlaceAsync(1, new(1, 1, 1, 10, StabilityWorkflowScenario.Today), actor)),
+        StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Move),
+            (s, actor) => s.Placements.MoveUnitsAsync(1, new(1, 2, 1, "QA attempted movement"), actor)),
+        StabilityRefusal(PermissionConstants.StabilityPull, typeof(StabilityOperationsController), nameof(StabilityOperationsController.Pull),
+            (s, actor) => s.Pulls.PullAsync(1, new(1, 1), actor)),
+
         // --- Service-enforced refusals ---
         new(
             PermissionConstants.CompetencyOverride,
@@ -829,6 +843,37 @@ public sealed class QaWriteRefusalPostgresTests
         Assert.False(await assertDb.OosInvestigationEntrys.AsNoTracking().AnyAsync(e => e.InvestigationId == investigationId));
         await AssertNoNewAuditLogAsync(w.QaUserId, beforeAuditId);
     }
+
+    private WriteEndpointDescriptor StabilityRefusal(string code, Type controller, string action,
+        Func<StabilityTestServices, int, Task> command) =>
+        new(code, controller, action, action, RefusalMechanism.ServiceScopeCheck, async (act, world) =>
+        {
+            int[] before;
+            await using (var read = _fixture.CreateDbContext())
+                before = await StabilityCountsAsync(read);
+            var beforeAuditId = await MaxAuditLogIdAsync();
+            var denied = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                command(new StabilityTestServices(act), world.QaUserId));
+            Assert.Equal(MessageCodes.StabilityAccessDenied, denied.Code);
+            await using var verify = _fixture.CreateDbContext();
+            Assert.Equal(before, await StabilityCountsAsync(verify));
+            await AssertNoNewAuditLogAsync(world.QaUserId, beforeAuditId);
+            Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.UserId == world.QaUserId
+                && (s.EntityType == nameof(StabilityProtocol) || s.EntityType == nameof(StabilityPull) || s.EntityType == nameof(StabilityAmendment))));
+        });
+
+    private static async Task<int[]> StabilityCountsAsync(MicroLimsDbContext db) =>
+    [
+        await db.StabilityProtocols.AsNoTracking().CountAsync(),
+        await db.StabilityBatches.AsNoTracking().CountAsync(),
+        await db.StabilityTimePointTests.AsNoTracking().CountAsync(),
+        await db.StabilityAmendments.AsNoTracking().CountAsync(),
+        await db.ChamberConditionAssignments.AsNoTracking().CountAsync(),
+        await db.StabilityPlacements.AsNoTracking().CountAsync(),
+        await db.StabilityUnitMoves.AsNoTracking().CountAsync(),
+        await db.StabilityPulls.AsNoTracking().CountAsync(),
+        await db.Samples.AsNoTracking().CountAsync()
+    ];
 
     private async Task<long> MaxAuditLogIdAsync()
     {

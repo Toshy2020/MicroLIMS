@@ -63,7 +63,7 @@ public class SampleAssignmentService
         var sample = await LoadSampleAsync(sampleId, ct);
         var changes = await PrepareSampleAssignmentAsync(sample, analystUserId, actingUserId, ct: ct);
         await ApplyAsync(sample, changes, actingUserId, reason, ct);
-        return await LoadDtoAsync(sample);
+        return await LoadDtoAsync(sample, ct);
     }
 
     private static (List<TestOrder> Assignable, ActionCheck Check) EvaluateSampleAssignment(
@@ -185,7 +185,7 @@ public class SampleAssignmentService
             refused.SelectMany(error => error.ErrorDetails ?? []).ToList(), string.Join(" ", refused.Select(error => error.Message)));
 
         await ApplyAsync(sample, changes, actingUserId, reason, ct);
-        return await LoadDtoAsync(sample);
+        return await LoadDtoAsync(sample, ct);
     }
 
     // Everything the Assign Analyst dialog needs: each test, whether the
@@ -360,9 +360,9 @@ public class SampleAssignmentService
         }
     }
 
-    private async Task<SampleDto> LoadDtoAsync(Sample sample)
+    private async Task<SampleDto> LoadDtoAsync(Sample sample, CancellationToken ct)
     {
-        var updatedSample = await _workspaceService.GetSampleAsync(sample.Id);
-        return updatedSample ?? TestingWorkspaceService.ToDto(sample, nowUtc: _time.GetUtcNow().UtcDateTime);
+        var updatedSample = await _workspaceService.GetSampleAsync(sample.Id, cancellationToken: ct);
+        return updatedSample ?? await TestingWorkspaceService.ToStoredDtoAsync(_db, sample, _time.GetUtcNow().UtcDateTime, ct);
     }
 }

@@ -51,6 +51,7 @@ public sealed class StabilityTimePoint
     public int WindowDaysBefore { get; set; }
     public int WindowDaysAfter { get; set; }
     public int UnitsRequired { get; set; }
+    public bool IsRemoved { get; set; }
 }
 
 public sealed class StabilityTimePointTest

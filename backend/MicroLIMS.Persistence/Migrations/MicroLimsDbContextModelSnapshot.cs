@@ -12928,14 +12928,17 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("ReviewedByUserId");
 
-                    b.HasIndex("StabilityPullId")
-                        .IsUnique();
+                    b.HasIndex("StabilityPullId");
 
                     b.HasIndex("TestSelectionSignatureId");
 
                     b.HasIndex("WaterDepartmentId");
 
                     b.HasIndex("WaterSamplingPointId");
+
+                    b.HasIndex(new[] { "StabilityPullId" }, "IX_Samples_OriginalStabilityPull")
+                        .IsUnique()
+                        .HasFilter(" \"OriginSampleId\" IS NULL AND \"StabilityPullId\" IS NOT NULL ");
 
                     b.ToTable("Samples");
                 });
@@ -14248,6 +14251,43 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("SsoPendingRequests", (string)null);
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.ChamberConditionAssignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FromUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StorageConditionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ToUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageConditionId");
+
+                    b.HasIndex(new[] { "EquipmentId" }, "IX_ChamberConditionAssignments_OpenEquipment")
+                        .IsUnique()
+                        .HasFilter(" \"ToUtc\" IS NULL ");
+
+                    b.ToTable("ChamberConditionAssignments");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityAmendment", b =>
                 {
                     b.Property<int>("Id")
@@ -14355,6 +14395,53 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("StabilityBatches");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityDiscontinuation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BatchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProtocolId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("SignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StoppedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("StudyConditionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("ProtocolId");
+
+                    b.HasIndex("SignatureId");
+
+                    b.HasIndex("StudyConditionId");
+
+                    b.ToTable("StabilityDiscontinuations");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityLimitSet", b =>
                 {
                     b.Property<int>("Id")
@@ -14417,7 +14504,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int>("Units")
                         .HasColumnType("integer");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -14535,6 +14622,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("DeviationRecordId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("EquipmentId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("JustificationSignatureId")
                         .HasColumnType("integer");
 
@@ -14562,6 +14652,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int>("TimePointId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("TimeZeroSignatureId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("UnitsTaken")
                         .HasColumnType("integer");
 
@@ -14581,6 +14674,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("DeviationRecordId");
 
+                    b.HasIndex("EquipmentId");
+
                     b.HasIndex("JustificationSignatureId");
 
                     b.HasIndex("LimitSetId");
@@ -14590,6 +14685,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("SampleId");
 
                     b.HasIndex("TimePointId");
+
+                    b.HasIndex("TimeZeroSignatureId");
 
                     b.HasIndex("PlacementId", "TimePointId")
                         .IsUnique();
@@ -14644,6 +14741,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Months")
                         .HasColumnType("integer");
 
@@ -14696,6 +14796,59 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasKey("TimePointId", "TestCode");
 
                     b.ToTable("StabilityTimePointTests");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityUnitMove", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FromEquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("MovedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MovedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlacementId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("ToEquipmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromEquipmentId");
+
+                    b.HasIndex("MovedByUserId");
+
+                    b.HasIndex("PlacementId");
+
+                    b.HasIndex("ToEquipmentId");
+
+                    b.ToTable("StabilityUnitMoves", t =>
+                        {
+                            t.HasCheckConstraint("CK_StabilityUnitMoves_Units", " \"Units\" > 0 AND \"FromEquipmentId\" <> \"ToEquipmentId\" ");
+                        });
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StorageCondition", b =>
@@ -20877,8 +21030,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityPull", "StabilityPull")
-                        .WithOne()
-                        .HasForeignKey("MicroLIMS.Domain.Entities.Sample", "StabilityPullId")
+                        .WithMany()
+                        .HasForeignKey("StabilityPullId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "TestSelectionSignature")
@@ -21404,6 +21557,21 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.ChamberConditionAssignment", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StorageCondition", null)
+                        .WithMany()
+                        .HasForeignKey("StorageConditionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityAmendment", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
@@ -21440,6 +21608,31 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("ProtocolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityDiscontinuation", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityProtocol", null)
+                        .WithMany()
+                        .HasForeignKey("ProtocolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
+                        .WithMany()
+                        .HasForeignKey("SignatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityStudyCondition", null)
+                        .WithMany()
+                        .HasForeignKey("StudyConditionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityLimitSet", b =>
@@ -21525,6 +21718,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("DeviationRecordId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
                         .WithMany()
                         .HasForeignKey("JustificationSignatureId")
@@ -21556,6 +21754,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("TimePointId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
+                        .WithMany()
+                        .HasForeignKey("TimeZeroSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityStudyCondition", b =>
@@ -21587,6 +21790,33 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityTimePoint", null)
                         .WithMany()
                         .HasForeignKey("TimePointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Stability.StabilityUnitMove", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("FromEquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("MovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityPlacement", null)
+                        .WithMany()
+                        .HasForeignKey("PlacementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("ToEquipmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

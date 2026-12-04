@@ -46,19 +46,19 @@
 ### FS-STB-005
 **Satisfies:** URS-STB-005
 **Function:** The Section Head of the study laboratory signs the finished-product protocol and amendments as author. A different R&D Manager signs approval. Protocol approval requires batches, conditions, time points, tests and unit counts and copies applicable stability-stage or general specification rows. An approved limit amendment creates a new set for future pulls. Signed discontinuation cancels open pulls in scope and records a reason.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 3)
+**Code:** `backend/MicroLIMS.Application/Services/Stability/StabilityProtocolService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityAmendmentService.cs`
 **Verified by:** Planned verification
 
 ### FS-STB-006
 **Satisfies:** URS-STB-006
-**Function:** Placement requires an approved protocol, the assigned chamber condition, current calibration and sufficient units for planned pulls and spares. An absent calibration due date counts as current (CONF-003). Calendar-month targets move to the previous working day inside the approved window when required. Each time point supplies its own window. Inventory shows units placed, taken, moved, remaining and needed, with unit movements recorded with a reason.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 3)
+**Function:** Analysts and Section Heads with Stability.Pull record placements. Placement requires an approved protocol, the assigned chamber condition, current calibration and sufficient units for planned pulls and spares. An absent calibration due date counts as current (CONF-003). The nominal target is the placement date plus calendar months, clamped to month end. Month zero always stays on the placement date. For a later target on a non-working day, use the previous working day if it falls inside the approved window. Otherwise keep the nominal target. Windows are calculated from the nominal target and never shift. A non-working target alone never prevents placement. Inventory tracks units by placement and chamber. Placement and moves use chambers in the protocol laboratory. Moves require a reason and a destination with the same assigned condition and current calibration. Shortfall compares the total units left across chambers with the units and spares needed by remaining pulls.
+**Code:** `backend/MicroLIMS.Application/Services/Stability/ChamberService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityPlacementService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilitySchedule.cs`
 **Verified by:** Planned verification
 
 ### FS-STB-007
 **Satisfies:** URS-STB-007
-**Function:** An in-window pull atomically records units and receives one sample with the approved tests, batch details, stability stage, cause and assigned limits. It checks available units and chamber calibration. An expired calibration requires a signed Section Head justification and a sample warning. An approved release sample of the same item and batch can be linked at time zero with a signature.
-**Code:** `docs/superpowers/specs/2026-11-11-stability-studies-design.md` — Planned (R5 lane 3)
+**Function:** An in-window pull atomically records units and receives one sample with the approved tests, batch details, stability stage, cause and assigned limits. It checks available units and calibration for the selected chamber. An expired calibration requires a signed Section Head justification and a sample warning. An approved release sample of the same item and batch can be linked at time zero with a signature. New and retained-sample OOS retests share the stability pull and its assigned limits. The pull allows one original sample.
+**Code:** `backend/MicroLIMS.Application/Services/Stability/StabilityPullService.cs`, `backend/MicroLIMS.Application/Workflows/ProductWorkflowEngine.cs`, `backend/MicroLIMS.Application/Services/RetestSampleFactory.cs`
 **Verified by:** Planned verification
 
 ### FS-STB-008

@@ -47,6 +47,15 @@ public static class ReportVocabulary
         ["ComplaintConcluded"] = "Complaint concluded",
         ["QualityExtensionDecided"] = "Due-date extension decided",
         ["ChangeControlGateChanged"] = "Change control gate changed",
+        ["StabilityProtocolAuthored"] = "Stability protocol authored",
+        ["StabilityProtocolApproved"] = "Stability protocol approved",
+        ["StabilityAmendmentAuthored"] = "Stability amendment authored",
+        ["StabilityAmendmentApproved"] = "Stability amendment approved",
+        ["StabilityDiscontinued"] = "Stability study discontinued",
+        ["StabilityTimeZeroLinked"] = "Stability time zero linked",
+        ["StabilityPullJustified"] = "Stability pull justified",
+        ["StabilityConclusionSigned"] = "Stability conclusion signed",
+        ["StabilityReportApproved"] = "Stability report approved",
     };
 
     public static string SignatureMeaning(string? meaning) =>

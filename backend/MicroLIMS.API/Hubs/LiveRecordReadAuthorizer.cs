@@ -123,7 +123,7 @@ public sealed class LiveRecordReadAuthorizer
     private Task<bool> VersionedConfigReadableAsync(int userId, ClaimsPrincipal user, string type, int id, CancellationToken ct) =>
         type switch
         {
-            "specification" => _db.Specifications.AsNoTracking().AnyAsync(e => e.Id == id, ct),
+            "specification" => _db.Specifications.Routine().AsNoTracking().AnyAsync(e => e.Id == id, ct),
             "item" => _db.Items.AsNoTracking().AnyAsync(e => e.Id == id, ct),
             "solutionMaster" => InReadableSectionAsync(userId,
                 _db.SolutionMasters.AsNoTracking().Where(e => e.Id == id).Select(e => (int?)e.SectionId), ct),

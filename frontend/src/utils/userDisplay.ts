@@ -16,7 +16,8 @@ const BUILT_IN_ROLE_NAME_TYPES = new Map<string, string>([
   ["Reviewer", "Reviewer"],
   ["System Administrator", "SystemAdministrator"],
   ["QC Manager", "QcManager"],
-  ["QA", "Qa"]
+  ["QA", "Qa"],
+  ["R&D Manager", "RdManager"]
 ]);
 
 const ROLE_LABEL_KEYS = new Map<string, string>([
@@ -26,6 +27,8 @@ const ROLE_LABEL_KEYS = new Map<string, string>([
   ["QcManager", "roles.QcManager"],
   ["Qa", "roles.Qa"],
   ["QA", "roles.Qa"],
+  ["RdManager", "roles.RdManager"],
+  ["R&D Manager", "roles.RdManager"],
   ["SystemAdministrator", "roles.SystemAdministrator"]
 ]);
 
@@ -61,6 +64,7 @@ export function formatRoleFallback(role: string | null, labCodes: string[], role
     case "SystemAdministrator": return translate("roles.SystemAdministrator", { ns: "common" });
     case "QcManager": return translate("roles.QcManager", { ns: "common" });
     case "Qa": return translate("roles.Qa", { ns: "common" });
+    case "RdManager": return translate("roles.RdManager", { ns: "common" });
     default: return baseType;
   }
 }

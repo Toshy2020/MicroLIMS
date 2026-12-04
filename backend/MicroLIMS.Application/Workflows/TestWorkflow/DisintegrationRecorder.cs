@@ -31,7 +31,7 @@ public sealed class DisintegrationRecorder : TestWorkflowSupport
             throw new BusinessRuleException(MessageCodes.DisintegrationTimePositive, "Disintegration time must be greater than zero.");
 
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, payload.AnalysedAt, payload.EquipmentId, null, payload.Password, WorkflowType.Disintegration, userId);
+            testOrderId, payload.AnalysedAt, payload.EquipmentId, null, payload.Password, WorkflowType.Disintegration, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

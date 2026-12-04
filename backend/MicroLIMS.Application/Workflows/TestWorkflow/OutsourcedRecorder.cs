@@ -144,7 +144,7 @@ public sealed class OutsourcedRecorder : TestWorkflowSupport
 
         var (order, definition, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
             testOrderId, p.ReportedAt, null, parameters.Select(x => x.SpecificationId).ToList(),
-            p.Password, workflowType, userId, outsourced: true);
+            p.Password, workflowType, userId, outsourced: true, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

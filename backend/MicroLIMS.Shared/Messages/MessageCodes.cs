@@ -61,6 +61,7 @@ public static partial class MessageCodes
         SolutionParameters(),
         SpecificationParameters(),
         StandardParameters(),
+        StabilityParameters(),
         TableViewParameters(),
         TestDefinitionParameters(),
         TestParameters(),

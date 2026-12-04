@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Stability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Logging;
@@ -97,6 +98,16 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<ElectronicSignature> ElectronicSignatures => Set<ElectronicSignature>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Specification> Specifications => Set<Specification>();
+    public DbSet<StabilityProtocol> StabilityProtocols => Set<StabilityProtocol>();
+    public DbSet<StabilityBatch> StabilityBatches => Set<StabilityBatch>();
+    public DbSet<StabilityStudyCondition> StabilityStudyConditions => Set<StabilityStudyCondition>();
+    public DbSet<StabilityTimePoint> StabilityTimePoints => Set<StabilityTimePoint>();
+    public DbSet<StabilityTimePointTest> StabilityTimePointTests => Set<StabilityTimePointTest>();
+    public DbSet<StabilityLimitSet> StabilityLimitSets => Set<StabilityLimitSet>();
+    public DbSet<StabilityAmendment> StabilityAmendments => Set<StabilityAmendment>();
+    public DbSet<StorageCondition> StorageConditions => Set<StorageCondition>();
+    public DbSet<StabilityPlacement> StabilityPlacements => Set<StabilityPlacement>();
+    public DbSet<StabilityPull> StabilityPulls => Set<StabilityPull>();
     public DbSet<SpecificationStage> SpecificationStages => Set<SpecificationStage>();
     public DbSet<SupplierStatedAttribute> SupplierStatedAttributes => Set<SupplierStatedAttribute>();
     public DbSet<Media> Media => Set<Media>();

@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Stability;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.PublicApi;
@@ -66,6 +67,16 @@ public interface IMicroLimsDbContext
     DbSet<ElectronicSignature> ElectronicSignatures { get; }
     DbSet<Item> Items { get; }
     DbSet<Specification> Specifications { get; }
+    DbSet<StabilityProtocol> StabilityProtocols { get; }
+    DbSet<StabilityBatch> StabilityBatches { get; }
+    DbSet<StabilityStudyCondition> StabilityStudyConditions { get; }
+    DbSet<StabilityTimePoint> StabilityTimePoints { get; }
+    DbSet<StabilityTimePointTest> StabilityTimePointTests { get; }
+    DbSet<StabilityLimitSet> StabilityLimitSets { get; }
+    DbSet<StabilityAmendment> StabilityAmendments { get; }
+    DbSet<StorageCondition> StorageConditions { get; }
+    DbSet<StabilityPlacement> StabilityPlacements { get; }
+    DbSet<StabilityPull> StabilityPulls { get; }
     DbSet<SpecificationStage> SpecificationStages { get; }
     DbSet<SupplierStatedAttribute> SupplierStatedAttributes { get; }
     DbSet<Media> Media { get; }

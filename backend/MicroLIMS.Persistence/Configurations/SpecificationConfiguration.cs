@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities.Stability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MicroLIMS.Domain.Entities;
@@ -9,6 +10,8 @@ public class SpecificationConfiguration : IEntityTypeConfiguration<Specification
     public void Configure(EntityTypeBuilder<Specification> builder)
     {
         builder.HasKey(s => s.Id);
+        builder.HasOne<StabilityLimitSet>().WithMany()
+            .HasForeignKey(s => s.StabilityLimitSetId).OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(s => s.ParameterName).IsRequired().HasMaxLength(150);
         builder.Property(s => s.DisplayOrder).HasDefaultValue(0);
@@ -56,7 +59,7 @@ public class SpecificationConfiguration : IEntityTypeConfiguration<Specification
         // One active row per parameter per production stage and grade; NULL (every
         // stage / ungraded) counts as a value of its own, so two such rows still clash.
         // Retired rows are excluded so a Section Head can configure a replacement.
-        builder.HasIndex(s => new { s.ItemId, s.TestCode, s.ParameterName, s.ProductionStageRole, s.Grade, s.RelatedSubstanceRow, s.HplcMethodImpurityId })
+        builder.HasIndex(s => new { s.ItemId, s.TestCode, s.ParameterName, s.ProductionStageRole, s.Grade, s.RelatedSubstanceRow, s.HplcMethodImpurityId, s.StabilityLimitSetId })
             .IsUnique()
             .AreNullsDistinct(false)
             .HasFilter("\"IsRetired\" = false");

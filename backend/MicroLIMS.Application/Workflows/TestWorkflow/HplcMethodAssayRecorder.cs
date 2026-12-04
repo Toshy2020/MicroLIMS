@@ -38,7 +38,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                 new Dictionary<string, string> { ["message"] = problem });
 
         var (order, _, _, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            c.Order.Id, _clock.UtcNow.UtcDateTime, null, null, password, WorkflowType.HplcMethodAssay, userId);
+            c.Order.Id, _clock.UtcNow.UtcDateTime, null, null, password, WorkflowType.HplcMethodAssay, userId, cancellationToken: cancellationToken);
 
         SampleMoisture? moisture = null;
         if (c.Snapshot.ResultMode == HplcResultMode.Assay && c.MoistureRole != MoistureRole.None)

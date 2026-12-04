@@ -1298,7 +1298,8 @@ public partial class TestDefinitionMasterDataService
         {
             var lost = requested == PhyschemArea.FinishedProduct ? WorkspaceArea.RmPm : WorkspaceArea.Fp;
             var cats = PhyschemAreas.CategoriesOf(lost);
-            var items = await _db.Specifications.Where(s => s.TestCode == entity.Code && !s.IsRetired && cats.Contains(s.Item!.Category))
+            var items = await _db.Specifications.AllScopes().Where(s => s.TestCode == entity.Code
+                    && (!s.IsRetired || s.StabilityLimitSetId != null) && cats.Contains(s.Item!.Category))
                 .Select(s => s.Item!.Code).Distinct().Take(10).ToListAsync();
             if (items.Count > 0)
                 throw new BusinessRuleException(
@@ -1338,8 +1339,10 @@ public partial class TestDefinitionMasterDataService
         if (readable is not null && !readable.Contains(test.SectionId)) return empty;
 
         var code = test.Code;
+        var referencingSpecifications = _db.Specifications.AllScopes()
+            .Where(s => !s.IsRetired || s.StabilityLimitSetId != null);
         var items = _db.Items.AsNoTracking()
-            .Where(i => _db.Specifications.Any(s => s.ItemId == i.Id && s.TestCode == code && !s.IsRetired)
+            .Where(i => referencingSpecifications.Any(s => s.ItemId == i.Id && s.TestCode == code)
                      || _db.SampleTests.Any(a => a.ItemId == i.Id && a.TestCode == code))
             .Where(i => !_db.NotApplicableTests.Any(n => n.ItemId == i.Id && n.TestCode == code
                      && n.Grade == null && n.Status == NotApplicableStatus.Approved));
@@ -1381,7 +1384,7 @@ public partial class TestDefinitionMasterDataService
                     .FirstOrDefault(),
                 Uploaded = _db.ItemDocuments.Count(d => d.ItemId == i.Id && d.Status == MaterialDocumentStatus.Current),
                 Auto = _db.SampleTests.Any(a => a.ItemId == i.Id && a.TestCode == code),
-                HasSpec = _db.Specifications.Any(s => s.ItemId == i.Id && s.TestCode == code && !s.IsRetired)
+                HasSpec = referencingSpecifications.Any(s => s.ItemId == i.Id && s.TestCode == code)
             })
             .ToListAsync(ct);
 

@@ -539,7 +539,7 @@ public class GlobalSearchService : IGlobalSearchService
 
     private async Task<List<GlobalSearchItemDto>> SearchSpecificationsAsync(string q, string rawQuery, IReadOnlyList<int>? scope, int limit, CancellationToken ct)
     {
-        var query = _db.Specifications.AsNoTracking();
+        var query = _db.Specifications.Routine().AsNoTracking();
 
         // A specification is as readable as the Test Master entry of its test code.
         if (scope != null)

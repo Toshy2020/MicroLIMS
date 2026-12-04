@@ -54,7 +54,7 @@ public sealed class TitrationRecorder : TestWorkflowSupport
     private async Task<TestWorkflowResult> RecordCoreAsync(int testOrderId, TitrationPayload p, int userId, string? ipAddress, CancellationToken cancellationToken)
     {
         var (order, t, specById, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
-            testOrderId, p.AnalysedAt, p.EquipmentId, p.SpecificationIds, p.Password, WorkflowType.Titration, userId);
+            testOrderId, p.AnalysedAt, p.EquipmentId, p.SpecificationIds, p.Password, WorkflowType.Titration, userId, cancellationToken: cancellationToken);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
 

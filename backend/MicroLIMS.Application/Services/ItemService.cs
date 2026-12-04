@@ -43,14 +43,20 @@ public class ItemService
         _reasonGuard = reasonGuard ?? new ChangeReasonGuard(db, new MasterDataUsageService(db, _scope));
     }
 
-    public async Task<List<ItemResponse>> GetAllAsync() =>
-        (await _db.Items.Include(i => i.AssignedTests).Include(i => i.Specifications).ThenInclude(s => s.Stages).AsSplitQuery().ToListAsync()).Select(ItemResponse.From).ToList();
+    public async Task<List<ItemResponse>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var items = await _db.Items.AsNoTracking().Include(i => i.AssignedTests).ToListAsync(cancellationToken);
+        var specifications = await _db.Specifications.Routine().AsNoTracking()
+            .Include(s => s.Stages).ToListAsync(cancellationToken);
+        var byItem = specifications.ToLookup(s => s.ItemId);
+        return items.Select(i => ItemResponse.From(i, byItem[i.Id])).ToList();
+    }
 
     // The grades the item has specifications for (empty = ungraded item).
     // Distinct case-insensitively (legacy rows may differ only in case).
     public async Task<IReadOnlyList<string>> GetGradesAsync(int itemId)
     {
-        var grades = await _db.Specifications.Where(s => s.ItemId == itemId && s.Grade != null && !s.IsRetired)
+        var grades = await _db.Specifications.Routine().Where(s => s.ItemId == itemId && s.Grade != null && !s.IsRetired)
             .Select(s => s.Grade!).Distinct().ToListAsync();
         return grades.GroupBy(g => g, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderBy(x => x, StringComparer.Ordinal).First())
@@ -262,6 +268,12 @@ public class ItemService
                 $"Item {id} not found.",
                 new Dictionary<string, string> { ["itemId"] = id.ToString(CultureInfo.InvariantCulture) });
 
+        if (await _db.StabilityProtocols.AsNoTracking().AnyAsync(p => p.ItemId == id, cancellationToken))
+            throw new BusinessRuleException(
+                MessageCodes.ItemCannotDeleteStabilityProtocol,
+                $"Cannot delete '{item.Name}' because a stability protocol references it. Freeze the item to keep its history.",
+                new Dictionary<string, string> { ["name"] = item.Name });
+
         var sampleCount = await _db.Samples.CountAsync(s => s.ItemId == id, cancellationToken);
         if (sampleCount > 0)
             throw new BusinessRuleException(
@@ -278,7 +290,7 @@ public class ItemService
                 new Dictionary<string, string> { ["name"] = item.Name, ["naCount"] = naCount.ToString(CultureInfo.InvariantCulture) });
 
         var hasGatedSpec = await (
-            from s in _db.Specifications.AsNoTracking()
+            from s in _db.Specifications.AllScopes().AsNoTracking()
             join t in _db.TestDefinitions.AsNoTracking() on s.TestCode equals t.Code
             join q in _db.QualitySectionSettings.AsNoTracking() on t.SectionId equals q.SectionId
             where s.ItemId == id && q.ChangeControlRequired
@@ -298,7 +310,7 @@ public class ItemService
         using var auditReason = AuditReasonScope.Append(_db, grant is null ? null : $"Change control {grant.Number}");
 
         // Track the dependents so the same save audits every deletion.
-        var specifications = await _db.Specifications.AsTracking().Where(s => s.ItemId == id)
+        var specifications = await _db.Specifications.Routine().AsTracking().Where(s => s.ItemId == id)
             .Include(s => s.Stages).ToListAsync(cancellationToken);
         var supplierAttributes = await _db.SupplierStatedAttributes.AsTracking().Where(a => a.ItemId == id)
             .ToListAsync(cancellationToken);

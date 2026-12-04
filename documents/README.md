@@ -4,7 +4,7 @@ This folder holds the user requirements (URS), functional specifications (FS), t
 
 ## Areas
 
-Each of the 26 areas has one URS and one FS. Both are drafts. QLT (quality records) was added on 2026-11-25 and ERP (SAP QM integration) on 2026-12-02.
+Each of the 27 areas has one URS and one FS. Both are drafts. QLT (quality records) was added on 2026-11-25 ERP (SAP QM integration) on 2026-12-02, and STB (stability studies) on 2026-12-03.
 
 | Area | URS file | FS file | Version | Status |
 |---|---|---|---|---|
@@ -34,6 +34,7 @@ Each of the 26 areas has one URS and one FS. Both are drafts. QLT (quality recor
 | SEC | `URS/URS-SEC.md` | `FunctionalSpecification/FS-SEC.md` | 0.1 | Draft 0.1 |
 | QLT | `URS/URS-QLT.md` | `FunctionalSpecification/FS-QLT.md` | 0.2 | Draft — pending approval |
 | ERP | `URS/URS-ERP.md` | `FunctionalSpecification/FS-ERP.md` | 0.1 | Draft |
+| STB | `URS/URS-STB.md` | `FunctionalSpecification/FS-STB.md` | 0.1 | Draft |
 
 ## Other documents
 
@@ -43,6 +44,7 @@ Each of the 26 areas has one URS and one FS. Both are drafts. QLT (quality recor
 | Conflicts list | `Conflicts.md` | Draft |
 | SAP QM interface specification | `Interfaces/SAP-QM-Interface-Specification.md` | Draft |
 | SAP QM integration risk assessment | `Validation/RiskAssessment/RA-ERP.md` | Draft |
+| Stability study risk assessment | `Validation/RiskAssessment/RA-STB.md` | Draft |
 | SOP draft outline (Label printing and handling) | `SOP/SOP-Label-Printing-And-Handling.md` | Draft outline |
 | SOP draft outline (Multi-factor authentication) | `SOP/SOP-Multi-Factor-Authentication.md` | Draft outline |
 | SOP draft outline (Company sign-in, single sign-on) | `SOP/SOP-Single-Sign-On.md` | Draft outline |

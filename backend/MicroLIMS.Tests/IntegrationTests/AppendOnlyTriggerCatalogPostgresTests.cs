@@ -31,6 +31,12 @@ public class AppendOnlyTriggerCatalogPostgresTests
     {
         ["ApiAccessLogEntries"] = Update, // Retention deletes are permitted.
         ["AuditLogs"] = Update | Delete,
+        ["Specifications"] = Update | Delete,
+        ["SpecificationStages"] = Update | Delete,
+        ["StabilityBatches"] = Update | Delete,
+        ["StabilityStudyConditions"] = Update | Delete,
+        ["StabilityTimePoints"] = Update | Delete,
+        ["StabilityTimePointTests"] = Update | Delete,
         ["AuditEventChanges"] = Update | Delete,
         ["ArchivedRecords"] = Update | Delete,
         ["DataExportLogs"] = Update | Delete,

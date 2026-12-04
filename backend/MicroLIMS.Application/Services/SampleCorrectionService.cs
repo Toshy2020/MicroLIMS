@@ -164,8 +164,9 @@ public class SampleCorrectionService
             // needs a grade of its own (the old one is not carried over).
             if (effectiveItem is not null && (structural is not null || request.Grade is not null))
             {
-                var itemSpecs = await _db.Specifications.AsNoTracking().Where(s => s.ItemId == effectiveItem.Id && !s.IsRetired).ToListAsync(ct);
-                var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, effectiveItem.Id);
+                var specificationScope = await SpecificationLookup.ForSampleScopeAsync(_db, sample.Id, ct);
+                var itemSpecs = await specificationScope.AsNoTracking().Where(s => s.ItemId == effectiveItem.Id && !s.IsRetired).ToListAsync(ct);
+                var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, effectiveItem.Id, ct);
                 var newGrade = ProductWorkflowEngine.ResolveGrade(
                     itemSpecs, structural is null ? request.Grade ?? sample.Grade : request.Grade);
                 gradeContext = new GradeContext(itemSpecs, notApplicable, newGrade);

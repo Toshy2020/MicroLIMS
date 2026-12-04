@@ -48,7 +48,8 @@ public class ItemController : ControllerBase
     private CancellationToken Ct => HttpContext?.RequestAborted ?? CancellationToken.None;
 
     [HttpGet]
-    public async Task<IActionResult> GetAll() => Ok(ApiResponse<List<ItemResponse>>.Ok(await _itemService.GetAllAsync()));
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<List<ItemResponse>>.Ok(await _itemService.GetAllAsync(cancellationToken)));
 
     // Grades the receive dialog offers; empty when the item is ungraded.
     [HttpGet("{id:int}/grades")]

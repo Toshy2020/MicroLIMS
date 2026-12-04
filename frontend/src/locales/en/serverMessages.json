@@ -1,4 +1,11 @@
 {
+  "Stability.RoleCannotHoldPermissions": "An independent stability approval role cannot hold: {{conflicts}}.",
+  "Stability.AccessDenied": "You do not have access to this stability operation.",
+  "Stability.ConditionNotFound": "The storage condition could not be found.",
+  "Stability.ConditionInUse": "This condition is used by a study; deactivate it instead.",
+  "Stability.ConditionInvalid": "Provide a valid storage condition code, name, and tolerances.",
+  "Stability.ConditionDuplicateCode": "A storage condition with this code already exists.",
+  "Item.CannotDeleteStabilityProtocol": "Cannot delete '{{name}}' because a stability protocol references it. Freeze the item to keep its history.",
   "PublicApi.RecordNotFound": "Record not found.",
   "PublicApi.InvalidFilter": "Provide a valid status and a changedSince timestamp with a time zone.",
   "Customers.NotFound": "The customer could not be found.",

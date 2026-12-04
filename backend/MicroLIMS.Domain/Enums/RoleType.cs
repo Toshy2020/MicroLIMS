@@ -7,5 +7,6 @@ public enum RoleType
     Reviewer,
     Analyst,
     QcManager,
-    Qa = 5
+    Qa = 5,
+    RdManager = 6
 }

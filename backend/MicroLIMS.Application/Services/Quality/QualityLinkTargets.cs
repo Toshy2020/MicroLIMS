@@ -216,7 +216,7 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
                 .Select(x => new Target(x.Id, x.StockId ?? FormatId(x.Id), x.MaterialName, RecordNavigationTargets.Material(), x.SectionId)),
             QualityLinkTargetType.Item => db.Items.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Code, x.Name, RecordNavigationTargets.Item(), null)),
-            QualityLinkTargetType.Specification => db.Specifications.AsNoTracking().Where(x => ids.Contains(x.Id))
+            QualityLinkTargetType.Specification => db.Specifications.Routine().AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.TestCode, x.ParameterName, RecordNavigationTargets.Specification(x.Id), null)),
             QualityLinkTargetType.TestDefinition => db.TestDefinitions.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Code, x.DisplayName, RecordNavigationTargets.TestDefinition(x.PhyschemArea, x.Id), x.SectionId)),

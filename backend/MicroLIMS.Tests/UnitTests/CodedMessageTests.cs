@@ -175,10 +175,28 @@ public class CodedMessageTests
         Assert.Equal(codes.OrderBy(c => c), MessageCodes.ParameterNames.Keys.OrderBy(c => c));
         Assert.All(codes, c => Assert.Matches(@"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$", c));
 
+        var queuePath = Path.GetFullPath(Path.Combine(LocalesDirectory(), "..", "..", "ar-new-keys.json"));
+        var english = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            File.ReadAllText(Path.Combine(LocalesDirectory(), "en", "serverMessages.json")))!;
+        var queued = new Dictionary<string, string>();
+        if (File.Exists(queuePath))
+        {
+            using var queue = JsonDocument.Parse(File.ReadAllText(queuePath));
+            if (queue.RootElement.TryGetProperty("serverMessages", out var pending))
+                queued = pending.Deserialize<Dictionary<string, string>>() ?? [];
+        }
+
+        foreach (var (code, placeholder) in queued)
+            Assert.Equal(english[code], placeholder);
+
         foreach (var language in new[] { "en", "ar" })
         {
             var path = Path.Combine(LocalesDirectory(), language, "serverMessages.json");
             var templates = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))!;
+
+            if (language == "ar")
+                foreach (var (code, placeholder) in queued)
+                    Assert.True(templates.TryAdd(code, placeholder), $"Remove the translated queue entry for {code}.");
 
             foreach (var code in codes)
             {

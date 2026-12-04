@@ -71,5 +71,14 @@ public enum SignatureMeaning
     QualityExtensionDecided,
     ChangeControlGateChanged,
     ErpCorrectionApproved,
-    ErpHeldMessageReleased
+    ErpHeldMessageReleased,
+    StabilityProtocolAuthored,
+    StabilityProtocolApproved,
+    StabilityAmendmentAuthored,
+    StabilityAmendmentApproved,
+    StabilityDiscontinued,
+    StabilityTimeZeroLinked,
+    StabilityPullJustified,
+    StabilityConclusionSigned,
+    StabilityReportApproved
 }

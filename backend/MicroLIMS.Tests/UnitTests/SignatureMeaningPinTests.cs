@@ -79,6 +79,15 @@ public class SignatureMeaningPinTests
             ("ChangeControlGateChanged", 63),
             ("ErpCorrectionApproved", 64),
             ("ErpHeldMessageReleased", 65),
+            ("StabilityProtocolAuthored", 66),
+            ("StabilityProtocolApproved", 67),
+            ("StabilityAmendmentAuthored", 68),
+            ("StabilityAmendmentApproved", 69),
+            ("StabilityDiscontinued", 70),
+            ("StabilityTimeZeroLinked", 71),
+            ("StabilityPullJustified", 72),
+            ("StabilityConclusionSigned", 73),
+            ("StabilityReportApproved", 74),
         };
 
         var actual = Enum.GetValues<SignatureMeaning>()

@@ -100,12 +100,9 @@ public class RoleService
         if (baseConflicts.Count > 0)
             throw new SegregationOfDutiesViolationException(baseConflicts);
         // A role based on QA inherits its limits; refuse if the base grants already break them.
-        var baseQaConflicts = SegregationOfDutiesRules.FindQaConflicts(baseType == RoleType.Qa, baseCodes);
+        var baseQaConflicts = SegregationOfDutiesRules.FindQaConflicts(baseType is RoleType.Qa or RoleType.RdManager, baseCodes);
         if (baseQaConflicts.Count > 0)
-            throw new BusinessRuleException(
-                MessageCodes.UserRoleQaCannotHoldPermissions,
-                SegregationOfDutiesRules.DescribeQaConflicts(baseQaConflicts),
-                new Dictionary<string, string> { ["conflicts"] = string.Join(", ", baseQaConflicts) });
+            throw IndependenceConflict(baseType, baseCodes, baseQaConflicts);
 
         _db.CurrentReason = reason;
         var role = new Role { Name = name, Description = description, Type = baseType, IsSystemRole = false, IsActive = true };
@@ -241,12 +238,9 @@ public class RoleService
         // Quality Assurance independence: a QA-type role, or any role given a QA-only code, may
         // hold no laboratory, administration or configuration code. Hidden grants count, since
         // they stay on the role. Refused before the signature and before any grant is saved.
-        var qaConflicts = SegregationOfDutiesRules.FindQaConflicts(role.Type == RoleType.Qa, permissionCodes.Concat(preservedHidden));
+        var qaConflicts = SegregationOfDutiesRules.FindQaConflicts(role.Type is RoleType.Qa or RoleType.RdManager, permissionCodes.Concat(preservedHidden));
         if (qaConflicts.Count > 0)
-            throw new BusinessRuleException(
-                MessageCodes.UserRoleQaCannotHoldPermissions,
-                SegregationOfDutiesRules.DescribeQaConflicts(qaConflicts),
-                new Dictionary<string, string> { ["conflicts"] = string.Join(", ", qaConflicts) });
+            throw IndependenceConflict(role.Type, permissionCodes, qaConflicts);
 
         await _continuityGuard.EnsureAdministrableAfterAsync(AdministrationChange.RolePermissionsReplaced(id, permissionCodes.Concat(preservedHidden).ToList()));
 
@@ -297,6 +291,16 @@ public class RoleService
         await _db.SaveChangesAsync();
 
         return ToDto(role, permissionCodes);
+    }
+
+    private static BusinessRuleException IndependenceConflict(RoleType roleType, IEnumerable<string> codes, IReadOnlyCollection<string> conflicts)
+    {
+        var stability = roleType == RoleType.RdManager || codes.Contains(PermissionConstants.StabilityApprove);
+        var joined = string.Join(", ", conflicts);
+        return new BusinessRuleException(
+            stability ? MessageCodes.StabilityRoleCannotHoldPermissions : MessageCodes.UserRoleQaCannotHoldPermissions,
+            stability ? $"An independent stability approval role cannot hold: {joined}." : SegregationOfDutiesRules.DescribeQaConflicts(conflicts),
+            new Dictionary<string, string> { ["conflicts"] = joined });
     }
 
     private static RoleDetailDto ToDto(Role r, List<string> permissionCodes) =>

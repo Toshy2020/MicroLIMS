@@ -18,7 +18,7 @@ import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
 
-const BASE_TYPES: RoleType[] = ["SystemAdministrator", "SectionHead", "Reviewer", "Analyst", "QcManager", "Qa"];
+const BASE_TYPES: RoleType[] = ["SystemAdministrator", "SectionHead", "Reviewer", "Analyst", "QcManager", "Qa", "RdManager"];
 const STEP_KEYS = ["name", "baseType", "permissions", "review"] as const;
 
 export function CreateRolePage() {
@@ -59,7 +59,7 @@ export function CreateRolePage() {
   }, [fail]);
 
   const qaForbiddenSet = useMemo(
-    () => (baseType === "Qa" ? new Set(qaForbiddenCodes) : undefined),
+    () => ((baseType === "Qa" || baseType === "RdManager") ? new Set(qaForbiddenCodes) : undefined),
     [baseType, qaForbiddenCodes]
   );
 
@@ -74,7 +74,7 @@ export function CreateRolePage() {
   }, [qaForbiddenSet]);
 
   const withoutQaForbidden = (codes: string[], type: RoleType): string[] => {
-    if (type !== "Qa" || qaForbiddenCodes.length === 0) return codes;
+    if ((type !== "Qa" && type !== "RdManager") || qaForbiddenCodes.length === 0) return codes;
     const forbidden = new Set(qaForbiddenCodes);
     return codes.filter((c) => !forbidden.has(c));
   };
@@ -96,7 +96,7 @@ export function CreateRolePage() {
   const handleBaseTypeChange = (type: RoleType) => {
     setBaseType(type);
     setCloneFromRoleId("");
-    if (type === "Qa" && qaForbiddenCodes.length > 0) {
+    if ((type === "Qa" || type === "RdManager") && qaForbiddenCodes.length > 0) {
       const forbidden = new Set(qaForbiddenCodes);
       setCheckedCodes((prev) => new Set(Array.from(prev).filter((c) => !forbidden.has(c))));
     }

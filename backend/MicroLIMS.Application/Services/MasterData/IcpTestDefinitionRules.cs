@@ -35,7 +35,7 @@ public static class IcpTestDefinitionRules
                 "The ICP test type (assay or impurity) is required.");
 
         if (entity.Id != 0 && entity.IcpMode.HasValue && effectiveMode != entity.IcpMode
-            && await db.Specifications.AnyAsync(s => s.TestCode == entity.Code && s.IcpTestElementId != null))
+            && await db.Specifications.AllScopes().AnyAsync(s => s.TestCode == entity.Code && s.IcpTestElementId != null))
             throw new BusinessRuleException(
                 MessageCodes.IcpSpecificationsBlockModeChange,
                 "This test has specifications; remove them before changing between assay and impurity.");
@@ -130,7 +130,7 @@ public static class IcpTestDefinitionRules
 
         foreach (var dropped in entity.IcpElements.Where(e => !seenIds.Contains(e.Id)).ToList())
         {
-            if (await db.Specifications.AnyAsync(s => s.IcpTestElementId == dropped.Id))
+            if (await db.Specifications.AllScopes().AnyAsync(s => s.IcpTestElementId == dropped.Id))
                 throw new BusinessRuleException(
                     MessageCodes.IcpElementUsedBySpecificationsCannotRemove,
                     $"Element \"{dropped.Symbol}\" is used by specifications; it can't be removed.",
@@ -146,7 +146,7 @@ public static class IcpTestDefinitionRules
             {
                 var kept = entity.IcpElements.First(e => e.Id == input.Id.Value);
                 if (!string.Equals(kept.Symbol, symbol, StringComparison.Ordinal)
-                    && await db.Specifications.AnyAsync(s => s.IcpTestElementId == kept.Id))
+                    && await db.Specifications.AllScopes().AnyAsync(s => s.IcpTestElementId == kept.Id))
                     throw new BusinessRuleException(
                         MessageCodes.IcpElementUsedBySpecificationsCannotRename,
                         $"Element \"{kept.Symbol}\" is used by specifications; its symbol can't be changed.",

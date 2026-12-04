@@ -116,24 +116,36 @@ function withLimitType(value: UpdateSpecificationPayload, limitType: LimitType |
   };
 }
 
+interface LimitFieldCommon {
+  value: UpdateSpecificationPayload; errors: Record<string, string>;
+  onChange: (value: UpdateSpecificationPayload) => void;
+}
+
+function LimitTextField({ field, label, required = false, disabled = false, value, errors, onChange }:
+  LimitFieldCommon & { field: LimitText; label: string; required?: boolean; disabled?: boolean }) {
+  return <TextField label={label} required={required} disabled={disabled} value={value[field] ?? ""}
+    error={Boolean(errors[field])} helperText={errors[field]}
+    onChange={e => onChange({ ...value, [field]: e.target.value || null })} />;
+}
+
+function LimitNumberField({ field, label, required = false, value, errors, onChange }:
+  LimitFieldCommon & { field: LimitNumber; label: string; required?: boolean }) {
+  return <NumberField label={label} optional={!required} value={value[field] ?? null}
+    error={Boolean(errors[field])} helperText={errors[field]}
+    onChange={next => onChange({ ...value, [field]: next })} />;
+}
+
 export function AmendmentLimitFields({ value, testCodes, errors = {}, onChange }: {
   value: UpdateSpecificationPayload; testCodes: string[]; errors?: Record<string, string>;
   onChange: (value: UpdateSpecificationPayload) => void;
 }) {
-  const { t } = useTranslation("stability");
+  const { t } = useTranslation(["stability", "labConfig"]);
   const { t: spec } = useTranslation("labConfig");
   const limitTypes = getLimitTypeOptions(spec);
   const type = value.limitType;
   const fixedUnit = type === "WeightVariation" || type === "DisintegrationTime";
   const stages = value.stages ?? [];
-  const stringField = (key: LimitText, label: string, required = false, disabled = false) =>
-    <TextField label={label} required={required} disabled={disabled} value={value[key] ?? ""}
-      error={Boolean(errors[key])} helperText={errors[key]}
-      onChange={e => onChange({ ...value, [key]: e.target.value || null })} />;
-  const numberField = (key: LimitNumber, label: string, required = false) =>
-    <NumberField label={label} optional={!required} value={value[key] ?? null}
-      error={Boolean(errors[key])} helperText={errors[key]}
-      onChange={next => onChange({ ...value, [key]: next })} />;
+  const common = { value, errors, onChange };
   const updateStage = (index: number, patch: Partial<(typeof stages)[number]>) =>
     onChange({ ...value, stages: stages.map((stage, i) => i === index ? { ...stage, ...patch } : stage) });
 
@@ -142,73 +154,73 @@ export function AmendmentLimitFields({ value, testCodes, errors = {}, onChange }
       error={Boolean(errors.testCode)} helperText={errors.testCode}
       items={testCodes.map(code => ({ value: code, label: code }))}
       onChange={testCode => onChange({ ...value, testCode })} />
-    {stringField("parameterName", t("parameter"), true)}
-    <Choice label={spec("specWizard.limitStep.summary.limitType")} value={type ?? ""} items={limitTypes}
+    <LimitTextField {...common} field="parameterName" label={t("parameter")} required />
+    <Choice label={t("labConfig:specWizard.limitStep.summary.limitType")} value={type ?? ""} items={limitTypes}
       error={Boolean(errors.limitType)} helperText={errors.limitType}
       onChange={next => onChange(withLimitType(value, limitTypes.find(option => option.value === next)?.value))} />
     {type && <>
-      {(type === "Range" || type === "NotLessThan") && numberField("lowerLimit", t("lowerLimitField"), true)}
-      {(type === "Range" || type === "NotMoreThan") && numberField("upperLimit", t("upperLimitField"), true)}
+      {(type === "Range" || type === "NotLessThan") && <LimitNumberField {...common} field="lowerLimit" label={t("lowerLimitField")} required />}
+      {(type === "Range" || type === "NotMoreThan") && <LimitNumberField {...common} field="upperLimit" label={t("upperLimitField")} required />}
       {type === "Range" && <>
-        <FormControlLabel label={spec("specWizard.numericLimits.lowerInclusive")} control={
+        <FormControlLabel label={t("labConfig:specWizard.numericLimits.lowerInclusive")} control={
           <Checkbox checked={value.lowerInclusive ?? true} onChange={e => onChange({ ...value, lowerInclusive: e.target.checked })} />} />
-        <FormControlLabel label={spec("specWizard.numericLimits.upperInclusive")} control={
+        <FormControlLabel label={t("labConfig:specWizard.numericLimits.upperInclusive")} control={
           <Checkbox checked={value.upperInclusive ?? true} onChange={e => onChange({ ...value, upperInclusive: e.target.checked })} />} />
       </>}
       {type === "TargetWithTolerance" && <>
-        {numberField("target", spec("specWizard.numericLimits.targetLabel"), true)}
-        {numberField("tolerance", spec("specWizard.numericLimits.toleranceLabel"), true)}
-        <Choice label={spec("specWizard.numericLimits.modeLabel")} value={value.toleranceMode ?? ""}
+        <LimitNumberField {...common} field="target" label={t("labConfig:specWizard.numericLimits.targetLabel")} required />
+        <LimitNumberField {...common} field="tolerance" label={t("labConfig:specWizard.numericLimits.toleranceLabel")} required />
+        <Choice label={t("labConfig:specWizard.numericLimits.modeLabel")} value={value.toleranceMode ?? ""}
           error={Boolean(errors.toleranceMode)} helperText={errors.toleranceMode}
           items={[...getToleranceModeOptions(spec)]}
           onChange={next => onChange({ ...value, toleranceMode: next === "Absolute" || next === "Percent" ? next : null })} />
       </>}
       {type === "CountTiered" && <>
-        {stringField("alertLimit", spec("specWizard.countTieredLimits.alertLabel"))}
-        {stringField("actionLimit", spec("specWizard.countTieredLimits.actionLabel"))}
-        {stringField("specLimit", spec("specWizard.countTieredLimits.specLabel"))}
-        {numberField("dilutionFactor", spec("specWizard.unitStep.dilutionLabel"))}
+        <LimitTextField {...common} field="alertLimit" label={t("labConfig:specWizard.countTieredLimits.alertLabel")} />
+        <LimitTextField {...common} field="actionLimit" label={t("labConfig:specWizard.countTieredLimits.actionLabel")} />
+        <LimitTextField {...common} field="specLimit" label={t("labConfig:specWizard.countTieredLimits.specLabel")} />
+        <LimitNumberField {...common} field="dilutionFactor" label={t("labConfig:specWizard.unitStep.dilutionLabel")} />
       </>}
-      {type === "Qualitative" && stringField("expectedResultText", spec("specWizard.qualitativeLimits.expectedTextLabel"), true)}
+      {type === "Qualitative" && <LimitTextField {...common} field="expectedResultText" label={t("labConfig:specWizard.qualitativeLimits.expectedTextLabel")} required />}
       {type === "PresenceAbsence" && <>
-        <Choice label={spec("specWizard.qualitativeLimits.expectedStateLabel")} value={value.expectedState ?? ""}
+        <Choice label={t("labConfig:specWizard.qualitativeLimits.expectedStateLabel")} value={value.expectedState ?? ""}
           error={Boolean(errors.expectedState)} helperText={errors.expectedState}
-          items={[{ value: "Absence", label: spec("specWizard.qualitativeLimits.absence") },
-            { value: "Presence", label: spec("specWizard.qualitativeLimits.presence") }]}
+          items={[{ value: "Absence", label: t("labConfig:specWizard.qualitativeLimits.absence") },
+            { value: "Presence", label: t("labConfig:specWizard.qualitativeLimits.presence") }]}
           onChange={next => onChange({ ...value, expectedState: next === "Absence" || next === "Presence" ? next : null })} />
-        {numberField("sampleQuantity", spec("specWizard.qualitativeLimits.sampleQtyLabel"))}
-        {stringField("sampleQuantityUnit", spec("specWizard.qualitativeLimits.qtyUnitLabel"))}
+        <LimitNumberField {...common} field="sampleQuantity" label={t("labConfig:specWizard.qualitativeLimits.sampleQtyLabel")} />
+        <LimitTextField {...common} field="sampleQuantityUnit" label={t("labConfig:specWizard.qualitativeLimits.qtyUnitLabel")} />
       </>}
       {type === "MultiStage" && <>
         {stages.map((stage, index) => <Stack component="fieldset" key={stage.stageNumber} spacing={1} sx={{ borderColor: "divider" }}>
-          <legend>{spec("specWizard.stageLimits.stageNumLabel")} {stage.stageNumber}</legend>
-          <TextField required label={spec("specWizard.stageLimits.stageLabelLabel")} value={stage.stageLabel}
+          <legend>{t("labConfig:specWizard.stageLimits.stageNumLabel")} {stage.stageNumber}</legend>
+          <TextField required label={t("labConfig:specWizard.stageLimits.stageLabelLabel")} value={stage.stageLabel}
             onChange={e => updateStage(index, { stageLabel: e.target.value })} />
-          <TextField required multiline label={spec("specWizard.stageLimits.criteriaLabel")} value={stage.acceptanceCriteriaText}
+          <TextField required multiline label={t("labConfig:specWizard.stageLimits.criteriaLabel")} value={stage.acceptanceCriteriaText}
             onChange={e => updateStage(index, { acceptanceCriteriaText: e.target.value })} />
           <Button disabled={stages.length <= 1} onClick={() => onChange({ ...value, stages: stages.filter((_, i) => i !== index)
             .map((entry, i) => ({ ...entry, stageNumber: i + 1 })) })}>
-            {spec("specWizard.stageLimits.removeAriaLabel", { index: index + 1 })}
+            {t("labConfig:specWizard.stageLimits.removeAriaLabel", { index: index + 1 })}
           </Button>
         </Stack>)}
         {errors.stages && <FormHelperText error>{errors.stages}</FormHelperText>}
         <Button onClick={() => onChange({ ...value, stages: [...stages, {
           stageNumber: stages.length + 1, stageLabel: "", acceptanceCriteriaText: ""
-        }] })}>{spec("specWizard.stageLimits.addStage")}</Button>
+        }] })}>{t("labConfig:specWizard.stageLimits.addStage")}</Button>
       </>}
-      {type === "DissolutionQ" && numberField("lowerLimit", spec("specWizard.stageLimits.qLabel"), true)}
-      {type === "DisintegrationTime" && numberField("upperLimit", spec("specWizard.stageLimits.timeLimitLabel"), true)}
-      {type === "WeightVariation" && <Choice label={spec("specWizard.stageLimits.dosageFormLabel")} value={value.dosageForm ?? ""}
+      {type === "DissolutionQ" && <LimitNumberField {...common} field="lowerLimit" label={t("labConfig:specWizard.stageLimits.qLabel")} required />}
+      {type === "DisintegrationTime" && <LimitNumberField {...common} field="upperLimit" label={t("labConfig:specWizard.stageLimits.timeLimitLabel")} required />}
+      {type === "WeightVariation" && <Choice label={t("labConfig:specWizard.stageLimits.dosageFormLabel")} value={value.dosageForm ?? ""}
         error={Boolean(errors.dosageForm)} helperText={errors.dosageForm}
-        items={dosageForms.map(form => ({ value: form, label: spec(`specWizard.stageLimits.dosageForms.${form}`) }))}
+        items={dosageForms.map(form => ({ value: form, label: t(`labConfig:specWizard.stageLimits.dosageForms.${form}`) }))}
         onChange={next => onChange({ ...value, dosageForm: dosageForms.find(form => form === next) ?? null })} />}
-      {stringField("unit", spec("specWizard.unitStep.unitLabel"), fixedUnit, fixedUnit)}
-      {stringField("referenceStandard", spec("specWizard.unitStep.referenceLabel"))}
+      <LimitTextField {...common} field="unit" label={t("labConfig:specWizard.unitStep.unitLabel")} required={fixedUnit} disabled={fixedUnit} />
+      <LimitTextField {...common} field="referenceStandard" label={t("labConfig:specWizard.unitStep.referenceLabel")} />
       {type === "DissolutionQ" && <>
-        {numberField("labelClaim", spec("specWizard.methodStep.summary.labelClaim"), true)}
-        {stringField("labelClaimUnit", spec("specWizard.methodStep.summary.labelClaimUnit"), true, true)}
+        <LimitNumberField {...common} field="labelClaim" label={t("labConfig:specWizard.methodStep.summary.labelClaim")} required />
+        <LimitTextField {...common} field="labelClaimUnit" label={t("labConfig:specWizard.methodStep.summary.labelClaimUnit")} required disabled />
       </>}
-      <Choice optional label={spec("specWizard.testStep.productionStageLabel")} value={value.productionStageRole ?? ""}
+      <Choice optional label={t("labConfig:specWizard.testStep.productionStageLabel")} value={value.productionStageRole ?? ""}
         items={[{ value: "Stability", label: t("stabilityStage") }]}
         onChange={next => onChange({ ...value, productionStageRole: next === "Stability" ? next : null })} />
       <details>
@@ -216,20 +228,20 @@ export function AmendmentLimitFields({ value, testCodes, errors = {}, onChange }
         <Stack spacing={2} sx={{ mt: 2 }}>
           {<NumberField optional label={t("limitDisplayOrder")} value={value.displayOrder ?? null}
             onChange={displayOrder => onChange({ ...value, displayOrder: displayOrder ?? undefined })} />}
-          <Choice optional label={spec("specWizard.methodStep.summary.resultBasis")} value={value.resultBasis ?? ""}
+          <Choice optional label={t("labConfig:specWizard.methodStep.summary.resultBasis")} value={value.resultBasis ?? ""}
             error={Boolean(errors.resultBasis)} helperText={errors.resultBasis}
             items={bases.map(basis => ({ value: basis, label: t(`limitBasis.${basis}`) }))}
             onChange={next => onChange({ ...value, resultBasis: bases.find(basis => basis === next) ?? null })} />
           {!["DissolutionQ", "DisintegrationTime", "WeightVariation"].includes(type) && <>
-            {numberField("labelClaim", spec("specWizard.methodStep.summary.labelClaim"))}
-            {stringField("labelClaimUnit", spec("specWizard.methodStep.summary.labelClaimUnit"))}
+            <LimitNumberField {...common} field="labelClaim" label={t("labConfig:specWizard.methodStep.summary.labelClaim")} />
+            <LimitTextField {...common} field="labelClaimUnit" label={t("labConfig:specWizard.methodStep.summary.labelClaimUnit")} />
           </>}
-          {numberField("hplcMethodAnalyteId", t("limitAnalyteId"))}
-          <Choice optional label={spec("specWizard.methodStep.summary.relatedSubstanceRow")} value={value.relatedSubstanceRow ?? ""}
-            items={relatedRows.map(row => ({ value: row, label: spec(`specWizard.methodStep.relatedRowLabels.${row}`) }))}
+          <LimitNumberField {...common} field="hplcMethodAnalyteId" label={t("limitAnalyteId")} />
+          <Choice optional label={t("labConfig:specWizard.methodStep.summary.relatedSubstanceRow")} value={value.relatedSubstanceRow ?? ""}
+            items={relatedRows.map(row => ({ value: row, label: t(`labConfig:specWizard.methodStep.relatedRowLabels.${row}`) }))}
             onChange={next => onChange({ ...value, relatedSubstanceRow: relatedRows.find(row => row === next) ?? null })} />
-          {numberField("hplcMethodImpurityId", t("limitImpurityId"))}
-          {numberField("icpTestElementId", t("limitElementId"))}
+          <LimitNumberField {...common} field="hplcMethodImpurityId" label={t("limitImpurityId")} />
+          <LimitNumberField {...common} field="icpTestElementId" label={t("limitElementId")} />
         </Stack>
       </details>
     </>}

@@ -46,6 +46,9 @@ import { CustomerPicker, useRows } from "../../publicApi/AdminControls";
 import { publicApiService } from "../../../services/publicApiService";
 import { getChoiceColumnLabels, getPasteableColumns, isPasteableKey } from "./receivingPaste";
 
+// Unit symbols for the retained quantity (SI symbols, not translated).
+const RETAINED_QUANTITY_UNITS = ["g", "mg", "kg", "mL", "L"] as const;
+
 export const MAX_RECEIVE_ROWS = 100;
 
 // The two laboratories always shown in the Laboratories column, even when
@@ -1269,7 +1272,7 @@ export function MultiSampleEntryGrid({
                               <MenuItem value="">
                                 <em style={{ color: theme.palette.text.secondary }}>{t("grid.retentionUnitPlaceholder")}</em>
                               </MenuItem>
-                              {["g", "mg", "kg", "mL", "L"].map((u) => (
+                              {RETAINED_QUANTITY_UNITS.map((u) => (
                                 <MenuItem key={u} value={u}>
                                   {u}
                                 </MenuItem>

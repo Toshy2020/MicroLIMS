@@ -16,7 +16,8 @@ export const MY_WORK_TARGET_TYPES = [
   "training-assignment",
   "equipment-task",
   "competency-qualification",
-  "StabilityPull"
+  "StabilityPull",
+  "Identification"
 ] as const;
 
 export type MyWorkTargetType = (typeof MY_WORK_TARGET_TYPES)[number];

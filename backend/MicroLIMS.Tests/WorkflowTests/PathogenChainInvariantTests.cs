@@ -176,7 +176,8 @@ public class PathogenChainInvariantTests
         Assert.Equal(4, current.CompletedSteps.Count);
 
         await engine.RecordAnalystDecisionAsync(order.Id, AnalystDecision.ProceedToBiochemical, AnalystId);
-        await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, order.Id, AnalystId);
+        await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         current = await engine.GetCurrentStepAsync(order.Id);
         Assert.True(current.AllStepsComplete);

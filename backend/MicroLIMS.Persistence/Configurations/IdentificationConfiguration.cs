@@ -8,8 +8,30 @@ namespace MicroLIMS.Persistence.Configurations;
 public sealed class IdentificationConfiguration :
     IEntityTypeConfiguration<Isolate>, IEntityTypeConfiguration<IdentificationAttempt>,
     IEntityTypeConfiguration<KitIdentification>, IEntityTypeConfiguration<VitekIdentification>,
+    IEntityTypeConfiguration<OrganismNameMapping>, IEntityTypeConfiguration<IdentificationThreshold>,
     IEntityTypeConfiguration<SimpleTestResult>
 {
+    public void Configure(EntityTypeBuilder<OrganismNameMapping> builder)
+    {
+        builder.ToTable("OrganismNameMappings", t =>
+        {
+            t.HasCheckConstraint("CK_OrganismNameMappings_Identity", """num_nonnulls("OrganismId", "GenusOnly") = 1""");
+            t.HasCheckConstraint("CK_OrganismNameMappings_Method", "\"Method\" IN (0, 1)");
+        });
+        builder.HasIndex(m => new { m.Method, m.NameKey }).IsUnique();
+        builder.HasOne<Organism>().WithMany().HasForeignKey(m => m.OrganismId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<IdentificationThreshold> builder)
+    {
+        builder.ToTable("IdentificationThresholds", t =>
+        {
+            t.HasCheckConstraint("CK_IdentificationThresholds_Method", """("Method" = 0 OR ("Method" = 1 AND "CardType" IS NULL))""");
+            t.HasCheckConstraint("CK_IdentificationThresholds_Range", "\"MinConfidence\" BETWEEN 0 AND 100");
+        });
+        builder.HasIndex(t => new { t.Method, t.CardType }).IsUnique().AreNullsDistinct(false);
+    }
+
     public void Configure(EntityTypeBuilder<Isolate> builder)
     {
         builder.Property(i => i.Id).ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
@@ -39,11 +61,16 @@ public sealed class IdentificationConfiguration :
 
     public void Configure(EntityTypeBuilder<IdentificationAttempt> builder)
     {
-        builder.ToTable("IdentificationAttempts", table => table.HasCheckConstraint("CK_IdentificationAttempts_ConfidenceRange",
-            "\"Confidence\" BETWEEN 0 AND 100"));
+        builder.ToTable("IdentificationAttempts", table =>
+        {
+            table.HasCheckConstraint("CK_IdentificationAttempts_ConfidenceRange", "\"Confidence\" BETWEEN 0 AND 100");
+            table.HasCheckConstraint("CK_IdentificationAttempts_ChoiceAttribution",
+                "\"AnalystChoice\" IS NULL OR (\"ChosenByUserId\" IS NOT NULL AND \"ChoiceReason\" ~ '[^[:space:]]' AND \"ChoiceReason\" IS NOT NULL AND (\"AnalystChoice\" <> 3 OR (\"ChosenGenus\" IS NOT NULL AND \"ChosenGenus\" ~ '[^[:space:]]')))");
+        });
         builder.HasOne<Isolate>().WithMany().HasForeignKey(a => a.IsolateId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Organism>().WithMany().HasForeignKey(a => a.OrganismId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(a => a.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(a => a.ChosenByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(a => a.ConfirmedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<InstrumentIngestVersion>().WithMany().HasForeignKey(a => a.IngestVersionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(a => a.Kit).WithOne().HasForeignKey<KitIdentification>(d => d.IdentificationAttemptId).OnDelete(DeleteBehavior.Restrict);

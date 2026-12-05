@@ -34,6 +34,7 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
     case "StabilityPull":
       return t.stabilityProtocolId == null ? "/stability/studies"
         : buildWorkspaceUrl(`/stability/studies/${t.stabilityProtocolId}`, { pull: t.stabilityPullId });
+    case "Identification":
     case "test-step":
       return buildWorkspaceUrl(ws, {
         sampleId: t.sampleId,

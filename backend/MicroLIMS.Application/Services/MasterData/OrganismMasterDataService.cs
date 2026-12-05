@@ -116,6 +116,9 @@ public class OrganismMasterDataService
         var targetStepCount = await _db.TestWorkflowSteps.CountAsync(s => s.TargetOrganismId == id, cancellationToken);
         var strainCount = await _db.ReferenceOrganisms.CountAsync(r => r.OrganismId == id, cancellationToken);
         var attemptCount = await _db.Set<IdentificationAttempt>().CountAsync(a => a.OrganismId == id, cancellationToken);
+        if (await _db.Set<OrganismNameMapping>().AsNoTracking().AnyAsync(m => m.OrganismId == id, cancellationToken))
+            throw new BusinessRuleException(MessageCodes.IdentificationOrganismMappingInUse,
+                "This organism is used by an identification mapping.");
         var totalUses = configChallengeCount + challengeCount + cryovialCount + materialCount + targetStepCount + strainCount + attemptCount;
 
         if (totalUses > 0)

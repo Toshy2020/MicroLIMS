@@ -32,6 +32,7 @@ public sealed class MyWorkService : IMyWorkService
         ("materials", "Media, solutions and strains"),
         ("competency", "Competency qualifications"),
         ("StabilityPull", "Stability pulls"),
+        ("Identification", "Identification"),
     };
 
     private readonly IMicroLimsDbContext _db;

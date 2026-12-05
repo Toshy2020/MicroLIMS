@@ -49,7 +49,7 @@ public sealed class IdentificationAttemptPostgresTests(PostgresTestFixture fixtu
         {
             Assert.Equal(s.Actor, attempt.RecordedByUserId);
             Assert.Equal(Now.UtcDateTime, attempt.RecordedAtUtc);
-            Assert.Equal(IdentificationStatus.Pending, attempt.Status);
+            Assert.Equal(attempt.Id == simple ? Pending : HeldUnmapped, attempt.Status);
             Assert.Equal(name, attempt.ReportedName);
             Assert.Null(attempt.OrganismId);
             Assert.Null(attempt.RawSha256);
@@ -265,10 +265,30 @@ public sealed class IdentificationAttemptPostgresTests(PostgresTestFixture fixtu
         var s = await _setup.SeedAsync();
         var isolate = await _setup.CreateAsync(s);
         var attempt = await SeedAttemptAsync(s, isolate.Id, AwaitingConfirmation);
+        await UpdateAsync($"""
+            UPDATE "IdentificationAttempts" SET "AnalystChoice" = {(int)IdentificationChoice.Repeat},
+                "ChoiceReason" = {"First reason"}, "ChosenByUserId" = {s.Actor} WHERE "Id" = {attempt}
+            """);
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "AnalystChoice" = {(int)IdentificationChoice.OtherMethod} WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "AnalystChoice" = NULL WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "ChoiceReason" = {"Other reason"} WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "ChoiceReason" = NULL WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "ChosenByUserId" = {s.OutsideActor} WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "ChosenByUserId" = NULL WHERE "Id" = {attempt}""",
+            "IdentificationAttempts");
         (string Column, object First, object Replacement)[] fields =
         [
-            ("AnalystChoice", (int)IdentificationChoice.Repeat, (int)IdentificationChoice.OtherMethod),
-            ("ChoiceReason", "First reason", "Other reason"),
             ("ConfirmedByUserId", s.Actor, s.OutsideActor),
             ("ConfirmedAtUtc", Now.UtcDateTime, Now.UtcDateTime.AddHours(1))
         ];
@@ -343,7 +363,7 @@ public sealed class IdentificationAttemptPostgresTests(PostgresTestFixture fixtu
     {
         AttemptDto pending;
         await using (var act = _setup.Act(s.Actor))
-            pending = await RecordAsync(Attempts(act), IdentificationMethod.ManualKit, isolate, s.Actor);
+            pending = await RecordAsync(Attempts(act), IdentificationMethod.SimpleTests, isolate, s.Actor);
 
         var path = status switch
         {

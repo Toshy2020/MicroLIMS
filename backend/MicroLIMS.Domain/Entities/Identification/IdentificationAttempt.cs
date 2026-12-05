@@ -2,14 +2,18 @@ using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Domain.Entities.Identification;
 
-public class IdentificationAttempt
+public class IdentificationAttempt : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
     public int IsolateId { get; set; }
     public IdentificationMethod Method { get; set; }
     public string? ReportedName { get; set; }
     public int? OrganismId { get; set; }
     public string? GenusOnly { get; set; }
+    public decimal? AppliedMinConfidence { get; set; }
+    public int? ChosenByUserId { get; set; }
+    public string? ChosenGenus { get; set; }
     public decimal? Confidence { get; set; }
     public string? ConfidenceText { get; set; }
     public IdentificationStatus Status { get; set; }

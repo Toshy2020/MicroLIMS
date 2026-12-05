@@ -23,19 +23,30 @@ public sealed class IdentificationRecording(
                 "You do not have permission to record identification.");
     }
 
-    internal async Task<Isolate> LoadForWriteAsync(int id, int userId, bool tracked, CancellationToken ct)
+    internal async Task<Isolate> LoadForWriteAsync(int id, int userId, bool tracked, CancellationToken ct, bool requireExecute = true)
     {
-        await RequirePermissionAsync(userId, ct);
+        if (requireExecute)
+            await RequirePermissionAsync(userId, ct);
         var isolates = db.Set<Isolate>();
-        var orderId = await isolates.AsNoTracking().Where(i => i.Id == id)
-            .Select(i => (int?)i.TestOrderId).SingleOrDefaultAsync(ct)
+        var source = await isolates.AsNoTracking().Where(i => i.Id == id)
+            .Select(i => new { i.TestOrderId, i.WorkflowStepResultId }).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(MessageCodes.IdentificationIsolateNotFound, "The isolate was not found.");
-        await EnsureOrderAccessAsync(scope, userId, orderId, SectionAccess.Write, ct);
+        await EnsureOrderAccessAsync(scope, userId, source.TestOrderId, SectionAccess.Write, ct);
+        if (source.WorkflowStepResultId is int plateId)
+            await LockSourcePlateAsync(db, plateId, ct);
 
         // Serialize void with a sub-culture or attempt. Re-read after locking so the
         // open-state check sees any concurrent void that acquired the lock first.
-        await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "Isolates" WHERE "Id" = {id} FOR UPDATE""", ct);
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "Isolates" WHERE "Id" = {id} FOR UPDATE""", ct);
         return await (tracked ? isolates.AsQueryable() : isolates.AsNoTracking()).SingleAsync(i => i.Id == id, ct);
+    }
+
+    // The source row exists even before its first isolate is picked.
+    internal static async Task LockSourcePlateAsync(IMicroLimsDbContext db, int plateId, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "WorkflowStepResults" WHERE "Id" = {plateId} FOR NO KEY UPDATE""", ct);
     }
 
     internal static async Task EnsureOrderAccessAsync(IUserSectionScopeService scope, int userId, int orderId,

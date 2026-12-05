@@ -24,5 +24,6 @@ public enum IdentificationChoice
     Repeat,
     OtherMethod,
     GenusOnly,
-    NotIdentified
+    NotIdentified,
+    MorphologyOnly
 }

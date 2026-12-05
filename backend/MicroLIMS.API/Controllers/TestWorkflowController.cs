@@ -598,7 +598,7 @@ public class TestWorkflowController : ControllerBase
     {
         await _scopeService.EnsureTestOrderAccessAsync(CurrentUserId, testOrderId);
         return await RunAsync(() => _engine.SubmitBiochemicalAsync(testOrderId, request.StepName,
-            request.BiochemicalResultText, request.AttachmentId, request.OrganismDetected, CurrentUserId, cancellationToken));
+            request.BiochemicalResultText, request.AttachmentId, request.OrganismDetected, CurrentUserId, cancellationToken, request.DetectionReason));
     }
 
     [Authorize(Policy = PermissionConstants.TestWorkflowBiochemicalDecision)]

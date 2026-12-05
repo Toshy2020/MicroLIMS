@@ -128,11 +128,17 @@ public sealed class IdentificationService(IMicroLimsDbContext db, ILabClock cloc
             await _sopCapture.CaptureIfNeededAsync(order, ct);
             using var audit = AuditReasonScope.Append(db, attempt.EntryReason);
             attempt.IsolateId = isolateId;
-            attempt.Status = IdentificationStatus.Pending;
+            var needsEvaluation = attempt.Method != IdentificationMethod.SimpleTests;
+            var mapping = needsEvaluation ? await IdentificationMasterData.CaptureEvaluationAsync(db, attempt, ct) : null;
             attempt.RecordedByUserId = userId;
             attempt.RecordedAtUtc = clock.UtcNow.UtcDateTime;
             db.Set<IdentificationAttempt>().Add(attempt);
             await db.SaveChangesAsync(ct);
+            if (needsEvaluation)
+            {
+                IdentificationMasterData.Evaluate(attempt, mapping);
+                await db.SaveChangesAsync(ct);
+            }
             return AttemptDto.From(attempt);
         }, ct);
 }

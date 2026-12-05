@@ -136,6 +136,7 @@ public sealed class IsolatePostgresTests(PostgresTestFixture fixture)
     public async Task Submitted_biochemical_result_is_refused_as_an_isolate_source()
     {
         var s = await _setup.SeedAsync(submitPlating: true);
+        await _setup.CreateAsync(s, plating: true);
         await using (var act = _setup.Act(s.Actor))
             await Workflow(act).SubmitBiochemicalAsync(s.Order, "Biochemical 2", "Observed", null, false, s.Actor);
 

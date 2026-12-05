@@ -25,7 +25,8 @@ public sealed record AttemptDto(int Id, int IsolateId, IdentificationMethod Meth
     string? GenusOnly, decimal? Confidence, string? ConfidenceText, IdentificationStatus Status,
     IdentificationChoice? AnalystChoice, string? ChoiceReason, int? ConfirmedByUserId, DateTime? ConfirmedAtUtc,
     int RecordedByUserId, DateTime RecordedAtUtc, string? RawSha256, int? IngestVersionId, string? EntryReason,
-    KitDetails? Kit, VitekDetails? Vitek, IReadOnlyList<SimpleTestDetails> SimpleTests)
+    KitDetails? Kit, VitekDetails? Vitek, IReadOnlyList<SimpleTestDetails> SimpleTests,
+    decimal? AppliedMinConfidence, int? ChosenByUserId, string? ChosenGenus, uint Version)
 {
     internal static readonly Expression<Func<IdentificationAttempt, AttemptDto>> Projection = a => new AttemptDto(
         a.Id, a.IsolateId, a.Method, a.ReportedName, a.OrganismId, a.GenusOnly, a.Confidence, a.ConfidenceText,
@@ -33,7 +34,8 @@ public sealed record AttemptDto(int Id, int IsolateId, IdentificationMethod Meth
         a.RecordedAtUtc, a.RawSha256, a.IngestVersionId, a.EntryReason,
         a.Kit == null ? null : new KitDetails(a.Kit.KitName, a.Kit.KitLot, a.Kit.ProfileNumber, a.Kit.PercentId, a.Kit.KitComment),
         a.Vitek == null ? null : new VitekDetails(a.Vitek.CardType, a.Vitek.Bionumber, a.Vitek.Probability),
-        a.SimpleTests.OrderBy(t => t.Id).Select(t => new SimpleTestDetails(t.TestType, t.Result, t.Morphology)).ToList());
+        a.SimpleTests.OrderBy(t => t.Id).Select(t => new SimpleTestDetails(t.TestType, t.Result, t.Morphology)).ToList(),
+        a.AppliedMinConfidence, a.ChosenByUserId, a.ChosenGenus, a.Version);
 
     internal static readonly Func<IdentificationAttempt, AttemptDto> From = Projection.Compile();
 }

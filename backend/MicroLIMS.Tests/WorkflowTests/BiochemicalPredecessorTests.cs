@@ -80,7 +80,8 @@ public class BiochemicalPredecessorTests
         await engine.SubmitBrothAsync(order.Id, "Broth Enrichment", brothLotId, incubator.Id, start, end, null, AnalystId);
         await engine.SubmitSelectivePlatingAsync(order.Id, "BUR", platingLotId, incubator.Id, start, end, GrowthObservation.GrowthConforming, AnalystId);
 
-        var result = await engine.SubmitBiochemicalAsync(order.Id, "Oxidase", "Oxidase positive.", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, order.Id, AnalystId);
+        var result = await engine.SubmitBiochemicalAsync(order.Id, "Oxidase", "Oxidase positive.", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         Assert.Null(result.WorkflowFinalResult);
         Assert.True(result.NextStepUnlocked);
@@ -103,9 +104,10 @@ public class BiochemicalPredecessorTests
 
         await engine.SubmitBrothAsync(order.Id, "Broth Enrichment", brothLotId, incubator.Id, start, end, null, AnalystId);
         await engine.SubmitSelectivePlatingAsync(order.Id, "BUR", platingLotId, incubator.Id, start, end, GrowthObservation.GrowthConforming, AnalystId);
-        await engine.SubmitBiochemicalAsync(order.Id, "Oxidase", "Oxidase positive.", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, order.Id, AnalystId);
+        await engine.SubmitBiochemicalAsync(order.Id, "Oxidase", "Oxidase positive.", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
-        var result = await engine.SubmitBiochemicalAsync(order.Id, "Identification Kit", "Confirmed B. cepacia complex.", null, true, AnalystId);
+        var result = await engine.SubmitBiochemicalAsync(order.Id, "Identification Kit", "Confirmed B. cepacia complex.", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         Assert.Equal(ResultStatus.Detected, result.WorkflowFinalResult);
         Assert.False(result.NextStepUnlocked);

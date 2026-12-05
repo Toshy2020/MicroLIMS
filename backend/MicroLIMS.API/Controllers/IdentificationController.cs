@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MicroLIMS.API.Middleware;
+using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Identification;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
@@ -14,7 +15,8 @@ namespace MicroLIMS.API.Controllers;
 [Route("api/identification")]
 [Authorize]
 public sealed class IdentificationController(IsolateService isolates, IdentificationService attempts,
-    IdentificationQueries queries) : ControllerBase
+    IdentificationQueries queries, IdentificationAcceptance acceptance, IdentificationMasterData masterData,
+    IdentificationRequirementService requirements, IUserSectionScopeService scope) : ControllerBase
 {
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
 
@@ -64,6 +66,81 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
     [HttpGet("isolates/{id:int}")]
     public async Task<IActionResult> Get(int id, int attemptPage = 1, int attemptPageSize = 50, CancellationToken ct = default) =>
         Result(await queries.GetAsync(id, UserId, attemptPage, attemptPageSize, ct));
+
+    [HttpPost("attempts/{id:int}/accept")]
+    [Authorize(Policy = PermissionConstants.TestWorkflowExecute)]
+    public async Task<IActionResult> Accept(int id, AcceptIdentificationRequest request, CancellationToken ct = default) =>
+        Result(await acceptance.AcceptAsync(id, ExpectedVersion(), UserId, request.Replacement, ct));
+
+    [HttpPost("attempts/{id:int}/choose")]
+    [Authorize(Policy = PermissionConstants.TestWorkflowExecute)]
+    public async Task<IActionResult> Choose(int id, ChooseIdentificationRequest request, CancellationToken ct = default) =>
+        Result(await acceptance.ChooseAsync(id, ExpectedVersion(), request, UserId, ct));
+
+    [HttpPost("attempts/{id:int}/confirm")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfirm)]
+    public async Task<IActionResult> Confirm(int id, ConfirmIdentificationRequest request, CancellationToken ct = default) =>
+        Result(await acceptance.ConfirmAsync(id, ExpectedVersion(), request, UserId, ct));
+
+    [HttpGet("mappings")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> ListMappings(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        Result(await masterData.ListMappingsAsync(UserId, page, pageSize, ct));
+
+    [HttpPut("mappings")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> Map(MappingRequest request, CancellationToken ct = default) =>
+        Result(await masterData.MapAsync(request, UserId, ct));
+
+    [HttpDelete("mappings/{id:int}")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> DeleteMapping(int id, CancellationToken ct = default)
+    {
+        await masterData.DeleteMappingAsync(id, UserId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("thresholds")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> ListThresholds(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        Result(await masterData.ListThresholdsAsync(UserId, page, pageSize, ct));
+
+    [HttpPut("thresholds")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> SetThreshold(ThresholdRequest request, CancellationToken ct = default) =>
+        Result(await masterData.SetThresholdAsync(request, UserId, ct));
+
+    [HttpDelete("thresholds/{id:int}")]
+    [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
+    public async Task<IActionResult> DeleteThreshold(int id, CancellationToken ct = default)
+    {
+        await masterData.DeleteThresholdAsync(id, UserId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("open")]
+    public async Task<IActionResult> ListOpen(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        Result(await requirements.ListOpenAsync(await scope.GetReadableSectionIdsAsync(UserId, ct), page, pageSize, ct));
+
+    [HttpGet("samples/{id:int}/requirements")]
+    public async Task<IActionResult> GetRequirements(int id, CancellationToken ct = default)
+    {
+        try
+        {
+            await scope.EnsureSampleAccessAsync(UserId, id, ct, SectionAccess.Read);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new CodedAccessDeniedException(MessageCodes.IdentificationSectionAccessDenied,
+                "This identification record belongs to a section you cannot access.");
+        }
+        var sections = await scope.GetReadableSectionIdsAsync(UserId, ct);
+        return Result(await requirements.GetOpenForSectionsAsync(id, sections, ct));
+    }
+
+    private uint ExpectedVersion() => RecordVersionMiddleware.ParseExpectedVersion(Request)
+        ?? throw new BusinessRuleException(MessageCodes.IdentificationVersionRequired,
+            "Reload the isolate record before submitting again.");
 
     private IActionResult Result<T>(T value) => Ok(ApiResponse<T>.Ok(value));
 }

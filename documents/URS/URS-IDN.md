@@ -35,12 +35,12 @@
 **Status:** Active
 
 ### URS-IDN-004
-**Requirement:** Hold unmapped instrument and kit names for Section Head mapping to the controlled list. Apply Section Head confidence thresholds, support analyst choice and signed confirmation, and preserve each accepted identity in history. Future work includes Section Head room and sampling-point settings under `Identification.Configure` (E4 design §5.7).
+**Requirement:** Hold unmapped instrument and kit names for Section Head mapping to the controlled list. Apply Section Head confidence thresholds, support analyst choice and signed confirmation, and preserve each accepted identity in history. Decision G requires a reasoned analyst choice and a Section Head signature for every simple-tests final identity. Decision H treats a signed review in the section of the isolate or an Approved or Rejected sample as post-approval for replacement of a final identity. Future work includes Section Head room and sampling-point settings under `Identification.Configure` (E4 design §5.7).
 **GxP:** Yes
 **Status:** Active
 
 ### URS-IDN-005
-**Requirement:** Require identification and configured-target consistency in the existing biochemical step. Track one identification for each EM and water plate with an out-of-specification or out-of-trend reading, independently of sample approval.
+**Requirement:** Decision E requires a picked isolate for earlier biochemical steps and a final identity for the last biochemical step of each plating segment. Enforce consistency with the source plate target. Decision F requires one identification for a room or water point reading at action limit or out of specification, with F1 trend flags when available. Machine-part identification is optional. Sample approval is independent of open identification.
 **GxP:** Yes
 **Status:** Active
 

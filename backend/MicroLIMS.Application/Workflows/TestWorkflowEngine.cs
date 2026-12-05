@@ -237,8 +237,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
         _pathogenConfirmationRecorder.RecordAnalystDecisionAsync(testOrderId, decision, userId, cancellationToken);
 
     public Task<StepResultDto> SubmitBiochemicalAsync(
-        int testOrderId, string stepName, string biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default) =>
-        _pathogenConfirmationRecorder.SubmitBiochemicalAsync(testOrderId, stepName, biochemicalResultText, attachmentId, organismDetected, userId, cancellationToken);
+        int testOrderId, string stepName, string? biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default, string? detectionReason = null) =>
+        _pathogenConfirmationRecorder.SubmitBiochemicalAsync(testOrderId, stepName, biochemicalResultText, attachmentId, organismDetected, userId, cancellationToken, detectionReason);
 
     public Task<StepResultDto> RecordBiochemicalReviewDecisionAsync(
         int workflowStepResultId, bool approve, string comment, int reviewerUserId) =>

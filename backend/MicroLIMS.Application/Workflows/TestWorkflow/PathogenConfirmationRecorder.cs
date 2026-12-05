@@ -10,6 +10,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Notifications;
+using MicroLIMS.Application.Services.Identification;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Messages;
 
@@ -738,14 +739,13 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     // Free-text confirmation with an optional attachment. There is no
     // incubation lock and no media on this step.
     public Task<StepResultDto> SubmitBiochemicalAsync(
-        int testOrderId, string stepName, string biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default) =>
-        UnitOfWork.RunAsync(_db, () => SubmitBiochemicalCoreAsync(testOrderId, stepName, biochemicalResultText, attachmentId, organismDetected, userId, cancellationToken));
+        int testOrderId, string stepName, string? biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default, string? detectionReason = null) =>
+        UnitOfWork.RunAsync(_db, () => SubmitBiochemicalCoreAsync(testOrderId, stepName, biochemicalResultText, attachmentId, organismDetected, userId, cancellationToken, detectionReason), cancellationToken);
 
     private async Task<StepResultDto> SubmitBiochemicalCoreAsync(
-        int testOrderId, string stepName, string biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken)
+        int testOrderId, string stepName, string? biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken, string? detectionReason)
     {
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
         if (step.StepType != StepType.BiochemicalTest)
             throw new BusinessRuleException(
@@ -753,13 +753,10 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 $"Step '{stepName}' is not a biochemical test step.",
                 new Dictionary<string, string> { ["step"] = stepName });
 
-        if (string.IsNullOrWhiteSpace(biochemicalResultText))
-            throw new WorkflowStepException(WorkflowErrorCodes.BiochemicalResultRequired,
-                "A biochemical result is required.");
-
         var siblingSteps = await _db.TestWorkflowSteps
+            .AsNoTracking()
             .Where(s => s.TestDefinitionId == step.TestDefinitionId)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         // A biochemical step attaches to whichever plate-based step
         // (SelectivePlating or ConfirmatoryPlating) is its nearest
@@ -777,9 +774,10 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 new Dictionary<string, string> { ["step"] = stepName });
 
         var precedingResult = await _db.WorkflowStepResults
-            .Where(r => r.TestOrderId == testOrderId && r.StepName == precedingPlateStep.StepName)
+            .Where(r => r.TestOrderId == testOrderId && r.StepName == precedingPlateStep.StepName
+                && r.StepType == precedingPlateStep.StepType)
             .OrderByDescending(r => r.Id)
-            .FirstOrDefaultAsync()
+            .FirstOrDefaultAsync(cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.PathogenPrecedingStepNotCompleted,
                 $"Step \"{precedingPlateStep.StepName}\" has not been completed for this test order.",
@@ -802,11 +800,19 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
 
         // Reuses the preceding plate-based step's incubation as the step
         // instance - a biochemical test has no incubation window of its own.
+        await IdentificationRecording.LockSourcePlateAsync(_db, precedingResult.Id, cancellationToken);
+        var identification = await BiochemicalIdentification.ValidateAsync(_db, precedingResult.Id, step,
+            precedingPlateStep, siblingSteps, biochemicalResultText, organismDetected, detectionReason, cancellationToken);
+
+        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        using var identificationAudit = AuditReasonScope.Append(_db, identification.Reason);
         var result = new WorkflowStepResult
         {
             IncubationId = precedingResult.IncubationId, TestOrderId = testOrderId,
             StepName = step.StepName, StepType = step.StepType,
-            BiochemicalResultText = biochemicalResultText, BiochemicalAttachmentId = attachmentId,
+            BiochemicalResultText = identification.ResultText,
+            BiochemicalAttachmentId = attachmentId,
+            DetectionReason = identification.Reason,
             BiochemicalOrganismDetected = organismDetected,
             SkippedBiochemical = false,
             SubmittedByUserId = userId, SubmittedAtUtc = _clock.UtcNow.UtcDateTime
@@ -819,7 +825,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         precedingResult.RequiresBiochemical = false;
         precedingResult.SkippedBiochemical = false;
         await _publisher.ResolveAsync($"TestReturned:test:{testOrderId}");
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         // Some organisms chain several BiochemicalTest steps off the same
         // plate predecessor (e.g. Oxidase then Identification kit for

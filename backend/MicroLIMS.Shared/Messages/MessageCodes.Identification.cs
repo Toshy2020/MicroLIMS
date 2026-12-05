@@ -19,6 +19,24 @@ public static partial class MessageCodes
 
     public const string IdentificationPercentageOutOfRange = "Identification.PercentageOutOfRange";
 
+    public const string IdentificationConfigurationNotFound = "Identification.ConfigurationNotFound";
+    public const string IdentificationConfigureDenied = "Identification.ConfigureDenied";
+    public const string IdentificationConfigurationInvalid = "Identification.ConfigurationInvalid";
+    public const string IdentificationGenusRequired = "Identification.GenusRequired";
+    public const string IdentificationAttemptNotFound = "Identification.AttemptNotFound";
+    public const string IdentificationReplacementSignatureRequired = "Identification.ReplacementSignatureRequired";
+    public const string IdentificationPasswordRequired = "Identification.PasswordRequired";
+    public const string IdentificationPasswordInvalid = "Identification.PasswordInvalid";
+    public const string IdentificationConfirmDenied = "Identification.ConfirmDenied";
+    public const string IdentificationSelfConfirmation = "Identification.SelfConfirmation";
+    public const string IdentificationDecisionInvalid = "Identification.DecisionInvalid";
+    public const string IdentificationBiochemicalIsolateRequired = "Identification.BiochemicalIsolateRequired";
+    public const string IdentificationBiochemicalFinalRequired = "Identification.BiochemicalFinalRequired";
+    public const string IdentificationBiochemicalTargetDetected = "Identification.BiochemicalTargetDetected";
+    public const string IdentificationBiochemicalDetectionReasonRequired = "Identification.BiochemicalDetectionReasonRequired";
+
+    public const string IdentificationOrganismMappingInUse = "Identification.OrganismMappingInUse";
+
     private static Dictionary<string, string[]> IdentificationParameters() => new()
     {
         [IdentificationSectionAccessDenied] = [],
@@ -36,5 +54,21 @@ public static partial class MessageCodes
         [IdentificationSimpleTestNotAllowed] = [],
         [IdentificationDuplicateSimpleTest] = [],
         [IdentificationPercentageOutOfRange] = [],
+        [IdentificationConfigurationNotFound] = [],
+        [IdentificationOrganismMappingInUse] = [],
+        [IdentificationConfigureDenied] = [],
+        [IdentificationConfigurationInvalid] = [],
+        [IdentificationGenusRequired] = [],
+        [IdentificationAttemptNotFound] = [],
+        [IdentificationReplacementSignatureRequired] = [],
+        [IdentificationPasswordRequired] = [],
+        [IdentificationPasswordInvalid] = [],
+        [IdentificationConfirmDenied] = [],
+        [IdentificationSelfConfirmation] = [],
+        [IdentificationDecisionInvalid] = [],
+        [IdentificationBiochemicalIsolateRequired] = [],
+        [IdentificationBiochemicalFinalRequired] = [],
+        [IdentificationBiochemicalTargetDetected] = [],
+        [IdentificationBiochemicalDetectionReasonRequired] = [],
     };
 }

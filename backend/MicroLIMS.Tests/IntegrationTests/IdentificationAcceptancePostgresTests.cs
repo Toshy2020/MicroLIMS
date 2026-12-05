@@ -1,0 +1,510 @@
+using MicroLIMS.Application.Services.Identification;
+using MicroLIMS.Application.Services.Erp;
+using MicroLIMS.Domain.Entities.Erp;
+using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Identification;
+using MicroLIMS.Domain.Enums;
+using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
+using MicroLIMS.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+using Npgsql;
+using System.Text.Json;
+using MicroLIMS.Shared.Constants;
+using MicroLIMS.Application.Services;
+using static MicroLIMS.Tests.IntegrationTests.IdentificationPostgresSetup;
+
+namespace MicroLIMS.Tests.IntegrationTests;
+
+[Collection("PostgresDatabaseCollection")]
+[Trait("Requirement", "FS-IDN-004")]
+public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fixture)
+{
+    private readonly IdentificationPostgresSetup _setup = new(fixture);
+
+    [PostgresFact]
+    public async Task Unmapped_release_uses_frozen_threshold_and_edits_leave_history_intact()
+    {
+        var s = await _setup.SeedAsync();
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        var isolate = await _setup.CreateAsync(s);
+        var name = $"Generated {Guid.NewGuid():N}";
+        await using (var config = _setup.Act(head))
+            await MasterData(config).SetThresholdAsync(new(IdentificationMethod.ManualKit, null, 80), head);
+
+        var held = await RecordKitAsync(s, isolate, $"  {name}  ", 85);
+        Assert.Equal(IdentificationStatus.HeldUnmapped, held.Status);
+        MappingDto mapping;
+        await using (var config = _setup.Act(head))
+        {
+            await MasterData(config).SetThresholdAsync(new(IdentificationMethod.ManualKit, null, 95), head);
+            mapping = await MasterData(config).MapAsync(new(IdentificationMethod.ManualKit, name.ToUpperInvariant(), null, "Recorded genus"), head);
+        }
+
+        await using (var act = _setup.Act(s.Actor))
+            await _setup.Acceptance(act).AcceptAsync(held.Id, isolate.Version, s.Actor, null);
+
+        await using (var config = _setup.Act(head))
+            await MasterData(config).MapAsync(new(IdentificationMethod.ManualKit, name, null, "Changed genus"), head);
+
+        await using var check = fixture.CreateDbContext();
+        var stored = await check.Set<IdentificationAttempt>().AsNoTracking().SingleAsync(a => a.Id == held.Id);
+        Assert.Equal(80, stored.AppliedMinConfidence);
+        Assert.Equal("Recorded genus", stored.GenusOnly);
+        Assert.Equal(IdentificationStatus.Accepted, stored.Status);
+        Assert.Equal(held.Id, await check.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id)
+            .Select(i => i.FinalAttemptId).SingleAsync());
+        await AuditAsync(check, nameof(OrganismNameMapping), mapping.Id, head, "Create");
+        await AuditAsync(check, nameof(Isolate), isolate.Id, s.Actor, "Update");
+        Assert.Equal(3, await check.AuditLogs.AsNoTracking().CountAsync(a => a.EntityName == nameof(IdentificationAttempt)
+            && a.EntityId == held.Id.ToString() && a.Action == "Update"));
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "AppliedMinConfidence" = {99m} WHERE "Id" = {held.Id}""",
+            "IdentificationAttempts");
+    }
+
+    [PostgresFact]
+    public async Task Below_threshold_and_no_threshold_require_signed_independent_confirmation()
+    {
+        await PostgresCases.RunAsync(new decimal?[] { null, 90 }, async threshold =>
+        {
+            var s = await _setup.SeedAsync();
+            var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+            var isolate = await _setup.CreateAsync(s);
+            var name = $"Generated {Guid.NewGuid():N}";
+            await using (var config = _setup.Act(head))
+            {
+                await MasterData(config).MapAsync(new(IdentificationMethod.Vitek2, name, null, "Recorded genus"), head);
+                if (threshold is decimal minimum)
+                    await MasterData(config).SetThresholdAsync(new(IdentificationMethod.Vitek2, name, minimum), head);
+            }
+
+            AttemptDto recorded;
+            await using (var act = _setup.Act(s.Actor))
+            {
+                recorded = await Attempts(act).RecordVitekManualAsync(isolate.Id, new(name, null, name, 80, null, "Typed report"), s.Actor);
+                var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                    _setup.Acceptance(act).AcceptAsync(recorded.Id, isolate.Version, s.Actor, null));
+                Assert.Equal(MessageCodes.IdentificationDecisionInvalid, refusal.Code);
+            }
+            Assert.Equal(threshold, recorded.AppliedMinConfidence);
+            Assert.Equal(IdentificationStatus.AwaitingConfirmation, recorded.Status);
+
+            AttemptDto choice;
+            await using (var act = _setup.Act(s.Actor))
+                choice = await _setup.Acceptance(act).ChooseAsync(recorded.Id, isolate.Version,
+                    new(IdentificationChoice.Accept, "Reviewed report", null), s.Actor);
+            await using (var act = _setup.Act(head))
+                await _setup.Acceptance(act).ConfirmAsync(choice.Id, isolate.Version,
+                    new(true, Password, "Reviewed evidence", choice.Version, null), head);
+
+            await AssertConfirmedAsync(isolate, choice, head);
+        });
+    }
+
+    [PostgresFact]
+    public async Task Simple_tests_require_choice_and_head_and_refuse_stale_wrong_password_and_self_confirmation()
+    {
+        var s = await _setup.SeedAsync();
+        var recorder = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        var chooser = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        var outsider = await _setup.AddActorAsync(s, RoleType.SectionHead, member: false);
+        var isolate = await _setup.CreateAsync(s);
+        AttemptDto recorded;
+        await using (var act = _setup.Act(recorder))
+            recorded = await Attempts(act).RecordSimpleTestsAsync(isolate.Id,
+                new(null, [new(PhenotypicTestType.Gram, "Observed", "Recorded morphology")]), recorder);
+        await using (var act = _setup.Act(chooser))
+        {
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _setup.Acceptance(act).ChooseAsync(
+                recorded.Id, isolate.Version, new(IdentificationChoice.Accept, "No mapped identity", null), chooser));
+            Assert.Equal(MessageCodes.IdentificationDecisionInvalid, error.Code);
+        }
+
+        AttemptDto choice;
+        await using (var act = _setup.Act(chooser))
+            choice = await _setup.Acceptance(act).ChooseAsync(recorded.Id, isolate.Version,
+                new(IdentificationChoice.MorphologyOnly, "Morphology recorded", null), chooser);
+        var request = new ConfirmIdentificationRequest(true, Password, "Independent check", choice.Version, null);
+        foreach (var (actor, code) in new[]
+        {
+            (recorder, MessageCodes.IdentificationSelfConfirmation), (chooser, MessageCodes.IdentificationSelfConfirmation),
+            (outsider, MessageCodes.IdentificationSectionAccessDenied), (s.Actor, MessageCodes.IdentificationConfirmDenied)
+        })
+        {
+            await using var act = _setup.Act(actor);
+            var error = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                _setup.Acceptance(act).ConfirmAsync(choice.Id, isolate.Version, request, actor));
+            Assert.Equal(code, error.Code);
+            await AssertConfirmationRefusedAsync(isolate, choice, chooser, head, failedPasswords: 0);
+        }
+
+        await using (var act = _setup.Act(head))
+        {
+            await Assert.ThrowsAnyAsync<DbUpdateConcurrencyException>(() => _setup.Acceptance(act)
+                .ConfirmAsync(choice.Id, isolate.Version, request with { AttemptVersion = recorded.Version }, head));
+            await AssertConfirmationRefusedAsync(isolate, choice, chooser, head, failedPasswords: 0);
+            var failure = await Assert.ThrowsAsync<BusinessRuleException>(() => _setup.Acceptance(act)
+                .ConfirmAsync(choice.Id, isolate.Version, request with { Password = "Wrong password" }, head));
+            Assert.Equal(MessageCodes.IdentificationPasswordInvalid, failure.Code);
+        }
+
+        await AssertConfirmationRefusedAsync(isolate, choice, chooser, head, failedPasswords: 1);
+        await using (var act = _setup.Act(head))
+            await _setup.Acceptance(act).ConfirmAsync(choice.Id, isolate.Version, request, head);
+        await AssertConfirmedAsync(isolate, choice, head);
+    }
+
+    private async Task AssertConfirmationRefusedAsync(IsolateDto isolate, AttemptDto choice, int chooser, int head, int failedPasswords)
+    {
+        await using var check = fixture.CreateDbContext();
+        var pending = await check.Set<IdentificationAttempt>().AsNoTracking().SingleAsync(a => a.Id == choice.Id);
+        Assert.Equal(IdentificationStatus.AwaitingConfirmation, pending.Status);
+        Assert.Equal(choice.Version, pending.Version);
+        Assert.Null(pending.ConfirmedByUserId);
+        Assert.Null(await check.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id)
+            .Select(i => i.FinalAttemptId).SingleAsync());
+        Assert.False(await check.ElectronicSignatures.AsNoTracking().AnyAsync(sig =>
+            sig.EntityType == nameof(IdentificationAttempt) && sig.EntityId == choice.Id));
+        await AuditAsync(check, nameof(IdentificationAttempt), choice.Id, chooser, "Update");
+        var key = $"{nameof(IdentificationAttempt)}:{choice.Id}";
+        Assert.Equal(failedPasswords, await check.AuditLogs.AsNoTracking().CountAsync(a =>
+            a.EntityName == "ElectronicSignature" && a.EntityId == key && a.Action == "SignatureFailed" && a.UserId == head));
+        var isolateKey = isolate.Id.ToString();
+        Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.EntityName == nameof(Isolate) && a.EntityId == isolateKey && a.Action == "Update"));
+    }
+
+    [PostgresFact]
+    public async Task Database_requires_complete_choice_and_confirmation_rechecks_attribution()
+    {
+        var s = await _setup.SeedAsync();
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        var isolate = await _setup.CreateAsync(s);
+        AttemptDto recorded;
+        await using (var act = _setup.Act(s.Actor))
+            recorded = await Attempts(act).RecordSimpleTestsAsync(isolate.Id,
+                new(null, [new(PhenotypicTestType.Gram, "Observed", null)]), s.Actor);
+
+        const string table = "IdentificationAttempts";
+        const string constraint = "CK_IdentificationAttempts_ChoiceAttribution";
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "Status" = 2, "AnalystChoice" = 5, "ChoiceReason" = 'Observed' WHERE "Id" = {recorded.Id}""",
+            table, PostgresErrorCodes.CheckViolation, constraint);
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "Status" = 2, "AnalystChoice" = 5, "ChosenByUserId" = {s.Actor}, "ChoiceReason" = chr(9) WHERE "Id" = {recorded.Id}""",
+            table, PostgresErrorCodes.CheckViolation, constraint);
+        await _setup.AssertSqlRefusedAsync(
+            $"""UPDATE "IdentificationAttempts" SET "Status" = 2, "AnalystChoice" = 3, "ChosenByUserId" = {s.Actor}, "ChoiceReason" = 'Observed', "ChosenGenus" = ' ' WHERE "Id" = {recorded.Id}""",
+            table, PostgresErrorCodes.CheckViolation, constraint);
+        await using (var act = _setup.Act(head))
+        {
+            await using var tx = await act.Database.BeginTransactionAsync();
+            await act.Database.ExecuteSqlRawAsync(
+                """ALTER TABLE "IdentificationAttempts" DROP CONSTRAINT "CK_IdentificationAttempts_ChoiceAttribution" """);
+            await act.Database.ExecuteSqlAsync(
+                $"""UPDATE "IdentificationAttempts" SET "Status" = 2, "AnalystChoice" = 5, "ChoiceReason" = 'Observed' WHERE "Id" = {recorded.Id}""");
+            var version = await act.Set<IdentificationAttempt>().AsNoTracking().Where(a => a.Id == recorded.Id)
+                .Select(a => a.Version).SingleAsync();
+            var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() => _setup.Acceptance(act)
+                .ConfirmAsync(recorded.Id, isolate.Version, new(true, Password, null, version, null), head));
+            Assert.Equal(MessageCodes.IdentificationDecisionInvalid, refusal.Code);
+            Assert.False(await act.ElectronicSignatures.AsNoTracking()
+                .AnyAsync(sig => sig.EntityType == nameof(IdentificationAttempt) && sig.EntityId == recorded.Id));
+            await tx.RollbackAsync();
+        }
+
+        await using var check = fixture.CreateDbContext();
+        var pending = await check.Set<IdentificationAttempt>().AsNoTracking().SingleAsync(a => a.Id == recorded.Id);
+        Assert.Equal(IdentificationStatus.Pending, pending.Status);
+        Assert.Null(pending.AnalystChoice);
+        Assert.Null(pending.ChosenByUserId);
+        Assert.Null(pending.ChoiceReason);
+    }
+
+    [PostgresFact]
+    public async Task Identity_change_after_approval_refused()
+    {
+        var cases = from decided in new[] { false, true }
+                    from sap in new[] { false, true }
+                    from confirm in new[] { false, true }
+                    select (Decided: decided, Sap: sap, Confirm: confirm);
+        await PostgresCases.RunAsync(cases, async scenario =>
+        {
+            var s = await _setup.SeedAsync();
+            var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+            var isolate = await _setup.CreateAsync(s);
+            var name = $"Generated {Guid.NewGuid():N}";
+            await using (var config = _setup.Act(head))
+            {
+                await MasterData(config).MapAsync(new(IdentificationMethod.ManualKit, name, null, "Recorded genus"), head);
+                await MasterData(config).SetThresholdAsync(new(IdentificationMethod.ManualKit, null, 75), head);
+            }
+            var first = await RecordKitAsync(s, isolate, name, 90);
+            var second = await RecordKitAsync(s, isolate, name, scenario.Confirm ? 70 : 90);
+            if (scenario.Confirm)
+            {
+                await using var act = _setup.Act(s.Actor);
+                second = await _setup.Acceptance(act).ChooseAsync(second.Id, isolate.Version,
+                    new(IdentificationChoice.Accept, "Verified reported mapping", null), s.Actor);
+            }
+
+            int sampleId;
+            DocumentSection section;
+            await using (var arrange = _setup.Act(s.Actor))
+            {
+                section = await arrange.DocumentSections.AsNoTracking().SingleAsync(row => row.Id == s.Section);
+                sampleId = await arrange.TestOrders.AsNoTracking().Where(o => o.Id == s.Order)
+                    .Select(o => o.SampleId).SingleAsync();
+                var sample = await arrange.Samples.SingleAsync(row => row.Id == sampleId);
+                if (scenario.Sap)
+                {
+                    var lot = Guid.NewGuid().ToString("N");
+                    sample.ExpectedSample = new ExpectedSample
+                    {
+                        ItemId = sample.ItemId ?? throw new InvalidOperationException(),
+                        InspectionLotNumber = lot, Status = ExpectedSampleStatus.Received, SampleId = sampleId,
+                        CreatedAtUtc = Now.UtcDateTime
+                    };
+                    sample.InspectionLotNumber = lot;
+                }
+                sample.Status = SampleStatus.InTesting;
+                sample.RetentionQuantity = 10m;
+                sample.RetentionQuantityUnit = "g";
+                foreach (var order in await arrange.TestOrders.Where(row => row.SampleId == sampleId).ToListAsync())
+                {
+                    order.Status = ApprovalStatus.ResultEntered;
+                    order.CurrentStep = WorkflowStep.Ready;
+                    order.AssignedAnalystId = s.Actor;
+                }
+                await arrange.SaveChangesAsync();
+            }
+            var review = new ActionGuardScenarios(fixture);
+            var reviewer = await review.ReviewerAsync(section);
+            await using (var act = _setup.Act(s.Actor))
+            {
+                await TestServiceFactory.SampleReview(act).AutoSubmitForReviewIfReadyAsync(sampleId, s.Actor);
+                await act.SaveChangesAsync();
+            }
+            await review.CompleteReviewAsync(new(reviewer.Id, sampleId, section.Id));
+            if (scenario.Decided)
+            {
+                var approver = await review.HeadAsync(section);
+                await review.ApproveAsync(new(approver.Id, sampleId, section.Id));
+            }
+
+            await using (var act = _setup.Act(s.Actor))
+                await _setup.Acceptance(act).AcceptAsync(first.Id, isolate.Version, s.Actor, null);
+            uint version;
+            uint sampleVersion;
+            await using (var check = fixture.CreateDbContext())
+            {
+                version = await check.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id).Select(i => i.Version).SingleAsync();
+                var sample = await check.Samples.AsNoTracking().SingleAsync(row => row.Id == sampleId);
+                sampleVersion = sample.Version;
+                Assert.Equal(scenario.Decided ? SampleStatus.Approved : SampleStatus.UnderApproval, sample.Status);
+                Assert.True(await check.SampleSectionSignoffs.AsNoTracking().AnyAsync(row =>
+                    row.SampleId == sampleId && row.SectionId == s.Section && row.ReviewSignatureId != null));
+            }
+
+            var actor = scenario.Confirm ? head : s.Actor;
+            async Task ReplaceAsync(IdentityReplacement? replacement)
+            {
+                await using var act = _setup.Act(actor);
+                if (scenario.Confirm)
+                    await _setup.Acceptance(act).ConfirmAsync(second.Id, version,
+                        new(true, Password, "Independent review", second.Version, replacement), actor);
+                else
+                    await _setup.Acceptance(act).AcceptAsync(second.Id, version, actor, replacement);
+            }
+
+            async Task AssertRefusedAsync(string code, IdentityReplacement? authorization, bool wrongPassword = false)
+            {
+                Assert.Equal(code, (await Assert.ThrowsAsync<BusinessRuleException>(() => ReplaceAsync(authorization))).Code);
+                await using var check = fixture.CreateDbContext();
+                var state = await check.Set<Isolate>().AsNoTracking().SingleAsync(i => i.Id == isolate.Id);
+                Assert.Equal(first.Id, state.FinalAttemptId);
+                Assert.Equal(version, state.Version);
+                var attempt = await check.Set<IdentificationAttempt>().AsNoTracking().SingleAsync(a => a.Id == second.Id);
+                Assert.Equal(second.Status, attempt.Status);
+                Assert.Equal(second.Version, attempt.Version);
+                Assert.Null(attempt.ConfirmedByUserId);
+                Assert.False(await check.ElectronicSignatures.AsNoTracking().AnyAsync(sig =>
+                    (sig.EntityId == second.Id && sig.EntityType == nameof(IdentificationAttempt))
+                    || (sig.EntityId == sampleId && sig.EntityType == nameof(Sample)
+                        && sig.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved)));
+                Assert.False(await check.ErpManualCorrectionTasks.AsNoTracking().AnyAsync(task => task.SampleId == sampleId));
+                Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(a => a.SampleId == sampleId
+                    && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode));
+                var key = FormattableString.Invariant($"{nameof(IdentificationAttempt)}:{second.Id}");
+                Assert.Equal(wrongPassword ? 1 : 0, await check.AuditLogs.AsNoTracking().CountAsync(a =>
+                    a.EntityName == "ElectronicSignature" && a.Action == "SignatureFailed" && a.EntityId == key && a.UserId == head));
+                var isolateKey = isolate.Id.ToString();
+                Assert.Single(await check.AuditLogs.AsNoTracking().Where(a => a.EntityName == nameof(Isolate)
+                    && a.EntityId == isolateKey && a.Action == "Update").ToListAsync());
+            }
+
+            await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignatureRequired, null);
+            var authorization = new IdentityReplacement(head, Password, "Replace with newer result", sampleVersion, null);
+            int? qaId = null;
+            if (scenario.Sap)
+            {
+                await AssertRefusedAsync(MessageCodes.ErpCorrectionApprovalRequired, authorization);
+                qaId = await _setup.AddActorAsync(s, RoleType.Qa);
+                await using var check = fixture.CreateDbContext();
+                var username = await check.Users.AsNoTracking().Where(u => u.Id == qaId).Select(u => u.Username).SingleAsync();
+                authorization = authorization with { QaApproval = new PostDecisionApproval(username, Password, "QA replacement approval") };
+            }
+            await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
+                authorization with { Password = "Wrong replacement password" }, wrongPassword: true);
+            await ReplaceAsync(authorization);
+
+            await using var final = fixture.CreateDbContext();
+            var persisted = await final.Set<Isolate>().AsNoTracking().SingleAsync(i => i.Id == isolate.Id);
+            Assert.Equal(second.Id, persisted.FinalAttemptId);
+            Assert.NotEqual(version, persisted.Version);
+            var accepted = await final.Set<IdentificationAttempt>().AsNoTracking().Where(a => a.IsolateId == isolate.Id
+                && a.Status == IdentificationStatus.Accepted).ToListAsync();
+            Assert.Equal(2, accepted.Count);
+            var replaced = Assert.Single(accepted, a => a.Id == second.Id);
+            Assert.Equal(scenario.Confirm ? head : (int?)null, replaced.ConfirmedByUserId);
+            var signature = await final.ElectronicSignatures.AsNoTracking().SingleAsync(sig =>
+                sig.EntityId == second.Id && sig.EntityType == nameof(IdentificationAttempt));
+            Assert.Equal(head, signature.UserId);
+            Assert.Equal(SignatureMeaning.IdentificationConfirmed, signature.MeaningOfSignature);
+            Assert.Contains($"(v{second.Version})", signature.Comment);
+
+            var recordKey = isolate.Id.ToString();
+            var audits = await final.AuditLogs.AsNoTracking().Where(a => a.EntityName == nameof(Isolate)
+                && a.EntityId == recordKey && a.Action == "Update").OrderBy(a => a.Id).ToListAsync();
+            Assert.Equal(2, audits.Count);
+            var change = audits[1];
+            Assert.Equal(actor, change.UserId);
+            using var previous = JsonDocument.Parse(change.PreviousValue!);
+            using var current = JsonDocument.Parse(change.NewValue!);
+            Assert.Equal(first.Id, previous.RootElement.GetProperty(nameof(Isolate.FinalAttemptId)).GetInt32());
+            Assert.Equal(second.Id, current.RootElement.GetProperty(nameof(Isolate.FinalAttemptId)).GetInt32());
+
+            var qaSignatures = await final.ElectronicSignatures.AsNoTracking().Where(sig => sig.EntityId == sampleId
+                && sig.EntityType == nameof(Sample) && sig.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved).ToListAsync();
+            var qaAudits = await final.AuditLogs.AsNoTracking().Include(a => a.Changes).Where(a => a.SampleId == sampleId
+                && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode).ToListAsync();
+            var qaTasks = await final.ErpManualCorrectionTasks.AsNoTracking().Where(t => t.SampleId == sampleId).ToListAsync();
+            if (qaId.HasValue)
+            {
+                var qaSignature = Assert.Single(qaSignatures);
+                Assert.Equal(qaId, qaSignature.UserId);
+                Assert.Contains($"(v{sampleVersion})", qaSignature.Comment);
+                var qaAudit = Assert.Single(qaAudits);
+                Assert.Equal(qaId, qaAudit.UserId);
+                Assert.Equal(nameof(PostDecisionChangeKind.IdentificationChange),
+                    Assert.Single(qaAudit.Changes, c => c.FieldName == "ChangeKind").NewValue);
+                Assert.Single(qaTasks);
+            }
+            else
+            {
+                Assert.Empty(qaSignatures);
+                Assert.Empty(qaAudits);
+                Assert.Empty(qaTasks);
+            }
+        });
+    }
+
+    [PostgresFact]
+    public async Task Configuration_crud_is_permissioned_and_audited()
+    {
+        var s = await _setup.SeedAsync();
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead, member: false);
+        var name = $"Generated {Guid.NewGuid():N}";
+        var mappingRequest = new MappingRequest(IdentificationMethod.Vitek2, name, null, "Recorded genus");
+        var thresholdRequest = new ThresholdRequest(IdentificationMethod.Vitek2, name, 80);
+        await using (var act = _setup.Act(s.Actor))
+        {
+            var denied = await Assert.ThrowsAsync<CodedAccessDeniedException>(() => MasterData(act).MapAsync(mappingRequest, s.Actor));
+            Assert.Equal(MessageCodes.IdentificationConfigureDenied, denied.Code);
+        }
+        MappingDto mapping;
+        ThresholdDto threshold;
+        await using (var act = _setup.Act(head))
+        {
+            var invalid = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                MasterData(act).SetThresholdAsync(thresholdRequest with { MinConfidence = 101 }, head));
+            Assert.Equal(MessageCodes.IdentificationConfigurationInvalid, invalid.Code);
+            mapping = await MasterData(act).MapAsync(mappingRequest, head);
+            threshold = await MasterData(act).SetThresholdAsync(thresholdRequest, head);
+            await MasterData(act).MapAsync(mappingRequest with { GenusOnly = "Revised genus" }, head);
+            await MasterData(act).SetThresholdAsync(thresholdRequest with { MinConfidence = 85 }, head);
+        }
+        await using (var check = fixture.CreateDbContext())
+        {
+            Assert.Equal("Revised genus", await check.Set<OrganismNameMapping>().AsNoTracking()
+                .Where(m => m.Id == mapping.Id).Select(m => m.GenusOnly).SingleAsync());
+            Assert.Equal(85m, await check.Set<IdentificationThreshold>().AsNoTracking()
+                .Where(t => t.Id == threshold.Id).Select(t => t.MinConfidence).SingleAsync());
+            await AuditAsync(check, nameof(OrganismNameMapping), mapping.Id, head, "Create");
+            await AuditAsync(check, nameof(OrganismNameMapping), mapping.Id, head, "Update");
+            await AuditAsync(check, nameof(IdentificationThreshold), threshold.Id, head, "Create");
+            await AuditAsync(check, nameof(IdentificationThreshold), threshold.Id, head, "Update");
+        }
+        await using (var act = _setup.Act(s.Actor))
+        {
+            var service = MasterData(act);
+            foreach (var denied in new Func<Task>[]
+            {
+                () => service.ListMappingsAsync(s.Actor, 1, 10),
+                () => service.ListThresholdsAsync(s.Actor, 1, 10),
+                () => service.SetThresholdAsync(thresholdRequest, s.Actor),
+                () => service.DeleteMappingAsync(mapping.Id, s.Actor),
+                () => service.DeleteThresholdAsync(threshold.Id, s.Actor)
+            })
+                Assert.Equal(MessageCodes.IdentificationConfigureDenied,
+                    (await Assert.ThrowsAsync<CodedAccessDeniedException>(denied)).Code);
+        }
+        await using (var act = _setup.Act(head))
+        {
+            await MasterData(act).DeleteMappingAsync(mapping.Id, head);
+            await MasterData(act).DeleteThresholdAsync(threshold.Id, head);
+            var missing = await Assert.ThrowsAsync<NotFoundException>(() => MasterData(act).DeleteThresholdAsync(threshold.Id, head));
+            Assert.Equal(MessageCodes.IdentificationConfigurationNotFound, missing.Code);
+        }
+        await using var after = fixture.CreateDbContext();
+        Assert.False(await after.Set<OrganismNameMapping>().AsNoTracking().AnyAsync(m => m.Id == mapping.Id));
+        Assert.False(await after.Set<IdentificationThreshold>().AsNoTracking().AnyAsync(t => t.Id == threshold.Id));
+        var mappingKey = mapping.Id.ToString();
+        var thresholdKey = threshold.Id.ToString();
+        var deletions = await after.AuditLogs.AsNoTracking().Where(a => a.UserId == head && a.Action == "Delete"
+            && ((a.EntityName == nameof(IdentificationThreshold) && a.EntityId == thresholdKey)
+                || (a.EntityName == nameof(OrganismNameMapping) && a.EntityId == mappingKey))).ToListAsync();
+        Assert.Equal(2, deletions.Count);
+        Assert.All(deletions, a =>
+        {
+            Assert.NotNull(a.PreviousValue);
+            Assert.Null(a.NewValue);
+        });
+    }
+
+    private async Task<AttemptDto> RecordKitAsync(Scenario s, IsolateDto isolate, string name, decimal confidence)
+    {
+        await using var act = _setup.Act(s.Actor);
+        return await Attempts(act).RecordKitAsync(isolate.Id, new("Kit", "Lot", "Profile", name, confidence, null), s.Actor);
+    }
+
+    private async Task AssertConfirmedAsync(IsolateDto isolate, AttemptDto choice, int head)
+    {
+        await using var check = fixture.CreateDbContext();
+        var persisted = await check.Set<IdentificationAttempt>().AsNoTracking().SingleAsync(a => a.Id == choice.Id);
+        Assert.Equal(IdentificationStatus.Accepted, persisted.Status);
+        Assert.Equal(head, persisted.ConfirmedByUserId);
+        Assert.Equal(Now.UtcDateTime, persisted.ConfirmedAtUtc);
+        Assert.Equal(choice.Id, await check.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id)
+            .Select(i => i.FinalAttemptId).SingleAsync());
+        var signature = await check.ElectronicSignatures.AsNoTracking().SingleAsync(sig => sig.EntityId == choice.Id
+            && sig.EntityType == nameof(IdentificationAttempt));
+        Assert.Equal(head, signature.UserId);
+        Assert.Equal(SignatureMeaning.IdentificationConfirmed, signature.MeaningOfSignature);
+        Assert.Contains($"v{choice.Version}", signature.Comment);
+        await AuditAsync(check, nameof(Isolate), isolate.Id, head, "Update");
+    }
+}

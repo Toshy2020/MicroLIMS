@@ -35,9 +35,13 @@ public sealed class IsolateService(IMicroLimsDbContext db, ILabClock clock,
             throw new BusinessRuleException(MessageCodes.IdentificationIneligibleSource,
                 "Select a plating result linked to a later biochemical step, or a location with an entered result.");
 
-        return await UnitOfWork.RunAsync(db, () => InsertAsync(source.TestOrderId,
-            request.WorkflowStepResultId, request.SampleLocationId, null,
-            new SubCultureRequest(request.Medium, request.PlateRef, request.ColonyDescription), userId, ct), ct);
+        return await UnitOfWork.RunAsync(db, async () =>
+        {
+            if (request.WorkflowStepResultId is int plateId)
+                await IdentificationRecording.LockSourcePlateAsync(db, plateId, ct);
+            return await InsertAsync(source.TestOrderId, request.WorkflowStepResultId, request.SampleLocationId, null,
+                new SubCultureRequest(request.Medium, request.PlateRef, request.ColonyDescription), userId, ct);
+        }, ct);
     }
 
     public Task<IsolateDto> SubCultureAsync(int parentId, SubCultureRequest request, int userId, CancellationToken ct = default) =>

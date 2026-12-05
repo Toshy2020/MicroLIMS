@@ -31,6 +31,7 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.StabilityPull, PermissionConstants.StabilityApprove,
         PermissionConstants.RetentionView, PermissionConstants.RetentionMove,
         PermissionConstants.RetentionManage, PermissionConstants.RetentionApproveDisposal,
+        PermissionConstants.IdentificationConfigure, PermissionConstants.IdentificationConfirm,
         PermissionConstants.CompetencyManage, PermissionConstants.CompetencyView, PermissionConstants.CompetencyOverride, // View: IsEnforced is set by the seeder
         PermissionConstants.OosView, PermissionConstants.OosContribute, PermissionConstants.OosRequestDeviation,
         PermissionConstants.MaterialCategoriesManage,
@@ -88,6 +89,38 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.ApiViewAccessLog,
         PermissionConstants.CustomersManage
     };
+
+    [PostgresFact]
+    public async Task Identification_migration_creates_and_grants_both_permissions_idempotently()
+    {
+        string[] codes = [PermissionConstants.IdentificationConfigure, PermissionConstants.IdentificationConfirm];
+        await using var db = _fixture.CreateDbContext();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var migration = new AddIdentificationAcceptance();
+        var revoke = migration.DownOperations.OfType<SqlOperation>().Take(2);
+        foreach (var op in revoke)
+            await db.Database.ExecuteSqlRawAsync(op.Sql);
+        Assert.Empty(await db.Permissions.AsNoTracking().Where(p => codes.Contains(p.Code)).ToListAsync());
+
+        var grant = migration.UpOperations.OfType<SqlOperation>().Where(op => op.Sql.Contains(codes[0])).ToArray();
+        Assert.Equal(2, grant.Length);
+        foreach (var op in grant)
+            await db.Database.ExecuteSqlRawAsync(op.Sql);
+        var grantsBefore = await db.RolePermissions.CountAsync();
+        var auditsBefore = await db.AuditLogs.CountAsync();
+        foreach (var op in grant)
+            await db.Database.ExecuteSqlRawAsync(op.Sql);
+        Assert.Equal(grantsBefore, await db.RolePermissions.CountAsync());
+        Assert.Equal(auditsBefore, await db.AuditLogs.CountAsync());
+
+        Assert.Equal(2, await db.Permissions.AsNoTracking().CountAsync(p => codes.Contains(p.Code) && p.IsEnforced));
+        var roles = db.Roles.AsNoTracking().Where(r => r.Type == RoleType.SectionHead && r.IsSystemRole);
+        Assert.True(await roles.AnyAsync());
+        foreach (var roleId in await roles.Select(r => r.Id).ToListAsync())
+            Assert.Equal(2, await db.RolePermissions.AsNoTracking()
+                .CountAsync(rp => rp.RoleId == roleId && codes.Contains(rp.Permission!.Code)));
+        await tx.RollbackAsync();
+    }
 
     // Migrations alone (no seeding) must leave both ERP permissions enforced. The grants on an
     // established database come from AddIntegrationMessaging; on a fresh one from DbSeeder.

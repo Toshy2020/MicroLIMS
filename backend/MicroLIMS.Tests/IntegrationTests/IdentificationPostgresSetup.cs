@@ -1,11 +1,13 @@
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Identification;
+using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Tests.Fixtures;
+using MicroLIMS.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -22,7 +24,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         int Unentered, int Room, int Water, int Machine, int Section);
 
     internal async Task<Scenario> SeedAsync(bool gate = false, bool legacy = false, bool submitPlating = false,
-        bool confirmatory = false)
+        bool confirmatory = false, bool separateLocationOrder = false)
     {
         await using var db = fixture.CreateDbContext(Time);
         var token = Guid.NewGuid().ToString("N")[..10];
@@ -49,6 +51,11 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
                 PhenotypicTestType = fallback,
                 PhenotypicTests = tests.Select(type => new TestWorkflowStepPhenotypicTest { PhenotypicTestType = type }).ToList()
             };
+        var target = new Organism { ScientificName = $"Generated {token}" };
+        var product = new MediaProduct { Code = $"P-{token[..8]}", Name = $"Identification medium {token}" };
+        db.AddRange(target, product);
+        await db.SaveChangesAsync();
+
         var plate = Plate("Plate A", 1, confirmatory ? StepType.ConfirmatoryPlating : StepType.SelectivePlating);
         var firstBiochemical = Biochemical(2, PhenotypicTestType.Gram);
         var secondPlate = Plate("Plate B", 4, StepType.ConfirmatoryPlating);
@@ -62,6 +69,17 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         if (!legacy)
             test.Steps.Add(Biochemical(3, PhenotypicTestType.Coagulase, PhenotypicTestType.Oxidase,
                 PhenotypicTestType.Antibiogram, PhenotypicTestType.IdentificationKit));
+        foreach (var plating in new[] { plate, secondPlate, lastPlate })
+        {
+            plating.TargetOrganismId = target.Id;
+            plating.ConfirmatoryMediaCount = 1;
+            plating.StepMedia.Add(new TestWorkflowStepMedia
+            {
+                MediaProductId = product.Id, IsRequired = plating.StepType == StepType.SelectivePlating,
+                IncubationMinHours = 18, IncubationMaxHours = 24, TempMin = 30, TempMax = 35
+            });
+        }
+        Assert.All(test.Steps, step => Assert.Empty(WorkflowTemplateValidator.Validate(step)));
         var sample = new Sample
         {
             ReferenceNumber = $"S-{token}", ControlNumber = $"C-{token}", Category = SampleCategory.FinishedProduct,
@@ -73,13 +91,11 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         await db.SaveChangesAsync();
 
 
-        TestWorkflowStepMedia? medium = null;
+        var medium = plate.StepMedia.Single();
         Media? media = null;
         Equipment? incubator = null;
         if (submitPlating || confirmatory)
         {
-            var target = new Organism { ScientificName = $"Generated {token}" };
-            var product = new MediaProduct { Code = $"P-{token[..8]}", Name = $"Identification medium {token}" };
             media = new Media
             {
                 Material = new Material { SectionId = lab.Id, BatchNumber = token, MaterialName = product.Name, MediaProduct = product },
@@ -91,15 +107,8 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
             {
                 SectionId = lab.Id, Code = $"INC-{token}", Name = $"Incubator {token}", Type = EquipmentType.Incubator, SetPointTemperature = 32
             };
-            db.AddRange(target, media, incubator);
+            db.AddRange(media, incubator);
             await db.SaveChangesAsync();
-            plate.TargetOrganismId = target.Id;
-            medium = new TestWorkflowStepMedia
-            {
-                TestWorkflowStepId = plate.Id, MediaProductId = product.Id, IsRequired = true,
-                IncubationMinHours = 18, IncubationMaxHours = 24, TempMin = 30, TempMax = 35
-            };
-            db.TestWorkflowStepMedias.Add(medium);
             if (!confirmatory)
             {
                 db.Incubations.Add(new Incubation
@@ -112,7 +121,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         }
         SampleLocation Location(LocationType type, bool entered) => new()
         {
-            SampleId = sample.Id, TestOrderId = order.Id, LocationType = type,
+            SampleId = sample.Id, TestOrderId = separateLocationOrder ? other.Id : order.Id, LocationType = type,
             EnteredAt = entered ? Now.UtcDateTime : null, EnteredByUserId = entered ? actor.Id : null,
             Status = entered ? ResultStatus.AlertLimitExceeded : null
         };
@@ -127,7 +136,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
             var start = Now.UtcDateTime.AddDays(-2);
             await using var act = Act(actor.Id);
             await Workflow(act).SubmitConfirmatorySetupAsync(order.Id, plate.StepName,
-                [new(medium!.Id, media!.Id, incubator!.Id)], start, start.AddDays(1), actor.Id);
+                [new(medium.Id, media!.Id, incubator!.Id)], start, start.AddDays(1), actor.Id);
         }
         else if (submitPlating)
         {
@@ -170,6 +179,54 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
 
     internal static IdentificationService Attempts(MicroLimsDbContext db) =>
         new(db, Clock, Recording(db), TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time));
+
+    internal const string Password = "Fixture-only-identification-password!";
+
+    internal async Task<int> AddActorAsync(Scenario scenario, RoleType type, bool member = true)
+    {
+        await using var db = fixture.CreateDbContext(Time);
+        if (type == RoleType.Qa)
+        {
+            var section = await db.DocumentSections.AsNoTracking().SingleAsync(row => row.Id == scenario.Section);
+            var qa = await new ActionGuardScenarios(fixture).UserAsync(RoleType.Qa,
+                [PermissionConstants.ErpApproveCorrection], member ? [section] : []);
+            var qaUser = await db.Users.SingleAsync(row => row.Id == qa.Id);
+            qaUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+            await db.SaveChangesAsync();
+            return qaUser.Id;
+        }
+
+        var role = await db.Roles.AsNoTracking().SingleAsync(r => r.Type == type && r.Name == "Document Controller"
+            && r.IsSystemRole);
+        var user = new User
+        {
+            Username = $"idn_{Guid.NewGuid():N}", FullName = "Identification fixture actor",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), RoleId = role.Id, IsActive = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        if (member)
+        {
+            db.UserOrgMemberships.Add(new UserOrgMembership
+            {
+                UserId = user.Id, DepartmentId = fixture.SeededDepartmentId, SectionId = scenario.Section
+            });
+            await db.SaveChangesAsync();
+        }
+        return user.Id;
+    }
+
+    internal IdentificationAcceptance Acceptance(MicroLimsDbContext db)
+    {
+        var signatures = new ElectronicSignatureService(db, Time);
+        var permissions = new PermissionService(db);
+        return new(db, Recording(db), new UserSectionScopeService(db), permissions, signatures,
+            new PostDecisionCorrectionGate(db, signatures, permissions,
+                new AuditEventService(db, fixture.CreateSequenceHelper(db)), Time),
+            TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time), Clock);
+    }
+
+    internal static IdentificationMasterData MasterData(MicroLimsDbContext db) => new(db, new PermissionService(db));
 
     private static IdentificationRecording Recording(MicroLimsDbContext db) =>
         new(db, new PermissionService(db), new UserSectionScopeService(db));

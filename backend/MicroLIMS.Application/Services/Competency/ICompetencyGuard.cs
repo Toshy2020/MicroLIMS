@@ -42,5 +42,5 @@ public interface ICompetencyGuard
         CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<(int UserId, int TestOrderId), CompetencyDecision>> EvaluateCandidatesAsync(
         IReadOnlyCollection<int> userIds, IReadOnlyCollection<int> testOrderIds, CancellationToken cancellationToken = default);
-    Task EnsureAllowedAsync(int userId, int testOrderId, CancellationToken cancellationToken = default);
+    Task<CompetencyDecision> EnsureAllowedAsync(int userId, int testOrderId, CancellationToken cancellationToken = default);
 }

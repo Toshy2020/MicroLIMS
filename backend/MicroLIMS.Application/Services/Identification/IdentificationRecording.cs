@@ -1,0 +1,107 @@
+using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Helpers;
+using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.Entities.Identification;
+using MicroLIMS.Shared.Constants;
+using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
+using Microsoft.EntityFrameworkCore;
+
+namespace MicroLIMS.Application.Services.Identification;
+
+public sealed class IdentificationRecording(
+    IMicroLimsDbContext db,
+    PermissionService permissions,
+    IUserSectionScopeService scope)
+{
+    internal async Task RequirePermissionAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.UserHasPermissionAsync(userId, PermissionConstants.TestWorkflowExecute, ct))
+            throw new CodedAccessDeniedException(MessageCodes.IdentificationAccessDenied,
+                "You do not have permission to record identification.");
+    }
+
+    internal async Task<Isolate> LoadForWriteAsync(int id, int userId, bool tracked, CancellationToken ct)
+    {
+        await RequirePermissionAsync(userId, ct);
+        var isolates = db.Set<Isolate>();
+        var orderId = await isolates.AsNoTracking().Where(i => i.Id == id)
+            .Select(i => (int?)i.TestOrderId).SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException(MessageCodes.IdentificationIsolateNotFound, "The isolate was not found.");
+        await EnsureOrderAccessAsync(scope, userId, orderId, SectionAccess.Write, ct);
+
+        // Serialize void with a sub-culture or attempt. Re-read after locking so the
+        // open-state check sees any concurrent void that acquired the lock first.
+        await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "Isolates" WHERE "Id" = {id} FOR UPDATE""", ct);
+        return await (tracked ? isolates.AsQueryable() : isolates.AsNoTracking()).SingleAsync(i => i.Id == id, ct);
+    }
+
+    internal static async Task EnsureOrderAccessAsync(IUserSectionScopeService scope, int userId, int orderId,
+        SectionAccess access, CancellationToken ct)
+    {
+        try
+        {
+            await scope.EnsureTestOrderAccessAsync(userId, orderId, ct, access);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new CodedAccessDeniedException(MessageCodes.IdentificationSectionAccessDenied,
+                "This identification record belongs to a section you cannot access.");
+        }
+    }
+
+    internal static async Task<IReadOnlyList<TestWorkflowStep>> LoadBiochemicalStepsAsync(
+        IMicroLimsDbContext db, int resultId, CancellationToken ct)
+    {
+        var source = await (
+            from result in db.WorkflowStepResults.AsNoTracking()
+            join order in db.TestOrders.AsNoTracking() on result.TestOrderId equals order.Id
+            join definition in db.TestDefinitions.AsNoTracking() on order.TestCode equals definition.Code
+            where result.Id == resultId
+            select new
+            {
+                result.StepName,
+                result.StepType,
+                DefinitionId = definition.Id,
+                StepNumber = result.Incubation == null ? (int?)null : result.Incubation.StepNumber,
+                IncubationMatches = result.Incubation != null && result.Incubation.TestOrderId == result.TestOrderId
+                    && result.Incubation.StepName == result.StepName,
+                HasReading = result.StepType == StepType.SelectivePlating
+                    ? result.SelectivePlatingObservation != null
+                    : result.StepType == StepType.ConfirmatoryPlating && result.ConfirmatoryResult != null
+                        && result.ConfirmatoryObservations.Any()
+            }
+        ).SingleOrDefaultAsync(ct);
+        if (source is null || !source.HasReading || !source.IncubationMatches || source.StepNumber is null)
+            return [];
+
+        var steps = await db.TestWorkflowSteps.AsNoTracking()
+            .Where(step => step.TestDefinitionId == source.DefinitionId)
+            .Include(step => step.PhenotypicTests)
+            .ToListAsync(ct);
+        var atRecordedPosition = steps.Where(step => step.StepOrder == source.StepNumber).ToList();
+        if (atRecordedPosition.Count != 1)
+            return [];
+
+        var plating = atRecordedPosition[0];
+        if (plating.StepType != source.StepType || plating.StepName != source.StepName)
+            return [];
+
+        return steps.Where(step => step.StepType == StepType.BiochemicalTest
+            && WorkflowPlating.FindPrecedingStep(steps, step.StepOrder)?.Id == plating.Id).ToList();
+    }
+
+    internal static void EnsureOpen(Isolate isolate)
+    {
+        if (isolate.VoidedAtUtc.HasValue)
+            throw new BusinessRuleException(MessageCodes.IdentificationIsolateVoided, "This isolate has already been voided.");
+    }
+
+    internal static void RequireDetails(bool valid)
+    {
+        if (!valid)
+            throw new BusinessRuleException(MessageCodes.IdentificationDetailsRequired, "Complete the required identification fields.");
+    }
+}

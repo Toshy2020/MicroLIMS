@@ -422,6 +422,15 @@ IcpWorkspaceController.StartRun(StartIcpRunRequest): SectionHead,Analyst
 IcpWorkspaceController.Submit(Int32, SubmitHplcSampleRequest, CancellationToken): SectionHead,Analyst
 IcpWorkspaceController.SupersedeEvidence(Int32, IFormFile, String): SectionHead,Analyst
 IcpWorkspaceController.UploadEvidence(Int32, IFormFile, IcpEvidenceContext, IcpEvidenceKind, Nullable`1): SectionHead,Analyst
+IdentificationController.Create(CreateIsolateRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.Get(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IdentificationController.ListForLocation(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IdentificationController.ListForOrder(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IdentificationController.RecordKit(Int32, KitIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.RecordSimpleTests(Int32, SimpleIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.RecordVitekManual(Int32, VitekManualRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.SubCulture(Int32, SubCultureRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.Void(Int32, VoidIsolateRequest, CancellationToken): SectionHead,Reviewer,Analyst
 InstrumentAgentController.AddEquipment(Int32, AddInstrumentAgentEquipmentRequest, CancellationToken): SystemAdministrator,SectionHead
 InstrumentAgentController.Register(RegisterInstrumentAgentRequest, CancellationToken): SystemAdministrator,SectionHead
 InstrumentAgentController.Revoke(Int32, RevokeInstrumentAgentRequest, CancellationToken): SystemAdministrator,SectionHead
@@ -626,10 +635,10 @@ OosTemplatesController.ListCategories(Int32, Int32, CancellationToken): SectionH
 OosTemplatesController.Save(Int32, OosInvestigationKind, SaveOosTemplateRequest, CancellationToken): SectionHead
 OosTemplatesController.SaveCategory(Int32, SaveOosCategoryRequest, CancellationToken): SectionHead
 OosTrackingController.Get(): SectionHead
-OrganismMasterDataController.CreateOrganism(CreateOrganismRequest): SystemAdministrator,SectionHead
-OrganismMasterDataController.DeleteOrganism(Int32): SystemAdministrator,SectionHead
-OrganismMasterDataController.GetOrganisms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-OrganismMasterDataController.UpdateOrganism(Int32, UpdateOrganismRequest): SystemAdministrator,SectionHead
+OrganismMasterDataController.CreateOrganism(CreateOrganismRequest, CancellationToken): SystemAdministrator,SectionHead
+OrganismMasterDataController.DeleteOrganism(Int32, CancellationToken): SystemAdministrator,SectionHead
+OrganismMasterDataController.GetOrganisms(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+OrganismMasterDataController.UpdateOrganism(Int32, UpdateOrganismRequest, CancellationToken): SystemAdministrator,SectionHead
 PathogenSessionController.CompleteSession(Int32, CancellationToken): SectionHead,Reviewer,Analyst
 PathogenSessionController.GetEligibleConfirmations(Int32, Nullable`1): SectionHead,Reviewer,Analyst
 PathogenSessionController.GetSession(Int32): SectionHead,Reviewer,Analyst

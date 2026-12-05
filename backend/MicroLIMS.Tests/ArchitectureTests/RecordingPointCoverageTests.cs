@@ -45,9 +45,9 @@ public class RecordingPointCoverageTests
     private static readonly Dictionary<string, string> SopCaptureExempt = new(CompetencyExempt, StringComparer.Ordinal);
 
     private const string Entities = "ParameterResult|CountTestReading|WorkflowStepResult|PathogenObservation|" +
-        "ConfirmatoryPlateObservation|LocationPathogenObservation|TestAnalysis|Result|SampleLocation";
+        "ConfirmatoryPlateObservation|LocationPathogenObservation|TestAnalysis|Result|SampleLocation|Isolate|IdentificationAttempt";
     private const string Sets = "ParameterResults|CountTestReadings|WorkflowStepResults|PathogenObservations|" +
-        "ConfirmatoryPlateObservations|LocationPathogenObservations|TestAnalyses|Results|SampleLocations";
+        "ConfirmatoryPlateObservations|LocationPathogenObservations|TestAnalyses|Results|SampleLocations|Isolates|IdentificationAttempts";
     private const string Mutators = "Add(?:Range)?|Update(?:Range)?|Attach(?:Range)?|Remove(?:Range)?";
     private static readonly Regex Write = new(
         $@"\bnew\s+(?:{Entities})\s*[({{]|\b_db\s*\.\s*Add(?:Range)?\s*\(" +
@@ -57,7 +57,7 @@ public class RecordingPointCoverageTests
     private static readonly Regex Competency = new(@"\b_competency\b");
     private static readonly Regex SopCapture = new(@"\b_sopCapture\b");
     private static readonly Regex DirectGuard = new(
-        @"\b_competency\s*\.\s*(?:EvaluateAsync|EvaluateManyAsync|EvaluateAssigneeAsync|FilterAsync)\s*\(|\bRequireCompetentAsync\s*\(");
+        @"\b_competency\s*\.\s*(?:EvaluateAsync|EvaluateManyAsync|EvaluateAssigneeAsync|EnsureAllowedAsync|FilterAsync)\s*\(|\bRequireCompetentAsync\s*\(");
     private static readonly Regex DirectCapture = new(@"\b(?:CaptureSopRevisionAsync|_sopCapture\s*\.\s*CaptureIfNeededAsync)\s*\(");
     private static readonly Regex Class = new(
         @"\bclass\s+(?<name>\w+)(?:\s*\([^{}]*?\))?\s*(?::\s*(?<base>\w+)[^{]*)?\s*\{");

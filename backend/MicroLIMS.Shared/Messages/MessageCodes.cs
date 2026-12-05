@@ -35,6 +35,7 @@ public static partial class MessageCodes
         ExportParameters(),
         HplcParameters(),
         IcpParameters(),
+        IdentificationParameters(),
         IncubationParameters(),
         InstrumentParameters(),
         ItemParameters(),

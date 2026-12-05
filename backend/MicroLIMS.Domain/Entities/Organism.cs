@@ -12,6 +12,7 @@ public class Organism : IVersionedEntity
     public uint Version { get; set; }
     public string ScientificName { get; set; } = string.Empty;
     public string? AtccNumber { get; set; }
+    public string? Genus { get; set; }
     public string? CommonName { get; set; }
     public string? Description { get; set; }
 }

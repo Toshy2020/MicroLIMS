@@ -23,6 +23,8 @@ public static partial class MessageCodes
     public const string OrganismStrainNumberRequired = "Organism.StrainNumberRequired";
     public const string OrganismStrainNumberTooLong = "Organism.StrainNumberTooLong";
 
+    public const string OrganismGenusTooLong = "Organism.GenusTooLong";
+
     private static Dictionary<string, string[]> OrganismParameters() => new()
     {
         [OrganismAtccNumberInUse] = ["atccNumber", "organism"],
@@ -37,6 +39,7 @@ public static partial class MessageCodes
         [OrganismDuplicateScientificName] = ["scientificName"],
         [OrganismHasStockChangeCode] = [],
         [OrganismHasStockIdentityLocked] = [],
+        [OrganismGenusTooLong] = [],
         [OrganismInactive] = ["code", "name"],
         [OrganismNotFound] = ["id"],
         [OrganismOnlyOwnerLab] = [],

@@ -8,6 +8,7 @@ export interface OrganismOption {
   scientificName: string;
   atccNumber: string | null;
   commonName: string | null;
+  genus?: string | null;
   description: string | null;
 }
 
@@ -26,17 +27,14 @@ export function useOrganisms() {
 
   useEffect(() => { reload(); }, []);
 
-  // Adds a brand-new organism to the master list (used when the analyst
-  // types a scientific name that doesn't exist yet) and returns it so the
-  // caller can select it immediately.
-  const addNew = async (scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null) => {
-    const created = await masterDataOptions.createOrganism(scientificName, atccNumber ?? null, commonName ?? null, description ?? null);
+  const addNew = async (scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, genus?: string | null) => {
+    const created = await masterDataOptions.createOrganism(scientificName, atccNumber ?? null, commonName ?? null, description ?? null, genus ?? null);
     await reload();
     return created as OrganismOption;
   };
 
-  const update = async (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null) => {
-    const updated = await masterDataOptions.updateOrganism(id, scientificName, atccNumber ?? null, commonName ?? null, description ?? null, options.find((o) => o.id === id)?.version);
+  const update = async (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, genus?: string | null) => {
+    const updated = await masterDataOptions.updateOrganism(id, scientificName, atccNumber ?? null, commonName ?? null, description ?? null, options.find((o) => o.id === id)?.version, genus ?? null);
     await reload();
     return updated as OrganismOption;
   };

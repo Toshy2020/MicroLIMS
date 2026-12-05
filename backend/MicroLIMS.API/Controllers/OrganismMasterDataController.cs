@@ -31,22 +31,22 @@ public class OrganismMasterDataController : ControllerBase
     // ---- Organisms (canonical master list backing every OrganismId FK -
     // MediaChallengeSpec, MediaEvaluationChallenge, Cryovial, Material) ----
     [HttpGet("organisms")]
-    public async Task<IActionResult> GetOrganisms() =>
-        Ok(ApiResponse<object>.Ok(await _service.GetOrganismsAsync()));
+    public async Task<IActionResult> GetOrganisms(CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.GetOrganismsAsync(cancellationToken)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("organisms")]
-    public async Task<IActionResult> CreateOrganism(CreateOrganismRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.CreateOrganismAsync(request)));
+    public async Task<IActionResult> CreateOrganism(CreateOrganismRequest request, CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.CreateOrganismAsync(request, cancellationToken)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPut("organisms/{id}")]
-    public async Task<IActionResult> UpdateOrganism(int id, UpdateOrganismRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.UpdateOrganismAsync(id, request)));
+    public async Task<IActionResult> UpdateOrganism(int id, UpdateOrganismRequest request, CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.UpdateOrganismAsync(id, request, cancellationToken)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpDelete("organisms/{id}")]
-    public async Task<IActionResult> DeleteOrganism(int id) =>
-        Ok(ApiResponse<object>.Ok(await _service.DeleteOrganismAsync(id)));
+    public async Task<IActionResult> DeleteOrganism(int id, CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.DeleteOrganismAsync(id, cancellationToken)));
 
 }

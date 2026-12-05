@@ -770,10 +770,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         // Intervening BiochemicalTest steps (e.g. a prior Oxidase step) are
         // skipped so every biochemical step in a chain shares the same
         // underlying plate/incubation.
-        var precedingPlateStep = siblingSteps
-            .Where(s => s.StepOrder < step.StepOrder && (s.StepType == StepType.SelectivePlating || s.StepType == StepType.ConfirmatoryPlating))
-            .OrderByDescending(s => s.StepOrder)
-            .FirstOrDefault()
+        var precedingPlateStep = WorkflowPlating.FindPrecedingStep(siblingSteps, step.StepOrder)
             ?? throw new BusinessRuleException(
                 MessageCodes.PathogenNoPrecedingPlateStep,
                 $"Step \"{stepName}\" has no preceding selective or confirmatory plating step configured - check Test Master.",

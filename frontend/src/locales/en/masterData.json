@@ -420,6 +420,9 @@
     }
   },
   "organisms": {
+    "genusLabel": "Genus",
+    "noOptionsManage": "No such organism. Add it in Master Testing Materials first.",
+    "noOptionsAsk": "Ask your Section Head to add this organism",
     "title": "Organisms",
     "subtitle": "The canonical organism list referenced by Media Challenge Specs, Materials, and Cryovials.",
     "tabs": {

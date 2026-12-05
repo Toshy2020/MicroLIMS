@@ -13,6 +13,20 @@ namespace MicroLIMS.Application.Services;
 // (same section order, same wording) rather than each inventing its own.
 public static class ReportDocumentMapper
 {
+    internal static IEnumerable<(string Label, string Value)> IdentificationRows(TestOrderSummaryDetailDto test)
+    {
+        if (test.IdentifiedOrganisms is { Count: > 0 })
+            yield return ("Identified organisms", string.Join(", ", test.IdentifiedOrganisms));
+
+        foreach (var location in test.Locations)
+        foreach (var isolate in location.Isolates ?? [])
+        {
+            var identity = isolate.FinalIdentity ?? "No final identity";
+            if (isolate.VoidReason is { } reason)
+                identity = $"{identity} (Voided: {reason})";
+            yield return ($"{location.LocationName} / {isolate.Number}", identity);
+        }
+    }
     private static string Dt(DateTime? v) => v is null ? "-" : v.Value.ToString("dd-MMM-yyyy HH:mm");
     private static string D(DateTime? v) => v is null ? "-" : v.Value.ToString("dd-MMM-yyyy");
     private static string FormatLimit(string? limit) => string.IsNullOrWhiteSpace(limit) ? "-" : limit;
@@ -401,6 +415,8 @@ public static class ReportDocumentMapper
             var call = b.OrganismDetected is true ? nameof(ResultStatus.Detected) : b.OrganismDetected is false ? "Not Detected" : "Undetermined";
             card.Rows.Add((Humanize(b.StepName), $"{call}: {b.BiochemicalResultText}  |  {b.SubmittedByName}  |  {Dt(b.SubmittedAt)}"));
         }
+
+        card.Rows.AddRange(IdentificationRows(t));
 
         // EM/After Cleaning batch results - a genuine table, one row per
         // location, mirroring SampleSummaryDialog's LocationResultsTable

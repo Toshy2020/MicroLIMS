@@ -29,8 +29,12 @@ public sealed class CompetencyGuard(IMicroLimsDbContext db, ILabClock clock, Ite
         int userId, IReadOnlyCollection<int> testOrderIds, CancellationToken cancellationToken = default) =>
         EvaluateCoreAsync(userId, testOrderIds, assigneeWording: true, ignoreGate: true, cancellationToken);
 
-    public async Task EnsureAllowedAsync(int userId, int testOrderId, CancellationToken cancellationToken = default) =>
-        (await EvaluateAsync(userId, testOrderId, cancellationToken)).ToActionCheck().ThrowIfRefused();
+    public async Task<CompetencyDecision> EnsureAllowedAsync(int userId, int testOrderId, CancellationToken cancellationToken = default)
+    {
+        var decision = await EvaluateAsync(userId, testOrderId, cancellationToken);
+        decision.ToActionCheck().ThrowIfRefused();
+        return decision;
+    }
 
     private async Task<IReadOnlyDictionary<int, CompetencyDecision>> EvaluateCoreAsync(
         int userId, IReadOnlyCollection<int> testOrderIds, bool assigneeWording, bool ignoreGate, CancellationToken cancellationToken)

@@ -15,6 +15,7 @@ afterEach(cleanup);
 
 describe("LocationResultsPanel", () => {
   const current: CurrentStepResponse = {
+      biochemicalSourcePlateResultId: null,
     testOrderId: 42,
     testName: "PH-WATER",
     workflowType: "Measurement" as any,
@@ -189,6 +190,7 @@ describe("LocationResultsPanel", () => {
     (TestWorkflowService.recordLocationResults as any).mockResolvedValueOnce({ success: true });
 
     const uvCurrent: CurrentStepResponse = {
+      biochemicalSourcePlateResultId: null,
       testOrderId: 99,
       testName: "UV-CLEAN",
       workflowType: "Qualitative" as any,
@@ -256,6 +258,7 @@ describe("LocationResultsPanel", () => {
     (TestWorkflowService.recordLocationResults as any).mockResolvedValueOnce({ success: true });
 
     const uvCurrent: CurrentStepResponse = {
+      biochemicalSourcePlateResultId: null,
       testOrderId: 100,
       testName: "UV-CLEAN",
       workflowType: "Qualitative" as any,

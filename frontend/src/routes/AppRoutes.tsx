@@ -106,6 +106,8 @@ function StabilityRoute({ children }: { children: React.ReactNode }) {
   return <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}>{children}</Suspense></AppErrorBoundary>;
 }
 const RetainedSamplesPage = lazy(() => import("../modules/retention/RetainedSamplesPage").then((m) => ({ default: m.RetainedSamplesPage })));
+const OpenIdentificationsPage = lazy(() => import("../modules/identification/OpenIdentificationsPage").then((m) => ({ default: m.OpenIdentificationsPage })));
+const SectionHeadQueuesPage = lazy(() => import("../modules/identification/SectionHeadQueuesPage").then((m) => ({ default: m.SectionHeadQueuesPage })));
 const RetentionLocationsPage = lazy(() => import("../modules/retention/LocationsPage").then((m) => ({ default: m.LocationsPage })));
 const RetentionRulesPage = lazy(() => import("../modules/retention/RulesPage").then((m) => ({ default: m.RulesPage })));
 const RetentionDisposalPage = lazy(() => import("../modules/retention/DisposalPage").then((m) => ({ default: m.DisposalPage })));
@@ -347,6 +349,16 @@ export function AppRoutes() {
               </Route>
             </Route>
             {retentionRoutes()}
+            <Route element={<PermissionRoute code={[PERMISSIONS.IDENTIFICATION_CONFIGURE, PERMISSIONS.IDENTIFICATION_CONFIRM]} />}>
+              <Route path="/identification/queues" element={
+                <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><SectionHeadQueuesPage /></Suspense></AppErrorBoundary>
+              } />
+            </Route>
+            <Route element={<PermissionRoute code={PERMISSIONS.TEST_WORKFLOW_EXECUTE} />}>
+              <Route path="/identification/open" element={
+                <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><OpenIdentificationsPage /></Suspense></AppErrorBoundary>
+              } />
+            </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.QUALITY_VIEW} />}>
               <Route path="/quality" element={<QualityRegisterPage />} />
               <Route path="/quality/trends" element={<QualityTrendsPage />} />

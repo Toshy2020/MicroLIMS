@@ -7,6 +7,8 @@ import type { RegisterColumn } from "../../../components/lab";
 import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { useOrganisms, OrganismOption } from "../../../hooks/useOrganisms";
+import { useHasPermission } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
 import { ReferenceOrganismsSection } from "./ReferenceOrganismsSection";
 
 // The Organism master list - the canonical ScientificName/AtccNumber
@@ -16,9 +18,11 @@ import { ReferenceOrganismsSection } from "./ReferenceOrganismsSection";
 // comparing OrganismId (int) instead of free-typed OrganismName strings.
 export function OrganismsPage() {
   const { t } = useTranslation("masterData");
+  const canManage = useHasPermission(PERMISSIONS.MASTER_DATA_MANAGE);
   const { options, addNew, update, remove } = useOrganisms();
   const [scientificName, setScientificName] = useState("");
   const [atccNumber, setAtccNumber] = useState("");
+  const [genus, setGenus] = useState("");
   const [commonName, setCommonName] = useState("");
   const [description, setDescription] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -31,7 +35,7 @@ export function OrganismsPage() {
     const q = search.trim().toLowerCase();
     if (!q) return options;
     return options.filter((o) =>
-      [o.scientificName, o.atccNumber, o.commonName, o.description].some((v) => (v ?? "").toLowerCase().includes(q))
+      [o.scientificName, o.atccNumber, o.genus, o.commonName, o.description].some((v) => (v ?? "").toLowerCase().includes(q))
     );
   }, [options, search]);
 
@@ -51,11 +55,12 @@ export function OrganismsPage() {
     setScientificName(o.scientificName);
     setAtccNumber(o.atccNumber ?? "");
     setCommonName(o.commonName ?? "");
+    setGenus(o.genus ?? "");
     setDescription(o.description ?? "");
     setMessage(null);
   };
 
-  const cancelEdit = () => { setEditingId(null); setScientificName(""); setAtccNumber(""); setCommonName(""); setDescription(""); };
+  const cancelEdit = () => { setEditingId(null); setScientificName(""); setAtccNumber(""); setCommonName(""); setGenus(""); setDescription(""); };
 
   const save = async () => {
     setMessage(null);
@@ -65,10 +70,10 @@ export function OrganismsPage() {
     }
     try {
       if (editingId) {
-        await update(editingId, scientificName, atccNumber || null, commonName || null, description || null);
+        await update(editingId, scientificName, atccNumber || null, commonName || null, description || null, genus || null);
         setMessage({ text: t("organisms.updatedMsg", { name: scientificName }), ok: true });
       } else {
-        await addNew(scientificName, atccNumber || null, commonName || null, description || null);
+        await addNew(scientificName, atccNumber || null, commonName || null, description || null, genus || null);
         setMessage({ text: t("organisms.addedMsg", { name: scientificName }), ok: true });
       }
       cancelEdit();
@@ -106,7 +111,7 @@ export function OrganismsPage() {
         {tab === "species" && message && <Alert severity={message.ok ? "success" : "error"}>{message.text}</Alert>}
 
         {tab === "species" && <>
-        <div>
+        {canManage && <div>
           <SectionTitle>{editingId ? t("organisms.editTitle") : t("organisms.addTitle")}</SectionTitle>
           <Paper sx={{ p: 2.5 }}>
             <Stack useFlexGap
@@ -119,12 +124,13 @@ export function OrganismsPage() {
               <TextField size="small" label={t("organisms.scientificNameLabel")} placeholder={t("organisms.scientificNamePlaceholder")} value={scientificName} onChange={(e) => setScientificName(e.target.value)} sx={{ minWidth: 240 }} />
               <TextField size="small" label={t("organisms.atccLabel")} placeholder={t("organisms.atccPlaceholder")} value={atccNumber} onChange={(e) => setAtccNumber(e.target.value)} sx={{ minWidth: 160 }} />
               <TextField size="small" label={t("organisms.commonNameLabel")} value={commonName} onChange={(e) => setCommonName(e.target.value)} sx={{ minWidth: 200 }} />
+              <TextField size="small" label={t("organisms.genusLabel")} value={genus} onChange={(e) => setGenus(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
               <TextField size="small" label={t("organisms.descriptionLabel")} value={description} onChange={(e) => setDescription(e.target.value)} sx={{ minWidth: 260, flex: 1 }} />
               {editingId && <Button onClick={cancelEdit}>{t("common.cancel")}</Button>}
               <Button variant="contained" onClick={save}>{editingId ? t("common.saveChanges") : t("organisms.addButton")}</Button>
             </Stack>
           </Paper>
-        </div>
+        </div>}
 
         <FilterBar
           search={search}
@@ -137,21 +143,21 @@ export function OrganismsPage() {
           columns={columns}
           rows={visible}
           getRowId={(o) => o.id}
-          rowActions={(o) => [
+          rowActions={canManage ? (o) => [
             { label: t("common.edit"), onClick: () => startEdit(o) },
             { label: t("organisms.deleteAction"), danger: true, onClick: () => setPendingDelete(o) }
-          ]}
+          ] : undefined}
           empty={
             search.trim()
               ? { title: t("organisms.emptyMatchingTitle"), description: t("organisms.emptyMatchingDesc") }
-              : { title: t("organisms.emptyTitle"), description: t("organisms.emptyDesc") }
+              : { title: t("organisms.emptyTitle"), description: canManage ? t("organisms.emptyDesc") : t("organisms.noOptionsAsk") }
           }
         />
         </>}
       </LabPage>
 
       <ConfirmationDialog
-        open={pendingDelete != null}
+        open={canManage && pendingDelete != null}
         message={pendingDelete ? t("organisms.deleteConfirm", { name: pendingDelete.scientificName }) : ""}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => pendingDelete && deleteOrganism(pendingDelete)}

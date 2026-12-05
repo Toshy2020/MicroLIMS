@@ -14,6 +14,7 @@ public static class ReportVocabulary
     // media lot and cryovial records too.
     private static readonly Dictionary<string, string> SignatureMeanings = new()
     {
+        ["IdentificationConfirmed"] = "I confirm this identification decision.",
         ["Reviewed"] = "I have reviewed the test data and confirm it is complete and accurate.",
         ["Approved"] = "I approve the release of this record for its intended use.",
         ["Rejected"] = "I reject this record; it does not conform to specification.",

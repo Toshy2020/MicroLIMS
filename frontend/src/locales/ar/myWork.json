@@ -60,6 +60,7 @@
   "group": {
     "showAll": "عرض الكل <ltr>{{count}}</ltr>",
     "titles": {
+      "Identification": "التعريف الميكروبي",
       "readyToRead": "جاهز للقراءة الآن",
       "returned": "مُعاد إليّ",
       "endingToday": "حضانة تنتهي اليوم",

@@ -308,7 +308,7 @@ public interface ITestWorkflowEngine : IStatefulWorkflowEngine
 
     Task<StepResultDto> RecordAnalystDecisionAsync(int testOrderId, AnalystDecision decision, int userId, CancellationToken cancellationToken = default);
 
-    Task<StepResultDto> SubmitBiochemicalAsync(int testOrderId, string stepName, string biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default);
+    Task<StepResultDto> SubmitBiochemicalAsync(int testOrderId, string stepName, string? biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken = default, string? detectionReason = null);
 
     Task<StepResultDto> RecordBiochemicalReviewDecisionAsync(int workflowStepResultId, bool approve, string comment, int reviewerUserId);
 }

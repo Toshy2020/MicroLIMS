@@ -287,11 +287,11 @@ export const masterDataOptions = {
   updateMediaConfiguration: (id: number, payload: MediaConfigurationPayload, version?: number) =>
     apiClient.put(`/masterdata/media-configurations/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
   deleteMediaConfiguration: (id: number) => apiClient.delete(`/masterdata/media-configurations/${id}`),
-  getOrganisms: () => apiClient.get("/masterdata/organisms").then((r) => r.data.data),
-  createOrganism: (scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null) =>
-    apiClient.post("/masterdata/organisms", { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null }).then((r) => r.data.data),
-  updateOrganism: (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, version?: number) =>
-    apiClient.put(`/masterdata/organisms/${id}`, { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null }, ifMatch(version)).then((r) => r.data.data),
+  getOrganisms: (signal?: AbortSignal) => apiClient.get("/masterdata/organisms", signal ? { signal } : undefined).then((r) => r.data.data),
+  createOrganism: (scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, genus?: string | null) =>
+    apiClient.post("/masterdata/organisms", { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null, genus: genus || null }).then((r) => r.data.data),
+  updateOrganism: (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, version?: number, genus?: string | null) =>
+    apiClient.put(`/masterdata/organisms/${id}`, { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null, genus: genus || null }, ifMatch(version)).then((r) => r.data.data),
   deleteOrganism: (id: number) => apiClient.delete(`/masterdata/organisms/${id}`),
   getEquationTypes: (): Promise<EquationTypeDto[]> =>
     apiClient.get("/masterdata/equation-types").then((r) => r.data.data || []),

@@ -74,6 +74,7 @@ export interface WorkflowHistoryDetail {
 }
 
 export interface SampleLocationDetail {
+  isolates?: { number: string; finalIdentity: string | null; voidReason: string | null }[];
   // Stable identity of the physical location (Room/MachinePart/
   // WaterSamplingPoint id) - use this to group/match rows across test
   // orders (e.g. building the Summary Matrix). locationName is a display
@@ -159,6 +160,7 @@ export interface TestOrderSummaryDetail extends TestOrderSop {
   provenanceSummary?: ProvenanceSummaryDto | null;
   pathogenObservations: PathogenObservationDetail[];
   biochemicalResults: BiochemicalResultDetail[];
+  identifiedOrganisms?: string[];
   workflowHistory: WorkflowHistoryDetail[];
   locations: SampleLocationDetail[];
 }

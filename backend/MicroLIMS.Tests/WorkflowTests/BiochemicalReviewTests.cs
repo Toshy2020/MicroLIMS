@@ -85,7 +85,8 @@ public class BiochemicalReviewTests
         await using var _ = db;
         await engine.RecordAnalystDecisionAsync(orderId, AnalystDecision.ProceedToBiochemical, AnalystId);
 
-        var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, AnalystId);
+        var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         Assert.Equal(ResultStatus.Detected, result.WorkflowFinalResult);
         Assert.Empty(result.Flags);
@@ -96,16 +97,16 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
-    public async Task SubmitBiochemical_WithBlankText_ThrowsBiochemicalResultRequired()
+    public async Task SubmitBiochemical_WithBlankText_UsesIdentitySummary()
     {
         var (orderId, engine, db) = await AllConformingAsync();
         await using var _ = db;
         await engine.RecordAnalystDecisionAsync(orderId, AnalystDecision.ProceedToBiochemical, AnalystId);
 
-        var ex = await Assert.ThrowsAsync<WorkflowStepException>(
-            () => engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "   ", null, true, AnalystId));
-
-        Assert.Equal(WorkflowErrorCodes.BiochemicalResultRequired, ex.ErrorCode);
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, AnalystId);
+        await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "   ", null, false, AnalystId);
+        var result = await db.WorkflowStepResults.AsNoTracking().SingleAsync(r => r.StepType == StepType.BiochemicalTest);
+        Assert.Equal("Not identified", result.BiochemicalResultText);
     }
 
     [Fact]
@@ -204,7 +205,8 @@ public class BiochemicalReviewTests
         var (orderId, engine, db) = await AllConformingAsync();
         await using var _ = db;
         await engine.RecordAnalystDecisionAsync(orderId, AnalystDecision.ProceedToBiochemical, AnalystId);
-        await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, AnalystId);
+        await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         var confirmatory = await db.WorkflowStepResults.SingleAsync(r => r.StepName == "Confirmatory Plating");
         Assert.False(confirmatory.SkippedBiochemical);
@@ -227,7 +229,8 @@ public class BiochemicalReviewTests
         var resultId = (await db.WorkflowStepResults.SingleAsync(r => r.StepName == "Confirmatory Plating")).Id;
 
         await engine.RecordBiochemicalReviewDecisionAsync(resultId, approve: false, "Required per SOP-MB-007.", ReviewerId);
-        var final = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, AnalystId);
+        var final = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         Assert.Equal(ResultStatus.Detected, final.WorkflowFinalResult);
         var reloaded = await db.TestOrders.SingleAsync(t => t.Id == orderId);

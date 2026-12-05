@@ -5,6 +5,8 @@ approval, deviation handling, user account management, backup/restore.
 
 ## SOP notes from functional packages
 
+- **Microbial identification (E4).** See [SOP-Microbial-Identification.md](SOP-Microbial-Identification.md). Draft template — not approved. Complete the site values for kits, thresholds, and instrument printout handling before approval.
+
 These notes are inputs for the SOP authors. They are not approved procedures. Site-specific values are for the laboratory and QA to set.
 
 ### Notifications, escalation and working hours (package C5; FS-NTF-012 to FS-NTF-021)

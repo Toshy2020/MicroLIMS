@@ -1,0 +1,17 @@
+# Microbial Identification
+
+**Draft template — not approved**
+
+## Site configuration
+
+- Approved identification kits and their method references — [SITE: kit names, applicable methods and controlled references].
+- Confidence threshold by method and, where used, by VITEK 2 card type — [SITE: values, controlled references and approver].
+- Manual VITEK 2 entry — [SITE: printout retention and acceptable entry reasons].
+
+## Records and review
+
+Record the isolate against the plate or entered location reading that supplied it. Link sub-cultures to their parent. Void an erroneous entry with a reason so it remains traceable. Record the method and result as reported. For VITEK 2, transcribe the instrument printout and give the reason for manual entry.
+
+Refer unfamiliar organism names to the Section Head for controlled mapping. Use the recorded threshold and the status shown by MicroLIMS. When analyst choice is required, record the choice and reason for independent Section Head confirmation. Review the printed signer name, signing time in UTC and signature meaning. Each signature is labelled Confirmed by, Rejected by or Replaced by according to the decision signed. When replacing an existing final identity after approval, obtain the Section Head signature (the Section Head is named by username and signs with their own password) and reason and, for SAP-linked samples, the QA approval required by the correction workflow.
+
+Review open laboratory identification work and reconcile it to the source readings. Record the disposition in [SITE: controlled record and escalation procedure].

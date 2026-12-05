@@ -10,8 +10,10 @@ using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Entities.Instruments;
+using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Entities.Quality;
 using MicroLIMS.Persistence.Helpers;
+using MicroLIMS.Persistence.Configurations;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
@@ -420,6 +422,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         // unit tests have no such column.
         if (Database.IsNpgsql())
         {
+            IdentificationConfiguration.ConfigureSourceKeys(modelBuilder.Entity<Isolate>());
             foreach (var entityType in modelBuilder.Model.GetEntityTypes()
                          // Shared-type many-to-many join rows are only ever inserted
                          // or deleted, never updated, so they need no token.

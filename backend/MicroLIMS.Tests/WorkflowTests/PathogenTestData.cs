@@ -1,5 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.Erp;
+using MicroLIMS.Application.Services.Identification;
+using MicroLIMS.Persistence.Helpers;
+using MicroLIMS.Shared.Constants;
+using MicroLIMS.Tests.Fixtures;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 
@@ -27,6 +36,83 @@ public static class SelectivePlatingTestExtensions
 // row it depends on. Mirrors DbSeeder.SeedPathogenTemplate.
 public static class PathogenTestData
 {
+    internal static async Task SeedFinalIdentityAsync(MicroLimsDbContext db, int orderId, int analyst)
+    {
+        var source = await db.WorkflowStepResults.AsNoTracking().Where(r => r.TestOrderId == orderId
+            && (r.StepType == StepType.SelectivePlating || r.StepType == StepType.ConfirmatoryPlating))
+            .OrderByDescending(r => r.Id).FirstAsync();
+        var isolate = new Isolate
+        {
+            Id = (await db.Set<Isolate>().AsNoTracking().MaxAsync(i => (int?)i.Id) ?? 0) + 1,
+            Number = Guid.NewGuid().ToString("N"), TestOrderId = orderId, WorkflowStepResultId = source.Id,
+            PickedAtUtc = source.SubmittedAtUtc, PickedByUserId = analyst, ColonyDescription = "Fixture isolate"
+        };
+        db.Set<Isolate>().Add(isolate);
+        await db.SaveChangesAsync();
+        const string password = "Pathogen-fixture-signature";
+        var section = TestServiceFactory.EnsureMicroSection(db);
+        var order = await db.TestOrders.SingleAsync(o => o.Id == orderId);
+        order.SectionId = section.Id;
+        var analystRole = new Role { Type = RoleType.Analyst, Name = "Pathogen fixture analyst", IsActive = true };
+        var headRole = new Role { Type = RoleType.SectionHead, Name = "Pathogen fixture head", IsActive = true };
+        var tester = await db.Users.SingleOrDefaultAsync(u => u.Id == analyst);
+        if (tester is null)
+        {
+            tester = new User { Id = analyst, Username = $"analyst_{analyst}", IsActive = true };
+            db.Users.Add(tester);
+        }
+        tester.Role = analystRole;
+        var head = new User { Username = "identification-head", Role = headRole, IsActive = true,
+            PasswordHash = TestPasswords.Hash(password), FullName = "Independent Section Head" };
+        db.Users.Add(head);
+        await db.SaveChangesAsync();
+        db.UserOrgMemberships.AddRange(
+            new UserOrgMembership { UserId = analyst, SectionId = section.Id, DepartmentId = section.DepartmentId },
+            new UserOrgMembership { UserId = head.Id, SectionId = section.Id, DepartmentId = section.DepartmentId });
+        db.RolePermissions.AddRange(
+            new RolePermission { RoleId = analystRole.Id, Permission = new Permission { Code = PermissionConstants.TestWorkflowExecute } },
+            new RolePermission { RoleId = headRole.Id, Permission = new Permission { Code = PermissionConstants.IdentificationConfirm } });
+
+        var steps = await db.TestWorkflowSteps.Include(step => step.PhenotypicTests)
+            .Where(step => step.TestDefinition!.Code == order.TestCode).ToListAsync();
+        var plate = steps.Single(step => step.StepName == source.StepName);
+        var next = steps.First(step => step.StepType == StepType.BiochemicalTest
+            && WorkflowPlating.FindPrecedingStep(steps, step.StepOrder)?.Id == plate.Id);
+        if (next.PhenotypicTestType is null && next.PhenotypicTests.Count == 0)
+            next.PhenotypicTestType = PhenotypicTestType.Gram;
+        var test = next.PhenotypicTests.Count == 0 ? next.PhenotypicTestType!.Value
+            : next.PhenotypicTests.First(t => t.PhenotypicTestType is not (PhenotypicTestType.IdentificationKit
+                or PhenotypicTestType.Antibiogram)).PhenotypicTestType;
+        await db.SaveChangesAsync();
+
+        var time = new FixedTimeProvider(new DateTimeOffset(source.SubmittedAtUtc));
+        var clock = new LabClock(time, LabClock.ResolveTimeZone("Africa/Cairo"));
+        var options = (DbContextOptions<MicroLimsDbContext>)db.GetService<IDbContextOptions>();
+        await using var recordDb = new MicroLimsDbContext(options) { CurrentUserId = analyst };
+        var recorder = new IdentificationRecording(recordDb, new PermissionService(recordDb), new UserSectionScopeService(recordDb));
+        var attempt = await new IdentificationService(recordDb, clock, recorder,
+            TestServiceFactory.Competency(recordDb, clock), TestServiceFactory.SopCapture(recordDb, time))
+            .RecordSimpleTestsAsync(isolate.Id, new(null, [new(test, "Observed", null)]), analyst);
+
+        IdentificationAcceptance Acceptance(MicroLimsDbContext context)
+        {
+            var scope = new UserSectionScopeService(context);
+            var permissions = new PermissionService(context);
+            var signatures = new ElectronicSignatureService(context, time);
+            return new(context, new IdentificationRecording(context, permissions, scope), scope, permissions, signatures,
+                new PostDecisionCorrectionGate(context, signatures, permissions,
+                    new AuditEventService(context, new DatabaseSequenceHelper(context), time), time),
+                TestServiceFactory.Competency(context, clock), TestServiceFactory.SopCapture(context, time), clock);
+        }
+
+        await using var chooseDb = new MicroLimsDbContext(options) { CurrentUserId = analyst };
+        var chosen = await Acceptance(chooseDb).ChooseAsync(attempt.Id, isolate.Version,
+            new(IdentificationChoice.NotIdentified, "Recorded observation does not establish identity", null), analyst);
+        await using var confirmDb = new MicroLimsDbContext(options) { CurrentUserId = head.Id };
+        await Acceptance(confirmDb).ConfirmAsync(chosen.Id, isolate.Version,
+            new(true, password, null, chosen.Version, null), head.Id);
+    }
+
     public static MicroLimsDbContext NewDb()
     {
         var options = new DbContextOptionsBuilder<MicroLimsDbContext>()

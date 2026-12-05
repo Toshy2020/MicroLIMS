@@ -35,6 +35,7 @@ import { TestResultsSection } from "./sampleSummary/TestResultsSection";
 import { ApprovalSignaturesCard } from "./sampleSummary/ApprovalSignaturesCard";
 import { PrintLabelButton } from "../../components/labels/PrintLabelButton";
 import { RegisterRetainedPortionDialog } from "../retention/RegisterRetainedPortionDialog";
+import { IdentificationRequirements } from "../identification/IdentificationRequirements";
 import { retentionService, type RetainedSampleSummaryDto } from "../../services/retentionService";
 import { OosBanner } from "../oosTracking/components/OosBanner";
 import {
@@ -552,6 +553,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
         {!summary && !loadError && <DialogBodySkeleton blocks={6} blockHeight={64} />}
         {summary && (
           <Stack spacing={3} sx={{ minWidth: { md: 840 } }}>
+            {open && <IdentificationRequirements sampleId={summary.sampleId} revision={reloadCount} />}
             {/* Header Description & Export Actions */}
             <Box
               sx={{

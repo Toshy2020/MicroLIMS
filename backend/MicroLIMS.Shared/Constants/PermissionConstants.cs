@@ -16,6 +16,8 @@ public static class PermissionConstants
     public const string SamplesReceive = "Samples.Receive";
     public const string SamplesTrackAll = "Samples.TrackAll";
     public const string SignaturesManage = "Signatures.Manage";
+    public const string IdentificationConfigure = "Identification.Configure";
+    public const string IdentificationConfirm = "Identification.Confirm";
     public const string TestWorkflowExecute = "TestWorkflow.Execute";
     public const string TestWorkflowBiochemicalDecision = "TestWorkflow.BiochemicalDecision";
     public const string CryovialsManage = "Cryovials.Manage";
@@ -223,7 +225,7 @@ public static class PermissionConstants
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
         RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         SamplesReview, SamplesApprove, SamplesReceive, SamplesTrackAll, SignaturesManage,
-        TestWorkflowExecute, TestWorkflowBiochemicalDecision,
+        TestWorkflowExecute, TestWorkflowBiochemicalDecision, IdentificationConfigure, IdentificationConfirm,
         CryovialsManage, CryovialsApprove,
         MaterialsManage, MaterialsDocumentControl,
         EquipmentManage, EquipmentDocumentControl,
@@ -303,6 +305,7 @@ public static class PermissionConstants
         ReportingAdmin, RolesManage, SamplesApprove, SamplesAssignAnalyst, SamplesCorrect, SamplesReceive,
         SamplesReceiveOwnLab, SamplesReview, SamplesTrackAll, SignaturesManage, SystemViewErrorLog, SystemViewSecurityAudit, SystemConfigureSettings,
         TestWorkflowBiochemicalDecision, TestWorkflowExecute, TestWorkflowSupervise, UsersManage,
+        IdentificationConfigure, IdentificationConfirm,
         SolutionsPrepare, SolutionsRelease, HplcOperate, WorkingStandardsQualify,
         MonitoringPlanView, MonitoringPlanManage, MonitoringPlanApprove,
         EquipmentPlanManage, EquipmentPlanApprove, EquipmentWorkRecord, CalendarEventManage,

@@ -6,6 +6,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { toast } from "sonner";
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { LocationIsolatesButton } from "../identification/LocationIsolatesButton";
 import { Ltr } from "../../components/Ltr";
 import { StatusBadge } from "../../components/StatusBadge";
 import { TableSkeleton } from "../../components/TableSkeleton";
@@ -286,6 +287,7 @@ export function LocationResultGridDialog({ open, testOrderId, testCode, displayN
                   >
                     <TableCell sx={{ position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper" }}>
                       {r.locationName}{r.gradeClassification ? ` (${r.gradeClassification})` : ""}
+                      {open && <LocationIsolatesButton id={r.id} name={r.locationName} entered={!!r.enteredAt} />}
                     </TableCell>
                     <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                       <Ltr>{`${r.alertLimit ?? "—"} / ${r.actionLimit ?? "—"} / ${r.specLimit ?? "—"}`}</Ltr>

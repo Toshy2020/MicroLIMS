@@ -5,9 +5,12 @@ import { AxiosError, type AxiosResponse } from "axios";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { renderWithTheme } from "../../../components/bench/benchTestUtils";
+import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { draftStore } from "../../../services/drafts/draftStore";
 import { makeDraft, rawStoredDrafts, resetDraftDb, signInForTest } from "../../../services/drafts/draftTestUtils";
 import { BiochemicalTestPanel } from "./BiochemicalTestPanel";
+import { identificationService } from "../../../services/identificationService";
+import { PERMISSIONS } from "../../../routes/routes";
 import type { TestWorkflowStepDto } from "../types/testWorkflowTypes";
 
 const service = vi.hoisted(() => ({
@@ -17,6 +20,10 @@ const service = vi.hoisted(() => ({
 vi.mock("../services/TestWorkflowService", () => ({ TestWorkflowService: service }));
 vi.mock("../../../services/apiClient", () => ({
   apiClient: { get: vi.fn(() => new Promise(() => {})), post: vi.fn() }
+}));
+
+vi.mock("../../../services/identificationService", () => ({
+  identificationService: { listForPlate: vi.fn(), createIsolate: vi.fn() }
 }));
 
 const networkError = () => new AxiosError("Network Error", "ERR_NETWORK");
@@ -55,16 +62,19 @@ const step = {
   isFinalStep: true
 } as unknown as TestWorkflowStepDto;
 
-function renderPanel(confirmatoryOutcome: string | null, bench = false, onSubmitted = vi.fn()) {
+function renderPanel(confirmatoryOutcome: string | null, bench = false, onSubmitted = vi.fn(), sourcePlateResultId: number | null = null) {
   return renderWithTheme(
     <AuthProvider>
       <MemoryRouter>
-        <BiochemicalTestPanel
-          testOrderId={7}
-          step={step}
-          confirmatoryOutcome={confirmatoryOutcome}
-          onSubmitted={onSubmitted}
-        />
+        <PinnedLightTheme>
+          <BiochemicalTestPanel
+            testOrderId={7}
+            sourcePlateResultId={sourcePlateResultId}
+            step={step}
+            confirmatoryOutcome={confirmatoryOutcome}
+            onSubmitted={onSubmitted}
+          />
+        </PinnedLightTheme>
       </MemoryRouter>
     </AuthProvider>,
     { bench }
@@ -72,6 +82,25 @@ function renderPanel(confirmatoryOutcome: string | null, bench = false, onSubmit
 }
 
 describe("BiochemicalTestPanel", () => {
+  it("records the first isolate against the server-resolved source plate", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.TEST_WORKFLOW_EXECUTE]));
+    vi.mocked(identificationService.listForPlate).mockResolvedValue([]);
+    vi.mocked(identificationService.createIsolate).mockResolvedValue(undefined);
+    renderPanel(null, false, vi.fn(), 321);
+
+    expect(await screen.findByText("No isolates recorded")).toBeTruthy();
+    expect(identificationService.listForPlate).toHaveBeenCalledWith(7, 321, 1, 25, expect.any(AbortSignal));
+    await user.click(screen.getByRole("button", { name: "Add isolate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add isolate" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Colony description" }), "Picked colony");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(identificationService.createIsolate).toHaveBeenCalledWith({
+      workflowStepResultId: 321, sampleLocationId: null, medium: null, plateRef: null, colonyDescription: "Picked colony"
+    });
+    await waitFor(() => expect(identificationService.listForPlate).toHaveBeenCalledTimes(2));
+  });
+
   it("payload to recordAnalystDecision is unchanged", async () => {
     const user = userEvent.setup();
     service.recordAnalystDecision.mockResolvedValue({ outcomeSummary: "Detected" });
@@ -87,7 +116,7 @@ describe("BiochemicalTestPanel", () => {
     expect(onSubmitted).toHaveBeenCalled();
   });
 
-  it("payload to submitBiochemical is unchanged", async () => {
+  it("submits Not Detected without a detection reason", async () => {
     const user = userEvent.setup();
     service.submitBiochemical.mockResolvedValue({ outcomeSummary: "Not Detected" });
     const onSubmitted = vi.fn();
@@ -102,9 +131,13 @@ describe("BiochemicalTestPanel", () => {
     await waitFor(() => expect(service.submitBiochemical).toHaveBeenCalledTimes(1));
     expect(service.submitBiochemical).toHaveBeenCalledWith(
       7,
-      "Biochemical Identification",
-      "Oxidase negative, Catalase positive",
-      false
+      {
+        stepName: "Biochemical Identification",
+        biochemicalResultText: "Oxidase negative, Catalase positive",
+        attachmentId: null,
+        organismDetected: false,
+        detectionReason: null
+      }
     );
     expect(onSubmitted).toHaveBeenCalled();
   });
@@ -117,7 +150,7 @@ describe("BiochemicalTestPanel", () => {
     expect(within(group).getByRole("radio", { name: /^Detected/ })).toBeTruthy();
 
     expect((screen.getByRole("button", { name: "Submit Result" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Enter the result and choose Detected or Not Detected to continue.")).toBeTruthy();
+    expect(screen.getByText("Select whether the biochemical result indicates the organism was Detected or Not Detected.")).toBeTruthy();
   });
 
   it("drafts restore observations but never an analyst decision, keep on network error, and mark 409 as rejected", async () => {
@@ -149,9 +182,13 @@ describe("BiochemicalTestPanel", () => {
     expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
     expect(service.submitBiochemical).toHaveBeenCalledWith(
       7,
-      "Biochemical Identification",
-      "IMViC ++--",
-      true,
+      {
+        stepName: "Biochemical Identification",
+        biochemicalResultText: "IMViC ++--",
+        attachmentId: null,
+        organismDetected: true,
+        detectionReason: null
+      },
       { headers: { "X-Draft-Started-At": "2020-01-01T00:00:00.000Z" } }
     );
 
@@ -166,6 +203,48 @@ describe("BiochemicalTestPanel", () => {
     expect(service.submitBiochemical).toHaveBeenCalledTimes(2);
     const storedAfter409 = (await rawStoredDrafts()) as { state: string }[];
     expect(storedAfter409[0].state).toBe("rejected");
+  });
+
+  it("submits a Detected reason and lets the server supply a blank result summary", async () => {
+    const user = userEvent.setup();
+    service.submitBiochemical.mockResolvedValueOnce({ outcomeSummary: "Detected" });
+    renderPanel("Inconclusive");
+
+    await user.click(screen.getByRole("radio", { name: /^Detected/ }));
+    await user.type(screen.getByRole("textbox", { name: "Detection reason" }), "Documented supporting observation");
+    await user.click(screen.getByRole("button", { name: "Submit Result" }));
+
+    expect(service.submitBiochemical).toHaveBeenCalledWith(7, {
+      stepName: "Biochemical Identification",
+      biochemicalResultText: null,
+      attachmentId: null,
+      organismDetected: true,
+      detectionReason: "Documented supporting observation"
+    });
+  });
+
+  it.each([
+    ["Identification.BiochemicalIsolateRequired", "Record an isolate before submitting this step."],
+    ["Identification.BiochemicalFinalRequired", "Record a final identity before submitting this step."],
+    ["Identification.BiochemicalTargetDetected", "The target has been identified on this plate."],
+    ["Identification.BiochemicalDetectionReasonRequired", "Enter the reason for reporting Detected."]
+  ])("shows the server refusal for %s", async (code, message) => {
+    const user = userEvent.setup();
+    service.submitBiochemical.mockRejectedValueOnce(new AxiosError("Request refused", "ERR_BAD_REQUEST", undefined, undefined, {
+      status: 400,
+      statusText: "Bad Request",
+      data: { message, errorDetails: [{ code, params: {}, message }] },
+      headers: {},
+      config: {}
+    } as AxiosResponse));
+    const onSubmitted = vi.fn();
+    renderPanel("Inconclusive", false, onSubmitted);
+
+    await user.click(screen.getByRole("radio", { name: code.endsWith("ReasonRequired") ? /^Detected/ : /^Not Detected/ }));
+    await user.click(screen.getByRole("button", { name: "Submit Result" }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(onSubmitted).not.toHaveBeenCalled();
   });
 
   it("writes only allow-listed observation fields to IndexedDB when editing in bench mode", async () => {

@@ -38,7 +38,8 @@ public class PathogenWorkflowTests
             new ConfirmatoryObservationInput(media.TsiMaterialId, GrowthObservation.GrowthConforming)
         }, AnalystId);
         await engine.RecordAnalystDecisionAsync(order.Id, AnalystDecision.ProceedToBiochemical, AnalystId);
-        var final = await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, order.Id, AnalystId);
+        var final = await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, AnalystId, detectionReason: "Documented supporting evidence");
 
         Assert.Equal(ResultStatus.Detected, final.WorkflowFinalResult);
 

@@ -14,6 +14,25 @@ import { decimalsOf, withoutUnit } from "./utils/resultDisplay";
 import { ReceiveService } from "../receiving/services/ReceiveService";
 import { SourceBadge, findReadingProvenances } from "../../components/instruments";
 
+function LocationIsolates({ locations }: { locations: SampleLocationDetail[] }) {
+  const { t } = useTranslation("identification");
+  return locations.flatMap((location) => (location.isolates ?? []).map((isolate) => (
+    <div key={isolate.number}>
+      {t("locationIsolate", {
+        location: location.locationName,
+        number: isolate.number,
+        identity: isolate.finalIdentity ?? t("noFinalIdentity")
+      })}
+      {isolate.voidReason && <div>{t("voidedIsolate", { reason: isolate.voidReason })}</div>}
+    </div>
+  )));
+}
+
+function ReportOrganisms({ names }: { names: string[] }) {
+  const { t } = useTranslation("identification");
+  return <div>{t("identifiedOrganisms", { names: names.join(", ") })}</div>;
+}
+
 // An outsourced result cites its report in each parameter's calculation snapshot.
 export function externalReportId(a: NonNullable<TestOrderSummaryDetail["analysis"]>): number | null {
   for (const p of a.parameterResults) {
@@ -555,6 +574,8 @@ function DetectionTestCard({ test }: { test: TestOrderSummaryDetail }) {
         </div>
       )}
 
+      {!!test.identifiedOrganisms?.length && <ReportOrganisms names={test.identifiedOrganisms} />}
+
       {!hasLocations && test.pathogenObservations.length === 0 && lastResult && (
         <div style={{ fontSize: 13, marginBottom: 12 }}>
           <strong>{lastResult.interpretedValue ?? lastResult.rawValue}</strong>
@@ -583,6 +604,7 @@ function DetectionTestCard({ test }: { test: TestOrderSummaryDetail }) {
           }
         >
           <FullLocationTable locations={test.locations} />
+          <LocationIsolates locations={test.locations} />
         </SecondaryToggle>
       )}
 
@@ -678,6 +700,7 @@ function CountTestCard({ test }: { test: TestOrderSummaryDetail }) {
           }
         >
           <FullLocationTable locations={test.locations} />
+          <LocationIsolates locations={test.locations} />
         </SecondaryToggle>
       )}
 

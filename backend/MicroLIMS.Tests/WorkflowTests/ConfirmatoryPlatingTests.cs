@@ -242,7 +242,8 @@ public class ConfirmatoryPlatingTests
         }, 4);
         Assert.Equal("Inconclusive", outcome.ConfirmatoryResult);
 
-        var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: +,-,-,+ (E. coli pattern)", null, true, 4);
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, 4);
+        var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: +,-,-,+ (E. coli pattern)", null, true, 4, detectionReason: "Documented supporting evidence");
 
         Assert.Equal("Complete", result.Status);
         Assert.Equal(ResultStatus.Detected, result.WorkflowFinalResult);
@@ -272,6 +273,7 @@ public class ConfirmatoryPlatingTests
         }, 4);
         Assert.Equal("Inconclusive", outcome.ConfirmatoryResult);
 
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, 4);
         var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test", "IMViC: -,-,-,- (absence of E. coli pattern)", null, false, 4);
 
         Assert.Equal("Complete", result.Status);
@@ -309,8 +311,9 @@ public class ConfirmatoryPlatingTests
             new TestWorkflowStepPhenotypicTest { TestWorkflowStepId = biochemicalStep.Id, PhenotypicTestType = PhenotypicTestType.IdentificationKit, DisplayOrder = 2 });
         await db.SaveChangesAsync();
 
+        await PathogenTestData.SeedFinalIdentityAsync(db, orderId, 4);
         var result = await engine.SubmitBiochemicalAsync(orderId, "Biochemical Test",
-            "Gram: negative rods. Oxidase: negative. IMViC: +,-,-,+ (E. coli pattern).", null, true, 4);
+            "Gram: negative rods. Oxidase: negative. IMViC: +,-,-,+ (E. coli pattern).", null, true, 4, detectionReason: "Documented supporting evidence");
 
         Assert.Equal("Complete", result.Status);
         Assert.Equal(ResultStatus.Detected, result.WorkflowFinalResult);

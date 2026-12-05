@@ -82,7 +82,9 @@
     "storageLocations": "مواقع التخزين",
     "retentionRules": "قواعد الاحتفاظ",
     "disposal": "الإتلاف",
-    "qualityConfiguration": "إعدادات الجودة"
+    "qualityConfiguration": "إعدادات الجودة",
+    "openIdentifications": "التعريفات المفتوحة",
+    "identificationQueues": "قوائم انتظار التعريف"
   },
   "group": {
     "overview": "نظرة عامة",

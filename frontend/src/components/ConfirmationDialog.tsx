@@ -37,6 +37,7 @@ export function ConfirmationDialog({
   const { t } = useTranslation();
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open={open}
@@ -47,13 +48,18 @@ export function ConfirmationDialog({
       role={destructive ? "alertdialog" : "dialog"}
       // autoFocus alone can lose to the dialog's own focus handling while it fades in, which left
       // focus on the container in a real browser. Once the dialog is in place, put it on Cancel.
-      slotProps={{ transition: { onEntered: () => cancelRef.current?.focus(), onExited: onClosed } }}
+      slotProps={{ transition: {
+        onEntered: () => {
+          if (!messageRef.current?.contains(document.activeElement)) cancelRef.current?.focus();
+        },
+        onExited: onClosed
+      } }}
     >
       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         {destructive && <WarningAmberRoundedIcon color="error" aria-hidden />}
         {title ?? t("dialog.confirmTitle")}
       </DialogTitle>
-      <DialogContent>
+      <DialogContent ref={messageRef}>
         {typeof message === "string" ? (
           <Typography id={messageId} variant="body2">{message}</Typography>
         ) : (

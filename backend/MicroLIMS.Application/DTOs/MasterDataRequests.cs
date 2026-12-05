@@ -250,8 +250,8 @@ public record UpdateMediaIncubationConditionRequest(int IncubationMinHours, int 
 public record CreateMediaConfigurationChallengeRequest(int OrganismId, ChallengeRole? ChallengeRole, string? ExpectedDescription, string? InitialInoculum);
 public record CreateMediaConfigurationRequest(int MediaProductId, EvaluationType EvaluationType, int MediaIncubationConditionId, decimal? RecoveryPercentMin, decimal? RecoveryPercentMax, List<CreateMediaConfigurationChallengeRequest>? Challenges);
 public record UpdateMediaConfigurationRequest(int MediaProductId, EvaluationType EvaluationType, int MediaIncubationConditionId, decimal? RecoveryPercentMin, decimal? RecoveryPercentMax, List<CreateMediaConfigurationChallengeRequest>? Challenges);
-public record CreateOrganismRequest(string ScientificName, string? AtccNumber, string? CommonName, string? Description);
-public record UpdateOrganismRequest(string ScientificName, string? AtccNumber, string? CommonName, string? Description);
+public record CreateOrganismRequest(string ScientificName, string? AtccNumber, string? CommonName, string? Description, string? Genus = null);
+public record UpdateOrganismRequest(string ScientificName, string? AtccNumber, string? CommonName, string? Description, string? Genus = null);
 public record CreateTestDefinitionRequest(
     string Code,
     string DisplayName,

@@ -69,7 +69,8 @@
       "equipment": "Equipment",
       "materials": "Media, solutions and strains",
       "competency": "Competency qualifications",
-      "StabilityPull": "Stability pulls"
+      "StabilityPull": "Stability pulls",
+      "Identification": "Identification"
     }
   }
 }

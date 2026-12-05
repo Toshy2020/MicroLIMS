@@ -89,6 +89,9 @@ const STATUS_TONE: Record<string, StatusTone> = {
   DueSoon: "action", DueToday: "action", DueTomorrow: "notDetected",
   Passed: "notDetected", Failed: "detected", Pending: "pending",
   Returned: "action",
+  // A voided isolate is retained history: neutral grey, never the "detected" red.
+  VoidedIsolate: "pending",
+  AwaitingConfirmation: "action", Accepted: "notDetected", HeldUnmapped: "inconclusive",
   // Sample-level workflow states (SampleStatus) and the workflow gate that
   // stops a test from progressing. Before these entries they fell through to
   // the grey default, so a sample waiting on the Section Head looked the same

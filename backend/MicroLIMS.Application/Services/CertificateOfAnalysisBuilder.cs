@@ -310,6 +310,7 @@ public static class CertificateOfAnalysisBuilder
         OosInvestigationNumber = t.OosInvestigationNumber,
         ReportableRetest = t.ReportableRetest,
         Result = result,
+        IdentifiedOrganisms = t.IdentifiedOrganisms,
         AnalystName = !string.IsNullOrEmpty(t.OutsourcedToLab) ? $"External lab: {t.OutsourcedToLab}" : (string.IsNullOrEmpty(analystName) ? null : analystName),
         AnalystAt = analystAt,
         Conform = outcome == ResultConformance.Conforms,

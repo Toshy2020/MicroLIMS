@@ -318,7 +318,8 @@ public class ResultProjectionTests
 
         // Answering the send-back updates that same row, rather than
         // adding a second reportable result for the order.
-        await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, analystId);
+        await PathogenTestData.SeedFinalIdentityAsync(db, order.Id, analystId);
+        await engine.SubmitBiochemicalAsync(order.Id, "Biochemical Test", "IMViC: + + - -", null, true, analystId, detectionReason: "Documented supporting evidence");
 
         var confirmed = Assert.Single(await db.ResultRecords.Where(r => r.TestOrderId == order.Id).ToListAsync());
         Assert.Equal("Detected", confirmed.ReportedValue);

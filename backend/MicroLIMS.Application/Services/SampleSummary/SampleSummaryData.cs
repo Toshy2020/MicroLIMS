@@ -59,9 +59,14 @@ public sealed class SampleSummaryData
     public required List<WorkflowStepResult> BiochemicalResults { get; init; }
     public required List<WorkflowHistory> WorkflowHistory { get; init; }
     public required List<SampleLocation> SampleLocations { get; init; }
+    public ILookup<int, ReportIsolateRow> IsolatesByOrder { get; init; } =
+        Array.Empty<ReportIsolateRow>().ToLookup(row => row.TestOrderId);
     public required List<LocationPathogenObservation> LocationPathogenObservations { get; init; }
     public required Dictionary<string, TestDefinition> TestDefinitions { get; init; }
     public required Dictionary<int, (int MaterialId, int? MediaProductId)> MediaLookup { get; init; }
     public required Dictionary<string, List<Specification>> SpecificationsByTestCode { get; init; }
     public required DateTime Now { get; init; }
 }
+
+public sealed record ReportIsolateRow(int TestOrderId, int? SampleLocationId, string Number,
+    string? VoidReason, string? FinalIdentity, string? OrganismOrGenus);

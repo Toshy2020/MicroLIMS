@@ -74,6 +74,7 @@ public class NeutralizerResponse
 
 public class OrganismResponse
 {
+    public string? Genus { get; init; }
     public int Id { get; init; }
     public uint Version { get; init; }
     public string ScientificName { get; init; } = null!;
@@ -86,6 +87,7 @@ public class OrganismResponse
         Id = e.Id,
         Version = e.Version,
         ScientificName = e.ScientificName,
+        Genus = e.Genus,
         AtccNumber = e.AtccNumber,
         CommonName = e.CommonName,
         Description = e.Description,

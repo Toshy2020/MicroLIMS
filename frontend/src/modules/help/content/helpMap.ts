@@ -94,6 +94,8 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/retention/locations": { chapterId: "48-retained-samples" },
   "/retention/rules": { chapterId: "48-retained-samples" },
   "/retention/disposal": { chapterId: "48-retained-samples" },
+  "/identification/open": { chapterId: "49-microbial-identification" },
+  "/identification/queues": { chapterId: "49-microbial-identification" },
 
   // Administration
   "/public-api/accounts": { chapterId: "41-integrations" },

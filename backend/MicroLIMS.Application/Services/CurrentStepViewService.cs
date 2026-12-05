@@ -36,6 +36,9 @@ public class CurrentStepViewService
         var current = details.Result;
         var order = details.Order;
         var facts = details.Facts;
+        var biochemicalSourcePlateResultId = current.Step is { StepType: StepType.BiochemicalTest } biochemical
+            ? await ResolveBiochemicalSourcePlateAsync(testOrderId, details.Definition, biochemical, ct)
+            : null;
         var sopCapture = TestOrderSopDisplay.Capture(order);
         var sopCaptureStartDateUtc = _sopCaptureStartDateReader is null
             ? null
@@ -409,6 +412,7 @@ public class CurrentStepViewService
                     })
                 },
                 stepNumber = current.Step?.StepOrder,
+                biochemicalSourcePlateResultId,
                 totalSteps = current.TotalSteps,
                 testName = order.TestCode,
                 workflowType = current.WorkflowType.ToString(),
@@ -476,6 +480,7 @@ public class CurrentStepViewService
                 })
             },
             stepNumber = current.Step?.StepOrder,
+            biochemicalSourcePlateResultId,
             totalSteps = current.TotalSteps,
             testName = order.TestCode,
             workflowType = current.WorkflowType.ToString(),
@@ -498,5 +503,18 @@ public class CurrentStepViewService
                 s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status
             })
         };
+    }
+
+    internal async Task<int?> ResolveBiochemicalSourcePlateAsync(int orderId, TestDefinition definition,
+        TestWorkflowStep step, CancellationToken ct = default)
+    {
+        var plate = WorkflowPlating.FindPrecedingStep(definition.Steps, step.StepOrder);
+        if (plate is null)
+            return null;
+
+        // Only the latest result for the plating step counts, and only once its plate has been read.
+        return await WorkflowPlating.PrecedingResults(_db, orderId, plate).AsNoTracking()
+            .Take(1).Where(WorkflowPlating.HasReading).Select(r => (int?)r.Id)
+            .FirstOrDefaultAsync(ct);
     }
 }

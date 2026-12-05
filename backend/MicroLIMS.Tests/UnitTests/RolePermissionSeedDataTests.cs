@@ -170,10 +170,11 @@ public class RolePermissionSeedDataTests
             PermissionConstants.OosView, PermissionConstants.OosContribute,
             PermissionConstants.QualityView, PermissionConstants.QualityRaise, PermissionConstants.QualityInvestigate, PermissionConstants.QualityLabConclude,
             PermissionConstants.InstrumentsRead, PermissionConstants.InstrumentsManageChecks,
-            PermissionConstants.ErpMonitor, PermissionConstants.CustomersManage
+            PermissionConstants.ErpMonitor, PermissionConstants.CustomersManage,
+            PermissionConstants.IdentificationConfigure, PermissionConstants.IdentificationConfirm
         };
 
-        Assert.Equal(82, codes.Count);
+        Assert.Equal(84, codes.Count);
         Assert.Equal(expected.Concat(new[]
         {
             PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
@@ -312,7 +313,7 @@ public class RolePermissionSeedDataTests
         // Update this only when a per-role set above changes.
         var db = CreateSeededDbContext();
         var total = await db.RolePermissions.CountAsync();
-        Assert.Equal(225, total);
+        Assert.Equal(227, total);
     }
 
     [Fact]
@@ -322,7 +323,7 @@ public class RolePermissionSeedDataTests
         DbSeeder.SeedPermissionsAndGrants(db); // second call
 
         Assert.Equal(PermissionConstants.All.Count, await db.Permissions.CountAsync());
-        Assert.Equal(225, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+        Assert.Equal(227, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
     }
 
     [Fact]

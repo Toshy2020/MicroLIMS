@@ -51,7 +51,7 @@ public sealed class PostDecisionCorrectionGate(
         PostDecisionChangeKind kind,
         PostDecisionApproval? approval,
         string? ipAddress,
-        CancellationToken ct = default)
+        CancellationToken ct = default, int? identificationSectionId = null)
     {
         var sample = await db.Samples
             .Include(s => s.SectionSignoffs)
@@ -72,7 +72,11 @@ public sealed class PostDecisionCorrectionGate(
             .AnyAsync(m => m.Channel == IntegrationOutboxChannel.Erp
                 && m.SampleId == sample.Id
                 && m.Type == "UsageDecision", ct);
-        if (sample.Status is not (SampleStatus.Approved or SampleStatus.Rejected) && !hasUsageDecision)
+        var signedIdentificationSection = kind == PostDecisionChangeKind.IdentificationChange
+            && identificationSectionId is int sectionId
+            && sample.SectionSignoffs.Any(s => s.SectionId == sectionId && s.ReviewSignatureId != null);
+        if (sample.Status is not (SampleStatus.Approved or SampleStatus.Rejected)
+            && !hasUsageDecision && !signedIdentificationSection)
             return;
 
         if (db.CurrentUserId is not int actingUserId || actingUserId <= 0)

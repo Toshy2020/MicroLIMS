@@ -26,6 +26,7 @@ public class WorkflowStepResult
 
     public ConfirmatoryResult? ConfirmatoryResult { get; set; }
 
+    public string? DetectionReason { get; set; }
     public string? BiochemicalResultText { get; set; }
 
     // No Attachment entity exists yet - unmapped forward hook, no FK.

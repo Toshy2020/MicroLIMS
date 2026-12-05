@@ -85,7 +85,7 @@ public record ConfirmatoryObservationRequest(int MaterialId, GrowthObservation O
 public record SubmitConfirmatoryObservationsRequest(string StepName, List<ConfirmatoryObservationRequest> Observations);
 
 public record AnalystDecisionRequest(AnalystDecision Decision);
-public record SubmitBiochemicalRequest(string StepName, string BiochemicalResultText, int? AttachmentId, bool OrganismDetected);
+public record SubmitBiochemicalRequest(string StepName, string? BiochemicalResultText, int? AttachmentId, bool OrganismDetected, string? DetectionReason = null);
 public record BiochemicalReviewRequest(bool Approve, string Comment);
 
 public record OutsourceTestRequest(string ExternalLab, string Reason, string Password);

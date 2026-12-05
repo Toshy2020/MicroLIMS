@@ -98,6 +98,10 @@ public static class SampleSummaryTestOrderBuilder
             }).ToList()
         }).FirstOrDefault();
 
+        var identifiedOrganisms = d.IsolatesByOrder[order.Id]
+            .Where(i => i.SampleLocationId is null && i.VoidReason is null)
+            .Select(i => i.OrganismOrGenus).OfType<string>().Distinct().ToList();
+
         return new TestOrderSummaryDetailDto
         {
             TestOrderId = order.Id,
@@ -108,6 +112,7 @@ public static class SampleSummaryTestOrderBuilder
             SectionCode = sectionRow?.Code ?? string.Empty,
             WorkflowType = def?.WorkflowType,
             CoaDisplayOrder = def?.CoaDisplayOrder,
+            IdentifiedOrganisms = identifiedOrganisms.Count > 0 ? identifiedOrganisms : null,
             TestCode = order.TestCode,
             TestDisplayName = testDisplayName,
             SourceSampleReferenceNumber = sourceRefByOrderId.TryGetValue(order.Id, out var sourceRef) ? sourceRef : null,
@@ -181,6 +186,15 @@ public static class SampleSummaryTestOrderBuilder
 
     private static List<SampleLocationDetailDto> BuildLocations(TestOrder order, SampleSummaryData d, Func<int, string> NameOf)
     {
+        var isolatesByLocation = d.IsolatesByOrder[order.Id].ToLookup(i => i.SampleLocationId);
+        IReadOnlyList<ReportIsolateDto>? IsolatesFor(SampleLocation? location)
+        {
+            // Every recorded isolate is reported for its location, whatever the location type; only the
+            // identification requirement is limited to rooms and water points (decision F).
+            if (location is not null && isolatesByLocation.Contains(location.Id))
+                return isolatesByLocation[location.Id].Select(i => new ReportIsolateDto(i.Number, i.FinalIdentity, i.VoidReason)).ToList();
+            return null;
+        }
         var locationPathogenObservations = d.LocationPathogenObservations;
         var sampleLocations = d.SampleLocations;
 
@@ -198,6 +212,7 @@ public static class SampleSummaryTestOrderBuilder
                 return new SampleLocationDetailDto
                 {
                     LocationKey = ResolveLocationKey(obs.SampleLocation),
+                    Isolates = IsolatesFor(obs.SampleLocation),
                     LocationName = ResolveLocationName(obs.SampleLocation),
                     GradeClassification = obs.SampleLocation?.RoomTestConfiguration?.Room?.GradeClassification,
                     AlertLimit = null,
@@ -217,6 +232,7 @@ public static class SampleSummaryTestOrderBuilder
             locationDtos = sampleLocations.Where(l => l.TestOrderId == order.Id).Select(l => new SampleLocationDetailDto
             {
                 LocationKey = ResolveLocationKey(l),
+                Isolates = IsolatesFor(l),
                 LocationName = ResolveLocationName(l),
                 GradeClassification = l.RoomTestConfiguration?.Room?.GradeClassification,
                 AlertLimit = l.AlertLimit,

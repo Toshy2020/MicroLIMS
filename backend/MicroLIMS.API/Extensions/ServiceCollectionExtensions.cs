@@ -423,6 +423,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InstrumentIngestService>();
         services.AddScoped<MediaMasterDataService>();
         services.AddScoped<OrganismMasterDataService>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationRecording>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationMasterData>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationAcceptance>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationRequirementService>();
+        services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.IdentificationSource>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IsolateService>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationService>();
+        services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationQueries>();
         services.AddScoped<TestDefinitionMasterDataService>();
         services.AddScoped<TestWorkflowStepMasterDataService>();
         services.AddScoped<TestStageReplicateMasterDataService>();

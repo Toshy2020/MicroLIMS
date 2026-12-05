@@ -61,6 +61,7 @@ export interface CoaMatrix {
 }
 
 export interface CoaSimpleRow {
+  identifiedOrganisms?: string[];
   kind: "Tested" | "NotApplicable" | "SupplierStated";
   sectionId: number | null;
   testOrderId: number;

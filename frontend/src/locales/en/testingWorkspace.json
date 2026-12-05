@@ -477,6 +477,8 @@
       "singleTest": "Test",
       "combinedTests": "Tests covered - record one combined result",
       "resultLabel": "Biochemical result",
+      "detectionReason": "Detection reason",
+      "identitySummaryHelper": "Leave blank to use the recorded final identities when available.",
       "resultHelper": "For example an IMViC pattern or API strip result.",
       "decisionQuestion": "Based on this result, is the organism Detected or Not Detected? This decision, not the free-text result alone, determines the final workflow result.",
       "noteReady": "The result and your decision are recorded in the audit trail.",

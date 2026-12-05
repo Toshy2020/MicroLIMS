@@ -7,7 +7,7 @@ import {
   ActionableGroupsResponse, BatchSelectMediaRequest, BatchSelectMediaResponse,
   TestWorkflowResult, TitrationContext, RecordTitrationResultRequest, SampleMoistureResult,
   RecordUvResultRequest, RecordOutsourcedResultRequest, ExternalReportDocument,
-  CountResultRequest, CountPreviewResult
+  CountResultRequest, CountPreviewResult, SubmitBiochemicalRequest, TestOrderLocationResponse
 } from "../types/testWorkflowTypes";
 
 // Extra request headers for a save (for example X-Draft-Started-At). Optional on every
@@ -230,8 +230,10 @@ export const TestWorkflowService = {
   ): Promise<TestWorkflowResult> =>
     apiClient.post(`/test-workflow/${testOrderId}/record-weight-variation-stage`, payload).then((r) => r.data.data),
 
-  getLocations: (testOrderId: number) =>
-    apiClient.get(`/test-workflow/${testOrderId}/locations`).then((r) => r.data.data),
+  getLocations: (testOrderId: number, signal?: AbortSignal) =>
+    apiClient.get<{ data: TestOrderLocationResponse[] }>(
+      `/test-workflow/${testOrderId}/locations`, signal ? { signal } : undefined
+    ).then((r) => r.data.data),
 
   closeIncubationWindow: (testOrderId: number) =>
     apiClient.post(`/test-workflow/${testOrderId}/close-incubation-window`).then((r) => r.data.data),
@@ -327,10 +329,8 @@ export const TestWorkflowService = {
   recordAnalystDecision: (testOrderId: number, decision: AnalystDecision): Promise<StepResultDto> =>
     apiClient.post(`/test-workflow/${testOrderId}/analyst-decision`, { decision }).then((r) => r.data.data),
 
-  submitBiochemical: (testOrderId: number, stepName: string, biochemicalResultText: string, organismDetected: boolean, config?: RequestHeadersConfig): Promise<StepResultDto> =>
-    apiClient.post(`/test-workflow/${testOrderId}/submit-biochemical`, {
-      stepName, biochemicalResultText, attachmentId: null, organismDetected
-    }, config).then((r) => r.data.data),
+  submitBiochemical: (testOrderId: number, request: SubmitBiochemicalRequest, config?: RequestHeadersConfig): Promise<StepResultDto> =>
+    apiClient.post(`/test-workflow/${testOrderId}/submit-biochemical`, request, config).then((r) => r.data.data),
 
   // Reviewer-only. No frontend UI calls this yet (see plan header) - the
   // method exists so a future review screen has something to call.

@@ -79,6 +79,8 @@
     "stabilityDashboard": "Stability dashboard",
     "storageConditions": "Storage conditions",
     "retainedSamples": "Retained samples",
+    "openIdentifications": "Open identifications",
+    "identificationQueues": "Identification queues",
     "storageLocations": "Storage locations",
     "retentionRules": "Retention rules",
     "disposal": "Disposal",

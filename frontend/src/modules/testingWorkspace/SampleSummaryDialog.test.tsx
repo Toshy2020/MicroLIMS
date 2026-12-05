@@ -9,6 +9,7 @@ import type { SampleSummary } from "./types/sampleSummaryTypes";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { labelService } from "../../services/labelService";
+import { identificationService } from "../../services/identificationService";
 import { actionAvailabilityService } from "../../services/actionAvailabilityService";
 import { oosInvestigationService } from "../../services/oosInvestigationService";
 import { retentionService } from "../../services/retentionService";
@@ -19,6 +20,10 @@ const mockCompleteReview = vi.fn();
 const mockDecideApproval = vi.fn();
 
 // Network boundary: the server's answer about each gated action.
+vi.mock("../../services/identificationService", () => ({
+  identificationService: { getRequirements: vi.fn(async () => []) }
+}));
+
 vi.mock("../../services/actionAvailabilityService", () => ({
   actionAvailabilityService: { get: vi.fn() }
 }));
@@ -403,6 +408,34 @@ describe("SampleSummaryDialog gated actions", () => {
     expect(mockDecideApproval).toHaveBeenCalledWith(
       77, "secret123", "Approve", undefined, undefined, undefined, undefined, undefined, 10
     );
+  }, 15000);
+
+  it("keeps approval enabled and signable while identifications are still open (decision F)", async () => {
+    mockGetSummary.mockResolvedValue(
+      createSample({
+        status: "UnderApproval",
+        sections: (createSample().sections ?? []).map((section) => ({ ...section, status: "UnderApproval" }))
+      })
+    );
+    mockDecideApproval.mockResolvedValue(undefined);
+    vi.mocked(identificationService.getRequirements).mockResolvedValue([
+      { sampleId: 77, testOrderId: 8, source: "EmRoom", sourceRef: 9, requiredCount: 1, identifiedCount: 0 }
+    ]);
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([
+      { action: "approval.approve", allowed: true, reason: null },
+      { action: "approval.reject", allowed: true, reason: null }
+    ]);
+    const user = userEvent.setup();
+
+    mountAt();
+
+    expect(await screen.findByText("1 open identification item. Sample approval is handled independently.")).toBeTruthy();
+    const submit = await screen.findByRole("button", { name: /Submit Decision/i });
+    expect(submit.getAttribute("aria-disabled")).toBeNull();
+    await user.click(submit);
+    await sign(user);
+    await waitFor(() => expect(mockDecideApproval).toHaveBeenCalledTimes(1));
+    vi.mocked(identificationService.getRequirements).mockResolvedValue([]);
   }, 15000);
 
   it("blocks review and approval via action-availability for Sample.CannotReviewOverrode / Sample.CannotApproveOverrode and shows override time with timezone and ended text", async () => {

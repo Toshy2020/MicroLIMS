@@ -166,6 +166,7 @@ export function previewModel(model: TestFormModel, lookups?: PreviewLookups): Pr
 
 function buildPreviewStripResponse(steps: PreviewStep[], previewName: string): CurrentStepResponse {
   return {
+    biochemicalSourcePlateResultId: null,
     testOrderId: 0,
     step: null,
     stepNumber: null,

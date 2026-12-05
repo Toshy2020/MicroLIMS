@@ -199,6 +199,8 @@ public class TestOrderSummaryDetailDto
     public ProvenanceSummaryDto? ProvenanceSummary { get; set; }
     public List<PathogenObservationDetailDto> PathogenObservations { get; set; } = new();
     public List<BiochemicalResultDetailDto> BiochemicalResults { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IdentifiedOrganisms { get; init; }
     public List<WorkflowHistoryDetailDto> WorkflowHistory { get; set; } = new();
 
     // EM/After Cleaning batch results - one row per location, populated
@@ -208,6 +210,8 @@ public class TestOrderSummaryDetailDto
 
 public class SampleLocationDetailDto
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ReportIsolateDto>? Isolates { get; init; }
     // The underlying physical location's stable identity (Room/MachinePart/
     // WaterSamplingPoint id, or the raw SampleLocation id as a last
     // resort) - NOT the display name. LocationName is free text and not
@@ -235,6 +239,8 @@ public class SampleLocationDetailDto
     public string? EnteredByName { get; set; }
     public DateTime? EnteredAt { get; set; }
 }
+
+public sealed record ReportIsolateDto(string Number, string? FinalIdentity, string? VoidReason);
 
 public class IncubationDetailDto
 {

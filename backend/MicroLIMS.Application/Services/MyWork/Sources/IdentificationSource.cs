@@ -1,7 +1,6 @@
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Services.Identification;
-using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
@@ -37,21 +36,13 @@ public sealed class IdentificationSource(IMicroLimsDbContext db, IdentificationR
             || ctx.ReadableSectionIds.Contains(id)).ToArray();
         var configure = ctx.Permissions.Contains(PermissionConstants.IdentificationConfigure);
         var confirm = ctx.Permissions.Contains(PermissionConstants.IdentificationConfirm);
-        var queue =
-            from attempt in db.Set<IdentificationAttempt>().AsNoTracking()
-            join isolate in db.Set<Isolate>().AsNoTracking() on attempt.IsolateId equals isolate.Id
-            join order in db.TestOrders.AsNoTracking() on isolate.TestOrderId equals order.Id
-            where sections.Contains(order.SectionId) && isolate.VoidedAtUtc == null
-                && ((configure && attempt.Status == IdentificationStatus.HeldUnmapped)
-                    || (confirm && attempt.Status == IdentificationStatus.AwaitingConfirmation
-                        && attempt.AnalystChoice != null && attempt.RecordedByUserId != ctx.UserId
-                        && attempt.ChosenByUserId != ctx.UserId))
-            select new IdentificationWorkRow
+        var queue = IdentificationQueries.Queue(db, sections, configure, confirm, ctx.UserId)
+            .Select(row => new IdentificationWorkRow
             {
-                SampleId = order.SampleId, TestOrderId = order.Id, SectionId = order.SectionId,
-                Source = attempt.Status == IdentificationStatus.HeldUnmapped ? "UnmappedName" : "ConfirmationNeeded",
-                SourceRef = attempt.Id, RequiredCount = 0, IdentifiedCount = 0
-            };
+                SampleId = row.SampleId, TestOrderId = row.TestOrderId, SectionId = row.SectionId,
+                Source = row.Status == IdentificationStatus.HeldUnmapped ? "UnmappedName" : "ConfirmationNeeded",
+                SourceRef = row.AttemptId, RequiredCount = 0, IdentifiedCount = 0
+            });
         return ctx.Permissions.Contains(PermissionConstants.TestWorkflowExecute)
             ? requirements.Query(sections).Concat(queue)
             : queue;

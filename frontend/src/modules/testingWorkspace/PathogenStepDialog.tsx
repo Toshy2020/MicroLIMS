@@ -134,6 +134,7 @@ export function PathogenStepDialog({ testOrderId, onClose }: Props) {
         <BiochemicalTestPanel
           testOrderId={testOrderId} step={step}
           confirmatoryOutcome={getConfirmatoryOutcome(current)}
+          sourcePlateResultId={current.biochemicalSourcePlateResultId}
           onSubmitted={handleSubmitted}
         />
       ) : (

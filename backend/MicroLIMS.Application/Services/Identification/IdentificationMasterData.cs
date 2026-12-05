@@ -11,7 +11,10 @@ namespace MicroLIMS.Application.Services.Identification;
 
 public sealed record MappingRequest(IdentificationMethod Method, string ReportedName, int? OrganismId, string? GenusOnly);
 public sealed record ThresholdRequest(IdentificationMethod Method, string? CardType, decimal MinConfidence);
-public sealed record MappingDto(int Id, IdentificationMethod Method, string ReportedName, int? OrganismId, string? GenusOnly);
+public sealed record MappingDto(int Id, IdentificationMethod Method, string ReportedName, int? OrganismId, string? GenusOnly)
+{
+    public string? OrganismName { get; init; }
+}
 public sealed record ThresholdDto(int Id, IdentificationMethod Method, string? CardType, decimal MinConfidence);
 
 public sealed class IdentificationMasterData(IMicroLimsDbContext db, PermissionService permissions)
@@ -22,7 +25,10 @@ public sealed class IdentificationMasterData(IMicroLimsDbContext db, PermissionS
         var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
         return await db.Set<OrganismNameMapping>().AsNoTracking().OrderBy(m => m.Id)
             .Skip(Offset(normalizedPage, size)).Take(size)
-            .Select(m => new MappingDto(m.Id, m.Method, m.ReportedName, m.OrganismId, m.GenusOnly)).ToListAsync(ct);
+            .Select(m => new MappingDto(m.Id, m.Method, m.ReportedName, m.OrganismId, m.GenusOnly)
+            {
+                OrganismName = db.Organisms.Where(o => o.Id == m.OrganismId).Select(o => o.ScientificName).FirstOrDefault()
+            }).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<ThresholdDto>> ListThresholdsAsync(int userId, int page, int pageSize, CancellationToken ct = default)
@@ -70,7 +76,11 @@ public sealed class IdentificationMasterData(IMicroLimsDbContext db, PermissionS
                 ApplyMapping(attempt, mapping);
 
             await db.SaveChangesAsync(ct);
-            return new MappingDto(mapping.Id, mapping.Method, mapping.ReportedName, mapping.OrganismId, mapping.GenusOnly);
+            return new MappingDto(mapping.Id, mapping.Method, mapping.ReportedName, mapping.OrganismId, mapping.GenusOnly)
+            {
+                OrganismName = await db.Organisms.AsNoTracking().Where(o => o.Id == mapping.OrganismId)
+                    .Select(o => o.ScientificName).FirstOrDefaultAsync(ct)
+            };
         }, ct);
 
     public Task<ThresholdDto> SetThresholdAsync(ThresholdRequest request, int userId, CancellationToken ct = default) =>

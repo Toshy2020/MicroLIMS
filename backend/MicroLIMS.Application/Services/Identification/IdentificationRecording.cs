@@ -42,6 +42,17 @@ public sealed class IdentificationRecording(
         return await (tracked ? isolates.AsQueryable() : isolates.AsNoTracking()).SingleAsync(i => i.Id == id, ct);
     }
 
+    internal sealed record IsolateSource(int TestOrderId, int? WorkflowStepResultId);
+
+    internal async Task<IsolateSource> ReadSourceAsync(int id, int userId, CancellationToken ct)
+    {
+        var source = await db.Set<Isolate>().AsNoTracking().Where(i => i.Id == id)
+            .Select(i => new IsolateSource(i.TestOrderId, i.WorkflowStepResultId)).SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException(MessageCodes.IdentificationIsolateNotFound, "The isolate was not found.");
+        await EnsureOrderAccessAsync(scope, userId, source.TestOrderId, SectionAccess.Read, ct);
+        return source;
+    }
+
     // The source row exists even before its first isolate is picked.
     internal static async Task LockSourcePlateAsync(IMicroLimsDbContext db, int plateId, CancellationToken ct)
     {
@@ -63,7 +74,10 @@ public sealed class IdentificationRecording(
         }
     }
 
-    internal static async Task<IReadOnlyList<TestWorkflowStep>> LoadBiochemicalStepsAsync(
+    internal sealed record BiochemicalStep(int Id, int StepOrder, string StepName, StepType StepType,
+        PhenotypicTestType? LegacyTest, IReadOnlyList<PhenotypicTestType> Tests);
+
+    internal static async Task<IReadOnlyList<BiochemicalStep>> LoadBiochemicalStepsAsync(
         IMicroLimsDbContext db, int resultId, CancellationToken ct)
     {
         var source = await (
@@ -78,19 +92,21 @@ public sealed class IdentificationRecording(
                 DefinitionId = definition.Id,
                 StepNumber = result.Incubation == null ? (int?)null : result.Incubation.StepNumber,
                 IncubationMatches = result.Incubation != null && result.Incubation.TestOrderId == result.TestOrderId
-                    && result.Incubation.StepName == result.StepName,
-                HasReading = result.StepType == StepType.SelectivePlating
-                    ? result.SelectivePlatingObservation != null
-                    : result.StepType == StepType.ConfirmatoryPlating && result.ConfirmatoryResult != null
-                        && result.ConfirmatoryObservations.Any()
+                    && result.Incubation.StepName == result.StepName
             }
         ).SingleOrDefaultAsync(ct);
-        if (source is null || !source.HasReading || !source.IncubationMatches || source.StepNumber is null)
+        if (source is null || !source.IncubationMatches || source.StepNumber is null)
+            return [];
+
+        // The same "plate has been read" rule the current-step view applies.
+        if (!await db.WorkflowStepResults.AsNoTracking().Where(r => r.Id == resultId)
+                .Where(WorkflowPlating.HasReading).AnyAsync(ct))
             return [];
 
         var steps = await db.TestWorkflowSteps.AsNoTracking()
             .Where(step => step.TestDefinitionId == source.DefinitionId)
-            .Include(step => step.PhenotypicTests)
+            .Select(step => new BiochemicalStep(step.Id, step.StepOrder, step.StepName, step.StepType,
+                step.PhenotypicTestType, step.PhenotypicTests.Select(test => test.PhenotypicTestType).ToList()))
             .ToListAsync(ct);
         var atRecordedPosition = steps.Where(step => step.StepOrder == source.StepNumber).ToList();
         if (atRecordedPosition.Count != 1)
@@ -101,7 +117,7 @@ public sealed class IdentificationRecording(
             return [];
 
         return steps.Where(step => step.StepType == StepType.BiochemicalTest
-            && WorkflowPlating.FindPrecedingStep(steps, step.StepOrder)?.Id == plating.Id).ToList();
+            && WorkflowPlating.FindPrecedingStep(steps, step.StepOrder, s => s.StepOrder, s => s.StepType)?.Id == plating.Id).ToList();
     }
 
     internal static void EnsureOpen(Isolate isolate)

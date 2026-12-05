@@ -423,6 +423,7 @@ IcpWorkspaceController.Submit(Int32, SubmitHplcSampleRequest, CancellationToken)
 IcpWorkspaceController.SupersedeEvidence(Int32, IFormFile, String): SectionHead,Analyst
 IcpWorkspaceController.UploadEvidence(Int32, IFormFile, IcpEvidenceContext, IcpEvidenceKind, Nullable`1): SectionHead,Analyst
 IdentificationController.Accept(Int32, AcceptIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.AllowedSimpleTests(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.Choose(Int32, ChooseIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
 IdentificationController.Confirm(Int32, ConfirmIdentificationRequest, CancellationToken): SectionHead
 IdentificationController.Create(CreateIsolateRequest, CancellationToken): SectionHead,Reviewer,Analyst
@@ -431,9 +432,10 @@ IdentificationController.DeleteThreshold(Int32, CancellationToken): SectionHead
 IdentificationController.Get(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.GetRequirements(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.ListForLocation(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-IdentificationController.ListForOrder(Int32, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IdentificationController.ListForOrder(Int32, Int32, Int32, CancellationToken, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.ListMappings(Int32, Int32, CancellationToken): SectionHead
 IdentificationController.ListOpen(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+IdentificationController.ListQueue(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.ListThresholds(Int32, Int32, CancellationToken): SectionHead
 IdentificationController.Map(MappingRequest, CancellationToken): SectionHead
 IdentificationController.RecordKit(Int32, KitIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst

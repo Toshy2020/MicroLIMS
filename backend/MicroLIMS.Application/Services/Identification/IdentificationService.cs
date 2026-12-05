@@ -79,8 +79,8 @@ public sealed class IdentificationService(IMicroLimsDbContext db, ILabClock cloc
                 throw new BusinessRuleException(MessageCodes.IdentificationDuplicateSimpleTest,
                     "Record each simple test once per attempt.");
 
-            var allowed = await AllowedSimpleTestsAsync(isolate, ct);
-            if (!requested.IsSubsetOf(allowed) || requested.Any(t => t is PhenotypicTestType.Antibiogram or PhenotypicTestType.IdentificationKit))
+            var allowed = await AllowedSimpleTestsAsync(isolate.WorkflowStepResultId, ct);
+            if (!requested.IsSubsetOf(allowed))
                 throw new BusinessRuleException(MessageCodes.IdentificationSimpleTestNotAllowed,
                     "One or more simple tests are not allowed for this isolate.");
 
@@ -92,20 +92,29 @@ public sealed class IdentificationService(IMicroLimsDbContext db, ILabClock cloc
             };
         }, ct);
 
-    private async Task<IReadOnlyList<PhenotypicTestType>> AllowedSimpleTestsAsync(Isolate isolate, CancellationToken ct)
+    public async Task<IReadOnlyList<PhenotypicTestType>> GetAllowedSimpleTestsAsync(int isolateId, int userId,
+        CancellationToken ct = default)
     {
-        if (isolate.WorkflowStepResultId is not int id)
+        var source = await recording.ReadSourceAsync(isolateId, userId, ct);
+        return await AllowedSimpleTestsAsync(source.WorkflowStepResultId, ct);
+    }
+
+    private async Task<IReadOnlyList<PhenotypicTestType>> AllowedSimpleTestsAsync(int? sourcePlateId, CancellationToken ct)
+    {
+        if (sourcePlateId is not int id)
             return [PhenotypicTestType.Gram, PhenotypicTestType.Catalase, PhenotypicTestType.Oxidase, PhenotypicTestType.Coagulase];
 
         var steps = await IdentificationRecording.LoadBiochemicalStepsAsync(db, id, ct);
-        return steps.SelectMany(ConfiguredTests).Distinct().ToList();
+        return steps.SelectMany(ConfiguredTests)
+            .Where(t => t is not (PhenotypicTestType.Antibiogram or PhenotypicTestType.IdentificationKit))
+            .Distinct().ToList();
     }
 
-    private static IEnumerable<PhenotypicTestType> ConfiguredTests(TestWorkflowStep step)
+    private static IEnumerable<PhenotypicTestType> ConfiguredTests(IdentificationRecording.BiochemicalStep step)
     {
-        if (step.PhenotypicTests.Count > 0)
-            return step.PhenotypicTests.Select(test => test.PhenotypicTestType);
-        return step.PhenotypicTestType is { } legacy ? [legacy] : [];
+        if (step.Tests.Count > 0)
+            return step.Tests;
+        return step.LegacyTest is { } legacy ? [legacy] : [];
     }
 
     private static void ValidatePercentage(decimal? percentage)

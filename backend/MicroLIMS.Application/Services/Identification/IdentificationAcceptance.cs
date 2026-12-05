@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.Identification;
 
-public sealed record IdentityReplacement(int SectionHeadUserId, string Password, string Reason, uint? SampleVersion,
+public sealed record IdentityReplacement(string SectionHeadUsername, string Password, string Reason, uint? SampleVersion,
     PostDecisionApproval? QaApproval);
 public sealed record AcceptIdentificationRequest(IdentityReplacement? Replacement);
 public sealed record ChooseIdentificationRequest(IdentificationChoice Choice, string Reason, string? Genus);
@@ -100,7 +100,7 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         var signedReplacement = accepted && await EnsureReplacementAsync(attempt, isolate, request.Replacement, ct,
             userId, request.Password, request.Comment);
         if (!signedReplacement)
-            await SignAsync(attempt, userId, request.Password, request.Comment, request.Approve ? "Confirm" : "Reject", ct);
+            await SignAsync(attempt, userId, request.Password, request.Comment, request.Approve ? IdentificationDecision.Confirm : IdentificationDecision.Reject, ct);
 
         using var reason = AuditReasonScope.Append(db, request.Replacement?.Reason ?? request.Comment);
         attempt.ConfirmedByUserId = userId;
@@ -139,21 +139,19 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         var order = await db.TestOrders.AsNoTracking().Where(o => o.Id == isolate.TestOrderId)
             .Select(o => new { o.SampleId, o.SectionId }).SingleAsync(ct);
         await OosGate.LockSampleDecisionAsync(db, order.SampleId, ct);
-        var sample = await db.Samples.AsNoTracking().Where(s => s.Id == order.SampleId)
-            .Select(s => new { s.Status, s.ExpectedSampleId }).SingleAsync(ct);
-        var signed = await db.SampleSectionSignoffs.AsNoTracking().AnyAsync(s => s.SampleId == order.SampleId
-            && s.SectionId == order.SectionId && s.ReviewSignatureId != null, ct);
-        if (!signed && sample.Status is not (SampleStatus.Approved or SampleStatus.Rejected))
+        var context = await ReadReplacementContextAsync(db, order.SampleId, order.SectionId, ct);
+        if (!context.SignatureRequired)
             return false;
 
         if (approval == null || string.IsNullOrWhiteSpace(approval.Reason))
             throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignatureRequired,
                 "A Section Head signature and reason are required to replace this final identity.");
-        await RequireConfirmAsync(approval.SectionHeadUserId, ct);
-        await IdentificationRecording.EnsureOrderAccessAsync(scope, approval.SectionHeadUserId,
+        var signerId = await ResolveSignerAsync(approval.SectionHeadUsername, ct);
+        await RequireConfirmAsync(signerId, ct);
+        await IdentificationRecording.EnsureOrderAccessAsync(scope, signerId,
             isolate.TestOrderId, SectionAccess.Write, ct);
-        EnsureIndependent(attempt, approval.SectionHeadUserId);
-        if (sample.ExpectedSampleId != null)
+        EnsureIndependent(attempt, signerId);
+        if (context.QaApprovalRequired)
         {
             var previousVersion = db.ExpectedVersion;
             try
@@ -172,31 +170,55 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
             }
         }
 
-        var sameSignature = confirmer == approval.SectionHeadUserId && confirmationPassword == approval.Password;
+        var sameSignature = confirmer == signerId && confirmationPassword == approval.Password;
         var reason = approval.Reason.Trim();
         if (sameSignature && !string.IsNullOrWhiteSpace(confirmationComment))
             reason += $" | {confirmationComment.Trim()}";
-        await SignAsync(attempt, approval.SectionHeadUserId, approval.Password,
-            reason, "Replace final identity", ct);
+        await SignAsync(attempt, signerId, approval.Password,
+            reason, IdentificationDecision.ReplaceFinalIdentity, ct);
         return sameSignature;
     }
+
+    internal static Task<IdentityReplacementContext> ReadReplacementContextAsync(IMicroLimsDbContext db,
+        int sampleId, int sectionId, CancellationToken ct) =>
+        (from sample in db.Samples.AsNoTracking()
+         where sample.Id == sampleId
+         let required = sample.Status == SampleStatus.Approved || sample.Status == SampleStatus.Rejected
+             || db.SampleSectionSignoffs.AsNoTracking().Any(s => s.SampleId == sampleId
+                 && s.SectionId == sectionId && s.ReviewSignatureId != null)
+         select new IdentityReplacementContext(required, required && sample.ExpectedSampleId != null, sample.Version))
+        .SingleAsync(ct);
 
     private uint AttemptVersion(IdentificationAttempt attempt) => attempt.Version;
 
     private async Task SignAsync(IdentificationAttempt attempt, int userId, string? password, string? comment,
-        string decision, CancellationToken ct)
+        IdentificationDecision decision, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new BusinessRuleException(MessageCodes.IdentificationPasswordRequired, "Enter the signer's password.");
         try
         {
             await signatures.SignAsync(userId, password, SignatureMeaning.IdentificationConfirmed,
-                nameof(IdentificationAttempt), attempt.Id, $"[{decision}] (v{AttemptVersion(attempt)}) {comment}", null, ct);
+                nameof(IdentificationAttempt), attempt.Id, IdentificationSignatureComment.Format(decision, AttemptVersion(attempt), comment), null, ct);
         }
         catch (SignatureVerificationException)
         {
             throw new BusinessRuleException(MessageCodes.IdentificationPasswordInvalid, "The signature could not be verified.");
         }
+    }
+
+    // The signer is named by username, like the QA signer; the server resolves the account. An unknown or
+    // inactive username answers exactly as a wrong password does, so it cannot be used to probe accounts.
+    private async Task<int> ResolveSignerAsync(string? username, CancellationToken ct)
+    {
+        var lowered = username?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(lowered))
+            throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignatureRequired,
+                "A Section Head signature and reason are required to replace this final identity.");
+        var signerId = await db.Users.AsNoTracking().Where(u => u.Username.ToLower() == lowered && u.IsActive)
+            .Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        return signerId ?? throw new BusinessRuleException(MessageCodes.IdentificationPasswordInvalid,
+            "The signature could not be verified.");
     }
 
     private async Task RequireConfirmAsync(int userId, CancellationToken ct)

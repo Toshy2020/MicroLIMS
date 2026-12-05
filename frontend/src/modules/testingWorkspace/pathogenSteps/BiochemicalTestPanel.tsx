@@ -11,20 +11,29 @@ import { useBenchMode } from "../../../theme/BenchModeContext";
 import { OfflineDraftNotice, classifySaveFailure, draftHeaderArgs, useKeptOffline } from "../benchSave";
 import { StepActionBar, FixedMediumRow, ObservationOptions } from "./StepLayout";
 
+import { IsolatesPanel } from "../../identification/IsolatesPanel";
+import { SectionTitle } from "../../../components/SectionTitle";
+
 interface BiochemicalDraftValues {
   text: string;
   organismDetected: boolean | null;
+  detectionReason?: string;
 }
 
 // Explicit allow-list: analyst decision / phase is never stored in a draft.
 function pickBiochemicalDraft(v: BiochemicalDraftValues): Partial<BiochemicalDraftValues> {
-  return { text: v.text, organismDetected: v.organismDetected };
+  return {
+    text: v.text,
+    organismDetected: v.organismDetected,
+    ...(v.organismDetected && v.detectionReason ? { detectionReason: v.detectionReason } : {})
+  };
 }
 
 type DetectionChoice = "not-detected" | "detected";
 
 interface Props {
   testOrderId: number;
+  sourcePlateResultId: number | null;
   step: TestWorkflowStepDto;
   // Outcome of the completed ConfirmatoryPlating step, exactly as reported
   // by CompletedStepSummary.outcome ("AllConforming" | "Inconclusive" | null)
@@ -49,13 +58,15 @@ type Phase = "decision" | "form";
 // would never mount again). So on that specific error code, the correct
 // recovery is unconditional: stop showing the decision UI and fall
 // through to the biochemical form - never string-match the message.
-export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, onSubmitted }: Props) {
-  const { t } = useTranslation("testingWorkspace");
+export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, confirmatoryOutcome, onSubmitted }: Props) {
+  const { t } = useTranslation(["testingWorkspace", "identification"]);
   const { benchMode } = useBenchMode();
   const [keptOffline, setKeptOffline] = useKeptOffline();
   const [phase, setPhase] = useState<Phase>(confirmatoryOutcome === "AllConforming" ? "decision" : "form");
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [detectionReason, setDetectionReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   // Never inferred from the free-text result - an earlier version of this
   // workflow always finalized as Detected regardless of what the result
@@ -73,7 +84,7 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
     recordKey: `${testOrderId}:${step.stepName}`,
     recordVersion: null,
     title: `${step.stepName}: #${testOrderId}`,
-    values: { text, organismDetected },
+    values: { text, organismDetected, detectionReason },
     pick: pickBiochemicalDraft,
     enabled: benchMode && phase === "form"
   });
@@ -81,6 +92,7 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
   const restoreDraft = () => {
     const saved = draft.acceptRestore();
     if (!saved) return;
+    setDetectionReason(saved.detectionReason ?? "");
     if (typeof saved.text === "string") setText(saved.text);
     if (typeof saved.organismDetected === "boolean" || saved.organismDetected === null) {
       setOrganismDetected(saved.organismDetected);
@@ -108,11 +120,19 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
 
   const submit = async () => {
     setFormError(null);
-    if (!text.trim()) { setFormError(t("pathogenSteps.biochemical.enterResult")); return; }
     if (organismDetected === null) { setFormError(t("pathogenSteps.biochemical.selectDetected")); return; }
+    setSubmitting(true);
     try {
       await TestWorkflowService.submitBiochemical(
-        testOrderId, step.stepName, text.trim(), organismDetected, ...draftHeaderArgs(draft.submitHeaders())
+        testOrderId,
+        {
+          stepName: step.stepName,
+          biochemicalResultText: text.trim() || null,
+          attachmentId: null,
+          organismDetected,
+          detectionReason: organismDetected ? detectionReason.trim() || null : null
+        },
+        ...draftHeaderArgs(draft.submitHeaders())
       );
       await draft.onSubmitted();
       setKeptOffline(false);
@@ -127,6 +147,8 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
       } else {
         setFormError(workflowErrorDisplayMessage(parseWorkflowError(e)));
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -153,8 +175,6 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
   }
 
   const types = step.phenotypicTestTypes?.length ? step.phenotypicTestTypes : (step.phenotypicTestType ? [step.phenotypicTestType] : []);
-  const canSubmit = Boolean(text.trim()) && organismDetected !== null;
-
   return (
     <Stack spacing={2}>
       {benchMode && <DraftRestoreNotice startedAt={draft.restoredStartedAt} onRestore={restoreDraft} onDiscard={() => void draft.discard()} />}
@@ -171,11 +191,15 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
           mediaName={types.map((tp) => t(`pathogenSteps.biochemical.types.${tp}`, { defaultValue: tp })).join(", ")}
         />
       )}
+      <SectionTitle>{t("isolates", { ns: "identification" })}</SectionTitle>
+      {sourcePlateResultId != null ? (
+        <IsolatesPanel key={sourcePlateResultId} testOrderId={testOrderId} workflowStepResultId={sourcePlateResultId} />
+      ) : <Alert severity="info">{t("unreadSourcePlate", { ns: "identification" })}</Alert>}
       <TextField
         id="biochemical-result"
-        multiline minRows={4} required label={t("pathogenSteps.biochemical.resultLabel")} value={text}
+        multiline minRows={4} label={t("pathogenSteps.biochemical.resultLabel")} value={text}
         onChange={(e) => setText(e.target.value)}
-        helperText={t("pathogenSteps.biochemical.resultHelper")}
+        helperText={t("pathogenSteps.biochemical.identitySummaryHelper")}
         slotProps={{ inputLabel: { shrink: true } }}
       />
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -187,8 +211,16 @@ export function BiochemicalTestPanel({ testOrderId, step, confirmatoryOutcome, o
         onChange={(v) => setOrganismDetected(v === "detected")}
         options={detectionOptions}
       />
-      <StepActionBar note={canSubmit ? t("pathogenSteps.biochemical.noteReady") : t("pathogenSteps.biochemical.noteIncomplete")}>
-        <Button variant="contained" disabled={!canSubmit} onClick={submit}>{t("pathogenSteps.biochemical.submitResult")}</Button>
+      {organismDetected && (
+        <TextField
+          label={t("pathogenSteps.biochemical.detectionReason")}
+          value={detectionReason}
+          onChange={(event) => setDetectionReason(event.target.value)}
+          multiline
+        />
+      )}
+      <StepActionBar note={organismDetected === null ? t("pathogenSteps.biochemical.selectDetected") : t("pathogenSteps.biochemical.noteReady")}>
+        <Button variant="contained" disabled={organismDetected === null} loading={submitting} onClick={submit}>{t("pathogenSteps.biochemical.submitResult")}</Button>
       </StepActionBar>
     </Stack>
   );

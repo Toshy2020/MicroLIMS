@@ -7,6 +7,7 @@ import { pathogenObservationLabel } from "../utils/pathogenObservationLabel";
 import { formatDate } from "./summaryFormatting";
 import { LocationResultsTable, SummaryField } from "./SummaryCards";
 import { AnalysisResultBlock } from "./AnalysisBlocks";
+import { OrderLocationIsolates } from "../../identification/OrderLocationIsolates";
 
 // Final Result Section component (Separated from Incubation)
 export function FinalResultBlock({ order }: { order: TestOrderSummaryDetail }) {
@@ -41,6 +42,7 @@ export function FinalResultBlock({ order }: { order: TestOrderSummaryDetail }) {
       </Typography>
 
       {hasLocations && <LocationResultsTable locations={order.locations} />}
+      {hasLocations && <OrderLocationIsolates testOrderId={order.testOrderId} />}
 
       {!hasLocations && hasCountReadings && (
         <Stack spacing={1.5}>

@@ -35,7 +35,7 @@
 **Status:** Active
 
 ### URS-IDN-004
-**Requirement:** Hold unmapped instrument and kit names for Section Head mapping to the controlled list. Apply Section Head confidence thresholds, support analyst choice and signed confirmation, and preserve each accepted identity in history. Decision G requires a reasoned analyst choice and a Section Head signature for every simple-tests final identity. Decision H treats a signed review in the section of the isolate or an Approved or Rejected sample as post-approval for replacement of a final identity. Future work includes Section Head room and sampling-point settings under `Identification.Configure` (E4 design §5.7).
+**Requirement:** Hold unmapped instrument and kit names for Section Head mapping to the controlled list. Lead decision 2026-12-05: there are no room or sampling-point settings, and the identification requirement stays fixed per decision F. Apply Section Head confidence thresholds, support analyst choice and signed confirmation, and preserve each accepted identity in history. Decision G requires a reasoned analyst choice and a Section Head signature for every simple-tests final identity. Decision H treats a signed review in the section of the isolate or an Approved or Rejected sample as post-approval for replacement of a final identity.
 **GxP:** Yes
 **Status:** Active
 
@@ -45,6 +45,6 @@
 **Status:** Active
 
 ### URS-IDN-006
-**Requirement:** Support identification at the bench with method-specific entry, Section Head queues, and identity in applicable reports and certificates. Support configured VITEK 2 import and matching after real export files are available.
+**Requirement:** Support identification at the bench with method-specific entry, Section Head queues, and identity in applicable reports and certificates. Lead decision 2026-12-05: reports list every recorded isolate and final identity per location of any type, while the requirement stays limited to rooms and water points. Support configured VITEK 2 import and matching after real export files are available.
 **GxP:** Yes
 **Status:** Active

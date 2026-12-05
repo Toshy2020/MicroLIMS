@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MicroLIMS.Application.DTOs;
 
 // The Certificate of Analysis content, decided on the server (see
@@ -115,6 +117,8 @@ public class CoaSimpleResultDto
 
 public class CoaSimpleRowDto
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IdentifiedOrganisms { get; init; }
     // "Tested", "NotApplicable" or "SupplierStated".
     public string Kind { get; set; } = "Tested";
     // The laboratory a not-applicable row belongs to; null when it is not

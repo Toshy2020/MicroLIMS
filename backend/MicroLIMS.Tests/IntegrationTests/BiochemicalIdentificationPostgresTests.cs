@@ -1,4 +1,10 @@
 using MicroLIMS.Application.Services.Identification;
+using MicroLIMS.API.Controllers;
+using MicroLIMS.Shared.Responses;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using System.Text.Json;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Domain.Entities.Identification;
@@ -20,6 +26,141 @@ namespace MicroLIMS.Tests.IntegrationTests;
 public sealed class BiochemicalIdentificationPostgresTests(PostgresTestFixture fixture)
 {
     private readonly IdentificationPostgresSetup _setup = new(fixture);
+
+    [PostgresFact]
+    public async Task Current_biochemical_read_resolves_each_source_segment_and_refuses_outside_section()
+    {
+        var s = await _setup.SeedAsync(submitPlating: true, separateLocationOrder: true);
+        int laterPlateId;
+        int firstIncubationId;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var first = await arrange.WorkflowStepResults.AsNoTracking().Where(p => p.Id == s.Plating)
+                .Select(p => new { p.IncubationId, p.Incubation!.MediaId, p.Incubation.IncubatorEquipmentId })
+                .SingleAsync();
+            firstIncubationId = first.IncubationId;
+            var laterPlate = new WorkflowStepResult
+            {
+                TestOrderId = s.Order, StepName = "Plate B", StepType = StepType.ConfirmatoryPlating,
+                SubmittedByUserId = s.Actor, SubmittedAtUtc = Now.UtcDateTime,
+                Incubation = new Incubation
+                {
+                    TestOrderId = s.Order, StepName = "Plate B", StepNumber = 4, MediaId = first.MediaId,
+                    IncubatorEquipmentId = first.IncubatorEquipmentId, StartedAt = Now.UtcDateTime.AddDays(-1),
+                    CompletedAt = Now.UtcDateTime
+                }
+            };
+            arrange.WorkflowStepResults.Add(laterPlate);
+            await arrange.SaveChangesAsync();
+            laterPlateId = laterPlate.Id;
+        }
+
+        TestWorkflowController Controller(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db, int actor)
+        {
+            var engine = Workflow(db);
+            var eligibility = TestServiceFactory.IncubatorEligibility(db);
+            return new TestWorkflowController(engine, new TestWorkflowQueryService(db, eligibility,
+                TestServiceFactory.AppearanceSnapshot(db)), new UserSectionScopeService(db),
+                new GroupedTestActionService(db, engine, eligibility), new CurrentStepViewService(db, engine))
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext
+                    {
+                        User = new ClaimsPrincipal(new ClaimsIdentity(
+                            [new Claim(ClaimTypes.NameIdentifier, actor.ToString())], "TestAuth"))
+                    }
+                }
+            };
+        }
+
+        await using (var read = _setup.Act(s.Actor))
+        {
+            var ok = Assert.IsType<OkObjectResult>(await Controller(read, s.Actor).GetCurrentStep(s.Order));
+            var envelope = Assert.IsType<ApiResponse<object>>(ok.Value);
+            var data = JsonSerializer.SerializeToElement(envelope.Data);
+            Assert.Equal(s.Plating, data.GetProperty("biochemicalSourcePlateResultId").GetInt32());
+
+            var details = await Workflow(read).GetCurrentStepDetailsAsync(s.Order);
+            var view = new CurrentStepViewService(read, Workflow(read));
+            var laterStep = Assert.Single(details.Definition.Steps, step => step.StepOrder == 5);
+            Assert.Null(await view.ResolveBiochemicalSourcePlateAsync(s.Order, details.Definition, laterStep));
+        }
+        await using (var read = _setup.Act(s.OutsideActor))
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                Controller(read, s.OutsideActor).GetCurrentStep(s.Order));
+
+        var firstIsolate = await _setup.CreateAsync(s, plating: true);
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        async Task ConfirmIdentityAsync(IsolateDto isolate, PhenotypicTestType type)
+        {
+            AttemptDto choice;
+            await using (var act = _setup.Act(s.Actor))
+            {
+                var attempt = await Attempts(act).RecordSimpleTestsAsync(isolate.Id, new(null, [new(type, "Observed", null)]), s.Actor);
+                choice = await _setup.Acceptance(act).ChooseAsync(attempt.Id, isolate.Version,
+                    new(IdentificationChoice.MorphologyOnly, "Reviewed result", null), s.Actor);
+            }
+            await using var sign = _setup.Act(head);
+            await _setup.Acceptance(sign).ConfirmAsync(choice.Id, isolate.Version,
+                new(true, Password, null, choice.Version, null), head);
+        }
+
+        await ConfirmIdentityAsync(firstIsolate, PhenotypicTestType.Gram);
+        await using (var act = _setup.Act(s.Actor))
+            await Workflow(act).SubmitBiochemicalAsync(s.Order, "Biochemical 2", "Recorded observation", null, false, s.Actor);
+        await using (var act = _setup.Act(s.Actor))
+            await Workflow(act).SubmitBiochemicalAsync(s.Order, "Biochemical 3", "Recorded identity", null, false, s.Actor);
+
+        await using (var read = _setup.Act(s.Actor))
+        {
+            var ok = Assert.IsType<OkObjectResult>(await Controller(read, s.Actor).GetCurrentStep(s.Order));
+            var envelope = Assert.IsType<ApiResponse<object>>(ok.Value);
+            Assert.Equal(JsonValueKind.Null, JsonSerializer.SerializeToElement(envelope.Data)
+                .GetProperty("biochemicalSourcePlateResultId").ValueKind);
+        }
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var plate = await arrange.WorkflowStepResults.Include(p => p.Incubation).ThenInclude(i => i!.Media)
+                .SingleAsync(p => p.Id == laterPlateId);
+            plate.ConfirmatoryResult = ConfirmatoryResult.Inconclusive;
+            plate.ConfirmatoryObservations.Add(new ConfirmatoryPlateObservation
+            {
+                MaterialId = plate.Incubation?.Media?.MaterialId ?? throw new InvalidOperationException(),
+                Observation = GrowthObservation.GrowthConforming, RecordedByUserId = s.Actor, RecordedAtUtc = Now.UtcDateTime
+            });
+            await arrange.SaveChangesAsync();
+        }
+        IsolateDto secondIsolate;
+        await using (var act = _setup.Act(s.Actor))
+            secondIsolate = await Isolates(act).CreateAsync(new(laterPlateId, null, null, null, "Second colony"), s.Actor);
+        await using (var read = _setup.Act(s.Actor))
+        {
+            var ok = Assert.IsType<OkObjectResult>(await Controller(read, s.Actor).GetCurrentStep(s.Order));
+            var envelope = Assert.IsType<ApiResponse<object>>(ok.Value);
+            Assert.Equal(laterPlateId, JsonSerializer.SerializeToElement(envelope.Data)
+                .GetProperty("biochemicalSourcePlateResultId").GetInt32());
+            var queries = new IdentificationQueries(read, new UserSectionScopeService(read));
+            var listed = Assert.Single(await queries.ListForOrderAsync(s.Order, s.Actor, 1, 25,
+                workflowStepResultId: laterPlateId));
+            Assert.Equal(secondIsolate.Id, listed.Id);
+            Assert.Equal(laterPlateId, listed.WorkflowStepResultId);
+        }
+        await ConfirmIdentityAsync(secondIsolate, PhenotypicTestType.Catalase);
+        await using (var act = _setup.Act(s.Actor))
+            await Workflow(act).SubmitBiochemicalAsync(s.Order, "Biochemical 5", "Recorded second identity", null, false, s.Actor);
+
+        await using var check = fixture.CreateDbContext();
+        var firstResult = await check.WorkflowStepResults.AsNoTracking()
+            .SingleAsync(r => r.TestOrderId == s.Order && r.StepName == "Biochemical 2");
+        Assert.Equal(firstIncubationId, firstResult.IncubationId);
+        var secondResult = await check.WorkflowStepResults.AsNoTracking()
+            .SingleAsync(r => r.TestOrderId == s.Order && r.StepName == "Biochemical 5");
+        Assert.Equal(await check.WorkflowStepResults.AsNoTracking().Where(r => r.Id == laterPlateId)
+            .Select(r => r.IncubationId).SingleAsync(), secondResult.IncubationId);
+        await AuditAsync(check, nameof(WorkflowStepResult), firstResult.Id, s.Actor, "Create");
+        await AuditAsync(check, nameof(WorkflowStepResult), secondResult.Id, s.Actor, "Create");
+    }
 
     [PostgresFact]
     public async Task Earlier_step_needs_isolate_and_last_step_needs_final_identity()

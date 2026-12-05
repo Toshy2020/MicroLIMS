@@ -39,6 +39,14 @@ export interface TestWorkflowResult {
 
 export type ConfirmatoryResult = "AllConforming" | "Inconclusive";
 
+export interface SubmitBiochemicalRequest {
+  stepName: string;
+  biochemicalResultText: string | null;
+  attachmentId: number | null;
+  organismDetected: boolean;
+  detectionReason?: string | null;
+}
+
 export type AnalystDecision = "SubmitAsDetected" | "ProceedToBiochemical";
 
 export interface TestWorkflowStepDto {
@@ -156,7 +164,24 @@ export interface CurrentStepLocationItem {
   text: string | null;
 }
 
+export interface TestOrderLocationResponse {
+  id: number;
+  locationType: string;
+  locationName: string;
+  gradeClassification: string | null;
+  alertLimit: string | null;
+  actionLimit: string | null;
+  specLimit: string | null;
+  cfuResult: number | null;
+  calculatedResult: number | null;
+  reportedResult: string | null;
+  rawReadings: string | null;
+  status: string | null;
+  enteredAt: string | null;
+}
+
 export interface CurrentStepResponse extends TestOrderSop {
+  biochemicalSourcePlateResultId: number | null;
   testOrderId: number;
   outsourcedToLab?: string | null;
   status?: string;

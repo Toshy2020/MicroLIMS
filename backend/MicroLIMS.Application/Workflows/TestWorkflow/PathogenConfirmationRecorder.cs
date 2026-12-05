@@ -773,10 +773,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 $"Step \"{stepName}\" has no preceding selective or confirmatory plating step configured - check Test Master.",
                 new Dictionary<string, string> { ["step"] = stepName });
 
-        var precedingResult = await _db.WorkflowStepResults
-            .Where(r => r.TestOrderId == testOrderId && r.StepName == precedingPlateStep.StepName
-                && r.StepType == precedingPlateStep.StepType)
-            .OrderByDescending(r => r.Id)
+        var precedingResult = await WorkflowPlating.PrecedingResults(_db, testOrderId, precedingPlateStep)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.PathogenPrecedingStepNotCompleted,

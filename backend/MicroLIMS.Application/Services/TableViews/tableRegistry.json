@@ -1029,5 +1029,89 @@
       { "key": "removedReason", "label": "Removal reason", "defaultVisible": true }
     ],
     "filters": []
+  },
+  {
+    "key": "identification.open",
+    "title": "Open identifications",
+    "idColumn": "sampleId",
+    "columns": [
+      { "key": "sampleId", "label": "Sample ID", "defaultVisible": true },
+      { "key": "testOrderId", "label": "Test order ID", "defaultVisible": true },
+      { "key": "source", "label": "Source", "defaultVisible": true },
+      { "key": "sourceRef", "label": "Source reference", "defaultVisible": true },
+      { "key": "requiredCount", "label": "Required", "defaultVisible": true },
+      { "key": "identifiedCount", "label": "Identified", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "identification.isolates",
+    "title": "Isolates",
+    "idColumn": "number",
+    "columns": [
+      { "key": "number", "label": "Isolate number", "defaultVisible": true },
+      { "key": "medium", "label": "Medium", "defaultVisible": true },
+      { "key": "plateRef", "label": "Plate reference", "defaultVisible": true },
+      { "key": "colonyDescription", "label": "Colony description", "defaultVisible": true },
+      { "key": "pickedByName", "label": "Picked by", "defaultVisible": true },
+      { "key": "pickedAtUtc", "label": "Picked at", "defaultVisible": true },
+      { "key": "finalAttemptId", "label": "Final identity", "defaultVisible": true },
+      { "key": "voidReason", "label": "Void reason", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "identification.attempts",
+    "title": "Identification attempts",
+    "idColumn": "method",
+    "columns": [
+      { "key": "method", "label": "Method", "defaultVisible": true },
+      { "key": "reportedName", "label": "Reported organism name", "defaultVisible": true },
+      { "key": "organismId", "label": "Mapped identity", "defaultVisible": true },
+      { "key": "confidence", "label": "Confidence (%)", "defaultVisible": true },
+      { "key": "appliedMinConfidence", "label": "Applied confidence threshold", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "analystChoice", "label": "Analyst choice", "defaultVisible": true },
+      { "key": "choiceReason", "label": "Choice reason", "defaultVisible": true },
+      { "key": "chosenByName", "label": "Chosen by", "defaultVisible": true },
+      { "key": "confirmedAtUtc", "label": "Signature meaning", "defaultVisible": true },
+      { "key": "finalIdentity", "label": "Final identity", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "identification.queue",
+    "title": "Identification queues",
+    "idColumn": "isolateNumber",
+    "columns": [
+      { "key": "isolateNumber", "label": "Isolate number", "defaultVisible": true },
+      { "key": "method", "label": "Method", "defaultVisible": true },
+      { "key": "reportedName", "label": "Reported organism name", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "identification.thresholds",
+    "title": "Confidence thresholds",
+    "idColumn": "method",
+    "columns": [
+      { "key": "method", "label": "Method", "defaultVisible": true },
+      { "key": "cardType", "label": "Card type", "defaultVisible": true },
+      { "key": "minConfidence", "label": "Applied confidence threshold", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "identification.mappings",
+    "title": "Organism name mappings",
+    "idColumn": "reportedName",
+    "columns": [
+      { "key": "method", "label": "Method", "defaultVisible": true },
+      { "key": "reportedName", "label": "Reported organism name", "defaultVisible": true },
+      { "key": "organismName", "label": "Organism", "defaultVisible": true },
+      { "key": "genusOnly", "label": "Genus", "defaultVisible": true }
+    ],
+    "filters": []
   }
 ]

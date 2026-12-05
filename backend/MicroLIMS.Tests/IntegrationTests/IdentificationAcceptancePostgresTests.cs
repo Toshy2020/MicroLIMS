@@ -225,6 +225,59 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
     }
 
     [PostgresFact]
+    public async Task Replacement_read_changes_after_sample_decision_without_section_signoff()
+    {
+        var s = await _setup.SeedAsync();
+        var isolate = await _setup.CreateAsync(s);
+        var head = await _setup.AddActorAsync(s, RoleType.SectionHead);
+        AttemptDto choice;
+        await using (var act = _setup.Act(s.Actor))
+        {
+            var attempt = await Attempts(act).RecordSimpleTestsAsync(isolate.Id,
+                new(null, [new(PhenotypicTestType.Gram, "Observed", "Recorded morphology")]), s.Actor);
+            choice = await _setup.Acceptance(act).ChooseAsync(attempt.Id, isolate.Version,
+                new(IdentificationChoice.MorphologyOnly, "Reviewed evidence", null), s.Actor);
+        }
+        await using (var sign = _setup.Act(head))
+            await _setup.Acceptance(sign).ConfirmAsync(choice.Id, isolate.Version,
+                new(true, Password, null, choice.Version, null), head);
+        await AssertConfirmedAsync(isolate, choice, head);
+
+        IsolateDetails before;
+        await using (var read = _setup.Act(s.Actor))
+            before = await new IdentificationQueries(read, new UserSectionScopeService(read)).GetAsync(isolate.Id, s.Actor, 1, 25);
+        Assert.False(before.ReplacementContext.SignatureRequired);
+        Assert.False(before.ReplacementContext.QaApprovalRequired);
+        var disclosed = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<IdentificationManifestation>>(
+            Assert.Single(before.Attempts).Signatures));
+        await using (var check = fixture.CreateDbContext())
+        {
+            var signature = await check.ElectronicSignatures.AsNoTracking().SingleAsync(sig =>
+                sig.EntityType == nameof(IdentificationAttempt) && sig.EntityId == choice.Id);
+            Assert.Equal(new IdentificationManifestation(signature.UserFullNameSnapshot, signature.SignedAt,
+                signature.MeaningOfSignature, choice.Version, IdentificationDecision.Confirm), disclosed);
+        }
+
+        int sampleId;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            sampleId = await arrange.TestOrders.AsNoTracking().Where(o => o.Id == s.Order).Select(o => o.SampleId).SingleAsync();
+            var sample = await arrange.Samples.SingleAsync(row => row.Id == sampleId);
+            sample.Status = SampleStatus.Rejected;
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var read = _setup.Act(s.Actor))
+        {
+            var after = await new IdentificationQueries(read, new UserSectionScopeService(read)).GetAsync(isolate.Id, s.Actor, 1, 25);
+            Assert.True(after.ReplacementContext.SignatureRequired);
+            Assert.False(after.ReplacementContext.QaApprovalRequired);
+        }
+        await using var persisted = fixture.CreateDbContext();
+        Assert.False(await persisted.SampleSectionSignoffs.AsNoTracking().AnyAsync(s => s.SampleId == sampleId));
+    }
+
+    [PostgresFact]
     public async Task Identity_change_after_approval_refused()
     {
         var cases = from decided in new[] { false, true }
@@ -309,6 +362,16 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                     row.SampleId == sampleId && row.SectionId == s.Section && row.ReviewSignatureId != null));
             }
 
+            await using (var read = _setup.Act(s.Actor))
+            {
+                var details = await new IdentificationQueries(read, new UserSectionScopeService(read))
+                    .GetAsync(isolate.Id, s.Actor, 1, 25);
+                Assert.True(details.ReplacementContext.SignatureRequired);
+                Assert.Equal(scenario.Sap, details.ReplacementContext.QaApprovalRequired);
+                Assert.Equal(sampleVersion, details.ReplacementContext.SampleVersion);
+                Assert.All(details.Attempts, attempt => Assert.Null(attempt.Signatures));
+            }
+
             var actor = scenario.Confirm ? head : s.Actor;
             async Task ReplaceAsync(IdentityReplacement? replacement)
             {
@@ -347,7 +410,10 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             }
 
             await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignatureRequired, null);
-            var authorization = new IdentityReplacement(head, Password, "Replace with newer result", sampleVersion, null);
+            string headUsername;
+            await using (var names = fixture.CreateDbContext())
+                headUsername = await names.Users.AsNoTracking().Where(u => u.Id == head).Select(u => u.Username).SingleAsync();
+            var authorization = new IdentityReplacement(headUsername, Password, "Replace with newer result", sampleVersion, null);
             int? qaId = null;
             if (scenario.Sap)
             {
@@ -357,6 +423,12 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 var username = await check.Users.AsNoTracking().Where(u => u.Id == qaId).Select(u => u.Username).SingleAsync();
                 authorization = authorization with { QaApproval = new PostDecisionApproval(username, Password, "QA replacement approval") };
             }
+            // The signer is named by username and resolved by the server: a blank or unknown username, or one
+            // that is not a Section Head of this section, is refused before anything is signed.
+            await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignatureRequired,
+                authorization with { SectionHeadUsername = "  " });
+            await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
+                authorization with { SectionHeadUsername = $"no.such.user.{Guid.NewGuid():N}" });
             await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
                 authorization with { Password = "Wrong replacement password" }, wrongPassword: true);
             await ReplaceAsync(authorization);
@@ -375,6 +447,25 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             Assert.Equal(head, signature.UserId);
             Assert.Equal(SignatureMeaning.IdentificationConfirmed, signature.MeaningOfSignature);
             Assert.Contains($"(v{second.Version})", signature.Comment);
+
+            await using (var read = _setup.Act(s.Actor))
+            {
+                var queries = new IdentificationQueries(read, new UserSectionScopeService(read));
+                var details = await queries.GetAsync(isolate.Id, s.Actor, 1, 25);
+                var item = Assert.Single(details.Attempts, attempt => attempt.Id == second.Id);
+                var manifestation = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<IdentificationManifestation>>(item.Signatures));
+                Assert.Equal(signature.UserFullNameSnapshot, manifestation.PrintedName);
+                Assert.Equal(signature.SignedAt, manifestation.SignedAtUtc);
+                Assert.Equal(signature.MeaningOfSignature, manifestation.Meaning);
+                Assert.Equal(second.Version, manifestation.SignedAttemptVersion);
+                Assert.Equal(IdentificationDecision.ReplaceFinalIdentity, manifestation.Decision);
+                Assert.Equal(manifestation, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<IdentificationManifestation>>(
+                    Assert.Single(await queries.ListForLocationAsync(s.Room, s.Actor, 1, 25)).FinalIdentitySignatures)));
+                Assert.Null(Assert.Single(details.Attempts, attempt => attempt.Id == first.Id).Signatures);
+            }
+            await using (var read = _setup.Act(s.OutsideActor))
+                await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                    new IdentificationQueries(read, new UserSectionScopeService(read)).GetAsync(isolate.Id, s.OutsideActor, 1, 25));
 
             var recordKey = isolate.Id.ToString();
             var audits = await final.AuditLogs.AsNoTracking().Where(a => a.EntityName == nameof(Isolate)

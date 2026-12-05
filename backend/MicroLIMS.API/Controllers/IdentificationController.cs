@@ -56,12 +56,17 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
         Result(await attempts.RecordVitekManualAsync(id, request, UserId, ct));
 
     [HttpGet("test-orders/{id:int}/isolates")]
-    public async Task<IActionResult> ListForOrder(int id, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
-        Result(await queries.ListForOrderAsync(id, UserId, page, pageSize, ct));
+    public async Task<IActionResult> ListForOrder(int id, int page = 1, int pageSize = 50,
+        CancellationToken ct = default, int? workflowStepResultId = null) =>
+        Result(await queries.ListForOrderAsync(id, UserId, page, pageSize, ct, workflowStepResultId));
 
     [HttpGet("sample-locations/{id:int}/isolates")]
     public async Task<IActionResult> ListForLocation(int id, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
         Result(await queries.ListForLocationAsync(id, UserId, page, pageSize, ct));
+
+    [HttpGet("isolates/{id:int}/allowed-simple-tests")]
+    public async Task<IActionResult> AllowedSimpleTests(int id, CancellationToken ct = default) =>
+        Result(await attempts.GetAllowedSimpleTestsAsync(id, UserId, ct));
 
     [HttpGet("isolates/{id:int}")]
     public async Task<IActionResult> Get(int id, int attemptPage = 1, int attemptPageSize = 50, CancellationToken ct = default) =>
@@ -121,6 +126,10 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
     [HttpGet("open")]
     public async Task<IActionResult> ListOpen(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
         Result(await requirements.ListOpenAsync(await scope.GetReadableSectionIdsAsync(UserId, ct), page, pageSize, ct));
+
+    [HttpGet("queue")]
+    public async Task<IActionResult> ListQueue(int page = 1, int pageSize = 25, CancellationToken ct = default) =>
+        Result(await queries.ListQueueAsync(UserId, page, pageSize, ct));
 
     [HttpGet("samples/{id:int}/requirements")]
     public async Task<IActionResult> GetRequirements(int id, CancellationToken ct = default)

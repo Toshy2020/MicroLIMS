@@ -119,6 +119,29 @@ public sealed class IdentificationAttemptPostgresTests(PostgresTestFixture fixtu
     }
 
     [PostgresFact]
+    public async Task Allowed_simple_tests_read_returns_location_and_plate_segment_sets_and_refuses_outside_section()
+    {
+        var s = await _setup.SeedAsync(submitPlating: true);
+        var location = await _setup.CreateAsync(s);
+        var plate = await _setup.CreateAsync(s, plating: true);
+        IReadOnlyList<PhenotypicTestType> locationTests;
+        IReadOnlyList<PhenotypicTestType> plateTests;
+        await using (var act = _setup.Act(s.Actor))
+        {
+            locationTests = await Attempts(act).GetAllowedSimpleTestsAsync(location.Id, s.Actor);
+            plateTests = await Attempts(act).GetAllowedSimpleTestsAsync(plate.Id, s.Actor);
+        }
+
+        Assert.Equal(new[] { PhenotypicTestType.Gram, PhenotypicTestType.Catalase,
+            PhenotypicTestType.Oxidase, PhenotypicTestType.Coagulase }, locationTests.Order());
+        Assert.Equal(new[] { PhenotypicTestType.Gram, PhenotypicTestType.Oxidase }, plateTests.Order());
+        await using var outsider = _setup.Act(s.OutsideActor);
+        Assert.Equal(MessageCodes.IdentificationSectionAccessDenied,
+            (await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                Attempts(outsider).GetAllowedSimpleTestsAsync(plate.Id, s.OutsideActor))).Code);
+    }
+
+    [PostgresFact]
     public async Task Plate_A_allows_both_biochemical_steps_but_not_the_test_after_plate_B()
     {
         var s = await _setup.SeedAsync(submitPlating: true);

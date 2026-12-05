@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Application.Abstractions.Word;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Services.Identification;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Application.Services.SystemSettings;
 
@@ -222,6 +224,34 @@ public class SampleSummaryService
             .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
             .ToListAsync(ct);
 
+        var isolateFacts = await (
+            from isolate in _db.Set<Isolate>().AsNoTracking()
+            where testOrderIds.Contains(isolate.TestOrderId)
+            join attempt in _db.Set<IdentificationAttempt>().AsNoTracking()
+                on isolate.FinalAttemptId equals (int?)attempt.Id into attempts
+            from final in attempts.DefaultIfEmpty()
+            orderby isolate.Id
+            select new
+            {
+                isolate.TestOrderId, isolate.SampleLocationId, isolate.Number, isolate.VoidReason,
+                HasFinal = final != null,
+                Choice = final == null ? null : final.AnalystChoice,
+                ChosenGenus = final == null ? null : final.ChosenGenus,
+                GenusOnly = final == null ? null : final.GenusOnly,
+                MappedName = _db.Organisms.AsNoTracking()
+                    .Where(o => final != null && o.Id == final.OrganismId)
+                    .Select(o => o.ScientificName).FirstOrDefault()
+            }
+        ).ToListAsync(ct);
+        // The identity text comes from the same rule the isolate reads use.
+        var reportIsolates = isolateFacts.Select(f =>
+        {
+            var organismOrGenus = f.HasFinal
+                ? FinalIdentityText.OrganismOrGenus(f.Choice, f.ChosenGenus, f.GenusOnly, f.MappedName) : null;
+            return new ReportIsolateRow(f.TestOrderId, f.SampleLocationId, f.Number, f.VoidReason,
+                f.HasFinal ? FinalIdentityText.Display(f.Choice, organismOrGenus) : null, organismOrGenus);
+        }).ToList();
+
         var data = new SampleSummaryData
         {
             Sample = sample,
@@ -237,6 +267,7 @@ public class SampleSummaryService
             BiochemicalResults = biochemicalResults,
             WorkflowHistory = workflowHistory,
             SampleLocations = sampleLocations,
+            IsolatesByOrder = reportIsolates.ToLookup(row => row.TestOrderId),
             LocationPathogenObservations = locationPathogenObservations,
             TestDefinitions = testDefinitions,
             MediaLookup = mediaLookup,
@@ -539,6 +570,8 @@ public class SampleSummaryService
         foreach (var order in s.TestOrders)
         {
             lines.Add($"{order.TestCode} - {order.TestDisplayName} [{order.Status}]{(order.IsSuperseded ? " (superseded)" : "")}");
+            foreach (var (label, value) in ReportDocumentMapper.IdentificationRows(order))
+                lines.Add($"  {label}: {value}");
 
             if (order.SopCapture is not null || s.ItemId.HasValue)
                 lines.Add($"  {ReportDocumentMapper.SopCaptureText(order.SopCapture, labZone, s.SopCaptureStartDateUtc)}");

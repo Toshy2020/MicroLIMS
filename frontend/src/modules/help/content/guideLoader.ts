@@ -66,7 +66,8 @@ const TITLES: Record<string, string> = {
   "45": "My Work",
   "46": "Quality Events",
   "47": "Stability Studies",
-  "48": "Retained Sample Storage and Disposal"
+  "48": "Retained Sample Storage and Disposal",
+  "49": "Microbial Identification"
 };
 
 // Chapters carry HTML comments for authors (traceability markers such as

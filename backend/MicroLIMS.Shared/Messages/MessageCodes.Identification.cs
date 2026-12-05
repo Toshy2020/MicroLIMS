@@ -4,6 +4,7 @@ public static partial class MessageCodes
 {
     public const string IdentificationSectionAccessDenied = "Identification.SectionAccessDenied";
     public const string IdentificationAccessDenied = "Identification.AccessDenied";
+    public const string IdentificationQueueDenied = "Identification.QueueDenied";
     public const string IdentificationSourceRequired = "Identification.SourceRequired";
     public const string IdentificationSourceNotFound = "Identification.SourceNotFound";
     public const string IdentificationIneligibleSource = "Identification.IneligibleSource";
@@ -41,6 +42,7 @@ public static partial class MessageCodes
     {
         [IdentificationSectionAccessDenied] = [],
         [IdentificationAccessDenied] = [],
+        [IdentificationQueueDenied] = [],
         [IdentificationSourceRequired] = [],
         [IdentificationSourceNotFound] = [],
         [IdentificationIneligibleSource] = [],

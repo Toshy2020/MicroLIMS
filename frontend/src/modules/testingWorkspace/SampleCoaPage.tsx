@@ -298,7 +298,12 @@ function CoaSimpleTable({ simple, testOrders, supportingRows = [] }: { simple: C
                   )}
                 </td>
                 <td>{r.specification ?? "—"}</td>
-                <td className={r.conform ? "r-pass" : "r-fail"}>{r.result}</td>
+                <td className={r.conform ? "r-pass" : "r-fail"}>
+                  {r.result}
+                  {!!r.identifiedOrganisms?.length && (
+                    <div>{t("identifiedOrganisms", { ns: "identification", names: r.identifiedOrganisms.join(", ") })}</div>
+                  )}
+                </td>
                 <td>
                   {r.analystName ? (
                     <>

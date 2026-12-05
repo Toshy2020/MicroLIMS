@@ -28,7 +28,12 @@ interface SignatureDialogProps {
   // occurrence) ask for their username and password as well.
   requireSecondSigner?: boolean;
   secondSignerHint?: string;
+  secondSignerReason?: { label: string; value: string; onChange: (value: string) => void };
   focusCancel?: boolean;
+  // Names a signer other than the logged-in user (for example a Section Head who signs a replacement).
+  // The signer is identified by username and verified with their own password on the server; the
+  // printed name is recorded by the server and shown with the signature afterwards.
+  signerUsername?: { label: string; value: string; onChange: (value: string) => void; hint?: string };
   onCancel: () => void;
   onConfirm: (password: string, second?: SecondSignature) => Promise<void>;
 }
@@ -46,7 +51,7 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, focusCancel = false, onCancel, onConfirm
+  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, signerUsername, onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -60,7 +65,8 @@ export function SignatureDialog({
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
-  const complete = !!password && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner || (!!secondUsername.trim() && !!secondPassword));
+  const complete = !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
+    || (!!secondUsername.trim() && !!secondPassword && (!secondSignerReason || !!secondSignerReason.value.trim())));
 
   const handleConfirm = async () => {
     setSubmitting(true);
@@ -112,10 +118,15 @@ export function SignatureDialog({
     >
       <Stack ref={contentRef} spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
-        <Box>
-          <Typography sx={{ fontWeight: 700 }}>{fullName ?? username}</Typography>
-          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{formatRoleName(role, roleName, t)}</Typography>
-        </Box>
+        {signerUsername ? (
+          <TextField label={signerUsername.label} value={signerUsername.value} required autoComplete="off"
+            helperText={signerUsername.hint} onChange={(event) => signerUsername.onChange(event.target.value)} />
+        ) : (
+          <Box>
+            <Typography sx={{ fontWeight: 700 }}>{fullName ?? username}</Typography>
+            <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{formatRoleName(role, roleName, t)}</Typography>
+          </Box>
+        )}
         {/* The recorded statement is English: it stays first and left-to-right in both languages. */}
         <Alert severity="info">
           {isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}
@@ -134,12 +145,12 @@ export function SignatureDialog({
           <TextField label={commentLabel ?? t("signature.commentOptional")} multiline rows={2} value={comment ?? ""} onChange={(e) => onCommentChange?.(e.target.value)} />
         )}
         <TextField
-          label={isDirectoryUser ? t("signature.signingPassword") : t("signature.password")}
+          label={isDirectoryUser && !signerUsername ? t("signature.signingPassword") : t("signature.password")}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helperText={
-            isDirectoryUser ? t("signature.signingPasswordHelp") : undefined
+            isDirectoryUser && !signerUsername ? t("signature.signingPasswordHelp") : undefined
           }
           autoFocus={!focusCancel}
           required
@@ -163,6 +174,10 @@ export function SignatureDialog({
               onChange={(e) => setSecondPassword(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting) handleConfirm(); }}
             />
+            {secondSignerReason && (
+              <TextField required multiline label={secondSignerReason.label} value={secondSignerReason.value}
+                onChange={(event) => secondSignerReason.onChange(event.target.value)} />
+            )}
           </>
         )}
       </Stack>

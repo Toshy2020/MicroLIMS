@@ -242,6 +242,12 @@ public interface IMicroLimsDbContext
     DbSet<ItemDocument> ItemDocuments { get; }
     DbSet<ItemDocumentAccessLog> ItemDocumentAccessLogs { get; }
     DbSet<OosInvestigationDocument> OosInvestigationDocuments { get; }
+    DbSet<EmGrade> EmGrades { get; }
+    DbSet<EmGradeMapping> EmGradeMappings { get; }
+    DbSet<EmGradeMappingCompletion> EmGradeMappingCompletions { get; }
+    DbSet<EmArea> EmAreas { get; }
+    DbSet<EmAreaDrawing> EmAreaDrawings { get; }
+    DbSet<EmMarker> EmMarkers { get; }
     DbSet<OosInvestigation> OosInvestigations { get; }
     DbSet<OosInvestigationResult> OosInvestigationResults { get; }
     DbSet<OosInvestigationEntry> OosInvestigationEntrys { get; }

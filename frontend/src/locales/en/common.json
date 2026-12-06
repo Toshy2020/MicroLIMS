@@ -718,6 +718,7 @@
     "Available": "Available",
     "Unavailable": "Unavailable",
     "Removed": "Removed",
+    "Unresolved": "Unresolved",
     "RequiresReview": "RequiresReview",
     "Withdrawn": "Withdrawn",
     "ExpiringSoon": "Expiring Soon",

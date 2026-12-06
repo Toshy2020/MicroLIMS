@@ -153,7 +153,7 @@ public sealed partial class OosInvestigationService(
     }
 
     private async Task<OosInvestigation> CreateAsync(
-        Sample sample, int sectionId, OosInvestigationKind kind, int reviewerUserId, DateTime now, CancellationToken ct = default)
+        Sample sample, int sectionId, OosInvestigationKind kind, int? reviewerUserId, DateTime now, CancellationToken ct = default)
     {
         var number = await numbers.GenerateOosCodeAsync(ct);
         var template = await db.OosInvestigationTemplates.AsNoTracking()

@@ -11,7 +11,9 @@ public class OosInvestigation : IVersionedEntity
     public int SampleId { get; set; }
     public int SectionId { get; set; }
     public DateTime OpenedAtUtc { get; set; }
-    public int OpenedByUserId { get; set; }
+    public int? OpenedByUserId { get; set; }
+    public int? RoomId { get; set; }
+    public string? SourceRef { get; set; }
     public string TemplateSnapshotJson { get; set; } = string.Empty;
     public DateOnly? PhaseOneDueDate { get; set; }
     public DateOnly? DueDate { get; set; }
@@ -37,6 +39,8 @@ public class OosInvestigationResult
     public int Id { get; set; }
     public int InvestigationId { get; set; }
     public int TestOrderId { get; set; }
+    public int? SampleLocationId { get; set; }
+    public ResultStatus? ReadingStatusAtOpening { get; set; }
     public OosOutcomeClass OutcomeAtOpening { get; set; }
     public string ResultSummaryAtOpening { get; set; } = string.Empty;
     public DateTime AddedAtUtc { get; set; }

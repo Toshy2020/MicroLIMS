@@ -85,6 +85,7 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["KitIdentifications"] = Update | Delete,
         ["VitekIdentifications"] = Update | Delete,
         ["SimpleTestResults"] = Update | Delete,
+        ["EmAreaDrawings"] = Update | Delete,
         ["RetainedSampleEvents"] = Update | Delete,
         ["DisposalRequests"] = Update | Delete,
         ["DisposalRequestItems"] = Insert | Update | Delete,

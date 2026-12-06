@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDocuments, classifyRisk } from "./check-documents.mjs";
+import { checkDocuments, classifyRisk, parseRiskRows } from "./check-documents.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -20,6 +20,45 @@ function assertError(errors, ...fragments) {
 
 test("valid_set_passes", () => {
   assert.deepEqual(run("valid"), []);
+});
+
+test("site_scores_are_unassessed_only_when_all_five_fields_are_pending_in_a_draft", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-risk-"));
+  const validation = path.join(root, "Validation");
+  const folder = path.join(validation, "RiskAssessment");
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, "RA-EMA.md");
+  const pending = "| URS-EMA-001 | Wrong grade | [SITE: severity] | [SITE: probability] | " +
+    "[SITE: detectability] | [SITE: RPN] | [SITE: classification] | Current version required | Stale edit test |";
+  const check = (header, row) => {
+    fs.writeFileSync(file, `${header}\n${row}\n`);
+    const errors = [];
+    const rows = parseRiskRows(root, undefined, (_file, _line, message) => errors.push(message));
+    return { rows, errors };
+  };
+  try {
+    assert.deepEqual(check("| Status | Draft |", pending), { rows: new Map(), errors: [] });
+    assert.match(check("| Status | Approved |", pending).errors[0], /severity|must be an integer/);
+    assert.match(
+      check("```md\n| Status | Draft |\n```\n| Status | Approved |", pending).errors[0],
+      /severity|must be an integer/,
+    );
+    assert.match(
+      check("| Status | Draft |\n| Status | Approved |", pending).errors[0],
+      /severity|must be an integer/,
+    );
+    assert.match(check("| Title | Missing status |", pending).errors[0], /severity|must be an integer/);
+    assert.match(
+      check("## Risk assessment\n| Status | Draft |", pending).errors[0],
+      /severity|must be an integer/,
+    );
+    assert.match(check("| Status | Draft |", pending.replace("[SITE: RPN]", "12")).errors[0], /must be an integer/);
+  } finally {
+    fs.unlinkSync(file);
+    fs.rmdirSync(folder);
+    fs.rmdirSync(validation);
+    fs.rmdirSync(root);
+  }
 });
 
 test("duplicate_id_across_files_fails", () => {

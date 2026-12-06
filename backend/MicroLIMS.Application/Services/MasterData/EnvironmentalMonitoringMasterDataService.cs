@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Services.EmAnalytics;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
@@ -39,7 +40,7 @@ public class EnvironmentalMonitoringMasterDataService
         // navigation cycle EF's relationship fixup creates when both
         // sides are tracked in the same query - same pattern as GetMachines.
         var departments = await _db.Departments
-            .Select(d => new { d.Id, d.Version, d.Name, d.Class, d.TestingFrequency, d.IsActive, d.FrequencyType, d.FrequencyInterval, d.SamplingWeekday, d.FrequencyAnchorMonth, d.FrequencyWeekOfMonth, Rooms = d.Rooms.Select(r => new { r.Id, r.Version, r.Name, r.DepartmentId, r.GradeClassification, r.IsActive, r.Kind, r.ParentRoomId, r.FrequencyType, r.FrequencyInterval, r.SamplingWeekday, r.FrequencyAnchorMonth, r.FrequencyWeekOfMonth }) })
+            .Select(d => new { d.Id, d.Version, d.Name, d.Class, d.TestingFrequency, d.IsActive, d.FrequencyType, d.FrequencyInterval, d.SamplingWeekday, d.FrequencyAnchorMonth, d.FrequencyWeekOfMonth, Rooms = d.Rooms.Select(r => new { r.Id, r.Version, r.Name, r.DepartmentId, r.GradeClassification, r.GradeId, r.IsActive, r.Kind, r.ParentRoomId, r.FrequencyType, r.FrequencyInterval, r.SamplingWeekday, r.FrequencyAnchorMonth, r.FrequencyWeekOfMonth }) })
             .ToListAsync();
         return departments;
     }
@@ -166,21 +167,25 @@ public class EnvironmentalMonitoringMasterDataService
         // sides are tracked in the same query (raw entities would crash
         // JSON serialization here).
         var rooms = await _db.Rooms
-            .Select(r => new { r.Id, r.Version, r.Name, r.DepartmentId, r.GradeClassification, r.IsActive, r.Kind, r.ParentRoomId, r.FrequencyType, r.FrequencyInterval, r.SamplingWeekday, r.FrequencyAnchorMonth, r.FrequencyWeekOfMonth, Department = r.Department == null ? null : new { r.Department.Id, r.Department.Name } })
+            .Select(r => new { r.Id, r.Version, r.Name, r.DepartmentId, r.GradeClassification, r.GradeId, r.IsActive, r.Kind, r.ParentRoomId, r.FrequencyType, r.FrequencyInterval, r.SamplingWeekday, r.FrequencyAnchorMonth, r.FrequencyWeekOfMonth, Department = r.Department == null ? null : new { r.Department.Id, r.Department.Name } })
             .ToListAsync();
         return rooms;
     }
 
-    public async Task<RoomResponse> CreateRoomAsync(CreateRoomRequest request)
+    public Task<RoomResponse> CreateRoomAsync(CreateRoomRequest request) => CreateRoomAsync(request, default);
+
+    public Task<RoomResponse> CreateRoomAsync(CreateRoomRequest request, CancellationToken ct) => UnitOfWork.RunAsync(_db, async () =>
     {
+        await EmGradeService.LockAsync(_db, ct);
         await EnsureRoomNameUniqueInDepartmentAsync(request.DepartmentId, request.Name);
         var room = new Room { Name = request.Name, DepartmentId = request.DepartmentId, GradeClassification = request.GradeClassification };
         await ApplyKindAsync(room, request.Kind, request.ParentRoomId);
         ApplyFrequency(room, request.Frequency);
+        room.GradeId = await EmGradeService.ValidateRoomGradeAsync(_db, request.GradeId, ct);
         _db.Rooms.Add(room);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         return RoomResponse.From(room);
-    }
+    }, ct);
 
     public Task<IReadOnlyList<RoomResponse>> CreateRoomsBatchAsync(
         IReadOnlyList<CreateRoomRequest>? requests,
@@ -362,6 +367,7 @@ public class EnvironmentalMonitoringMasterDataService
                 MessageCodes.MonitoringRoomNotFound,
                 $"Room {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
+        await EmGradeService.LockAsync(_db, ct);
         RecordVersion.EnsureCurrent(_db, room);
 
         var nameOrDeptChanged = room.DepartmentId != request.DepartmentId
@@ -389,6 +395,7 @@ public class EnvironmentalMonitoringMasterDataService
         room.Name = request.Name;
         room.DepartmentId = request.DepartmentId;
         room.GradeClassification = request.GradeClassification;
+        room.GradeId = await EmGradeService.ValidateRoomGradeAsync(_db, request.GradeId, ct);
         await ApplyKindAsync(room, request.Kind ?? room.Kind, request.Kind is null && request.ParentRoomId is null ? room.ParentRoomId : request.ParentRoomId);
         ApplyFrequency(room, request.Frequency);
         await _db.SaveChangesAsync(ct);

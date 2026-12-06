@@ -3384,6 +3384,219 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("ElectronicSignatures");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmArea", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ConfirmMarkers")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("EmAreas");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmAreaDrawing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UploadedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.HasIndex("AreaId", "VersionNo")
+                        .IsUnique();
+
+                    b.ToTable("EmAreaDrawings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmGrade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("EmGrades");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmGradeMapping", b =>
+                {
+                    b.Property<string>("Text")
+                        .HasColumnType("text");
+
+                    b.Property<int>("GradeId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Text");
+
+                    b.HasIndex("GradeId");
+
+                    b.ToTable("EmGradeMappings");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmGradeMappingCompletion", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EmGradeMappingCompletions", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmGradeMappingCompletions_Singleton", "\"Id\" = 1");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmMarker", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AreaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("WaterSamplingPointId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("X")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Y")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("WaterSamplingPointId");
+
+                    b.HasIndex("AreaId", "RoomId")
+                        .IsUnique();
+
+                    b.HasIndex("AreaId", "WaterSamplingPointId")
+                        .IsUnique();
+
+                    b.ToTable("EmMarkers", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmMarkers_Position", "\"X\" BETWEEN 0 AND 1 AND \"Y\" BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("CK_EmMarkers_Target", "(\"RoomId\" IS NULL) <> (\"WaterSamplingPointId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.EmailOutbox", b =>
                 {
                     b.Property<int>("Id")
@@ -6072,9 +6285,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.ToTable("IdentificationAttempts", null, t =>
                         {
-                            t.HasCheckConstraint("CK_IdentificationAttempts_ConfidenceRange", "\"Confidence\" BETWEEN 0 AND 100");
-
                             t.HasCheckConstraint("CK_IdentificationAttempts_ChoiceAttribution", "\"AnalystChoice\" IS NULL OR (\"ChosenByUserId\" IS NOT NULL AND \"ChoiceReason\" ~ '[^[:space:]]' AND \"ChoiceReason\" IS NOT NULL AND (\"AnalystChoice\" <> 3 OR (\"ChosenGenus\" IS NOT NULL AND \"ChosenGenus\" ~ '[^[:space:]]')))");
+
+                            t.HasCheckConstraint("CK_IdentificationAttempts_ConfidenceRange", "\"Confidence\" BETWEEN 0 AND 100");
                         });
                 });
 
@@ -10088,7 +10301,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<DateTime>("OpenedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("OpenedByUserId")
+                    b.Property<int?>("OpenedByUserId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("PhaseOneAssessment")
@@ -10113,6 +10326,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("PhaseOneSignedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("RoomId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("RootCauseCategoryId")
                         .HasColumnType("integer");
 
@@ -10125,6 +10341,10 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<int>("SectionId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -10160,11 +10380,18 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("SectionId");
 
+                    b.HasIndex("RoomId", "SourceRef")
+                        .IsUnique()
+                        .HasFilter("\"SourceRef\" IS NOT NULL AND \"Status\" <> 3");
+
                     b.HasIndex("SampleId", "SectionId", "Kind")
                         .IsUnique()
-                        .HasFilter("\"Status\" <> 3");
+                        .HasFilter("\"SourceRef\" IS NULL AND \"Status\" <> 3");
 
-                    b.ToTable("OosInvestigations");
+                    b.ToTable("OosInvestigations", t =>
+                        {
+                            t.HasCheckConstraint("CK_OosInvestigations_ExcursionSource", "(\"RoomId\" IS NULL AND \"SourceRef\" IS NULL AND \"OpenedByUserId\" IS NOT NULL) OR (\"Kind\" = 1 AND \"RoomId\" IS NOT NULL AND \"SourceRef\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.OosInvestigationDocument", b =>
@@ -10420,6 +10647,12 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("ReadingStatusAtOpening")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SampleLocationId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TestOrderId")
                         .HasColumnType("integer");
 
@@ -10431,10 +10664,17 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SampleLocationId");
+
                     b.HasIndex("TestOrderId");
 
+                    b.HasIndex("InvestigationId", "SampleLocationId")
+                        .IsUnique()
+                        .HasFilter("\"SampleLocationId\" IS NOT NULL");
+
                     b.HasIndex("InvestigationId", "TestOrderId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"SampleLocationId\" IS NULL");
 
                     b.ToTable("OosInvestigationResults");
                 });
@@ -13406,6 +13646,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("GradeId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
@@ -13433,6 +13676,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("GradeId");
 
                     b.HasIndex("ParentRoomId");
 
@@ -19203,6 +19448,57 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmArea", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmAreaDrawing", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.EmArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmGradeMapping", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.EmGrade", null)
+                        .WithMany()
+                        .HasForeignKey("GradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.EmMarker", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.EmArea", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.WaterSamplingPoint", null)
+                        .WithMany()
+                        .HasForeignKey("WaterSamplingPointId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.EmailOutbox", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.NotificationLog", "NotificationLog")
@@ -21233,8 +21529,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("OpenedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.OosCauseCategory", null)
                         .WithMany()
@@ -21249,6 +21544,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("PhaseOneSignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.OosCauseCategory", null)
@@ -21350,6 +21650,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("InvestigationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.SampleLocation", null)
+                        .WithMany()
+                        .HasForeignKey("SampleLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.TestOrder", null)
                         .WithMany()
@@ -22267,12 +22572,19 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MicroLIMS.Domain.Entities.EmGrade", "Grade")
+                        .WithMany()
+                        .HasForeignKey("GradeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.Room", "ParentRoom")
                         .WithMany()
                         .HasForeignKey("ParentRoomId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Department");
+
+                    b.Navigation("Grade");
 
                     b.Navigation("ParentRoom");
                 });

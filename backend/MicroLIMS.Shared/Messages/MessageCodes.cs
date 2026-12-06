@@ -29,6 +29,7 @@ public static partial class MessageCodes
         DisintegrationParameters(),
         DissolutionParameters(),
         DocumentParameters(),
+        EmAnalyticsParameters(),
         EquipmentConfigParameters(),
         EquipmentPlanParameters(),
         ErpParameters(),

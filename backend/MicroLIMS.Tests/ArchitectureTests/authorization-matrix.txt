@@ -261,6 +261,21 @@ DocumentTrainingMatrixController.GetTrainingMatrixGrid(TrainingMatrixFilterDto):
 DocumentTrainingMatrixController.GetUserCompliance(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EMController.Prepare(PrepareEMRequest, CancellationToken): SectionHead,Reviewer,Analyst
 EMController.Receive(ReceiveEMRequest): SectionHead,Reviewer,Analyst
+EmAnalyticsController.ConfirmMarkers(Int32, Int32, CancellationToken): SectionHead
+EmAnalyticsController.CreateArea(EmAreaInput, CancellationToken): SectionHead
+EmAnalyticsController.CreateGrade(EmGradeInput, CancellationToken): SectionHead
+EmAnalyticsController.CreateMarker(Int32, EmMarkerInput, CancellationToken): SectionHead
+EmAnalyticsController.DeleteGrade(Int32, CancellationToken): SectionHead
+EmAnalyticsController.GetAreaState(Int32, DateOnly, DateOnly, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.GetRoomPanel(Int32, DateOnly, DateOnly, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.ListAreas(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.ListDrawings(Int32, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.ListGrades(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.MapGrades(IReadOnlyList`1, CancellationToken): SectionHead
+EmAnalyticsController.ReadDrawing(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.UpdateGrade(Int32, EmGradeInput, CancellationToken): SectionHead
+EmAnalyticsController.UpdateMarker(Int32, Int32, EmMarkerInput, CancellationToken): SectionHead
+EmAnalyticsController.UploadDrawing(Int32, IFormFile, CancellationToken): SectionHead
 EntryDefaultsController.Get(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.CreateDepartment(CreateDepartmentRequest): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.CreateRoom(CreateRoomRequest): SystemAdministrator,SectionHead

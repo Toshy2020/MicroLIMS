@@ -210,6 +210,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityResultsService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportService>();
         services.AddScoped<MicroLIMS.Application.Services.Stability.StabilityReportAttachments>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmGradeService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmAreaService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmStateService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.IEmDrawingImageReader, MicroLIMS.Infrastructure.Imaging.EmDrawingImageReader>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.StorageLocationService>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.RetainedSampleService>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.CustodyService>();

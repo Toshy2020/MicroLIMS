@@ -22,6 +22,9 @@ public class Room : IVersionedEntity, IHasFrequency
 
     // An LAF sits inside a Room (ParentRoomId), has its own grade, test
     // configurations and limits, and may override the frequency itself.
+    public int? GradeId { get; set; }
+    public EmGrade? Grade { get; set; }
+
     public RoomKind Kind { get; set; } = RoomKind.Room;
     public int? ParentRoomId { get; set; }
     public Room? ParentRoom { get; set; }

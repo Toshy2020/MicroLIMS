@@ -61,5 +61,6 @@ public enum OosOutcomeClass
     Conforms,
     Fails,
     AlertLimitExceeded,
-    ActionLimitExceeded
+    ActionLimitExceeded,
+    Unresolved
 }

@@ -208,6 +208,8 @@ public static class PermissionConstants
     public const string StabilityPull = "Stability.Pull";
     public const string StabilityApprove = "Stability.Approve";
 
+    public const string EmAnalyticsView = "EmAnalytics.View";
+    public const string EmAnalyticsConfigure = "EmAnalytics.Configure";
     public const string RetentionView = "Retention.View";
     public const string RetentionMove = "Retention.Move";
     public const string RetentionManage = "Retention.Manage";
@@ -223,6 +225,7 @@ public static class PermissionConstants
     {
         UsersManage, RolesManage, AuditView, ReportingAdmin,
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
+        EmAnalyticsView, EmAnalyticsConfigure,
         RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         SamplesReview, SamplesApprove, SamplesReceive, SamplesTrackAll, SignaturesManage,
         TestWorkflowExecute, TestWorkflowBiochemicalDecision, IdentificationConfigure, IdentificationConfirm,
@@ -296,6 +299,7 @@ public static class PermissionConstants
     public static readonly IReadOnlySet<string> Enforced = new HashSet<string>
     {
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
+        EmAnalyticsView, EmAnalyticsConfigure,
         RetentionView, RetentionMove, RetentionManage, RetentionApproveDisposal,
         AuditView, CryovialsApprove, CryovialsManage, DashboardsLabOverview, DashboardsReview,
         DiscussionsEditAny, DocumentsApprove, DocumentsConfigManage, DocumentsDraftEdit, DocumentsPeriodicReview, DocumentsReassign, DocumentsRegister, DocumentsReview, DocumentsRevisionCreate, DocumentsTrainingAssign, DocumentsTrainingViewMatrix,

@@ -1,0 +1,46 @@
+# FS-EMA Environmental Monitoring Analytics Functional Specification
+
+| Field | Value |
+|---|---|
+| Document number | FS-EMA |
+| Title | Environmental Monitoring Analytics Functional Specification |
+| Version | 0.1 |
+| Status | Draft |
+| Author | AI coding agent, draft from F1 |
+| Reviewer | To be assigned by QA |
+| Approver | To be assigned by QA |
+| Effective date | Set when Approved |
+
+## Change history
+
+| Version | Date | Author | Change |
+|---|---|---|---|
+| 0.1 | 2026-12-05 | AI coding agent | Initial draft from F1 and the lane 13 user decisions. |
+
+## Functions
+
+The PostgreSQL test methods below implement verification coverage. Execution results are recorded separately.
+
+### FS-EMA-001
+**Satisfies:** URS-EMA-001
+**Function:** The Section Head maintains [SITE: grade names, display order, and active grades]. A one-time mapping covers [SITE: existing grade text and approved grade correspondence]. Room saves require an existing active grade after mapping, and legacy grade text is retained. Updating or deleting a grade requires its current record version.
+**Code:** `backend/MicroLIMS.Application/Services/EmAnalytics/EmGradeService.cs`
+**Verified by:** `Grade_crud_is_audited_and_duplicate_names_are_refused`, `Grade_update_and_delete_require_if_match_header_over_http`, `Grade_mapping_is_complete_idempotent_and_enforces_active_grade_on_subsequent_room_saves`, and `Down_refuses_mapped_site_without_drawings_and_preserves_grants_and_triggers`.
+
+### FS-EMA-002
+**Satisfies:** URS-EMA-002
+**Function:** The Section Head configures [SITE: area names, section assignments, drawings, and marker positions]. Accept PNG and JPEG by content up to 20 MB. Refuse PDF with a coded message. Store a SHA-256 hash, dimensions, version, uploader, and UTC upload time. Drawing rows are append-only. Marker coordinates are in the inclusive 0 to 1 range. Each marker targets one room or one water sampling point, unique within its area. Uploading a new version preserves marker coordinates and requests confirmation. Moving a marker requires section access to both its current and proposed targets.
+**Code:** `backend/MicroLIMS.Application/Services/EmAnalytics/EmAreaService.cs`
+**Verified by:** `New_drawing_version_keeps_relative_positions`, `File_type_size_content_and_invalid_marker_constraints_are_refused`, and `Shared_area_marker_move_requires_scope_on_existing_and_proposed_targets`.
+
+### FS-EMA-003
+**Satisfies:** URS-EMA-003
+**Function:** Use stored result statuses without re-evaluation. State precedence is AdverseTrend > Action > Alert > NeedsReview > Overdue > Within > NoData. AdverseTrend becomes available when the later lane writes `SampleLocationTrendFlag`. Use occurrences whose windows overlap the selected laboratory-date range. The existing occurrence status service evaluates them as of laboratory today. Overdue includes Overdue and Missed occurrences for sampling that remains unperformed. Read access requires EmAnalytics.View and applicable laboratory scope. EmAnalytics.Configure grants configuration access to Section Head. `WithinLimits`, `Absent`, and `NotDetected` map to Within. `AlertLimitExceeded` maps to Alert. `ActionLimitExceeded`, `OutOfSpecification`, and `Detected` map to Action. `RequiresReview`, `PendingConfirmation`, `Inconclusive`, `LimitsNotConfigured`, `NextStageRequired`, and unset or zero verdicts on recorded readings map to NeedsReview. Prepared locations without a recorded reading do not contribute a verdict. The room panel shows the latest recorded reading per test type, including an unset verdict as NeedsReview. The floor-plan screen presents NeedsReview with an icon and a text label alongside any colour cue.
+**Code:** `backend/MicroLIMS.Application/Services/EmAnalytics/EmStateService.cs`
+**Verified by:** `Every_stored_result_status_maps_to_a_marker_state`, `Marker_state_uses_the_highest_priority`, `Every_stored_verdict_including_zero_and_unset_has_a_marker_state`, `Workflow_prepared_location_is_no_data_until_batch_recording`, `Lab_date_boundaries_and_overlapping_missed_occurrence_drive_scoped_area_state`, and `Permission_migration_is_idempotent_and_grants_the_expected_system_roles`.
+
+### FS-EMA-004
+**Satisfies:** URS-EMA-004
+**Function:** Link recorded readings from the requested room and open or join the open review for the room and source. On opening, the reading with the latest sampled date sets the origin sample, using highest reading ID to break a tie. Joining preserves that origin and adds each missing reading once. Opening evidence copies the exact stored verdict, including an unset verdict. A join that adds evidence advances the version required for signing. Replaying already-linked readings preserves that version. The detail response identifies each linked reading. System openings are audited as System (automatic), with no user ID.
+**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.ReadingExcursion.cs`
+**Verified by:** `Opens_with_latest_origin_and_system_audit_joins_and_replays_without_duplicate_links`, `Concurrent_calls_open_one_review_and_link_both_readings`, `Prepared_reading_is_refused_and_unresolved_recorded_verdicts_are_preserved_on_one_order`, and `Closure_and_join_are_serialized_in_both_lock_orders`.

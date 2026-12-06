@@ -57,9 +57,9 @@ public record UpdateWaterSamplingConfigRequest(
     bool UpperInclusive = true,
     string? ExpectedResultText = null);
 public record CreateDepartmentRequest(string Name, string Class, string TestingFrequency, FrequencyRuleDto? Frequency = null);
-public record CreateRoomRequest(string Name, int DepartmentId, string GradeClassification, RoomKind Kind = RoomKind.Room, int? ParentRoomId = null, FrequencyRuleDto? Frequency = null);
+public record CreateRoomRequest(string Name, int DepartmentId, string GradeClassification, RoomKind Kind = RoomKind.Room, int? ParentRoomId = null, FrequencyRuleDto? Frequency = null, int? GradeId = null);
 public record UpdateDepartmentRequest(string Name, string Class, string TestingFrequency, bool? IsActive = null, FrequencyRuleDto? Frequency = null);
-public record UpdateRoomRequest(string Name, int DepartmentId, string GradeClassification, bool? IsActive = null, RoomKind? Kind = null, int? ParentRoomId = null, FrequencyRuleDto? Frequency = null);
+public record UpdateRoomRequest(string Name, int DepartmentId, string GradeClassification, bool? IsActive = null, RoomKind? Kind = null, int? ParentRoomId = null, FrequencyRuleDto? Frequency = null, int? GradeId = null);
 public record UpdateRoomTestConfigRequest(string TestType, string TestCode, string AlertLimit, string ActionLimit, string SpecLimit, string? Unit = null, bool? IsActive = null);
 public record CreateMachineRequest(string Name);
 public record UpdateMachineRequest(string Name, bool? IsActive = null);

@@ -114,7 +114,7 @@ public sealed partial class OosInvestigationService
                 SectionName = db.DocumentSections.Where(s => s.Id == i.SectionId).Select(s => s.Name).FirstOrDefault() ?? "",
                 i.OpenedAtUtc,
                 i.OpenedByUserId,
-                OpenedByName = db.Users.Where(u => u.Id == i.OpenedByUserId).Select(u => u.FullName).FirstOrDefault() ?? "",
+                OpenedByName = db.Users.Where(u => u.Id == i.OpenedByUserId).Select(u => u.FullName).FirstOrDefault() ?? SystemActor.DisplayName,
                 i.TemplateSnapshotJson,
                 i.PhaseOneDueDate,
                 i.DueDate,
@@ -158,7 +158,9 @@ public sealed partial class OosInvestigationService
                 x.r.ResultSummaryAtOpening,
                 x.r.AddedAtUtc,
                 x.r.IsInvalidated,
-                x.r.InvalidatedAtUtc))
+                x.r.InvalidatedAtUtc,
+                x.r.SampleLocationId,
+                x.r.ReadingStatusAtOpening))
             .ToListAsync(ct);
 
         var entries = await db.OosInvestigationEntrys.AsNoTracking()
@@ -469,7 +471,7 @@ public sealed partial class OosInvestigationService
             i.SectionId,
             db.DocumentSections.Where(s => s.Id == i.SectionId).Select(s => s.Name).FirstOrDefault() ?? "",
             i.OpenedAtUtc,
-            db.Users.Where(u => u.Id == i.OpenedByUserId).Select(u => u.FullName).FirstOrDefault() ?? "",
+            db.Users.Where(u => u.Id == i.OpenedByUserId).Select(u => u.FullName).FirstOrDefault() ?? SystemActor.DisplayName,
             i.PhaseOneDueDate,
             i.DueDate,
             i.Status != OosInvestigationStatus.Concluded &&

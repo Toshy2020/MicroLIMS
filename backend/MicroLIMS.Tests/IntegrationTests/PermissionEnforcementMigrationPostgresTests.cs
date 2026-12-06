@@ -87,7 +87,9 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.ErpApproveCorrection,
         PermissionConstants.ApiManage,
         PermissionConstants.ApiViewAccessLog,
-        PermissionConstants.CustomersManage
+        PermissionConstants.CustomersManage,
+        PermissionConstants.EmAnalyticsView,
+        PermissionConstants.EmAnalyticsConfigure
     };
 
     [PostgresFact]

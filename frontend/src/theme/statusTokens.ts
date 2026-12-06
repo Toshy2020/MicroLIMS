@@ -163,7 +163,7 @@ const STATUS_TONE: Record<string, StatusTone> = {
 
   // HPLC workspace (instrument state, run/sample status, review flags).
   Abandoned: "pending", Available: "notDetected", Unavailable: "detected",
-  Removed: "pending", RequiresReview: "action",
+  Removed: "pending", RequiresReview: "action", Unresolved: "pending",
 
   // Calibration runs withdrawn after the fact.
   Withdrawn: "inconclusive",
@@ -344,6 +344,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   Unavailable: "statuses.Unavailable",
   Removed: "statuses.Removed",
   RequiresReview: "statuses.RequiresReview",
+  Unresolved: "statuses.Unresolved",
   Withdrawn: "statuses.Withdrawn",
   ExpiringSoon: "statuses.ExpiringSoon",
   NotQualified: "statuses.NotQualified",

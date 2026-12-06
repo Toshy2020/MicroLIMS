@@ -29,6 +29,7 @@ export type OosRetestSource = "RetainedSample" | "NewSample";
 export type OosDeviationRequestStatus = "Open" | "Addressed";
 
 export type OosOutcomeClass =
+  | "Unresolved"
   | "Conforms"
   | "Fails"
   | "AlertLimitExceeded"
@@ -88,6 +89,8 @@ export interface OosInvestigationResultDto {
   testOrderId: number;
   testCode: string;
   testDisplayName: string;
+  sampleLocationId: number | null;
+  readingStatusAtOpening: string | number | null;
   outcomeAtOpening: OosOutcomeClass;
   resultSummaryAtOpening: string;
   addedAtUtc: string;
@@ -186,7 +189,7 @@ export interface OosInvestigationDetailDto {
   sectionId: number;
   sectionName: string;
   openedAtUtc: string;
-  openedByUserId: number;
+  openedByUserId: number | null;
   openedByName: string;
   phaseOneDueDate: string | null;
   dueDate: string | null;

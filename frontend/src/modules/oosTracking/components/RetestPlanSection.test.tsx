@@ -48,6 +48,8 @@ const baseDetail: OosInvestigationDetailDto = {
       testOrderId: 55,
       testCode: "TAMC",
       testDisplayName: "Total Aerobic Microbial Count",
+      sampleLocationId: null,
+      readingStatusAtOpening: null,
       outcomeAtOpening: "Fails",
       resultSummaryAtOpening: "520 CFU/g",
       addedAtUtc: "2026-11-20T09:00:00Z",

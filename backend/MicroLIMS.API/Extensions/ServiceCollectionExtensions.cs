@@ -213,6 +213,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmGradeService>();
         services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmAreaService>();
         services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmStateService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmSeasonService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmTrendRuleService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmFloraService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmTrendService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmTrendNotifier>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmTrendFiringService>();
+        services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.EmTrendEvaluationService>();
+        services.AddScoped<IFinalDecisionHook, MicroLIMS.Application.Services.EmAnalytics.EmTrendFinalDecisionHook>();
+        services.AddScoped<MicroLIMS.API.BackgroundServices.EmTrendRequestProcessor>();
+        services.AddHostedService<MicroLIMS.API.BackgroundServices.EmTrendWorker>();
         services.AddScoped<MicroLIMS.Application.Services.EmAnalytics.IEmDrawingImageReader, MicroLIMS.Infrastructure.Imaging.EmDrawingImageReader>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.StorageLocationService>();
         services.AddScoped<MicroLIMS.Application.Services.Retention.RetainedSampleService>();

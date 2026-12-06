@@ -50,7 +50,8 @@ public sealed class EmGradeService(IMicroLimsDbContext db, TimeProvider time)
             var grade = await FindAsync(id, ct);
             CheckVersion(grade, expectedVersion);
             if (await db.Rooms.AsNoTracking().AnyAsync(r => r.GradeId == id, ct) ||
-                await db.EmGradeMappings.AsNoTracking().AnyAsync(m => m.GradeId == id, ct))
+                await db.EmGradeMappings.AsNoTracking().AnyAsync(m => m.GradeId == id, ct) ||
+                await db.EmTrendRules.AsNoTracking().AnyAsync(r => r.GradeId == id, ct))
                 throw new BusinessRuleException(MessageCodes.EmGradeInUse, "Deactivate a grade that is in use.");
             db.CurrentUserId = userId;
             db.EmGrades.Remove(grade);

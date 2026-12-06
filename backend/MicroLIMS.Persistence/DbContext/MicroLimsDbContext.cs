@@ -289,6 +289,13 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<ItemDocument> ItemDocuments => Set<ItemDocument>();
     public DbSet<ItemDocumentAccessLog> ItemDocumentAccessLogs => Set<ItemDocumentAccessLog>();
     public DbSet<OosInvestigationDocument> OosInvestigationDocuments => Set<OosInvestigationDocument>();
+    public DbSet<EmTrendNotificationDelivery> EmTrendNotificationDeliveries => Set<EmTrendNotificationDelivery>();
+    public DbSet<EmSeason> EmSeasons => Set<EmSeason>();
+    public DbSet<EmTrendRule> EmTrendRules => Set<EmTrendRule>();
+    public DbSet<EmTrendRuleVersion> EmTrendRuleVersions => Set<EmTrendRuleVersion>();
+    public DbSet<EmTrendFiring> EmTrendFirings => Set<EmTrendFiring>();
+    public DbSet<SampleLocationTrendFlag> SampleLocationTrendFlags => Set<SampleLocationTrendFlag>();
+    public DbSet<EmTrendEvaluationRequest> EmTrendEvaluationRequests => Set<EmTrendEvaluationRequest>();
     public DbSet<EmGrade> EmGrades => Set<EmGrade>();
     public DbSet<EmGradeMapping> EmGradeMappings => Set<EmGradeMapping>();
     public DbSet<EmGradeMappingCompletion> EmGradeMappingCompletions => Set<EmGradeMappingCompletion>();

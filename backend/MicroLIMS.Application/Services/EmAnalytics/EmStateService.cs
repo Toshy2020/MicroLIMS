@@ -52,11 +52,12 @@ public sealed class EmStateService(IMicroLimsDbContext db, EmAreaService areas, 
             {
                 Room = l.RoomTestConfiguration == null ? (int?)null : l.RoomTestConfiguration.RoomId,
                 Point = l.WaterSamplingPointId,
-                l.Status
+                l.Status,
+                Flagged = db.SampleLocationTrendFlags.Any(f => f.SampleLocationId == l.Id)
             })
             .Select(g => new
             {
-                g.Key.Room, g.Key.Point, g.Key.Status, Count = g.Count(),
+                g.Key.Room, g.Key.Point, g.Key.Status, g.Key.Flagged, Count = g.Count(),
                 Last = g.Max(l => l.Sample!.SampledAt ?? l.Sample.ReceivedAt)
             })
             .ToListAsync(ct);
@@ -91,7 +92,7 @@ public sealed class EmStateService(IMicroLimsDbContext db, EmAreaService areas, 
             var rows = byTarget[key];
             var counts = rows.GroupBy(r => r.Status.GetValueOrDefault())
                 .Select(g => new EmStatusCount(g.Key, g.Sum(r => r.Count))).ToArray();
-            return new EmMarkerReadingState(marker, DetermineState(counts, overdue.Contains(key)), counts,
+            return new EmMarkerReadingState(marker, DetermineState(counts, overdue.Contains(key), rows.Any(r => r.Flagged)), counts,
                 rows.Select(r => (DateTime?)r.Last).Max());
         }).ToList());
     }
@@ -141,14 +142,14 @@ public sealed class EmStateService(IMicroLimsDbContext db, EmAreaService areas, 
             (areaSection == null || areaSection == l.TestOrder.SectionId) &&
             (l.Sample.SampledAt ?? l.Sample.ReceivedAt) >= start && (l.Sample.SampledAt ?? l.Sample.ReceivedAt) < end);
 
-    private (DateTime Start, DateTime End) Bounds(DateOnly from, DateOnly to)
+    internal (DateTime Start, DateTime End) Bounds(DateOnly from, DateOnly to)
     {
         if (from > to || to == DateOnly.MaxValue)
             throw new BusinessRuleException(MessageCodes.EmPeriodInvalid, "Choose a valid laboratory-date range.");
-        return (StartOfLabDate(from), StartOfLabDate(to.AddDays(1)));
+        return (StartOfLabDate(from, clock), StartOfLabDate(to.AddDays(1), clock));
     }
 
-    private DateTime StartOfLabDate(DateOnly date)
+    internal static DateTime StartOfLabDate(DateOnly date, ILabClock clock)
     {
         var local = date.ToDateTime(TimeOnly.MinValue);
         while (clock.LabTimeZone.IsInvalidTime(local))
@@ -156,9 +157,9 @@ public sealed class EmStateService(IMicroLimsDbContext db, EmAreaService areas, 
         return TimeZoneInfo.ConvertTimeToUtc(local, clock.LabTimeZone);
     }
 
-    internal static EmMarkerState DetermineState(IEnumerable<EmStatusCount> counts, bool overdue)
+    internal static EmMarkerState DetermineState(IEnumerable<EmStatusCount> counts, bool overdue, bool flagged = false)
     {
-        // Lane 14 supplies AdverseTrend from SampleLocationTrendFlag. No trend state is produced here yet.
+        if (flagged) return EmMarkerState.AdverseTrend;
         var readingStates = counts.Select(c => ReadingState(c.Status)).ToHashSet();
 
         if (readingStates.Contains(EmMarkerState.Action)) return EmMarkerState.Action;

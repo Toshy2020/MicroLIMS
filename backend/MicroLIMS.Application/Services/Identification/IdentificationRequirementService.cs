@@ -77,10 +77,10 @@ public sealed class IdentificationRequirementService(IMicroLimsDbContext db)
         return locations.Concat(pathogen);
     }
 
-    // F1 can add its persisted trend flags to this predicate.
-    private static IQueryable<SampleLocation> IdentificationReadingCriteria(IQueryable<SampleLocation> locations) =>
+    private IQueryable<SampleLocation> IdentificationReadingCriteria(IQueryable<SampleLocation> locations) =>
         locations.Where(l => (l.LocationType == LocationType.Room || l.LocationType == LocationType.WaterSamplingPoint)
-            && (l.Status == ResultStatus.ActionLimitExceeded || l.Status == ResultStatus.OutOfSpecification));
+            && (l.Status == ResultStatus.ActionLimitExceeded || l.Status == ResultStatus.OutOfSpecification ||
+                db.SampleLocationTrendFlags.Any(f => f.SampleLocationId == l.Id)));
 
     private static IQueryable<OpenIdentification> Project(IQueryable<IdentificationWorkRow> rows) =>
         rows.OrderBy(r => r.SampleId).ThenBy(r => r.TestOrderId).ThenBy(r => r.Source).ThenBy(r => r.SourceRef)

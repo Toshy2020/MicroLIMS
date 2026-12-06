@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using System.Text.Json;
+using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.API.Middleware;
@@ -12,9 +15,102 @@ namespace MicroLIMS.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/em-analytics")]
-public sealed class EmAnalyticsController(EmGradeService grades, EmAreaService areas, EmStateService state) : ControllerBase
+public sealed class EmAnalyticsController(EmGradeService grades, EmAreaService areas, EmStateService state,
+    EmSeasonService seasons, EmTrendRuleService rules, EmTrendService trends, EmFloraService flora) : ControllerBase
 {
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+
+    [HttpGet("seasons")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<List<EmSeasonDto>> ListSeasons(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        seasons.ListAsync(UserId, page, pageSize, ct);
+
+    [HttpPost("seasons")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<EmSeasonDto> CreateSeason(EmSeasonInput input, CancellationToken ct = default) =>
+        seasons.SaveAsync(null, input, UserId, ct: ct);
+
+    [HttpPut("seasons/{id:int}")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<EmSeasonDto> UpdateSeason(int id, EmSeasonInput input, CancellationToken ct = default) =>
+        seasons.SaveAsync(id, input, UserId, TrendVersion(), ct);
+
+    [HttpDelete("seasons/{id:int}")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public async Task<IActionResult> DeleteSeason(int id, CancellationToken ct = default)
+    {
+        await seasons.DeleteAsync(id, UserId, TrendVersion(), ct);
+        return NoContent();
+    }
+
+    [HttpGet("rules")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<List<EmRuleDto>> ListRules(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        rules.ListAsync(UserId, page, pageSize, ct);
+
+    [HttpGet("rules/{id:int}/versions")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<List<EmRuleVersionDto>> ListRuleVersions(int id, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
+        rules.VersionsAsync(id, UserId, page, pageSize, ct);
+
+    [HttpPost("rules")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<EmRuleDto> CreateRule(EmRuleCreate input, CancellationToken ct = default) =>
+        rules.CreateAsync(input, UserId, ct);
+
+    [HttpPut("rules/{id:int}")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<EmRuleDto> EditRule(int id, EmRuleEdit input, CancellationToken ct = default) =>
+        rules.EditAsync(id, input, UserId, TrendVersion(), ct);
+
+    [HttpDelete("rules/{id:int}")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public async Task<IActionResult> DeleteRule(int id, CancellationToken ct = default)
+    {
+        await rules.EditAsync(id, new(false, null), UserId, TrendVersion(), ct);
+        return NoContent();
+    }
+
+    [HttpGet("trends")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsView)]
+    public Task<IReadOnlyList<EmTrendBucket>> GetTrends([FromQuery] EmTrendQuery query, CancellationToken ct = default) =>
+        trends.GetTrendAsync(query, UserId, ct);
+
+    [HttpGet("flora")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsView)]
+    public Task<EmFloraReport> GetFlora(int? roomId, int? gradeId, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        flora.GetFloraAsync(roomId, gradeId, from, to, UserId, ct);
+
+    [HttpGet("trends/export")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsView)]
+    public async Task<IActionResult> ExportTrends([FromQuery] EmTrendQuery query, [FromServices] DataExportAuditService audit,
+        [FromServices] TimeProvider time, CancellationToken ct = default)
+    {
+        var rows = await trends.GetTrendAsync(query, UserId, ct, forExport: true);
+        var csv = CsvExport.Encode(["Group", "Period start", "Season", "Samples", "Alert or above", "Action or above",
+            "Growth", "Recovery rate percent"], rows.Select<EmTrendBucket, object?[]>(r =>
+            [r.Group, r.PeriodStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), r.Season,
+             r.SampleCount, r.AlertCount, r.ActionCount, r.GrowthCount, r.RecoveryRatePercent]));
+        await audit.LogExportAsync(UserId, JsonSerializer.Serialize(query), rows.Count, "EmTrendsCsv", ct);
+        return File(csv, "text/csv", $"microlims-em-trends-{time.GetUtcNow():yyyyMMdd-HHmmss}.csv");
+    }
+
+    [HttpGet("flora/export")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsView)]
+    public async Task<IActionResult> ExportFlora(int? roomId, int? gradeId, DateOnly from, DateOnly to,
+        [FromServices] DataExportAuditService audit, [FromServices] TimeProvider time, CancellationToken ct = default)
+    {
+        var report = await flora.GetFloraAsync(roomId, gradeId, from, to, UserId, ct, forExport: true);
+        var count = report.Groups.Sum(g => g.Links.Count);
+        var csv = CsvExport.Encode(["Level", "Identity", "Count", "Isolate ID", "Sample ID", "Note"],
+            report.Groups.SelectMany(g => g.Links.Select<EmFloraLink, object?[]>(l =>
+                [g.Level, g.Name, g.Count, l.IsolateId, l.SampleId, report.Note])));
+        await audit.LogExportAsync(UserId, JsonSerializer.Serialize(new { roomId, gradeId, from, to }), count, "EmFloraCsv", ct);
+        return File(csv, "text/csv", $"microlims-em-flora-{time.GetUtcNow():yyyyMMdd-HHmmss}.csv");
+    }
+
+    private uint TrendVersion() => RecordVersionMiddleware.ParseExpectedVersion(Request)
+        ?? throw new BusinessRuleException(MessageCodes.EmTrendVersionRequired, "A record version is required. Reload the record and try again.");
 
     [HttpGet("grades")]
     [Authorize(Policy = PermissionConstants.EmAnalyticsView)]

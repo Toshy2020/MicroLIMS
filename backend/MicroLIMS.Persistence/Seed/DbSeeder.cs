@@ -567,6 +567,8 @@ public static class DbSeeder
             (PermissionConstants.CustomersManage, "Manage customer master data."),
             (PermissionConstants.ApiManage, "Manage public API service accounts, keys, and scopes."),
             (PermissionConstants.ApiViewAccessLog, "View the public API access log."),
+            (PermissionConstants.EmAnalyticsView, "View environmental monitoring analytics."),
+            (PermissionConstants.EmAnalyticsConfigure, "Configure environmental monitoring grades and floor plans."),
             (PermissionConstants.RetentionView, "View retained samples, storage locations and custody logs."),
             (PermissionConstants.RetentionMove, "Register and move retained samples and record withdrawals."),
             (PermissionConstants.RetentionManage, "Manage retained sample storage locations."),
@@ -720,6 +722,15 @@ public static class DbSeeder
                     .ToArray(),
                 _ => grant.Codes
             })).Append((RoleType.RdManager, PermissionConstants.RdManagerGrants.ToArray())).ToArray();
+
+            grants = grants.Select(grant => (grant.Role, Codes: grant.Role switch
+            {
+                RoleType.SectionHead => grant.Codes.Append(PermissionConstants.EmAnalyticsView)
+                    .Append(PermissionConstants.EmAnalyticsConfigure).Distinct().ToArray(),
+                RoleType.Reviewer or RoleType.Analyst or RoleType.QcManager or RoleType.Qa =>
+                    grant.Codes.Append(PermissionConstants.EmAnalyticsView).Distinct().ToArray(),
+                _ => grant.Codes
+            })).ToArray();
 
             foreach (var (roleType, codes) in grants)
             {

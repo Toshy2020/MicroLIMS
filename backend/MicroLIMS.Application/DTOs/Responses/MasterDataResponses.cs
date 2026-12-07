@@ -208,6 +208,7 @@ public class RoomResponse
     public string Name { get; init; } = null!;
     public int DepartmentId { get; init; }
     public string GradeClassification { get; init; } = null!;
+    public int? GradeId { get; init; }
     public RoomKind Kind { get; init; }
     public int? ParentRoomId { get; init; }
     public FrequencyType? FrequencyType { get; init; }
@@ -224,6 +225,7 @@ public class RoomResponse
         Name = e.Name,
         DepartmentId = e.DepartmentId,
         GradeClassification = e.GradeClassification,
+        GradeId = e.GradeId,
         Kind = e.Kind,
         ParentRoomId = e.ParentRoomId,
         FrequencyType = e.FrequencyType,

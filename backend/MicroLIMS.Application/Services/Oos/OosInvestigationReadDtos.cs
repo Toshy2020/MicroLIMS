@@ -46,7 +46,9 @@ public sealed record OosInvestigationResultDto(
     string ResultSummaryAtOpening,
     DateTime AddedAtUtc,
     bool IsInvalidated,
-    DateTime? InvalidatedAtUtc);
+    DateTime? InvalidatedAtUtc,
+    int? SampleLocationId,
+    ResultStatus? ReadingStatusAtOpening);
 
 public sealed record OosInvestigationEntryDto(
     int Id,
@@ -133,7 +135,7 @@ public sealed record OosInvestigationDetailDto(
     int SectionId,
     string SectionName,
     DateTime OpenedAtUtc,
-    int OpenedByUserId,
+    int? OpenedByUserId,
     string OpenedByName,
     DateOnly? PhaseOneDueDate,
     DateOnly? DueDate,

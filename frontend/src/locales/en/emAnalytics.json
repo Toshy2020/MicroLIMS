@@ -1,0 +1,348 @@
+{
+  "common": {
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "actions": "Actions",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "filters": {
+    "from": "From",
+    "to": "To"
+  },
+  "hub": {
+    "title": "Environmental Monitoring Analytics",
+    "subtitle": "Cleanroom floor plans, recovery trends, identified flora, adverse-trend rules, and controlled grades.",
+    "tabsAria": "Environmental monitoring analytics sections",
+    "openGradeMapping": "Map existing grades",
+    "incompleteMappingBanner_one": "{{count}} legacy room grade classification has not been mapped to a controlled grade.",
+    "incompleteMappingBanner_other": "{{count}} legacy room grade classifications have not been mapped to controlled grades."
+  },
+  "tabs": {
+    "floorPlans": "Floor Plans",
+    "trends": "Trends",
+    "flora": "Flora",
+    "rulesAndSeasons": "Rules & Seasons",
+    "grades": "Grades"
+  },
+  "states": {
+    "NoData": "No data",
+    "Within": "Within limits",
+    "Overdue": "Overdue",
+    "NeedsReview": "Needs review",
+    "Alert": "Alert",
+    "Action": "Action",
+    "AdverseTrend": "Adverse trend"
+  },
+  "testTypes": {
+    "PassiveAirSample": "Passive air sample",
+    "ActiveAirSample": "Active air sample",
+    "SurfaceAirSample": "Surface sample",
+    "CompressedAir": "Compressed air",
+    "Drains": "Drains"
+  },
+  "months": {
+    "1": "January",
+    "2": "February",
+    "3": "March",
+    "4": "April",
+    "5": "May",
+    "6": "June",
+    "7": "July",
+    "8": "August",
+    "9": "September",
+    "10": "October",
+    "11": "November",
+    "12": "December"
+  },
+  "floorPlan": {
+    "area": "Area",
+    "viewModeAria": "Floor plan display mode",
+    "viewPlan": "Plan",
+    "viewList": "List",
+    "newArea": "New area",
+    "editMode": "Edit mode",
+    "loadError": "Could not load floor plan data.",
+    "drawingLoadError": "Could not load the area drawing.",
+    "drawingTooLarge": "The drawing must be no larger than 20 MB.",
+    "drawingUploadError": "Could not upload the drawing.",
+    "confirmMarkersAction": "Confirm marker positions",
+    "confirmMarkersBanner": "A new drawing version was uploaded. Verify and confirm marker positions.",
+    "confirmMarkersError": "Could not confirm marker positions.",
+    "uploadDrawing": "Upload drawing",
+    "addMarker": "Add marker",
+    "keyboardMoveHint": "Tip: focus a marker and press Arrow keys to move 1% (Shift+Arrow for 5%).",
+    "noAreas": "No floor-plan areas configured",
+    "drawingVersionInfo": "Drawing v{{version}} ({{width}} × {{height}} px)",
+    "drawingAlt": "Floor plan drawing for {{name}}",
+    "noDrawingUploaded": "No drawing uploaded yet.",
+    "markerAria": "{{name}} — {{state}}",
+    "notPlaced": "Not placed",
+    "allRoomsPlaced": "All visible rooms are placed on this area.",
+    "placeRoom": "Place",
+    "areaName": "Area name",
+    "areaNameRequired": "Enter an area name.",
+    "areaCreateError": "Could not create the area.",
+    "sectionOptional": "Section (optional)",
+    "sharedArea": "Shared across sections",
+    "editMarkerTitle": "Edit marker",
+    "targetType": "Target type",
+    "targetKinds": {
+      "room": "Room",
+      "waterPoint": "Water sampling point"
+    },
+    "coordinateX": "X (0–1)",
+    "coordinateY": "Y (0–1)",
+    "coordinatesInvalid": "Enter X and Y coordinates between 0 and 1.",
+    "markerSaveError": "Could not save the marker.",
+    "unknownRoom": "Room #{{id}}",
+    "unknownWaterPoint": "Water point #{{id}}",
+    "unknownTarget": "Unknown target",
+    "listEmpty": "No markers placed in this area",
+    "listAria": "Floor plan markers",
+    "columns": {
+      "target": "Location",
+      "kind": "Type",
+      "state": "State",
+      "counts": "Result counts",
+      "lastSampled": "Last sampled"
+    },
+    "countEntry": "{{status}}: {{count}}"
+  },
+  "roomPanel": {
+    "title": "Room summary",
+    "close": "Close room panel",
+    "loadError": "Could not load room details.",
+    "unmappedGrade": "Unmapped",
+    "gradeLabel": "Grade: {{grade}}",
+    "latestResults": "Latest recorded results",
+    "noResults": "No recorded results in the selected period.",
+    "columns": {
+      "testCode": "Test",
+      "result": "Result",
+      "state": "State",
+      "sampledAt": "Sampled at"
+    },
+    "openExcursions": "Open excursion reviews",
+    "noExcursions": "No open excursion reviews.",
+    "openDeviations": "Open monitoring deviations",
+    "noDeviations": "No open monitoring deviations.",
+    "deviationLink": "Deviation #{{id}}",
+    "recentFlora": "Recent identified flora",
+    "floraLoadError": "Could not load identified flora.",
+    "noFlora": "No identified isolates in the selected period.",
+    "floraItem": "{{name}} ({{level}}): {{count}}"
+  },
+  "trends": {
+    "loadError": "Could not load trend data.",
+    "empty": "No trend buckets found for the selected filters.",
+    "tableAria": "Environmental monitoring trends",
+    "noData": "No data",
+    "filters": {
+      "groupBy": "Group by",
+      "period": "Period",
+      "testType": "Test type",
+      "allTestTypes": "All test types"
+    },
+    "groupBy": {
+      "Room": "Room",
+      "Grade": "Grade",
+      "TestType": "Test type"
+    },
+    "periods": {
+      "Month": "Month",
+      "Quarter": "Quarter",
+      "Season": "Season"
+    },
+    "columns": {
+      "group": "Group",
+      "period": "Period",
+      "samples": "Samples",
+      "alerts": "Alert or above",
+      "actions": "Action or above",
+      "growth": "Growth",
+      "recoveryRate": "Recovery rate"
+    }
+  },
+  "flora": {
+    "loadError": "Could not load flora data.",
+    "empty": "No identified flora found for the selected filters.",
+    "tableAria": "Environmental monitoring flora",
+    "identifiedOnlyNote": "Only identified plates appear.",
+    "isolateLink": "Isolate #{{id}}",
+    "sampleLink": "Sample #{{id}}",
+    "filters": {
+      "room": "Room",
+      "allRooms": "All rooms",
+      "grade": "Grade",
+      "allGrades": "All grades"
+    },
+    "columns": {
+      "level": "Level",
+      "name": "Identity",
+      "count": "Count",
+      "links": "Isolates & samples"
+    },
+    "levels": {
+      "Organism": "Organism",
+      "Genus": "Genus",
+      "Gram": "Gram group"
+    }
+  },
+  "rules": {
+    "title": "Adverse-Trend Rules",
+    "noneActiveByDefaultHint": "All rule types are available below. None are pre-filled or active until configured.",
+    "add": "Add rule",
+    "offeredTypesLabel": "Available rule types:",
+    "empty": "No adverse-trend rules configured",
+    "loadError": "Could not load adverse-trend rules.",
+    "historyLoadError": "Could not load rule version history.",
+    "saveError": "Could not save the trend rule.",
+    "retireError": "Could not retire the trend rule.",
+    "requiredFields": "Complete all required rule fields.",
+    "invalidParameters": "Enter valid parameters for the selected rule type.",
+    "allRooms": "All rooms",
+    "allTestTypes": "All test types",
+    "roomOptional": "Room (optional)",
+    "testTypeOptional": "Test type (optional)",
+    "effectiveFrom": "Effective from",
+    "newVersion": "New version",
+    "newVersionTitle": "Append new rule version",
+    "history": "History",
+    "historyTitle": "Rule version history",
+    "closeHistory": "Close version history",
+    "retire": "Retire",
+    "retireTitle": "Retire trend rule",
+    "retireConfirm": "Retire this {{type}} rule? Existing firing history is preserved.",
+    "versionBadge": "v{{version}}",
+    "toggleActiveAria": "Toggle active state for {{type}}",
+    "columns": {
+      "type": "Rule type",
+      "section": "Section",
+      "grade": "Grade",
+      "room": "Room",
+      "testType": "Test type",
+      "version": "Version",
+      "active": "Active",
+      "parameters": "Parameters",
+      "createdAt": "Created at"
+    },
+    "types": {
+      "ConsecutiveAlert": "Consecutive alert-level results",
+      "CountInWindow": "Count within window",
+      "RecoveryRate": "Contamination recovery rate",
+      "RepeatOrganism": "Repeating organism",
+      "ControlChart": "Control-chart run rules"
+    },
+    "identityLevels": {
+      "Species": "Species",
+      "Genus": "Genus"
+    },
+    "chartRuleDescriptions": {
+      "1": "Rule 1: 1 point beyond the action limit",
+      "2": "Rule 2: 9 points in a row on the same side of the mean",
+      "3": "Rule 3: 6 points in a row, all increasing or all decreasing",
+      "4": "Rule 4: 14 points in a row, alternating up and down",
+      "5": "Rule 5: 2 out of 3 points more than 2σ from the mean (same side)",
+      "6": "Rule 6: 4 out of 5 points more than 1σ from the mean (same side)",
+      "7": "Rule 7: 15 points in a row within 1σ of the mean",
+      "8": "Rule 8: 8 points in a row more than 1σ from the mean (either side)"
+    },
+    "chartMethods": {
+      "MovingRange": "Moving range",
+      "StandardDeviation": "Standard deviation",
+      "Percentile": "Percentile"
+    },
+    "roundings": {
+      "None": "None",
+      "OneDecimal": "1 decimal",
+      "TwoDecimals": "2 decimals",
+      "UpToWholeNumber": "Up to whole number"
+    },
+    "params": {
+      "consecutiveN": "Consecutive readings (N)",
+      "countX": "Threshold readings (X)",
+      "bySamples": "By sample count",
+      "byDays": "By days",
+      "windowSamples": "Window size (samples)",
+      "windowDays": "Window size (days)",
+      "maxPercent": "Maximum recovery rate (%)",
+      "recoveryPeriod": "Evaluation period",
+      "repeatK": "Occurrences (K)",
+      "repeatDays": "Within days (D)",
+      "identityLevel": "Match level",
+      "chartRules": "Control-chart rules",
+      "chartSettingsToggle": "Optional control-chart setting overrides",
+      "chartMethod": "Limit method",
+      "useDefault": "Use default",
+      "alertK": "Alert k",
+      "actionK": "Action k",
+      "alertPercentile": "Alert percentile",
+      "actionPercentile": "Action percentile",
+      "movingRangeLength": "Moving range length",
+      "minimumPoints": "Minimum points",
+      "rounding": "Rounding",
+      "excludeOutOfSpec": "Exclude out-of-specification points",
+      "excludeYes": "Yes",
+      "excludeNo": "No"
+    }
+  },
+  "seasons": {
+    "title": "Seasons",
+    "add": "Add season",
+    "editTitle": "Edit season",
+    "empty": "No seasons configured",
+    "loadError": "Could not load seasons.",
+    "saveError": "Could not save the season.",
+    "deleteError": "Could not delete the season.",
+    "required": "Enter a season name and select a section.",
+    "startMonth": "Start month",
+    "endMonth": "End month",
+    "wrapsYearEndHint": "This range wraps across year-end (for example November to February).",
+    "wrapsShort": "wraps year-end",
+    "rangeFormat": "{{start}} – {{end}}",
+    "deleteTitle": "Delete season",
+    "deleteConfirm": "Delete season \"{{name}}\"?",
+    "columns": {
+      "name": "Season",
+      "section": "Section",
+      "range": "Month range"
+    }
+  },
+  "grades": {
+    "title": "Controlled Cleanroom Grades",
+    "subtitle": "Maintain active cleanroom grades and complete the one-time legacy grade text mapping.",
+    "add": "Add grade",
+    "editTitle": "Edit grade",
+    "empty": "No grades configured",
+    "loadError": "Could not load grades.",
+    "saveError": "Could not save the grade.",
+    "deleteError": "Could not delete the grade.",
+    "nameRequired": "Enter a grade name.",
+    "deleteTitle": "Delete grade",
+    "deleteConfirm": "Delete grade \"{{name}}\"?",
+    "mapExistingAction": "Map existing grades",
+    "mappingDialogTitle": "Map Existing Room Grades",
+    "mappingAlreadyComplete": "All legacy room grade classifications have already been mapped.",
+    "mappingInstructions": "Map each existing free-text room grade to an active controlled grade. This mapping is audited and runs once.",
+    "mapTextLabel": "Map \"{{text}}\" to grade",
+    "blankText": "(blank)",
+    "mapAllRequired": "Select an active grade for every existing grade value.",
+    "mappingError": "Could not complete grade mapping.",
+    "submitMapping": "Complete mapping",
+    "mappingHistoryTitle": "Legacy Grade Mapping",
+    "mappingCompleteEmpty": "Grade mapping is complete. No legacy grade texts required remapping.",
+    "mappingPendingSummary_one": "{{count}} legacy grade text is waiting to be mapped.",
+    "mappingPendingSummary_other": "{{count}} legacy grade texts are waiting to be mapped.",
+    "columns": {
+      "name": "Grade",
+      "order": "Order",
+      "active": "Status",
+      "legacyText": "Legacy grade text",
+      "mappedGrade": "Controlled grade"
+    }
+  }
+}

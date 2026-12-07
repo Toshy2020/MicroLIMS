@@ -15,6 +15,7 @@ const emServiceMock = vi.hoisted(() => ({
   updateDepartment: vi.fn(),
   deleteDepartment: vi.fn(),
   getRooms: vi.fn(),
+  getEmGradeOptions: vi.fn(),
   createRoom: vi.fn(),
   createRoomsBatch: vi.fn(),
   updateRoom: vi.fn(),
@@ -105,6 +106,7 @@ const acceptButton = () => screen.getByRole("button", { name: "Accept" }) as HTM
 
 beforeEach(() => {
   emServiceMock.getDepartments.mockResolvedValue(DEPARTMENTS);
+  emServiceMock.getEmGradeOptions.mockResolvedValue({ isMappingComplete: false, grades: [] });
   emServiceMock.getRoomTestConfigurations.mockResolvedValue([]);
   emServiceMock.createRoomsBatch.mockResolvedValue([]);
   masterDataOptionsMock.getTestDefinitions.mockResolvedValue(TEST_OPTIONS);

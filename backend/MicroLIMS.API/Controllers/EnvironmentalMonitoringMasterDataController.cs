@@ -52,6 +52,10 @@ public class EnvironmentalMonitoringMasterDataController : ControllerBase
     public async Task<IActionResult> GetRooms() =>
         Ok(ApiResponse<object>.Ok(await _service.GetRoomsAsync()));
 
+    [HttpGet("em-grade-options")]
+    public async Task<IActionResult> GetEmGradeOptions(CancellationToken ct = default) =>
+        Ok(ApiResponse<EmGradeOptionsResponse>.Ok(await _service.GetEmGradeOptionsAsync(ct)));
+
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("rooms")]
     public async Task<IActionResult> CreateRoom(CreateRoomRequest request) =>

@@ -8,6 +8,7 @@ export interface CreateRoomPayload {
   name: string;
   departmentId: number;
   gradeClassification: string;
+  gradeId?: number | null;
   kind?: EmRoomKind;
   parentRoomId?: number | null;
   frequency?: FrequencyRulePayload | null;
@@ -29,6 +30,7 @@ export interface EmRoom extends FrequencyColumns {
   name: string;
   departmentId: number;
   gradeClassification: string;
+  gradeId?: number | null;
   isActive?: boolean;
   kind?: EmRoomKind;
   parentRoomId?: number | null;
@@ -71,3 +73,14 @@ export const emTestType = (value: string) => EM_TEST_TYPES.find((t) => t.value =
 export const emTestTypeLabel = (value: string) => emTestType(value)?.label ?? value;
 
 export const EM_GRADES = ["A", "B", "C", "D"];
+
+export interface EmGradeOption {
+  id: number;
+  name: string;
+  order: number;
+}
+
+export interface EmGradeOptionsResponse {
+  isMappingComplete: boolean;
+  grades: EmGradeOption[];
+}

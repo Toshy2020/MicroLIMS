@@ -14,9 +14,15 @@ public class OosInvestigationConfiguration : IEntityTypeConfiguration<OosInvesti
         builder.Property(x => x.PhaseOneCauseDescription).HasMaxLength(4000);
         builder.Property(x => x.RootCauseDescription).HasMaxLength(4000);
         builder.Property(x => x.ConclusionSummary).HasMaxLength(4000);
+        builder.Property(x => x.SourceRef).HasMaxLength(500);
+        builder.HasOne<Room>().WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(table => table.HasCheckConstraint("CK_OosInvestigations_ExcursionSource",
+            $"""("RoomId" IS NULL AND "SourceRef" IS NULL AND "OpenedByUserId" IS NOT NULL) OR ("Kind" = {(int)OosInvestigationKind.Excursion} AND "RoomId" IS NOT NULL AND "SourceRef" IS NOT NULL)"""));
+        builder.HasIndex(x => new { x.RoomId, x.SourceRef }).IsUnique()
+            .HasFilter($"\"SourceRef\" IS NOT NULL AND \"Status\" <> {(int)OosInvestigationStatus.Concluded}");
         builder.HasIndex(x => x.Number).IsUnique();
         builder.HasIndex(x => new { x.SampleId, x.SectionId, x.Kind }).IsUnique()
-            .HasFilter($"\"Status\" <> {(int)OosInvestigationStatus.Concluded}");
+            .HasFilter($"\"SourceRef\" IS NULL AND \"Status\" <> {(int)OosInvestigationStatus.Concluded}");
 
         builder.HasOne<Sample>().WithMany().HasForeignKey(x => x.SampleId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DocumentSection>().WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
@@ -36,7 +42,11 @@ public class OosInvestigationResultConfiguration : IEntityTypeConfiguration<OosI
     {
         builder.Property(x => x.OutcomeAtOpening).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.ResultSummaryAtOpening).HasMaxLength(500);
-        builder.HasIndex(x => new { x.InvestigationId, x.TestOrderId }).IsUnique();
+        builder.HasIndex(x => new { x.InvestigationId, x.TestOrderId }).IsUnique()
+            .HasFilter("\"SampleLocationId\" IS NULL");
+        builder.HasIndex(x => new { x.InvestigationId, x.SampleLocationId }).IsUnique()
+            .HasFilter("\"SampleLocationId\" IS NOT NULL");
+        builder.HasOne<SampleLocation>().WithMany().HasForeignKey(x => x.SampleLocationId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<OosInvestigation>().WithMany(i => i.Results).HasForeignKey(x => x.InvestigationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TestOrder>().WithMany().HasForeignKey(x => x.TestOrderId).OnDelete(DeleteBehavior.Restrict);

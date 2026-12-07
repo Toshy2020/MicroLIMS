@@ -1,0 +1,348 @@
+{
+  "common": {
+    "retry": "إعادة المحاولة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "actions": "الإجراءات",
+    "active": "نشط",
+    "inactive": "غير نشط"
+  },
+  "filters": {
+    "from": "من",
+    "to": "إلى"
+  },
+  "hub": {
+    "title": "تحليلات المراقبة البيئية",
+    "subtitle": "مخططات الغرف النظيفة، واتجاهات الاسترداد، والنبيت الجرثومي المُعرَّف، وقواعد الاتجاه السلبي، والدرجات المضبوطة.",
+    "tabsAria": "أقسام تحليلات المراقبة البيئية",
+    "openGradeMapping": "ربط الدرجات الحالية",
+    "incompleteMappingBanner_one": "لم يتم ربط تصنيف درجة غرفة قديم واحد ({{count}}) بدرجة مضبوطة.",
+    "incompleteMappingBanner_other": "لم يتم ربط {{count}} من تصنيفات درجات الغرف القديمة بدرجات مضبوطة."
+  },
+  "tabs": {
+    "floorPlans": "مخططات الطوابق",
+    "trends": "الاتجاهات",
+    "flora": "النبيت الجرثومي",
+    "rulesAndSeasons": "القواعد والمواسم",
+    "grades": "الدرجات"
+  },
+  "states": {
+    "NoData": "لا توجد بيانات",
+    "Within": "ضمن الحدود",
+    "Overdue": "متأخر",
+    "NeedsReview": "يتطلب مراجعة",
+    "Alert": "تنبيه",
+    "Action": "إجراء",
+    "AdverseTrend": "اتجاه سلبي"
+  },
+  "testTypes": {
+    "PassiveAirSample": "عينة هواء ساكن",
+    "ActiveAirSample": "عينة هواء نشط",
+    "SurfaceAirSample": "عينة سطح",
+    "CompressedAir": "هواء مضغوط",
+    "Drains": "مصارف"
+  },
+  "months": {
+    "1": "يناير",
+    "2": "فبراير",
+    "3": "مارس",
+    "4": "أبريل",
+    "5": "مايو",
+    "6": "يونيو",
+    "7": "يوليو",
+    "8": "أغسطس",
+    "9": "سبتمبر",
+    "10": "أكتوبر",
+    "11": "نوفمبر",
+    "12": "ديسمبر"
+  },
+  "floorPlan": {
+    "area": "المنطقة",
+    "viewModeAria": "وضع عرض مخطط الطابق",
+    "viewPlan": "المخطط",
+    "viewList": "القائمة",
+    "newArea": "منطقة جديدة",
+    "editMode": "وضع التعديل",
+    "loadError": "تعذّر تحميل بيانات مخطط الطابق.",
+    "drawingLoadError": "تعذّر تحميل رسم المنطقة.",
+    "drawingTooLarge": "يجب ألا يتجاوز حجم الرسم 20 ميجابايت.",
+    "drawingUploadError": "تعذّر رفع الرسم.",
+    "confirmMarkersAction": "تأكيد مواضع العلامات",
+    "confirmMarkersBanner": "تم رفع إصدار رسم جديد. تحقّق من مواضع العلامات وأكّدها.",
+    "confirmMarkersError": "تعذّر تأكيد مواضع العلامات.",
+    "uploadDrawing": "رفع رسم",
+    "addMarker": "إضافة علامة",
+    "keyboardMoveHint": "تلميح: ركّز على علامة واضغط مفاتيح الأسهم للتحريك بنسبة 1% (وShift+الأسهم للتحريك بنسبة 5%).",
+    "noAreas": "لا توجد مناطق مخطط طابق مهيّأة",
+    "drawingVersionInfo": "الرسم v{{version}} ({{width}} × {{height}} بكسل)",
+    "drawingAlt": "رسم مخطط الطابق لمنطقة {{name}}",
+    "noDrawingUploaded": "لم يُرفَع أي رسم بعد.",
+    "markerAria": "{{name}} — {{state}}",
+    "notPlaced": "غير موضوعة",
+    "allRoomsPlaced": "تم وضع جميع الغرف المرئية على هذه المنطقة.",
+    "placeRoom": "وضع",
+    "areaName": "اسم المنطقة",
+    "areaNameRequired": "أدخل اسم المنطقة.",
+    "areaCreateError": "تعذّر إنشاء المنطقة.",
+    "sectionOptional": "القسم (اختياري)",
+    "sharedArea": "مشتركة بين الأقسام",
+    "editMarkerTitle": "تعديل العلامة",
+    "targetType": "نوع الهدف",
+    "targetKinds": {
+      "room": "غرفة",
+      "waterPoint": "نقطة أخذ عينات المياه"
+    },
+    "coordinateX": "الإحداثي X (0–1)",
+    "coordinateY": "الإحداثي Y (0–1)",
+    "coordinatesInvalid": "أدخل الإحداثيين X وY بين 0 و1.",
+    "markerSaveError": "تعذّر حفظ العلامة.",
+    "unknownRoom": "الغرفة #{{id}}",
+    "unknownWaterPoint": "نقطة المياه #{{id}}",
+    "unknownTarget": "هدف غير معروف",
+    "listEmpty": "لا توجد علامات موضوعة في هذه المنطقة",
+    "listAria": "علامات مخطط الطابق",
+    "columns": {
+      "target": "الموقع",
+      "kind": "النوع",
+      "state": "الحالة",
+      "counts": "أعداد النتيجة",
+      "lastSampled": "آخر أخذ عينات"
+    },
+    "countEntry": "{{status}}: {{count}}"
+  },
+  "roomPanel": {
+    "title": "ملخص الغرفة",
+    "close": "إغلاق لوحة الغرفة",
+    "loadError": "تعذّر تحميل تفاصيل الغرفة.",
+    "unmappedGrade": "غير مربوطة",
+    "gradeLabel": "الدرجة: {{grade}}",
+    "latestResults": "أحدث النتائج المسجّلة",
+    "noResults": "لا توجد نتائج مسجّلة في الفترة المحددة.",
+    "columns": {
+      "testCode": "الاختبار",
+      "result": "النتيجة",
+      "state": "الحالة",
+      "sampledAt": "تاريخ أخذ العينات"
+    },
+    "openExcursions": "مراجعات التجاوز المفتوحة",
+    "noExcursions": "لا توجد مراجعات تجاوز مفتوحة.",
+    "openDeviations": "انحرافات المراقبة المفتوحة",
+    "noDeviations": "لا توجد انحرافات مراقبة مفتوحة.",
+    "deviationLink": "انحراف #{{id}}",
+    "recentFlora": "النبيت الجرثومي المُعرَّف مؤخرًا",
+    "floraLoadError": "تعذّر تحميل النبيت الجرثومي المُعرَّف.",
+    "noFlora": "لا توجد عزلات مُعرَّفة في الفترة المحددة.",
+    "floraItem": "{{name}} ({{level}}): {{count}}"
+  },
+  "trends": {
+    "loadError": "تعذّر تحميل بيانات الاتجاهات.",
+    "empty": "لم يُعثَر على فترات اتجاه لعوامل التصفية المحددة.",
+    "tableAria": "اتجاهات المراقبة البيئية",
+    "noData": "لا توجد بيانات",
+    "filters": {
+      "groupBy": "تجميع حسب",
+      "period": "الفترة",
+      "testType": "نوع الاختبار",
+      "allTestTypes": "جميع أنواع الاختبار"
+    },
+    "groupBy": {
+      "Room": "الغرفة",
+      "Grade": "الدرجة",
+      "TestType": "نوع الاختبار"
+    },
+    "periods": {
+      "Month": "شهر",
+      "Quarter": "ربع سنوي",
+      "Season": "موسم"
+    },
+    "columns": {
+      "group": "المجموعة",
+      "period": "الفترة",
+      "samples": "العينات",
+      "alerts": "حد التنبيه أو أعلى",
+      "actions": "حد الإجراء أو أعلى",
+      "growth": "النمو",
+      "recoveryRate": "معدل الاسترداد"
+    }
+  },
+  "flora": {
+    "loadError": "تعذّر تحميل بيانات النبيت الجرثومي.",
+    "empty": "لم يُعثَر على نبيت جرثومي مُعرَّف لعوامل التصفية المحددة.",
+    "tableAria": "النبيت الجرثومي للمراقبة البيئية",
+    "identifiedOnlyNote": "تظهر الأطباق المُعرَّفة فقط.",
+    "isolateLink": "العزلة #{{id}}",
+    "sampleLink": "عينة #{{id}}",
+    "filters": {
+      "room": "الغرفة",
+      "allRooms": "جميع الغرف",
+      "grade": "الدرجة",
+      "allGrades": "جميع الدرجات"
+    },
+    "columns": {
+      "level": "المستوى",
+      "name": "الهوية",
+      "count": "العدد",
+      "links": "العزلات والعينات"
+    },
+    "levels": {
+      "Organism": "الكائن الدقيق",
+      "Genus": "الجنس",
+      "Gram": "مجموعة غرام"
+    }
+  },
+  "rules": {
+    "title": "قواعد الاتجاه السلبي",
+    "noneActiveByDefaultHint": "جميع أنواع القواعد متاحة أدناه. لا تكون أي قاعدة مُعبّأة مسبقًا أو نشطة حتى يتم تهيئتها.",
+    "add": "إضافة قاعدة",
+    "offeredTypesLabel": "أنواع القواعد المتاحة:",
+    "empty": "لا توجد قواعد اتجاه سلبي مهيّأة",
+    "loadError": "تعذّر تحميل قواعد الاتجاه السلبي.",
+    "historyLoadError": "تعذّر تحميل سجل إصدارات القاعدة.",
+    "saveError": "تعذّر حفظ قاعدة الاتجاه.",
+    "retireError": "تعذّر إيقاف قاعدة الاتجاه.",
+    "requiredFields": "أكمل جميع حقول القاعدة المطلوبة.",
+    "invalidParameters": "أدخل معاملات صالحة لنوع القاعدة المحدد.",
+    "allRooms": "جميع الغرف",
+    "allTestTypes": "جميع أنواع الاختبار",
+    "roomOptional": "الغرفة (اختياري)",
+    "testTypeOptional": "نوع الاختبار (اختياري)",
+    "effectiveFrom": "سارية من تاريخ",
+    "newVersion": "إصدار جديد",
+    "newVersionTitle": "إلحاق إصدار قاعدة جديد",
+    "history": "السجل",
+    "historyTitle": "سجل إصدارات القاعدة",
+    "closeHistory": "إغلاق سجل الإصدارات",
+    "retire": "إيقاف",
+    "retireTitle": "إيقاف قاعدة الاتجاه",
+    "retireConfirm": "هل تريد إيقاف قاعدة {{type}} هذه؟ يتم الاحتفاظ بسجل التفعيلات السابق.",
+    "versionBadge": "v{{version}}",
+    "toggleActiveAria": "تبديل حالة التفعيل لقاعدة {{type}}",
+    "columns": {
+      "type": "نوع القاعدة",
+      "section": "القسم",
+      "grade": "الدرجة",
+      "room": "الغرفة",
+      "testType": "نوع الاختبار",
+      "version": "الإصدار",
+      "active": "نشط",
+      "parameters": "المعاملات",
+      "createdAt": "تاريخ الإنشاء"
+    },
+    "types": {
+      "ConsecutiveAlert": "نتائج متتالية عند مستوى التنبيه",
+      "CountInWindow": "العدد ضمن نافذة",
+      "RecoveryRate": "معدل استرداد التلوث",
+      "RepeatOrganism": "تكرر الكائن الدقيق",
+      "ControlChart": "قواعد السلاسل في مخطط الضبط"
+    },
+    "identityLevels": {
+      "Species": "النوع",
+      "Genus": "الجنس"
+    },
+    "chartRuleDescriptions": {
+      "1": "القاعدة 1: نقطة واحدة تتجاوز حد الإجراء",
+      "2": "القاعدة 2: 9 نقاط متتالية على نفس الجانب من المتوسط",
+      "3": "القاعدة 3: 6 نقاط متتالية كلها في تزايد أو كلها في تناقص",
+      "4": "القاعدة 4: 14 نقطة متتالية تتناوب صعودًا وهبوطًا",
+      "5": "القاعدة 5: نقطتان من أصل 3 نقاط تبعد أكثر من 2σ عن المتوسط (على نفس الجانب)",
+      "6": "القاعدة 6: 4 من أصل 5 نقاط تبعد أكثر من 1σ عن المتوسط (على نفس الجانب)",
+      "7": "القاعدة 7: 15 نقطة متتالية ضمن 1σ من المتوسط",
+      "8": "القاعدة 8: 8 نقاط متتالية تبعد أكثر من 1σ عن المتوسط (على أي من الجانبين)"
+    },
+    "chartMethods": {
+      "MovingRange": "المدى المتحرك",
+      "StandardDeviation": "الانحراف المعياري",
+      "Percentile": "المئين"
+    },
+    "roundings": {
+      "None": "بدون تقريب",
+      "OneDecimal": "منزلة عشرية واحدة",
+      "TwoDecimals": "منزلتان عشريتان",
+      "UpToWholeNumber": "التقريب لأعلى إلى عدد صحيح"
+    },
+    "params": {
+      "consecutiveN": "القراءات المتتالية (N)",
+      "countX": "قراءات العتبة (X)",
+      "bySamples": "حسب عدد العينات",
+      "byDays": "حسب عدد الأيام",
+      "windowSamples": "حجم النافذة (عينات)",
+      "windowDays": "حجم النافذة (أيام)",
+      "maxPercent": "الحد الأقصى لمعدل الاسترداد (%)",
+      "recoveryPeriod": "فترة التقييم",
+      "repeatK": "عدد مرات التكرر (K)",
+      "repeatDays": "خلال أيام (D)",
+      "identityLevel": "مستوى المطابقة",
+      "chartRules": "قواعد مخطط الضبط",
+      "chartSettingsToggle": "تجاوزات اختيارية لإعدادات مخطط الضبط",
+      "chartMethod": "طريقة حساب الحد",
+      "useDefault": "استخدام الافتراضي",
+      "alertK": "معامل التنبيه k",
+      "actionK": "معامل الإجراء k",
+      "alertPercentile": "مئين التنبيه",
+      "actionPercentile": "مئين الإجراء",
+      "movingRangeLength": "طول المدى المتحرك",
+      "minimumPoints": "الحد الأدنى لعدد النقاط",
+      "rounding": "التقريب",
+      "excludeOutOfSpec": "استبعاد النقاط خارج المواصفات",
+      "excludeYes": "نعم",
+      "excludeNo": "لا"
+    }
+  },
+  "seasons": {
+    "title": "المواسم",
+    "add": "إضافة موسم",
+    "editTitle": "تعديل موسم",
+    "empty": "لا توجد مواسم مهيّأة",
+    "loadError": "تعذّر تحميل المواسم.",
+    "saveError": "تعذّر حفظ الموسم.",
+    "deleteError": "تعذّر حذف الموسم.",
+    "required": "أدخل اسم الموسم واختر القسم.",
+    "startMonth": "شهر البداية",
+    "endMonth": "شهر النهاية",
+    "wrapsYearEndHint": "يمتد هذا النطاق عبر نهاية السنة (مثلًا من نوفمبر إلى فبراير).",
+    "wrapsShort": "يمتد عبر نهاية السنة",
+    "rangeFormat": "{{start}} – {{end}}",
+    "deleteTitle": "حذف الموسم",
+    "deleteConfirm": "هل تريد حذف الموسم \"{{name}}\"؟",
+    "columns": {
+      "name": "الموسم",
+      "section": "القسم",
+      "range": "نطاق الأشهر"
+    }
+  },
+  "grades": {
+    "title": "درجات الغرف النظيفة المضبوطة",
+    "subtitle": "إدارة درجات الغرف النظيفة النشطة وإتمام ربط نصوص الدرجات القديمة لمرة واحدة.",
+    "add": "إضافة درجة",
+    "editTitle": "تعديل الدرجة",
+    "empty": "لا توجد درجات مهيّأة",
+    "loadError": "تعذّر تحميل الدرجات.",
+    "saveError": "تعذّر حفظ الدرجة.",
+    "deleteError": "تعذّر حذف الدرجة.",
+    "nameRequired": "أدخل اسم الدرجة.",
+    "deleteTitle": "حذف الدرجة",
+    "deleteConfirm": "هل تريد حذف الدرجة \"{{name}}\"؟",
+    "mapExistingAction": "ربط الدرجات الحالية",
+    "mappingDialogTitle": "ربط درجات الغرف الحالية",
+    "mappingAlreadyComplete": "تم ربط جميع تصنيفات درجات الغرف القديمة بالفعل.",
+    "mappingInstructions": "اربط كل درجة غرفة نصية حالية بدرجة مضبوطة نشطة. يخضع هذا الربط للتدقيق ويُنفَّذ مرة واحدة فقط.",
+    "mapTextLabel": "ربط \"{{text}}\" بالدرجة",
+    "blankText": "(فارغ)",
+    "mapAllRequired": "اختر درجة نشطة لكل قيمة درجة حالية.",
+    "mappingError": "تعذّر إتمام ربط الدرجات.",
+    "submitMapping": "إتمام الربط",
+    "mappingHistoryTitle": "ربط الدرجات القديمة",
+    "mappingCompleteEmpty": "اكتمل ربط الدرجات. لم تتطلب أي نصوص درجات قديمة إعادة ربط.",
+    "mappingPendingSummary_one": "نص درجة قديم واحد ({{count}}) بانتظار الربط.",
+    "mappingPendingSummary_other": "{{count}} من نصوص الدرجات القديمة بانتظار الربط.",
+    "columns": {
+      "name": "الدرجة",
+      "order": "الترتيب",
+      "active": "الحالة",
+      "legacyText": "نص الدرجة القديم",
+      "mappedGrade": "الدرجة المضبوطة"
+    }
+  }
+}

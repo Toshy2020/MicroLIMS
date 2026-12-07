@@ -2078,6 +2078,7 @@
       "updated": "Room \"{{name}}\" updated.",
       "added": "Room \"{{name}}\" added.",
       "saveError": "Could not save this room.",
+      "gradeOptionsLoadError": "Could not load cleanroom grades.",
       "overline": "Room",
       "editTitle": "Edit {{name}}",
       "addTitle": "Add room",

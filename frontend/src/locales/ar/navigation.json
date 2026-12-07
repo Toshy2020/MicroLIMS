@@ -84,7 +84,8 @@
     "disposal": "الإتلاف",
     "qualityConfiguration": "إعدادات الجودة",
     "openIdentifications": "التعريفات المفتوحة",
-    "identificationQueues": "قوائم انتظار التعريف"
+    "identificationQueues": "قوائم انتظار التعريف",
+    "emAnalytics": "تحليلات المراقبة البيئية"
   },
   "group": {
     "overview": "نظرة عامة",

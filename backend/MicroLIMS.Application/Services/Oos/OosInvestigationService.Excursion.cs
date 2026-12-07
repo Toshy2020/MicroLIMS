@@ -43,7 +43,7 @@ public sealed partial class OosInvestigationService
 
             await numbers.AcquireOosNumberLockAsync(ct);
 
-            var openExcursion = db.OosInvestigations.Where(i => i.Kind == OosInvestigationKind.Excursion &&
+            var openExcursion = db.OosInvestigations.Where(i => i.Kind == OosInvestigationKind.Excursion && i.SourceRef == null &&
                 i.SampleId == order.SampleId && i.SectionId == order.SectionId && i.Status != OosInvestigationStatus.Concluded);
             var excursion = await LockOpenAsync(openExcursion, ct);
             var now = time.GetUtcNow().UtcDateTime;
@@ -142,7 +142,7 @@ public sealed partial class OosInvestigationService
 
         await numbers.AcquireOosNumberLockAsync(ct);
 
-        var openExcursion = db.OosInvestigations.Where(i => i.Kind == OosInvestigationKind.Excursion &&
+        var openExcursion = db.OosInvestigations.Where(i => i.Kind == OosInvestigationKind.Excursion && i.SourceRef == null &&
             i.SampleId == sample.Id && i.SectionId == sectionId && i.Status != OosInvestigationStatus.Concluded);
         var excursion = await LockOpenAsync(openExcursion, ct);
         var opened = excursion is null;

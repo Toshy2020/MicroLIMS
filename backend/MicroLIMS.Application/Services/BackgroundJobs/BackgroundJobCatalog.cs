@@ -65,6 +65,11 @@ public static class BackgroundJobCatalog
             "Every 60 minutes (DocumentControl:EffectiveDateWorkerIntervalMinutes)",
             "Moves controlled-document revisions into effect, creates review and training tasks and sends notifications; effective dates must follow the schedule, not an administrator. The reassignment reminder only notifies; it never reassigns."),
         new BackgroundJobDefinition(
+            "EmTrendWorker", BackgroundJobClassification.Gxp,
+            "Processes EM trend evaluation requests and closed laboratory periods.",
+            "Every 5 minutes and once per laboratory date",
+            "Records adverse trend firings and links readings to excursion reviews."),
+        new BackgroundJobDefinition(
             "MonitoringDeviationWorker", BackgroundJobClassification.Gxp,
             "Opens deviations for missed monitoring occurrences and over-limit results.",
             "Every 60 minutes (MonitoringDeviations:IntervalMinutes)",

@@ -7,7 +7,16 @@ import { RecordChangedBanner } from "../../../../components/RecordChangedBanner"
 import { noteOwnSave } from "../../../../hooks/useRecordChanged";
 import { useReloadedRecord } from "../../../../hooks/useReloadedRecord";
 import { EMConfigService } from "../services/EMConfigService";
-import { EM_GRADES, EM_TEST_TYPES, EmDepartment, EmRoom, RoomTestConfig, emTestType } from "../emConfigTypes";
+import { getErrorMessage } from "../../../../utils/errorMessage";
+import {
+  EM_GRADES,
+  EM_TEST_TYPES,
+  EmDepartment,
+  EmGradeOptionsResponse,
+  EmRoom,
+  RoomTestConfig,
+  emTestType
+} from "../emConfigTypes";
 
 const errorText = (e: any, fallback: string) => e?.response?.data?.message ?? fallback;
 
@@ -99,6 +108,9 @@ export function EmRoomPanel({ open, room: openedRoom, defaultDepartmentId, depar
   const [name, setName] = useState("");
   const [departmentId, setDepartmentId] = useState<number | "">("");
   const [grade, setGrade] = useState("A");
+  const [gradeId, setGradeId] = useState<number | "">("");
+  const [gradeOptions, setGradeOptions] = useState<EmGradeOptionsResponse | null>(null);
+  const [gradeOptionsError, setGradeOptionsError] = useState<string | null>(null);
   const [kind, setKind] = useState<"Room" | "LAF">("Room");
   const [parentRoomId, setParentRoomId] = useState<number | "">("");
   const [frequency, setFrequency] = useState<FrequencyValue>(emptyFrequency);
@@ -110,27 +122,75 @@ export function EmRoomPanel({ open, room: openedRoom, defaultDepartmentId, depar
     setName(room?.name ?? "");
     setDepartmentId(room?.departmentId ?? defaultDepartmentId ?? "");
     setGrade(room?.gradeClassification || "A");
+    setGradeId(room?.gradeId ?? "");
     setKind(room?.kind ?? "Room");
     setParentRoomId(room?.parentRoomId ?? "");
     setFrequency(room ? frequencyFrom(room) : emptyFrequency);
     setTouched(false);
     setError(null);
-  }, [open, room, defaultDepartmentId]);
+    setGradeOptions(null);
+    setGradeOptionsError(null);
+    const controller = new AbortController();
+    EMConfigService.getEmGradeOptions(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setGradeOptions(res);
+        const active = res.grades;
+        const shouldUseControlled = (res.isMappingComplete || room?.gradeId != null) && active.length > 0;
+        if (shouldUseControlled) {
+          const matched =
+            (room?.gradeId != null ? active.find((g) => g.id === room.gradeId) : undefined)
+            ?? (room ? active.find((g) => g.name === room.gradeClassification) : undefined)
+            ?? active[0];
+          if (matched) {
+            setGradeId(matched.id);
+            setGrade(matched.name);
+          }
+        }
+      })
+      .catch((e: unknown) => {
+        if (controller.signal.aborted) return;
+        const msg = getErrorMessage(e, t("environmentalMonitoring.roomPanel.gradeOptionsLoadError"));
+        setGradeOptions(null);
+        setGradeOptionsError(msg);
+        setError(msg);
+      });
+    return () => controller.abort();
+  }, [open, room, defaultDepartmentId, t]);
 
   const department = departments.find((d) => d.id === departmentId);
   const parentRooms = (department?.rooms ?? []).filter((r) => r.kind !== "LAF" && r.id !== room?.id);
+  const controlledGrades = gradeOptions?.grades ?? [];
+  const usingControlledGrades =
+    (gradeOptions?.isMappingComplete === true || room?.gradeId != null) && controlledGrades.length > 0;
+  const legacyGradeOptions = [...new Set([...EM_GRADES, ...(grade ? [grade] : [])])];
 
   const save = async () => {
+    if (gradeOptionsError) return setError(gradeOptionsError);
+    if (!gradeOptions) return setError(t("environmentalMonitoring.roomPanel.gradeOptionsLoadError"));
     if (!name.trim() || departmentId === "") return setError(t("environmentalMonitoring.roomPanel.required"));
     if (kind === "LAF" && parentRoomId === "") return setError(t("environmentalMonitoring.roomPanel.lafParent"));
     setSaving(true);
     setError(null);
-    const extra = { kind, parentRoomId: kind === "LAF" ? Number(parentRoomId) : null, frequency: frequencyRule(frequency) };
+    const selectedControlled = usingControlledGrades
+      ? controlledGrades.find((g) => g.id === gradeId)
+      : undefined;
+    if (usingControlledGrades && !selectedControlled) {
+      setSaving(false);
+      return setError(t("environmentalMonitoring.roomPanel.gradeOptionsLoadError"));
+    }
+    const gradeText = selectedControlled ? selectedControlled.name : grade;
+    const extra = {
+      kind,
+      parentRoomId: kind === "LAF" ? Number(parentRoomId) : null,
+      frequency: frequencyRule(frequency),
+      ...(usingControlledGrades ? { gradeId: gradeId === "" ? null : Number(gradeId) } : {})
+    };
     try {
       if (room) {
-        await EMConfigService.updateRoom(room.id, name.trim(), Number(departmentId), grade, room.version, extra);
+        await EMConfigService.updateRoom(room.id, name.trim(), Number(departmentId), gradeText, room.version, extra);
         noteOwnSave("room", room.id);
-      } else await EMConfigService.createRoom(name.trim(), Number(departmentId), grade, extra);
+      } else await EMConfigService.createRoom(name.trim(), Number(departmentId), gradeText, extra);
       onSaved(room ? t("environmentalMonitoring.roomPanel.updated", { name: name.trim() }) : t("environmentalMonitoring.roomPanel.added", { name: name.trim() }), Number(departmentId));
     } catch (e) {
       setError(errorText(e, t("environmentalMonitoring.roomPanel.saveError")));
@@ -160,13 +220,35 @@ export function EmRoomPanel({ open, room: openedRoom, defaultDepartmentId, depar
             </MenuItem>
           ))}
         </TextField>
-        <TextField select size="small" label={t("environmentalMonitoring.roomPanel.grade")} value={grade} onChange={(e) => { setTouched(true); setGrade(e.target.value); }}>
-          {EM_GRADES.map((g) => (
-            <MenuItem key={g} value={g}>
-              {t("environmentalMonitoring.grade", { grade: g })}
-            </MenuItem>
-          ))}
-        </TextField>
+        {usingControlledGrades ? (
+          <TextField
+            select
+            size="small"
+            label={t("environmentalMonitoring.roomPanel.grade")}
+            value={gradeId}
+            onChange={(e) => {
+              const nextId = Number(e.target.value);
+              setTouched(true);
+              setGradeId(nextId);
+              const found = controlledGrades.find((g) => g.id === nextId);
+              if (found) setGrade(found.name);
+            }}
+          >
+            {controlledGrades.map((g) => (
+              <MenuItem key={g.id} value={g.id}>
+                {g.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : (
+          <TextField select size="small" label={t("environmentalMonitoring.roomPanel.grade")} value={grade} onChange={(e) => { setTouched(true); setGrade(e.target.value); }}>
+            {legacyGradeOptions.map((g) => (
+              <MenuItem key={g} value={g}>
+                {EM_GRADES.includes(g) ? t("environmentalMonitoring.grade", { grade: g }) : g}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         <TextField select size="small" label={t("environmentalMonitoring.roomPanel.type")} value={kind} onChange={(e) => { setTouched(true); setKind(e.target.value as "Room" | "LAF"); }}>
           <MenuItem value="Room">{t("environmentalMonitoring.roomPanel.typeRoom")}</MenuItem>
           <MenuItem value="LAF">{t("environmentalMonitoring.roomPanel.typeLaf")}</MenuItem>

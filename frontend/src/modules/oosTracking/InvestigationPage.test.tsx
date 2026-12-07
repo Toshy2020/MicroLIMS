@@ -81,6 +81,8 @@ const baseDetail: OosInvestigationDetailDto = {
       testOrderId: 55,
       testCode: "TAMC",
       testDisplayName: "Total Aerobic Microbial Count",
+      sampleLocationId: null,
+      readingStatusAtOpening: null,
       outcomeAtOpening: "Fails",
       resultSummaryAtOpening: "520 CFU/g",
       addedAtUtc: "2026-11-20T09:00:00Z",
@@ -132,6 +134,25 @@ describe("InvestigationPage", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+  });
+
+  it("shows the system opener for a reading excursion", async () => {
+    vi.mocked(oosInvestigationService.getById).mockResolvedValue({
+      ...baseDetail,
+      kind: "Excursion",
+      openedByUserId: null,
+      openedByName: "System (automatic)",
+      results: baseDetail.results.map((result) => ({
+        ...result,
+        sampleLocationId: 81,
+        readingStatusAtOpening: "ActionLimitExceeded",
+        outcomeAtOpening: "ActionLimitExceeded"
+      }))
+    });
+    vi.mocked(oosInvestigationService.getFacts).mockResolvedValue({ version: 3, orders: [] });
+    renderInvestigation(["Oos.View"]);
+
+    expect((await screen.findByText(/System \(automatic\)/)).textContent).toContain("System (automatic)");
   });
 
   it("shows PartialOutageBanner when facts fail to load", async () => {

@@ -12,7 +12,7 @@ export { checkManual, checkSopTemplates } from "./check-manual.mjs";
 const ordinal = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const AREAS = new Set(
-  "RCV MIC PAT WAT ENV ACL PHY INS MED SOL CRY WST INV EQP OOS MON REV SIG AUD RPT MDM NTF ADM SEC QLT ERP STB RET IDN".split(" "),
+  "RCV MIC PAT WAT ENV ACL PHY INS MED SOL CRY WST INV EQP OOS MON REV SIG AUD RPT MDM NTF ADM SEC QLT ERP STB RET IDN EMA".split(" "),
 );
 const SKIPPED_DIRS = new Set(["DocumentControl", "_templates"]);
 const ID_PATTERNS = {
@@ -51,13 +51,28 @@ function validationFiles(rootDir, folder, prefix) {
     : [];
 }
 
+function isDraftRiskDocument(lines) {
+  let inFence = false;
+  const statuses = [];
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; continue; }
+    if (inFence) continue;
+    if (/^##+\s/.test(line) || /^\s*\|\s*`?URS-/.test(line)) break;
+    const match = /^\|\s*Status\s*\|\s*(.*?)\s*\|\s*$/.exec(line);
+    if (match) statuses.push(match[1]);
+  }
+  return statuses.length === 1 && statuses[0] === "Draft";
+}
+
 export function parseRiskRows(rootDir, ursIds, err = () => {}) {
   const rows = new Map();
   for (const file of validationFiles(rootDir, "RiskAssessment", "RA")) {
     const area = path.basename(file).slice(3, 6);
     const seen = new Set();
     let inFence = false;
-    fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((line, index) => {
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    const isDraft = isDraftRiskDocument(lines);
+    lines.forEach((line, index) => {
       if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; return; }
       if (inFence) return;
       if (!/^\s*\|\s*`?URS-/.test(line)) return;
@@ -80,6 +95,8 @@ export function parseRiskRows(rootDir, ursIds, err = () => {}) {
         return;
       }
       if (urs && isNonGxp(urs)) report(`${id} must use the Not GxP risk row`);
+      // An unscored draft stays Unassessed in the traceability matrix.
+      if (isDraft && cells.slice(2, 7).every((cell) => /^\[SITE: [^\]]+\]$/.test(cell))) return;
       const scores = [severity, probability, detectability];
       scores.forEach((score, i) => {
         if (!/^[1-3]$/.test(score)) report(`${id} ${"SPD"[i]} must be an integer from 1 to 3`);

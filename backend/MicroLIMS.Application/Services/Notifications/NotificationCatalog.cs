@@ -32,6 +32,8 @@ public static class NotificationCatalog
         new("OosDeviationRequested", "info", false, "OOS deviation requested"),
         new("ExcursionOpened", "info", false, "Excursion review opened"),
         new("ExcursionConcluded", "info", false, "Excursion review closed"),
+        new("EmAdverseTrend", "warning", false, "Environmental monitoring adverse trend"),
+        new("EmTrendEvaluationFailed", "error", false, "Environmental monitoring trend evaluation failed"),
 
         new("PendingPreparationConfigApproval", "info", false, "Preparation configuration awaiting approval"),
         new("TestReturnedForRevision", "warning", false, "Test returned for revision"),

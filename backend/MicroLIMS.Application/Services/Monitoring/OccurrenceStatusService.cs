@@ -30,13 +30,13 @@ public class OccurrenceStatusService
         Domain.Enums.ResultStatus? Result, DateTime ReceivedAt, string Reference);
 
     // Occurrences must be loaded with their Items.
-    public async Task<Dictionary<int, OccurrenceStatusDetail>> ComputeAsync(IReadOnlyCollection<MonitoringOccurrence> occurrences)
+    public async Task<Dictionary<int, OccurrenceStatusDetail>> ComputeAsync(IReadOnlyCollection<MonitoringOccurrence> occurrences, CancellationToken ct = default)
     {
         var details = new Dictionary<int, OccurrenceStatusDetail>();
         if (occurrences.Count == 0) return details;
 
         var ids = occurrences.Select(o => o.Id).ToList();
-        var graceDays = (await _db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync())?.GraceDays
+        var graceDays = (await _db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync(ct))?.GraceDays
                         ?? new MonitoringSettings().GraceDays;
 
         var links = (await _db.SampleLocations.AsNoTracking()
@@ -45,7 +45,7 @@ public class OccurrenceStatusService
                     l.MonitoringOccurrenceId!.Value, l.RoomTestConfigurationId, l.MachinePartConfigurationId, l.WaterSamplingPointId,
                     l.TestOrder!.TestCode, l.TestOrder.Status, l.TestOrder.CurrentStep, l.TestOrder.IsSuperseded,
                     l.Status, l.Sample!.SampledAt ?? l.Sample.ReceivedAt, l.Sample.ReferenceNumber))
-                .ToListAsync())
+                .ToListAsync(ct))
             .ToLookup(l => l.OccurrenceId);
 
         var today = _clock.LabToday;

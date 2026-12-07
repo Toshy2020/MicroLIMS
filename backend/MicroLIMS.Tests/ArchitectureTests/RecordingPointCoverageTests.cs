@@ -34,6 +34,7 @@ public class RecordingPointCoverageTests
         ["OosInvestigationService.AddEntryAsync"] = "Attributes an investigation entry; hypothesis work is investigation evidence and does not record a reportable result.",
         ["OosInvestigationService.OpenManuallyAsync"] = "Opens a scoped investigation for an already reviewed failing order and links the existing result without changing it.",
         ["OosInvestigationService.OpenManualExcursionAsync"] = "Opens a scoped excursion review for an existing test order and links the existing result without recording a test result.",
+        ["OosInvestigationService.OpenExcursionForReadingsAsync"] = "Links already-recorded readings to a review without entering or changing a laboratory result.",
         ["OosInvestigationService.AnswerChecklistAsync"] = "Appends an investigation checklist answer; RecordedByUserId attributes an investigation entry, guarded by Oos.Contribute.",
         ["InstrumentReadingService.SubmitFrameAsync"] = "Captures raw instrument frame readings (browser or agent) with no TestOrder or Sample context yet.",
         ["StabilityDeviationService.RecordExcursionAsync"] = "RecordedByUserId attributes a chamber excursion and its deviation, outside test-result recording.",

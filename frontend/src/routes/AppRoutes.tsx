@@ -108,6 +108,7 @@ function StabilityRoute({ children }: { children: React.ReactNode }) {
 const RetainedSamplesPage = lazy(() => import("../modules/retention/RetainedSamplesPage").then((m) => ({ default: m.RetainedSamplesPage })));
 const OpenIdentificationsPage = lazy(() => import("../modules/identification/OpenIdentificationsPage").then((m) => ({ default: m.OpenIdentificationsPage })));
 const SectionHeadQueuesPage = lazy(() => import("../modules/identification/SectionHeadQueuesPage").then((m) => ({ default: m.SectionHeadQueuesPage })));
+const EmAnalyticsPage = lazy(() => import("../modules/emAnalytics/EmAnalyticsPage").then((m) => ({ default: m.EmAnalyticsPage })));
 const RetentionLocationsPage = lazy(() => import("../modules/retention/LocationsPage").then((m) => ({ default: m.LocationsPage })));
 const RetentionRulesPage = lazy(() => import("../modules/retention/RulesPage").then((m) => ({ default: m.RulesPage })));
 const RetentionDisposalPage = lazy(() => import("../modules/retention/DisposalPage").then((m) => ({ default: m.DisposalPage })));
@@ -357,6 +358,11 @@ export function AppRoutes() {
             <Route element={<PermissionRoute code={PERMISSIONS.TEST_WORKFLOW_EXECUTE} />}>
               <Route path="/identification/open" element={
                 <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><OpenIdentificationsPage /></Suspense></AppErrorBoundary>
+              } />
+            </Route>
+            <Route element={<PermissionRoute code={PERMISSIONS.EM_ANALYTICS_VIEW} />}>
+              <Route path="/em-analytics" element={
+                <AppErrorBoundary inline><Suspense fallback={<LoadingSpinner />}><EmAnalyticsPage /></Suspense></AppErrorBoundary>
               } />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.QUALITY_VIEW} />}>

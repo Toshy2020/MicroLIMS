@@ -218,7 +218,42 @@ const STATUS_TONE: Record<string, StatusTone> = {
   Out: "action",
   DisposalRequested: "inconclusive",
   Disposed: "pending",
-  Requested: "info"
+  Requested: "info",
+
+  // EM analytics marker & room reading states (EmMarkerState).
+  NoData: "pending",
+  Within: "notDetected",
+  NeedsReview: "purple",
+  Alert: "inconclusive",
+  Action: "action",
+  AdverseTrend: "detected"
+};
+
+export type EmMarkerIconKey =
+  | "noData"
+  | "within"
+  | "overdue"
+  | "needsReview"
+  | "alert"
+  | "action"
+  | "adverseTrend";
+
+export interface EmMarkerStateToken {
+  tone: StatusTone;
+  iconKey: EmMarkerIconKey;
+}
+
+export const EM_MARKER_STATE_TOKENS: Record<
+  "NoData" | "Within" | "Overdue" | "NeedsReview" | "Alert" | "Action" | "AdverseTrend",
+  EmMarkerStateToken
+> = {
+  NoData:       { tone: "pending",      iconKey: "noData" },
+  Within:       { tone: "notDetected",  iconKey: "within" },
+  Overdue:      { tone: "info",         iconKey: "overdue" },
+  NeedsReview:  { tone: "purple",       iconKey: "needsReview" },
+  Alert:        { tone: "inconclusive", iconKey: "alert" },
+  Action:       { tone: "action",       iconKey: "action" },
+  AdverseTrend: { tone: "detected",     iconKey: "adverseTrend" }
 };
 
 export function statusTone(status: string): StatusTone {
@@ -378,7 +413,13 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   Out: "statuses.Out",
   DisposalRequested: "statuses.DisposalRequested",
   Disposed: "statuses.Disposed",
-  Requested: "statuses.Requested"
+  Requested: "statuses.Requested",
+  NoData: "statuses.NoData",
+  Within: "statuses.Within",
+  NeedsReview: "statuses.NeedsReview",
+  Alert: "statuses.Alert",
+  Action: "statuses.Action",
+  AdverseTrend: "statuses.AdverseTrend"
 };
 
 export function statusLabel(status: string, t?: TFunction): string {

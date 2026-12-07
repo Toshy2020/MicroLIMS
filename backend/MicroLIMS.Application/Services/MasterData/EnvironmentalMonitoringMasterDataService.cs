@@ -17,6 +17,9 @@ using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.Application.Services.MasterData;
 
+public sealed record EmGradeOptionDto(int Id, string Name, int Order);
+public sealed record EmGradeOptionsResponse(bool IsMappingComplete, IReadOnlyList<EmGradeOptionDto> Grades);
+
 // Master data: environmental monitoring. Behind EnvironmentalMonitoringMasterDataController
 // (api/masterdata/...); the controller only maps HTTP to these calls.
 public class EnvironmentalMonitoringMasterDataService
@@ -170,6 +173,18 @@ public class EnvironmentalMonitoringMasterDataService
             .Select(r => new { r.Id, r.Version, r.Name, r.DepartmentId, r.GradeClassification, r.GradeId, r.IsActive, r.Kind, r.ParentRoomId, r.FrequencyType, r.FrequencyInterval, r.SamplingWeekday, r.FrequencyAnchorMonth, r.FrequencyWeekOfMonth, Department = r.Department == null ? null : new { r.Department.Id, r.Department.Name } })
             .ToListAsync();
         return rooms;
+    }
+
+    public async Task<EmGradeOptionsResponse> GetEmGradeOptionsAsync(CancellationToken ct = default)
+    {
+        var isMappingComplete = await _db.EmGradeMappingCompletions.AsNoTracking().AnyAsync(ct);
+        var grades = await _db.EmGrades.AsNoTracking()
+            .Where(g => g.IsActive)
+            .OrderBy(g => g.Order)
+            .ThenBy(g => g.Id)
+            .Select(g => new EmGradeOptionDto(g.Id, g.Name, g.Order))
+            .ToListAsync(ct);
+        return new EmGradeOptionsResponse(isMappingComplete, grades);
     }
 
     public Task<RoomResponse> CreateRoomAsync(CreateRoomRequest request) => CreateRoomAsync(request, default);

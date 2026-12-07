@@ -275,7 +275,9 @@ EmAnalyticsController.ExportFlora(Nullable`1, Nullable`1, DateOnly, DateOnly, Da
 EmAnalyticsController.ExportTrends(EmTrendQuery, DataExportAuditService, TimeProvider, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 EmAnalyticsController.GetAreaState(Int32, DateOnly, DateOnly, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 EmAnalyticsController.GetFlora(Nullable`1, Nullable`1, DateOnly, DateOnly, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.GetGradeMapping(CancellationToken): SectionHead
 EmAnalyticsController.GetRoomPanel(Int32, DateOnly, DateOnly, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+EmAnalyticsController.GetTargets(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 EmAnalyticsController.GetTrends(EmTrendQuery, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 EmAnalyticsController.ListAreas(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 EmAnalyticsController.ListDrawings(Int32, Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -299,6 +301,7 @@ EnvironmentalMonitoringMasterDataController.DeleteDepartment(Int32): SystemAdmin
 EnvironmentalMonitoringMasterDataController.DeleteRoom(Int32, CancellationToken): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.DeleteRoomTestConfiguration(Int32, CancellationToken): SystemAdministrator,SectionHead
 EnvironmentalMonitoringMasterDataController.GetDepartments(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EnvironmentalMonitoringMasterDataController.GetEmGradeOptions(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.GetRoomTestConfigurations(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.GetRooms(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EnvironmentalMonitoringMasterDataController.UpdateDepartment(Int32, UpdateDepartmentRequest, CancellationToken): SystemAdministrator,SectionHead

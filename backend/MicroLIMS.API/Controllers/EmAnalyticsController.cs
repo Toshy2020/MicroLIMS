@@ -138,6 +138,11 @@ public sealed class EmAnalyticsController(EmGradeService grades, EmAreaService a
     private uint ExpectedVersion() => RecordVersionMiddleware.ParseExpectedVersion(Request)
         ?? throw new BusinessRuleException(MessageCodes.EmGradeVersionRequired, "A record version is required. Reload the record and try again.");
 
+    [HttpGet("grades/mapping")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
+    public Task<EmGradeMappingStatus> GetGradeMapping(CancellationToken ct = default) =>
+        grades.GetMappingStatusAsync(ct);
+
     [HttpPost("grades/mapping")]
     [Authorize(Policy = PermissionConstants.EmAnalyticsConfigure)]
     public async Task<IActionResult> MapGrades(IReadOnlyList<EmGradeMappingInput> input, CancellationToken ct = default)
@@ -145,6 +150,11 @@ public sealed class EmAnalyticsController(EmGradeService grades, EmAreaService a
         await grades.MapGradesAsync(input, UserId, ct);
         return NoContent();
     }
+
+    [HttpGet("targets")]
+    [Authorize(Policy = PermissionConstants.EmAnalyticsView)]
+    public Task<EmTargetsDto> GetTargets(CancellationToken ct = default) =>
+        areas.GetTargetsAsync(UserId, ct);
 
     [HttpGet("areas")]
     [Authorize(Policy = PermissionConstants.EmAnalyticsView)]

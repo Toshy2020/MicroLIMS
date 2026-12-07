@@ -2,6 +2,7 @@ import { apiClient, ifMatch } from "../../../../services/apiClient";
 import type {
   CreateRoomPayload,
   CreateRoomTestConfigPayload,
+  EmGradeOptionsResponse,
   EmRoom,
   RoomTestConfig
 } from "../emConfigTypes";
@@ -15,11 +16,13 @@ export const EMConfigService = {
   deleteDepartment: (id: number) => apiClient.delete(`/masterdata/departments/${id}`),
 
   getRooms: () => apiClient.get("/masterdata/rooms").then((r) => r.data.data),
-  createRoom: (name: string, departmentId: number, gradeClassification: string, extra?: { kind?: string; parentRoomId?: number | null; frequency?: object }) =>
+  getEmGradeOptions: (signal?: AbortSignal): Promise<EmGradeOptionsResponse> =>
+    apiClient.get("/masterdata/em-grade-options", { signal }).then((r) => r.data.data),
+  createRoom: (name: string, departmentId: number, gradeClassification: string, extra?: { kind?: string; parentRoomId?: number | null; frequency?: object; gradeId?: number | null }) =>
     apiClient.post("/masterdata/rooms", { name, departmentId, gradeClassification, ...extra }).then((r) => r.data.data),
   createRoomsBatch: (rooms: CreateRoomPayload[]): Promise<EmRoom[]> =>
     apiClient.post("/masterdata/rooms/batch", rooms).then((r) => r.data.data),
-  updateRoom: (id: number, name: string, departmentId: number, gradeClassification: string, version?: number, extra?: { kind?: string; parentRoomId?: number | null; frequency?: object }) =>
+  updateRoom: (id: number, name: string, departmentId: number, gradeClassification: string, version?: number, extra?: { kind?: string; parentRoomId?: number | null; frequency?: object; gradeId?: number | null }) =>
     apiClient.put(`/masterdata/rooms/${id}`, { name, departmentId, gradeClassification, ...extra }, ifMatch(version)).then((r) => r.data.data),
   deleteRoom: (id: number) => apiClient.delete(`/masterdata/rooms/${id}`),
 

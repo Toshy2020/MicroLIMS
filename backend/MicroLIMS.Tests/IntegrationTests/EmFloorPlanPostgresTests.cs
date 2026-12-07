@@ -514,6 +514,58 @@ public sealed class EmFloorPlanPostgresTests(PostgresTestFixture fixture)
         Assert.Equal((int)ResultStatus.WithinLimits, newDoc.RootElement.GetProperty("Status").GetInt32());
     }
 
+    [PostgresFact]
+    public async Task Targets_projection_is_section_scoped_and_returns_readable_names()
+    {
+        var (sectionA, actorA, outsiderB, roomA) = await ArrangeAsync();
+        int roomB;
+        int pointA;
+        int pointB;
+        int gradeId;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var grade = new EmGrade { Name = $"Grade-{Guid.NewGuid():N}", Order = 1, IsActive = true };
+            arrange.EmGrades.Add(grade);
+            await arrange.SaveChangesAsync();
+            gradeId = grade.Id;
+
+            var aRoom = await arrange.Rooms.SingleAsync(r => r.Id == roomA);
+            aRoom.GradeId = gradeId;
+
+            var outsiderSections = await new UserSectionScopeService(arrange).GetMemberSectionIdsAsync(outsiderB);
+            var sectionB = outsiderSections[0];
+            var testCodeB = $"EMB-{Guid.NewGuid():N}";
+            var deptB = new Department { Name = $"DeptB-{Guid.NewGuid():N}" };
+            var bRoom = new Room { Name = $"RoomB-{Guid.NewGuid():N}", Department = deptB, GradeId = gradeId };
+            arrange.TestDefinitions.Add(new TestDefinition { Code = testCodeB, DisplayName = "B test", SectionId = sectionB });
+            arrange.RoomTestConfigurations.Add(new RoomTestConfiguration { Room = bRoom, TestCode = testCodeB, TestType = "PassiveAirSample" });
+
+            var wpA = new WaterSamplingPoint { Code = $"WPA-{Guid.NewGuid():N}", Location = "Loop A" };
+            var wpB = new WaterSamplingPoint { Code = $"WPB-{Guid.NewGuid():N}", Location = "Loop B" };
+            arrange.WaterSamplingPoints.AddRange(wpA, wpB);
+            arrange.WaterPointLabFrequencies.AddRange(
+                new WaterPointLabFrequency { WaterSamplingPoint = wpA, SectionId = sectionA },
+                new WaterPointLabFrequency { WaterSamplingPoint = wpB, SectionId = sectionB });
+            await arrange.SaveChangesAsync();
+            roomB = bRoom.Id;
+            pointA = wpA.Id;
+            pointB = wpB.Id;
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var targetsA = await Service(verify, new DrawingStorage()).GetTargetsAsync(actorA);
+        var projectedRoomA = Assert.Single(targetsA.Rooms, r => r.Id == roomA);
+        Assert.Equal("Plan room", projectedRoomA.Name);
+        Assert.Equal(gradeId, projectedRoomA.GradeId);
+        Assert.NotNull(projectedRoomA.GradeName);
+        Assert.Equal(new[] { sectionA }, projectedRoomA.SectionIds);
+        Assert.DoesNotContain(targetsA.Rooms, r => r.Id == roomB);
+        Assert.Contains(targetsA.WaterPoints, w => w.Id == pointA && w.Name.Contains("Loop A"));
+        Assert.DoesNotContain(targetsA.WaterPoints, w => w.Id == pointB);
+        Assert.Contains(targetsA.Sections, s => s.Id == sectionA);
+        Assert.DoesNotContain(targetsA.Sections, s => s.Id != sectionA);
+    }
+
     private async Task<(int Section, int Actor, int Outsider, int Room)> ArrangeAsync()
     {
         var scenarios = new ActionGuardScenarios(fixture);

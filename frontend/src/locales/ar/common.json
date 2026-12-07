@@ -801,7 +801,13 @@
     "Out": "خارج التخزين",
     "DisposalRequested": "مطلوب الإتلاف",
     "Disposed": "تم الإتلاف",
-    "Requested": "مطلوب"
+    "Requested": "مطلوب",
+    "NoData": "لا توجد بيانات",
+    "Within": "ضمن الحدود",
+    "NeedsReview": "يتطلب مراجعة",
+    "Alert": "تنبيه",
+    "Action": "إجراء",
+    "AdverseTrend": "اتجاه سلبي"
   },
   "workflowEvents": {
     "SubmittedForReview": "قُدِّم للمراجعة",

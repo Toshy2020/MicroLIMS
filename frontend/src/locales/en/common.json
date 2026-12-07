@@ -753,7 +753,13 @@
     "Out": "Out",
     "DisposalRequested": "Disposal Requested",
     "Disposed": "Disposed",
-    "Requested": "Requested"
+    "Requested": "Requested",
+    "NoData": "No data",
+    "Within": "Within limits",
+    "NeedsReview": "Needs review",
+    "Alert": "Alert",
+    "Action": "Action",
+    "AdverseTrend": "Adverse trend"
   },
   "workflowEvents": {
     "SubmittedForReview": "Submitted for Review",

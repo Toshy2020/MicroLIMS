@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-EMA |
 | Title | Environmental Monitoring Analytics Functional Specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent, draft from F1 |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-05 | AI coding agent | Initial draft from F1 and the lane 13 user decisions. |
 | 0.2 | 2026-12-06 | AI coding agent | Added trend reports, flora, rule lifecycle, evaluation and firing effects. |
+| 0.3 | 2026-12-07 | AI coding agent | Added read-only mapping-status and section-scoped targets projections for UI. |
 
 ## Functions
 
@@ -24,15 +25,15 @@ The PostgreSQL test methods below implement verification coverage. Execution res
 
 ### FS-EMA-001
 **Satisfies:** URS-EMA-001
-**Function:** The Section Head maintains [SITE: grade names, display order, and active grades]. A one-time mapping covers [SITE: existing grade text and approved grade correspondence]. Room saves require an existing active grade after mapping, and legacy grade text is retained. Updating or deleting a grade requires its current record version.
+**Function:** The Section Head maintains [SITE: grade names, display order, and active grades]. A one-time mapping covers [SITE: existing grade text and approved grade correspondence], and a read-only mapping-status query exposes completion state, pending distinct texts, and saved mappings. Room saves require an existing active grade after mapping, and legacy grade text is retained. Updating or deleting a grade requires its current record version.
 **Code:** `backend/MicroLIMS.Application/Services/EmAnalytics/EmGradeService.cs`
-**Verified by:** `Grade_crud_is_audited_and_duplicate_names_are_refused`, `Grade_update_and_delete_require_if_match_header_over_http`, `Grade_mapping_is_complete_idempotent_and_enforces_active_grade_on_subsequent_room_saves`, and `Down_refuses_mapped_site_without_drawings_and_preserves_grants_and_triggers`.
+**Verified by:** `Grade_crud_is_audited_and_duplicate_names_are_refused`, `Grade_update_and_delete_require_if_match_header_over_http`, `Grade_mapping_is_complete_idempotent_and_enforces_active_grade_on_subsequent_room_saves`, `Grade_mapping_status_reports_unmapped_texts_and_completed_mappings`, and `Down_refuses_mapped_site_without_drawings_and_preserves_grants_and_triggers`.
 
 ### FS-EMA-002
 **Satisfies:** URS-EMA-002
-**Function:** The Section Head configures [SITE: area names, section assignments, drawings, and marker positions]. Accept PNG and JPEG by content up to 20 MB. Refuse PDF with a coded message. Store a SHA-256 hash, dimensions, version, uploader, and UTC upload time. Drawing rows are append-only. Marker coordinates are in the inclusive 0 to 1 range. Each marker targets one room or one water sampling point, unique within its area. Uploading a new version preserves marker coordinates and requests confirmation. Moving a marker requires section access to both its current and proposed targets.
+**Function:** The Section Head configures [SITE: area names, section assignments, drawings, and marker positions]. Accept PNG and JPEG by content up to 20 MB. Refuse PDF with a coded message. Store a SHA-256 hash, dimensions, version, uploader, and UTC upload time. Drawing rows are append-only. Marker coordinates are in the inclusive 0 to 1 range. Each marker targets one room or one water sampling point, unique within its area. Uploading a new version preserves marker coordinates and requests confirmation. Moving a marker requires section access to both its current and proposed targets. A section-scoped targets projection supplies readable room, water sampling point, and section names.
 **Code:** `backend/MicroLIMS.Application/Services/EmAnalytics/EmAreaService.cs`
-**Verified by:** `New_drawing_version_keeps_relative_positions`, `File_type_size_content_and_invalid_marker_constraints_are_refused`, and `Shared_area_marker_move_requires_scope_on_existing_and_proposed_targets`.
+**Verified by:** `New_drawing_version_keeps_relative_positions`, `File_type_size_content_and_invalid_marker_constraints_are_refused`, `Shared_area_marker_move_requires_scope_on_existing_and_proposed_targets`, and `Targets_projection_is_section_scoped_and_returns_readable_names`.
 
 ### FS-EMA-003
 **Satisfies:** URS-EMA-003

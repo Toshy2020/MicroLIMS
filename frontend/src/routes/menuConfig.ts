@@ -330,6 +330,7 @@ export function getGroupedMenu({ role, permissions, labCodes, physchemAreas }: M
     ...retentionItems,
     { label: "Open identifications", path: "/identification/open", icon: FactCheckOutlinedIcon, group: "LABORATORIES", permission: PERMISSIONS.TEST_WORKFLOW_EXECUTE },
     { label: "Identification queues", path: "/identification/queues", icon: FactCheckOutlinedIcon, group: "LABORATORIES", permission: [PERMISSIONS.IDENTIFICATION_CONFIGURE, PERMISSIONS.IDENTIFICATION_CONFIRM] },
+    { label: "EM Analytics", path: "/em-analytics", description: "Cleanroom floor plans, trends, flora, adverse-trend rules and grades.", icon: InsightsOutlinedIcon, group: "LABORATORIES", permission: PERMISSIONS.EM_ANALYTICS_VIEW },
     ...adminItems
   );
   return groupItems(visibleItems(items, permissions));

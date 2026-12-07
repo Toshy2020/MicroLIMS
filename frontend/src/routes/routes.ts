@@ -114,7 +114,10 @@ export const APP_ROUTES = {
   RETENTION_SAMPLES: "/retention/samples",
   RETENTION_LOCATIONS: "/retention/locations",
   RETENTION_RULES: "/retention/rules",
-  RETENTION_DISPOSAL: "/retention/disposal"
+  RETENTION_DISPOSAL: "/retention/disposal",
+
+  // Environmental Monitoring Analytics (F1)
+  EM_ANALYTICS: "/em-analytics"
 } as const;
 
 /**
@@ -331,7 +334,9 @@ export const PERMISSIONS = {
   NOTIFICATIONS_CONFIGURE: "Notifications.Configure",
   COMPETENCY_VIEW: "Competency.View",
   COMPETENCY_MANAGE: "Competency.Manage",
-  COMPETENCY_OVERRIDE: "Competency.Override"
+  COMPETENCY_OVERRIDE: "Competency.Override",
+  EM_ANALYTICS_VIEW: "EmAnalytics.View",
+  EM_ANALYTICS_CONFIGURE: "EmAnalytics.Configure"
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

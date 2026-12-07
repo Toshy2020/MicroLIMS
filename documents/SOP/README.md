@@ -6,6 +6,7 @@ approval, deviation handling, user account management, backup/restore.
 ## SOP notes from functional packages
 
 - **Microbial identification (E4).** See [SOP-Microbial-Identification.md](SOP-Microbial-Identification.md). Draft template — not approved. Complete the site values for kits, thresholds, and instrument printout handling before approval.
+- **Environmental monitoring analytics (F1).** See [SOP-EM-Analytics.md](SOP-EM-Analytics.md). Draft template — not approved. Complete the site values for controlled grades, floor plans, site seasons, adverse-trend rules, and excursion response before approval.
 
 These notes are inputs for the SOP authors. They are not approved procedures. Site-specific values are for the laboratory and QA to set.
 

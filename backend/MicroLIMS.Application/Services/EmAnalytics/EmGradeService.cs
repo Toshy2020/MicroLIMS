@@ -10,9 +10,31 @@ namespace MicroLIMS.Application.Services.EmAnalytics;
 public sealed record EmGradeInput(string Name, int Order, bool IsActive);
 public sealed record EmGradeDto(int Id, string Name, int Order, bool IsActive, uint Version);
 public sealed record EmGradeMappingInput(string Text, int GradeId);
+public sealed record EmGradeMappingStatus(bool IsComplete, IReadOnlyList<string> UnmappedTexts,
+    IReadOnlyList<EmGradeMappingInput> Mappings);
 
 public sealed class EmGradeService(IMicroLimsDbContext db, TimeProvider time)
 {
+    public async Task<EmGradeMappingStatus> GetMappingStatusAsync(CancellationToken ct = default)
+    {
+        var isComplete = await db.EmGradeMappingCompletions.AsNoTracking().AnyAsync(ct);
+        var mappings = await db.EmGradeMappings.AsNoTracking()
+            .OrderBy(m => m.Text)
+            .Select(m => new EmGradeMappingInput(m.Text, m.GradeId))
+            .ToListAsync(ct);
+        if (isComplete)
+            return new EmGradeMappingStatus(true, [], mappings);
+
+        var mappedTexts = mappings.Select(m => m.Text).ToHashSet(StringComparer.Ordinal);
+        var unmapped = (await db.Rooms.AsNoTracking()
+            .Select(r => r.GradeClassification)
+            .Distinct()
+            .ToListAsync(ct))
+            .Where(t => !mappedTexts.Contains(t))
+            .OrderBy(t => t, StringComparer.Ordinal)
+            .ToList();
+        return new EmGradeMappingStatus(false, unmapped, mappings);
+    }
     public Task<List<EmGradeDto>> ListAsync(int page, int size, CancellationToken ct = default)
     {
         size = Math.Clamp(size, 1, 100);

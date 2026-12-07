@@ -27,6 +27,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 using MicroLIMS.Tests.Fixtures;
 using Xunit;
 
@@ -285,19 +286,12 @@ public sealed class EmAnalyticsDownPostgresTests(PostgresTestFixture fixture)
         await using (var arrange = fixture.CreateDbContext())
             created = await new EmGradeService(arrange, TimeProvider.System).SaveAsync(null, new(name, 1, true), actor.Id);
 
-        var (app, client) = await StartHostAsync();
+        var (app, client) = await EmGradeTestHost.StartAsync(fixture.TestConnectionString);
         await using var _ = app;
         using var __ = client;
 
-        string token;
-        await using (var scope = app.Services.CreateAsyncScope())
-        {
-            var permVersion = await scope.ServiceProvider.GetRequiredService<MicroLIMS.Persistence.DbContext.MicroLimsDbContext>()
-                .Roles.AsNoTracking().Where(r => r.Id == actor.RoleId).Select(r => r.PermissionVersion).SingleAsync();
-            var tokenService = scope.ServiceProvider.GetRequiredService<IJwtTokenService>();
-            token = tokenService.IssueToken(actor.Id.ToString(), RoleType.SectionHead.ToString(),
-                [PermissionConstants.EmAnalyticsConfigure], actor.RoleId, permVersion);
-        }
+        var token = await EmGradeTestHost.IssueTokenAsync(app, actor.Id, actor.RoleId, RoleType.SectionHead,
+            [PermissionConstants.EmAnalyticsConfigure]);
 
         using (var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/em-analytics/grades/{created.Id}"))
         {
@@ -326,11 +320,168 @@ public sealed class EmAnalyticsDownPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(created.Version, row.Version);
     }
 
-    private async Task<(WebApplication App, HttpClient Client)> StartHostAsync()
+    private static Task<List<string>> ReadGrantIdsAsync(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db) =>
+        db.RolePermissions.AsNoTracking().Where(r => r.Permission != null &&
+                (r.Permission.Code == PermissionConstants.EmAnalyticsView || r.Permission.Code == PermissionConstants.EmAnalyticsConfigure))
+            .OrderBy(r => r.RoleId).ThenBy(r => r.PermissionId).Select(r => r.RoleId + ":" + r.PermissionId).ToListAsync();
+
+    private static Task<List<string>> ReadTriggersAsync(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db) =>
+        db.Database.SqlQueryRaw<string>("""
+            SELECT pg_get_triggerdef(oid) || ':' || tgenabled::text AS "Value"
+            FROM pg_trigger
+            WHERE NOT tgisinternal AND tgrelid IN ('"EmAreaDrawings"'::regclass,
+                '"OosInvestigations"'::regclass, '"OosInvestigationResults"'::regclass)
+            ORDER BY tgname
+            """).ToListAsync();
+}
+
+[CollectionDefinition(nameof(EmGradeMappingStatusPostgresTests))]
+public sealed class EmGradeMappingStatusDatabaseCollection : ICollectionFixture<PostgresTestFixture>;
+
+[Collection(nameof(EmGradeMappingStatusPostgresTests))]
+[Trait("Requirement", "FS-EMA-001")]
+public sealed class EmGradeMappingStatusPostgresTests(PostgresTestFixture fixture)
+{
+    [PostgresFact]
+    public async Task Grade_mapping_status_reports_unmapped_texts_and_completed_mappings()
     {
+        var user = fixture.SeededUserId;
+        var text = $"Unmapped-{Guid.NewGuid():N}";
+        int gradeId;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var dept = new Department { Name = $"MapStatus {Guid.NewGuid():N}" };
+            arrange.Departments.Add(dept);
+            arrange.Rooms.Add(new Room { Name = $"Room {Guid.NewGuid():N}", Department = dept, GradeClassification = text });
+            await arrange.SaveChangesAsync();
+            gradeId = (await new EmGradeService(arrange, TimeProvider.System)
+                .SaveAsync(null, new($"Grade {Guid.NewGuid():N}", 1, true), user)).Id;
+        }
+
+        await using (var readBefore = fixture.CreateDbContext())
+        {
+            var status = await new EmGradeService(readBefore, TimeProvider.System).GetMappingStatusAsync();
+            Assert.False(status.IsComplete);
+            Assert.Contains(text, status.UnmappedTexts);
+            Assert.Empty(status.Mappings);
+        }
+
+        await using (var act = fixture.CreateDbContext())
+        {
+            var service = new EmGradeService(act, TimeProvider.System);
+            var status = await service.GetMappingStatusAsync();
+            await service.MapGradesAsync(
+                status.UnmappedTexts.Select(t => new EmGradeMappingInput(t, gradeId)).ToArray(), user);
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var after = await new EmGradeService(verify, TimeProvider.System).GetMappingStatusAsync();
+        Assert.True(after.IsComplete);
+        Assert.Empty(after.UnmappedTexts);
+        Assert.Contains(after.Mappings, m => m.Text == text && m.GradeId == gradeId);
+    }
+}
+
+[CollectionDefinition(nameof(EmGradeOptionsHttpPostgresTests))]
+public sealed class EmGradeOptionsHttpDatabaseCollection : ICollectionFixture<PostgresTestFixture>;
+
+[Collection(nameof(EmGradeOptionsHttpPostgresTests))]
+[Trait("Requirement", "FS-EMA-001")]
+public sealed class EmGradeOptionsHttpPostgresTests(PostgresTestFixture fixture)
+{
+    [PostgresFact]
+    public async Task System_administrator_reads_em_grade_options_before_and_after_mapping_without_em_analytics_view()
+    {
+        var admin = await new ActionGuardScenarios(fixture)
+            .UserAsync(RoleType.SystemAdministrator, [.. PermissionConstants.SystemAdministratorGrants]);
+
+        EmGradeDto inactive;
+        EmGradeDto gradeB;
+        EmGradeDto gradeA;
+        EmGradeDto gradeA2;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var dept = new Department { Name = $"OptionsDept {Guid.NewGuid():N}" };
+            arrange.Departments.Add(dept);
+            arrange.Rooms.Add(new Room
+            {
+                Name = $"OptionsRoom {Guid.NewGuid():N}",
+                Department = dept,
+                GradeClassification = $"Legacy-{Guid.NewGuid():N}"
+            });
+            await arrange.SaveChangesAsync();
+
+            var grades = new EmGradeService(arrange, TimeProvider.System);
+            inactive = await grades.SaveAsync(null, new($"Inactive {Guid.NewGuid():N}", 0, false), fixture.SeededUserId);
+            gradeB = await grades.SaveAsync(null, new($"Grade B {Guid.NewGuid():N}", 2, true), fixture.SeededUserId);
+            gradeA = await grades.SaveAsync(null, new($"Grade A {Guid.NewGuid():N}", 1, true), fixture.SeededUserId);
+            gradeA2 = await grades.SaveAsync(null, new($"Grade A2 {Guid.NewGuid():N}", 1, true), fixture.SeededUserId);
+        }
+
+        var (app, client) = await EmGradeTestHost.StartAsync(fixture.TestConnectionString);
+        await using var _ = app;
+        using var __ = client;
+
+        var token = await EmGradeTestHost.IssueTokenAsync(app, admin.Id, admin.RoleId, RoleType.SystemAdministrator,
+            PermissionConstants.SystemAdministratorGrants);
+
+        using (var forbiddenReq = new HttpRequestMessage(HttpMethod.Get, "/api/em-analytics/grades"))
+        {
+            forbiddenReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var forbiddenRes = await client.SendAsync(forbiddenReq);
+            Assert.Equal(HttpStatusCode.Forbidden, forbiddenRes.StatusCode);
+        }
+
+        using (var beforeReq = new HttpRequestMessage(HttpMethod.Get, "/api/masterdata/em-grade-options"))
+        {
+            beforeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var beforeRes = await client.SendAsync(beforeReq);
+            Assert.Equal(HttpStatusCode.OK, beforeRes.StatusCode);
+            var envelope = await beforeRes.Content.ReadFromJsonAsync<ApiResponse<EmGradeOptionsResponse>>();
+            Assert.NotNull(envelope?.Data);
+            Assert.True(envelope!.Success);
+            Assert.False(envelope.Data!.IsMappingComplete);
+            Assert.DoesNotContain(envelope.Data.Grades, g => g.Id == inactive.Id);
+            Assert.Equal(new[] { gradeA.Id, gradeA2.Id, gradeB.Id }, envelope.Data.Grades.Select(g => g.Id));
+        }
+
+        await using (var actDb = fixture.CreateDbContext())
+        {
+            var distinctTexts = await actDb.Rooms.AsNoTracking().Select(r => r.GradeClassification).Distinct().ToListAsync();
+            await new EmGradeService(actDb, TimeProvider.System).MapGradesAsync(
+                distinctTexts.Select(t => new EmGradeMappingInput(t, gradeA.Id)).ToArray(),
+                fixture.SeededUserId);
+        }
+
+        using (var forbiddenAfterReq = new HttpRequestMessage(HttpMethod.Get, "/api/em-analytics/grades"))
+        {
+            forbiddenAfterReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var forbiddenAfterRes = await client.SendAsync(forbiddenAfterReq);
+            Assert.Equal(HttpStatusCode.Forbidden, forbiddenAfterRes.StatusCode);
+        }
+
+        using (var afterReq = new HttpRequestMessage(HttpMethod.Get, "/api/masterdata/em-grade-options"))
+        {
+            afterReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var afterRes = await client.SendAsync(afterReq);
+            Assert.Equal(HttpStatusCode.OK, afterRes.StatusCode);
+            var envelope = await afterRes.Content.ReadFromJsonAsync<ApiResponse<EmGradeOptionsResponse>>();
+            Assert.NotNull(envelope?.Data);
+            Assert.True(envelope!.Success);
+            Assert.True(envelope.Data!.IsMappingComplete);
+            Assert.DoesNotContain(envelope.Data.Grades, g => g.Id == inactive.Id);
+            Assert.Equal(new[] { gradeA.Id, gradeA2.Id, gradeB.Id }, envelope.Data.Grades.Select(g => g.Id));
+        }
+    }
+}
+
+internal static class EmGradeTestHost
+{
+    public static async Task<(WebApplication App, HttpClient Client)> StartAsync(string? connectionString)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(connectionString);
         const string jwtSigningKey =
             "MDEyMzQ1Njc4OUFCQ0RFRjAxMjM0NTY3ODlBQkNERUYwMTIzNDU2Nzg5QUJDREVGMDEyMzQ1Njc4OUFCQ0RFRg==";
-        var cs = fixture.TestConnectionString;
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -338,12 +489,12 @@ public sealed class EmAnalyticsDownPostgresTests(PostgresTestFixture fixture)
             ["Jwt:Key"] = jwtSigningKey,
             ["Jwt:Issuer"] = "MicroLIMS",
             ["Jwt:Audience"] = "MicroLIMS.Client",
-            ["ConnectionStrings:DefaultConnection"] = cs
+            ["ConnectionStrings:DefaultConnection"] = connectionString
         });
 
         var jwtSettings = JwtConfiguration.Resolve(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(jwtSettings);
-        builder.Services.AddMicroLimsDbContext(opt => opt.UseNpgsql(cs));
+        builder.Services.AddMicroLimsDbContext(opt => opt.UseNpgsql(connectionString));
         builder.Services.AddApplicationServices(builder.Configuration);
         builder.Services.AddMicroLimsJwtAuthentication(jwtSettings);
         builder.Services.AddMicroLimsAuthorization();
@@ -369,17 +520,17 @@ public sealed class EmAnalyticsDownPostgresTests(PostgresTestFixture fixture)
         return (app, app.GetTestClient());
     }
 
-    private static Task<List<string>> ReadGrantIdsAsync(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db) =>
-        db.RolePermissions.AsNoTracking().Where(r => r.Permission != null &&
-                (r.Permission.Code == PermissionConstants.EmAnalyticsView || r.Permission.Code == PermissionConstants.EmAnalyticsConfigure))
-            .OrderBy(r => r.RoleId).ThenBy(r => r.PermissionId).Select(r => r.RoleId + ":" + r.PermissionId).ToListAsync();
-
-    private static Task<List<string>> ReadTriggersAsync(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db) =>
-        db.Database.SqlQueryRaw<string>("""
-            SELECT pg_get_triggerdef(oid) || ':' || tgenabled::text AS "Value"
-            FROM pg_trigger
-            WHERE NOT tgisinternal AND tgrelid IN ('"EmAreaDrawings"'::regclass,
-                '"OosInvestigations"'::regclass, '"OosInvestigationResults"'::regclass)
-            ORDER BY tgname
-            """).ToListAsync();
+    public static async Task<string> IssueTokenAsync(
+        WebApplication app,
+        int userId,
+        int roleId,
+        RoleType roleType,
+        IEnumerable<string> permissions)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var permVersion = await scope.ServiceProvider.GetRequiredService<MicroLIMS.Persistence.DbContext.MicroLimsDbContext>()
+            .Roles.AsNoTracking().Where(r => r.Id == roleId).Select(r => r.PermissionVersion).SingleAsync();
+        var tokenService = scope.ServiceProvider.GetRequiredService<IJwtTokenService>();
+        return tokenService.IssueToken(userId.ToString(), roleType.ToString(), permissions, roleId, permVersion);
+    }
 }

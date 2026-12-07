@@ -22,11 +22,66 @@ public sealed record EmMarkerInput(int? RoomId, int? WaterSamplingPointId, decim
 public sealed record EmMarkerDto(int Id, int? RoomId, int? WaterSamplingPointId, decimal X, decimal Y, uint Version);
 public sealed record EmDrawingDto(int VersionNo, string ContentType, int Width, int Height, string Sha256,
     int UploadedByUserId, DateTime UploadedAtUtc);
+public sealed record EmTargetRoomDto(int Id, string Name, int? GradeId, string? GradeName, IReadOnlyList<int> SectionIds);
+public sealed record EmTargetWaterPointDto(int Id, string Name, IReadOnlyList<int> SectionIds);
+public sealed record EmTargetSectionDto(int Id, string Name, string Code);
+public sealed record EmTargetsDto(IReadOnlyList<EmTargetRoomDto> Rooms,
+    IReadOnlyList<EmTargetWaterPointDto> WaterPoints, IReadOnlyList<EmTargetSectionDto> Sections);
 
 public sealed class EmAreaService(IMicroLimsDbContext db, IUserSectionScopeService scope,
     IFileStorageService storage, IEmDrawingImageReader images, TimeProvider time, ILogger<EmAreaService> logger)
 {
     public const int MaxDrawingBytes = 20 * 1024 * 1024;
+
+    public async Task<EmTargetsDto> GetTargetsAsync(int userId, CancellationToken ct = default)
+    {
+        var readable = await scope.GetReadableSectionIdsAsync(userId, ct);
+        var sections = await db.DocumentSections.AsNoTracking()
+            .Where(s => s.IsActive && (readable == null || readable.Contains(s.Id)))
+            .OrderBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(s => new EmTargetSectionDto(s.Id, s.Name, s.Code))
+            .ToListAsync(ct);
+
+        var roomSections = await (from config in db.RoomTestConfigurations.AsNoTracking()
+                join test in db.TestDefinitions.AsNoTracking() on config.TestCode equals test.Code
+                where readable == null || readable.Contains(test.SectionId)
+                select new { config.RoomId, test.SectionId })
+            .Distinct()
+            .ToListAsync(ct);
+        var sectionsByRoom = roomSections.ToLookup(x => x.RoomId, x => x.SectionId);
+        var visibleRoomIds = sectionsByRoom.Select(g => g.Key).ToArray();
+        var rawRooms = await db.Rooms.AsNoTracking()
+            .Where(r => readable == null || visibleRoomIds.Contains(r.Id))
+            .OrderBy(r => r.Name).ThenBy(r => r.Id)
+            .Select(r => new
+            {
+                r.Id, r.Name, r.GradeId,
+                GradeName = r.Grade != null ? r.Grade.Name : null
+            })
+            .ToListAsync(ct);
+        var rooms = rawRooms.Select(r => new EmTargetRoomDto(
+            r.Id, r.Name, r.GradeId, r.GradeName,
+            sectionsByRoom[r.Id].OrderBy(id => id).ToArray())).ToList();
+
+        var pointSections = await db.WaterPointLabFrequencies.AsNoTracking()
+            .Where(f => readable == null || readable.Contains(f.SectionId))
+            .Select(f => new { f.WaterSamplingPointId, f.SectionId })
+            .Distinct()
+            .ToListAsync(ct);
+        var sectionsByPoint = pointSections.ToLookup(x => x.WaterSamplingPointId, x => x.SectionId);
+        var visiblePointIds = sectionsByPoint.Select(g => g.Key).ToArray();
+        var rawPoints = await db.WaterSamplingPoints.AsNoTracking()
+            .Where(p => readable == null || visiblePointIds.Contains(p.Id))
+            .OrderBy(p => p.Code).ThenBy(p => p.Id)
+            .Select(p => new { p.Id, p.Code, p.Location })
+            .ToListAsync(ct);
+        var waterPoints = rawPoints.Select(p => new EmTargetWaterPointDto(
+            p.Id,
+            string.IsNullOrWhiteSpace(p.Location) ? p.Code : $"{p.Code} — {p.Location}",
+            sectionsByPoint[p.Id].OrderBy(id => id).ToArray())).ToList();
+
+        return new EmTargetsDto(rooms, waterPoints, sections);
+    }
 
     internal async Task<EmAreaDto> GetAreaAsync(int id, int userId, CancellationToken ct)
     {

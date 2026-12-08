@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { withLot } from "../testPreparation/preparationMaterial";
 import { useParams } from "react-router-dom";
 import { SampleSummaryService } from "./services/SampleSummaryService";
@@ -11,6 +11,9 @@ import { SampleSummary } from "./types/sampleSummaryTypes";
 import { reportStyles } from "./reportStyles";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
+import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
+import { Ltr } from "../../components/Ltr";
+import { useTranslation } from "../../i18n";
 
 export const CheckIcon = ({ strokeWidth = 2.5 }: { strokeWidth?: number }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
@@ -93,22 +96,128 @@ function buildTimeline(s: SampleSummary) {
   ];
 }
 
+function AppendixPhotoImage({ photo, onReady, onFailure }: { photo: EvidencePhotoItem; onReady: () => void; onFailure: () => void }) {
+  const { t } = useTranslation("common");
+  const [failed, setFailed] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
+  const activeRef = useRef(true);
+  const decodeGenerationRef = useRef(0);
+
+  const markFailed = () => {
+    setFailed(true);
+    onFailureRef.current();
+  };
+
+  useEffect(() => {
+    activeRef.current = true;
+    const controller = new AbortController();
+    let createdUrl: string | null = null;
+    evidencePhotoService
+      .fetchDisplayBlob(photo.id, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        createdUrl = URL.createObjectURL(blob);
+        setSrc(createdUrl);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          onFailureRef.current();
+        }
+      });
+    return () => {
+      activeRef.current = false;
+      decodeGenerationRef.current += 1;
+      controller.abort();
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [photo.id]);
+
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        if (typeof img.decode === "function") {
+          const generation = ++decodeGenerationRef.current;
+          void img.decode().then(
+            () => {
+              if (!activeRef.current || decodeGenerationRef.current !== generation) return;
+              onReadyRef.current();
+            },
+            () => {
+              if (!activeRef.current || decodeGenerationRef.current !== generation) return;
+              markFailed();
+            }
+          );
+        } else {
+          onReadyRef.current();
+        }
+      }}
+      onError={markFailed}
+      alt={photo.caption || t("photos.appendixImageAlt", { id: photo.id })}
+      style={{ maxWidth: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 6, border: "1px solid var(--color-border)" }}
+    />
+  );
+}
+
 export function SampleReportPage() {
   const { id } = useParams();
+  return <SampleReport key={id} id={id} />;
+}
+
+function SampleReport({ id }: { id: string | undefined }) {
+  const { t } = useTranslation();
   const [summary, setSummary] = useState<SampleSummary | null>(null);
+  const [photoListStatus, setPhotoListStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [listAttempt, setListAttempt] = useState(0);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [readyImages, setReadyImages] = useState<ReadonlySet<number>>(new Set());
+  const [samplePhotos, setSamplePhotos] = useState<EvidencePhotoItem[]>([]);
+  const [includePhotos, setIncludePhotos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [archivedCopies, setArchivedCopies] = useState<ArchivedRecordSummary[]>([]);
   const [archivedCopiesError, setArchivedCopiesError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
-    SampleSummaryService.getSummary(Number(id))
-      .then(setSummary)
-      .catch((e) => setError(e?.response?.data?.message ?? "Failed to load the sample report."));
+    const controller = new AbortController();
+    setSummary(null);
+    setError(null);
+    SampleSummaryService.getSummary(Number(id), { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setSummary(data);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e?.response?.data?.message ?? "Failed to load the sample report.");
+      });
     ArchivedRecordsService.getForEntity("Sample", Number(id))
       .then(setArchivedCopies)
       .catch(() => setArchivedCopiesError("The archived copies of this record could not be loaded. Reload the page to try again."));
+    return () => controller.abort();
   }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    evidencePhotoService.listForSample(Number(id), controller.signal).then((list) => {
+      if (controller.signal.aborted) return;
+      setSamplePhotos(list);
+      setPhotoListStatus("ready");
+    }).catch(() => {
+      if (!controller.signal.aborted) setPhotoListStatus("failed");
+    });
+    return () => controller.abort();
+  }, [id, listAttempt]);
+
+  const activePhotos = samplePhotos.filter((p) => !p.voidedAtUtc);
+  const photosReady = photoListStatus === "ready" && !imageFailed && activePhotos.every((p) => readyImages.has(p.id));
 
   useEffect(() => {
     if (summary) document.title = `Sample Summary - ${summary.referenceNumber}`;
@@ -229,7 +338,8 @@ export function SampleReportPage() {
             <div className="line" />
           </div>
           {s.testOrders.map((t) => <TestResultCard key={t.testOrderId} test={t}
-            showSop={s.itemId != null} labTimeZoneId={s.labTimeZoneId} sopCaptureStartDateUtc={s.sopCaptureStartDateUtc} />)}
+            showSop={s.itemId != null} labTimeZoneId={s.labTimeZoneId} sopCaptureStartDateUtc={s.sopCaptureStartDateUtc}
+            photos={includePhotos ? samplePhotos : undefined} />)}
           {s.testOrders.length === 0 && (
             <div className="section-card"><span style={{ fontSize: 13, color: "#888" }}>No tests recorded.</span></div>
           )}
@@ -295,20 +405,100 @@ export function SampleReportPage() {
           onDownload={(archiveId, fileName) => ArchivedRecordsService.download(archiveId, fileName)}
         />
 
+        {includePhotos && photoListStatus === "ready" && (
+          <div className="section-card" data-testid="report-photos-appendix">
+            <div className="section-label">{t("photos.appendixHeading")}</div>
+            {activePhotos.length === 0 ? (
+              <div style={{ fontSize: 13, color: "var(--color-text-tertiary)" }}>{t("photos.noRecordedPhotos")}</div>
+            ) : (
+              <div style={{ display: "grid", gap: 16 }}>
+                {activePhotos
+                  .map((p) => {
+                    const order = s.testOrders.find((o) => o.testOrderId === p.testOrderId);
+                    return (
+                      <div key={p.id} style={{ borderBottom: "1px dashed var(--color-border)", paddingBottom: 12 }}>
+                        <AppendixPhotoImage
+                          key={imageAttempt}
+                          photo={p}
+                          onReady={() => setReadyImages((previous) => new Set([...previous, p.id]))}
+                          onFailure={() => setImageFailed(true)}
+                        />
+                        <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginTop: 6 }}>
+                          {order ? `${order.testCode} — ${order.testDisplayName}` : ""}
+                          {p.stepName ? ` · ${p.stepName}` : ""}
+                          {p.caption ? ` · ${p.caption}` : ""}
+                          {" · "}
+                          {p.uploadedByName} · <Ltr>{formatDateTimeWithTimeZone(p.uploadedAtUtc, { timeZone: s.labTimeZoneId ?? "UTC" })}</Ltr>
+                          {p.addedLater && p.addedLaterReason ? ` · ${t("photos.addedLaterBadge")}: ${p.addedLaterReason}` : ""}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="report-footer">
           <div><strong>This is a controlled document generated by MicroLIMS. Any printed copy is uncontrolled.</strong></div>
           <div>Document ID: {s.referenceNumber} · Generated: {generatedAt}</div>
         </div>
       </div>
 
-      <button className="print-btn" onClick={() => window.print()}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="6 9 6 2 18 2 18 9" />
-          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-          <rect x="6" y="14" width="12" height="8" />
-        </svg>
-        Print / Save PDF
-      </button>
+      <div
+        className="no-print"
+        style={{
+          position: "fixed",
+          bottom: 24,
+          right: 24,
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          background: "#fff",
+          padding: "8px 12px",
+          borderRadius: 10,
+          boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+          border: "1px solid #ddd"
+        }}
+      >
+        {includePhotos && (photoListStatus === "failed" || imageFailed) && (
+          <div role="alert">
+            {t(photoListStatus === "failed" ? "photos.loadListFailed" : "photos.appendixImageLoadFailed")}
+            <button type="button" onClick={() => {
+              if (photoListStatus === "failed") {
+                setPhotoListStatus("loading");
+                setListAttempt((attempt) => attempt + 1);
+              }
+              setImageFailed(false);
+              setReadyImages(new Set());
+              setImageAttempt((attempt) => attempt + 1);
+            }}>{t("actions.retry")}</button>
+          </div>
+        )}
+        {includePhotos && !photosReady && photoListStatus !== "failed" && !imageFailed && (
+          <span role="status">{t("photos.loadingAppendix")}</span>
+        )}
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={includePhotos}
+            onChange={(e) => {
+              setReadyImages(new Set());
+              setImageFailed(false);
+              setIncludePhotos(e.target.checked);
+            }}
+          />
+          {t("photos.includePhotosInPdf")}
+        </label>
+        <button className="print-btn" style={{ position: "static" }} disabled={includePhotos && !photosReady} onClick={() => window.print()}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          Print / Save PDF
+        </button>
+      </div>
     </div>
     </PinnedLightTheme>
   );

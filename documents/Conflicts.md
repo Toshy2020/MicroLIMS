@@ -1427,3 +1427,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Status:** Pending merge (E2 T6)
 - **Note:** Inbox monitoring and reprocessing: `ErpInboxService.ReprocessAsync` exists in the code read for Task 7; controller route added by E2 T6 (pending merge) alongside the ERP messages monitoring UI (not a design conflict).
 - **Date:** 2026-12-02
+
+### CONF-248
+- **Area:** Evidence photos (F2)
+- **Status:** Resolved
+- **What the code does:** A photo queued offline against a not-yet-saved reading (`Pending` target) was accepted after the reading had been recorded, unattached and not marked "added later".
+- **What the other source says:** Evidence photos design spec (2026-11-11) section 3: after the reading is recorded or the step submitted, a photo can still be added only with a reason and is marked "added later".
+- **Question:** What happens to a queued photo whose reading was saved before the photo reached the server?
+- **Decision:** The server refuses the `Pending` upload with a coded message; the device queue keeps the entry as failed with that message until discarded; the analyst adds the photo again to the saved reading with an added-later reason. A system-written reason is not used.
+- **Date:** 2026-12-08

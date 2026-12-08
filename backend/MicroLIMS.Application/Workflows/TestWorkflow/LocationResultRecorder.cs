@@ -95,6 +95,18 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
                 $"Input contains location ID(s) that do not belong to this test order: {string.Join(", ", extra.Select(i => i.SampleLocationId))}.",
                 new Dictionary<string, string> { ["locationIds"] = string.Join(", ", extra.Select(i => i.SampleLocationId)) });
 
+        var openIncubation = await _db.Incubations.FirstOrDefaultAsync(i => i.TestOrderId == testOrderId && i.CompletedAt == null, cancellationToken);
+        var testDef = await _db.TestDefinitions
+            .AsNoTracking()
+            .Include(d => d.Steps)
+            .FirstOrDefaultAsync(d => d.Code == order.TestCode, cancellationToken);
+        var photoStep = (openIncubation is not null
+                ? testDef?.Steps.FirstOrDefault(s => s.StepName == openIncubation.StepName)
+                : null)
+            ?? testDef?.Steps.OrderByDescending(s => s.IsFinalStep).ThenByDescending(s => s.StepOrder).FirstOrDefault();
+        var photoRequired = photoStep?.PhotoRequired ?? false;
+        var photoStepName = photoStep?.StepName;
+
         var worstStatus = ResultStatus.WithinLimits;
         var conformCount = 0;
 
@@ -165,6 +177,8 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
             location.Unit = unit;
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
+            location.PhotoRequiredAtReading = photoRequired;
+            await _photoRequirement.BindAndEnsureLocationAsync(testOrderId, location.Id, photoStepName, photoRequired, cancellationToken);
 
             if (status == ResultStatus.WithinLimits) conformCount++;
             if (StatusSeverity(status) > StatusSeverity(worstStatus)) worstStatus = status;
@@ -181,7 +195,6 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
             EnteredByUserId = userId
         });
 
-        var openIncubation = await _db.Incubations.FirstOrDefaultAsync(i => i.TestOrderId == testOrderId && i.CompletedAt == null);
         if (openIncubation != null)
         {
             openIncubation.CompletedAt = _clock.UtcNow.UtcDateTime;

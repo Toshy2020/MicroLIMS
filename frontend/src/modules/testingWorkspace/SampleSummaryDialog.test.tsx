@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
+import { SampleSummaryService } from "./services/SampleSummaryService";
+import { evidencePhotoService } from "../../services/evidencePhotoService";
 import { SampleSummaryDialog } from "./SampleSummaryDialog";
 import type { SampleSummary } from "./types/sampleSummaryTypes";
 import { AuthProvider } from "../../contexts/AuthContext";
@@ -78,6 +80,28 @@ const dialog = (
 function mount() {
   return render(<PinnedLightTheme>{dialog}</PinnedLightTheme>);
 }
+
+it("passes the opt-in to PDF export and leaves it off initially", async () => {
+  const user = userEvent.setup();
+  const photos = vi.spyOn(evidencePhotoService, "listForSample").mockResolvedValue([]);
+  const exportPdf = vi.mocked(SampleSummaryService.exportPdf);
+  exportPdf.mockReset();
+  exportPdf.mockResolvedValue(undefined);
+  mockGetSummary.mockResolvedValue(createSample());
+  try {
+    mount();
+    const include = await screen.findByRole("checkbox", { name: "Include photos" });
+    const exportButton = screen.getByRole("button", { name: "Export PDF" });
+    expect(include).toHaveProperty("checked", false);
+    await user.click(exportButton);
+    expect(exportPdf).toHaveBeenNthCalledWith(1, 77, "RM0926077", false);
+    await user.click(include);
+    await user.click(exportButton);
+    expect(exportPdf).toHaveBeenNthCalledWith(2, 77, "RM0926077", true);
+  } finally {
+    photos.mockRestore();
+  }
+});
 
 async function sign(user: ReturnType<typeof userEvent.setup>) {
   const password = await screen.findByLabelText(/^Password/i);

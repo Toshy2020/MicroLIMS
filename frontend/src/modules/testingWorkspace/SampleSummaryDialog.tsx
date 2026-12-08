@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Box, Typography, Stack, Button, Alert, Paper, Chip, useTheme, alpha } from "@mui/material";
+import { Box, Typography, Stack, Button, Alert, Paper, Chip, Checkbox, FormControlLabel, useTheme, alpha } from "@mui/material";
 import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import PrintIcon from "@mui/icons-material/Print";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
@@ -43,6 +43,7 @@ import {
   type OosInvestigationListItemDto
 } from "../../services/oosInvestigationService";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
+import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
 import { toast } from "sonner";
 
 interface Props {
@@ -150,6 +151,11 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [openPathogenDialog, setOpenPathogenDialog] = useState(false);
   const [exporting, setExporting] = useState<"pdf" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [includePhotosInPdf, setIncludePhotosInPdf] = useState(false);
+  const [photoReloadCount, setPhotoReloadCount] = useState(0);
+  const [samplePhotos, setSamplePhotos] = useState<EvidencePhotoItem[]>([]);
+  const [samplePhotosLoaded, setSamplePhotosLoaded] = useState(false);
+  const [photosLoadError, setPhotosLoadError] = useState<string | null>(null);
 
   const [reviewSectionId, setReviewSectionId] = useState<number | "">("");
   const [retentionQuantity, setRetentionQuantity] = useState<string>("");
@@ -213,7 +219,6 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   useEffect(() => {
     const controller = new AbortController();
     if (open && sampleId) {
-      const controller = new AbortController();
       setSummary(null);
       setLoadError(null);
       setComment("");
@@ -228,6 +233,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       setClosingSectionId("");
       setRetentionQuantity("");
       setRetentionQuantityUnit("");
+      setIncludePhotosInPdf(false);
       setInvestigations([]);
       setOpenInvestigationError(null);
       oosInvestigationService
@@ -281,6 +287,23 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     }
     return () => controller.abort();
   }, [open, sampleId, canAssignAnalyst, reloadCount]);
+
+  useEffect(() => {
+    if (!open || !sampleId) return;
+    const controller = new AbortController();
+    setSamplePhotosLoaded(false);
+    setPhotosLoadError(null);
+    void evidencePhotoService.listForSample(sampleId, controller.signal).then((list) => {
+      if (controller.signal.aborted) return;
+      setSamplePhotos(list);
+      setSamplePhotosLoaded(true);
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setSamplePhotos([]);
+      setPhotosLoadError(t("photos.loadListFailed", { ns: "common" }));
+    });
+    return () => controller.abort();
+  }, [open, sampleId, photoReloadCount, reloadCount, t]);
 
   useEffect(() => {
     if (!open || !summary || !canViewRetention) {
@@ -467,7 +490,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     setExporting(format);
     setExportError(null);
     try {
-      await SampleSummaryService.exportPdf(sampleId, summary.referenceNumber);
+      await SampleSummaryService.exportPdf(sampleId, summary.referenceNumber, includePhotosInPdf);
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message;
       setExportError(msg ?? t("sampleSummary.dialog.exportFailed"));
@@ -647,6 +670,17 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
                     {t("sampleSummary.dialog.viewCoa")}
                   </Button>
                 )}
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={includePhotosInPdf}
+                      onChange={(e) => setIncludePhotosInPdf(e.target.checked)}
+                    />
+                  }
+                  label={t("photos.includePhotosInPdf", { ns: "common" })}
+                  sx={{ mr: 0.5 }}
+                />
                 <Button
                   variant="outlined"
                   size="small"
@@ -742,12 +776,21 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             {summary.preparation && <SamplePreparationCard preparation={summary.preparation} />}
 
             {/* 2. Test Results */}
+            {photosLoadError && (
+              <Alert severity="warning" role="status">
+                {photosLoadError}
+              </Alert>
+            )}
             <TestResultsSection
               testOrders={summary.testOrders}
               showSop={summary.itemId != null}
               labTimeZoneId={summary.labTimeZoneId}
               sopCaptureStartDateUtc={summary.sopCaptureStartDateUtc}
               overallStatus={overallStatus}
+              sampleStatus={summary.status}
+              sections={summary.sections}
+              samplePhotos={samplePhotosLoaded ? samplePhotos : undefined}
+              onPhotosChanged={() => setPhotoReloadCount((count) => count + 1)}
               onReturnTest={(order) => setReturningTestOrder(order)}
             />
 
@@ -924,6 +967,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       <PathogenSessionDialog
         open={openPathogenDialog}
         sampleId={sampleId}
+        labTimeZoneId={summary?.labTimeZoneId}
+        sampleStatus={summary?.status}
         onClose={() => setOpenPathogenDialog(false)}
         onSessionCompleted={() => {
           setOpenPathogenDialog(false);

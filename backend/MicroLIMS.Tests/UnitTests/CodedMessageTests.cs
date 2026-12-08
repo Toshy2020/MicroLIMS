@@ -48,6 +48,17 @@ public class CodedMessageTests
     }
 
     [Fact]
+    public async Task Saved_reading_refuses_pending_photo_with_recovery_instructions()
+    {
+        const string message = "This reading is already saved. Add the photo to the saved reading and provide a reason.";
+        var (status, body) = await RunAsync(new BusinessRuleException(MessageCodes.EvidencePhotoPendingTargetAlreadyRecorded, message));
+
+        Assert.Equal(400, status);
+        Assert.Equal(message, body.GetProperty("message").GetString());
+        Assert.Equal("EvidencePhoto.PendingTargetAlreadyRecorded", body.GetProperty("errorDetails")[0].GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Aggregate_refusal_returns_one_coded_detail_per_reason()
     {
         var (status, body) = await RunAsync(new BusinessRuleException(MessageCodes.CompetencyRecordingRefused, "A. B.")

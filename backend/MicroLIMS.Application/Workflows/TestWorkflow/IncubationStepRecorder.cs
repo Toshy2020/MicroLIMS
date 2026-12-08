@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -339,6 +340,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
         decimal? average = null, calculatedResult = null;
         ResultStatus? status = null;
         CountTestReading? countTestReading = null;
+        List<EvidencePhoto> pendingCountPhotos = [];
 
         switch (payload)
         {
@@ -348,7 +350,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
                         MessageCodes.TestNotCountWorkflow,
                         $"\"{order.TestCode}\" is not a Count Test workflow.",
                         new Dictionary<string, string> { ["testCode"] = order.TestCode });
-                (outcomeSummary, average, calculatedResult, status, countTestReading) = await RecordCountTestAsync(order, step, countPayload, userId);
+                (outcomeSummary, average, calculatedResult, status, countTestReading, pendingCountPhotos) = await RecordCountTestAsync(order, step, countPayload, userId, cancellationToken);
                 break;
 
             case ObservationPayload obsPayload:
@@ -373,6 +375,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
         if (countTestReading is not null)
         {
+            PhotoRequirementService.BindToCountReading(pendingCountPhotos, countTestReading.Id);
             // Needs its own SaveChangesAsync - ResultRecord.SourceId mirrors
             // the reading's real generated Id, which EF only assigns once
             // the insert above has actually gone through. Still written
@@ -621,6 +624,8 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             location.Unit = !string.IsNullOrWhiteSpace(configuredUnit) ? configuredUnit : DeriveBatchLocationUnit(location);
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
+            location.PhotoRequiredAtReading = step.PhotoRequired;
+            await _photoRequirement.BindAndEnsureLocationAsync(testOrderId, location.Id, step.StepName, step.PhotoRequired, cancellationToken);
 
             if (status == ResultStatus.WithinLimits) conformCount++;
             if (StatusSeverity(status) > StatusSeverity(worstStatus)) worstStatus = status;
@@ -745,6 +750,8 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             location.Unit = !string.IsNullOrWhiteSpace(configuredUnit) ? configuredUnit : DeriveBatchLocationUnit(location);
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
+            location.PhotoRequiredAtReading = step.PhotoRequired;
+            await _photoRequirement.BindAndEnsureLocationAsync(testOrderId, location.Id, step.StepName, step.PhotoRequired, cancellationToken);
 
             if (status == ResultStatus.WithinLimits) conformCount++;
             if (StatusSeverity(status) > StatusSeverity(worstStatus)) worstStatus = status;
@@ -834,6 +841,8 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             location.ReportedResult = location.Status.ToString();
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
+            location.PhotoRequiredAtReading = step.PhotoRequired;
+            await _photoRequirement.BindAndEnsureLocationAsync(testOrderId, location.Id, step.StepName, step.PhotoRequired, cancellationToken);
             if (growth) detectedCount++;
         }
 
@@ -1052,12 +1061,14 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
         return (await LoadAndCalculateCountAsync(order, payload)).Calculation;
     }
 
-    private async Task<(string reported, decimal? average, decimal? calculated, ResultStatus status, CountTestReading reading)> RecordCountTestAsync(TestOrder order, TestWorkflowStep step, CountTestPayload payload, int userId)
+    private async Task<(string reported, decimal? average, decimal? calculated, ResultStatus status, CountTestReading reading, List<EvidencePhoto> pendingPhotos)> RecordCountTestAsync(TestOrder order, TestWorkflowStep step, CountTestPayload payload, int userId, CancellationToken cancellationToken)
     {
         if (payload.RawPlateReadings.Count == 0)
             throw new BusinessRuleException(
                 MessageCodes.IncubationPlateReadingRequiredForAverage,
                 "At least one plate reading is required to calculate an average.");
+
+        var pendingPhotos = await _photoRequirement.LoadAndVerifyForNewCountReadingAsync(order.Id, step.StepName, step.PhotoRequired, cancellationToken);
 
         var (context, calculation, limits) = await LoadAndCalculateCountAsync(order, payload);
         payload = context.Payload;
@@ -1089,6 +1100,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             HasNonNumericReading = hasNonNumeric,
             NonNumericValue = calculation.NonNumericValue,
             RequiresReview = hasNonNumeric,
+            PhotoRequiredAtReading = step.PhotoRequired,
             EnteredByUserId = userId
         };
 
@@ -1104,7 +1116,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             EnteredByUserId = userId
         });
 
-        return (reported, average, calculated, status, reading);
+        return (reported, average, calculated, status, reading, pendingPhotos);
     }
 
     public static string GetCfuUnit(SampleCategory category, string? prepUnit)

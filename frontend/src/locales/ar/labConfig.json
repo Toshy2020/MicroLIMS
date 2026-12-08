@@ -1477,6 +1477,20 @@
       "lifecycleTimelineHeading": "الخط الزمني لدورة الحياة",
       "timelineEventBy": "{{event}} بواسطة {{user}}",
       "systemUser": "النظام"
+    },
+    "evaluationPhotoSettings": {
+      "title": "متطلبات الصور لتقييم أوساط زرعية",
+      "subtitle": "اشتراط صور للأطباق توثّق الاختبار قبل تسجيل نتائج التحدي عند تقييم أوساط زرعية في كل قسم من أقسام المختبر.",
+      "loadError": "تعذّر تحميل إعدادات الصور الخاصة بتقييم أوساط زرعية.",
+      "saveError": "تعذّر تحديث إعداد الصور الخاص بتقييم أوساط زرعية.",
+      "saved": "حُدِّث متطلب الصور للقسم {{section}} ({{evaluationType}}).",
+      "empty": "لا تتوفر أقسام مختبرية.",
+      "readOnlyHint": "صلاحية العرض فقط. يمكن للمديرين المخوّلين بإدارة البيانات الرئيسية تعديل متطلبات الصور.",
+      "evaluationTypes": {
+        "GrowthPromotion": "تعزيز النمو",
+        "IndicationInhibition": "الدلالة والتثبيط",
+        "EnrichmentCharacteristics": "خصائص الإغناء"
+      }
     }
   },
   "biologicalWaste": {

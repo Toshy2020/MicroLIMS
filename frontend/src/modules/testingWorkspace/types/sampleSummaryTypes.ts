@@ -32,6 +32,7 @@ export interface ResultDetail {
 }
 
 export interface CountTestReadingDetail {
+  id?: number;
   stepName: string | null;
   plateReadings: string;
   dilutionFactor: number;
@@ -47,6 +48,7 @@ export interface CountTestReadingDetail {
 }
 
 export interface PathogenObservationDetail {
+  workflowStepResultId?: number | null;
   stepName: string;
   stepOrder: number;
   observation: "NoGrowth" | "GrowthNonConforming" | "GrowthConforming";
@@ -55,6 +57,7 @@ export interface PathogenObservationDetail {
 }
 
 export interface BiochemicalResultDetail {
+  id?: number;
   stepName: string;
   biochemicalResultText: string;
   // The analyst's explicit interpretation - never inferred from the free
@@ -74,6 +77,7 @@ export interface WorkflowHistoryDetail {
 }
 
 export interface SampleLocationDetail {
+  sampleLocationId?: number | null;
   isolates?: { number: string; finalIdentity: string | null; voidReason: string | null }[];
   // Stable identity of the physical location (Room/MachinePart/
   // WaterSamplingPoint id) - use this to group/match rows across test

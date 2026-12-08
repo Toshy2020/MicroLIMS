@@ -35,6 +35,7 @@ import { brandColors } from "../../../theme";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
 
 interface Props {
   session: PathogenTestingSessionDto;
@@ -59,10 +60,12 @@ interface CellDerivationProps {
   cell: MatrixCellResultDto | undefined;
   testCode: string;
   testDisplayName: string;
+  photoSteps: { stepName: string; photoRequired?: boolean }[];
+  readOnly: boolean;
   expanded: boolean;
 }
 
-function CellDerivationDetail({ cell, expanded }: CellDerivationProps) {
+function CellDerivationDetail({ cell, photoSteps, readOnly, expanded }: CellDerivationProps) {
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
   if (!cell || !expanded) return null;
@@ -201,6 +204,21 @@ function CellDerivationDetail({ cell, expanded }: CellDerivationProps) {
           components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
         />
       </Typography>
+      {photoSteps.length > 0 && (
+        <Stack spacing={1} sx={{ mt: 1 }}>
+          {photoSteps.map((ps) => (
+            <PhotoStrip
+              key={ps.stepName}
+              compact
+              readOnly={readOnly}
+              requireAddedLaterReason={Boolean(cell.enteredAt)}
+              label={ps.stepName}
+              target={{ targetType: "Location", targetId: cell.sampleLocationId, stepName: ps.stepName }}
+              photoRequired={Boolean(ps.photoRequired)}
+            />
+          ))}
+        </Stack>
+      )}
     </Box>
   );
 }
@@ -629,6 +647,13 @@ export function SessionReviewPanel({ session, onSessionCompleted, onBackToMatrix
                           cell={cell}
                           testCode={testItem.testCode}
                           testDisplayName={testItem.displayName}
+                          photoSteps={testItem.steps.filter((s) => s.stepName.trim() && (
+                            s.stepType === "SelectivePlating" ||
+                            s.stepType === "ConfirmatoryPlating" ||
+                            s.stepType === "PlateCount" ||
+                            s.stepType === "BiochemicalTest"
+                          ))}
+                          readOnly={isSessionCompleted}
                           expanded={isExpanded}
                         />
                       </TableCell>

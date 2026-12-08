@@ -101,6 +101,8 @@ export interface SessionWorkflowStepDto {
   isCompleted: boolean;
   outcome: string | null;
   completedAt: string | null;
+  photoRequired?: boolean;
+  isFinalStep?: boolean;
 }
 
 export interface CountResultDto {

@@ -203,6 +203,7 @@
         "WorkflowHistory": [],
         "Locations": [
           {
+            "SampleLocationId": 11,
             "LocationKey": "Room:1",
             "LocationName": "Room 101",
             "GradeClassification": "Grade C",

@@ -79,6 +79,7 @@ export function TestWorkflowDialogRouter({ open, test, sample, onClose }: Props)
         itemId={sample.itemId ?? undefined}
         sampleId={sample.sampleId}
         status={test.status}
+        sampleStatus={sample.status}
         outsourcedToLab={test.outsourcedToLab}
         labTimeZoneId={sample.labTimeZoneId}
         sopCapture={test.sopCapture}

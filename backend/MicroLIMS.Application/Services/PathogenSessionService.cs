@@ -2,6 +2,7 @@ using MicroLIMS.Shared.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services.Competency;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -28,6 +29,7 @@ public partial class PathogenSessionService
     private readonly ConfirmationAgreementEvaluator _agreementEvaluator;
     private readonly IncubatorEligibilityService _incubatorEligibility;
     private readonly TimeProvider _time;
+    private readonly PhotoRequirementService _photoRequirement;
 
     public PathogenSessionService(
         IMicroLimsDbContext db,
@@ -36,7 +38,8 @@ public partial class PathogenSessionService
         MediaAppearanceSnapshotService? appearanceSnapshot = null,
         ConfirmationAgreementEvaluator? agreementEvaluator = null,
         IncubatorEligibilityService? incubatorEligibility = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        PhotoRequirementService? photoRequirement = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -45,6 +48,7 @@ public partial class PathogenSessionService
         _appearanceSnapshot = appearanceSnapshot;
         _agreementEvaluator = agreementEvaluator ?? new ConfirmationAgreementEvaluator();
         _incubatorEligibility = incubatorEligibility ?? new IncubatorEligibilityService(db);
+        _photoRequirement = photoRequirement ?? new PhotoRequirementService(db);
     }
 
     // The first recorded step of an order stores the SOP revision in force: called right after the competency
@@ -409,6 +413,11 @@ public partial class PathogenSessionService
         await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), cancellationToken);
 
         var primaryObservations = await LoadPrimaryObservationsAsync(locationsById.Keys, cancellationToken);
+        var primaryTestCodes = request.Observations.Select(o => o.TestCode).Distinct().ToList();
+        var primaryTestDefs = await _db.TestDefinitions.AsNoTracking()
+            .Include(d => d.Steps)
+            .Where(d => primaryTestCodes.Contains(d.Code))
+            .ToDictionaryAsync(d => d.Code, cancellationToken);
 
         foreach (var obs in request.Observations)
         {
@@ -417,6 +426,14 @@ public partial class PathogenSessionService
 
             if (locationsById.TryGetValue(obs.SampleLocationId, out var loc))
             {
+                primaryTestDefs.TryGetValue(order.TestCode, out var testDef);
+                var selectiveStep = testDef?.Steps.FirstOrDefault(s => s.StepType == StepType.SelectivePlating)
+                    ?? testDef?.Steps.OrderByDescending(s => s.StepOrder).FirstOrDefault();
+                var photoRequired = selectiveStep?.PhotoRequired ?? false;
+                loc.PhotoRequiredAtReading = loc.PhotoRequiredAtReading || photoRequired;
+                await _photoRequirement.BindAndEnsureLocationAsync(
+                    order.Id, loc.Id, selectiveStep?.StepName, photoRequired, cancellationToken);
+
                 UpsertPrimaryObservation(primaryObservations, loc.Id, order.Id, obs.Observation, obs.SelectiveMediaSnapshot, userId);
 
                 if (obs.Observation == GrowthObservation.NoGrowth)
@@ -765,6 +782,18 @@ public partial class PathogenSessionService
 
         ApplyConfirmationAgreement(primaryObsList, testDefs, userId);
 
+        foreach (var primaryObs in primaryObsList)
+        {
+            if (primaryObs.SampleLocation is null || primaryObs.TestOrder is null)
+                continue;
+            testDefs.TryGetValue(primaryObs.TestOrder.TestCode, out var testDef);
+            var confirmatoryStep = ConfirmatoryStepOf(testDef);
+            var photoRequired = confirmatoryStep?.PhotoRequired ?? false;
+            primaryObs.SampleLocation.PhotoRequiredAtReading = primaryObs.SampleLocation.PhotoRequiredAtReading || photoRequired;
+            await _photoRequirement.BindAndEnsureLocationAsync(
+                primaryObs.TestOrderId, primaryObs.SampleLocation.Id, confirmatoryStep?.StepName, photoRequired, cancellationToken);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.BiochemicalComment))
         {
             var distinctTestOrders = primaryObsList.Select(o => o.TestOrder).Where(t => t != null).Distinct().ToList();
@@ -876,6 +905,11 @@ public partial class PathogenSessionService
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
         await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), cancellationToken);
         var primaryObservations = await LoadPrimaryObservationsAsync(locationsById.Keys, cancellationToken);
+        var matrixTestCodes = request.Cells.Select(c => c.TestCode).Distinct().ToList();
+        var matrixTestDefs = await _db.TestDefinitions.AsNoTracking()
+            .Include(d => d.Steps)
+            .Where(d => matrixTestCodes.Contains(d.Code))
+            .ToDictionaryAsync(d => d.Code, cancellationToken);
 
         foreach (var cell in request.Cells)
         {
@@ -885,6 +919,16 @@ public partial class PathogenSessionService
             if (locationsById.TryGetValue(cell.SampleLocationId, out var loc))
             {
                 var isQuantitative = cell.ResultType.Equals("Quantitative", StringComparison.OrdinalIgnoreCase);
+                matrixTestDefs.TryGetValue(order.TestCode, out var testDef);
+                var photoStep = isQuantitative
+                    ? (testDef?.Steps.FirstOrDefault(s => s.StepType == StepType.PlateCount && s.IsFinalStep)
+                        ?? testDef?.Steps.OrderByDescending(s => s.StepOrder).FirstOrDefault(s => s.StepType == StepType.PlateCount))
+                    : (testDef?.Steps.FirstOrDefault(s => s.StepType == StepType.SelectivePlating)
+                        ?? testDef?.Steps.OrderByDescending(s => s.StepOrder).FirstOrDefault());
+                var photoRequired = photoStep?.PhotoRequired ?? false;
+                loc.PhotoRequiredAtReading = loc.PhotoRequiredAtReading || photoRequired;
+                await _photoRequirement.BindAndEnsureLocationAsync(
+                    order.Id, loc.Id, photoStep?.StepName, photoRequired, cancellationToken);
                 if (isQuantitative)
                 {
                     loc.CFUResult = cell.NumericValue;

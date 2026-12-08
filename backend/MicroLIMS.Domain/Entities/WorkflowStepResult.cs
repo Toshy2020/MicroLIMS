@@ -63,6 +63,7 @@ public class WorkflowStepResult
 
     public int SubmittedByUserId { get; set; }
     public DateTime SubmittedAtUtc { get; set; } = DateTime.UtcNow;
+    public bool PhotoRequiredAtReading { get; set; }
 
     public List<ConfirmatoryMediaSelection> Selections { get; set; } = new();
     public List<ConfirmatoryPlateObservation> ConfirmatoryObservations { get; set; } = new();

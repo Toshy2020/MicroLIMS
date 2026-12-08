@@ -129,6 +129,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<Media> Media => Set<Media>();
     public DbSet<MediaEvaluation> MediaEvaluations => Set<MediaEvaluation>();
     public DbSet<MediaEvaluationChallenge> MediaEvaluationChallenges => Set<MediaEvaluationChallenge>();
+    public DbSet<MediaEvaluationPhotoSetting> MediaEvaluationPhotoSettings => Set<MediaEvaluationPhotoSetting>();
+    public DbSet<EvidencePhoto> EvidencePhotos => Set<EvidencePhoto>();
     public DbSet<MediaStorageEntry> MediaStorageEntries => Set<MediaStorageEntry>();
     public DbSet<MediaAdditive> MediaAdditives => Set<MediaAdditive>();
     public DbSet<Cryovial> Cryovials => Set<Cryovial>();

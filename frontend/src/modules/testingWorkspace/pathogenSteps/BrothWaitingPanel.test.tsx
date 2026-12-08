@@ -3,11 +3,11 @@ import { render, screen, cleanup, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { BrothWaitingPanel } from "./BrothWaitingPanel";
 import type { CurrentStepResponse, TestWorkflowStepDto } from "../types/testWorkflowTypes";
 
 vi.mock("../services/TestWorkflowService", () => ({ TestWorkflowService: {} }));
-vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => ({ permissions: [] }) }));
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-11T09:00:00Z")); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -31,7 +31,7 @@ const current = (remainingMinimumSeconds: number) => ({
 
 const renderPanel = (c: CurrentStepResponse) => render(
   <ThemeProvider theme={lightTheme}>
-    <BrothWaitingPanel testOrderId={7} step={step} current={c} onSubmitted={() => {}} />
+    <AuthProvider><BrothWaitingPanel testOrderId={7} step={step} current={c} onSubmitted={() => {}} /></AuthProvider>
   </ThemeProvider>
 );
 
@@ -67,7 +67,7 @@ describe("SelectivePlatingPanel countdown", () => {
     render(
       <MemoryRouter>
         <ThemeProvider theme={lightTheme}>
-          <SelectivePlatingPanel testOrderId={7} step={platingStep} current={c} onSubmitted={() => {}} />
+          <AuthProvider><SelectivePlatingPanel testOrderId={7} step={platingStep} current={c} onSubmitted={() => {}} /></AuthProvider>
         </ThemeProvider>
       </MemoryRouter>
     );

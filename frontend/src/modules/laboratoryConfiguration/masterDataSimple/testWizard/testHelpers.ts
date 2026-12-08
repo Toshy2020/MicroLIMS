@@ -160,7 +160,8 @@ export function planStepOperations(
         stage2IncubationMinHours: (orig.incubationStages ?? []).find((x) => x.stageNumber === 2)?.incubationMinHours,
         stage2IncubationMaxHours: (orig.incubationStages ?? []).find((x) => x.stageNumber === 2)?.incubationMaxHours,
         phenotypicTestType: orig.phenotypicTestType ?? null,
-        phenotypicTestTypes: orig.phenotypicTestTypes ?? []
+        phenotypicTestTypes: orig.phenotypicTestTypes ?? [],
+        photoRequired: !!orig.photoRequired
       },
       conditions
     );

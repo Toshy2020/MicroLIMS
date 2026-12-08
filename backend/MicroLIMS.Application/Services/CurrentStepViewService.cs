@@ -395,6 +395,7 @@ public class CurrentStepViewService
                     temperatureMin = tempMin,
                     temperatureMax = tempMax,
                     current.Step.IsFinalStep,
+                    current.Step.PhotoRequired,
                     current.Step.RequiresIncubationTransfer,
                     stepMedia = current.Step.StepMedia.OrderBy(m => m.DisplayOrder).Select(m => new
                     {
@@ -432,7 +433,7 @@ public class CurrentStepViewService
                 completedSteps = current.CompletedSteps.Select(s => new
                 {
                     s.StepOrder, s.StepName, stepType = s.StepType.ToString(), s.IsFinalStep,
-                    s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status
+                    s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status, s.CountReadingId, s.WorkflowStepResultId
                 }),
                 locationEntry = true,
                 locations = locationItems
@@ -459,6 +460,7 @@ public class CurrentStepViewService
                 temperatureMin = tempMin,
                 temperatureMax = tempMax,
                 current.Step.IsFinalStep,
+                current.Step.PhotoRequired,
                 current.Step.RequiresIncubationTransfer,
                 // The operative incubation window/temperature for this
                 // medium, per the Media Configuration Migration's Test
@@ -500,7 +502,7 @@ public class CurrentStepViewService
             completedSteps = current.CompletedSteps.Select(s => new
             {
                 s.StepOrder, s.StepName, stepType = s.StepType.ToString(), s.IsFinalStep,
-                s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status
+                s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status, s.CountReadingId, s.WorkflowStepResultId
             })
         };
     }

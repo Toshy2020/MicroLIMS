@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Live;
@@ -383,10 +384,13 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
             }
         }
 
+        var pendingPhotos = await _photoRequirement.LoadAndVerifyForStepResultAsync(
+            testOrderId, step.StepName, existingWorkflowStepResultId: null, step.PhotoRequired, cancellationToken);
+
         incubation.CompletedAt = _clock.UtcNow.UtcDateTime;
         incubation.CompletedByUserId = userId;
         incubation.Outcome = observation.ToString();
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var targetOrganismId = RequireTargetOrganism(step);
 
@@ -402,6 +406,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
             StepType = step.StepType,
             SelectivePlatingObservation = observation,
             ExpectedAppearanceSnapshot = snapshot,
+            PhotoRequiredAtReading = step.PhotoRequired,
             SubmittedByUserId = userId,
             SubmittedAtUtc = _clock.UtcNow.UtcDateTime
         };
@@ -417,6 +422,12 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
             MediaId = incubation.MediaId!.Value
         });
         await _db.SaveChangesAsync();
+
+        if (pendingPhotos.Count > 0)
+        {
+            PhotoRequirementService.BindToStepResult(pendingPhotos, result.Id);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
 
         if (observation == GrowthObservation.GrowthConforming)
             return new StepResultDto(incubation.Id, step.StepType.ToString(), "Complete",
@@ -638,6 +649,11 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
             });
         }
 
+        var pendingPhotos = await _photoRequirement.LoadAndVerifyForStepResultAsync(
+            testOrderId, step.StepName, result.Id, step.PhotoRequired, cancellationToken);
+        result.PhotoRequiredAtReading = step.PhotoRequired;
+        PhotoRequirementService.BindToStepResult(pendingPhotos, result.Id);
+
         var allConforming = observations.All(o => o.Observation == GrowthObservation.GrowthConforming);
         result.ConfirmatoryResult = allConforming ? ConfirmatoryResult.AllConforming : ConfirmatoryResult.Inconclusive;
         incubation.CompletedAt = _clock.UtcNow.UtcDateTime;
@@ -801,6 +817,9 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         var identification = await BiochemicalIdentification.ValidateAsync(_db, precedingResult.Id, step,
             precedingPlateStep, siblingSteps, biochemicalResultText, organismDetected, detectionReason, cancellationToken);
 
+        var pendingPhotos = await _photoRequirement.LoadAndVerifyForStepResultAsync(
+            testOrderId, step.StepName, existingWorkflowStepResultId: null, step.PhotoRequired, cancellationToken);
+
         await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         using var identificationAudit = AuditReasonScope.Append(_db, identification.Reason);
         var result = new WorkflowStepResult
@@ -812,6 +831,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
             DetectionReason = identification.Reason,
             BiochemicalOrganismDetected = organismDetected,
             SkippedBiochemical = false,
+            PhotoRequiredAtReading = step.PhotoRequired,
             SubmittedByUserId = userId, SubmittedAtUtc = _clock.UtcNow.UtcDateTime
         };
         _db.WorkflowStepResults.Add(result);
@@ -823,6 +843,12 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         precedingResult.SkippedBiochemical = false;
         await _publisher.ResolveAsync($"TestReturned:test:{testOrderId}");
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (pendingPhotos.Count > 0)
+        {
+            PhotoRequirementService.BindToStepResult(pendingPhotos, result.Id);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
 
         // Some organisms chain several BiochemicalTest steps off the same
         // plate predecessor (e.g. Oxidase then Identification kit for

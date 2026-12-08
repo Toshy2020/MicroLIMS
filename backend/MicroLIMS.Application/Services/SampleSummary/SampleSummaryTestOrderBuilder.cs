@@ -102,6 +102,11 @@ public static class SampleSummaryTestOrderBuilder
             .Where(i => i.SampleLocationId is null && i.VoidReason is null)
             .Select(i => i.OrganismOrGenus).OfType<string>().Distinct().ToList();
 
+        var stepResults = (d.WorkflowStepResults.Count > 0 ? d.WorkflowStepResults : d.BiochemicalResults)
+            .Where(r => r.TestOrderId == order.Id)
+            .GroupBy(r => r.StepName)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Id).First().Id);
+
         return new TestOrderSummaryDetailDto
         {
             TestOrderId = order.Id,
@@ -141,6 +146,7 @@ public static class SampleSummaryTestOrderBuilder
         }).ToList(),
         CountTestReadings = countTestReadings.Where(r => r.TestOrderId == order.Id && r.IsActive).Select(r => new CountTestReadingDetailDto
         {
+            Id = r.Id,
             StepName = r.StepName,
             PlateReadings = r.PlateReadings,
             DilutionFactor = r.DilutionFactor,
@@ -158,6 +164,7 @@ public static class SampleSummaryTestOrderBuilder
         ProvenanceSummary = ProvenanceSummaryExtractor.Extract(analysis),
         PathogenObservations = pathogenObservations.Where(p => p.TestOrderId == order.Id).Select(p => new PathogenObservationDetailDto
         {
+            WorkflowStepResultId = stepResults.TryGetValue(p.StepName, out var stepResId) ? stepResId : null,
             StepName = p.StepName,
             StepOrder = p.StepOrder,
             Observation = p.Observation.ToString(),
@@ -166,6 +173,7 @@ public static class SampleSummaryTestOrderBuilder
         }).ToList(),
         BiochemicalResults = biochemicalResults.Where(r => r.TestOrderId == order.Id).Select(r => new BiochemicalResultDetailDto
         {
+            Id = r.Id,
             StepName = r.StepName,
             BiochemicalResultText = r.BiochemicalResultText ?? string.Empty,
             OrganismDetected = r.BiochemicalOrganismDetected,
@@ -211,6 +219,7 @@ public static class SampleSummaryTestOrderBuilder
 
                 return new SampleLocationDetailDto
                 {
+                    SampleLocationId = obs.SampleLocation?.Id,
                     LocationKey = ResolveLocationKey(obs.SampleLocation),
                     Isolates = IsolatesFor(obs.SampleLocation),
                     LocationName = ResolveLocationName(obs.SampleLocation),
@@ -231,6 +240,7 @@ public static class SampleSummaryTestOrderBuilder
         {
             locationDtos = sampleLocations.Where(l => l.TestOrderId == order.Id).Select(l => new SampleLocationDetailDto
             {
+                SampleLocationId = l.Id,
                 LocationKey = ResolveLocationKey(l),
                 Isolates = IsolatesFor(l),
                 LocationName = ResolveLocationName(l),

@@ -12,6 +12,7 @@ import { SelectivePlatingPanel } from "./pathogenSteps/SelectivePlatingPanel";
 import { UnsupportedStepPanel } from "./pathogenSteps/UnsupportedStepPanel";
 import { ConfirmatoryPlatingPanel } from "./pathogenSteps/ConfirmatoryPlatingPanel";
 import { BiochemicalTestPanel } from "./pathogenSteps/BiochemicalTestPanel";
+import { CompletedStepPhotos } from "./components/CompletedStepPhotos";
 import { StepChainStrip } from "./components/StepChainStrip";
 import { serverIncubationWindow } from "./utils/incubationWindow";
 import { StepHeading, StepChipTone } from "./pathogenSteps/StepLayout";
@@ -66,6 +67,7 @@ export function PathogenStepDialog({ testOrderId, onClose }: Props) {
     return (
       <Box>
         <StepChainStrip current={current} />
+        <CompletedStepPhotos current={current} />
         {current.finalResult ? (
           <Box sx={{ backgroundColor: theme.custom.status.notDetected.bg, border: "1px solid", borderColor: theme.custom.status.notDetected.border, borderRadius: 1, p: 2, mt: 1, mb: 2 }}>
             <Typography variant="body2" sx={{ fontWeight: 600, color: theme.custom.status.notDetected.text }}>
@@ -107,6 +109,7 @@ export function PathogenStepDialog({ testOrderId, onClose }: Props) {
   return (
     <Box>
       <StepChainStrip current={current} />
+      <CompletedStepPhotos current={current} />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <StepHeading
         title={step.stepName}

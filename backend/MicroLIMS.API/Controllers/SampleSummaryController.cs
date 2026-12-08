@@ -42,10 +42,10 @@ public class SampleSummaryController : ControllerBase
     }
 
     [HttpGet("{id}/summary/pdf")]
-    public async Task<IActionResult> GetSummaryPdf(int id, CancellationToken ct = default)
+    public async Task<IActionResult> GetSummaryPdf(int id, [FromQuery] bool includePhotos = false, CancellationToken ct = default)
     {
         await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct, SectionAccess.Read);
-        var result = await _summaryService.GenerateSummaryPdfAsync(id, await _scopeService.GetReadableSectionIdsAsync(CurrentUserId, ct), ct);
+        var result = await _summaryService.GenerateSummaryPdfAsync(id, await _scopeService.GetReadableSectionIdsAsync(CurrentUserId, ct), includePhotos, ct);
         if (result is null) return NotFound(ApiResponse<object>.Fail($"Sample {id} not found."));
         return File(result.Value.bytes, "application/pdf", $"{result.Value.fileNameStem}.pdf");
     }

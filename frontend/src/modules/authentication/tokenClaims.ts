@@ -27,5 +27,17 @@ export function readTokenClaims(token: string | null): TokenClaims {
   }
 }
 
+export function readTokenUserId(token: string | null): string | null {
+  if (!token) return null;
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64)) as Record<string, unknown>;
+    const id = payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"] ?? payload.nameid;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 // Fired by apiClient after it stores a silently refreshed token.
 export const TOKEN_REFRESHED_EVENT = "microlims:token-refreshed";

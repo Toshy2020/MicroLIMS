@@ -1,4 +1,5 @@
 using MicroLIMS.Application.Services.Competency;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Shared.Exceptions;
 using System.Globalization;
 using System.Text.Json;
@@ -58,7 +59,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
         ILabClock? clock = null,
         INotificationPublisher? publisher = null,
         TimeProvider? timeProvider = null,
-        CapturedValueService? capturedValues = null)
+        CapturedValueService? capturedValues = null,
+        PhotoRequirementService? photoRequirement = null)
     {
         var deps = new TestWorkflowDependencies(
             db, sampleReviewService, resultProjection, incubatorEligibility, appearanceSnapshot,
@@ -70,7 +72,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
             sopCapture,
             publisher,
             timeProvider,
-            capturedValues);
+            capturedValues,
+            photoRequirement);
         _clock = clock ?? LabClock.Default;
         _support = new TestWorkflowSupport(deps);
         _testStepNavigator = new TestStepNavigator(deps);

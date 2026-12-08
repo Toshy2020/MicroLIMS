@@ -511,6 +511,8 @@ export function SelectedSampleTestingPanel({
       <PathogenSessionDialog
         open={openPathogenWorkflow}
         sampleId={sample.sampleId}
+        labTimeZoneId={sample.labTimeZoneId}
+        sampleStatus={sample.status}
         onClose={() => setOpenPathogenWorkflow(false)}
         onSessionUpdated={() => onCorrected()}
         onSessionCompleted={() => {

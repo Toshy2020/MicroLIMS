@@ -8,6 +8,7 @@ using Amazon.S3;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Interfaces.DocumentControl;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Kpi;
 using MicroLIMS.Application.Services.DocumentControl;
@@ -21,6 +22,8 @@ using MicroLIMS.API.Hubs;
 using MicroLIMS.Application.Abstractions.Email;
 using MicroLIMS.Application.Abstractions.Live;
 using MicroLIMS.Application.Abstractions.Security;
+using MicroLIMS.Application.Abstractions.Imaging;
+using MicroLIMS.Infrastructure.Imaging;
 using MicroLIMS.Infrastructure.Pdf;
 using MicroLIMS.Application.Abstractions.Pdf;
 using MicroLIMS.Infrastructure.Security;
@@ -331,6 +334,12 @@ public static class ServiceCollectionExtensions
         // Material & Equipment document subsystems
         var maxDocBytes = config.GetValue<long>("MaterialDocuments:MaxFileSizeBytes", 26_214_400L); // 25 MB default
         services.AddSingleton(_ => new MaterialDocumentFileValidator(maxDocBytes));
+        var maxEvidencePhotoBytes = config.GetValue<long>("EvidencePhotos:MaxFileSizeBytes", EvidencePhotoFileValidator.DefaultMaxFileSizeBytes);
+        services.AddSingleton(_ => new EvidencePhotoFileValidator(maxEvidencePhotoBytes));
+        services.AddSingleton<IPhotoDerivatives, PhotoDerivatives>();
+        services.AddScoped<PhotoRequirementService>();
+        services.AddScoped<EvidencePhotoService>();
+        services.AddScoped<MediaEvaluationPhotoSettingService>();
         services.AddScoped<MaterialDocumentService>();
         services.AddScoped<SampleDocumentService>();
         services.AddScoped<EquipmentDocumentService>();

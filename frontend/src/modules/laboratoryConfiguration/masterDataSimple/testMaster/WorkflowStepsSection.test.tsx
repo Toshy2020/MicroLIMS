@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ThemeProvider } from "@mui/material";
-import { lightTheme } from "../../../../theme";
+import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router-dom";
+import { i18n } from "../../../../i18n";
+import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { WorkflowStepsSection } from "./WorkflowStepsSection";
 import { WORKFLOW_TYPE_LABELS } from "./testMasterConstants";
 import type { TestDefinitionOption } from "../../../../hooks/useTestDefinitions";
@@ -50,11 +52,46 @@ function setup(steps: unknown[] | unknown[][] = []) {
   api.moveTestWorkflowStep.mockResolvedValue({});
   api.deleteTestWorkflowStep.mockResolvedValue({});
   return render(
-    <ThemeProvider theme={lightTheme}>
-      <WorkflowStepsSection test={test} workflowTypes={["CountTest", "Observation"]} onWorkflowTypeChanged={() => {}} />
-    </ThemeProvider>
+    <I18nextProvider i18n={i18n}>
+      <PinnedLightTheme>
+        <MemoryRouter>
+          <WorkflowStepsSection test={test} workflowTypes={["CountTest", "Observation"]} onWorkflowTypeChanged={() => {}} />
+        </MemoryRouter>
+      </PinnedLightTheme>
+    </I18nextProvider>
   );
 }
+
+it("enables photo requirements for reading steps and clears them when switching to broth", async () => {
+  const user = userEvent.setup();
+  setup([{ ...step(5, 1, 3, "Reading"), photoRequired: true }]);
+  expect(await screen.findByText("Photo required")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Edit step" }));
+  const label = "Photo required at reading";
+  const selectType = async (type: string) => {
+    await user.click(screen.getByRole("combobox", { name: /step type/i }));
+    await user.click(await screen.findByRole("option", { name: type }));
+  };
+  for (const type of ["PlateCount", "SelectivePlating", "ConfirmatoryPlating", "BiochemicalTest"]) {
+    await selectType(type);
+    expect(screen.getByRole("checkbox", { name: label })).toHaveProperty("checked", true);
+  }
+  for (const type of ["BrothEnrichment", "SelectiveBroth"]) {
+    await selectType(type);
+    expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
+    await selectType("PlateCount");
+    const requirement = screen.getByRole("checkbox", { name: label });
+    expect(requirement).toHaveProperty("checked", false);
+    await user.click(requirement);
+  }
+  await user.click(screen.getByRole("button", { name: "Add Medium" }));
+  await user.click(screen.getByRole("combobox", { name: /Culture media product/ }));
+  await user.click(within(await screen.findByRole("listbox")).getByText(/Tryptic soy agar/));
+  await user.click(screen.getByRole("combobox", { name: "Incubation condition" }));
+  await user.click(within(await screen.findByRole("listbox")).getAllByRole("option")[1]);
+  await user.click(screen.getByRole("button", { name: "Save Changes" }));
+  await waitFor(() => expect(api.updateTestWorkflowStep.mock.calls[0]?.[1]).toMatchObject({ photoRequired: true }));
+});
 
 describe("WorkflowStepsSection step media", () => {
   it("saves a new step medium as a media product with one of that product's conditions", async () => {
@@ -75,11 +112,13 @@ describe("WorkflowStepsSection step media", () => {
     expect(conditions.getAllByRole("option")).toHaveLength(2);
     await user.click(conditions.getAllByRole("option")[1]);
 
+    await user.click(screen.getByRole("checkbox", { name: "Photo required at reading" }));
     await user.click(screen.getByRole("button", { name: "Add Step" }));
 
     await waitFor(() => expect(api.createTestWorkflowStep).toHaveBeenCalledTimes(1));
     const [testId, payload] = api.createTestWorkflowStep.mock.calls[0];
     expect(testId).toBe(9);
+    expect(payload.photoRequired).toBe(true);
     expect(payload.stepMedia).toEqual([
       { mediaProductId: 1, mediaIncubationConditionId: 10, isRequired: false, displayOrder: 0 }
     ]);

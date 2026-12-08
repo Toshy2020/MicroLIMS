@@ -96,6 +96,8 @@ public interface IMicroLimsDbContext
     DbSet<Media> Media { get; }
     DbSet<MediaEvaluation> MediaEvaluations { get; }
     DbSet<MediaEvaluationChallenge> MediaEvaluationChallenges { get; }
+    DbSet<MediaEvaluationPhotoSetting> MediaEvaluationPhotoSettings { get; }
+    DbSet<EvidencePhoto> EvidencePhotos { get; }
     DbSet<MediaStorageEntry> MediaStorageEntries { get; }
     DbSet<MediaAdditive> MediaAdditives { get; }
     DbSet<Cryovial> Cryovials { get; }

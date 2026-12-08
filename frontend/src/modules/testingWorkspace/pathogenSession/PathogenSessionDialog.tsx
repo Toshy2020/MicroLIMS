@@ -37,10 +37,13 @@ import { hints } from "../hints";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { PhotoRecordingContext } from "../../../components/photos/PhotoRecordingContext";
 
 interface Props {
   open: boolean;
   sampleId: number | null;
+  labTimeZoneId?: string;
+  sampleStatus?: string;
   onClose: () => void;
   onSessionUpdated?: (updatedSession: PathogenTestingSessionDto) => void;
   onSessionCompleted?: () => void;
@@ -63,7 +66,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function PathogenSessionDialog({ open, sampleId, onClose, onSessionUpdated, onSessionCompleted }: Props) {
+export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleStatus, onClose, onSessionUpdated, onSessionCompleted }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const { permissions } = useAuth();
   // Reset discards every step record and result for the sample - Section Head only.
@@ -308,6 +311,13 @@ export function PathogenSessionDialog({ open, sampleId, onClose, onSessionUpdate
       {error && !session && <Alert severity="error">{error}</Alert>}
 
       {session && (
+        <PhotoRecordingContext.Provider
+          value={{
+            locked: ["Approved", "Rejected", "Cancelled", "Voided"].includes(sampleStatus ?? "")
+              || ["Approved", "Rejected", "Cancelled", "Voided"].includes(session.overallSessionStatus),
+            timeZone: labTimeZoneId
+          }}
+        >
         <Box>
           {activeStep === 0 && (
             <SessionOverviewPanel
@@ -365,6 +375,7 @@ export function PathogenSessionDialog({ open, sampleId, onClose, onSessionUpdate
             />
           )}
         </Box>
+        </PhotoRecordingContext.Provider>
       )}
 
       {/* Reset Confirmation Dialog */}

@@ -181,6 +181,7 @@
       "Results": [],
       "CountTestReadings": [
         {
+          "Id": 1,
           "StepName": "Plate Count",
           "PlateReadings": "10,12",
           "DilutionFactor": 1,
@@ -198,6 +199,7 @@
           "EnteredAt": "2026-03-06T09:00:00Z"
         },
         {
+          "Id": 3,
           "StepName": "Yeast Count",
           "PlateReadings": "0,0",
           "DilutionFactor": 10,
@@ -276,6 +278,7 @@
       "Analysis": null,
       "PathogenObservations": [
         {
+          "WorkflowStepResultId": null,
           "StepName": "TSB Enrichment",
           "StepOrder": 1,
           "Observation": "NoGrowth",
@@ -287,6 +290,7 @@
       "WorkflowHistory": [],
       "Locations": [
         {
+          "SampleLocationId": 1,
           "LocationKey": "Room:1",
           "LocationName": "Room 101",
           "GradeClassification": "Grade C",
@@ -302,6 +306,7 @@
           "EnteredAt": "2026-03-05T12:01:00Z"
         },
         {
+          "SampleLocationId": 2,
           "LocationKey": "MachinePart:1",
           "LocationName": "Paddle",
           "GradeClassification": null,
@@ -317,6 +322,7 @@
           "EnteredAt": "2026-03-05T12:02:00Z"
         },
         {
+          "SampleLocationId": 3,
           "LocationKey": "Water:1",
           "LocationName": "WTU-1",
           "GradeClassification": null,
@@ -332,6 +338,7 @@
           "EnteredAt": "2026-03-05T12:03:00Z"
         },
         {
+          "SampleLocationId": 4,
           "LocationKey": "Water:2",
           "LocationName": "WTU-2",
           "GradeClassification": null,
@@ -347,6 +354,7 @@
           "EnteredAt": "2026-03-05T12:04:00Z"
         },
         {
+          "SampleLocationId": 5,
           "LocationKey": "RoomConfig:99",
           "LocationName": "Location 5",
           "GradeClassification": null,
@@ -362,6 +370,7 @@
           "EnteredAt": "2026-03-05T12:05:00Z"
         },
         {
+          "SampleLocationId": 6,
           "LocationKey": "MachinePartConfig:98",
           "LocationName": "Location 6",
           "GradeClassification": null,
@@ -377,6 +386,7 @@
           "EnteredAt": "2026-03-05T12:06:00Z"
         },
         {
+          "SampleLocationId": 7,
           "LocationKey": "Loc:7",
           "LocationName": "Location 7",
           "GradeClassification": null,
@@ -392,6 +402,7 @@
           "EnteredAt": "2026-03-05T12:07:00Z"
         },
         {
+          "SampleLocationId": 8,
           "LocationKey": "Loc:8",
           "LocationName": "Location 8",
           "GradeClassification": null,
@@ -407,6 +418,7 @@
           "EnteredAt": "2026-03-05T12:08:00Z"
         },
         {
+          "SampleLocationId": 9,
           "LocationKey": "Room:1",
           "LocationName": "Room 101",
           "GradeClassification": "Grade C",
@@ -422,6 +434,7 @@
           "EnteredAt": "2026-03-05T12:09:00Z"
         },
         {
+          "SampleLocationId": 10,
           "LocationKey": "Loc:10",
           "LocationName": "Location 10",
           "GradeClassification": null,
@@ -627,6 +640,7 @@
       "Analysis": null,
       "PathogenObservations": [
         {
+          "WorkflowStepResultId": null,
           "StepName": "Selective Plating",
           "StepOrder": 2,
           "Observation": "GrowthConforming",
@@ -634,6 +648,7 @@
           "ObservedAt": "2026-03-05T09:00:00Z"
         },
         {
+          "WorkflowStepResultId": null,
           "StepName": "Selective Plating",
           "StepOrder": 2,
           "Observation": "GrowthNonConforming",
@@ -643,6 +658,7 @@
       ],
       "BiochemicalResults": [
         {
+          "Id": 1,
           "StepName": "Biochemical",
           "BiochemicalResultText": "Oxidase negative",
           "OrganismDetected": true,
@@ -650,6 +666,7 @@
           "SubmittedAt": "2026-03-05T14:00:00Z"
         },
         {
+          "Id": 2,
           "StepName": "Biochemical 2",
           "BiochemicalResultText": "Indole positive",
           "OrganismDetected": false,
@@ -657,6 +674,7 @@
           "SubmittedAt": "2026-03-05T15:00:00Z"
         },
         {
+          "Id": 3,
           "StepName": "Biochemical 3",
           "BiochemicalResultText": "Inconclusive",
           "OrganismDetected": null,
@@ -935,6 +953,7 @@
       "Results": [],
       "CountTestReadings": [
         {
+          "Id": 4,
           "StepName": "Yeast Count",
           "PlateReadings": "120,130",
           "DilutionFactor": 1,
@@ -1011,6 +1030,7 @@
       "Results": [],
       "CountTestReadings": [
         {
+          "Id": 5,
           "StepName": "Yeast Count",
           "PlateReadings": "30,32",
           "DilutionFactor": 1,

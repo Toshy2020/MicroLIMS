@@ -79,7 +79,8 @@ public record ConfirmatoryOutcomeDto(int StepInstanceId, string ConfirmatoryResu
 public record CompletedStepSummary(
     int StepOrder, string StepName, StepType StepType, bool IsFinalStep,
     string Outcome, DateTime? ObservedAt,
-    string? ReportedResult, decimal? CalculatedResult, ResultStatus? Status);
+    string? ReportedResult, decimal? CalculatedResult, ResultStatus? Status,
+    int? CountReadingId = null, int? WorkflowStepResultId = null);
 
 // What GET current-step needs to render any phase of the workflow
 // dialog: the step template (null once every step is done), whether an

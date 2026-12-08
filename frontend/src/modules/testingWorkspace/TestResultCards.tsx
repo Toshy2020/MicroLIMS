@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { SopMethodDetails } from "./components/SopMethodDetails";
 import { useTranslation } from "../../i18n";
 import { CollapsibleTestCard, SecondaryToggle } from "./CollapsibleTestCard";
@@ -13,6 +14,14 @@ import { UvReviewPanel, isUvCalculation } from "./uv/UvReviewPanel";
 import { decimalsOf, withoutUnit } from "./utils/resultDisplay";
 import { ReceiveService } from "../receiving/services/ReceiveService";
 import { SourceBadge, findReadingProvenances } from "../../components/instruments";
+import { PhotoViewer } from "../../components/photos/PhotoViewer";
+import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
+import {
+  matchBiochemicalPhotos,
+  matchCountReadingPhotos,
+  matchLocationPhotos,
+  matchPathogenObservationPhotos
+} from "./utils/photoMatching";
 
 function LocationIsolates({ locations }: { locations: SampleLocationDetail[] }) {
   const { t } = useTranslation("identification");
@@ -87,11 +96,118 @@ function isQuantitative(test: TestOrderSummaryDetail): boolean {
 // home: DetectionTestCard's bare-fallback branch covers it, since a bare
 // result is conceptually a qualitative call too ("the recorded value"),
 // never a computed CFU.
-export function TestResultCard({ test, showSop, labTimeZoneId, sopCaptureStartDateUtc }: { test: TestOrderSummaryDetail; showSop?: boolean; labTimeZoneId?: string; sopCaptureStartDateUtc?: string | null }) {
+function ReportPhotoThumb({
+  photo,
+  index,
+  onSelect
+}: {
+  photo: EvidencePhotoItem;
+  index: number;
+  onSelect: (p: EvidencePhotoItem) => void;
+}) {
+  const { t } = useTranslation();
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let createdUrl: string | null = null;
+    evidencePhotoService
+      .fetchThumbBlob(photo.id, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        createdUrl = URL.createObjectURL(blob);
+        setThumbUrl(createdUrl);
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [photo.id]);
+
+  const alt = photo.caption || t("photos.thumbnailAlt", { step: photo.stepName ?? "", index: index + 1 });
+  return (
+    <div
+      className={photo.voidedAtUtc ? "no-print" : undefined}
+      style={{
+        display: "inline-flex",
+        flexDirection: "column",
+        gap: 4,
+        padding: 4,
+        border: "1px solid var(--color-border)",
+        borderRadius: 6,
+        opacity: photo.voidedAtUtc ? 0.65 : 1
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onSelect(photo)}
+        aria-label={t("photos.viewPhotoAria", { label: alt })}
+        style={{
+          padding: 0,
+          border: "none",
+          background: "transparent",
+          cursor: "pointer",
+          width: 56,
+          height: 56,
+          overflow: "hidden",
+          borderRadius: 4
+        }}
+      >
+        {thumbUrl ? (
+          <img src={thumbUrl} alt={alt} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        ) : (
+          <span style={{ fontSize: 11 }}>#{photo.id}</span>
+        )}
+      </button>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", fontSize: 10 }}>
+        {photo.addedLater && (
+          <span style={{ padding: "1px 4px", borderRadius: 3, background: "#FEF3C7", color: "#92400E" }}>
+            {t("photos.addedLaterBadge")}
+          </span>
+        )}
+        {photo.voidedAtUtc && (
+          <span style={{ padding: "1px 4px", borderRadius: 3, background: "#F3F4F6", color: "#4B5563" }}>
+            {t("photos.voidedBadge")}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ReportPhotoStrip({ photos, timeZone }: { photos: EvidencePhotoItem[]; timeZone?: string }) {
+  const [viewing, setViewing] = useState<EvidencePhotoItem | null>(null);
+  if (photos.length === 0) return null;
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+      {photos.map((p, i) => (
+        <ReportPhotoThumb key={p.id} photo={p} index={i} onSelect={setViewing} />
+      ))}
+      <PhotoViewer open={Boolean(viewing)} photo={viewing} onClose={() => setViewing(null)} timeZone={timeZone} />
+    </div>
+  );
+}
+
+export function TestResultCard({
+  test,
+  showSop,
+  labTimeZoneId,
+  sopCaptureStartDateUtc,
+  photos
+}: {
+  test: TestOrderSummaryDetail;
+  showSop?: boolean;
+  labTimeZoneId?: string;
+  sopCaptureStartDateUtc?: string | null;
+  photos?: EvidencePhotoItem[];
+}) {
   const { t } = useTranslation("testingWorkspace");
   const resultCard = test.analysis
     ? <AnalysisCard test={test} />
-    : isQuantitative(test) ? <CountTestCard test={test} /> : <DetectionTestCard test={test} />;
+    : isQuantitative(test)
+    ? <CountTestCard test={test} photos={photos} labTimeZoneId={labTimeZoneId} />
+    : <DetectionTestCard test={test} photos={photos} labTimeZoneId={labTimeZoneId} />;
   return (
     <>
       {resultCard}
@@ -492,8 +608,21 @@ function CardFooter({ enteredBy, enteredAt }: { enteredBy: string | null | undef
 // ...), a single pathogen observation chain (no locations), or a bare
 // single Result with neither - covers every non-quantitative shape the
 // original TestCard handled.
-function DetectionTestCard({ test }: { test: TestOrderSummaryDetail }) {
+function DetectionTestCard({
+  test,
+  photos = [],
+  labTimeZoneId
+}: {
+  test: TestOrderSummaryDetail;
+  photos?: EvidencePhotoItem[];
+  labTimeZoneId?: string;
+}) {
   const { t } = useTranslation("testingWorkspace");
+  const cardPhotos = [
+    ...test.pathogenObservations.flatMap((obs) => matchPathogenObservationPhotos(photos, test, obs)),
+    ...test.biochemicalResults.flatMap((bio) => matchBiochemicalPhotos(photos, bio)),
+    ...test.locations.flatMap((loc) => matchLocationPhotos(photos, loc))
+  ].filter((p, idx, arr) => arr.findIndex((x) => x.id === p.id) === idx);
   const incubation = test.incubations[test.incubations.length - 1];
   const lastResult = test.results[test.results.length - 1];
   const hasLocations = test.locations.length > 0;
@@ -608,6 +737,8 @@ function DetectionTestCard({ test }: { test: TestOrderSummaryDetail }) {
         </SecondaryToggle>
       )}
 
+      <ReportPhotoStrip photos={cardPhotos} timeZone={labTimeZoneId} />
+
       <CardFooter enteredBy={enteredBy} enteredAt={enteredAt} />
     </CollapsibleTestCard>
   );
@@ -616,8 +747,20 @@ function DetectionTestCard({ test }: { test: TestOrderSummaryDetail }) {
 // Quantitative tests: a per-location CFU batch (TAMC-Water) or a single
 // CountTestReading with plate-count/dilution/average detail (plain
 // TAMC/TYMC, no locations).
-function CountTestCard({ test }: { test: TestOrderSummaryDetail }) {
+function CountTestCard({
+  test,
+  photos = [],
+  labTimeZoneId
+}: {
+  test: TestOrderSummaryDetail;
+  photos?: EvidencePhotoItem[];
+  labTimeZoneId?: string;
+}) {
   const reading = test.countTestReadings[test.countTestReadings.length - 1];
+  const cardPhotos = [
+    ...test.countTestReadings.flatMap((r) => matchCountReadingPhotos(photos, r)),
+    ...test.locations.flatMap((loc) => matchLocationPhotos(photos, loc))
+  ].filter((p, idx, arr) => arr.findIndex((x) => x.id === p.id) === idx);
   const incubation = test.incubations[test.incubations.length - 1];
   const hasLocations = test.locations.length > 0;
 
@@ -703,6 +846,8 @@ function CountTestCard({ test }: { test: TestOrderSummaryDetail }) {
           <LocationIsolates locations={test.locations} />
         </SecondaryToggle>
       )}
+
+      <ReportPhotoStrip photos={cardPhotos} timeZone={labTimeZoneId} />
 
       <CardFooter enteredBy={enteredBy} enteredAt={enteredAt} />
     </CollapsibleTestCard>

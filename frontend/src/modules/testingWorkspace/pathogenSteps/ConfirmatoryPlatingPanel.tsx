@@ -13,6 +13,7 @@ import { serverIncubationWindow } from "../utils/incubationWindow";
 import { DialogBodySkeleton } from "../../../components/DialogBodySkeleton";
 import { DraftRestoreNotice } from "../../../components/bench/DraftRestoreNotice";
 import { Ltr } from "../../../components/Ltr";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
 import { useTranslation } from "../../../i18n";
 import { useBenchDraft } from "../../../hooks/useBenchDraft";
 import { useBenchMode } from "../../../theme/BenchModeContext";
@@ -485,6 +486,10 @@ export function ConfirmatoryPlatingPanel({ testOrderId, step, current, onSubmitt
               </Box>
             );
           })}
+          <PhotoStrip
+            target={{ targetType: "Pending", testOrderId, stepName: step.stepName }}
+            photoRequired={Boolean(step.photoRequired)}
+          />
           <StepActionBar note={readoutComplete ? undefined : t("pathogenSteps.confirmatory.readoutNoteIncomplete")}>
             <Button
               variant="contained"

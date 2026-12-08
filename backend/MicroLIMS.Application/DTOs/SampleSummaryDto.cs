@@ -210,6 +210,7 @@ public class TestOrderSummaryDetailDto
 
 public class SampleLocationDetailDto
 {
+    public int? SampleLocationId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ReportIsolateDto>? Isolates { get; init; }
     // The underlying physical location's stable identity (Room/MachinePart/
@@ -331,6 +332,7 @@ public class ResultReadingDetailDto
 
 public class CountTestReadingDetailDto
 {
+    public int Id { get; set; }
     internal string? Unit { get; set; }
     public string? StepName { get; set; }
     public string PlateReadings { get; set; } = string.Empty;
@@ -351,6 +353,7 @@ public class CountTestReadingDetailDto
 
 public class BiochemicalResultDetailDto
 {
+    public int Id { get; set; }
     public string StepName { get; set; } = string.Empty;
 
     public string BiochemicalResultText { get; set; } = string.Empty;
@@ -367,6 +370,7 @@ public class BiochemicalResultDetailDto
 
 public class PathogenObservationDetailDto
 {
+    public int? WorkflowStepResultId { get; set; }
     public string StepName { get; set; } = string.Empty;
     public int StepOrder { get; set; }
 

@@ -9,7 +9,14 @@ import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { useActionAvailability } from "../../../hooks/useActionAvailability";
 import { StatusBadge } from "../../../components/StatusBadge";
-import { TestOrderSummaryDetail } from "../types/sampleSummaryTypes";
+import { useOptionalAuth } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
+import type { EvidencePhotoItem } from "../../../services/evidencePhotoService";
+import {
+  SampleSectionSummaryDetail,
+  TestOrderSummaryDetail
+} from "../types/sampleSummaryTypes";
+import { countReadingsWithPhotos } from "../utils/photoMatching";
 import { humanize } from "../SampleReportPage";
 import { IncubationStageBlock } from "./SummaryCards";
 import { FinalResultBlock } from "./FinalResultBlock";
@@ -66,6 +73,10 @@ export function TestResultsSection({
   showSop,
   labTimeZoneId,
   sopCaptureStartDateUtc,
+  sampleStatus,
+  sections,
+  samplePhotos,
+  onPhotosChanged,
   onReturnTest
 }: {
   testOrders: TestOrderSummaryDetail[];
@@ -73,16 +84,41 @@ export function TestResultsSection({
   showSop?: boolean;
   labTimeZoneId?: string;
   sopCaptureStartDateUtc?: string | null;
+  sampleStatus?: string;
+  sections?: SampleSectionSummaryDetail[];
+  samplePhotos?: EvidencePhotoItem[];
+  onPhotosChanged?: () => void;
   onReturnTest?: (order: TestOrderSummaryDetail) => void;
 }) {
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
+  const auth = useOptionalAuth();
+  const canExecuteWorkflow = auth?.permissions.includes(PERMISSIONS.TEST_WORKFLOW_EXECUTE) ?? false;
+  const isSampleClosed =
+    sampleStatus === "Approved" || sampleStatus === "Rejected" || sampleStatus === "Cancelled" || sampleStatus === "Voided";
+  const photoCounts = samplePhotos !== undefined ? countReadingsWithPhotos(testOrders, samplePhotos) : null;
+  const showPhotoCountChip =
+    samplePhotos !== undefined && photoCounts !== null && (samplePhotos.length > 0 || photoCounts.total > 0);
+
   return (
     <Box>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 16, color: theme.palette.primary.main }}>
-          {t("sampleSummary.testResults.title")}
-        </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 16, color: theme.palette.primary.main }}>
+            {t("sampleSummary.testResults.title")}
+          </Typography>
+          {showPhotoCountChip && photoCounts && (
+            <Chip
+              size="small"
+              variant="outlined"
+              label={t("photos.readingsWithPhotos", {
+                ns: "common",
+                withPhotos: photoCounts.withPhotos,
+                total: photoCounts.total
+              })}
+            />
+          )}
+        </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
             {t("sampleSummary.testResults.overallStatus")}
@@ -99,6 +135,18 @@ export function TestResultsSection({
             order.pathogenObservations.length === 0;
           // Only a count test's result can be returned; whether it can be now, and by this user, is the server's answer.
           const canReturnOrder = !order.isSuperseded && isCountTest;
+          const sectionStatus = sections?.find((s) => s.sectionId === order.sectionId)?.status;
+          const isSectionClosed =
+            sectionStatus === "Approved" ||
+            sectionStatus === "Closed" ||
+            sectionStatus === "Rejected" ||
+            sectionStatus === "Voided";
+          const isOrderClosed =
+            order.status === "Approved" ||
+            order.status === "Rejected" ||
+            order.status === "Cancelled" ||
+            order.status === "Voided";
+          const orderReadOnly = !canExecuteWorkflow || isSampleClosed || isSectionClosed || isOrderClosed || order.isSuperseded;
 
           return (
             <Accordion
@@ -199,7 +247,13 @@ export function TestResultsSection({
                   ))}
 
                   {/* Final Result */}
-                  <FinalResultBlock order={order} />
+                  <FinalResultBlock
+                    order={order}
+                    samplePhotos={samplePhotos}
+                    readOnly={orderReadOnly}
+                    labTimeZoneId={labTimeZoneId}
+                    onPhotosChanged={onPhotosChanged}
+                  />
 
                   {/* Return to Analyst Action */}
                   {canReturnOrder && (

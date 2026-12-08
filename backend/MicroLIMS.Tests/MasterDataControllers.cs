@@ -1,6 +1,7 @@
 using MicroLIMS.API.Controllers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Application.Services.MasterData;
 using MicroLIMS.Persistence.DbContext;
 using Microsoft.AspNetCore.Mvc;
@@ -48,7 +49,11 @@ public sealed class MasterDataControllers
         Specification = new(specMasterDataService, copyService);
         ReferenceList = new(new ReferenceListMasterDataService(db));
         Equipment = new(new EquipmentMasterDataService(db, scope), configService, scope, columnService);
-        Media = new(new MediaMasterDataService(db), mediaProductService, mediaIncubationConditionService);
+        Media = new(
+            new MediaMasterDataService(db),
+            mediaProductService,
+            mediaIncubationConditionService,
+            new MediaEvaluationPhotoSettingService(db, scope));
         Organism = new(new OrganismMasterDataService(db));
         TestDefinition = new(TestServiceFactory.TestDefinitionMaster(db, scope));
         TestWorkflowStep = new(new TestWorkflowStepMasterDataService(db, scope));

@@ -28,8 +28,9 @@ export const SampleSummaryService = {
     const data = (await apiClient.get(`/testorders/${sampleId}`)).data?.data as { version?: number } | undefined;
     return typeof data?.version === "number" ? data.version : null;
   },
-  exportPdf(sampleId: number, referenceNumber: string): Promise<void> {
-    return downloadBlob(`/samples/${sampleId}/summary/pdf`, `SampleSummary_${referenceNumber}.pdf`);
+  exportPdf(sampleId: number, referenceNumber: string, includePhotos = false): Promise<void> {
+    const query = includePhotos ? "?includePhotos=true" : "";
+    return downloadBlob(`/samples/${sampleId}/summary/pdf${query}`, `SampleSummary_${referenceNumber}.pdf`);
   },
   exportWord(sampleId: number, referenceNumber: string): Promise<void> {
     return downloadBlob(`/samples/${sampleId}/summary/word`, `SampleSummary_${referenceNumber}.docx`);

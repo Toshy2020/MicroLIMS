@@ -32,7 +32,7 @@ const test = { id: 9, workflowType: "CountTest" } as unknown as TestDefinitionOp
 
 const plating: WorkflowStepItem = {
   id: 5, stepName: "Plating", stepOrder: 1, isFinalStep: true, stepType: "SelectivePlating", version: 3,
-  targetOrganismId: 7, targetOrganism: { name: "Organism A" }, requiresIncubationTransfer: false,
+  targetOrganismId: 7, targetOrganism: { name: "Organism A" }, requiresIncubationTransfer: false, photoRequired: true,
   stepMedia: [{ mediaProductId: 1, mediaProductName: "Tryptic soy agar", mediaIncubationConditionId: 10, isRequired: true, displayOrder: 0 }],
   incubationStages: [], phenotypicTestType: null, phenotypicTestTypes: []
 };
@@ -70,6 +70,7 @@ const expectedPayload = {
   targetOrganismId: 7,
   stepMedia: [{ mediaProductId: 1, mediaIncubationConditionId: 10, isRequired: true, displayOrder: 0 }],
   requiresIncubationTransfer: false,
+  photoRequired: true,
   incubationStages: []
 };
 
@@ -89,6 +90,7 @@ describe("WorkflowStepsSection duplicate step", () => {
     expect(await screen.findByDisplayValue(/MP1: Tryptic soy agar/)).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Incubation condition" }).textContent).toMatch(/48/);
     expect((screen.getByRole("checkbox", { name: "Final Step" }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole("checkbox", { name: "Photo required at reading" })).toHaveProperty("checked", true);
     expect(api.createTestWorkflowStep).not.toHaveBeenCalled();
     expect(api.updateTestWorkflowStep).not.toHaveBeenCalled();
   });

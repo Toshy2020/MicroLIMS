@@ -14,7 +14,7 @@ import { useMediaProducts } from "../../../../hooks/useMediaProducts";
 import { ChangeControlPromptCancelled, useChangeControlGate } from "../../../../hooks/useChangeControlGate";
 import { masterDataOptions, incubationConditionLabel, MediaIncubationConditionOption } from "../../../../services/masterDataOptions";
 import { tableHeadSx } from "../../../../theme";
-import { EQUATION_TYPE_LABELS, PHENOTYPIC_TEST_TYPES, PHENOTYPIC_TEST_TYPE_LABELS, STEP_TYPES, STEP_TYPES_REQUIRING_ORGANISM, STEP_TYPES_SINGLE_MEDIA, STEP_TYPES_WITH_NO_MEDIA, StepFormState, StepMediaRow, WORKFLOW_TYPE_LABELS, WorkflowStepMediaItem, defaultStepForm, stage1Ranges, stepNeedsConfiguration, validateStepForm } from "./testMasterConstants";
+import { EQUATION_TYPE_LABELS, PHENOTYPIC_TEST_TYPES, PHENOTYPIC_TEST_TYPE_LABELS, STEP_TYPES, STEP_TYPES_REQUIRING_ORGANISM, STEP_TYPES_SINGLE_MEDIA, STEP_TYPES_SUPPORTING_PHOTO, STEP_TYPES_WITH_NO_MEDIA, StepFormState, StepMediaRow, WORKFLOW_TYPE_LABELS, WorkflowStepMediaItem, defaultStepForm, stage1Ranges, stepNeedsConfiguration, validateStepForm } from "./testMasterConstants";
 import type { DraftWorkflowStep } from "../testWizard/testFormModel";
 
 export interface WorkflowStepIncubationStage {
@@ -39,6 +39,7 @@ export interface WorkflowStepItem {
   incubationStages?: WorkflowStepIncubationStage[];
   phenotypicTestType?: string | null;
   phenotypicTestTypes?: string[];
+  photoRequired?: boolean;
 }
 
 // Maps a saved step to the step form's state; shared by edit and duplicate.
@@ -59,7 +60,8 @@ function stepToFormState(s: WorkflowStepItem): StepFormState {
     stage2IncubationMinHours: stage2 ? stage2.incubationMinHours : undefined,
     stage2IncubationMaxHours: stage2 ? stage2.incubationMaxHours : undefined,
     phenotypicTestType: s.phenotypicTestType ?? null,
-    phenotypicTestTypes: s.phenotypicTestTypes ?? []
+    phenotypicTestTypes: s.phenotypicTestTypes ?? [],
+    photoRequired: !!s.photoRequired
   };
 }
 
@@ -153,7 +155,8 @@ export function WorkflowStepsSection({
                 ]
               : [],
           phenotypicTestType: s.phenotypicTestType ?? null,
-          phenotypicTestTypes: s.phenotypicTestTypes ?? []
+          phenotypicTestTypes: s.phenotypicTestTypes ?? [],
+          photoRequired: !!s.photoRequired
         };
       })
     : steps;
@@ -204,6 +207,7 @@ export function WorkflowStepsSection({
   const isSingleMedia = STEP_TYPES_SINGLE_MEDIA.includes(form.stepType);
   const isConfirmatory = form.stepType === "ConfirmatoryPlating";
   const isBiochemical = form.stepType === "BiochemicalTest";
+  const supportsPhoto = STEP_TYPES_SUPPORTING_PHOTO.includes(form.stepType);
 
   // Switching StepType clears media/organism rather than carrying over a
   // combination that likely no longer satisfies that type's rules (e.g. a
@@ -213,7 +217,8 @@ export function WorkflowStepsSection({
   const changeStepType = (stepType: string) => setForm({
     ...form, stepType, targetOrganismId: null, stepMedia: [], phenotypicTestType: null, phenotypicTestTypes: [],
     requiresIncubationTransfer: false, stage2TempMin: undefined, stage2TempMax: undefined,
-    stage2IncubationMinHours: undefined, stage2IncubationMaxHours: undefined
+    stage2IncubationMinHours: undefined, stage2IncubationMaxHours: undefined,
+    photoRequired: STEP_TYPES_SUPPORTING_PHOTO.includes(stepType) ? !!form.photoRequired : false
   });
 
   const [pendingPhenotypicTest, setPendingPhenotypicTest] = useState("");
@@ -278,6 +283,7 @@ export function WorkflowStepsSection({
         displayOrder: i
       })),
       requiresIncubationTransfer: form.stepType === "PlateCount" && !!form.requiresIncubationTransfer,
+      photoRequired: supportsPhoto && !!form.photoRequired,
       incubationStages: (form.stepType === "PlateCount" && form.requiresIncubationTransfer) ? [
         {
           stageNumber: 2,
@@ -326,7 +332,8 @@ export function WorkflowStepsSection({
         stage2IncubationMinHours: form.stage2IncubationMinHours,
         stage2IncubationMaxHours: form.stage2IncubationMaxHours,
         phenotypicTestType: isBiochemical ? form.phenotypicTestType ?? null : null,
-        phenotypicTestTypes: isBiochemical ? form.phenotypicTestTypes : []
+        phenotypicTestTypes: isBiochemical ? form.phenotypicTestTypes : [],
+        photoRequired: supportsPhoto && !!form.photoRequired
       };
       const next = editingDraftIndex !== null
         ? sortedDraftSteps.map((item, idx) => (idx === editingDraftIndex ? draftEntry : item))
@@ -750,6 +757,15 @@ export function WorkflowStepsSection({
                             sx={{ height: 20, fontSize: "0.75rem", fontWeight: 700 }}
                           />
                         )}
+                        {s.photoRequired && (
+                          <Chip
+                            size="small"
+                            color="secondary"
+                            variant="outlined"
+                            label={t("testMaster.workflowSteps.table.photoRequiredBadge")}
+                            sx={{ height: 20, fontSize: "0.75rem", fontWeight: 700 }}
+                          />
+                        )}
                       </Stack>
                     </TableCell>
                     <TableCell>
@@ -907,6 +923,17 @@ export function WorkflowStepsSection({
               />
             }
             label={t("testMaster.workflowSteps.form.requiresTransfer")}
+          />
+        )}
+        {supportsPhoto && (
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={!!form.photoRequired}
+                onChange={(e) => setForm({ ...form, photoRequired: e.target.checked })}
+              />
+            }
+            label={t("testMaster.workflowSteps.form.photoRequiredAtReading")}
           />
         )}
         {editingStepId && <Button onClick={cancelEditStep}>{t("testMaster.workflowSteps.form.cancel")}</Button>}

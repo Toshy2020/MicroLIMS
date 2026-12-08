@@ -4,7 +4,7 @@ import { notifyNetworkFailure } from "./connectionSignal";
 import { getApiBaseUrl } from "./apiBaseUrl";
 import { isNetworkError } from "./networkError";
 import { translateServerErrorBody } from "../i18n/serverMessages";
-import { readTokenClaims, TOKEN_REFRESHED_EVENT } from "../modules/authentication/tokenClaims";
+import { readTokenClaims, readTokenUserId, TOKEN_REFRESHED_EVENT } from "../modules/authentication/tokenClaims";
 
 // Single axios instance every module service goes through. No business
 // logic here - it only attaches the auth token and handles 401s
@@ -39,8 +39,22 @@ function rememberCorrelationId(error: AxiosError): void {
   }
 }
 
-apiClient.interceptors.request.use((config) => {
+export interface UserBoundRequest {
+  expectedUserId?: number;
+}
+
+function belongsToCurrentUser(config?: UserBoundRequest): boolean {
+  return config?.expectedUserId === undefined
+    || localStorage.getItem("microlims_user_id") === String(config.expectedUserId);
+}
+
+apiClient.interceptors.request.use((config: InternalAxiosRequestConfig & UserBoundRequest) => {
   const token = localStorage.getItem("microlims_token");
+  if (config.expectedUserId !== undefined && (
+    !belongsToCurrentUser(config) || readTokenUserId(token) !== String(config.expectedUserId)
+  )) {
+    throw new axios.CanceledError();
+  }
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });

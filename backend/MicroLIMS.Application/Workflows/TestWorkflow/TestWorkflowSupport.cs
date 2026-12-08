@@ -11,6 +11,7 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Competency;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Application.Services.Instruments;
 using MicroLIMS.Domain.ValueObjects;
 using MicroLIMS.Shared.Constants;
@@ -38,6 +39,7 @@ public class TestWorkflowSupport
     protected readonly ISopRevisionCapture _sopCapture;
     protected readonly INotificationPublisher _publisher;
     protected readonly CapturedValueService? _capturedValues;
+    protected readonly PhotoRequirementService _photoRequirement;
 
     public TestWorkflowSupport(TestWorkflowDependencies deps)
     {
@@ -55,6 +57,7 @@ public class TestWorkflowSupport
         _sopCapture = deps.SopCapture;
         _publisher = deps.Publisher ?? new NotificationPublisher(deps.Db, deps.TimeProvider);
         _capturedValues = deps.CapturedValues;
+        _photoRequirement = deps.PhotoRequirement ?? new PhotoRequirementService(deps.Db);
     }
 
     protected async Task<(decimal Value, ValueProvenance? Provenance, int? ReadingId)> ResolveCapturedWeightWithoutUseAsync(
@@ -1034,4 +1037,5 @@ public sealed record TestWorkflowDependencies(
     ISopRevisionCapture SopCapture,
     INotificationPublisher? Publisher = null,
     TimeProvider? TimeProvider = null,
-    CapturedValueService? CapturedValues = null);
+    CapturedValueService? CapturedValues = null,
+    PhotoRequirementService? PhotoRequirement = null);

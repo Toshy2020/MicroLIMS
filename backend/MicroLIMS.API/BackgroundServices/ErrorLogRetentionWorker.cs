@@ -103,7 +103,7 @@ public class ErrorLogRetentionWorker : BackgroundService, IBackgroundJobWork
         {
             try
             {
-                await Task.Delay(TimeSpan.FromHours(IntervalHours), stoppingToken);
+                await Task.Delay(WorkerIntervals.Apply(TimeSpan.FromHours(IntervalHours), _configuration), stoppingToken);
                 await ScheduledPassAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

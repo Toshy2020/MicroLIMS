@@ -28,7 +28,7 @@ public sealed class QualityOverdueWorker(
         }
 
         logger.LogInformation("[{Worker}] Starting. Every {Minutes} minutes.", ProcessName, IntervalMinutes);
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(IntervalMinutes));
+        using var timer = new PeriodicTimer(WorkerIntervals.Apply(TimeSpan.FromMinutes(IntervalMinutes), configuration));
 
         try
         {

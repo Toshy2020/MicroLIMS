@@ -14,7 +14,7 @@ public sealed class StabilityPullWorker(IServiceScopeFactory scopes, IConfigurat
         if (config.GetValue<bool?>("StabilityPulls:Enabled") == false) return;
         var interval = config.GetValue<int?>("StabilityPulls:IntervalMinutes") is > 0 and var minutes
             ? minutes : DefaultIntervalMinutes;
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(interval));
+        using var timer = new PeriodicTimer(WorkerIntervals.Apply(TimeSpan.FromMinutes(interval), config));
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);

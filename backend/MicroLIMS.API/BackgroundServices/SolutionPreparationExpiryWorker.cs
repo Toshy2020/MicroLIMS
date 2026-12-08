@@ -19,18 +19,20 @@ public class SolutionPreparationExpiryWorker : BackgroundService
     private readonly ILogger<SolutionPreparationExpiryWorker> _logger;
     private readonly SemaphoreSlim _concurrencyLock = new(1, 1);
     private readonly IBackgroundJobRunRecorder? _recorder;
+    private readonly TimeSpan _interval;
 
     public SolutionPreparationExpiryWorker(
-        IServiceScopeFactory scopeFactory, ILogger<SolutionPreparationExpiryWorker> logger, IBackgroundJobRunRecorder? recorder = null)
+        IServiceScopeFactory scopeFactory, ILogger<SolutionPreparationExpiryWorker> logger, IBackgroundJobRunRecorder? recorder = null, IConfiguration? configuration = null)
     {
         _recorder = recorder;
+        _interval = WorkerIntervals.Apply(Interval, configuration);
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("[{Worker}] Background service is starting. Every {Minutes} minute(s).", ProcessName, Interval.TotalMinutes);
+        _logger.LogInformation("[{Worker}] Background service is starting. Every {Minutes} minute(s).", ProcessName, _interval.TotalMinutes);
 
         // Startup cycle: on Render the host sleeps after inactivity, so a
         // purely interval-driven job might never reach its first tick.
@@ -47,7 +49,7 @@ public class SolutionPreparationExpiryWorker : BackgroundService
             _logger.LogError(ex, "[{Worker}] Unhandled error during startup cycle.", ProcessName);
         }
 
-        using var timer = new PeriodicTimer(Interval);
+        using var timer = new PeriodicTimer(_interval);
 
         while (!stoppingToken.IsCancellationRequested)
         {

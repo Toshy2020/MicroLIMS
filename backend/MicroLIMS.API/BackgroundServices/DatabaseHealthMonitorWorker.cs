@@ -105,10 +105,10 @@ public class DatabaseHealthMonitorWorker : BackgroundService, IBackgroundJobWork
             return;
         }
 
-        var interval = TimeSpan.FromSeconds(PollIntervalSeconds);
+        var interval = WorkerIntervals.Apply(TimeSpan.FromSeconds(PollIntervalSeconds), _configuration);
         _logger.LogInformation(
             "[{Worker}] Starting. Interval {Interval}s, slow-query threshold {SlowMs}ms, blocked-query threshold {BlockedMs}ms.",
-            ProcessName, PollIntervalSeconds, SlowQueryThresholdMs, BlockedQueryThresholdMs);
+            ProcessName, interval.TotalSeconds, SlowQueryThresholdMs, BlockedQueryThresholdMs);
 
         using var timer = new PeriodicTimer(interval);
 

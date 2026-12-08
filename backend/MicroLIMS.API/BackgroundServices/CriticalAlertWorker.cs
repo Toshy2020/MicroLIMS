@@ -37,7 +37,7 @@ public class CriticalAlertWorker : BackgroundService
 
         _enabled = configuration.GetValue("ErrorMonitoring:CriticalAlerts:Enabled", false);
         var seconds = configuration.GetValue("ErrorMonitoring:CriticalAlerts:PollIntervalSeconds", 60);
-        _interval = TimeSpan.FromSeconds(Math.Max(15, seconds));
+        _interval = WorkerIntervals.Apply(TimeSpan.FromSeconds(Math.Max(15, seconds)), configuration);
     }
 
     private async Task<int?> DispatchAsync(CancellationToken cancellationToken)

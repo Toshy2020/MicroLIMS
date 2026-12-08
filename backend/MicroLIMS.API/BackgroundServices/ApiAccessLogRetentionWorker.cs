@@ -17,7 +17,7 @@ public sealed class ApiAccessLogRetentionWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromDays(1), time);
+        using var timer = new PeriodicTimer(WorkerIntervals.Apply(TimeSpan.FromDays(1), configuration), time);
         do
         {
             try

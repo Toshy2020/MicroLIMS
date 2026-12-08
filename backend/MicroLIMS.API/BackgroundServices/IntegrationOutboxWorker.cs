@@ -39,7 +39,7 @@ public sealed class IntegrationOutboxWorker : BackgroundService
             _ => null
         };
         var seconds = configuration.GetValue("Erp:Outbound:IntervalSeconds", 30);
-        _interval = TimeSpan.FromSeconds(Math.Max(5, seconds));
+        _interval = WorkerIntervals.Apply(TimeSpan.FromSeconds(Math.Max(5, seconds)), configuration);
     }
 
     private async Task<int?> DispatchAsync(CancellationToken cancellationToken)

@@ -24,6 +24,9 @@ import { WaterLocationResultGridDialog } from "./WaterLocationResultGridDialog";
 import { PathogenStepDialog } from "./PathogenStepDialog";
 import { StepChainStrip } from "./components/StepChainStrip";
 import { OpenSopAction } from "./components/OpenSopAction";
+import { PhotoRecordingContext } from "../../components/photos/PhotoRecordingContext";
+import { CompletedStepPhotos } from "./components/CompletedStepPhotos";
+import { PhotoStrip } from "../../components/photos/PhotoStrip";
 import { LocationResultsPanel } from "./LocationResultsPanel";
 import { MeasurementPanel } from "./MeasurementPanel";
 import { GravimetricPanel } from "./GravimetricPanel";
@@ -190,6 +193,7 @@ interface Props extends TestOrderSop {
   sampleId?: number | null;
   // The order's status and external lab, from the workspace list.
   status?: string | null;
+  sampleStatus?: string;
   outsourcedToLab?: string | null;
   onClose?: () => void;
 }
@@ -213,6 +217,8 @@ export function TestWorkflowDialog(props: Props) {
   const [loadedSop, setLoadedSop] = useState<(TestOrderSop & { testOrderId: number }) | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
   const sop = loadedSop?.testOrderId === props.testOrderId ? loadedSop : props;
+  const photoLocked = ["Approved", "Rejected", "Cancelled", "Voided"].includes(props.sampleStatus ?? "")
+    || ["Approved", "Rejected", "Cancelled", "Voided"].includes(props.status ?? "");
   // Samples with no item (water, environmental monitoring, after cleaning) get no Open SOP action.
   return (
     <>
@@ -227,12 +233,14 @@ export function TestWorkflowDialog(props: Props) {
           />
         </>
       )}
+      <PhotoRecordingContext.Provider value={{ locked: photoLocked, timeZone: props.labTimeZoneId }}>
       <TestWorkflowDialogBody
         key={`${props.testOrderId}:${reloadCount}`}
         {...props}
         onSopLoaded={setLoadedSop}
         onReload={() => setReloadCount((count) => count + 1)}
       />
+      </PhotoRecordingContext.Provider>
     </>
   );
 }
@@ -1004,6 +1012,7 @@ function TestWorkflowDialogBody({
       <Box>
         {banner(false)}
         <StepChainStrip current={current} />
+        <CompletedStepPhotos current={current} />
         <Alert severity={outcome === "Detected" ? "error" : "success"} sx={{ mb: 2 }}>
           <Trans
             i18nKey="testWorkflow.finalResult"
@@ -1195,6 +1204,13 @@ function TestWorkflowDialogBody({
                   </>
                 )}
               </Box>
+              {step && (
+                <PhotoStrip
+                  target={{ targetType: "Pending", testOrderId, stepName: step.stepName }}
+                  photoRequired={Boolean(step.photoRequired)}
+                  readOnly={["Approved", "Rejected", "Cancelled", "Voided"].includes(current.status ?? "")}
+                />
+              )}
             </>
   ) : null;
 
@@ -1214,7 +1230,7 @@ function TestWorkflowDialogBody({
             : t("testWorkflow.returnedDefault")}
         </Alert>
       )}
-      {error && !(benchCount && phase === "enter-result") && (
+      {error && phase !== "enter-result" && (
         <Alert severity="error" sx={{ mb: 2 }}>
           <Box>{error}</Box>
           {isCompetencyRefusal && (
@@ -1377,6 +1393,8 @@ function TestWorkflowDialogBody({
           testOrderId={testOrderId}
           testCode={testCode}
           displayName={displayName}
+          stepName={step.stepName}
+          photoRequired={Boolean(step.photoRequired)}
           minReadyAt={minReadyAt}
           minimumDurationOverridden={minimumDurationOverridden}
           onClose={() => setShowLocationGrid(false)}
@@ -1388,6 +1406,8 @@ function TestWorkflowDialogBody({
           testOrderId={testOrderId}
           testCode={testCode}
           displayName={displayName}
+          stepName={step.stepName}
+          photoRequired={Boolean(step.photoRequired)}
           minReadyAt={minReadyAt}
           minimumDurationOverridden={minimumDurationOverridden}
           onClose={() => setShowLocationGrid(false)}
@@ -1399,6 +1419,8 @@ function TestWorkflowDialogBody({
           testOrderId={testOrderId}
           testCode={testCode}
           displayName={displayName}
+          stepName={step.stepName}
+          photoRequired={Boolean(step.photoRequired)}
           minReadyAt={minReadyAt}
           minimumDurationOverridden={minimumDurationOverridden}
           onClose={() => setShowLocationGrid(false)}
@@ -1420,13 +1442,21 @@ function TestWorkflowDialogBody({
               />
             </Alert>
           )}
+          {error && (
+            <Alert severity="error" role="alert">
+              <Box>{error}</Box>
+              {isCompetencyRefusal && (
+                <Typography variant="caption" component="div" sx={{ mt: 0.5 }}>
+                  {t("testWorkflow.competencyOverrideHint")}
+                </Typography>
+              )}
+            </Alert>
+          )}
           <StepActionBar
             note={
-              error
-                ? error
-                : readings.every((r) => r.trim() === "")
-                  ? t("testWorkflow.noteEnterPlateCount")
-                  : t("testWorkflow.noteResultAuditTrail")
+              readings.every((r) => r.trim() === "")
+                ? t("testWorkflow.noteEnterPlateCount")
+                : t("testWorkflow.noteResultAuditTrail")
             }
           >
             <Button

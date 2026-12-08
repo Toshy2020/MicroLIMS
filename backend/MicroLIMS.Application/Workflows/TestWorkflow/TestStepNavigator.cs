@@ -163,6 +163,11 @@ public sealed class TestStepNavigator : TestWorkflowSupport
             string? reportedResult = null;
             ResultStatus? status = null;
             decimal? calculatedResult = null;
+            int? countReadingId = null;
+            var stepResult = facts.StepResults
+                .Where(r => r.StepName == step.StepName)
+                .OrderByDescending(r => r.Id)
+                .FirstOrDefault();
 
             if (step.StepType == StepType.PlateCount)
             {
@@ -172,6 +177,7 @@ public sealed class TestStepNavigator : TestWorkflowSupport
                     .FirstOrDefault();
                 if (reading is not null)
                 {
+                    countReadingId = reading.Id;
                     reportedResult = reading.ReportedResult;
                     calculatedResult = reading.CalculatedResult;
                     status = reading.Status;
@@ -186,10 +192,7 @@ public sealed class TestStepNavigator : TestWorkflowSupport
                 // dialog. ReportedResult carries the free-text result,
                 // Status the explicit decision, so a reviewer/summary view
                 // sees both without a new DTO field.
-                var bioResult = facts.StepResults
-                    .Where(r => r.StepName == step.StepName)
-                    .OrderByDescending(r => r.Id)
-                    .FirstOrDefault();
+                var bioResult = stepResult;
                 if (bioResult is not null)
                 {
                     reportedResult = bioResult.BiochemicalResultText;
@@ -203,7 +206,7 @@ public sealed class TestStepNavigator : TestWorkflowSupport
             summaries.Add(new CompletedStepSummary(
                 step.StepOrder, step.StepName, step.StepType, step.IsFinalStep,
                 outcome, observedAt,
-                reportedResult, calculatedResult, status));
+                reportedResult, calculatedResult, status, countReadingId, stepResult?.Id));
         }
         return summaries;
     }

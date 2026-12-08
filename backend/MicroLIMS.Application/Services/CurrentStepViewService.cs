@@ -433,7 +433,7 @@ public class CurrentStepViewService
                 completedSteps = current.CompletedSteps.Select(s => new
                 {
                     s.StepOrder, s.StepName, stepType = s.StepType.ToString(), s.IsFinalStep,
-                    s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status
+                    s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status, s.CountReadingId, s.WorkflowStepResultId
                 }),
                 locationEntry = true,
                 locations = locationItems
@@ -502,7 +502,7 @@ public class CurrentStepViewService
             completedSteps = current.CompletedSteps.Select(s => new
             {
                 s.StepOrder, s.StepName, stepType = s.StepType.ToString(), s.IsFinalStep,
-                s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status
+                s.Outcome, s.ObservedAt, s.ReportedResult, s.CalculatedResult, s.Status, s.CountReadingId, s.WorkflowStepResultId
             })
         };
     }

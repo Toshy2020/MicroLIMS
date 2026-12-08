@@ -7,6 +7,7 @@ import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { LiveProvider } from "../../contexts/LiveContext";
 import { createFakeLiveConnection, type FakeLiveConnection } from "../../contexts/testing/fakeLiveConnection";
+import { evidencePhotoService } from "../../services/evidencePhotoService";
 import { signInForTest } from "../../services/drafts/draftTestUtils";
 import { TestWorkflowDialog } from "./TestWorkflowDialog";
 import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
@@ -70,6 +71,22 @@ function renderDialog(connection?: FakeLiveConnection) {
 }
 
 describe("TestWorkflowDialog count test", () => {
+  it("looks up a saved plate's photos by its server reading ID", async () => {
+    const photos = vi.spyOn(evidencePhotoService, "listByTarget").mockResolvedValue([]);
+    service.getCurrentStep.mockResolvedValue({
+      ...incubating(0), allStepsComplete: true, step: null, finalResult: "Within limits",
+      completedSteps: [{ stepName: "TAMC", stepOrder: 1, stepType: "PlateCount", countReadingId: 34 }]
+    });
+    try {
+      renderDialog();
+      await waitFor(() => expect(photos).toHaveBeenCalledWith(
+        { targetType: "CountReading", targetId: 34 }, expect.any(AbortSignal)
+      ));
+    } finally {
+      photos.mockRestore();
+    }
+  });
+
   it("reloads the current step only after the analyst chooses Reload", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const connection = createFakeLiveConnection();
@@ -412,6 +429,23 @@ describe("TestWorkflowDialog count test", () => {
 
       await user.click(screen.getByRole("button", { name: "Calculate" }));
       expect(service.recordCountResult).not.toHaveBeenCalled();
+    });
+
+    it("shows a required-photo indicator and the server refusal when recording without evidence", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      service.getCurrentStep.mockResolvedValue({ ...incubating(0), step: { ...step, photoRequired: true } });
+      const message = "Add a plate photo before recording this reading.";
+      service.recordCountResult.mockRejectedValueOnce(Object.assign(new AxiosError("Bad request"), {
+        response: { status: 400, data: { message, errorDetails: [{ code: "EvidencePhoto.Required", params: {}, message }] } }
+      }));
+      renderDialog();
+      await user.click(await screen.findByRole("button", { name: "Record Result" }));
+      expect(await screen.findByText("Photo required")).toBeTruthy();
+      await user.type(screen.getByLabelText("Plate 1"), "25");
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      await user.click(screen.getByRole("button", { name: "Calculate" }));
+      expect((await screen.findAllByText(message))[0]).toBeTruthy();
+      expect(service.recordCountResult).toHaveBeenCalledTimes(1);
     });
 
     it("shows the server competency refusal message when recording a count result is refused", async () => {

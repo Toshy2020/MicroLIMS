@@ -14,6 +14,7 @@ import { useBenchMode } from "../theme/BenchModeContext";
 import { useIdleTimeout } from "../hooks/useIdleTimeout";
 import { useMyLabs } from "../hooks/useMyLabs";
 import { useDraftOverview } from "../hooks/useDraftOverview";
+import { usePhotoQueueSync } from "../hooks/usePhotoQueueSync";
 import { useConnectionStatus } from "../hooks/useConnectionStatus";
 import { useMenuGroups } from "../hooks/useMenuGroups";
 import { mfaService, type MfaStatus } from "../modules/authentication/services/mfaService";
@@ -263,7 +264,8 @@ function WhatsNewPrompt({
 
 export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly ReleaseNote[] } = {}) {
   const { t, i18n } = useTranslation();
-  const { logout, mustChangePassword, signingPasswordRequired } = useAuth();
+  const { userId, logout, mustChangePassword, signingPasswordRequired } = useAuth();
+  usePhotoQueueSync(userId);
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();

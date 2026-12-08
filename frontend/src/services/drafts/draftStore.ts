@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from "idb";
+import type { PhotoTarget } from "../evidencePhotoService";
 
 // Unsaved entries kept on this tablet. A draft is never a record: nothing here
 // is sent to the server except by the user pressing Save on the open form.
@@ -22,12 +23,30 @@ export interface Draft<T> {
   rejectReason?: string;
 }
 
+export interface QueuedPhotoEntry {
+  id: string;
+  userId: number;
+  target: PhotoTarget;
+  targetKey: string;
+  file: Blob;
+  fileName: string;
+  contentType: string;
+  caption?: string;
+  deviceCapturedAtText?: string;
+  addedLaterReason?: string;
+  queuedAtDevice: string;
+  state: "pending" | "failed";
+  rejectReason?: string;
+}
+
 interface DraftDb extends DBSchema {
   drafts: { key: string; value: Draft<unknown>; indexes: { byUser: number } };
+  photoQueue: { key: string; value: QueuedPhotoEntry; indexes: { byUser: number } };
 }
 
 const DB_NAME = "microlims-drafts";
 const STORE = "drafts";
+const PHOTO_QUEUE_STORE = "photoQueue";
 
 export function draftId(userId: number, formKey: string, recordKey: string): string {
   return `${userId}:${formKey}:${recordKey}`;
@@ -45,10 +64,16 @@ async function withDb<R>(work: (db: Awaited<ReturnType<typeof open>>) => Promise
 }
 
 function open() {
-  return openDB<DraftDb>(DB_NAME, 1, {
+  return openDB<DraftDb>(DB_NAME, 2, {
     upgrade(db) {
-      const store = db.createObjectStore(STORE, { keyPath: "id" });
-      store.createIndex("byUser", "userId");
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: "id" });
+        store.createIndex("byUser", "userId");
+      }
+      if (!db.objectStoreNames.contains(PHOTO_QUEUE_STORE)) {
+        const q = db.createObjectStore(PHOTO_QUEUE_STORE, { keyPath: "id" });
+        q.createIndex("byUser", "userId");
+      }
     }
   });
 }
@@ -122,5 +147,54 @@ export const draftStore = {
     } catch {
       return false;
     }
+  }
+};
+
+const photoQueueListeners = new Set<() => void>();
+function emitPhotoQueueChange() {
+  photoQueueListeners.forEach((l) => l());
+}
+
+export const photoQueueStore = {
+  subscribe(listener: () => void): () => void {
+    photoQueueListeners.add(listener);
+    return () => {
+      photoQueueListeners.delete(listener);
+    };
+  },
+
+  async put(entry: QueuedPhotoEntry): Promise<void> {
+    await withDb((db) => db.put(PHOTO_QUEUE_STORE, entry));
+    emitPhotoQueueChange();
+  },
+
+  async update(entry: QueuedPhotoEntry): Promise<void> {
+    const updated = await withDb(async (db) => {
+      const tx = db.transaction(PHOTO_QUEUE_STORE, "readwrite");
+      const current = await tx.store.get(entry.id);
+      if (current?.userId === entry.userId) await tx.store.put(entry);
+      await tx.done;
+      return current?.userId === entry.userId;
+    });
+    if (updated) emitPhotoQueueChange();
+  },
+
+  async get(userId: number, id: string): Promise<QueuedPhotoEntry | undefined> {
+    const found = await withDb((db) => db.get(PHOTO_QUEUE_STORE, id));
+    return found && found.userId === userId ? found : undefined;
+  },
+
+  async listForUser(userId: number): Promise<QueuedPhotoEntry[]> {
+    const rows = await withDb((db) => db.getAllFromIndex(PHOTO_QUEUE_STORE, "byUser", userId));
+    return rows
+      .filter((r) => r.userId === userId)
+      .sort((a, b) => a.queuedAtDevice.localeCompare(b.queuedAtDevice));
+  },
+
+  async remove(userId: number, id: string): Promise<void> {
+    const existing = await withDb((db) => db.get(PHOTO_QUEUE_STORE, id));
+    if (!existing || existing.userId !== userId) return;
+    await withDb((db) => db.delete(PHOTO_QUEUE_STORE, id));
+    emitPhotoQueueChange();
   }
 };

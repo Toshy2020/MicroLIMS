@@ -137,7 +137,8 @@ public record SessionWorkflowStepDto(
     bool IsCompleted,
     string? Outcome,
     DateTime? CompletedAt,
-    bool PhotoRequired = false);
+    bool PhotoRequired = false,
+    bool IsFinalStep = false);
 
 public record SharedTsbStateDto(
     bool IsStarted,

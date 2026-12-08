@@ -782,6 +782,7 @@
   "EvidencePhoto.InvalidTarget": "الهدف المحدد لصورة الإثبات غير صالح أو غير مكتمل.",
   "EvidencePhoto.MediaEvaluationCompleted": "لا يمكن إضافة الصور أو إبطالها بعد اكتمال تقييم أوساط زرعية.",
   "EvidencePhoto.NotFound": "صورة الإثبات رقم {{photoId}} غير موجودة.",
+  "EvidencePhoto.PendingTargetAlreadyRecorded": "تم حفظ هذه القراءة بالفعل. أضف الصورة إلى القراءة المحفوظة وقدّم سببًا.",
   "EvidencePhoto.Required": "مطلوب صورة للطبق لهذه الخطوة.",
   "EvidencePhoto.SectionClosed": "لا يمكن إضافة الصور أو إبطالها بعد اعتماد قسم المختبر أو إغلاقه.",
   "EvidencePhoto.StepTypeNotSupported": "لا يمكن اشتراط الصور لهذا النوع من خطوات سير العمل.",

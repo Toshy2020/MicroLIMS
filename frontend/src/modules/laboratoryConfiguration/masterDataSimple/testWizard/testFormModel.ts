@@ -14,6 +14,7 @@ import type {
 } from "../../../../services/masterDataOptions";
 import { PageArea, PhyschemArea, defaultAreaFor } from "../testMasterArea";
 import {
+  STEP_TYPES_SUPPORTING_PHOTO,
   StepFormState,
   TestMasterLab,
   validateStepForm
@@ -144,6 +145,7 @@ export interface DraftWorkflowStep {
   stage2IncubationMaxHours?: string | number;
   phenotypicTestType?: string | null;
   phenotypicTestTypes: string[];
+  photoRequired?: boolean;
 }
 
 /**
@@ -522,7 +524,8 @@ export function stepsFromDtos(dtos: WorkflowStepItem[]): DraftWorkflowStep[] {
         stage2IncubationMinHours: stage2 ? stage2.incubationMinHours : undefined,
         stage2IncubationMaxHours: stage2 ? stage2.incubationMaxHours : undefined,
         phenotypicTestType: s.phenotypicTestType ?? null,
-        phenotypicTestTypes: s.phenotypicTestTypes ?? []
+        phenotypicTestTypes: s.phenotypicTestTypes ?? [],
+        photoRequired: !!s.photoRequired
       };
     });
 }
@@ -613,6 +616,7 @@ export function toStepPayload(
     targetOrganismId: step.targetOrganismId,
     stepMedia: resolvedMedia,
     requiresIncubationTransfer: step.stepType === "PlateCount" && !!step.requiresIncubationTransfer,
+    photoRequired: STEP_TYPES_SUPPORTING_PHOTO.includes(step.stepType) && !!step.photoRequired,
     incubationStages:
       step.stepType === "PlateCount" && step.requiresIncubationTransfer
         ? [

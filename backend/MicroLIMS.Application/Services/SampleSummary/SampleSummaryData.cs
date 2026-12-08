@@ -57,6 +57,7 @@ public sealed class SampleSummaryData
     public required List<ActiveAnalysisRow> ActiveAnalyses { get; init; }
     public required List<PathogenObservation> PathogenObservations { get; init; }
     public required List<WorkflowStepResult> BiochemicalResults { get; init; }
+    public IReadOnlyList<WorkflowStepResult> WorkflowStepResults { get; init; } = [];
     public required List<WorkflowHistory> WorkflowHistory { get; init; }
     public required List<SampleLocation> SampleLocations { get; init; }
     public ILookup<int, ReportIsolateRow> IsolatesByOrder { get; init; } =

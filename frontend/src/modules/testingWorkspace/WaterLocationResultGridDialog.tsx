@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { LocationIsolatesButton } from "../identification/LocationIsolatesButton";
+import { PhotoStrip } from "../../components/photos/PhotoStrip";
 import { Ltr } from "../../components/Ltr";
 import { StatusBadge } from "../../components/StatusBadge";
 import { TableSkeleton } from "../../components/TableSkeleton";
@@ -39,6 +40,8 @@ interface Props {
   testOrderId: number;
   testCode: string;
   displayName: string;
+  stepName?: string;
+  photoRequired?: boolean;
   minReadyAt: Date | null;
   minimumDurationOverridden?: boolean;
   onClose: () => void;
@@ -73,11 +76,13 @@ function isRowEntered(readings: string[] | undefined): boolean {
   return values.length > 0 && values.every((v) => !Number.isNaN(v));
 }
 
-export function WaterLocationResultGridDialog({ open, testOrderId, testCode, displayName, minReadyAt, minimumDurationOverridden, onClose, onSubmitted }: Props) {
+export function WaterLocationResultGridDialog({ open, testOrderId, testCode, displayName, stepName, photoRequired, minReadyAt, minimumDurationOverridden, onClose, onSubmitted }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const { benchMode } = useBenchMode();
   const isTimeReady = !minReadyAt || new Date() >= minReadyAt || !!minimumDurationOverridden;
   const [rows, setRows] = useState<LocationRow[] | null>(null);
+  const [resolvedStepName, setResolvedStepName] = useState<string>(stepName?.trim() ?? "");
+  const [resolvedPhotoRequired, setResolvedPhotoRequired] = useState<boolean>(Boolean(photoRequired));
   const [readingsByLocation, setReadingsByLocation] = useState<Record<number, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,6 +106,19 @@ export function WaterLocationResultGridDialog({ open, testOrderId, testCode, dis
     setError(null);
     setReadingsByLocation({});
     setKeptOffline(false);
+    setResolvedStepName(stepName?.trim() ?? "");
+    setResolvedPhotoRequired(Boolean(photoRequired));
+    if (!stepName?.trim() && typeof TestWorkflowService.getCurrentStep === "function") {
+      void Promise.resolve(TestWorkflowService.getCurrentStep(testOrderId))
+        .then((cur) => {
+          if (cancelled || !cur?.step?.stepName.trim()) return;
+          setResolvedStepName(cur.step.stepName.trim());
+          setResolvedPhotoRequired(Boolean(cur.step.photoRequired));
+        })
+        .catch(() => {
+          // Best-effort fallback when stepName prop was not passed.
+        });
+    }
     TestWorkflowService.getLocations(testOrderId).then((data) => {
       if (cancelled) return;
       setRows(data);
@@ -113,7 +131,7 @@ export function WaterLocationResultGridDialog({ open, testOrderId, testCode, dis
     return () => {
       cancelled = true;
     };
-  }, [open, testOrderId, setKeptOffline]);
+  }, [open, testOrderId, stepName, photoRequired, setKeptOffline]);
 
   const restoreDraft = () => {
     const saved = draft.acceptRestore();
@@ -274,6 +292,16 @@ export function WaterLocationResultGridDialog({ open, testOrderId, testCode, dis
                     <TableCell sx={{ position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper" }}>
                       {r.locationName}
                       {open && <LocationIsolatesButton id={r.id} name={r.locationName} entered={!!r.enteredAt} />}
+                      {open && resolvedStepName && (
+                        <Box sx={{ mt: 1 }}>
+                          <PhotoStrip
+                            compact
+                            target={{ targetType: "Location", targetId: r.id, stepName: resolvedStepName }}
+                            photoRequired={resolvedPhotoRequired}
+                            requireAddedLaterReason={Boolean(r.enteredAt)}
+                          />
+                        </Box>
+                      )}
                     </TableCell>
                     <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                       <Ltr>{`${r.alertLimit ?? "—"} / ${r.actionLimit ?? "—"} / ${r.specLimit ?? "—"}`}</Ltr>

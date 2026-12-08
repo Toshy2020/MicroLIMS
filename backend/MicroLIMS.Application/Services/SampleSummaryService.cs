@@ -1,15 +1,18 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Abstractions.Imaging;
+using MicroLIMS.Application.Abstractions.Pdf;
+using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Abstractions.Storage;
+using MicroLIMS.Application.Abstractions.Word;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
-using MicroLIMS.Domain.Entities;
-using MicroLIMS.Domain.Entities.Identification;
-using MicroLIMS.Domain.Enums;
-using MicroLIMS.Application.Abstractions.Pdf;
-using MicroLIMS.Application.Abstractions.Word;
-using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Identification;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Application.Services.SystemSettings;
+using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Identification;
+using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Application.Services;
 
@@ -28,8 +31,10 @@ public class SampleSummaryService
     private readonly TimeZoneInfo? _labZone;
     private readonly Interfaces.ISystemSettingsReader? _settings;
     private readonly Interfaces.ISopCaptureStartDateReader? _sopCaptureStartDateReader;
+    private readonly IFileStorageService? _fileStorage;
+    private readonly IPhotoDerivatives? _photoDerivatives;
 
-    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null, Interfaces.ISystemSettingsReader? settings = null)
+    public SampleSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, OosGate oosGate, TimeProvider? timeProvider = null, Interfaces.ILabClock? labClock = null, Interfaces.ISopCaptureStartDateReader? sopCaptureStartDateReader = null, Interfaces.ISystemSettingsReader? settings = null, IFileStorageService? fileStorage = null, IPhotoDerivatives? photoDerivatives = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -40,6 +45,8 @@ public class SampleSummaryService
         _labZone = labClock?.LabTimeZone;
         _sopCaptureStartDateReader = sopCaptureStartDateReader;
         _settings = settings;
+        _fileStorage = fileStorage;
+        _photoDerivatives = photoDerivatives;
     }
 
     // sectionIds: the viewer's laboratory sections (null = unrestricted). Only
@@ -153,9 +160,12 @@ public class SampleSummaryService
             })
             .ToListAsync(ct);
         var pathogenObservations = await _db.PathogenObservations.Where(p => testOrderIds.Contains(p.TestOrderId)).ToListAsync(ct);
-        var biochemicalResults = await _db.WorkflowStepResults
-            .Where(r => testOrderIds.Contains(r.TestOrderId) && r.BiochemicalResultText != null)
+        var workflowStepResults = await _db.WorkflowStepResults.AsNoTracking()
+            .Where(r => testOrderIds.Contains(r.TestOrderId))
             .ToListAsync(ct);
+        var biochemicalResults = workflowStepResults
+            .Where(r => r.BiochemicalResultText != null)
+            .ToList();
         var workflowHistory = await _db.WorkflowHistories.Where(w => testOrderIds.Contains(w.TestOrderId)).ToListAsync(ct);
         var sampleLocations = await _db.SampleLocations
             .Where(l => testOrderIds.Contains(l.TestOrderId))
@@ -265,6 +275,7 @@ public class SampleSummaryService
             ActiveAnalyses = activeAnalyses,
             PathogenObservations = pathogenObservations,
             BiochemicalResults = biochemicalResults,
+            WorkflowStepResults = workflowStepResults,
             WorkflowHistory = workflowHistory,
             SampleLocations = sampleLocations,
             IsolatesByOrder = reportIsolates.ToLookup(row => row.TestOrderId),
@@ -481,13 +492,110 @@ public class SampleSummaryService
     // Uses the laid-out renderer (cards, stat boxes, signature blocks) -
     // the same document that gets archived on final decision, so what a
     // user downloads matches the frozen copy exactly.
-    public async Task<(string fileNameStem, byte[] bytes)?> GenerateSummaryPdfAsync(int sampleId, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
+    public async Task<(string fileNameStem, byte[] bytes)?> GenerateSummaryPdfAsync(int sampleId, IReadOnlyCollection<int>? sectionIds = null, bool includePhotos = false, CancellationToken ct = default)
     {
         await _oosGate.EnsureCertificateAllowedAsync(sampleId, ct);
         var summary = await GetSummaryAsync(sampleId, sectionIds, ct);
         if (summary is null) return null;
-        var pdf = await _pdfGenerator.GenerateReportAsync(ReportDocumentMapper.ForSample(summary, _labZone));
+        var doc = ReportDocumentMapper.ForSample(summary, _labZone);
+        if (includePhotos)
+            await AppendEvidencePhotosAppendixAsync(doc, summary, ct);
+        var pdf = await _pdfGenerator.GenerateReportAsync(doc);
         return (FileStemFor(summary), pdf);
+    }
+
+    private async Task AppendEvidencePhotosAppendixAsync(ReportDocument doc, SampleSummaryDto summary, CancellationToken ct)
+    {
+        var orderIds = summary.TestOrders.Select(o => o.TestOrderId).ToList();
+        if (orderIds.Count == 0)
+            return;
+
+        var photos = await _db.EvidencePhotos.AsNoTracking()
+            .Include(p => p.UploadedByUser)
+            .Where(p => p.TestOrderId != null && orderIds.Contains(p.TestOrderId.Value) && p.VoidedAtUtc == null)
+            .OrderBy(p => p.TestOrderId)
+            .ThenBy(p => p.StepName)
+            .ThenBy(p => p.UploadedAtUtc)
+            .ThenBy(p => p.Id)
+            .ToListAsync(ct);
+
+        if (photos.Count == 0)
+            return;
+
+        ArgumentNullException.ThrowIfNull(_fileStorage);
+        ArgumentNullException.ThrowIfNull(_photoDerivatives);
+
+        var orderInfoById = summary.TestOrders.ToDictionary(o => o.TestOrderId, o => (o.TestCode, o.TestDisplayName));
+        var locationNames = summary.TestOrders
+            .SelectMany(o => o.Locations)
+            .Where(l => l.SampleLocationId.HasValue)
+            .GroupBy(l => l.SampleLocationId!.Value)
+            .ToDictionary(g => g.Key, g => g.First().LocationName);
+
+        var missingLocIds = photos
+            .Where(p => p.SampleLocationId.HasValue && !locationNames.ContainsKey(p.SampleLocationId.Value))
+            .Select(p => p.SampleLocationId!.Value)
+            .Distinct()
+            .ToArray();
+
+        if (missingLocIds.Length > 0)
+        {
+            var extraLocs = await _db.SampleLocations.AsNoTracking()
+                .Where(l => missingLocIds.Contains(l.Id))
+                .Include(l => l.RoomTestConfiguration!).ThenInclude(c => c.Room)
+                .Include(l => l.MachinePartConfiguration!).ThenInclude(c => c.MachinePart)
+                .Include(l => l.WaterSamplingPoint)
+                .Include(l => l.SamplingConfiguration!).ThenInclude(c => c.WaterSamplingPoint)
+                .ToListAsync(ct);
+
+            foreach (var loc in extraLocs)
+            {
+                var name = loc.WaterSamplingPoint?.Code
+                    ?? loc.SamplingConfiguration?.WaterSamplingPoint?.Code
+                    ?? loc.RoomTestConfiguration?.Room?.Name
+                    ?? loc.MachinePartConfiguration?.MachinePart?.Name
+                    ?? $"Location {loc.Id}";
+                locationNames[loc.Id] = name;
+            }
+        }
+
+        doc.Blocks.Add(new PageBreakBlock());
+        doc.Blocks.Add(new HeadingBlock { Text = "Evidence Photos Appendix" });
+
+        var zone = _labZone ?? TimeZoneInfo.Utc;
+        foreach (var photo in photos)
+        {
+            var displayBytes = await _fileStorage.ReadAsync(photo.DisplayStorageKey);
+            var pngBytes = _photoDerivatives.ToPng(displayBytes);
+
+            var parts = new List<string>();
+            if (photo.TestOrderId is int oid && orderInfoById.TryGetValue(oid, out var orderInfo))
+                parts.Add($"{orderInfo.TestCode} — {orderInfo.TestDisplayName}");
+            if (!string.IsNullOrWhiteSpace(photo.StepName))
+                parts.Add(photo.StepName);
+            if (photo.SampleLocationId is int lid && locationNames.TryGetValue(lid, out var locName) && !string.IsNullOrWhiteSpace(locName))
+                parts.Add(locName);
+            if (!string.IsNullOrWhiteSpace(photo.Caption))
+                parts.Add(photo.Caption);
+
+            var utc = DateTime.SpecifyKind(photo.UploadedAtUtc, DateTimeKind.Utc);
+            var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(utc, TimeSpan.Zero), zone);
+            var formattedTimestamp = zone == TimeZoneInfo.Utc
+                ? $"{local:dd-MMM-yyyy HH:mm} UTC"
+                : $"{local:dd-MMM-yyyy HH:mm zzz}";
+
+            var uploaderName = photo.UploadedByUser?.FullName ?? "Unknown";
+            parts.Add($"Uploaded by {uploaderName} at {formattedTimestamp}");
+
+            if (photo.AddedLater && !string.IsNullOrWhiteSpace(photo.AddedLaterReason))
+                parts.Add($"Added later: {photo.AddedLaterReason}");
+
+            doc.Blocks.Add(new ImageBlock
+            {
+                Png = pngBytes,
+                Caption = string.Join(" · ", parts)
+            });
+        }
     }
 
     public async Task<(string fileNameStem, byte[] bytes)?> GenerateSummaryWordAsync(int sampleId, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)

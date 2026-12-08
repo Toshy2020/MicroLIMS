@@ -2,6 +2,7 @@ namespace MicroLIMS.Shared.Messages;
 
 public static partial class MessageCodes
 {
+    public const string EvidencePhotoPendingTargetAlreadyRecorded = "EvidencePhoto.PendingTargetAlreadyRecorded";
     public const string EvidencePhotoRequired = "EvidencePhoto.Required";
     public const string EvidencePhotoNotFound = "EvidencePhoto.NotFound";
     public const string EvidencePhotoFileTooLarge = "EvidencePhoto.FileTooLarge";
@@ -26,6 +27,7 @@ public static partial class MessageCodes
 
     private static Dictionary<string, string[]> EvidencePhotoParameters() => new()
     {
+        [EvidencePhotoPendingTargetAlreadyRecorded] = [],
         [EvidencePhotoRequired] = [],
         [EvidencePhotoNotFound] = ["photoId"],
         [EvidencePhotoFileTooLarge] = ["maxMb"],

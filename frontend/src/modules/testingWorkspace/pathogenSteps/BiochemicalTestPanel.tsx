@@ -13,6 +13,7 @@ import { StepActionBar, FixedMediumRow, ObservationOptions } from "./StepLayout"
 
 import { IsolatesPanel } from "../../identification/IsolatesPanel";
 import { SectionTitle } from "../../../components/SectionTitle";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
 
 interface BiochemicalDraftValues {
   text: string;
@@ -219,6 +220,10 @@ export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, c
           multiline
         />
       )}
+      <PhotoStrip
+        target={{ targetType: "Pending", testOrderId, stepName: step.stepName }}
+        photoRequired={Boolean(step.photoRequired)}
+      />
       <StepActionBar note={organismDetected === null ? t("pathogenSteps.biochemical.selectDetected") : t("pathogenSteps.biochemical.noteReady")}>
         <Button variant="contained" disabled={organismDetected === null} loading={submitting} onClick={submit}>{t("pathogenSteps.biochemical.submitResult")}</Button>
       </StepActionBar>

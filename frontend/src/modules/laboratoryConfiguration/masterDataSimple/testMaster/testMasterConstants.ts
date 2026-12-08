@@ -59,6 +59,7 @@ export const EQUATION_TYPE_LABELS: Record<string, string> = {
 export const STEP_TYPES = ["PlateCount", "BrothEnrichment", "SelectiveBroth", "SelectivePlating", "ConfirmatoryPlating", "BiochemicalTest"];
 export const STEP_TYPES_REQUIRING_ORGANISM = ["SelectivePlating", "ConfirmatoryPlating"];
 export const STEP_TYPES_WITH_NO_MEDIA = ["BiochemicalTest"];
+export const STEP_TYPES_SUPPORTING_PHOTO = ["PlateCount", "SelectivePlating", "ConfirmatoryPlating", "BiochemicalTest"];
 // Not server-enforced for PlateCount, but Broth/SelectiveBroth/SelectivePlating
 // each require exactly one medium (WorkflowTemplateValidator rules 1-2) - this
 // caps the editor at one row so the analyst gets that feedback immediately
@@ -97,6 +98,7 @@ export interface StepFormState {
   // step cover e.g. Gram Stain + Oxidase + Identification Kit together.
   phenotypicTestType?: string | null;
   phenotypicTestTypes: string[];
+  photoRequired?: boolean;
 }
 
 // A function rather than a shared constant object, so every reset gets its
@@ -104,7 +106,7 @@ export interface StepFormState {
 // per expanded Test Master row) sharing a single mutable reference.
 export const defaultStepForm = (): StepFormState => ({
   isFinalStep: false, stepType: "PlateCount", targetOrganismId: null, stepMedia: [], requiresIncubationTransfer: false,
-  phenotypicTestType: null, phenotypicTestTypes: []
+  phenotypicTestType: null, phenotypicTestTypes: [], photoRequired: false
 });
 
 // Mirrors WorkflowTemplateValidator's six structural rules (backend

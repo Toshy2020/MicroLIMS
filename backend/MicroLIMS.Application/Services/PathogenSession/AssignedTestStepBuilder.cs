@@ -41,7 +41,8 @@ public static class AssignedTestStepBuilder
                 isDone,
                 outcome,
                 inc?.CompletedAt ?? res?.SubmittedAtUtc,
-                s.PhotoRequired));
+                s.PhotoRequired,
+                s.IsFinalStep));
         }
 
         return stepDtos;

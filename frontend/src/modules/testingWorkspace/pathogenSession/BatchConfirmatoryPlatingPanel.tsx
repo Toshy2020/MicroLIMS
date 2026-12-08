@@ -46,6 +46,7 @@ import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
 
 interface Props {
   session: PathogenTestingSessionDto;
@@ -919,6 +920,15 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                   {eligibleLocations.map((loc, idx) => {
                     const agr = getAgreementForLocation(loc);
                     const reqCount = loc.requiredConfirmatoryMediaCount || 1;
+                    const confirmatoryStep = session.assignedTests
+                      .find((testItem) => testItem.testOrderId === loc.testOrderId)
+                      ?.steps.find((s) => s.stepType === "ConfirmatoryPlating");
+
+                    const savedConfirmation = session.resultMatrix.find((cell) =>
+                      cell.sampleLocationId === loc.locationId && cell.testCode === loc.testCode
+                    );
+                    const confirmatoryReadingRecorded = Boolean(savedConfirmation?.confirmatoryPlates?.length)
+                      || savedConfirmation?.confirmationStatus === "Completed";
 
                     return (
                       <TableRow key={loc.locationId} hover sx={{ bgcolor: idx % 2 === 0 ? "background.paper" : "background.default" }}>
@@ -930,6 +940,16 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                             {loc.testDisplayName} (<Ltr>{loc.testCode}</Ltr>)
                           </Typography>
+                          {confirmatoryStep?.stepName.trim() && (
+                            <Box sx={{ mt: 1 }}>
+                              <PhotoStrip
+                                compact
+                                target={{ targetType: "Location", targetId: loc.locationId, stepName: confirmatoryStep.stepName }}
+                                photoRequired={Boolean(confirmatoryStep.photoRequired)}
+                                requireAddedLaterReason={confirmatoryReadingRecorded}
+                              />
+                            </Box>
+                          )}
                         </TableCell>
 
                         {/* Primary Reading Badge */}

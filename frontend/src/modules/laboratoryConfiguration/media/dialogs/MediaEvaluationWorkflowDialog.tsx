@@ -34,6 +34,10 @@ import { LoadFailuresAlert } from "../../../../components/LoadErrorAlert";
 import { useLoadFailures } from "../../../../hooks/useLoadFailures";
 import { ChallengeOrganismSourcePicker } from "../../mediaEvaluation/components/ChallengeOrganismSourcePicker";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+import { PhotoStrip } from "../../../../components/photos/PhotoStrip";
+import { useOptionalAuth } from "../../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../../routes/routes";
+import { usePhotoRequirement } from "../../mediaEvaluation/usePhotoRequirement";
 
 interface Props {
   open: boolean;
@@ -44,6 +48,8 @@ interface Props {
 
 export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onUpdated }: Props) {
   const { t } = useTranslation("labConfig");
+  const auth = useOptionalAuth();
+  const canExecutePhotos = auth?.permissions.includes(PERMISSIONS.TEST_WORKFLOW_EXECUTE) ?? false;
   const theme = useTheme();
   const [evaluation, setEvaluation] = useState<MediaEvaluationDetail | null>(null);
   const [cryovials, setCryovials] = useState<CryovialItem[]>([]);
@@ -97,6 +103,8 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
       setReferenceLotOptions([]);
     }
   }, [evaluation?.id]);
+
+  const photoRequirement = usePhotoRequirement(evaluation?.media?.material?.sectionId, evaluation?.evaluationType);
 
   // Undefined (untouched) defaults to the auto-suggestion when one
   // exists, or straight to free text when no prior lot of this material
@@ -226,6 +234,11 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
       {evaluation && (
         <>
             <LoadFailuresAlert failed={failedLists} sx={{ mb: 2 }} />
+            {photoRequirement.failed && (
+              <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={photoRequirement.retry}>{t("common:actions.retry")}</Button>}>
+                {t("common:photos.settingsLoadFailed")}
+              </Alert>
+            )}
             {message && (
               <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }}>
                 {message.text}
@@ -561,6 +574,15 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
                         </Box>
                       </Box>
                     )}
+                    <Box sx={{ mt: 1.5 }}>
+                      <PhotoStrip
+                        compact
+                        target={{ targetType: "MediaChallenge", targetId: c.id }}
+                        photoRequired={photoRequirement.required}
+                        requireAddedLaterReason={Boolean(c.outcome)}
+                        readOnly={!canExecutePhotos || evaluation.status === "Completed"}
+                      />
+                    </Box>
                   </Paper>
                 );
               })}

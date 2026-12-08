@@ -14,6 +14,7 @@ import {
 import { MediaProductFilterBar } from "./components/MediaProductFilterBar";
 import { MediaProductList } from "./components/MediaProductList";
 import { MediaProductWorkspace, WORKSPACE_TABS } from "./components/MediaProductWorkspace";
+import { MediaEvaluationPhotoSettingsCard } from "./components/MediaEvaluationPhotoSettingsCard";
 import { AddMediaProductDialog } from "./dialogs/AddMediaProductDialog";
 import { RenameMediaProductDialog } from "./dialogs/RenameMediaProductDialog";
 import { ChangeMediaProductCodeDialog } from "./dialogs/ChangeMediaProductCodeDialog";
@@ -263,6 +264,8 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
           />
         </Box>
       )}
+
+      <MediaEvaluationPhotoSettingsCard isManager={isManager} />
 
       {/* Add Media Product Dialog */}
       <AddMediaProductDialog

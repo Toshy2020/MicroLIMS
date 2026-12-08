@@ -781,6 +781,7 @@
   "EvidencePhoto.InvalidTarget": "The evidence photo target is invalid or incomplete.",
   "EvidencePhoto.MediaEvaluationCompleted": "Photos cannot be added or voided after the media evaluation is completed.",
   "EvidencePhoto.NotFound": "Evidence photo {{photoId}} was not found.",
+  "EvidencePhoto.PendingTargetAlreadyRecorded": "This reading is already saved. Add the photo to the saved reading and provide a reason.",
   "EvidencePhoto.Required": "A photo of the plate is required for this step.",
   "EvidencePhoto.SectionClosed": "Photos cannot be added or voided after the laboratory section has been approved or closed.",
   "EvidencePhoto.StepTypeNotSupported": "Photos cannot be required on this workflow step type.",

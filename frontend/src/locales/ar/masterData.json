@@ -1587,7 +1587,8 @@
         "editStep": "تعديل الخطوة",
         "duplicateStep": "تكرار الخطوة",
         "deleteStep": "حذف الخطوة",
-        "empty": "لم يتم إعداد خطوات سير عمل بعد."
+        "empty": "لم يتم إعداد خطوات سير عمل بعد.",
+        "photoRequiredBadge": "الصورة مطلوبة"
       },
       "form": {
         "editStep": "تعديل الخطوة",
@@ -1620,7 +1621,8 @@
         "required": "مطلوب",
         "order": "الترتيب {{order}}",
         "removeMedium": "إزالة وسط زرعي",
-        "addMedium": "إضافة وسط زرعي"
+        "addMedium": "إضافة وسط زرعي",
+        "photoRequiredAtReading": "الصورة مطلوبة عند تسجيل القراءة"
       },
       "deleteDialog": {
         "title": "حذف خطوة سير العمل",

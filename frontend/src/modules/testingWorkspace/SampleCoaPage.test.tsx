@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { evidencePhotoService } from "../../services/evidencePhotoService";
 import { SampleCoaPage } from "./SampleCoaPage";
 import { oosInvestigationService } from "../../services/oosInvestigationService";
 
@@ -71,14 +73,34 @@ const testOrder = (testOrderId: number, sectionId: number, name: string) => ({
 
 const renderPage = () =>
   render(
+    <PinnedLightTheme>
     <MemoryRouter initialEntries={["/samples/1/coa"]}>
       <Routes>
         <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
       </Routes>
     </MemoryRouter>
+    </PinnedLightTheme>
   );
 
 afterEach(() => cleanup());
+
+it("prints the certificate without fetching or displaying evidence photos", async () => {
+  const listPhotos = vi.spyOn(evidencePhotoService, "listForSample").mockResolvedValue([]);
+  mockGetSummary.mockResolvedValue({
+    ...base, sections: [], testOrders: [],
+    certificate: { sample: scope("Plate count", []), sections: [] }
+  });
+  try {
+    const { container } = renderPage();
+    expect(await screen.findByText("Plate count")).toBeTruthy();
+    expect(mockGetSummary).toHaveBeenCalledWith(1, { forCertificate: true });
+    expect(listPhotos).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Evidence Photos/)).toBeNull();
+    expect(container.querySelector('img[alt*="photo" i]')).toBeNull();
+  } finally {
+    listPhotos.mockRestore();
+  }
+});
 
 it("prints the stored method revisions and changes the header with the certificate scope", async () => {
   const date = "2026-10-01T00:00:00Z";

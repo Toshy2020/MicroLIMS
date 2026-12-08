@@ -692,6 +692,101 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         Assert.False((await verifyOff.TestWorkflowSteps.AsNoTracking().SingleAsync(s => s.Id == stepRow.Id)).PhotoRequired);
     }
 
+    [PostgresFact]
+    public Task Pending_count_upload_is_bound_and_late_pending_upload_is_refused() => VerifyPendingTimingAsync(false, null);
+
+    [PostgresFact]
+    public Task Pending_plate_upload_is_bound_and_late_pending_plate_upload_is_refused() => VerifyPendingTimingAsync(false, "plate-2");
+
+    [PostgresFact]
+    public Task Pending_location_upload_is_bound_and_late_pending_location_upload_is_refused() => VerifyPendingTimingAsync(true, null);
+
+    [PostgresFact]
+    public Task Pending_location_plate_upload_is_bound_and_late_pending_upload_is_refused() => VerifyPendingTimingAsync(true, "plate-3");
+
+    [PostgresFact]
+    public async Task Pending_step_upload_is_bound_and_late_pending_step_upload_is_refused()
+    {
+        var env = await SeedRecordersEnvironmentAsync();
+        var storage = new InMemoryFileStorageService();
+        var target = new PhotoTarget.Pending(env.PathogenOrderId, "Selective");
+        EvidencePhotoDto accepted;
+        await using (var act = fixture.CreateDbContext(FixedTime))
+            accepted = await CreatePhotoService(act, storage).UploadAsync(target, CreatePng(100, 100), "before.png", "image/png", "Before step save", null, null, env.ActorId);
+
+        await RunWorkflow(w => w.SubmitSelectivePlatingObservationAsync(env.PathogenOrderId, "Selective", GrowthObservation.GrowthConforming, null, env.ActorId));
+
+        await using (var act = fixture.CreateDbContext(FixedTime))
+        {
+            var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() => CreatePhotoService(act, storage).UploadAsync(
+                target, CreatePng(101, 101), "after.png", "image/png", "After step save", null, null, env.ActorId));
+            Assert.Equal(MessageCodes.EvidencePhotoPendingTargetAlreadyRecorded, refusal.Code);
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var photo = Assert.Single(await verify.EvidencePhotos.AsNoTracking().Where(p => p.TestOrderId == env.PathogenOrderId).ToListAsync());
+        var stepId = await verify.WorkflowStepResults.AsNoTracking().Where(r => r.TestOrderId == env.PathogenOrderId && r.StepName == "Selective").Select(r => r.Id).SingleAsync();
+        Assert.Equal(accepted.Id, photo.Id);
+        Assert.Equal(stepId, photo.WorkflowStepResultId);
+        Assert.Null(photo.PendingTargetKey);
+        Assert.False(photo.AddedLater);
+        var audits = await verify.AuditLogs.AsNoTracking().Where(a => a.EntityName == nameof(EvidencePhoto) && a.UserId == env.ActorId).ToListAsync();
+        var audit = Assert.Single(audits, a => a.Action == "Create");
+        Assert.Equal(photo.Id.ToString(), audit.EntityId);
+        Assert.Contains("Before step save", audit.NewValue);
+        Assert.DoesNotContain(audits, a => a.NewValue?.Contains("After step save") == true);
+    }
+
+    private async Task VerifyPendingTimingAsync(bool location, string? plateKey)
+    {
+        var env = await SeedRecordersEnvironmentAsync();
+        var orderId = location ? env.EmCountOrderId : env.CountOrderId;
+        var step = location ? "EM Count" : "Count Step";
+        int? locationId = location ? env.EmCountLocId : null;
+        await using (var arrange = fixture.CreateDbContext(FixedTime))
+        {
+            var testCode = await arrange.TestOrders.Where(o => o.Id == orderId).Select(o => o.TestCode).SingleAsync();
+            var configuredStep = await arrange.TestWorkflowSteps.SingleAsync(s => s.StepName == step && s.TestDefinition!.Code == testCode);
+            configuredStep.PhotoRequired = false;
+            await arrange.SaveChangesAsync();
+        }
+
+        var storage = new InMemoryFileStorageService();
+        var target = new PhotoTarget.Pending(orderId, step, locationId, plateKey);
+        EvidencePhotoDto accepted;
+        await using (var act = fixture.CreateDbContext(FixedTime))
+            accepted = await CreatePhotoService(act, storage).UploadAsync(target, CreatePng(100, 100), "before.png", "image/png", "Before save", null, null, env.ActorId);
+
+        if (location)
+            await RunWorkflow(w => w.RecordBatchResultsAsync(orderId, [new BatchLocationReadings(env.EmCountLocId, [5m])], env.ActorId));
+        else
+            await RunWorkflow(w => w.RecordResultAsync(orderId, step, new CountTestPayload([10m], 1m), env.ActorId));
+
+        await using (var act = fixture.CreateDbContext(FixedTime))
+        {
+            var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() => CreatePhotoService(act, storage).UploadAsync(
+                target, CreatePng(101, 101), "after.png", "image/png", "After save", null, null, env.ActorId));
+            Assert.Equal(MessageCodes.EvidencePhotoPendingTargetAlreadyRecorded, refusal.Code);
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        var photo = Assert.Single(await verify.EvidencePhotos.AsNoTracking().Where(p => p.TestOrderId == orderId).ToListAsync());
+        Assert.Equal(accepted.Id, photo.Id);
+        Assert.Equal(step, photo.StepName);
+        Assert.Null(photo.PendingTargetKey);
+        Assert.Equal(locationId, photo.SampleLocationId);
+        if (!location)
+            Assert.Equal(await verify.CountTestReadings.AsNoTracking().Where(r => r.TestOrderId == orderId && r.StepName == step).Select(r => r.Id).SingleAsync(), photo.CountTestReadingId);
+        Assert.False(photo.AddedLater);
+        Assert.Equal(env.ActorId, photo.UploadedByUserId);
+        Assert.Equal(FixedNow.UtcDateTime, photo.UploadedAtUtc);
+        var audits = await verify.AuditLogs.AsNoTracking().Where(a => a.EntityName == nameof(EvidencePhoto) && a.UserId == env.ActorId).ToListAsync();
+        var creation = Assert.Single(audits, a => a.Action == "Create");
+        Assert.Equal(photo.Id.ToString(), creation.EntityId);
+        Assert.Contains("Before save", creation.NewValue);
+        Assert.DoesNotContain(audits, a => a.NewValue?.Contains("After save") == true);
+    }
+
     private async Task AssertRequiredAndBindAsync(
         InMemoryFileStorageService storage,
         byte[] png,

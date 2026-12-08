@@ -59,7 +59,8 @@ const step = {
   incubationMaxHours: 0,
   temperatureMin: 0,
   temperatureMax: 0,
-  isFinalStep: true
+  isFinalStep: true,
+  photoRequired: true
 } as unknown as TestWorkflowStepDto;
 
 function renderPanel(confirmatoryOutcome: string | null, bench = false, onSubmitted = vi.fn(), sourcePlateResultId: number | null = null) {
@@ -224,6 +225,7 @@ describe("BiochemicalTestPanel", () => {
   });
 
   it.each([
+    ["EvidencePhoto.Required", "Add a plate photo before submitting this step."],
     ["Identification.BiochemicalIsolateRequired", "Record an isolate before submitting this step."],
     ["Identification.BiochemicalFinalRequired", "Record a final identity before submitting this step."],
     ["Identification.BiochemicalTargetDetected", "The target has been identified on this plate."],
@@ -240,6 +242,7 @@ describe("BiochemicalTestPanel", () => {
     const onSubmitted = vi.fn();
     renderPanel("Inconclusive", false, onSubmitted);
 
+    expect(await screen.findByText("Photo required")).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: code.endsWith("ReasonRequired") ? /^Detected/ : /^Not Detected/ }));
     await user.click(screen.getByRole("button", { name: "Submit Result" }));
 

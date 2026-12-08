@@ -18,6 +18,10 @@ import { masterDataOptions, mediaClassLabel, evaluationTypeLabel } from "../../.
 import { tableHeadSx } from "../../../theme";
 import { ChallengeOrganismSourcePicker } from "./components/ChallengeOrganismSourcePicker";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
+import { useOptionalAuth } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
+import { usePhotoRequirement } from "./usePhotoRequirement";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 
@@ -29,6 +33,8 @@ const STATUSES = ["Assigned", "InProgress", "Completed"];
 // the Media lot for routine use (see MediaEvaluationEngine).
 export function MediaEvaluationPage() {
   const { t } = useTranslation("labConfig");
+  const auth = useOptionalAuth();
+  const canExecutePhotos = auth?.permissions.includes(PERMISSIONS.TEST_WORKFLOW_EXECUTE) ?? false;
   const [evaluations, setEvaluations] = useState<MediaEvaluationDetail[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<MediaEvaluationDetail | null>(null);
@@ -44,6 +50,8 @@ export function MediaEvaluationPage() {
     CryovialService.getAll().then(setCryovials);
     masterDataOptions.getEquipment("Incubator").then(setIncubators);
   }, []);
+
+  const photoRequirement = usePhotoRequirement(selected?.media?.material?.sectionId, selected?.evaluationType);
 
   const openDetail = async (id: number) => {
     setMessage(null);
@@ -173,7 +181,12 @@ export function MediaEvaluationPage() {
       >
         {selected && (
           <>
-              {message && <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }}>{message.text}</Alert>}
+              {photoRequirement.failed && (
+              <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={photoRequirement.retry}>{t("common:actions.retry")}</Button>}>
+                {t("common:photos.settingsLoadFailed")}
+              </Alert>
+            )}
+            {message && <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }}>{message.text}</Alert>}
               <Stack spacing={2}>
                 {selected.challenges.length === 0 && (
                   <Alert severity="warning">{t("mediaEvaluation.page.noChallenges")}</Alert>
@@ -306,6 +319,15 @@ export function MediaEvaluationPage() {
                           <Button size="small" variant="contained" onClick={() => recordResult(c)}>{t("mediaEvaluation.page.recordResult")}</Button>
                         </Box>
                       )}
+                      <Box sx={{ mt: 1.5 }}>
+                        <PhotoStrip
+                          compact
+                          target={{ targetType: "MediaChallenge", targetId: c.id }}
+                          photoRequired={photoRequirement.required}
+                          requireAddedLaterReason={Boolean(c.outcome)}
+                          readOnly={!canExecutePhotos || selected.status === "Completed"}
+                        />
+                      </Box>
                     </Paper>
                   );
                 })}

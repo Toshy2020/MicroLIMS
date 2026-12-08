@@ -134,6 +134,25 @@ public sealed class PhotoDerivativesTests
         Assert.Equal(MessageCodes.EvidencePhotoInvalidImage, ex.Code);
     }
 
+    [Fact]
+    public void ToPng_encodes_oriented_png_and_rejects_invalid_bytes()
+    {
+        var derivatives = new PhotoDerivatives();
+        var orientedJpeg = CreateJpegWithExifOrientation(SKEncodedOrigin.RightTop);
+        var pngBytes = derivatives.ToPng(orientedJpeg);
+
+        Assert.True(pngBytes.Length > 8);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, pngBytes[..8]);
+        using var decoded = SKBitmap.Decode(pngBytes);
+        Assert.NotNull(decoded);
+        Assert.Equal(40, decoded.Width);
+        Assert.Equal(20, decoded.Height);
+        AssertCornerColor(decoded, 4, 4, SKColors.Red);
+
+        Assert.Throws<InvalidOperationException>(() => derivatives.ToPng([]));
+        Assert.Throws<InvalidOperationException>(() => derivatives.ToPng([1, 2, 3, 4]));
+    }
+
     private static byte[] CreateMinimalPngHeaderOnly(int width, int height)
     {
         // PNG signature + IHDR chunk + IEND chunk (no IDAT needed for SKCodec header inspection).

@@ -46,7 +46,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             (new PhotoTarget.StepResult(s.UnlockedConfirmatoryStepResultId), false, null),
             (new PhotoTarget.Location(s.UnlockedLocationId, s.SelectiveStepName), false, null),
             (new PhotoTarget.MediaChallenge(s.MediaChallengeId), false, null),
-            (new PhotoTarget.Pending(s.OrderId, s.CountStepName, null, "plate-1"), false, null)
+            (new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName, null, "plate-1"), false, null)
         };
 
         var createdIds = new List<int>();
@@ -164,7 +164,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         EvidencePhotoDto created;
         await using (var act = fixture.CreateDbContext(FixedTime))
             created = await CreateService(act, storage).UploadAsync(
-                new PhotoTarget.Pending(s.OrderId, s.CountStepName),
+                new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName),
                 png, "plate.png", "image/png", "Original caption", null, null, s.ActorId);
 
         // Arbitrary UPDATE, DELETE, TRUNCATE must be rejected by DB triggers.
@@ -216,7 +216,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         EvidencePhotoDto uploaded;
         await using (var act = fixture.CreateDbContext(FixedTime))
             uploaded = await CreateService(act, storage).UploadAsync(
-                new PhotoTarget.Pending(s.OrderId, s.CountStepName),
+                new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName),
                 png, "plate.png", "image/png", "Cap", null, null, s.ActorId);
 
         await using (var act = fixture.CreateDbContext(FixedTime))
@@ -229,7 +229,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         }
 
         await using var assertDb = fixture.CreateDbContext();
-        var listed = await CreateService(assertDb, storage).ListAsync(new PhotoTarget.Pending(s.OrderId, s.CountStepName), s.ActorId);
+        var listed = await CreateService(assertDb, storage).ListAsync(new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName), s.ActorId);
         var item = Assert.Single(listed);
         Assert.Equal(uploaded.Id, item.Id);
         Assert.Equal(FixedNow.UtcDateTime, item.VoidedAtUtc);
@@ -340,11 +340,11 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         var svc = CreateService(act, storage);
 
         var capEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            svc.UploadAsync(new PhotoTarget.Pending(s.OrderId, s.CountStepName), png, "p.png", "image/png", new string('c', 201), null, null, s.ActorId));
+            svc.UploadAsync(new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName), png, "p.png", "image/png", new string('c', 201), null, null, s.ActorId));
         Assert.Equal(MessageCodes.EvidencePhotoCaptionTooLong, capEx.Code);
 
         var timeEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            svc.UploadAsync(new PhotoTarget.Pending(s.OrderId, s.CountStepName), png, "p.png", "image/png", null, new string('t', 101), null, s.ActorId));
+            svc.UploadAsync(new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName), png, "p.png", "image/png", null, new string('t', 101), null, s.ActorId));
         Assert.Equal(MessageCodes.EvidencePhotoDeviceTimeTooLong, timeEx.Code);
     }
 
@@ -362,7 +362,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             (new PhotoTarget.StepResult(s.UnlockedConfirmatoryStepResultId), null),
             (new PhotoTarget.Location(s.UnlockedLocationId, s.SelectiveStepName), null),
             (new PhotoTarget.MediaChallenge(s.MediaChallengeId), null),
-            (new PhotoTarget.Pending(s.OrderId, s.CountStepName, null, "plate-1"), null)
+            (new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName, null, "plate-1"), null)
         };
 
         var pairs = new List<(int FirstId, int SecondId)>();
@@ -407,7 +407,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         var sSample = await SeedScenarioAsync();
         EvidencePhotoDto pSample;
         await using (var act = fixture.CreateDbContext(FixedTime))
-            pSample = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sSample.OrderId, sSample.CountStepName), png1, "p.png", "image/png", null, null, null, sSample.ActorId);
+            pSample = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sSample.PendingOrderId, sSample.CountStepName), png1, "p.png", "image/png", null, null, null, sSample.ActorId);
         await using (var arrange = fixture.CreateDbContext())
         {
             var sample = await arrange.Samples.SingleAsync(x => x.Id == sSample.SampleId);
@@ -418,7 +418,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         {
             var svc = CreateService(act, storage);
             var upEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                svc.UploadAsync(new PhotoTarget.Pending(sSample.OrderId, sSample.CountStepName), png2, "p.png", "image/png", null, null, null, sSample.ActorId));
+                svc.UploadAsync(new PhotoTarget.Pending(sSample.PendingOrderId, sSample.CountStepName), png2, "p.png", "image/png", null, null, null, sSample.ActorId));
             Assert.Equal(MessageCodes.SampleClosedForChanges, upEx.Code);
             var voidEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
                 svc.VoidAsync(pSample.Id, "Void attempt after sample approval", sSample.ActorId));
@@ -431,10 +431,10 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             var sOrd = await SeedScenarioAsync();
             EvidencePhotoDto pOrd;
             await using (var act = fixture.CreateDbContext(FixedTime))
-                pOrd = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sOrd.OrderId, sOrd.CountStepName), png1, "p.png", "image/png", null, null, null, sOrd.ActorId);
+                pOrd = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sOrd.PendingOrderId, sOrd.CountStepName), png1, "p.png", "image/png", null, null, null, sOrd.ActorId);
             await using (var arrange = fixture.CreateDbContext())
             {
-                var ord = await arrange.TestOrders.SingleAsync(x => x.Id == sOrd.OrderId);
+                var ord = await arrange.TestOrders.SingleAsync(x => x.Id == sOrd.PendingOrderId);
                 ord.Status = orderStatus;
                 await arrange.SaveChangesAsync();
             }
@@ -442,7 +442,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             {
                 var svc = CreateService(act, storage);
                 var upEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                    svc.UploadAsync(new PhotoTarget.Pending(sOrd.OrderId, sOrd.CountStepName), png2, "p.png", "image/png", null, null, null, sOrd.ActorId));
+                    svc.UploadAsync(new PhotoTarget.Pending(sOrd.PendingOrderId, sOrd.CountStepName), png2, "p.png", "image/png", null, null, null, sOrd.ActorId));
                 Assert.Equal(MessageCodes.EvidencePhotoSectionClosed, upEx.Code);
                 var voidEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
                     svc.VoidAsync(pOrd.Id, "Void attempt after order closed", sOrd.ActorId));
@@ -456,7 +456,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             var sSig = await SeedScenarioAsync();
             EvidencePhotoDto pSig;
             await using (var act = fixture.CreateDbContext(FixedTime))
-                pSig = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sSig.OrderId, sSig.CountStepName), png1, "p.png", "image/png", null, null, null, sSig.ActorId);
+                pSig = await CreateService(act, storage).UploadAsync(new PhotoTarget.Pending(sSig.PendingOrderId, sSig.CountStepName), png1, "p.png", "image/png", null, null, null, sSig.ActorId);
             await using (var arrange = fixture.CreateDbContext())
             {
                 arrange.SampleSectionSignoffs.Add(new SampleSectionSignoff
@@ -473,7 +473,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             {
                 var svc = CreateService(act, storage);
                 var upEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                    svc.UploadAsync(new PhotoTarget.Pending(sSig.OrderId, sSig.CountStepName), png2, "p.png", "image/png", null, null, null, sSig.ActorId));
+                    svc.UploadAsync(new PhotoTarget.Pending(sSig.PendingOrderId, sSig.CountStepName), png2, "p.png", "image/png", null, null, null, sSig.ActorId));
                 Assert.Equal(MessageCodes.EvidencePhotoSectionClosed, upEx.Code);
                 var voidEx = await Assert.ThrowsAsync<BusinessRuleException>(() =>
                     svc.VoidAsync(pSig.Id, "Void attempt after section signoff terminal", sSig.ActorId));
@@ -538,7 +538,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             outsiderService.UploadAsync(new PhotoTarget.MediaChallenge(s.MediaChallengeId), png, "p.png", "image/png", null, null, null, s.OutsiderId));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            outsiderService.UploadAsync(new PhotoTarget.Pending(s.OrderId, s.CountStepName), png, "p.png", "image/png", null, null, null, s.OutsiderId));
+            outsiderService.UploadAsync(new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName), png, "p.png", "image/png", null, null, null, s.OutsiderId));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             outsiderService.ListAsync(new PhotoTarget.CountReading(s.CountReadingId), s.OutsiderId));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
@@ -560,12 +560,12 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         await using var act = fixture.CreateDbContext(FixedTime);
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             CreateService(act, storage).UploadAsync(
-                new PhotoTarget.Pending(s.OrderId, s.CountStepName),
+                new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName),
                 png, "plate.png", "image/png", null, null, null, s.ActorId));
         Assert.Equal(MessageCodes.CompetencyNotQualified, ex.Code);
 
         await using var assertDb = fixture.CreateDbContext();
-        Assert.Empty(await assertDb.EvidencePhotos.AsNoTracking().Where(p => p.TestOrderId == s.OrderId).ToListAsync());
+        Assert.Empty(await assertDb.EvidencePhotos.AsNoTracking().Where(p => p.TestOrderId == s.PendingOrderId).ToListAsync());
     }
 
     [PostgresFact]
@@ -595,7 +595,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
 
             // Unlocked targets refuse unexpected addedLaterReason.
             var unexpectedPending = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                svc.UploadAsync(new PhotoTarget.Pending(s.OrderId, s.CountStepName), png1, "p.png", "image/png", null, null, "Unexpected reason before reading", s.ActorId));
+                svc.UploadAsync(new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName), png1, "p.png", "image/png", null, null, "Unexpected reason before reading", s.ActorId));
             Assert.Equal(MessageCodes.EvidencePhotoAddedLaterReasonUnexpected, unexpectedPending.Code);
 
             var unexpectedStepResult = await Assert.ThrowsAsync<BusinessRuleException>(() =>
@@ -742,7 +742,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         EvidencePhotoDto photo;
         await using (var act = fixture.CreateDbContext(FixedTime))
             photo = await CreateService(act, storage).UploadAsync(
-                new PhotoTarget.Pending(s.OrderId, s.CountStepName),
+                new PhotoTarget.Pending(s.PendingOrderId, s.CountStepName),
                 png, "p.png", "image/png", null, null, null, s.ActorId);
 
         // Populated database must refuse downgrade.
@@ -815,6 +815,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
         int SectionId,
         int SampleId,
         int OrderId,
+        int PendingOrderId,
         string CountStepName,
         string SelectiveStepName,
         string ConfirmatoryStepName,
@@ -927,6 +928,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             Status = SampleStatus.InTesting
         };
         var order = new TestOrder { Sample = sample, TestCode = testDef.Code, SectionId = lab.Id, CurrentStep = WorkflowStep.Incubating };
+        var pendingOrder = new TestOrder { Sample = sample, TestCode = testDef.Code, SectionId = lab.Id, CurrentStep = WorkflowStep.Incubating };
         var countReading = new CountTestReading
         {
             TestOrder = order,
@@ -982,7 +984,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             Status = ResultStatus.PendingConfirmation
         };
 
-        db.AddRange(testDef, material, media, eval, unlockedChallenge, readChallenge, sample, order,
+        db.AddRange(testDef, material, media, eval, unlockedChallenge, readChallenge, sample, order, pendingOrder,
             countReading, inc1, inc2, selectiveResult, unlockedConfirmatoryResult,
             unlockedLoc, enteredLoc, pendingConfirmatoryLoc);
         await db.SaveChangesAsync();
@@ -994,6 +996,7 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             lab.Id,
             sample.Id,
             order.Id,
+            pendingOrder.Id,
             countStep,
             selectiveStep,
             confirmatoryStep,

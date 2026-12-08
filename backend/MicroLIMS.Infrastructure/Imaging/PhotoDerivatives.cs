@@ -47,6 +47,34 @@ public sealed class PhotoDerivatives : IPhotoDerivatives
         return (display, thumb);
     }
 
+    public byte[] ToPng(byte[] imageBytes)
+    {
+        if (imageBytes is null || imageBytes.Length == 0)
+            throw new InvalidOperationException("Image bytes cannot be empty.");
+
+        using var data = SKData.CreateCopy(imageBytes);
+        using var codec = SKCodec.Create(data)
+            ?? throw new InvalidOperationException("Failed to decode image codec for PNG conversion.");
+
+        if (codec.Info.Width <= 0
+            || codec.Info.Height <= 0
+            || codec.Info.Width > MaxDimension
+            || codec.Info.Height > MaxDimension
+            || (long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        {
+            throw new InvalidOperationException("Image dimensions are invalid or exceed allowed limits.");
+        }
+
+        using var decoded = SKBitmap.Decode(codec)
+            ?? throw new InvalidOperationException("Failed to decode image bitmap for PNG conversion.");
+
+        using var oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
+        using var image = SKImage.FromBitmap(oriented);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidOperationException("Failed to encode image as PNG.");
+        return encoded.ToArray();
+    }
+
     private static SKBitmap ApplyOrientation(SKBitmap source, SKEncodedOrigin origin)
     {
         var w = source.Width;

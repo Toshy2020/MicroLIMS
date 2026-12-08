@@ -389,4 +389,48 @@ public class SampleReportDocumentTests
         Assert.All(pages, p => Assert.Contains("VALUE", p));
         Assert.Contains("V150", pages[^1]);
     }
+
+    [Fact]
+    public void ImageBlock_WrapsLongCaptionAcrossMultipleLinesWithoutTruncation()
+    {
+        var doc = new ReportDocument { Kind = "Test", DocumentId = "IMG-1" };
+        var caption = "SALM — Salmonella typhimurium · Confirmatory Plating · Plate 2 confirmation colonies clear · Uploaded by Ahmed Shawky at 10-May-2030 14:30 UTC · Added later: Re-photographed after lens adjustment";
+        caption += " "
+            + string.Concat(Enumerable.Repeat("The analyst verified the reading against the retained original. ", 10))
+            + new string('W', 220)
+            + " End of added-later reason.";
+        doc.Blocks.Add(new ImageBlock
+        {
+            Png = ReportImageAndWordRenderingTests.Png(300, 180),
+            Caption = caption
+        });
+
+        using var pdf = PdfDocument.Open(new ReportPdfRenderer().Render(doc));
+        var images = pdf.GetPages().SelectMany(p => p.GetImages()).ToList();
+        Assert.Single(images);
+        var words = pdf.GetPages().SelectMany(p => p.GetWords()).ToList();
+        var text = string.Join(" ", words.Select(w => w.Text));
+        Assert.Contains("SALM", text);
+        Assert.Contains("Ahmed Shawky", text);
+        Assert.Contains("Added later: Re-photographed after lens adjustment", text);
+        Assert.Contains("End of added-later reason.", text);
+        var wrappedReference = words.Where(w => w.Text.All(c => c == 'W')).ToList();
+        Assert.True(wrappedReference.Count > 1);
+        Assert.Equal(220, wrappedReference.Sum(w => w.Text.Length));
+        var captionBaselines = pdf.GetPages().SelectMany(p => p.GetWords())
+            .Where(w => w.Text is "SALM" or "adjustment")
+            .Select(w => w.BoundingBox.Bottom)
+            .Distinct().ToList();
+        Assert.Equal(2, captionBaselines.Count);
+        Assert.DoesNotContain("...", text);
+    }
+
+    [Fact]
+    public void ForSample_NeverEmitsImageBlocksByDefault()
+    {
+        var sample = FinishedProduct();
+        var doc = ReportDocumentMapper.ForSample(sample);
+        Assert.Empty(doc.Blocks.OfType<ImageBlock>());
+
+    }
 }

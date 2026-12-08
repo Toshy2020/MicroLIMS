@@ -31,7 +31,8 @@ import {
   PathogenTestingSessionDto,
   GrowthObservation,
   PrimaryObservationInput,
-  MatrixCellInput
+  MatrixCellInput,
+  SessionWorkflowStepDto
 } from "../types/pathogenSessionTypes";
 import { PathogenSessionService } from "../services/PathogenSessionService";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
@@ -47,6 +48,7 @@ import { brandColors } from "../../../theme";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { PhotoStrip } from "../../../components/photos/PhotoStrip";
 
 interface PrimaryCellState {
   sampleLocationId: number;
@@ -71,6 +73,15 @@ function isQuantitativeTest(test: { workflowType: string; testCode: string }): b
     test.testCode.toLowerCase().includes("tamc") ||
     test.testCode.toLowerCase().includes("tymc")
   );
+}
+
+function primaryPhotoStep(steps: SessionWorkflowStepDto[], quantitative: boolean) {
+  const ordered = [...steps].sort((a, b) => b.stepOrder - a.stepOrder);
+  if (quantitative) {
+    return steps.find((step) => step.stepType === "PlateCount" && step.isFinalStep)
+      ?? ordered.find((step) => step.stepType === "PlateCount");
+  }
+  return steps.find((step) => step.stepType === "SelectivePlating") ?? ordered[0];
 }
 
 interface Props {
@@ -682,6 +693,11 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                   const isCellLocked = !testItem.isResultEntryAllowed;
                   const countResult = testItem.countResult;
                   const hasRecordedCountResult = countResult?.reportedResult != null;
+                  const photoStep = primaryPhotoStep(testItem.steps, isQuant);
+                  const matrixCell = session.resultMatrix.find(
+                    (c) => c.sampleLocationId === slocId && c.testCode === testItem.testCode
+                  );
+                  const isCellSaved = Boolean(matrixCell?.primaryObservationId || matrixCell?.enteredAt || hasRecordedCountResult);
 
                   return (
                     <Box key={testItem.testCode} sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}>
@@ -731,6 +747,26 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                           <MenuItem value={GrowthObservation.GrowthNonConforming}>{t("pathogenSession.primaryMatrix.growthNonConforming")}</MenuItem>
                           <MenuItem value={GrowthObservation.GrowthConforming}>{t("pathogenSession.primaryMatrix.growthConforming")}</MenuItem>
                         </TextField>
+                      )}
+                      {(!isCellLocked || isCellSaved) && photoStep?.stepName.trim() && (
+                        <Box sx={{ mt: 1 }}>
+                          <PhotoStrip
+                            compact
+                            target={
+                              isCellSaved
+                                ? { targetType: "Location", targetId: slocId, stepName: photoStep.stepName }
+                                : {
+                                    targetType: "Pending",
+                                    testOrderId: testItem.testOrderId,
+                                    stepName: photoStep.stepName,
+                                    sampleLocationId: slocId
+                                  }
+                            }
+                            photoRequired={Boolean(photoStep.photoRequired)}
+                            requireAddedLaterReason={isCellSaved}
+                            readOnly={isCellLocked}
+                          />
+                        </Box>
                       )}
                     </Box>
                   );
@@ -898,6 +934,34 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                     const val = primaryObservations[key];
                     const isCellLocked = !testItem.isResultEntryAllowed;
 
+                    const countResult = testItem.countResult;
+                    const hasRecordedCountResult = countResult?.reportedResult != null;
+                    const photoStep = primaryPhotoStep(testItem.steps, isQuant);
+                    const matrixCell = session.resultMatrix.find(
+                      (c) => c.sampleLocationId === slocId && c.testCode === testItem.testCode
+                    );
+                    const isCellSaved = Boolean(matrixCell?.primaryObservationId || matrixCell?.enteredAt || hasRecordedCountResult);
+                    const gallery = (!isCellLocked || isCellSaved) && photoStep?.stepName.trim() && (
+                      <Box sx={{ mt: 1, textAlign: "start" }}>
+                        <PhotoStrip
+                          compact
+                          target={
+                            isCellSaved
+                              ? { targetType: "Location", targetId: slocId, stepName: photoStep.stepName }
+                              : {
+                                  targetType: "Pending",
+                                  testOrderId: testItem.testOrderId,
+                                  stepName: photoStep.stepName,
+                                  sampleLocationId: slocId
+                                }
+                          }
+                          photoRequired={Boolean(photoStep.photoRequired)}
+                          requireAddedLaterReason={isCellSaved}
+                          readOnly={isCellLocked}
+                        />
+                      </Box>
+                    );
+
                     // If cell is locked by workflow prerequisite, render clean disabled lock badge
                     if (isCellLocked) {
                       return (
@@ -933,6 +997,7 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                               <span>{testItem.lockReason ?? t("pathogenSession.primaryMatrix.lockedReasonFallback")}</span>
                             </Box>
                           </Tooltip>
+                          {gallery}
                         </TableCell>
                       );
                     }
@@ -942,8 +1007,6 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                       (!isQuant && val.observation !== "")
                     );
 
-                    const countResult = testItem.countResult;
-                    const hasRecordedCountResult = countResult?.reportedResult != null;
 
                     if (isQuant && hasRecordedCountResult && countResult) {
                       const statusToneKey =
@@ -990,6 +1053,7 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                               </Typography>
                             )}
                           </Box>
+                          {gallery}
                         </TableCell>
                       );
                     }
@@ -1073,6 +1137,7 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
                             </MenuItem>
                           </TextField>
                         )}
+                        {gallery}
                       </TableCell>
                     );
                   })}

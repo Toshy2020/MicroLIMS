@@ -59,6 +59,7 @@ export type TestWorkflowStepPayload = {
   targetOrganismId: number | null; phenotypicTestType: string | null; phenotypicTestTypes?: string[];
   stepMedia: { mediaProductId: number; mediaIncubationConditionId: number | null; isRequired: boolean; displayOrder: number }[];
   requiresIncubationTransfer: boolean;
+  photoRequired?: boolean;
   incubationStages: { stageNumber: number; tempMin: number; tempMax: number; incubationMinHours: number; incubationMaxHours: number }[];
 };
 

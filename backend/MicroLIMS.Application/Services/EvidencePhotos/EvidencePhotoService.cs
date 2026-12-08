@@ -192,6 +192,28 @@ public sealed class EvidencePhotoService
         return await ToDtosAsync(rows, ct);
     }
 
+    public async Task<IReadOnlyList<EvidencePhotoDto>> ListForSampleAsync(int sampleId, int userId, CancellationToken ct = default)
+    {
+        await _scope.EnsureSampleAccessAsync(userId, sampleId, ct, SectionAccess.Read);
+        var readableIds = await _scope.GetReadableSectionIdsAsync(userId, ct);
+
+        IQueryable<TestOrder> orderQuery = _db.TestOrders.AsNoTracking().Where(o => o.SampleId == sampleId);
+        if (readableIds is not null)
+            orderQuery = orderQuery.Where(o => readableIds.Contains(o.SectionId));
+
+        var orderIds = await orderQuery.Select(o => o.Id).ToListAsync(ct);
+        if (orderIds.Count == 0)
+            return [];
+
+        var rows = await _db.EvidencePhotos.AsNoTracking()
+            .Where(p => p.TestOrderId != null && orderIds.Contains(p.TestOrderId.Value))
+            .OrderBy(p => p.UploadedAtUtc)
+            .ThenBy(p => p.Id)
+            .ToListAsync(ct);
+
+        return await ToDtosAsync(rows, ct);
+    }
+
     public async Task<(byte[] Bytes, string ContentType)> GetDisplayAsync(int photoId, int userId, CancellationToken ct = default)
     {
         var photo = await LoadReadablePhotoAsync(photoId, userId, ct);
@@ -411,13 +433,7 @@ public sealed class EvidencePhotoService
                     ? await RequireTestOrderCompetencyAndSopAsync(userId, loc.TestOrderId, captureSop, ct)
                     : null;
 
-                var isLocked = loc.EnteredAt is not null;
-                if (isLocked && matchedStepType == StepType.ConfirmatoryPlating)
-                {
-                    var hasConfirmatoryObservation = await _db.ConfirmatoryPlateObservations.AsNoTracking()
-                        .AnyAsync(p => p.SampleLocationId == loc.Id && p.LocationPathogenObservation!.TestOrderId == loc.TestOrderId, ct);
-                    isLocked = hasConfirmatoryObservation || loc.Status != ResultStatus.PendingConfirmation;
-                }
+                var isLocked = await IsLocationReadingRecordedAsync(loc.Id, loc.TestOrderId, loc.EnteredAt, loc.Status, matchedStepType, ct);
 
                 return new ResolvedTarget(loc.TestOrderId, null, null, null, loc.Id, null, null, null, trimmedStep, isLocked, auditReason);
             }
@@ -455,26 +471,42 @@ public sealed class EvidencePhotoService
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException(MessageCodes.EvidencePhotoTargetNotFound, "The target reading for this evidence photo was not found.");
 
-                var stepExists = await _db.TestWorkflowSteps.AsNoTracking()
-                    .AnyAsync(s => s.TestDefinition!.Code == order.TestCode && s.StepName == trimmedStep, ct);
-                if (!stepExists)
+                var stepType = await _db.TestWorkflowSteps.AsNoTracking()
+                    .Where(s => s.TestDefinition!.Code == order.TestCode && s.StepName == trimmedStep)
+                    .Select(s => (StepType?)s.StepType)
+                    .FirstOrDefaultAsync(ct);
+                if (stepType is null)
                     throw new BusinessRuleException(MessageCodes.EvidencePhotoInvalidTarget, "The evidence photo target is invalid or incomplete.");
 
-                if (sampleLocationId is int locId)
-                {
-                    var locBelongs = await _db.SampleLocations.AsNoTracking()
-                        .AnyAsync(l => l.Id == locId && l.TestOrderId == order.Id, ct);
-                    if (!locBelongs)
-                        throw new BusinessRuleException(MessageCodes.EvidencePhotoInvalidTarget, "The evidence photo target is invalid or incomplete.");
-                }
+                var location = sampleLocationId is int locId
+                    ? await _db.SampleLocations.AsNoTracking()
+                        .Where(l => l.Id == locId && l.TestOrderId == order.Id)
+                        .Select(l => new { l.Id, l.EnteredAt, l.Status })
+                        .SingleOrDefaultAsync(ct)
+                    : null;
+                if (sampleLocationId is not null && location is null)
+                    throw new BusinessRuleException(MessageCodes.EvidencePhotoInvalidTarget, "The evidence photo target is invalid or incomplete.");
 
                 await _scope.EnsureTestOrderAccessAsync(userId, order.Id, ct, access);
                 string? auditReason = forWrite
                     ? await RequireTestOrderCompetencyAndSopAsync(userId, order.Id, captureSop, ct)
                     : null;
 
-                var pendingListPrefix = sampleLocationId is null && string.IsNullOrWhiteSpace(plateKey)
-                    ? $"{pendingKey}:loc:0:"
+                // Binding consumes all plate keys under the same step and location prefix.
+                if (forWrite && (location is not null
+                    ? await IsLocationReadingRecordedAsync(location.Id, order.Id, location.EnteredAt, location.Status, stepType, ct)
+                    : await _db.CountTestReadings.AsNoTracking().AnyAsync(r => r.TestOrderId == order.Id && r.StepName == trimmedStep, ct)
+                        || await _db.WorkflowStepResults.AsNoTracking().AnyAsync(r => r.TestOrderId == order.Id && r.StepName == trimmedStep
+                            && (r.StepType != StepType.ConfirmatoryPlating || r.ConfirmatoryResult != null), ct)))
+                {
+                    throw new BusinessRuleException(MessageCodes.EvidencePhotoPendingTargetAlreadyRecorded,
+                        "This reading is already saved. Add the photo to the saved reading and provide a reason.");
+                }
+
+                var pendingListPrefix = string.IsNullOrWhiteSpace(plateKey)
+                    ? (sampleLocationId is int lid
+                        ? PhotoTarget.PendingPrefixForLocation(order.Id, trimmedStep, lid)
+                        : $"{pendingKey}:loc:0:")
                     : null;
 
                 return new ResolvedTarget(order.Id, null, null, null, null, null, pendingKey, pendingListPrefix, trimmedStep, IsLocked: false, auditReason);
@@ -483,6 +515,16 @@ public sealed class EvidencePhotoService
             default:
                 throw new BusinessRuleException(MessageCodes.EvidencePhotoInvalidTarget, "The evidence photo target is invalid or incomplete.");
         }
+    }
+
+    private async Task<bool> IsLocationReadingRecordedAsync(
+        int locationId, int orderId, DateTime? enteredAt, ResultStatus? status, StepType? stepType, CancellationToken ct)
+    {
+        if (enteredAt is null) return false;
+        if (stepType != StepType.ConfirmatoryPlating || status != ResultStatus.PendingConfirmation) return true;
+
+        return await _db.ConfirmatoryPlateObservations.AsNoTracking()
+            .AnyAsync(p => p.SampleLocationId == locationId && p.LocationPathogenObservation!.TestOrderId == orderId, ct);
     }
 
     private async Task<string?> RequireTestOrderCompetencyAndSopAsync(int userId, int testOrderId, bool captureSop, CancellationToken ct)

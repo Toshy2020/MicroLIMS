@@ -66,6 +66,7 @@ export interface TestWorkflowStepDto {
   temperatureMin: number;
   temperatureMax: number;
   isFinalStep: boolean;
+  photoRequired?: boolean;
   requiresIncubationTransfer?: boolean;
   incubationStages?: {
     stageNumber: number;
@@ -140,6 +141,8 @@ export interface PreviousStepDetail {
 }
 
 export interface CompletedStepSummary {
+  countReadingId?: number | null;
+  workflowStepResultId?: number | null;
   stepOrder: number;
   stepName: string;
   stepType: StepType;

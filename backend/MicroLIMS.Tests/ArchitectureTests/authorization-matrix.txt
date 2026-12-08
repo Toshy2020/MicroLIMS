@@ -401,6 +401,7 @@ EscalationRulesController.Replace(Int32, ReplaceEscalationRuleRequest, Cancellat
 EscalationRulesController.Retire(Int32, CancellationToken): SectionHead,QcManager
 EvidencePhotosController.GetAll(String, Nullable`1, Nullable`1, String, Nullable`1, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EvidencePhotosController.GetDisplay(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EvidencePhotosController.GetForSample(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EvidencePhotosController.GetOriginal(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EvidencePhotosController.GetThumb(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EvidencePhotosController.Upload(IFormFile, String, Nullable`1, Nullable`1, String, Nullable`1, String, String, String, String, CancellationToken): SectionHead,Reviewer,Analyst
@@ -875,7 +876,7 @@ SamplePreparationController.WhereUsed(Nullable`1, Nullable`1, Nullable`1, Cancel
 SampleReviewController.Complete(Int32, CompleteSampleReviewRequest, CancellationToken): SectionHead,Reviewer
 SampleReviewController.ReturnTestToAnalyst(Int32, ReturnTestToAnalystRequest): SectionHead,Reviewer
 SampleSummaryController.GetSummary(Int32, Boolean, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-SampleSummaryController.GetSummaryPdf(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleSummaryController.GetSummaryPdf(Int32, Boolean, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleSummaryController.GetSummaryWord(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleTrackingController.Get(SampleTrackingFilterDto): SystemAdministrator,SectionHead,Qa,RdManager
 ScanController.Resolve(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager

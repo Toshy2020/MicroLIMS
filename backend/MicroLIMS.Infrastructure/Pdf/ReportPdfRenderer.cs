@@ -169,8 +169,12 @@ public class ReportPdfRenderer
     {
         var (pxW, pxH, rgb) = PngRaster.DecodeToRgb(b.Png);
         var id = _c.AddImage(pxW, pxH, rgb);
-        var captionH = string.IsNullOrWhiteSpace(b.Caption) ? 0 : 12.0;
-        var maxH = PageBottom - PdfCanvas.MarginTop - 14 - captionH - BlockGap;
+        var wrapped = string.IsNullOrWhiteSpace(b.Caption)
+            ? new List<string>()
+            : WrapImageCaption(b.Caption).ToList();
+        var captionLines = wrapped.Take(3).ToList();
+        var captionH = captionLines.Count > 0 ? captionLines.Count * 10.0 + 2 : 0;
+        var maxH = PageBottom - PdfCanvas.MarginTop - 14 - captionH - BlockGap - 2;
         var w = Math.Min(Width, pxW / 2.0);
         var h = w * pxH / pxW;
         if (h > maxH) { h = maxH; w = h * pxW / pxH; }
@@ -180,12 +184,50 @@ public class ReportPdfRenderer
         _c.DrawImage(id, x, _y, w, h);
         _c.StrokeRect(x, _y, w, h, Border, 0.5);
         _y += h + 2;
-        if (captionH > 0)
+        if (captionLines.Count > 0)
         {
-            _c.Text(_c.Ellipsize(b.Caption!, Width, 7.5, PdfFont.Regular), Left, _y + 1, 7.5, PdfFont.Regular, TextTertiary, PdfAlign.Center, Width);
+            for (var i = 0; i < captionLines.Count; i++)
+                _c.Text(captionLines[i], Left, _y + 1 + i * 10.0, 7.5, PdfFont.Regular, TextTertiary, PdfAlign.Center, Width);
             _y += captionH;
         }
+        // Keep up to three lines with the image. Continue long metadata as
+        // text so a full caption or added-later reason remains in the report.
+        foreach (var line in wrapped.Skip(captionLines.Count))
+        {
+            EnsureSpace(10);
+            _c.Text(line, Left, _y + 1, 7.5, PdfFont.Regular, TextTertiary, PdfAlign.Center, Width);
+            _y += 10;
+        }
         _y += BlockGap;
+    }
+
+    private IEnumerable<string> WrapImageCaption(string caption)
+    {
+        foreach (var line in _c.WrapText(caption, Width, 7.5, PdfFont.Regular))
+        {
+            if (_c.MeasureText(line, 7.5, PdfFont.Regular) <= Width)
+            {
+                yield return line;
+                continue;
+            }
+
+            // WrapText breaks at spaces. Preserve long unbroken values,
+            // such as a reference pasted into a caption, within the margins.
+            var start = 0;
+            double width = 0;
+            for (var i = 0; i < line.Length; i++)
+            {
+                var nextWidth = _c.MeasureText(line[i].ToString(), 7.5, PdfFont.Regular);
+                if (width + nextWidth > Width)
+                {
+                    yield return line[start..i];
+                    start = i;
+                    width = 0;
+                }
+                width += nextWidth;
+            }
+            yield return line[start..];
+        }
     }
 
     private void DrawParagraph(string text)

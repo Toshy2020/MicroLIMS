@@ -39,6 +39,13 @@ public class EvidencePhotosController : ControllerBase
         return Ok(ApiResponse<object>.Ok(photos));
     }
 
+    [HttpGet("sample/{sampleId:int}")]
+    public async Task<IActionResult> GetForSample(int sampleId, CancellationToken ct = default)
+    {
+        var photos = await _service.ListForSampleAsync(sampleId, CurrentUserId, ct);
+        return Ok(ApiResponse<object>.Ok(photos));
+    }
+
     [Authorize(Policy = PermissionConstants.TestWorkflowExecute)]
     [HttpPost]
     [RequestSizeLimit(31_457_280)]

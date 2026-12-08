@@ -890,6 +890,20 @@
         "codeChanged": "Media product code changed successfully."
       }
     },
+    "evaluationPhotoSettings": {
+      "title": "Media Evaluation Photo Requirements",
+      "subtitle": "Require plate evidence photos before recording media evaluation challenge results in each laboratory section.",
+      "loadError": "Could not load media evaluation photo settings.",
+      "saveError": "Could not update media evaluation photo setting.",
+      "saved": "Photo requirement updated for {{section}} ({{evaluationType}}).",
+      "empty": "No laboratory sections available.",
+      "readOnlyHint": "View-only access. Managers with Master Data permissions can modify photo requirements.",
+      "evaluationTypes": {
+        "GrowthPromotion": "Growth Promotion",
+        "IndicationInhibition": "Indication / Inhibition",
+        "EnrichmentCharacteristics": "Enrichment Characteristics"
+      }
+    },
     "productFilterBar": {
       "placeholder": "Search by media name or code...",
       "ariaLabel": "Search by media name or code",

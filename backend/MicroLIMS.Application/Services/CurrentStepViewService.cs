@@ -395,6 +395,7 @@ public class CurrentStepViewService
                     temperatureMin = tempMin,
                     temperatureMax = tempMax,
                     current.Step.IsFinalStep,
+                    current.Step.PhotoRequired,
                     current.Step.RequiresIncubationTransfer,
                     stepMedia = current.Step.StepMedia.OrderBy(m => m.DisplayOrder).Select(m => new
                     {
@@ -459,6 +460,7 @@ public class CurrentStepViewService
                 temperatureMin = tempMin,
                 temperatureMax = tempMax,
                 current.Step.IsFinalStep,
+                current.Step.PhotoRequired,
                 current.Step.RequiresIncubationTransfer,
                 // The operative incubation window/temperature for this
                 // medium, per the Media Configuration Migration's Test

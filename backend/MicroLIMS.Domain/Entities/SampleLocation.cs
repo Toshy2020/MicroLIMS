@@ -59,4 +59,5 @@ public class SampleLocation
 
     public DateTime? EnteredAt { get; set; }
     public int? EnteredByUserId { get; set; }
+    public bool PhotoRequiredAtReading { get; set; }
 }

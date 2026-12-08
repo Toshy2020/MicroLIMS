@@ -40,7 +40,8 @@ public static class AssignedTestStepBuilder
                 stepWindow?.TempMax ?? 0,
                 isDone,
                 outcome,
-                inc?.CompletedAt ?? res?.SubmittedAtUtc));
+                inc?.CompletedAt ?? res?.SubmittedAtUtc,
+                s.PhotoRequired));
         }
 
         return stepDtos;

@@ -136,7 +136,8 @@ public record SessionWorkflowStepDto(
     decimal TemperatureMax,
     bool IsCompleted,
     string? Outcome,
-    DateTime? CompletedAt);
+    DateTime? CompletedAt,
+    bool PhotoRequired = false);
 
 public record SharedTsbStateDto(
     bool IsStarted,

@@ -36,6 +36,8 @@ public class TestWorkflowStep : IVersionedEntity
 
     public bool IsFinalStep { get; set; }
 
+    public bool PhotoRequired { get; set; }
+
     public StepType StepType { get; set; }
 
     // Required for SelectivePlating and ConfirmatoryPlating; null otherwise.

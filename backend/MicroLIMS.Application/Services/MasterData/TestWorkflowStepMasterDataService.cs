@@ -73,6 +73,7 @@ public class TestWorkflowStepMasterDataService
                 phenotypicTestTypes = s.PhenotypicTests.OrderBy(t => t.DisplayOrder).Select(t => t.PhenotypicTestType),
                 s.IncubationMinHours, s.IncubationMaxHours, s.TemperatureMin, s.TemperatureMax,
                 s.IsFinalStep,
+                s.PhotoRequired,
                 stepType = s.StepType.ToString(),
                 s.TargetOrganismId,
                 targetOrganism = s.TargetOrganism == null ? null : new { s.TargetOrganism.Id, name = s.TargetOrganism.ScientificName },
@@ -128,7 +129,7 @@ public class TestWorkflowStepMasterDataService
             TestDefinitionId = id, StepOrder = nextOrder, StepName = request.StepName,
             IncubationMinHours = incMin, IncubationMaxHours = incMax,
             TemperatureMin = tempMin, TemperatureMax = tempMax,
-            IsFinalStep = request.IsFinalStep, StepType = request.StepType, TargetOrganismId = request.TargetOrganismId,
+            IsFinalStep = request.IsFinalStep, PhotoRequired = request.PhotoRequired, StepType = request.StepType, TargetOrganismId = request.TargetOrganismId,
             RequiresIncubationTransfer = request.RequiresIncubationTransfer,
             ConfirmatoryMediaCount = request.ConfirmatoryMediaCount ?? 1,
             PhenotypicTestType = request.PhenotypicTestType
@@ -185,6 +186,7 @@ public class TestWorkflowStepMasterDataService
         step.TemperatureMin = tempMin;
         step.TemperatureMax = tempMax;
         step.IsFinalStep = request.IsFinalStep;
+        step.PhotoRequired = request.PhotoRequired;
         step.StepType = request.StepType;
         step.TargetOrganismId = request.TargetOrganismId;
         step.RequiresIncubationTransfer = request.RequiresIncubationTransfer;
@@ -396,6 +398,14 @@ public class TestWorkflowStepMasterDataService
     // one rule that spans the whole template rather than a single step.
     private async Task ValidateStepRulesAsync(int testDefinitionId, int? excludeStepId, TestWorkflowStep candidate, CancellationToken cancellationToken)
     {
+        if (candidate.PhotoRequired && candidate.StepType is not (
+            StepType.PlateCount or StepType.SelectivePlating or StepType.ConfirmatoryPlating or StepType.BiochemicalTest))
+        {
+            throw new BusinessRuleException(
+                MessageCodes.EvidencePhotoStepTypeNotSupported,
+                "Photos cannot be required on this workflow step type.");
+        }
+
         var errors = WorkflowTemplateValidator.Validate(candidate);
         if (errors.Count > 0)
             throw new BusinessRuleException(

@@ -5,6 +5,7 @@ using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -24,12 +25,18 @@ public class MediaMasterDataController : ControllerBase
     private readonly MediaMasterDataService _service;
     private readonly MediaProductService _mediaProductService;
     private readonly MediaIncubationConditionService _mediaIncubationConditionService;
+    private readonly MediaEvaluationPhotoSettingService _photoSettingService;
 
-    public MediaMasterDataController(MediaMasterDataService service, MediaProductService mediaProductService, MediaIncubationConditionService mediaIncubationConditionService)
+    public MediaMasterDataController(
+        MediaMasterDataService service,
+        MediaProductService mediaProductService,
+        MediaIncubationConditionService mediaIncubationConditionService,
+        MediaEvaluationPhotoSettingService photoSettingService)
     {
         _service = service;
         _mediaProductService = mediaProductService;
         _mediaIncubationConditionService = mediaIncubationConditionService;
+        _photoSettingService = photoSettingService;
     }
 
     private int CurrentUserId => int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid) ? uid : 0;
@@ -113,4 +120,14 @@ public class MediaMasterDataController : ControllerBase
     [HttpDelete("media-configurations/{id}")]
     public async Task<IActionResult> DeleteMediaConfiguration(int id) =>
         Ok(ApiResponse<object>.Ok(await _service.DeleteMediaConfigurationAsync(id)));
+
+    // ---- Media Evaluation Photo Settings ----
+    [HttpGet("media-evaluation-photo-settings")]
+    public async Task<IActionResult> GetMediaEvaluationPhotoSettings([FromQuery] int? sectionId = null, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _photoSettingService.GetSettingsAsync(CurrentUserId, sectionId, ct)));
+
+    [Authorize(Policy = PermissionConstants.MasterDataManage)]
+    [HttpPut("media-evaluation-photo-settings")]
+    public async Task<IActionResult> UpdateMediaEvaluationPhotoSetting(UpdateMediaEvaluationPhotoSettingRequest request, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _photoSettingService.UpsertSettingAsync(CurrentUserId, request, ct)));
 }

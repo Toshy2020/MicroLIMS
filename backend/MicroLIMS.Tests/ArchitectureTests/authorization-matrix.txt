@@ -399,6 +399,12 @@ EscalationRulesController.Create(CreateEscalationRuleRequest, CancellationToken)
 EscalationRulesController.List(Nullable`1, Boolean, CancellationToken): SectionHead,QcManager
 EscalationRulesController.Replace(Int32, ReplaceEscalationRuleRequest, CancellationToken): SectionHead,QcManager
 EscalationRulesController.Retire(Int32, CancellationToken): SectionHead,QcManager
+EvidencePhotosController.GetAll(String, Nullable`1, Nullable`1, String, Nullable`1, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EvidencePhotosController.GetDisplay(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EvidencePhotosController.GetOriginal(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EvidencePhotosController.GetThumb(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EvidencePhotosController.Upload(IFormFile, String, Nullable`1, Nullable`1, String, Nullable`1, String, String, String, String, CancellationToken): SectionHead,Reviewer,Analyst
+EvidencePhotosController.Void(Int32, VoidEvidencePhotoRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ExpectedSampleController.List(CancellationToken, Int32, Int32): SectionHead,Reviewer,Analyst
 ExpectedSampleController.Receive(Int32, ReceiveFromExpectedRequest, CancellationToken): SectionHead,Reviewer,Analyst
 ExportsController.Log(LogListExportRequest, CancellationToken): SectionHead,Reviewer,QcManager
@@ -587,10 +593,12 @@ MediaMasterDataController.DeleteMediaConfiguration(Int32): SystemAdministrator,S
 MediaMasterDataController.DeleteMediaIncubationCondition(Int32): SystemAdministrator,SectionHead
 MediaMasterDataController.DeleteMediaProduct(Int32): SystemAdministrator,SectionHead
 MediaMasterDataController.GetMediaConfigurations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+MediaMasterDataController.GetMediaEvaluationPhotoSettings(Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MediaMasterDataController.GetMediaIncubationConditions(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MediaMasterDataController.GetMediaProducts(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MediaMasterDataController.SetMediaProductActive(Int32, Boolean): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaConfiguration(Int32, UpdateMediaConfigurationRequest): SystemAdministrator,SectionHead
+MediaMasterDataController.UpdateMediaEvaluationPhotoSetting(UpdateMediaEvaluationPhotoSettingRequest, CancellationToken): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaIncubationCondition(Int32, UpdateMediaIncubationConditionRequest): SystemAdministrator,SectionHead
 MediaMasterDataController.UpdateMediaProduct(Int32, UpdateMediaProductRequest): SystemAdministrator,SectionHead
 MessageController.CreateConversation(CreateConversationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager

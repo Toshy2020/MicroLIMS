@@ -5,6 +5,7 @@ using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -47,13 +48,15 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
     private readonly MaterialService _materialService;
     private readonly IUserSectionScopeService _scope;
     private readonly TimeProvider _time;
+    private readonly PhotoRequirementService _photoRequirement;
 
-    public MediaEvaluationEngine(IMicroLimsDbContext db, MaterialService materialService, IUserSectionScopeService scope, TimeProvider? timeProvider = null)
+    public MediaEvaluationEngine(IMicroLimsDbContext db, MaterialService materialService, IUserSectionScopeService scope, TimeProvider? timeProvider = null, PhotoRequirementService? photoRequirement = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _materialService = materialService;
         _scope = scope;
+        _photoRequirement = photoRequirement ?? new PhotoRequirementService(db);
     }
 
     // Links the challenge to a vial already thawed out of an approved,
@@ -391,6 +394,8 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
 
         challenge.ReadAt = _time.GetUtcNow().UtcDateTime;
         challenge.ReadByUserId = request.UserId;
+        challenge.PhotoRequiredAtReading = await _photoRequirement.EnsureMediaChallengeAsync(
+            challenge.Id, evaluation.Media!.Material!.SectionId, evaluation.EvaluationType);
 
         // The per-challenge incubation ends the moment its result is
         // read - each challenge owns exactly one Incubation row (set up

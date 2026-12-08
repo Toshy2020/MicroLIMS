@@ -96,4 +96,5 @@ public class MediaEvaluationChallenge
     public EvaluationOutcome? Outcome { get; set; }
     public DateTime? ReadAt { get; set; }
     public int? ReadByUserId { get; set; }
+    public bool PhotoRequiredAtReading { get; set; }
 }

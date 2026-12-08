@@ -44,7 +44,7 @@ public class DocumentEffectiveDateWorker : BackgroundService
             intervalMinutes = DefaultIntervalMinutes;
         }
 
-        var interval = TimeSpan.FromMinutes(intervalMinutes);
+        var interval = WorkerIntervals.Apply(TimeSpan.FromMinutes(intervalMinutes), _configuration);
         _logger.LogInformation(
             "[{Worker}] Configured evaluation interval: {Minutes} minute(s).",
             ProcessName, intervalMinutes);

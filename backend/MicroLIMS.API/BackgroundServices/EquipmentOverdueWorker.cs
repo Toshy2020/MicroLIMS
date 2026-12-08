@@ -41,7 +41,7 @@ public class EquipmentOverdueWorker : BackgroundService
         }
 
         _logger.LogInformation("[{Worker}] Starting. Every {Minutes} minutes.", ProcessName, IntervalMinutes);
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(IntervalMinutes));
+        using var timer = new PeriodicTimer(WorkerIntervals.Apply(TimeSpan.FromMinutes(IntervalMinutes), _configuration));
 
         // First scan shortly after start, then on the timer.
         try

@@ -15,20 +15,22 @@ public class DirectoryLeaverWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<DirectoryLeaverWorker> _logger;
     private readonly IBackgroundJobRunRecorder? _recorder;
+    private readonly TimeSpan _interval;
 
     public DirectoryLeaverWorker(
         IServiceScopeFactory scopeFactory, ILogger<DirectoryLeaverWorker> logger,
-        IBackgroundJobRunRecorder? recorder = null)
+        IBackgroundJobRunRecorder? recorder = null, IConfiguration? configuration = null)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
         _recorder = recorder;
+        _interval = WorkerIntervals.Apply(Interval, configuration);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("[{Worker}] Starting. Every {Minutes} minutes.", ProcessName, Interval.TotalMinutes);
-        using var timer = new PeriodicTimer(Interval);
+        _logger.LogInformation("[{Worker}] Starting. Every {Minutes} minutes.", ProcessName, _interval.TotalMinutes);
+        using var timer = new PeriodicTimer(_interval);
         try
         {
             do

@@ -18,20 +18,22 @@ public class NotificationWorker : BackgroundService
     private readonly ILogger<NotificationWorker> _logger;
     private readonly SemaphoreSlim _concurrencyLock = new(1, 1);
     private readonly IBackgroundJobRunRecorder? _recorder;
+    private readonly TimeSpan _interval;
 
     public NotificationWorker(
         IServiceScopeFactory scopeFactory,
         ILogger<NotificationWorker> logger,
-        IBackgroundJobRunRecorder? recorder = null)
+        IBackgroundJobRunRecorder? recorder = null, IConfiguration? configuration = null)
     {
         _recorder = recorder;
+        _interval = WorkerIntervals.Apply(Interval, configuration);
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("[{Worker}] Background service is starting. Every {Minutes} minute(s).", ProcessName, Interval.TotalMinutes);
+        _logger.LogInformation("[{Worker}] Background service is starting. Every {Minutes} minute(s).", ProcessName, _interval.TotalMinutes);
 
         try
         {
@@ -46,7 +48,7 @@ public class NotificationWorker : BackgroundService
             _logger.LogError(ex, "[{Worker}] Unhandled error during startup cycle.", ProcessName);
         }
 
-        using var timer = new PeriodicTimer(Interval);
+        using var timer = new PeriodicTimer(_interval);
 
         while (!stoppingToken.IsCancellationRequested)
         {

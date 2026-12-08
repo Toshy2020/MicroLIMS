@@ -7,14 +7,15 @@ using MicroLIMS.Application.Services.EmAnalytics;
 
 namespace MicroLIMS.API.BackgroundServices;
 
-public sealed class EmTrendWorker(IServiceScopeFactory scopes, TimeProvider time, IBackgroundJobRunRecorder recorder) : BackgroundService
+public sealed class EmTrendWorker(IServiceScopeFactory scopes, TimeProvider time, IBackgroundJobRunRecorder recorder,
+    IConfiguration? configuration = null) : BackgroundService
 {
     public const string ProcessName = EmTrendFiringService.ProcessName;
     private DateOnly? _lastNightlyDate;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5), time);
+        using var timer = new PeriodicTimer(WorkerIntervals.Apply(TimeSpan.FromMinutes(5), configuration), time);
         try
         {
             do

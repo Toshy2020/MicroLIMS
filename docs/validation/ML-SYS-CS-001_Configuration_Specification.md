@@ -40,6 +40,7 @@ Set as environment variables on the API host (Render). A double underscore (`__`
 | `RateLimiting:Authentication:PermitLimit` | `20` (default) | Sign-in attempts per client per window |
 | `MaterialDocuments:MaxFileSizeBytes` | 25 MB (default) | |
 | `ErrorMonitoring:*` | Defaults from `appsettings.json` | Error-log retention only |
+| `Workers:MinimumIntervalMinutes` | Not set (`0`) | Demo or free-tier hosting only: every background worker waits at least this many minutes between passes, which delays notifications, e-mails and overdue checks. Never set in PROD. |
 | `APPLY_MIGRATIONS` | `true` for the first start-up, then `false` | Database migrations run at start-up while `true` (DEPLOYMENT.md, step 2) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:Username`, `Smtp:FromAddress`, `Smtp:EnableSsl` | As agreed with IT, or not set | Optional. When `Smtp:Host` is empty, password-reset and alert e-mails are not sent. |
 

@@ -20,34 +20,29 @@ public sealed record ProvenanceSummaryDto(
     int InstrumentOcrCount,
     IReadOnlyList<ProvenanceFieldEntryDto> Entries);
 
+internal sealed record ProvenanceValueEntry(ProvenanceFieldEntryDto Entry, string? Value, string? Unit);
+
 internal static class ProvenanceSummaryExtractor
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    // The UV and titration recorders write their snapshots with SnapshotJson.Options (enums as words); weight variation
+    // writes numbers. The converter reads both, so neither shape is dropped.
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
 
     public static ProvenanceSummaryDto? Extract(AnalysisDetailDto? analysis)
     {
         if (analysis is null) return null;
 
-        var entries = new Dictionary<string, ProvenanceFieldEntryDto>(StringComparer.Ordinal);
+        var found = ReadEntries(
+            analysis.ConditionsJson,
+            analysis.ParameterResults.Select(p => p.CalculationJson).ToList(),
+            analysis.AnalysisType);
+        if (found.Count == 0) return null;
 
-        if (!string.IsNullOrWhiteSpace(analysis.ConditionsJson))
-        {
-            TryReadDocument(analysis.ConditionsJson, entries, prefix: null);
-        }
-
-        for (var i = 0; i < analysis.ParameterResults.Count; i++)
-        {
-            var pr = analysis.ParameterResults[i];
-            if (string.IsNullOrWhiteSpace(pr.CalculationJson)) continue;
-            var prefix = analysis.AnalysisType == WorkflowType.UvSpectrophotometry && analysis.ParameterResults.Count > 1
-                ? $"Param[{i + 1}]."
-                : null;
-            TryReadDocument(pr.CalculationJson, entries, prefix);
-        }
-
-        if (entries.Count == 0) return null;
-
-        var list = entries.Values.ToList();
+        var list = found.Select(f => f.Entry).ToList();
         return new ProvenanceSummaryDto(
             TotalCount: list.Count,
             InstrumentCount: list.Count(e => e.Source == ValueSource.Instrument),
@@ -56,7 +51,33 @@ internal static class ProvenanceSummaryExtractor
             Entries: list);
     }
 
-    private static void TryReadDocument(string json, Dictionary<string, ProvenanceFieldEntryDto> entries, string? prefix)
+    // The same entries, in the same order and with the same keys, read from raw snapshot JSON, each with the
+    // value stored beside its provenance (the exact sibling property, read case-insensitively; null when the
+    // snapshot stores none) and that value's unit from its name (Mg, G).
+    internal static IReadOnlyList<ProvenanceValueEntry> ReadEntries(
+        string? conditionsJson, IReadOnlyList<string?> calculationJsons, WorkflowType analysisType)
+    {
+        var entries = new Dictionary<string, ProvenanceValueEntry>(StringComparer.Ordinal);
+
+        if (!string.IsNullOrWhiteSpace(conditionsJson))
+        {
+            TryReadDocument(conditionsJson, entries, prefix: null);
+        }
+
+        for (var i = 0; i < calculationJsons.Count; i++)
+        {
+            var calculationJson = calculationJsons[i];
+            if (string.IsNullOrWhiteSpace(calculationJson)) continue;
+            var prefix = analysisType == WorkflowType.UvSpectrophotometry && calculationJsons.Count > 1
+                ? $"Param[{i + 1}]."
+                : null;
+            TryReadDocument(calculationJson, entries, prefix);
+        }
+
+        return entries.Values.ToList();
+    }
+
+    private static void TryReadDocument(string json, Dictionary<string, ProvenanceValueEntry> entries, string? prefix)
     {
         try
         {
@@ -64,8 +85,8 @@ internal static class ProvenanceSummaryExtractor
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
             var root = doc.RootElement;
 
-            TryAddFromProperty(root, "standardWeightProvenance", "StandardWeightMg", entries);
-            TryAddFromProperty(root, "actualWeightProvenance", "ActualWeightG", entries);
+            TryAddFromProperty(root, "standardWeightProvenance", "StandardWeightMg", entries, "standardWeightMg");
+            TryAddFromProperty(root, "actualWeightProvenance", "ActualWeightG", entries, "actualWeightG");
             if (TryGetPropertyIgnoreCase(root, "resultProvenance", out var resultProv))
             {
                 var subject = TryGetStringIgnoreCase(root, "element")
@@ -83,14 +104,14 @@ internal static class ProvenanceSummaryExtractor
 
             if (TryGetPropertyIgnoreCase(root, "standard", out var std) && std.ValueKind == JsonValueKind.Object)
             {
-                TryAddFromProperty(std, "weightProvenance", "StandardWeight", entries);
+                TryAddFromProperty(std, "weightProvenance", "StandardWeight", entries, "weightG", "weightMg");
                 if (TryGetPropertyIgnoreCase(std, "entries", out var stdEntries) && stdEntries.ValueKind == JsonValueKind.Array)
                 {
                     var idx = 0;
                     foreach (var item in stdEntries.EnumerateArray())
                     {
                         idx++;
-                        TryAddFromProperty(item, "weightProvenance", $"Standard[{idx}].WeightMg", entries);
+                        TryAddFromProperty(item, "weightProvenance", $"Standard[{idx}].WeightMg", entries, "weightMg");
                     }
                 }
             }
@@ -102,7 +123,7 @@ internal static class ProvenanceSummaryExtractor
                 {
                     idx++;
                     var repNo = TryGetIntIgnoreCase(rep, "replicateNo") ?? idx;
-                    TryAddFromProperty(rep, "weightProvenance", $"{prefix}Replicate[{repNo}].Weight", entries);
+                    TryAddFromProperty(rep, "weightProvenance", $"{prefix}Replicate[{repNo}].Weight", entries, "weightG", "weightMg", "sampleWeightMg");
                     TryAddFromProperty(rep, "responseProvenance", $"{prefix}Replicate[{repNo}].Response", entries);
                 }
             }
@@ -114,7 +135,7 @@ internal static class ProvenanceSummaryExtractor
                 {
                     idx++;
                     var repNo = TryGetIntIgnoreCase(rep, "replicateNo") ?? idx;
-                    TryAddFromProperty(rep, "weightProvenance", $"Replicate[{repNo}].Weight", entries);
+                    TryAddFromProperty(rep, "weightProvenance", $"Replicate[{repNo}].Weight", entries, "sampleWeightMg");
                 }
             }
 
@@ -136,9 +157,9 @@ internal static class ProvenanceSummaryExtractor
                     idx++;
                     var stage = TryGetIntIgnoreCase(unit, "stage") ?? 1;
                     var unitIndex = TryGetIntIgnoreCase(unit, "unitIndex") ?? idx;
-                    TryAddFromProperty(unit, "weightProvenance", $"Stage{stage}.Unit[{unitIndex}].WeightMg", entries);
-                    TryAddFromProperty(unit, "grossProvenance", $"Stage{stage}.Unit[{unitIndex}].GrossMg", entries);
-                    TryAddFromProperty(unit, "shellProvenance", $"Stage{stage}.Unit[{unitIndex}].ShellMg", entries);
+                    TryAddFromProperty(unit, "weightProvenance", $"Stage{stage}.Unit[{unitIndex}].WeightMg", entries, "weightMg");
+                    TryAddFromProperty(unit, "grossProvenance", $"Stage{stage}.Unit[{unitIndex}].GrossMg", entries, "grossMg");
+                    TryAddFromProperty(unit, "shellProvenance", $"Stage{stage}.Unit[{unitIndex}].ShellMg", entries, "shellMg");
                 }
             }
         }
@@ -152,22 +173,38 @@ internal static class ProvenanceSummaryExtractor
         JsonElement container,
         string propertyName,
         string fieldKey,
-        Dictionary<string, ProvenanceFieldEntryDto> entries)
+        Dictionary<string, ProvenanceValueEntry> entries,
+        params string[] valueNames)
     {
         if (TryGetPropertyIgnoreCase(container, propertyName, out var prop))
-            TryAddElement(prop, fieldKey, entries);
+            TryAddElement(prop, fieldKey, entries, container, valueNames);
     }
 
     private static void TryAddElement(
         JsonElement element,
         string fieldKey,
-        Dictionary<string, ProvenanceFieldEntryDto> entries)
+        Dictionary<string, ProvenanceValueEntry> entries,
+        JsonElement? owner = null,
+        params string[] valueNames)
     {
         if (element.ValueKind != JsonValueKind.Object) return;
         var dto = JsonSerializer.Deserialize<ValueProvenanceDto>(element.GetRawText(), JsonOptions);
         if (dto is null) return;
-        entries.TryAdd(fieldKey, new ProvenanceFieldEntryDto(
-            fieldKey, dto.Source, dto.ReadingId, dto.EquipmentId, dto.Route, dto.ManualReason));
+        var (value, unit) = owner is { } o ? ReadValue(o, valueNames) : (null, null);
+        entries.TryAdd(fieldKey, new ProvenanceValueEntry(new ProvenanceFieldEntryDto(
+            fieldKey, dto.Source, dto.ReadingId, dto.EquipmentId, dto.Route, dto.ManualReason), value, unit));
+    }
+
+    // The first named sibling that holds a number, matched by its exact name; the unit is the name's suffix.
+    private static (string? Value, string? Unit) ReadValue(JsonElement owner, string[] valueNames)
+    {
+        foreach (var name in valueNames)
+        {
+            if (!TryGetPropertyIgnoreCase(owner, name, out var el) || el.ValueKind != JsonValueKind.Number) continue;
+            var unit = name.EndsWith("Mg", StringComparison.Ordinal) ? "mg" : name.EndsWith('G') ? "g" : null;
+            return (el.GetRawText(), unit);
+        }
+        return (null, null);
     }
 
     private static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)

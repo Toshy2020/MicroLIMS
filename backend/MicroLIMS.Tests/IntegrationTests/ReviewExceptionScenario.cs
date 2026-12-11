@@ -4,7 +4,9 @@ using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.ReviewExceptions;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Domain.ValueObjects;
 using MicroLIMS.Persistence.DbContext;
+using MicroLIMS.Persistence.Helpers;
 using MicroLIMS.Tests.Fixtures;
 
 namespace MicroLIMS.Tests.IntegrationTests;
@@ -170,7 +172,7 @@ internal sealed class ReviewExceptionScenario
     // An analysis entry (signed by the analyst) with one parameter result; returns (analysisId, parameterResultId).
     public async Task<(int AnalysisId, int ParameterResultId)> AddAnalysisAsync(
         int orderId, ResultStatus status, string display = "2.5", bool analysisActive = true, bool parameterActive = true, string parameterName = "Assay",
-        int? equipmentId = null, DateTime? analysedAt = null)
+        int? equipmentId = null, DateTime? analysedAt = null, string? calculationJson = null, string? conditionsJson = null)
     {
         await using var db = _fixture.CreateDbContext();
         var signature = new ElectronicSignature
@@ -183,14 +185,14 @@ internal sealed class ReviewExceptionScenario
         var analysis = new TestAnalysis
         {
             TestOrderId = orderId, AnalysisType = WorkflowType.Titration, AnalysedAt = analysedAt ?? Now.AddHours(-2), IsActive = analysisActive, EquipmentId = equipmentId,
-            EnteredByUserId = AnalystId, EnteredAt = Now.AddHours(-2), SignatureId = signature.Id
+            EnteredByUserId = AnalystId, EnteredAt = Now.AddHours(-2), SignatureId = signature.Id, ConditionsJson = conditionsJson
         };
         db.TestAnalyses.Add(analysis);
         await db.SaveChangesAsync();
         var parameter = new ParameterResult
         {
             TestAnalysisId = analysis.Id, TestOrderId = orderId, ParameterName = parameterName, ReportedValue = 2.5m, ReportedDisplay = display,
-            Unit = "%", SpecLimit = "98-102", ComparisonStatus = status, IsActive = parameterActive
+            Unit = "%", SpecLimit = "98-102", ComparisonStatus = status, IsActive = parameterActive, CalculationJson = calculationJson
         };
         db.ParameterResults.Add(parameter);
         await db.SaveChangesAsync();
@@ -432,7 +434,8 @@ internal sealed class ReviewExceptionScenario
     // sstConfirmedAt null = the record was never confirmed.
     public async Task<int> AddHplcRunAsync(
         int orderId, int equipmentId, DateTime startedAt, IReadOnlyList<int>? mobilePhasePreparationIds = null,
-        IReadOnlyList<int>? sstStandardMaterialIds = null, DateTime? sstConfirmedAt = null, bool removed = false)
+        IReadOnlyList<int>? sstStandardMaterialIds = null, DateTime? sstConfirmedAt = null, bool removed = false,
+        ValueProvenance? replicateWeightProvenance = null, ValueProvenance? standardWeightProvenance = null)
     {
         await using var db = _fixture.CreateDbContext();
         var tag = Tag();
@@ -454,7 +457,7 @@ internal sealed class ReviewExceptionScenario
         var phases = mobilePhasePreparationIds ?? Array.Empty<int>();
         for (var i = 0; i < phases.Count; i++)
             run.MobilePhases.Add(new HplcRunMobilePhase { Channel = channels[i], SolutionPreparationId = phases[i] });
-        if (sstStandardMaterialIds is { Count: > 0 } || sstConfirmedAt is not null)
+        if (sstStandardMaterialIds is { Count: > 0 } || sstConfirmedAt is not null || standardWeightProvenance is not null)
         {
             var sst = new HplcSstRecord
             {
@@ -463,14 +466,22 @@ internal sealed class ReviewExceptionScenario
             };
             foreach (var materialId in sstStandardMaterialIds ?? Array.Empty<int>())
                 sst.Analytes.Add(new HplcSstAnalyte { AnalyteName = $"Analyte {materialId}", StandardMaterialId = materialId, HplcMethodAnalyteId = 0, Passed = true });
+            if (standardWeightProvenance is not null)
+                sst.Analytes.Add(new HplcSstAnalyte
+                {
+                    AnalyteName = "Caffeine", HplcMethodAnalyteId = 0, Passed = true, StandardWeightMg = 50.25m, StandardWeightProvenance = standardWeightProvenance
+                });
             run.Sst = sst;
         }
-        run.Samples.Add(new HplcRunSample
+        var runSample = new HplcRunSample
         {
             TestOrderId = orderId, AssignedAt = startedAt, AssignedByUserId = AnalystId,
             Status = removed ? HplcRunSampleStatus.Removed : HplcRunSampleStatus.Assigned,
             RemovedAt = removed ? startedAt.AddMinutes(5) : null, RemovedByUserId = removed ? AnalystId : null, RemovedReason = removed ? "Assigned in error" : null
-        });
+        };
+        if (replicateWeightProvenance is not null)
+            runSample.Replicates.Add(new HplcSampleReplicate { ReplicateNo = 1, ActualWeightMg = 25.5m, WeightProvenance = replicateWeightProvenance });
+        run.Samples.Add(runSample);
         db.HplcRuns.Add(run);
         await db.SaveChangesAsync();
         return run.Id;
@@ -479,7 +490,8 @@ internal sealed class ReviewExceptionScenario
     // An ICP run on the instrument with the order assigned and a calibration whose standard lot is given
     // (null = no standard recorded); confirmedAt null = the calibration was never confirmed.
     public async Task<int> AddIcpRunAsync(
-        int orderId, int equipmentId, DateTime startedAt, int? standardMaterialId = null, DateTime? confirmedAt = null, bool removed = false)
+        int orderId, int equipmentId, DateTime startedAt, int? standardMaterialId = null, DateTime? confirmedAt = null, bool removed = false,
+        ValueProvenance? weightProvenance = null)
     {
         await using var db = _fixture.CreateDbContext();
         var tag = Tag();
@@ -497,12 +509,65 @@ internal sealed class ReviewExceptionScenario
         run.Samples.Add(new IcpRunSample
         {
             TestOrderId = orderId, AssignedAt = startedAt, AssignedByUserId = AnalystId,
+            ActualWeightG = weightProvenance is null ? null : 1.2345m, WeightProvenance = weightProvenance,
             Status = removed ? IcpRunSampleStatus.Removed : IcpRunSampleStatus.Assigned,
             RemovedAt = removed ? startedAt.AddMinutes(5) : null, RemovedByUserId = removed ? AnalystId : null, RemovedReason = removed ? "Assigned in error" : null
         });
         db.IcpRuns.Add(run);
         await db.SaveChangesAsync();
         return run.Id;
+    }
+
+    // A competency override on the order, granted to the analyst by the reviewer. The append-only trigger wants the
+    // signature to name the override's own ID (reserved first, as the grant service does), so the row is inserted
+    // un-ended and, when asked, ended in a second save (the one change the trigger allows, once).
+    public async Task<int> AddOverrideAsync(int orderId, string reason = "Only qualified analyst on leave", DateTime? endedAtUtc = null,
+        CompetencyOverrideEndReason? endReason = null)
+    {
+        int id;
+        await using (var db = _fixture.CreateDbContext())
+        {
+            id = await new DatabaseSequenceHelper(db).ReserveIdAsync<CompetencyOverride>();
+            var signature = new ElectronicSignature
+            {
+                // Granted by a user other than the reviewer: a reviewer who granted an override cannot review the sample.
+                UserId = OtherSectionMemberId, UserFullNameSnapshot = "Override Granter", UsernameSnapshot = $"re_granter_{_uid}", RoleSnapshot = nameof(RoleType.SectionHead),
+                MeaningOfSignature = SignatureMeaning.CompetencyOverride, EntityType = nameof(CompetencyOverride), EntityId = id,
+                Comment = reason, SignedAt = Now.AddHours(-5)
+            };
+            db.CompetencyOverrides.Add(new CompetencyOverride
+            {
+                Id = id, TestOrderId = orderId, SampleId = SampleId, AnalystUserId = AnalystId, Reason = reason, GrantedByUserId = OtherSectionMemberId,
+                GrantedAtUtc = signature.SignedAt, Signature = signature
+            });
+            await db.SaveChangesAsync();
+        }
+        if (endedAtUtc is not null)
+        {
+            await using var db = _fixture.CreateDbContext();
+            var row = await db.CompetencyOverrides.SingleAsync(o => o.Id == id);
+            row.EndedAtUtc = endedAtUtc;
+            row.EndReason = endReason ?? CompetencyOverrideEndReason.Reviewed;
+            await db.SaveChangesAsync();
+        }
+        return id;
+    }
+
+    // A photo on the order, uploaded by the analyst; addedLater = after its record was locked.
+    public async Task<int> AddPhotoAsync(int orderId, bool addedLater, string? reason = null)
+    {
+        // A photo has exactly one target (check constraint); a location of the order is the simplest.
+        var locationId = await AddLocationAsync(orderId, null);
+        await using var db = _fixture.CreateDbContext();
+        var photo = new EvidencePhoto
+        {
+            TestOrderId = orderId, SampleLocationId = locationId, OriginalStorageKey = $"o/{Guid.NewGuid():N}", DisplayStorageKey = $"d/{Guid.NewGuid():N}", ThumbStorageKey = $"t/{Guid.NewGuid():N}",
+            Sha256 = new string('a', 64), SizeBytes = 10, ContentType = "image/jpeg", UploadedByUserId = AnalystId, UploadedAtUtc = Now.AddHours(-1),
+            AddedLater = addedLater, AddedLaterReason = reason
+        };
+        db.EvidencePhotos.Add(photo);
+        await db.SaveChangesAsync();
+        return photo.Id;
     }
 
     // Equipment inserted by raw SQL, so automatic audit capture never sees it: a record never changed through

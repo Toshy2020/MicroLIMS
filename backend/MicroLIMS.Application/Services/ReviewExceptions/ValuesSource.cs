@@ -2,10 +2,12 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Services.Instruments;
+using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Application.Services.ReviewExceptions;
 
-// Values group: entries that were replaced, and audit entries that carry a reason.
+// Values group: entries that were replaced, audit entries that carry a reason, and values typed by hand on
+// fields that can be read from an instrument (the sample's own values only: media and solutions are not covered).
 internal sealed class ValuesSource(IMicroLimsDbContext db) : IReviewExceptionSource
 {
     private sealed record Earlier(
@@ -14,6 +16,10 @@ internal sealed class ValuesSource(IMicroLimsDbContext db) : IReviewExceptionSou
 
     private sealed record Reasoned(int Id, int TestOrderId, string EntityName, string EntityId, string Action, int? UserId, DateTime Timestamp, string Reason);
 
+    private sealed record Manual(
+        string Table, int Id, int TestOrderId, string Field, string Value, string? Unit, string? Reason,
+        int? UserId, DateTime? AtUtc, string EvidenceRef);
+
     public async Task<IReadOnlyList<ReviewException>> GetAsync(ReviewExceptionContext context, CancellationToken ct)
     {
         var orderIds = context.CurrentOrderIds;
@@ -21,8 +27,9 @@ internal sealed class ValuesSource(IMicroLimsDbContext db) : IReviewExceptionSou
 
         var earlier = await LoadEarlierAsync(orderIds, ct);
         var reasoned = await LoadReasonedAsync(orderIds, ct);
+        var manual = await LoadManualAsync(orderIds, ct);
         var names = await ReviewExceptionLookups.UserNamesAsync(db,
-            earlier.SelectMany(e => new[] { e.UserId, e.ReplacedByUserId }).Concat(reasoned.Select(r => r.UserId)), ct);
+            earlier.SelectMany(e => new[] { e.UserId, e.ReplacedByUserId }).Concat(reasoned.Select(r => r.UserId)).Concat(manual.Select(m => m.UserId)), ct);
 
         var result = new List<ReviewException>();
         foreach (var e in earlier)
@@ -73,8 +80,111 @@ internal sealed class ValuesSource(IMicroLimsDbContext db) : IReviewExceptionSou
                 details, $"auditLog:{r.Id.ToString(CultureInfo.InvariantCulture)}"));
         }
 
+        foreach (var m in manual)
+        {
+            var details = new Dictionary<string, string>
+            {
+                ["table"] = m.Table,
+                ["rowId"] = ReviewExceptionKey.Fact(m.Id),
+                ["field"] = m.Field,
+                ["value"] = m.Value
+            };
+            if (m.Unit is not null) details["unit"] = m.Unit;
+            if (m.Reason is not null) details["reason"] = m.Reason;
+            if (m.UserId is int uid)
+            {
+                details["enteredBy"] = ReviewExceptionLookups.NameOf(names, uid);
+                details["enteredByUserId"] = ReviewExceptionKey.Fact(uid);
+            }
+            if (m.AtUtc is DateTime at) details["enteredAtUtc"] = ReviewExceptionKey.Iso(at);
+
+            var shown = m.Value.Length == 0 ? "(no value shown)" : m.Unit is null ? m.Value : $"{m.Value} {m.Unit}";
+            result.Add(new ReviewException(
+                ReviewExceptionKey.For(ReviewExceptionKind.ManualValueEntered, m.TestOrderId,
+                    [m.Table, ReviewExceptionKey.Fact(m.Id), m.Field, m.Value]),
+                ReviewExceptionGroup.Values, ReviewExceptionKind.ManualValueEntered,
+                m.TestOrderId, context.TestCodeOf(m.TestOrderId),
+                $"Value typed by hand on an instrument field: {m.Field} = {shown}." +
+                    (m.Reason is null ? " No reason recorded." : $" Reason: {m.Reason}"),
+                details, m.EvidenceRef));
+        }
+
         return result;
     }
+
+    // Values whose provenance says Manual, on the section's current orders' own records. The path from an order to
+    // the record: HplcRunSample.TestOrderId (assigned, not removed) -> HplcSampleReplicate, and -> run -> SST record
+    // -> HplcSstAnalyte; IcpRunSample.TestOrderId (assigned); the active TestAnalysis of the order, whose
+    // conditions and calculation snapshots carry the provenance of weight-variation, UV and titration weights.
+    private async Task<List<Manual>> LoadManualAsync(IReadOnlyList<int> orderIds, CancellationToken ct)
+    {
+        var rows = new List<Manual>();
+
+        rows.AddRange((await (from r in db.HplcSampleReplicates.AsNoTracking()
+                              join s in db.HplcRunSamples.AsNoTracking() on r.HplcRunSampleId equals s.Id
+                              where s.TestOrderId != null && orderIds.Contains(s.TestOrderId.Value) && s.Status == HplcRunSampleStatus.Assigned
+                                  && r.WeightProvenance != null && r.WeightProvenance.Source == ValueSource.Manual
+                              orderby r.Id
+                              select new { r.Id, TestOrderId = s.TestOrderId!.Value, r.ReplicateNo, r.ActualWeightMg, Reason = r.WeightProvenance!.ManualReason })
+                .ToListAsync(ct))
+            .Select(r => new Manual("HplcSampleReplicate", r.Id, r.TestOrderId, $"replicate {r.ReplicateNo.ToString(CultureInfo.InvariantCulture)} weight",
+                Plain(r.ActualWeightMg), "mg", Clean(r.Reason), null, null,
+                $"hplcSampleReplicate:{r.Id.ToString(CultureInfo.InvariantCulture)}")));
+
+        // The standard is the run's, shared by every sample assigned to it, so it counts for each order on the run.
+        rows.AddRange((await (from a in db.HplcSstAnalytes.AsNoTracking()
+                              join st in db.HplcSstRecords.AsNoTracking() on a.HplcSstRecordId equals st.Id
+                              join s in db.HplcRunSamples.AsNoTracking() on st.HplcRunId equals s.HplcRunId
+                              where s.TestOrderId != null && orderIds.Contains(s.TestOrderId.Value) && s.Status == HplcRunSampleStatus.Assigned
+                                  && a.StandardWeightProvenance != null && a.StandardWeightProvenance.Source == ValueSource.Manual
+                              orderby a.Id
+                              select new { a.Id, TestOrderId = s.TestOrderId!.Value, a.AnalyteName, a.StandardWeightMg, Reason = a.StandardWeightProvenance!.ManualReason })
+                .Distinct().ToListAsync(ct))
+            .Select(a => new Manual("HplcSstAnalyte", a.Id, a.TestOrderId, $"{a.AnalyteName} standard weight",
+                a.StandardWeightMg is decimal sw ? Plain(sw) : string.Empty, "mg", Clean(a.Reason), null, null,
+                $"hplcSstAnalyte:{a.Id.ToString(CultureInfo.InvariantCulture)}")));
+
+        rows.AddRange((await db.IcpRunSamples.AsNoTracking()
+                .Where(s => orderIds.Contains(s.TestOrderId) && s.Status == IcpRunSampleStatus.Assigned
+                    && s.WeightProvenance != null && s.WeightProvenance.Source == ValueSource.Manual)
+                .OrderBy(s => s.Id)
+                .Select(s => new { s.Id, s.TestOrderId, s.ActualWeightG, Reason = s.WeightProvenance!.ManualReason })
+                .ToListAsync(ct))
+            .Select(s => new Manual("IcpRunSample", s.Id, s.TestOrderId, "sample weight",
+                s.ActualWeightG is decimal aw ? Plain(aw) : string.Empty, "g", Clean(s.Reason), null, null,
+                $"icpRunSample:{s.Id.ToString(CultureInfo.InvariantCulture)}")));
+
+        // The snapshots of each active analysis (its conditions and its active parameter results' calculations) are read
+        // by the sample summary's own extractor, so the field keys are the ones the reviewer already sees there. The
+        // snapshots are jsonb, so they are not filtered as text in SQL: the active analyses of the section's current
+        // orders are few, and the extractor decides which entries are manual.
+        var analyses = await db.TestAnalyses.AsNoTracking()
+            .Where(a => orderIds.Contains(a.TestOrderId) && a.IsActive)
+            .OrderBy(a => a.Id)
+            .Select(a => new
+            {
+                a.Id, a.TestOrderId, a.AnalysisType, a.ConditionsJson, a.EnteredByUserId, a.EnteredAt,
+                Calculations = a.ParameterResults.Where(p => p.IsActive).OrderBy(p => p.Id).Select(p => p.CalculationJson).ToList()
+            })
+            .ToListAsync(ct);
+        foreach (var a in analyses)
+        {
+            foreach (var found in ProvenanceSummaryExtractor.ReadEntries(a.ConditionsJson, a.Calculations, a.AnalysisType))
+            {
+                if (found.Entry.Source != ValueSource.Manual) continue;
+                rows.Add(new Manual("TestAnalysis", a.Id, a.TestOrderId, found.Entry.FieldKey, found.Value ?? string.Empty, found.Unit,
+                    Clean(found.Entry.ManualReason), a.EnteredByUserId, a.EnteredAt,
+                    $"testAnalysis:{a.Id.ToString(CultureInfo.InvariantCulture)}"));
+            }
+        }
+
+        return rows.DistinctBy(r => (r.Table, r.Id, r.TestOrderId, r.Field, r.Value)).ToList();
+    }
+
+    // A stored decimal keeps its column scale (25.5000000000); the value shown is the number without storage zeros, never rounded.
+    private static string Plain(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
+
+    private static string? Clean(string? reason) => string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 
     private async Task<List<Earlier>> LoadEarlierAsync(IReadOnlyList<int> orderIds, CancellationToken ct)
     {

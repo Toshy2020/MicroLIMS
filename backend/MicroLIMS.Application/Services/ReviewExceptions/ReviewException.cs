@@ -10,7 +10,9 @@ public enum ReviewExceptionKind
     ReadOutsideWindow, MinimumDurationOverridden,                                                // Incubation
     ExpiredAtUse, NearExpiryAtUse, CalibrationOverdueAtUse,                                      // Materials and equipment
     AlertLimitExceeded, ActionLimitExceeded, OutOfSpecification, Detected, NoSpecification, ReturnedToAnalyst, // Results and history
-    CouldNotBeChecked                                                                            // any group; the group says where
+    CouldNotBeChecked,                                                                           // any group; the group says where
+    ManualValueEntered,                                                                          // Values (lane 24)
+    CompetencyOverrideUsed, PhotoAddedLater                                                      // Results and history (lane 24)
 }
 
 // One thing the reviewer must see before completing a section review. The server computes the list

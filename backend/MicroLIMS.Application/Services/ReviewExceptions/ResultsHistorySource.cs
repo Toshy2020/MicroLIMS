@@ -34,6 +34,8 @@ internal sealed class ResultsHistorySource(IMicroLimsDbContext db) : IReviewExce
         var result = new List<ReviewException>();
         result.AddRange(await StatusExceptionsAsync(context, ct));
         result.AddRange(await ReturnExceptionsAsync(context, ct));
+        result.AddRange(await OverrideExceptionsAsync(context, ct));
+        result.AddRange(await PhotoExceptionsAsync(context, ct));
         return result;
     }
 
@@ -222,6 +224,75 @@ internal sealed class ResultsHistorySource(IMicroLimsDbContext db) : IReviewExce
                 e.TestOrderId, context.TestCodeOf(e.TestOrderId),
                 $"Returned to the analyst by {reviewer} at {ReviewExceptionKey.Iso(e.ReturnedAt)}." + (reason is null ? string.Empty : $" Reason: {reason}"),
                 details, $"testReturnEvent:{e.Id.ToString(CultureInfo.InvariantCulture)}");
+        }).ToList();
+    }
+
+    // One per competency override on a current order, whatever its end: completing a review ends the override,
+    // and this list is computed before that.
+    private async Task<List<ReviewException>> OverrideExceptionsAsync(ReviewExceptionContext context, CancellationToken ct)
+    {
+        var orderIds = context.CurrentOrderIds;
+        if (orderIds.Count == 0) return new List<ReviewException>();
+
+        var overrides = await db.CompetencyOverrides.AsNoTracking().Where(o => orderIds.Contains(o.TestOrderId))
+            .Select(o => new { o.Id, o.TestOrderId, o.AnalystUserId, o.Reason, o.GrantedByUserId, o.GrantedAtUtc, o.EndedAtUtc, o.EndReason })
+            .ToListAsync(ct);
+        var names = await ReviewExceptionLookups.UserNamesAsync(db,
+            overrides.SelectMany(o => new int?[] { o.AnalystUserId, o.GrantedByUserId }), ct);
+
+        return overrides.Select(o =>
+        {
+            var analyst = ReviewExceptionLookups.NameOf(names, o.AnalystUserId);
+            var grantedBy = ReviewExceptionLookups.NameOf(names, o.GrantedByUserId);
+            var details = new Dictionary<string, string>
+            {
+                ["overrideId"] = ReviewExceptionKey.Fact(o.Id),
+                ["analyst"] = analyst,
+                ["reason"] = o.Reason,
+                ["grantedBy"] = grantedBy,
+                ["grantedAtUtc"] = ReviewExceptionKey.Iso(o.GrantedAtUtc)
+            };
+            if (o.EndReason is { } end) details["endReason"] = end.ToString();
+            if (o.EndedAtUtc is DateTime endedAt) details["endedAtUtc"] = ReviewExceptionKey.Iso(endedAt);
+            return new ReviewException(
+                ReviewExceptionKey.For(ReviewExceptionKind.CompetencyOverrideUsed, o.TestOrderId, [ReviewExceptionKey.Fact(o.Id)]),
+                ReviewExceptionGroup.ResultsHistory, ReviewExceptionKind.CompetencyOverrideUsed,
+                o.TestOrderId, context.TestCodeOf(o.TestOrderId),
+                $"{analyst} worked on this test under a competency override granted by {grantedBy} at {ReviewExceptionKey.Iso(o.GrantedAtUtc)}. Reason: {o.Reason}",
+                details, $"competencyOverride:{o.Id.ToString(CultureInfo.InvariantCulture)}");
+        }).ToList();
+    }
+
+    // One per photo added after its record was locked, with the reason given then. The viewer opens it by its ID.
+    private async Task<List<ReviewException>> PhotoExceptionsAsync(ReviewExceptionContext context, CancellationToken ct)
+    {
+        var orderIds = context.CurrentOrderIds;
+        if (orderIds.Count == 0) return new List<ReviewException>();
+
+        var photos = await db.EvidencePhotos.AsNoTracking()
+            .Where(p => p.AddedLater && p.TestOrderId != null && orderIds.Contains(p.TestOrderId.Value))
+            .Select(p => new { p.Id, TestOrderId = p.TestOrderId!.Value, p.AddedLaterReason, p.UploadedByUserId, p.UploadedAtUtc, p.VoidedAtUtc })
+            .ToListAsync(ct);
+        var names = await ReviewExceptionLookups.UserNamesAsync(db, photos.Select(p => (int?)p.UploadedByUserId), ct);
+
+        return photos.Select(p =>
+        {
+            var who = ReviewExceptionLookups.NameOf(names, p.UploadedByUserId);
+            var reason = string.IsNullOrWhiteSpace(p.AddedLaterReason) ? null : p.AddedLaterReason.Trim();
+            var details = new Dictionary<string, string>
+            {
+                ["photoId"] = ReviewExceptionKey.Fact(p.Id),
+                ["addedBy"] = who,
+                ["addedAtUtc"] = ReviewExceptionKey.Iso(p.UploadedAtUtc)
+            };
+            if (reason is not null) details["reason"] = reason;
+            if (p.VoidedAtUtc is DateTime voided) details["voidedAtUtc"] = ReviewExceptionKey.Iso(voided);
+            return new ReviewException(
+                ReviewExceptionKey.For(ReviewExceptionKind.PhotoAddedLater, p.TestOrderId, [ReviewExceptionKey.Fact(p.Id)]),
+                ReviewExceptionGroup.ResultsHistory, ReviewExceptionKind.PhotoAddedLater,
+                p.TestOrderId, context.TestCodeOf(p.TestOrderId),
+                $"A photo was added later by {who} at {ReviewExceptionKey.Iso(p.UploadedAtUtc)}." + (reason is null ? string.Empty : $" Reason: {reason}"),
+                details, $"evidencePhoto:{p.Id.ToString(CultureInfo.InvariantCulture)}");
         }).ToList();
     }
 

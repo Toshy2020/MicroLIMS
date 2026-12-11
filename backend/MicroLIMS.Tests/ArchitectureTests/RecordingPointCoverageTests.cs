@@ -39,6 +39,8 @@ public class RecordingPointCoverageTests
         ["InstrumentReadingService.SubmitFrameAsync"] = "Captures raw instrument frame readings (browser or agent) with no TestOrder or Sample context yet.",
         ["StabilityDeviationService.RecordExcursionAsync"] = "RecordedByUserId attributes a chamber excursion and its deviation, outside test-result recording.",
         ["PublicV1Query.ResultsAsync"] = "Public API v1 results query projects approved results into read-only DTOs without recording any result.",
+        ["ValuesSource.GetAsync"] = "Review exceptions read earlier and invalidated entries and project their attribution; it records nothing (F6).",
+        ["ResultsHistorySource.GetAsync"] = "Review exceptions read recorded results into the shared outcome rule; it records nothing (F6).",
     };
 
     // Every competency exemption still applies to the SOP revision capture: a method that records no

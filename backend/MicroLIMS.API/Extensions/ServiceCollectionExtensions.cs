@@ -126,6 +126,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MediaStorageService>();
         services.AddScoped<CryovialSummaryService>();
         services.AddScoped<SampleReviewService>();
+        MicroLIMS.Application.Services.ReviewExceptions.ReviewExceptionServiceCollectionExtensions.AddReviewExceptions(services);
         services.AddScoped<SampleMoistureResolver>();
         services.AddScoped<ITestOrderOutcomeService, TestOrderOutcomeService>();
         services.AddScoped<OosOpeningRule>();

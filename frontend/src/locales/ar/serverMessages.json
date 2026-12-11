@@ -2713,5 +2713,9 @@
   "Retention.ScanNotRetentionEntity": "لا يخص هذا الملصق عينة محتفظ بها أو موقع تخزين.",
   "Retention.VersionConflict": "تم تحديث سجل الاحتفاظ هذا في موضع آخر؛ أعد التحميل وحاول مرة أخرى.",
   "Sample.RetentionAlreadyInUse": "العينة المحتفظ بها قيد الاستخدام بالفعل.",
-  "Sample.RetentionChangeReasonRequired": "يلزم ذكر سبب لتغيير كمية الاحتفاظ المُدخَلة بالفعل."
+  "Sample.RetentionChangeReasonRequired": "يلزم ذكر سبب لتغيير كمية الاحتفاظ المُدخَلة بالفعل.",
+  "Review.ExceptionNoLongerPresent": "هذا البند لم يعد ضمن قائمة المراجعة. أعد تحميل القائمة لمعرفة ما تغيّر.",
+  "Review.ExceptionTickConflict": "تم وضع علامة على هذا البند للتو بواسطة طلب آخر. أعد تحميل القائمة وحاول مرة أخرى.",
+  "Review.ExceptionsNotSeen": "استثناءات لم تُشاهد بعد: {{count}}. أعد تحميل القائمة وضع علامة على كل بند جديد قبل إكمال المراجعة. البنود: {{keys}}.",
+  "Review.ExceptionCommentTooLong": "يجب ألا يتجاوز تعليق العلامة {{max}} حرفًا."
 }

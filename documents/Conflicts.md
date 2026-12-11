@@ -1445,3 +1445,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Move the PNG to the server (a different-looking image), log the browser image through a server call, or keep it as it is?
 - **Decision:** Keep it as it is: a browser download, not logged. Recorded as a known exception in FS-RPT-016 and RA-RPT (URS-RPT-017) for Site QA. Every other report export, including the Control Chart CSVs, is produced on the server and logged.
 - **Date:** 2026-12-08
+
+### CONF-250
+- **Area:** REV
+- **Status:** Decided
+- **What the code does:** Review exceptions (URS-REV-015, FS-REV-013) judge expiry and calibration at the time of use, by lab calendar date. A lot, solution or medium lot is past its expiry only when the lab-local date of use is after the date part of the expiry date. An instrument is overdue only when the lab-local date of use is after the date part of its calibration due date. Other places judge expiry or calibration in other ways: CONF-013 (the media lot checks differ by path), CONF-126 (one asset has two records, and it is not decided which holds the due date) and CONF-128 (the incubator checks compare the due date as an instant, while the HPLC, ICP and automatic checks compare lab dates). This entry does not change those places.
+- **What the other source says:** `CLAUDE.md` Rule 3.2 says media and reference materials must be within expiry, and equipment within calibration status, without giving a date rule. CONF-003 says equipment with no calibration due date counts as in calibration.
+- **Question:** Should review exceptions judge expiry and calibration by the instant of the due date, or by lab calendar date?
+- **Decision:** Decided by the user 2026-12-11: review exceptions judge expiry and calibration by lab calendar date. A lot is usable through its whole expiry day, and equipment through its whole calibration due day. Equipment with no due date counts as in calibration (CONF-003). CONF-013, CONF-126 and CONF-128 stay open.
+- **Date:** 2026-12-11

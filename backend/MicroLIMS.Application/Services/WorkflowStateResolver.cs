@@ -47,7 +47,7 @@ public class WorkflowStateResolver
     }
 
     private static TestWorkflowStep? StepFor(IReadOnlyList<TestWorkflowStep>? steps, Incubation incubation) =>
-        steps?.FirstOrDefault(s => s.StepName == incubation.StepName);
+        IncubationStepMatch.StepFor(steps, incubation);
 
     // Stage 2 is the transfer window, not a property of any medium, so it
     // keeps resolving exactly as it did before the step-media rule.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Typography, Stack, Button, Alert, Paper, Chip, Checkbox, FormControlLabel, useTheme, alpha } from "@mui/material";
 import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import PrintIcon from "@mui/icons-material/Print";
@@ -15,6 +15,11 @@ import { noteOwnSave } from "../../hooks/useRecordChanged";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { ConfirmationDialog } from "../../components/ConfirmationDialog";
+import { hasServerErrorCodePrefix } from "../../i18n/serverMessages";
+import { ReviewExceptionsPanel, type FocusRequest } from "./review/ReviewExceptionsPanel";
+import { useReviewExceptions } from "./review/useReviewExceptions";
+import { groupExceptions } from "./review/groupExceptions";
 import { ReturnToAnalystDialog } from "../../components/ReturnToAnalystDialog";
 import { DialogBodySkeleton } from "../../components/DialogBodySkeleton";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -216,6 +221,37 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const refreshReviewAvailability = reviewAvailability.refresh;
   const refreshApprovalAvailability = approvalAvailability.refresh;
 
+  // Review by exception: the section's exceptions and this reviewer's "Seen" marks, shown while the reviewer may
+  // complete the review. The server computes them and holds the marks (see useReviewExceptions).
+  const exceptionsEnabled =
+    open && sampleId != null && effectiveReviewSectionId != null && reviewAvailability.get("review.complete")?.allowed !== false;
+  const exceptions = useReviewExceptions({
+    sampleId,
+    sectionId: effectiveReviewSectionId,
+    enabled: exceptionsEnabled,
+    revision: reloadCount,
+    loadFailedText: t("reviewExceptions.loadFailed"),
+    tickFailedText: t("reviewExceptions.tickFailed")
+  });
+  const [refusedCount, setRefusedCount] = useState<number | null>(null);
+  const [highlightKeys, setHighlightKeys] = useState<ReadonlySet<string>>(new Set());
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const focusNonce = useRef(0);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const exceptionGateReason = !exceptionsEnabled
+    ? null
+    : exceptions.status === "ready"
+    ? exceptions.remaining > 0
+      ? t("reviewExceptions.gate.remaining", { left: exceptions.remaining })
+      : null
+    : exceptions.status === "error"
+    ? t("reviewExceptions.gate.error")
+    : t("reviewExceptions.gate.loading");
+  const exceptionTestOrderIds = useMemo(
+    () => (exceptionsEnabled && exceptions.status === "ready" ? new Set(exceptions.items.map((i) => i.testOrderId)) : undefined),
+    [exceptionsEnabled, exceptions.status, exceptions.items]
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     if (open && sampleId) {
@@ -234,6 +270,9 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       setRetentionQuantity("");
       setRetentionQuantityUnit("");
       setIncludePhotosInPdf(false);
+      setRefusedCount(null);
+      setHighlightKeys(new Set());
+      setFocusRequest(null);
       setInvestigations([]);
       setOpenInvestigationError(null);
       oosInvestigationService
@@ -331,7 +370,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     return () => controller.abort();
   }, [open, summary, canViewRetention, reloadCount, t]);
 
-  const dirty = Boolean(comment || decision !== "Approve" ||
+  const dirty = Boolean(comment || exceptions.hasUnsavedDrafts || decision !== "Approve" ||
     newSampleAnalystOneId !== "" || newSampleAnalystTwoId !== "" ||
     certificateRemarks !== (approvableSections.find((section) => section.sectionId === effectiveApprovalSectionId)?.certificateRemarks ?? "") ||
     retentionQuantity !== (summary?.retentionQuantity == null ? "" : String(summary.retentionQuantity)) ||
@@ -381,6 +420,24 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     setSummary(updated);
   };
 
+  const showUnseenExceptions = async () => {
+    const fresh = await exceptions.reload();
+    const unseen = groupExceptions(fresh?.exceptions ?? []).flatMap((g) => g.items).filter((i) => !i.seen);
+    setHighlightKeys(new Set(unseen.map((i) => i.key)));
+    setRefusedCount(unseen.length);
+    if (unseen.length > 0) {
+      focusNonce.current += 1;
+      setFocusRequest({ key: unseen[0].key, nonce: focusNonce.current });
+    }
+    setConfirmingReview(false);
+  };
+
+  // Closing with a typed but unsaved exception comment asks first: the comment would be lost.
+  const requestClose = () => {
+    if (exceptions.hasUnsavedDrafts) setConfirmingDiscard(true);
+    else onClose();
+  };
+
   const handleReviewConfirm = async (password: string) => {
     if (!sampleId) return;
     const activeSec = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId);
@@ -403,6 +460,14 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       if (showRetention && summary?.version != null) reviewArgs[6] = summary.version;
       await SampleSummaryService.completeReview(...reviewArgs);
       noteOwnSave("sample", sampleId);
+    } catch (e) {
+      // The server found exceptions this reviewer has not seen (one was added since the list was read). Show the
+      // fresh list with the unseen ones marked, instead of the server's sentence with its keys.
+      if (hasServerErrorCodePrefix(e, "Review.ExceptionsNotSeen")) {
+        await showUnseenExceptions();
+        return;
+      }
+      throw e;
     } finally {
       refreshReviewAvailability();
     }
@@ -563,7 +628,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       <FloatingDialog
         open={open && !confirmingReview && !confirmingDecision}
         title={t("sampleSummary.dialog.title")}
-        onClose={onClose}
+        onClose={requestClose}
       >
         {open && summary?.sampleId === sampleId && (
           <RecordChangedBanner type="sample" id={sampleId} dirty={dirty} onReload={() => {
@@ -781,7 +846,16 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
                 {photosLoadError}
               </Alert>
             )}
+            {exceptionsEnabled && (
+              <ReviewExceptionsPanel
+                state={exceptions}
+                highlightKeys={highlightKeys}
+                refusedCount={refusedCount}
+                focusRequest={focusRequest}
+              />
+            )}
             <TestResultsSection
+              exceptionTestOrderIds={exceptionTestOrderIds}
               testOrders={summary.testOrders}
               showSop={summary.itemId != null}
               labTimeZoneId={summary.labTimeZoneId}
@@ -798,6 +872,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             <ApprovalSignaturesCard
               summary={summary}
               canReview={!!canReview}
+              reviewBlockedReason={exceptionGateReason}
               reviewAvailability={reviewAvailability}
               approvalAvailability={approvalAvailability}
               canApprove={!!canApprove}
@@ -910,6 +985,20 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
           </Stack>
         )}
       </FloatingDialog>
+
+      <ConfirmationDialog
+        open={confirmingDiscard}
+        destructive
+        title={t("reviewExceptions.discardTitle")}
+        message={t("reviewExceptions.discardMessage")}
+        confirmText={t("reviewExceptions.discardConfirm")}
+        onCancel={() => setConfirmingDiscard(false)}
+        onConfirm={() => {
+          setConfirmingDiscard(false);
+          exceptions.discardDrafts();
+          onClose();
+        }}
+      />
 
       {/* Return to Analyst Reason Dialog */}
       {returningTestOrder && (

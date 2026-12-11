@@ -18,8 +18,9 @@ export const DashboardService = {
   async getSectionHeadDashboard(lab: Lab = null): Promise<SectionHeadDashboard> {
     return (await apiClient.get(`/dashboard/section-head${labQuery(lab)}`)).data.data;
   },
-  async getReviewerDashboard(lab: Lab = null): Promise<ReviewerDashboard> {
-    return (await apiClient.get(`/dashboard/reviewer${labQuery(lab)}`)).data.data;
+  // One page of the review queue (the server clamps pageSize to 1..100 and defaults it to 25).
+  async getReviewerDashboard(lab: Lab = null, page = 1, pageSize = 25, signal?: AbortSignal): Promise<ReviewerDashboard> {
+    return (await apiClient.get(`/dashboard/reviewer?page=${page}&pageSize=${pageSize}${labQuery(lab, "&")}`, { signal })).data.data;
   },
   async getKpiDeltas(lab: Lab = null): Promise<KpiDeltas> {
     return (await apiClient.get(`/dashboard/kpi-deltas${labQuery(lab)}`)).data.data;

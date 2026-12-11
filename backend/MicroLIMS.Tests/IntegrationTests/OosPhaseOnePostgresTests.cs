@@ -622,7 +622,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
             arrange.Results.Add(new Result { TestOrderId = order.Id, EnteredByUserId = analyst.Id, InterpretedValue = nameof(ResultStatus.OutOfSpecification) });
             await arrange.SaveChangesAsync();
         }
-        await _seed.CompleteReviewAsync(new(reviewer.Id, sample.Sample.Id, section.Id));
+        await _seed.CompleteReviewTickedAsync(new(reviewer.Id, sample.Sample.Id, section.Id));
         int id;
         await using (var verify = fixture.CreateDbContext())
             id = await verify.OosInvestigations.AsNoTracking().Where(i => i.SampleId == sample.Sample.Id).Select(i => i.Id).SingleAsync();

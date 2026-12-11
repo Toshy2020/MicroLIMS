@@ -144,6 +144,7 @@ public class SampleReviewApprovalTests
         await CompleteTestAsync(db, order, media, analystId: 1);
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var approvalService = NewApprovalService(db);
@@ -163,6 +164,7 @@ public class SampleReviewApprovalTests
         await SeedUser(db, 2); // reviewer
         await SeedUser(db, 3); // section head
         await CompleteTestAsync(db, order, media, analystId: 1);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await NewReviewService(db).CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         involveSectionHead(db, sample, order);
@@ -213,6 +215,7 @@ public class SampleReviewApprovalTests
         await CompleteTestAsync(db, order, media, analystId: 1);
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var approvalService = NewApprovalService(db);
@@ -243,6 +246,7 @@ public class SampleReviewApprovalTests
         await SeedUser(db, 2); // reviewer
         await SeedUser(db, 3); // section head
         await CompleteTestAsync(db, order, media, analystId: 1);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await NewReviewService(db).CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var definition = await db.TestDefinitions.SingleAsync(t => t.Code == order.TestCode);
@@ -267,6 +271,7 @@ public class SampleReviewApprovalTests
         await SeedUser(db, 2); // reviewer
         await SeedUser(db, 3); // section head
         await CompleteTestAsync(db, order, media, analystId: 1);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await NewReviewService(db).CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var definition = await db.TestDefinitions.SingleAsync(t => t.Code == order.TestCode);
@@ -295,6 +300,7 @@ public class SampleReviewApprovalTests
         await CompleteTestAsync(db, order, media, analystId: 1);
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var approvalService = NewApprovalService(db);
@@ -315,6 +321,7 @@ public class SampleReviewApprovalTests
         await CompleteTestAsync(db, order, media, analystId: 1);
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var approvalService = NewApprovalService(db);
@@ -592,6 +599,7 @@ public class SampleReviewApprovalTests
         await db.SaveChangesAsync();
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, "Looks good", null);
 
         var reloadedSample = await db.Samples.FirstAsync(s => s.Id == sample.Id);
@@ -655,6 +663,7 @@ public class SampleReviewApprovalTests
         await CompleteTestAsync(db, order, media, analystId: 1);
 
         var reviewService = NewReviewService(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var approvalService = NewApprovalService(db);
@@ -687,6 +696,7 @@ public class SampleReviewApprovalTests
         await SeedUser(db, 2); // reviewer
         await SeedUser(db, 3); // section head
         await CompleteTestAsync(db, order, media, analystId: 1);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sample.Id, null, reviewerId: 2, ownsContexts: false);
         await NewReviewService(db).CompleteReviewAsync(sample.Id, reviewerUserId: 2, Password, null, null);
 
         var definition = await db.TestDefinitions.SingleAsync(t => t.Code == order.TestCode);

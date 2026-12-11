@@ -12,8 +12,10 @@ using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.ReviewExceptions;
 using MicroLIMS.Application.Services.Retention;
 using MicroLIMS.Application.Workflows;
+using System.Text.Json;
 
 namespace MicroLIMS.Application.Services;
 
@@ -34,13 +36,15 @@ public class SampleReviewService
     private readonly NotificationRecipients _recipients;
     private readonly OosInvestigationService _oos;
     private readonly RetainedSampleService _retainedSamples;
+    private readonly IReviewExceptionService _exceptions;
 
     public SampleReviewService(IMicroLimsDbContext db, SegregationOfDutiesGuard segregationOfDuties, ReviewGateService reviewGate,
         IUserSectionScopeService scope, IAuditEventService audit, OosInvestigationService oos,
         TimeProvider? timeProvider = null,
         INotificationPublisher? publisher = null,
         NotificationRecipients? recipients = null,
-        RetainedSampleService? retainedSamples = null)
+        RetainedSampleService? retainedSamples = null,
+        IReviewExceptionService? reviewExceptions = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -52,6 +56,8 @@ public class SampleReviewService
         _publisher = publisher ?? new NotificationPublisher(db, _time);
         _recipients = recipients ?? new NotificationRecipients(db, segregationOfDuties);
         _retainedSamples = retainedSamples ?? new RetainedSampleService(db, scope, LabClock.Default, audit, _time);
+        _exceptions = reviewExceptions ?? ReviewExceptionServiceCollectionExtensions.CreateDefault(
+            db, scope, new LabClock(_time, LabClock.Default.LabTimeZone));
     }
 
     private Task<Sample?> LoadAsync(int sampleId, CancellationToken ct = default) =>
@@ -165,6 +171,22 @@ public class SampleReviewService
             RetentionHelpers.EnsureVersionMatches(sample, expected);
         }
 
+        // The exceptions the reviewer must have seen, computed once: this list is what is checked here and what is
+        // recorded with the signature. Nothing has been written yet, so a refusal leaves no signature or state change.
+        var exceptions = await _exceptions.ComputeAsync(sampleId, section, ct);
+        var activeTicks = (await _db.ReviewExceptionTicks.AsNoTracking()
+            .Where(t => t.SampleId == sampleId && t.SectionId == section && t.ReviewerUserId == reviewerUserId && t.UntickedAtUtc == null)
+            .ToListAsync(ct)).ToDictionary(t => t.Key, StringComparer.Ordinal);
+        var unseenKeys = exceptions.Select(e => e.Key).Where(k => !activeTicks.ContainsKey(k)).ToList();
+        if (unseenKeys.Count > 0)
+            throw new BusinessRuleException(MessageCodes.ReviewExceptionsNotSeen,
+                $"Exceptions not yet seen: {unseenKeys.Count}.",
+                new Dictionary<string, string>
+                {
+                    ["count"] = unseenKeys.Count.ToString(CultureInfo.InvariantCulture),
+                    ["keys"] = string.Join(",", unseenKeys)
+                });
+
         _db.CurrentUserId = reviewerUserId;
 
         // Signs first - if password verification fails, nothing below is
@@ -251,12 +273,54 @@ public class SampleReviewService
         _db.QueueSignal(LiveSignalKinds.Record, $"sample:{sampleId}");
         _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{reviewerUserId}");
 
+        StageReviewExceptionRecord(signature, sampleId, section, reviewerUserId, exceptions, activeTicks, now);
+
         await _db.SaveChangesAsync(ct);
         if (opened && investigation is not null)
             await _oos.QueueOpenedWebhookAsync(investigation, ct);
         return investigation is null && excursion is null
             ? null
             : (investigation?.Id ?? 0, opened, phaseTwoStarted, excursion?.Id, excursionOpened);
+    }
+
+    // Stages the signed exception list: the header (bound to the review signature) and one record per exception,
+    // copying the reviewer's active tick. The list is the one checked before signing, not a new computation, so
+    // the review's own writes cannot change it. Saved by the caller in the one save.
+    private void StageReviewExceptionRecord(
+        ElectronicSignature signature, int sampleId, int section, int reviewerUserId,
+        IReadOnlyList<ReviewException> exceptions, IReadOnlyDictionary<string, ReviewExceptionTick> tickByKey, DateTime recordedAtUtc)
+    {
+        var keys = exceptions.Select(e => e.Key).ToList();
+
+        var list = new ReviewExceptionList
+        {
+            ReviewSignature = signature,
+            SampleId = sampleId,
+            SectionId = section,
+            ReviewerUserId = reviewerUserId,
+            ExceptionCount = exceptions.Count,
+            ListSha256 = ReviewExceptionKey.ForList(keys),
+            RecordedAtUtc = recordedAtUtc
+        };
+        foreach (var e in exceptions)
+        {
+            var tick = tickByKey[e.Key];
+            list.Records.Add(new ReviewExceptionRecord
+            {
+                Key = e.Key,
+                Group = e.Group.ToString(),
+                Kind = e.Kind.ToString(),
+                TestOrderId = e.TestOrderId,
+                TestCode = e.TestCode,
+                Summary = e.Summary,
+                DetailsJson = JsonSerializer.Serialize(e.Details),
+                EvidenceRef = e.EvidenceRef,
+                Comment = tick.Comment,
+                TickedAtUtc = tick.TickedAtUtc,
+                ReviewExceptionTickId = tick.Id
+            });
+        }
+        _db.ReviewExceptionLists.Add(list);
     }
 
     // The pre-signing checks of a review, in the order the action applies them: the section (state and membership),

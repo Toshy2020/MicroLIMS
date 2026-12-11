@@ -68,7 +68,8 @@ public static class SegregationOfDutiesRules
             PermissionConstants.SectionsConfigureAll, PermissionConstants.SystemConfigureSettings,
             PermissionConstants.MasterDataManage, PermissionConstants.ItemsManage,
             PermissionConstants.DocumentsConfigManage, PermissionConstants.KpiConfigureProfiles,
-            PermissionConstants.SignaturesManage, PermissionConstants.SystemManageJobs
+            PermissionConstants.SignaturesManage, PermissionConstants.SystemManageJobs,
+            PermissionConstants.ReviewConfigure
         })
         .ToHashSet();
 

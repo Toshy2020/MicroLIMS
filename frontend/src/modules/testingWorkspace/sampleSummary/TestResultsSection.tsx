@@ -1,5 +1,5 @@
 import { SopMethodDetails } from "../components/SopMethodDetails";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Typography, Stack, Button, Accordion, AccordionSummary, AccordionDetails, Chip, useTheme } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AssignmentReturnOutlinedIcon from "@mui/icons-material/AssignmentReturnOutlined";
@@ -77,7 +77,8 @@ export function TestResultsSection({
   sections,
   samplePhotos,
   onPhotosChanged,
-  onReturnTest
+  onReturnTest,
+  exceptionTestOrderIds
 }: {
   testOrders: TestOrderSummaryDetail[];
   overallStatus: string;
@@ -89,9 +90,14 @@ export function TestResultsSection({
   samplePhotos?: EvidencePhotoItem[];
   onPhotosChanged?: () => void;
   onReturnTest?: (order: TestOrderSummaryDetail) => void;
+  // During a review by exception: the tests that have an exception. Only these start expanded; the others show
+  // their one-line header and open with its button. Undefined keeps the usual layout.
+  exceptionTestOrderIds?: ReadonlySet<number>;
 }) {
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
+  // What the reader opened or closed by hand wins over the starting layout.
+  const [toggled, setToggled] = useState<Record<number, boolean>>({});
   const auth = useOptionalAuth();
   const canExecuteWorkflow = auth?.permissions.includes(PERMISSIONS.TEST_WORKFLOW_EXECUTE) ?? false;
   const isSampleClosed =
@@ -151,7 +157,13 @@ export function TestResultsSection({
           return (
             <Accordion
               key={order.testOrderId}
-              defaultExpanded={!order.isSuperseded && (i === 0 || order.status === "ResultEntered")}
+              expanded={
+                toggled[order.testOrderId] ??
+                (exceptionTestOrderIds
+                  ? exceptionTestOrderIds.has(order.testOrderId)
+                  : !order.isSuperseded && (i === 0 || order.status === "ResultEntered"))
+              }
+              onChange={(_, isExpanded) => setToggled((previous) => ({ ...previous, [order.testOrderId]: isExpanded }))}
               sx={{
                 border: "1px solid",
                 borderColor: "divider",

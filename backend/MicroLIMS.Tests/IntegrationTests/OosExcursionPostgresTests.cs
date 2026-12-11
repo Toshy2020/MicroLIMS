@@ -42,6 +42,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
         }
 
         var clock = new FixedTimeProvider(new DateTimeOffset(2042, 4, 1, 9, 30, 0, TimeSpan.Zero));
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(clock), seed.Sample.Id, section.Id, reviewer.Id, clock);
         await using (var act = fixture.CreateDbContext(clock))
         {
             await TestServiceFactory.SampleReview(act, clock)
@@ -114,7 +115,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, offSample.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, offSample.Sample.Id));
         await using (var verify = fixture.CreateDbContext())
         {
             Assert.False(await verify.OosInvestigations.AsNoTracking().AnyAsync(i => i.SampleId == offSample.Sample.Id));
@@ -140,7 +141,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, onSample.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, onSample.Sample.Id));
         await using (var verify = fixture.CreateDbContext())
         {
             var excursion = await verify.OosInvestigations.AsNoTracking().Include(i => i.Results)
@@ -210,7 +211,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await using var verify = fixture.CreateDbContext();
         Assert.False(await verify.OosInvestigations.AsNoTracking().AnyAsync(i => i.SampleId == seed.Sample.Id));
     }
@@ -242,7 +243,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await using var verify = fixture.CreateDbContext();
         var investigations = await verify.OosInvestigations.AsNoTracking().Include(i => i.Results)
             .Where(i => i.SampleId == seed.Sample.Id).OrderBy(i => i.Id).ToListAsync();
@@ -332,7 +333,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             });
             await arrange.SaveChangesAsync();
         }
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
 
         // Grant Oos.Manage to performingHead who also entered a result on seed.Orders[0].
         var performingHead = await OosHeadAsync(section);
@@ -527,8 +528,8 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             });
             await arrange.SaveChangesAsync();
         }
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, excSeed.Sample.Id));
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, oosSeed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, excSeed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, oosSeed.Sample.Id));
 
         OosInvestigation excursion;
         OosInvestigation oos;
@@ -589,7 +590,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             });
             await arrange.SaveChangesAsync();
         }
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
 
         OosInvestigation excursion;
         int categoryId;
@@ -708,6 +709,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, reviewer.Id);
         (int InvestigationId, bool Opened, bool PhaseTwoStarted, int? ExcursionId, bool ExcursionOpened)? reviewResult;
         await using (var act = fixture.CreateDbContext())
         {

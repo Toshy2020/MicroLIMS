@@ -30,6 +30,15 @@ vi.mock("../../services/actionAvailabilityService", () => ({
   actionAvailabilityService: { get: vi.fn() }
 }));
 
+// Network boundary: the review exception list. These tests are about retention and signing, so it is empty.
+vi.mock("../../services/reviewExceptionService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/reviewExceptionService")>()),
+  reviewExceptionService: {
+    getExceptions: vi.fn(async () => ({ exceptions: [], total: 0, seen: 0 })),
+    setTick: vi.fn()
+  }
+}));
+
 vi.mock("../../services/oosInvestigationService", () => ({
   oosInvestigationService: {
     getForSample: vi.fn(),

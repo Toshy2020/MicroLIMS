@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { Box, Typography, Stack, TextField, Button, Alert, Radio, RadioGroup, FormControlLabel, Paper, Chip, useTheme, Checkbox, FormGroup, Select, MenuItem, InputLabel, FormControl } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { Trans } from "react-i18next";
 import { GatedAction } from "../../../components/GatedAction";
 import { Ltr } from "../../../components/Ltr";
@@ -23,6 +24,7 @@ export function ApprovalSignaturesCard({
   canReview,
   canApprove,
   reviewAvailability,
+  reviewBlockedReason = null,
   approvalAvailability,
   comment,
   setComment,
@@ -68,6 +70,8 @@ export function ApprovalSignaturesCard({
   canReview: boolean;
   canApprove: boolean;
   reviewAvailability: ActionAvailability;
+  // Why completing the review is held back by the review exceptions (not all marked as seen); null when it is not.
+  reviewBlockedReason?: string | null;
   approvalAvailability: ActionAvailability;
   comment: string;
   setComment: (c: string) => void;
@@ -111,6 +115,7 @@ export function ApprovalSignaturesCard({
 }) {
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
+  const reviewReasonId = useId();
   const hasSignatures = summary.signatures.length > 0;
   const isApproved = summary.status === "Approved";
   const isRejected = summary.status === "Rejected";
@@ -172,6 +177,16 @@ export function ApprovalSignaturesCard({
       failingList: uniqueFailing.join(", ")
     };
   }, [decision, effectiveApprovalSectionId, approvableSections, summary.certificate]);
+
+  // Tested results whose test has no specification limits ("Limits not configured"): the server flags them on the
+  // certificate rows; the approver sees which tests have nothing to be judged against.
+  const noSpecificationTests = useMemo(() => {
+    if (effectiveApprovalSectionId == null) return [];
+    const scope = sectionScope(summary.certificate, effectiveApprovalSectionId);
+    return (scope?.simple?.rows ?? [])
+      .filter((r) => r.kind === "Tested" && r.limitsNotConfigured && !r.noResult)
+      .map((r) => ({ id: r.testOrderId, name: r.testDisplayName || r.testCode, code: r.testCode }));
+  }, [effectiveApprovalSectionId, summary.certificate]);
 
   const retestEntry = approvalAvailability.get("approval.retestRetainedSample");
   const newSampleEntry = approvalAvailability.get("approval.newSampleRequest");
@@ -389,11 +404,25 @@ export function ApprovalSignaturesCard({
               color="primary"
               fullWidth
               disabled={Boolean((reviewableSections.length > 1 && !reviewSectionId) || !retentionValid)}
-              onClick={onReviewClick}
+              // Held back, not removed: it stays focusable so the reason below can be reached by keyboard.
+              aria-disabled={reviewBlockedReason ? true : undefined}
+              aria-describedby={reviewBlockedReason ? reviewReasonId : undefined}
+              onClick={reviewBlockedReason ? (event) => event.preventDefault() : onReviewClick}
+              sx={reviewBlockedReason ? { opacity: 0.65, cursor: "not-allowed" } : undefined}
             >
               {t("sampleSummary.approval.submitReview")}
             </Button>
           </GatedAction>
+          {reviewBlockedReason && (
+            <Typography
+              id={reviewReasonId}
+              variant="caption"
+              sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, mt: 0.5, color: theme.custom.status.pending.text }}
+            >
+              <LockOutlinedIcon sx={{ fontSize: 14, mt: "2px" }} aria-hidden />
+              <span>{reviewBlockedReason}</span>
+            </Typography>
+          )}
         </Box>
       )}
 
@@ -582,6 +611,37 @@ export function ApprovalSignaturesCard({
                   {t("sampleSummary.approval.analystsMustDiffer")}
                 </Alert>
               )}
+            </Box>
+          )}
+
+          {noSpecificationTests.length > 0 && (
+            <Box component="section" aria-label={t("sampleSummary.approval.noSpecificationTitle")} sx={{ mb: 1.5 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.5 }}>
+                {t("sampleSummary.approval.noSpecificationTitle")}
+              </Typography>
+              <Stack component="ul" spacing={0.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
+                {noSpecificationTests.map((test) => (
+                  <Box key={test.id} component="li" sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                    <Typography sx={{ fontSize: 12 }}>
+                      {test.name} (<Ltr>{test.code}</Ltr>)
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label={t("sampleSummary.approval.noSpecificationFlag")}
+                      sx={{
+                        bgcolor: theme.custom.status.inconclusive.bg,
+                        color: theme.custom.status.inconclusive.text,
+                        border: 1,
+                        borderColor: theme.custom.status.inconclusive.border,
+                        fontWeight: 700
+                      }}
+                    />
+                  </Box>
+                ))}
+              </Stack>
+              <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
+                {t("sampleSummary.approval.noSpecificationHint")}
+              </Typography>
             </Box>
           )}
 

@@ -72,7 +72,7 @@ public class SegregationOfDutiesRulesTests
     [Fact]
     public void QaForbiddenCodes_is_exactly_the_specified_set()
     {
-        var eightNamedConfigurationCodes = new[]
+        var namedConfigurationCodes = new[]
         {
             "Sections.ConfigureAll",
             "System.ConfigureSettings",
@@ -81,13 +81,14 @@ public class SegregationOfDutiesRulesTests
             "Documents.ConfigManage",
             "Kpi.ConfigureProfiles",
             "Signatures.Manage",
-            "System.ManageJobs"
+            "System.ManageJobs",
+            "Review.Configure"
         };
 
         var expected = SegregationOfDutiesRules.AdministrationCodes
             .Concat(SegregationOfDutiesRules.GxpExecutionAndApprovalCodes
                 .Where(c => c != "Documents.Review" && c != "Documents.Approve"))
-            .Concat(eightNamedConfigurationCodes)
+            .Concat(namedConfigurationCodes)
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.DoesNotContain(PermissionConstants.DocumentsReview, SegregationOfDutiesRules.QaForbiddenCodes);

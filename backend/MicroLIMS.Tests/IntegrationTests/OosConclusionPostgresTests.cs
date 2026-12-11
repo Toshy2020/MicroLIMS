@@ -396,7 +396,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     {
         var world = await ArrangeAsync(status: OosInvestigationStatus.AwaitingRetest);
         var retest = await AddPlanAsync(world, reviewed: false, failing: true);
-        await _seed.CompleteReviewAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
+        await _seed.CompleteReviewTickedAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
         var moved = await ReadAsync(world.Id);
         Assert.Equal(OosInvestigationStatus.PhaseTwo, moved.Status);
         Assert.NotEqual(world.Version, moved.Version);
@@ -448,7 +448,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
         await RefuseRawReversalAsync(linkId);
         await _seed.UpdateAsync<TestOrder>(world.OrderId, order => order.IsSuperseded = true);
         var retest = await AddPlanAsync(world, reviewed: false, failing: true);
-        await _seed.CompleteReviewAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
+        await _seed.CompleteReviewTickedAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
         var phaseTwo = await ReadAsync(world.Id);
         Assert.Equal(OosInvestigationStatus.PhaseTwo, phaseTwo.Status);
         await ConcludeAsync(world with { Version = phaseTwo.Version });
@@ -517,7 +517,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     {
         var world = await ArrangeAsync();
         var retest = await AddPlanAsync(world, reviewed: false, failing: true);
-        await _seed.CompleteReviewAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
+        await _seed.CompleteReviewTickedAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
         var before = await ReadAsync(world.Id);
         var bytes = await ResultBytesAsync(retest.OrderId);
         await ConcludeAsync(world with { Version = before.Version }, OosConclusion.Invalidated);
@@ -701,7 +701,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     {
         var world = await ArrangeAsync();
         var retest = await AddPlanAsync(world, reviewed: false, failing: true);
-        await _seed.CompleteReviewAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
+        await _seed.CompleteReviewTickedAsync(new(world.Reviewer, retest.SampleId, world.SectionId));
         var reviewed = await ReadAsync(world.Id);
         await ConcludeAsync(world with { Version = reviewed.Version }, OosConclusion.Invalidated);
         var closed = await ReadAsync(world.Id);

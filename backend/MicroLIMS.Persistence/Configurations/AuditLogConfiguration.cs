@@ -48,5 +48,8 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.HasIndex(a => a.DocumentRevisionId);
         builder.HasIndex(a => a.EventUid);
         builder.HasIndex(a => a.CorrelationId);
+        // The review exception sources read the audit trail by order and by entity (value in force at a time).
+        builder.HasIndex(a => a.TestOrderId).HasDatabaseName("IX_AuditLogs_TestOrderId");
+        builder.HasIndex(a => new { a.EntityName, a.EntityId }).HasDatabaseName("IX_AuditLogs_EntityName_EntityId");
     }
 }

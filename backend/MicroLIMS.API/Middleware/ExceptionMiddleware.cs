@@ -75,6 +75,12 @@ public class ExceptionMiddleware
             await CaptureAsync(context, ex, ErrorSource.Backend, ErrorSeverity.Warning);
             await WriteResponse(context, ApiResponse<object>.Fail(ex.Message, null, null, ex.ErrorDetails ?? DetailsOf(ex)));
         }
+        catch (CodedConflictException ex)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.Conflict;
+            await CaptureAsync(context, ex, ErrorSource.Backend, ErrorSeverity.Warning);
+            await WriteResponse(context, ApiResponse<object>.Fail(ex.Message, null, null, DetailsOf(ex)));
+        }
         catch (DbUpdateConcurrencyException ex)
         {
             // Someone else saved the same record between this request

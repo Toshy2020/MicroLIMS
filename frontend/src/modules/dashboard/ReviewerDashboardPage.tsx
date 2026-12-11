@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Grid,
@@ -11,6 +11,8 @@ import {
   TableBody,
   Button,
   Chip,
+  TableSortLabel,
+  Tooltip,
   useTheme
 } from "@mui/material";
 import RateReviewOutlinedIcon from "@mui/icons-material/RateReviewOutlined";
@@ -32,6 +34,7 @@ import { brandColors, tableHeadSx } from "../../theme";
 import { useDashboardLab } from "./DashboardLabContext";
 import { useTranslation } from "../../i18n";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import axios from "axios";
 
 // Kept as a key so the translated text is looked up at render, not stored in the effect.
 const SERVICE_ERROR_KEY = "reviewer.serviceError";
@@ -55,26 +58,49 @@ export function ReviewerDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = () => setReloadKey((k) => k + 1);
+  const [page, setPage] = useState(1);
+  // "none" keeps the server's queue order; the other two sort the rows of the page shown by exception count.
+  const [exceptionSort, setExceptionSort] = useState<"none" | "desc" | "asc">("none");
+
+  // A different laboratory starts again at the first page.
+  useEffect(() => { setPage(1); }, [lab.code]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
 
-    DashboardService.getReviewerDashboard(lab.code)
+    DashboardService.getReviewerDashboard(lab.code, page, undefined, controller.signal)
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (!controller.signal.aborted) setData(res);
       })
       .catch((err) => {
+        if (controller.signal.aborted || axios.isCancel(err)) return;
         console.error("Failed to load reviewer dashboard:", err);
-        if (!cancelled) setError(SERVICE_ERROR_KEY);
+        setError(SERVICE_ERROR_KEY);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
-    return () => { cancelled = true; };
-  }, [reloadKey, lab.code]);
+    return () => controller.abort();
+  }, [reloadKey, lab.code, page]);
+
+  // Sorting by count happens within the page on screen; the server's order is the default.
+  const queueRows = useMemo(() => {
+    const rows = data?.reviewQueue ?? [];
+    if (exceptionSort === "none") return rows;
+    const direction = exceptionSort === "desc" ? -1 : 1;
+    return [...rows].sort((a, b) => direction * ((a.exceptionCount ?? 0) - (b.exceptionCount ?? 0)));
+  }, [data?.reviewQueue, exceptionSort]);
+  const queueTotal = data?.reviewQueueTotalCount ?? data?.reviewQueue.length ?? 0;
+  const pageSize = data?.reviewQueuePageSize || 25;
+  const pageCount = Math.max(1, Math.ceil(queueTotal / pageSize));
+
+  // The queue shrank while a later page was open: go back to the last page that exists.
+  useEffect(() => {
+    if (data && page > pageCount) setPage(pageCount);
+  }, [data, page, pageCount]);
 
   if (!data) {
     return (
@@ -231,7 +257,7 @@ export function ReviewerDashboardPage() {
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
               <Box>
                 <Typography sx={{ fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>
-                  {t("reviewer.queue.title", { n: data.reviewQueue.length })}
+                  {t("reviewer.queue.title", { n: queueTotal })}
                 </Typography>
                 <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                   {t("reviewer.queue.intro")}
@@ -265,6 +291,18 @@ export function ReviewerDashboardPage() {
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.itemLocation")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.tests")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.analysts")}</TableCell>
+                      <TableCell
+                        sx={{ fontWeight: 700, fontSize: 12 }}
+                        aria-sort={exceptionSort === "none" ? "none" : exceptionSort === "desc" ? "descending" : "ascending"}
+                      >
+                        <TableSortLabel
+                          active={exceptionSort !== "none"}
+                          direction={exceptionSort === "asc" ? "asc" : "desc"}
+                          onClick={() => setExceptionSort((current) => (current === "none" ? "desc" : current === "desc" ? "asc" : "none"))}
+                        >
+                          {t("reviewer.columns.exceptions")}
+                        </TableSortLabel>
+                      </TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.worstResult")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.inReview")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.priority")}</TableCell>
@@ -272,7 +310,7 @@ export function ReviewerDashboardPage() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {data.reviewQueue.map((row) => (
+                    {queueRows.map((row) => (
                       <TableRow
                         key={`${row.sampleId}-${row.sectionId ?? "all"}`}
                         hover
@@ -312,6 +350,33 @@ export function ReviewerDashboardPage() {
                         </TableCell>
                         <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                           {row.analystNames.length > 0 ? row.analystNames.join(", ") : "—"}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                          {(row.exceptionCount ?? 0) > 0 ? (
+                            <Tooltip
+                              describeChild
+                              title={(row.exceptionGroups ?? [])
+                                .map((g) => `${t(`reviewer.exceptionGroups.${g.group}`, { defaultValue: g.group })}: ${g.count}`)
+                                .join(", ")}
+                            >
+                              <Box
+                                component="span"
+                                tabIndex={0}
+                                role="group"
+                                aria-label={t("reviewer.exceptionsCell", {
+                                  n: row.exceptionCount,
+                                  groups: (row.exceptionGroups ?? [])
+                                    .map((g) => `${t(`reviewer.exceptionGroups.${g.group}`, { defaultValue: g.group })} ${g.count}`)
+                                    .join(", ")
+                                })}
+                                sx={{ fontWeight: 700 }}
+                              >
+                                {row.exceptionCount}
+                              </Box>
+                            </Tooltip>
+                          ) : (
+                            <Box component="span" aria-label={t("reviewer.noExceptions")} role="group">0</Box>
+                          )}
                         </TableCell>
                         <TableCell sx={{ fontSize: 12 }}>
                           {row.worstResultLevel ? (
@@ -390,6 +455,19 @@ export function ReviewerDashboardPage() {
                     ))}
                   </TableBody>
                 </Table>
+              </Box>
+            )}
+            {queueTotal > pageSize && (
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1.5, mt: 1.5 }}>
+                <Typography role="status" aria-live="polite" sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                  {t("reviewer.queue.pageOf", { page, pages: pageCount, total: queueTotal })}
+                </Typography>
+                <Button size="small" variant="outlined" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
+                  {t("reviewer.queue.previous")}
+                </Button>
+                <Button size="small" variant="outlined" disabled={page >= pageCount || loading} onClick={() => setPage((p) => p + 1)}>
+                  {t("reviewer.queue.next")}
+                </Button>
               </Box>
             )}
           </Paper>

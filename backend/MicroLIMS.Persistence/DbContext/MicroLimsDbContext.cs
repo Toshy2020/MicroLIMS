@@ -375,6 +375,10 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<DocumentSection> DocumentSections => Set<DocumentSection>();
     public DbSet<SectionSelfAssignmentSetting> SectionSelfAssignmentSettings => Set<SectionSelfAssignmentSetting>();
     public DbSet<CompetencySectionSetting> CompetencySectionSettings => Set<CompetencySectionSetting>();
+    public DbSet<ReviewSectionSetting> ReviewSectionSettings => Set<ReviewSectionSetting>();
+    public DbSet<ReviewExceptionTick> ReviewExceptionTicks => Set<ReviewExceptionTick>();
+    public DbSet<ReviewExceptionList> ReviewExceptionLists => Set<ReviewExceptionList>();
+    public DbSet<ReviewExceptionRecord> ReviewExceptionRecords => Set<ReviewExceptionRecord>();
     public DbSet<UserOrgMembership> UserOrgMemberships => Set<UserOrgMembership>();
     public DbSet<DocumentNumberingConfiguration> DocumentNumberingConfigurations => Set<DocumentNumberingConfiguration>();
     public DbSet<ConfigurationSetting> ConfigurationSettings => Set<ConfigurationSetting>();

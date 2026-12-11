@@ -3613,6 +3613,78 @@ Requires the *Sample Technical Review* permission (by default: Reviewer, Section
 #### What happens next
 The section waits for the Section Head's release decision (see §19 Approval). If a count test needs a recount or re-entry, return it to the analyst before you sign the review (see §18 Return to Analyst, Rework and Retest).
 
+### 17.3 Review by Exception *(Draft — pending approval)*
+
+#### Purpose
+Show the reviewer, before signing, the items in a laboratory section that need attention, and require the reviewer to mark each one as seen.
+
+#### Who can use it
+Users who may complete the review of the laboratory section (see 17.2). A user who performed a test of the section cannot mark its items.
+
+#### Before you start
+The laboratory section must be under review (see 17.2).
+
+#### What you see
+- A **Review exceptions** panel above the tests in the **Sample Summary** dialog. It appears when the section is under review and you may complete its review.
+- The items are grouped under **Values**, **Incubation**, **Materials and equipment**, and **Results and history**.
+- Each item has a **Seen** checkbox, a **Comment (optional)** box of up to 1,000 characters, the time it was marked with its time zone, and an evidence link for photos and OOS investigations. Other evidence references are shown as text.
+- A counter above the list reads **Seen n of m**.
+- Tests with no exception are shown collapsed, with a one-line summary. Select the test's button to expand it.
+- **Submit Review** is disabled while any item is unmarked. The reason is shown next to it: **Mark every exception as seen: n left**.
+- In the **Approval & Electronic Signatures** card, tested results with no specification limits are listed under **Tests with no specification**, with the flag **No specification**. Check them before approving.
+
+#### How to use it
+1. Open the **Sample Summary** dialog of the sample under review.
+2. Read each item in the **Review exceptions** panel. Open the evidence link where one is given.
+3. Select **Seen** for each item. The item shows as marked only after the system has saved the mark. To remove a mark, clear the checkbox.
+4. Optionally, type a comment in **Comment (optional)** and select **Save comment**.
+5. When the counter shows that every item is seen, select **Submit Review** and continue as in 17.2.
+
+#### System behavior
+- Marks are saved as you work, so leaving the dialog and returning keeps them. Marks belong to you; another reviewer starts with no marks.
+- The system refuses to complete the review while any item has no mark from you. This check is made before your password is checked, and a refusal saves nothing.
+- If a new item appears after you marked the others (for example a photo added later), the signature is refused. The list reloads, unmarked items show **Not yet seen**, and the focus moves to the first of them.
+- When the review is signed, the list of items with their marks and comments is stored with the review signature. The stored list cannot be changed or deleted.
+- Marking an item does not create a new item.
+
+#### Errors
+- "The exception list could not be loaded." The review cannot be completed until the list loads. Select **Retry**.
+- "The mark could not be saved. Reload the list and try again."
+- "The review was not completed. Exceptions not yet marked as seen: n. Mark each highlighted item, then complete the review again."
+
+> **Note for reviewers:** The button that completes the review is labelled **Submit Review** in the application. The F6 design uses the words "Complete review".
+
+### 17.4 Exception Counts in the Reviewer Queue
+#### Purpose
+Show, for each sample in the reviewer queue, how many review exceptions its section has and in which groups.
+
+#### System behavior
+- The **Exceptions** column shows the count for each row. Hover over the count to see the group names.
+- Select the column header to sort the rows on the current page by count. The server's order is kept until you choose a sort.
+- The queue shows 25 rows per page. When the queue has more than one page, paging controls are shown. A row with no exceptions shows 0.
+
+### 17.5 Near-Expiry Setting
+#### Purpose
+Set how many days before expiry a medium lot, lot or solution counts as near expiry when a test uses it.
+
+#### Who can use it
+Users with the permission `Review.Configure`. The Section Head role holds it for its own sections; the System Administrator does not.
+
+#### How to use it
+1. Open the Section Head dashboard.
+2. In the **Review exception settings** card, select **Edit** for the section.
+3. Enter the number of days, from 1 to 365, in **Near-expiry window (days)**, or select **Off (no near-expiry exception)**.
+4. Select **Save**.
+
+#### System behavior
+- A lot used within this many days of its expiry is listed as **Near expiry when used** in the review exceptions of the section. The setting does not apply to equipment.
+- The change is audited with its old and new values.
+- If another user changed the setting after you opened the form, the system refuses the save with a message to reload the settings. Reload them and try again.
+
+> **Note for reviewers:** The settings card lists only the sections assigned to you, so other sections cannot be set from it.
+
+> **Note for reviewers:** An evidence reference other than a photo or an OOS investigation is shown as text, not as a link.
+
 <!-- Review log (Sonnet): 14 corrections; invented items removed: "active membership" wording, SysAdmin-only unrestricted access, raw readings/incubation/analyst-comment detail in the summary, enum/record/database/transaction wording, test order status code; callouts added: none missing (GAP-017/018, GAP-312, GAP-309 present) -->
 <!-- Phase 13 (agy): applied F-B05, F-B11 -->
 

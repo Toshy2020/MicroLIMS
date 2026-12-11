@@ -261,6 +261,7 @@ export const PERMISSIONS = {
   AUDIT_VIEW: "Audit.View",
   AUDIT_REVIEW: "Audit.Review",
   SAMPLES_REVIEW: "Samples.Review",
+  REVIEW_CONFIGURE: "Review.Configure",
   SAMPLES_APPROVE: "Samples.Approve",
   SAMPLES_RECEIVE: "Samples.Receive",
   SAMPLES_RECEIVE_OWN_LAB: "Samples.ReceiveOwnLab",

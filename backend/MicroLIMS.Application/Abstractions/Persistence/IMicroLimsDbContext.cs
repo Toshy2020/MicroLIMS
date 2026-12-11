@@ -320,6 +320,10 @@ public interface IMicroLimsDbContext
     DbSet<DocumentSection> DocumentSections { get; }
     DbSet<SectionSelfAssignmentSetting> SectionSelfAssignmentSettings { get; }
     DbSet<CompetencySectionSetting> CompetencySectionSettings { get; }
+    DbSet<ReviewSectionSetting> ReviewSectionSettings { get; }
+    DbSet<ReviewExceptionTick> ReviewExceptionTicks { get; }
+    DbSet<ReviewExceptionList> ReviewExceptionLists { get; }
+    DbSet<ReviewExceptionRecord> ReviewExceptionRecords { get; }
     DbSet<UserOrgMembership> UserOrgMemberships { get; }
     DbSet<DocumentNumberingConfiguration> DocumentNumberingConfigurations { get; }
     DbSet<ConfigurationSetting> ConfigurationSettings { get; }

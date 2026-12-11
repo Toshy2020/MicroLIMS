@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.ReviewExceptions;
 
 namespace MicroLIMS.Application.Services;
 
@@ -92,6 +95,9 @@ public record ReviewerQueueTestDto(
     string? ResultLevel
 );
 
+// One group of review exceptions on a queue row: the group's name (ReviewExceptionGroup) and how many items it holds.
+public record ReviewerQueueExceptionGroupDto(string Group, int Count);
+
 public record ReviewerQueueItemDto(
     int SampleId,
     string ReferenceNumber,
@@ -103,8 +109,12 @@ public record ReviewerQueueItemDto(
     string? WorstResultLevel,
     List<string> AnalystNames,
     List<ReviewerQueueTestDto> Tests,
-    int? SectionId = null,
-    string? SectionName = null
+    int? SectionId,
+    string? SectionName,
+    // How many exceptions the review of this (sample, section) must acknowledge, and how they split by group
+    // (groups with none are left out). The server computes both; the queue never re-derives them.
+    int ExceptionCount,
+    List<ReviewerQueueExceptionGroupDto> ExceptionGroups
 );
 
 public record ReviewerRecentlyReviewedDto(
@@ -135,9 +145,13 @@ public record ReviewerDashboardDto(
     int DueTodayCount,
     int RetestsInProgressCount,
     int CompletedTodayCount,
+    // One page of the review queue (default queue order). Counts and attention items above are over the whole queue.
     List<ReviewerQueueItemDto> ReviewQueue,
     List<ReviewerAttentionItemDto> AttentionItems,
-    List<ReviewerRecentlyReviewedDto> RecentlyReviewed
+    List<ReviewerRecentlyReviewedDto> RecentlyReviewed,
+    int ReviewQueuePage,
+    int ReviewQueuePageSize,
+    int ReviewQueueTotalCount
 );
 
 // Five widgets from the gap analysis, shown to every role (an Analyst's
@@ -150,6 +164,8 @@ public record ReviewerDashboardDto(
 // Review/approval queues are per (sample, section) - SectionReviewQueues.
 public class DashboardService
 {
+    public const int DefaultQueuePageSize = 25;
+
     private static readonly TimeSpan DelayThreshold = TimeSpan.FromHours(24);
 
     // A sample with no lower bound on when it could have been assigned -
@@ -162,12 +178,17 @@ public class DashboardService
     private readonly IMicroLimsDbContext _db;
     private readonly KpiService _kpiService;
     private readonly TimeProvider _time;
+    private readonly IReviewExceptionService _exceptions;
 
-    public DashboardService(IMicroLimsDbContext db, KpiService kpiService, TimeProvider? timeProvider = null)
+    public DashboardService(IMicroLimsDbContext db, KpiService kpiService, TimeProvider? timeProvider = null,
+        IReviewExceptionService? reviewExceptions = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _kpiService = kpiService;
+        // Without the container (tests), the same classes DI registers over this one DbContext.
+        _exceptions = reviewExceptions ?? ReviewExceptionServiceCollectionExtensions.CreateDefault(
+            db, new UserSectionScopeService(db), new LabClock(_time, LabClock.Default.LabTimeZone));
     }
 
     // (sample, section) pairs waiting in a review/approval queue, among the
@@ -710,8 +731,11 @@ public class DashboardService
         );
     }
 
-    public async Task<ReviewerDashboardDto> GetReviewerDashboardAsync(int reviewerUserId, IReadOnlyCollection<int>? sectionIds = null)
+    public async Task<ReviewerDashboardDto> GetReviewerDashboardAsync(
+        int reviewerUserId, IReadOnlyCollection<int>? sectionIds = null, int page = 1, int pageSize = DefaultQueuePageSize,
+        CancellationToken cancellationToken = default)
     {
+        (page, pageSize) = Paging.Normalize(page, pageSize, DefaultQueuePageSize);
         var now = _time.GetUtcNow().UtcDateTime;
         var todayStart = now.Date;
 
@@ -840,13 +864,30 @@ public class DashboardService
                     analystNames,
                     tests,
                     entry.SectionId,
-                    sectionNames.GetValueOrDefault(entry.SectionId)
+                    sectionNames.GetValueOrDefault(entry.SectionId),
+                    0,
+                    new List<ReviewerQueueExceptionGroupDto>()
                 );
             })
             // Order by priority (High, Medium, Normal) then AgeMinutes desc
             .OrderByDescending(r => r.Priority == "High" ? 3 : (r.Priority == "Medium" ? 2 : 1))
             .ThenByDescending(r => r.AgeMinutes)
             .ToList();
+
+        // Page the queue, then count exceptions for the rows of this page only (one ComputeAsync per (sample,
+        // section) row, one after the other: a DbContext is not concurrent). The default order is applied to the
+        // whole queue first, in memory: priority comes from the worst result level and the review clock, which are
+        // not SQL columns. Sorting by exception count is the client's, within the returned page.
+        var queueTotal = reviewQueue.Count;
+        var queuePage = new List<ReviewerQueueItemDto>();
+        foreach (var row in reviewQueue.Skip((page - 1) * pageSize).Take(pageSize))
+        {
+            var found = await _exceptions.ComputeAsync(row.SampleId, row.SectionId.GetValueOrDefault(), cancellationToken);
+            var groups = found.GroupBy(e => e.Group).OrderBy(g => g.Key)
+                .Select(g => new ReviewerQueueExceptionGroupDto(g.Key.ToString(), g.Count()))
+                .ToList();
+            queuePage.Add(row with { ExceptionCount = groups.Sum(g => g.Count), ExceptionGroups = groups });
+        }
 
         var pendingReviewCount = reviewQueue.Count;
         var overdueReviewCount = reviewQueue.Count(r => r.AgeMinutes >= 1440);
@@ -910,9 +951,12 @@ public class DashboardService
             dueTodayCount,
             retestsInProgressCount,
             completedTodayCount,
-            reviewQueue,
+            queuePage,
             attentionItems,
-            recentlyReviewed
+            recentlyReviewed,
+            page,
+            pageSize,
+            queueTotal
         );
     }
 }

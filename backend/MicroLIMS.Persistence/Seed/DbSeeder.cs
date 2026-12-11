@@ -575,6 +575,7 @@ public static class DbSeeder
             (PermissionConstants.RetentionMove, "Register and move retained samples and record withdrawals."),
             (PermissionConstants.RetentionManage, "Manage retained sample storage locations."),
             (PermissionConstants.RetentionApproveDisposal, "Approve retained sample disposal authorizations (QA only)."),
+            (PermissionConstants.ReviewConfigure, "Set the review settings of a laboratory section (near-expiry window for the review exception list)."),
         };
 
         // Metadata (Description, IsEnforced) of rows that already exist is
@@ -711,7 +712,8 @@ public static class DbSeeder
                 RoleType.SectionHead => grant.Codes.Concat(new[]
                 {
                     PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
-                    PermissionConstants.RetentionView, PermissionConstants.RetentionMove, PermissionConstants.RetentionManage
+                    PermissionConstants.RetentionView, PermissionConstants.RetentionMove, PermissionConstants.RetentionManage,
+                    PermissionConstants.ReviewConfigure
                 }).ToArray(),
                 RoleType.Analyst => grant.Codes.Concat(new[]
                 {

@@ -177,7 +177,7 @@ public class CodedMessageTests
     public void Server_message_templates_cover_all_params()
     {
         var problems = new List<string>();
-        var codes = typeof(MessageCodes).GetFields()
+        var codes = typeof(MessageCodes).GetNestedTypes().Append(typeof(MessageCodes)).SelectMany(t => t.GetFields())
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToList();

@@ -40,7 +40,10 @@ Set as environment variables on the API host (Render). A double underscore (`__`
 | `RateLimiting:Authentication:PermitLimit` | `20` (default) | Sign-in attempts per client per window |
 | `MaterialDocuments:MaxFileSizeBytes` | 25 MB (default) | |
 | `ErrorMonitoring:*` | Defaults from `appsettings.json` | Error-log retention only |
-| `Workers:MinimumIntervalMinutes` | Not set (`0`) | Demo or free-tier hosting only: every background worker waits at least this many minutes between passes, which delays notifications, e-mails and overdue checks. Never set in PROD. |
+| `Workers:MinimumIntervalMinutes` | Not set (`0`) | Demo or free-tier hosting only: every background worker waits at least this many minutes between passes, which delays notifications, e-mails, scheduled report passes (`ReportScheduleWorker`, `ScheduledReportSnapshotRetentionWorker`) and overdue checks. Never set in PROD. |
+| `ReportSchedules:Enabled`, `ReportSchedules:IntervalSeconds` | `true`, `60` (default) | Controls `ReportScheduleWorker`, which claims due scheduled reports under `FOR UPDATE SKIP LOCKED` and generates `ScheduledReportSnapshots` (interval routed through `Workers:MinimumIntervalMinutes`). |
+| `Reports:SnapshotRetentionEnabled`, `Reports:SnapshotRetentionIntervalHours` | `true`, `24` (default) | Controls `ScheduledReportSnapshotRetentionWorker`, which purges expired `ScheduledReportSnapshots` in a housekeeping pass (interval routed through `Workers:MinimumIntervalMinutes`). |
+| `Reports:SnapshotRetentionDays` | `90` (default) | Positive integer. `ScheduledReportSnapshotRetentionWorker` deletes scheduled report snapshots older than this many days with an explicit summary audit entry per deleted snapshot. |
 | `APPLY_MIGRATIONS` | `true` for the first start-up, then `false` | Database migrations run at start-up while `true` (DEPLOYMENT.md, step 2) |
 | `Smtp:Host`, `Smtp:Port`, `Smtp:Username`, `Smtp:FromAddress`, `Smtp:EnableSsl` | As agreed with IT, or not set | Optional. When `Smtp:Host` is empty, password-reset and alert e-mails are not sent. |
 

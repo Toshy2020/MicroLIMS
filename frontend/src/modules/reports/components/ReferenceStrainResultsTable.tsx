@@ -1,6 +1,7 @@
+import { useReportDownload } from "../services/useReportDownload";
 import { useState } from "react";
 import {
-  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, useTheme
+  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -8,8 +9,6 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { ReferenceStrainDetail, ReferenceStrainListItem, ReferenceStrainSearchParams, ReferenceStrainSearchResponse } from "../types/referenceStrainTypes";
 import { ReferenceStrainReportService } from "../services/ReferenceStrainReportService";
 import { ReferenceStrainDetailDialog } from "./ReferenceStrainDetailDialog";
-import { exportReferenceStrainPdf } from "../utils/exportReferenceStrainPdf";
-import { useAuth } from "../../../contexts/AuthContext";
 import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
 import { useRowSelection } from "../../../components/lab/table/useRowSelection";
 import { useTranslation } from "../../../i18n";
@@ -47,7 +46,7 @@ export function ReferenceStrainResultsTable({
 }: ReferenceStrainResultsTableProps) {
   const { t } = useTranslation("reports");
   const theme = useTheme();
-  const { fullName } = useAuth();
+  const { download, busy: exportingPdf } = useReportDownload(t("referenceStrain.errors.exportFailed"));
   const resetKey = JSON.stringify({
     search: appliedParams.search,
     organismId: appliedParams.organismId,
@@ -80,6 +79,7 @@ export function ReferenceStrainResultsTable({
   };
 
   const handleExportCsv = async () => {
+    if (exportingCsv) return;
     setExportingCsv(true);
     setExportError(null);
     try {
@@ -91,18 +91,11 @@ export function ReferenceStrainResultsTable({
     }
   };
 
-  const handleExportPdf = () => {
-    const recordsToExport = selection.count > 0
-      ? items.filter((r) => selection.isSelected(r.id))
-      : items;
-
-    exportReferenceStrainPdf(recordsToExport, {
-      title: "Reference Microorganism Strains Report",
-      criteriaSummary: `Filters: ${appliedParams.search ? `Search: "${appliedParams.search}"` : "All Strains"} • ${appliedParams.approvalStatus || "All Statuses"}`,
-      generatedBy: fullName || "Authorized User",
-      isSelection: selection.count > 0
-    });
-  };
+  const handleExportPdf = () => download(signal => ReferenceStrainReportService.exportPdf(
+    { ...appliedParams, page, pageSize },
+    selection.count > 0 ? items.filter(row => selection.isSelected(row.id)).map(row => row.id) : null,
+    signal
+  ));
 
   const columns: RegisterColumn<ReferenceStrainListItem>[] = [
     { key: "strainName", label: t("referenceStrain.table.columns.strainAtcc"), render: (r) => (
@@ -212,20 +205,20 @@ export function ReferenceStrainResultsTable({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<FileDownloadIcon />}
+            startIcon={exportingCsv ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
             onClick={handleExportCsv}
             disabled={exportingCsv || totalCount === 0}
             sx={{ fontWeight: 600 }}
           >
-            {exportingCsv ? t("referenceStrain.table.exporting") : t("referenceStrain.table.exportCsv")}
+            {t("referenceStrain.table.exportCsv")}
           </Button>
           <Button
             size="small"
             variant="contained"
             color="primary"
-            startIcon={<PictureAsPdfIcon />}
+            startIcon={exportingPdf ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
             onClick={handleExportPdf}
-            disabled={items.length === 0}
+            disabled={items.length === 0 || exportingPdf}
             sx={{ fontWeight: 600 }}
           >
             {selection.count > 0 ? t("referenceStrain.table.printPdfSelected", { count: selection.count }) : t("referenceStrain.table.printPdf")}

@@ -25,7 +25,7 @@ public class ReportingController : ControllerBase
 {
     // A too-broad export filter must be narrowed by the user, not
     // silently truncated - see ReportingQueryService.GetForExportAsync.
-    private const int MaxExportRows = 10_000;
+    public const int MaxExportRows = 10_000;
 
     private readonly ReportingQueryService _query;
     private readonly DataExportAuditService _exportAudit;

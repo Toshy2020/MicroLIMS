@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -369,10 +370,9 @@ public sealed partial class OosInvestigationService
     internal static string FormatUtcWithZone(DateTime utc) =>
         DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
 
-    internal static IQueryable<OosInvestigation> FilterAnalystOwned(
-        IMicroLimsDbContext db, IQueryable<OosInvestigation> query, int actor)
-    {
-        return query.Where(i =>
+    internal static Expression<Func<OosInvestigation, bool>> AnalystOwnedPredicate(
+        IMicroLimsDbContext db, int actor) =>
+        i =>
             i.Results.Any(r =>
                 db.TestOrders.Any(o => o.Id == r.TestOrderId && o.AssignedAnalystId == actor) ||
                 (from o in db.TestOrders
@@ -399,8 +399,11 @@ public sealed partial class OosInvestigationService
                  db.TestAnalyses.Any(ta => ta.TestOrderId == o.Id && ta.EnteredByUserId == actor) ||
                  db.ConfirmatoryPlateObservations.Any(cp => cp.WorkflowStepResult != null &&
                      cp.WorkflowStepResult.TestOrderId == o.Id && cp.RecordedByUserId == actor))
-             select o.Id).Any());
-    }
+             select o.Id).Any();
+
+    internal static IQueryable<OosInvestigation> FilterAnalystOwned(
+        IMicroLimsDbContext db, IQueryable<OosInvestigation> query, int actor) =>
+        query.Where(AnalystOwnedPredicate(db, actor));
 
     internal async Task EnsureDocumentGroupReadableAsync(string groupCode, int actor, CancellationToken ct)
     {

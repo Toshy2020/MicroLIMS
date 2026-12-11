@@ -1,3 +1,4 @@
+import { postReportDownload, saveServerDownload } from "./serverDownload";
 import { AxiosError } from "axios";
 import { apiClient } from "../../../services/apiClient";
 import {
@@ -13,6 +14,9 @@ function extractFileName(contentDisposition: string | undefined): string {
 }
 
 export const ReferenceStrainReportService = {
+  exportPdf: (filters: ReferenceStrainSearchParams, recordIds: number[] | null, signal: AbortSignal) =>
+    postReportDownload("/reporting/reference-strains/export/pdf", { filters, recordIds }, "reference-strains.pdf", signal),
+
   search: (params: ReferenceStrainSearchParams) =>
     apiClient.get<{ success: boolean; data: ReferenceStrainSearchResponse }>("/reporting/reference-strains", { params })
       .then((r) => r.data.data),
@@ -30,14 +34,7 @@ export const ReferenceStrainReportService = {
       const response = await apiClient.get("/reporting/reference-strains/export", { params, responseType: "blob" });
       const fileName = extractFileName(response.headers["content-disposition"]);
 
-      const url = window.URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      saveServerDownload(response.data, fileName);
     } catch (err) {
       const axiosErr = err as AxiosError;
       const data = axiosErr.response?.data;

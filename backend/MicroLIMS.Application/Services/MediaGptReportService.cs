@@ -16,26 +16,43 @@ public class MediaGptReportService
         _db = db;
     }
 
-    public async Task<MediaGptSearchResult> SearchAsync(MediaGptSearchRequest request, IReadOnlyCollection<int>? sectionIds = null)
+    public async Task<MediaGptSearchResult> SearchAsync(MediaGptSearchRequest request, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
     {
         var (page, pageSize) = Paging.Normalize(request.Page, request.PageSize, defaultPageSize: 25);
 
-        var baseQuery = BuildFilteredQuery(request, sectionIds);
-        var totalCount = await baseQuery.CountAsync();
+        var baseQuery = BuildFilteredQuery(request, sectionIds).AsNoTracking();
+        var totalCount = await baseQuery.CountAsync(ct);
 
-        var sortedQuery = ApplySort(baseQuery, request);
-        var mediaLots = await sortedQuery
+        var sortedQuery = ApplySort(baseQuery, request)
             .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Take(pageSize);
+
+        var items = await LoadListDtosAsync(sortedQuery, ct);
+        return new MediaGptSearchResult(items, totalCount, page, pageSize);
+    }
+
+    public async Task<List<MediaGptListDto>> GetSelectedAsync(
+        IReadOnlyCollection<int> ids, MediaGptSearchRequest sort, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return [];
+        var sortedQuery = ApplySort(MediaIn(sectionIds).AsNoTracking().Where(m => ids.Contains(m.Id)), sort);
+        return await LoadListDtosAsync(sortedQuery, ct);
+    }
+
+    private async Task<List<MediaGptListDto>> LoadListDtosAsync(IQueryable<Media> sortedQuery, CancellationToken ct)
+    {
+        var mediaLots = await sortedQuery
             .Include(m => m.Material)
                 .ThenInclude(mat => mat!.MediaProduct)
-            .ToListAsync();
+            .ToListAsync(ct);
+
+        if (mediaLots.Count == 0) return [];
 
         var mediaIds = mediaLots.Select(m => m.Id).ToList();
         var evaluations = await _db.MediaEvaluations
             .Where(e => mediaIds.Contains(e.MediaId))
             .Include(e => e.Challenges)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         var evalMap = evaluations.ToDictionary(e => e.MediaId);
 
@@ -48,11 +65,11 @@ public class MediaGptReportService
 
         var names = await _db.Users
             .Where(u => userIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
         string NameOf(int id) => names.TryGetValue(id, out var n) ? n : (id == 0 ? "Not recorded" : "Unknown");
 
-        var items = mediaLots.Select(m =>
+        return mediaLots.Select(m =>
         {
             evalMap.TryGetValue(m.Id, out var eval);
             var challengeCount = eval?.Challenges.Count ?? 0;
@@ -76,8 +93,6 @@ public class MediaGptReportService
                 ConformedChallengeCount: conformedCount
             );
         }).ToList();
-
-        return new MediaGptSearchResult(items, totalCount, page, pageSize);
     }
 
     public async Task<MediaGptDetailDto?> GetDetailAsync(int mediaId)

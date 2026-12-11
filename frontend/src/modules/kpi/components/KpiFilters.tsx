@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, MenuItem, Paper, Stack, TextField } from "@mui/material";
+import { Alert, Button, CircularProgress, MenuItem, Paper, Stack, TextField } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import TuneIcon from "@mui/icons-material/Tune";
@@ -17,9 +17,10 @@ interface KpiFiltersProps {
   onOpenProfiles?(): void;
   onExport(): void;
   exportDisabled: boolean;
+  exportBusy?: boolean;
 }
 
-export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles, onExport, exportDisabled }: KpiFiltersProps) {
+export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles, onExport, exportDisabled, exportBusy = false }: KpiFiltersProps) {
   const { t } = useTranslation("kpi");
   const [options, setOptions] = useState<{ categories: string[]; locations: string[]; testCodes: string[] }>({
     categories: [], locations: [], testCodes: []
@@ -88,7 +89,15 @@ export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles,
           {onOpenProfiles && (
             <Button size="small" variant="outlined" startIcon={<TuneIcon />} onClick={onOpenProfiles}>{t("filters.profiles")}</Button>
           )}
-          <Button size="small" variant="contained" startIcon={<PictureAsPdfIcon />} onClick={onExport} disabled={exportDisabled}>{t("filters.exportPdf")}</Button>
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={exportBusy ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+            onClick={onExport}
+            disabled={exportDisabled || exportBusy}
+          >
+            {t("filters.exportPdf")}
+          </Button>
         </Stack>
       </Stack>
       {optionsFailed && (

@@ -34,6 +34,7 @@ public static partial class MessageCodes
         EquipmentPlanParameters(),
         ErpParameters(),
         EvidencePhotoParameters(),
+        ReportsParameters(),
         ExportParameters(),
         HplcParameters(),
         IcpParameters(),

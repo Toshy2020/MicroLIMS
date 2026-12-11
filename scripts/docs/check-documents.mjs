@@ -72,6 +72,16 @@ export function parseRiskRows(rootDir, ursIds, err = () => {}) {
     let inFence = false;
     const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
     const isDraft = isDraftRiskDocument(lines);
+    const scopeHeader = lines.find((line) => /^\|\s*Requirement scope\s*\|/.test(line));
+    const scopeMatch = scopeHeader?.match(/^\|\s*Requirement scope\s*\|\s*(URS-[A-Z]{3}-\d{3}(?:,\s*URS-[A-Z]{3}-\d{3})*)\s*\|$/);
+    const scope = isDraft && scopeMatch ? new Set(scopeMatch[1].split(/,\s*/)) : null;
+    if (scopeHeader && !scope) err(file, 1, "Requirement scope must list URS IDs in a Draft risk assessment");
+    for (const id of scope ?? []) {
+      const urs = ursIds?.get(id);
+      if (ID_PATTERNS.URS.exec(id)?.[1] !== area || (ursIds && !urs)) {
+        err(file, 1, `Requirement scope names an unknown or unrelated ${id}`);
+      }
+    }
     lines.forEach((line, index) => {
       if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; return; }
       if (inFence) return;
@@ -81,6 +91,7 @@ export function parseRiskRows(rootDir, ursIds, err = () => {}) {
       const id = idCell.replace(/^`|`$/g, "");
       const report = (message) => err(file, index + 1, message);
       if (seen.has(id) || rows.has(id)) report(`${id} has a duplicate risk row`);
+      if (scope && !scope.has(id)) report(`${id} is outside the declared requirement scope`);
       seen.add(id);
       const urs = ursIds?.get(id);
       if (ursIds && !urs) report(`risk row names unknown ${id}`);
@@ -96,7 +107,8 @@ export function parseRiskRows(rootDir, ursIds, err = () => {}) {
       }
       if (urs && isNonGxp(urs)) report(`${id} must use the Not GxP risk row`);
       // An unscored draft stays Unassessed in the traceability matrix.
-      if (isDraft && cells.slice(2, 7).every((cell) => /^\[SITE: [^\]]+\]$/.test(cell))) return;
+      const unscored = cells.slice(2, 6).every((cell) => /^\[SITE: [^\]]+\]$/.test(cell));
+      if (isDraft && unscored && (writtenClass === "Unassessed" || /^\[SITE: [^\]]+\]$/.test(writtenClass))) return;
       const scores = [severity, probability, detectability];
       scores.forEach((score, i) => {
         if (!/^[1-3]$/.test(score)) report(`${id} ${"SPD"[i]} must be an integer from 1 to 3`);
@@ -111,7 +123,7 @@ export function parseRiskRows(rootDir, ursIds, err = () => {}) {
     });
     for (const [id, urs] of ursIds ?? []) {
       if (id.startsWith(`URS-${area}-`) && /^Yes\b/i.test(urs.fields.GxP?.value ?? "") &&
-          !isWithdrawn(urs) && !seen.has(id)) err(file, 1, `${id} has no risk row`);
+          !isWithdrawn(urs) && (!scope || scope.has(id)) && !seen.has(id)) err(file, 1, `${id} has no risk row`);
     }
   }
   return rows;

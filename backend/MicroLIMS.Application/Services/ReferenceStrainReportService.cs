@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
@@ -16,21 +16,38 @@ public class ReferenceStrainReportService
         _db = db;
     }
 
-    public async Task<ReferenceStrainSearchResult> SearchAsync(ReferenceStrainSearchRequest request, IReadOnlyCollection<int>? sectionIds = null)
+    public async Task<ReferenceStrainSearchResult> SearchAsync(ReferenceStrainSearchRequest request, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
     {
         var (page, pageSize) = Paging.Normalize(request.Page, request.PageSize, defaultPageSize: 25);
 
-        var baseQuery = BuildFilteredQuery(request, sectionIds);
-        var totalCount = await baseQuery.CountAsync();
+        var baseQuery = BuildFilteredQuery(request, sectionIds).AsNoTracking();
+        var totalCount = await baseQuery.CountAsync(ct);
 
-        var sortedQuery = ApplySort(baseQuery, request);
-        var cryovials = await sortedQuery
+        var sortedQuery = ApplySort(baseQuery, request)
             .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Take(pageSize);
+
+        var items = await LoadListDtosAsync(sortedQuery, ct);
+        return new ReferenceStrainSearchResult(items, totalCount, page, pageSize);
+    }
+
+    public async Task<List<ReferenceStrainListDto>> GetSelectedAsync(
+        IReadOnlyCollection<int> ids, ReferenceStrainSearchRequest sort, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return [];
+        var sortedQuery = ApplySort(CryovialsIn(sectionIds).AsNoTracking().Where(c => ids.Contains(c.Id)), sort);
+        return await LoadListDtosAsync(sortedQuery, ct);
+    }
+
+    private async Task<List<ReferenceStrainListDto>> LoadListDtosAsync(IQueryable<Cryovial> sortedQuery, CancellationToken ct)
+    {
+        var cryovials = await sortedQuery
             .Include(c => c.Organism)
             .Include(c => c.ReferenceOrganism)
             .Include(c => c.Material)
-            .ToListAsync();
+            .ToListAsync(ct);
+
+        if (cryovials.Count == 0) return [];
 
         var cryovialIds = cryovials.Select(c => c.Id).ToList();
 
@@ -38,7 +55,7 @@ public class ReferenceStrainReportService
             .Where(ch => ch.CryovialId.HasValue && cryovialIds.Contains(ch.CryovialId.Value))
             .GroupBy(ch => ch.CryovialId!.Value)
             .Select(g => new { CryovialId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.CryovialId, g => g.Count);
+            .ToDictionaryAsync(g => g.CryovialId, g => g.Count, ct);
 
         var userIds = new HashSet<int>();
         foreach (var c in cryovials)
@@ -49,11 +66,11 @@ public class ReferenceStrainReportService
 
         var names = await _db.Users
             .Where(u => userIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
         string NameOf(int id) => names.TryGetValue(id, out var n) ? n : (id == 0 ? "Not recorded" : "Unknown");
 
-        var items = cryovials.Select(c =>
+        return cryovials.Select(c =>
         {
             usageCounts.TryGetValue(c.Id, out var usageCount);
             var strainName = c.Organism?.ScientificName ?? c.OrganismNameSnapshot;
@@ -83,8 +100,6 @@ public class ReferenceStrainReportService
                 StrainNumber: StrainNumberOf(c)
             );
         }).ToList();
-
-        return new ReferenceStrainSearchResult(items, totalCount, page, pageSize);
     }
 
     public async Task<ReferenceStrainDetailDto?> GetDetailAsync(int cryovialId)

@@ -1,3 +1,7 @@
+using MicroLIMS.Application.Services.Reports;
+using MicroLIMS.Application.Services.Reports.Datasets;
+using MicroLIMS.Application.Services.Reports.Export;
+using MicroLIMS.Infrastructure.Reports;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Application.Services.MasterData;
@@ -292,6 +296,11 @@ public static class ServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.InstrumentHealthWorker>());
         services.AddSingleton<MicroLIMS.API.BackgroundServices.IntegrationOutboxWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.IntegrationOutboxWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.ReportScheduleWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ReportScheduleWorker>());
+        services.AddSingleton<MicroLIMS.API.BackgroundServices.ScheduledReportSnapshotRetentionWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ScheduledReportSnapshotRetentionWorker>());
+        services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobWork>(sp => sp.GetRequiredService<MicroLIMS.API.BackgroundServices.ScheduledReportSnapshotRetentionWorker>());
         // Background job run log and the admin Jobs screen. Singleton recorder: it owns the per-job run gate.
         services.AddSingleton<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobRunRecorder, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobRunRecorder>();
         services.AddScoped<MicroLIMS.Application.Services.BackgroundJobs.IBackgroundJobAdminService, MicroLIMS.Application.Services.BackgroundJobs.BackgroundJobAdminService>();
@@ -368,6 +377,28 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IncubatorEligibilityService>();
         services.AddScoped<MediaAppearanceSnapshotService>();
         services.AddScoped<ReportingQueryService>();
+        services.AddScoped<MicroLIMS.API.Controllers.LegacyReportWriter>();
+        services.AddScoped<IReportDataset, ResultsDataset>();
+        services.AddScoped<IReportDataset, SamplesTurnaroundDataset>();
+        services.AddScoped<IReportDataset, MediaDataset>();
+        services.AddScoped<IReportDataset, EquipmentDataset>();
+        services.AddScoped<IReportDataset, StockDataset>();
+        services.AddScoped<IReportDataset, QualityRecordsDataset>();
+        services.AddScoped<ReportDatasetRegistry>();
+        services.AddScoped<ReportRunner>();
+        services.AddScoped<ReportExportService>();
+        services.AddScoped<SavedReportService>();
+        services.AddScoped<ReportScheduleService>();
+        services.AddScoped<ReportSnapshotService>();
+        services.AddScoped<ReportScheduleProcessor>();
+        services.AddScoped<ScheduledReportSnapshotRetentionService>();
+        services.AddScoped<IReportExporter, CsvReportExporter>();
+        services.AddScoped<IReportExporter, ExcelReportExporter>();
+        services.AddScoped<IReportExporter, PdfReportExporter>();
+        services.AddOptions<ReportOptions>().Bind(config.GetSection("Reports"))
+            .Validate(options => options.MaxExportRows > 0, "Reports:MaxExportRows must be positive.")
+            .Validate(options => options.SnapshotRetentionDays > 0, "Reports:SnapshotRetentionDays must be positive.")
+            .ValidateOnStart();
         services.AddScoped<MicroLIMS.Application.Services.Spc.ControlChartService>();
         services.AddScoped<MicroLIMS.Application.Services.Spc.ControlChartReportService>();
         services.AddScoped<MediaGptReportService>();

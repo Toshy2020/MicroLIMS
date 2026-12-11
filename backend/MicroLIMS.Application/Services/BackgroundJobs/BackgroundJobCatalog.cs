@@ -110,7 +110,18 @@ public static class BackgroundJobCatalog
             "Dispatches queued ERP and webhook integration outbox messages and handles retry backoff.",
             "Every 30 seconds (Erp:Outbound:IntervalSeconds), only when enabled (Erp:Outbound:Enabled)",
             "Delivers regulated ERP usage decisions, results, certificates, and webhook events; runs on schedule only so deliveries and retries follow the configured order and backoff.",
-            RecordIdleScheduledPasses: false)
+            RecordIdleScheduledPasses: false),
+        new BackgroundJobDefinition(
+            "ReportScheduleWorker", BackgroundJobClassification.Gxp,
+            "Runs due scheduled reports as the report owner, stores scoped snapshots, and queues recipient notifications and link-only emails.",
+            "Every 60 seconds (ReportSchedules:IntervalSeconds)",
+            "Executes scheduled reports, updates schedule failure/pause state, and sends external notification emails; runs on schedule only (same precedent as NotificationWorker and QualityOverdueWorker).",
+            RecordIdleScheduledPasses: false),
+        new BackgroundJobDefinition(
+            "ScheduledReportSnapshotRetentionWorker", BackgroundJobClassification.Housekeeping,
+            "Deletes scheduled report snapshots past the configured retention window with explicit summary audit entries.",
+            "Every 24 hours (Reports:SnapshotRetentionIntervalHours)",
+            "Prunes expired stored report snapshots under the approved retention policy (Reports:SnapshotRetentionDays) and records summary audit logs; safe to repeat.")
     };
 
     public static BackgroundJobDefinition? Find(string? name) =>

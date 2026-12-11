@@ -110,23 +110,25 @@ public class ReportingQueryService
     // UnderApproval/RetestRequested are all still "Pending" from a reporting
     // standpoint. Voided and Cancelled are closed without a decision about the
     // material, so they must never read as Pending or as Rejected.
-    public static string DeriveApprovalStatus(SampleStatus status) => status switch
-    {
-        SampleStatus.Approved => "Approved",
-        SampleStatus.Rejected => "Rejected",
-        SampleStatus.Voided => "Voided",
-        SampleStatus.Cancelled => "Cancelled",
-        _ => "Pending"
-    };
+    internal static readonly System.Linq.Expressions.Expression<Func<SampleStatus, string>> ApprovalStatusExpression =
+        status => status == SampleStatus.Approved ? "Approved"
+            : status == SampleStatus.Rejected ? "Rejected"
+            : status == SampleStatus.Voided ? "Voided"
+            : status == SampleStatus.Cancelled ? "Cancelled"
+            : "Pending";
 
-    public async Task<ResultRecordSearchResult> SearchAsync(ResultRecordSearchRequest request, IReadOnlyCollection<int>? sectionIds = null)
+    private static readonly Func<SampleStatus, string> ApprovalStatus = ApprovalStatusExpression.Compile();
+
+    public static string DeriveApprovalStatus(SampleStatus status) => ApprovalStatus(status);
+
+    public async Task<ResultRecordSearchResult> SearchAsync(ResultRecordSearchRequest request, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
     {
         var (page, pageSize) = Paging.Normalize(request.Page, request.PageSize, defaultPageSize: 25);
 
-        var query = ApplySort(BuildFilteredQuery(request, sectionIds), request);
+        var query = ApplySort(BuildFilteredQuery(request, sectionIds).AsNoTracking(), request);
 
-        var totalCount = await query.CountAsync();
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var totalCount = await query.CountAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return new ResultRecordSearchResult(items.Select(ResultRecordResponse.From).ToList(), totalCount, page, pageSize);
     }
@@ -154,19 +156,27 @@ public class ReportingQueryService
             units);
     }
 
+    public async Task<List<ResultRecordResponse>> GetSelectedAsync(
+        IReadOnlyCollection<int> ids, ResultRecordSearchRequest sort, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return [];
+        var items = await ApplySort(Records(sectionIds).AsNoTracking().Where(r => ids.Contains(r.Id)), sort).ToListAsync(ct);
+        return items.Select(ResultRecordResponse.From).ToList();
+    }
+
     // Every matching row (ignoring paging) for CSV export, capped so a
     // too-broad filter can't be used to pull an unbounded dump - the
     // caller (ReportingController) must narrow its filters instead of
     // silently getting a truncated file.
-    public async Task<ExportQueryResult> GetForExportAsync(ResultRecordSearchRequest request, int maxRows, IReadOnlyCollection<int>? sectionIds = null)
+    public async Task<ExportQueryResult> GetForExportAsync(ResultRecordSearchRequest request, int maxRows, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
     {
-        var query = ApplySort(BuildFilteredQuery(request, sectionIds), request);
+        var query = ApplySort(BuildFilteredQuery(request, sectionIds).AsNoTracking(), request);
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(ct);
         if (totalCount > maxRows)
             return new ExportQueryResult(new List<ResultRecordResponse>(), totalCount, Exceeded: true);
 
-        var items = await query.ToListAsync();
+        var items = await query.ToListAsync(ct);
         return new ExportQueryResult(items.Select(ResultRecordResponse.From).ToList(), totalCount, Exceeded: false);
     }
 

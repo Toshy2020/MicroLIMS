@@ -7,6 +7,8 @@ public enum ReportTone { Positive, Danger, Warning, Neutral }
 // all three and they cannot drift apart visually.
 public class ReportDocument
 {
+    public bool Landscape { get; init; }
+    public DateTime? GeneratedAtUtc { get; init; }
     public string Kind { get; set; } = string.Empty;      // "SAMPLE SUMMARY REPORT"
     public string DocumentId { get; set; } = string.Empty; // "FP0826003"
     public string Subtitle { get; set; } = string.Empty;

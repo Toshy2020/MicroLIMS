@@ -88,6 +88,7 @@
       "approvedOnly": " (approved only)"
     },
     "errors": {
+      "exportFailed": "Could not download the control chart CSV.",
       "loadAnalysis": "The analysis could not be loaded.",
       "loadRecord": "The source record could not be loaded.",
       "captureChart": "Could not capture the chart.",

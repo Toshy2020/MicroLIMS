@@ -5,6 +5,7 @@ using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Quality;
+using MicroLIMS.Domain.Entities.Reports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -154,6 +155,11 @@ public interface IMicroLimsDbContext
     DbSet<SamplingConfiguration> SamplingConfigurations { get; }
     DbSet<PathogenObservation> PathogenObservations { get; }
     DbSet<ReportSnapshot> ReportSnapshots { get; }
+    DbSet<SavedReport> SavedReports { get; }
+    DbSet<ReportShare> ReportShares { get; }
+    DbSet<ReportSchedule> ReportSchedules { get; }
+    DbSet<ReportScheduleRecipient> ReportScheduleRecipients { get; }
+    DbSet<ScheduledReportSnapshot> ScheduledReportSnapshots { get; }
     DbSet<ResultRecord> ResultRecords { get; }
     DbSet<DataExportLog> DataExportLogs { get; }
     DbSet<MasterDataImport> MasterDataImports { get; }

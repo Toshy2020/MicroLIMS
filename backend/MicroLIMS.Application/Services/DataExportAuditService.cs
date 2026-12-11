@@ -27,6 +27,10 @@ public class DataExportAuditService
         _db = db;
     }
 
+    public async Task<string> GetExporterNameAsync(int userId, CancellationToken cancellationToken = default) =>
+        await _db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken) ?? "Authorized User";
+
     public async Task LogExportAsync(int userId, string filterJson, int rowCount, string exportType, CancellationToken cancellationToken = default)
     {
         var userName = await _db.Users.AsNoTracking().Where(u => u.Id == userId)

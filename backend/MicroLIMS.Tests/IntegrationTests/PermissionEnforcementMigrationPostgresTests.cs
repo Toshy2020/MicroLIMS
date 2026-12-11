@@ -89,7 +89,9 @@ public class PermissionEnforcementMigrationPostgresTests
         PermissionConstants.ApiViewAccessLog,
         PermissionConstants.CustomersManage,
         PermissionConstants.EmAnalyticsView,
-        PermissionConstants.EmAnalyticsConfigure
+        PermissionConstants.EmAnalyticsConfigure,
+        PermissionConstants.ReportsBuild,
+        PermissionConstants.ReportsShare
     };
 
     [PostgresFact]

@@ -51,13 +51,16 @@ public class QcManagerRoleTests
             && new[] { ".manage", ".record", ".sign", ".approve" }.Any(s => c.EndsWith(s, StringComparison.OrdinalIgnoreCase)));
         Assert.Empty(acting);
 
-        // Everything else it holds is something Reviewer also holds under a view/read code.
+        Assert.Contains(PermissionConstants.ReportsBuild, codes);
+        Assert.Contains(PermissionConstants.ReportsShare, codes);
+        // The remaining grants are shared with the Reviewer role under view/read codes.
         var reviewerViews = (await CodesOf(db, RoleType.Reviewer)).Where(IsViewOrRead).OrderBy(c => c).ToList();
         Assert.Equal(reviewerViews, codes.Where(c => c != PermissionConstants.NotApplicableTestsFinalApprove
             && c != PermissionConstants.TableViewsShare && c != PermissionConstants.DataExport
             && c != PermissionConstants.NotificationsConfigure && c != PermissionConstants.CompetencyManage
             // Quality events plan (D2 Task 1): QC Manager raises quality records and concludes them for the laboratory.
-            && c != PermissionConstants.QualityRaise && c != PermissionConstants.QualityLabConclude).OrderBy(c => c));
+            && c != PermissionConstants.QualityRaise && c != PermissionConstants.QualityLabConclude
+            && c != PermissionConstants.ReportsBuild && c != PermissionConstants.ReportsShare).OrderBy(c => c));
         Assert.Contains(PermissionConstants.QualityRaise, codes);
         Assert.Contains(PermissionConstants.QualityLabConclude, codes);
         Assert.DoesNotContain(PermissionConstants.QualityInvestigate, codes);

@@ -38,6 +38,7 @@
     }
   },
   "performance": {
+    "exportFailed": "تعذّر تنزيل تقرير مؤشرات الأداء (KPI).",
     "recordsTitle": "{{name}} - السجلات",
     "testsTitle": "{{name}} - الاختبارات",
     "analystFallback": "المحلل",

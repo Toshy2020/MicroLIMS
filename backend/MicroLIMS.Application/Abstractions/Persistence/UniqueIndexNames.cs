@@ -43,4 +43,9 @@ public static class UniqueIndexNames
     public const string ItemExternalCode = "IX_Items_ExternalCode";
 
     public const string ErpManualCorrectionOpenSample = "UX_ErpManualCorrectionTasks_OpenSample";
+
+    // Saved report sharing (SavedReportService.ShareAsync): concurrent share of the
+    // same section or everyone hits these and reloads as an idempotent no-op.
+    public const string ReportShareSection = "IX_ReportShares_ReportId_SectionId";
+    public const string ReportShareEveryone = "IX_ReportShares_ReportId_Everyone";
 }

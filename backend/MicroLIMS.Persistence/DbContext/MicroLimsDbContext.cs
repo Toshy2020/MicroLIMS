@@ -12,6 +12,7 @@ using MicroLIMS.Domain.Entities.PublicApi;
 using MicroLIMS.Domain.Entities.Instruments;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Entities.Quality;
+using MicroLIMS.Domain.Entities.Reports;
 using MicroLIMS.Persistence.Helpers;
 using MicroLIMS.Persistence.Configurations;
 using System.Collections.Concurrent;
@@ -187,6 +188,11 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<SamplingConfiguration> SamplingConfigurations => Set<SamplingConfiguration>();
     public DbSet<PathogenObservation> PathogenObservations => Set<PathogenObservation>();
     public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
+    public DbSet<SavedReport> SavedReports => Set<SavedReport>();
+    public DbSet<ReportShare> ReportShares => Set<ReportShare>();
+    public DbSet<ReportSchedule> ReportSchedules => Set<ReportSchedule>();
+    public DbSet<ReportScheduleRecipient> ReportScheduleRecipients => Set<ReportScheduleRecipient>();
+    public DbSet<ScheduledReportSnapshot> ScheduledReportSnapshots => Set<ScheduledReportSnapshot>();
     public DbSet<ResultRecord> ResultRecords => Set<ResultRecord>();
     public DbSet<DataExportLog> DataExportLogs => Set<DataExportLog>();
     public DbSet<MasterDataImport> MasterDataImports => Set<MasterDataImport>();
@@ -941,7 +947,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         typeof(UserUiState), // per-user interface preferences; no laboratory data (approved 2026-11-11)
         typeof(RecentRecord), // convenience list, not an access log (approved 2026-11-11)
         typeof(IntegrationInboxMessage), // integration message log; business effects audited by their services
-        typeof(IntegrationOutboxMessage) // integration message log; business effects audited by their services
+        typeof(IntegrationOutboxMessage), // integration message log; business effects audited by their services
+        typeof(ScheduledReportSnapshot) // user-approved 2026-12-09; audited explicitly with summary metadata on creation and retention delete (AccessReview precedent; avoids copying compressed RowsJson into AuditLogs)
     };
 
     private List<PendingAuditEntry> CapturePendingAuditEntries()

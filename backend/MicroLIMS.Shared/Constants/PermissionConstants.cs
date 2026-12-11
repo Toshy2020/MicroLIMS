@@ -11,6 +11,8 @@ public static class PermissionConstants
     public const string RolesManage = "Roles.Manage";
     public const string AuditView = "Audit.View";
     public const string ReportingAdmin = "Reporting.Admin";
+    public const string ReportsBuild = "Reports.Build";
+    public const string ReportsShare = "Reports.Share";
     public const string SamplesReview = "Samples.Review";
     public const string SamplesApprove = "Samples.Approve";
     public const string SamplesReceive = "Samples.Receive";
@@ -223,6 +225,7 @@ public static class PermissionConstants
 
     public static readonly IReadOnlyList<string> All = new[]
     {
+        ReportsBuild, ReportsShare,
         UsersManage, RolesManage, AuditView, ReportingAdmin,
         StabilityView, StabilityManage, StabilityPull, StabilityApprove,
         EmAnalyticsView, EmAnalyticsConfigure,
@@ -306,7 +309,7 @@ public static class PermissionConstants
         EquipmentDocumentControl, EquipmentManage, ItemsDocumentUpload, ItemsManage, KpiView, KpiViewTeam, KpiConfigureProfiles,
         CompetencyManage, CompetencyView, CompetencyOverride,
         MasterDataManage, MaterialsDocumentControl, MaterialsManage, MaterialCategoriesManage, MaterialsRelease, MediaPrepare, MediaRelease, OosManage, OosView, OosContribute, OosRequestDeviation,
-        ReportingAdmin, RolesManage, SamplesApprove, SamplesAssignAnalyst, SamplesCorrect, SamplesReceive,
+        ReportingAdmin, ReportsBuild, ReportsShare, RolesManage, SamplesApprove, SamplesAssignAnalyst, SamplesCorrect, SamplesReceive,
         SamplesReceiveOwnLab, SamplesReview, SamplesTrackAll, SignaturesManage, SystemViewErrorLog, SystemViewSecurityAudit, SystemConfigureSettings,
         TestWorkflowBiochemicalDecision, TestWorkflowExecute, TestWorkflowSupervise, UsersManage,
         IdentificationConfigure, IdentificationConfirm,

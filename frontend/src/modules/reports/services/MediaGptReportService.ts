@@ -1,3 +1,4 @@
+import { postReportDownload, saveServerDownload } from "./serverDownload";
 import { AxiosError } from "axios";
 import { apiClient } from "../../../services/apiClient";
 import {
@@ -14,6 +15,9 @@ function extractFileName(contentDisposition: string | undefined): string {
 }
 
 export const MediaGptReportService = {
+  exportPdf: (filters: MediaGptSearchParams, recordIds: number[] | null, signal: AbortSignal) =>
+    postReportDownload("/reporting/media-gpt/export/pdf", { filters, recordIds }, "media-gpt.pdf", signal),
+
   search: (params: MediaGptSearchParams) =>
     apiClient.get<{ success: boolean; data: MediaGptSearchResponse }>("/reporting/media-gpt", { params })
       .then((r) => r.data.data),
@@ -36,14 +40,7 @@ export const MediaGptReportService = {
       const response = await apiClient.get("/reporting/media-gpt/export", { params, responseType: "blob" });
       const fileName = extractFileName(response.headers["content-disposition"]);
 
-      const url = window.URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      saveServerDownload(response.data, fileName);
     } catch (err) {
       const axiosErr = err as AxiosError;
       const data = axiosErr.response?.data;

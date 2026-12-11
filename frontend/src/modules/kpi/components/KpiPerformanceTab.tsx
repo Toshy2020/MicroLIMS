@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, Grid, LinearProgress, Typography } from "@mui/material";
-import { useAuth, useHasPermission } from "../../../contexts/AuthContext";
+import { useHasPermission } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { kpiDashboardService } from "../services/kpiDashboardService";
 import { kpiWorkloadService } from "../services/kpiWorkloadService";
 import { useKpiDashboard } from "../hooks/useKpiDashboard";
 import { useKpiWorkload } from "../hooks/useKpiWorkload";
 import type { KpiDefinition, KpiEntry, KpiRecordPage } from "../types/kpiTypes";
-import { exportKpiPdf } from "../utils/exportKpiPdf";
+import { exportKpiPdf } from "../services/kpiReportService";
+import { useReportDownload } from "../../reports/services/useReportDownload";
 import { defaultFilters, toQueryParams } from "../utils/kpiFilters";
 import type { KpiFiltersValue } from "../utils/kpiFilters";
 import { DefinitionsDrawer } from "./DefinitionsDrawer";
@@ -38,7 +39,7 @@ interface RecordsTarget {
 
 export function KpiPerformanceTab() {
   const { t } = useTranslation("kpi");
-  const { fullName } = useAuth();
+  const { download, busy: exportBusy } = useReportDownload(t("performance.exportFailed"));
   const canConfigureProfiles = useHasPermission(PERMISSIONS.KPI_CONFIGURE_PROFILES);
   const [filters, setFilters] = useState<KpiFiltersValue>(() => defaultFilters());
   const dash = useKpiDashboard(filters);
@@ -91,8 +92,9 @@ export function KpiPerformanceTab() {
         onChange={setFilters}
         onOpenDefinitions={() => setDefinitionsOpen(true)}
         onOpenProfiles={canConfigureProfiles ? () => setProfilesOpen(true) : undefined}
-        onExport={() => { if (dash.data) exportKpiPdf(dash.data, workload.data, filters, fullName || "Authorized User", workload.error); }}
+        onExport={() => void download(signal => exportKpiPdf(toQueryParams(filters), !!workload.data, workload.error, signal))}
         exportDisabled={exportDisabled}
+        exportBusy={exportBusy}
       />
 
       {dash.loading && <LinearProgress sx={{ mb: 1 }} />}

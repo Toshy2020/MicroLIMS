@@ -88,6 +88,7 @@
       "approvedOnly": " (المعتمدة فقط)"
     },
     "errors": {
+      "exportFailed": "تعذّر تنزيل ملف CSV لخريطة الضبط.",
       "loadAnalysis": "تعذر تحميل التحليل.",
       "loadRecord": "تعذر تحميل السجل المصدر.",
       "captureChart": "تعذر التقاط الخريطة.",

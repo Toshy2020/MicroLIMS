@@ -38,6 +38,7 @@
     }
   },
   "performance": {
+    "exportFailed": "Could not download the KPI report.",
     "recordsTitle": "{{name}} - records",
     "testsTitle": "{{name}} - tests",
     "analystFallback": "Analyst",

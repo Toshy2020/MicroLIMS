@@ -46,15 +46,19 @@ public class ReportPdfRenderer
 
     private PdfCanvas _c = null!;
     private double _y;
+    private bool _landscape;
+    private DateTime? _generatedAtUtc;
     private string _documentId = string.Empty;
 
     private static double Left => PdfCanvas.MarginX;
-    private static double Width => PdfCanvas.ContentWidth;
-    private static double PageBottom => PdfCanvas.PageHeight - PdfCanvas.MarginBottom;
+    private double Width => _c.PageWidthPt - 2 * Left;
+    private double PageBottom => _c.PageHeightPt - PdfCanvas.MarginBottom;
 
     public byte[] Render(ReportDocument doc)
     {
-        _c = new PdfCanvas();
+        _c = doc.Landscape ? new PdfCanvas(PdfCanvas.PageHeight, PdfCanvas.PageWidth) : new PdfCanvas();
+        _landscape = doc.Landscape;
+        _generatedAtUtc = doc.GeneratedAtUtc;
         _y = PdfCanvas.MarginTop;
         _documentId = doc.DocumentId;
 
@@ -507,13 +511,28 @@ public class ReportPdfRenderer
         var lines = new List<string>();
         if (string.IsNullOrEmpty(text)) return lines;
         foreach (var part in text.Split('\n'))
-            lines.AddRange(_c.WrapText(part, width, size, font).Select(l => _c.Ellipsize(l, width, size, font)));
-        if (lines.Count > MaxCellLines)
+            lines.AddRange(_c.WrapText(part, width, size, font).SelectMany(line => _landscape
+                ? WrapLongToken(line, width, size, font)
+                : new[] { _c.Ellipsize(line, width, size, font) }));
+        if (!_landscape && lines.Count > MaxCellLines)
         {
             lines = lines.Take(MaxCellLines).ToList();
             lines[^1] = _c.Ellipsize(lines[^1] + " ...", width, size, font);
         }
         return lines;
+    }
+
+    private IEnumerable<string> WrapLongToken(string line, double width, double size, PdfFont font)
+    {
+        var start = 0;
+        while (start < line.Length)
+        {
+            var length = 1;
+            while (start + length < line.Length && _c.MeasureText(line.Substring(start, length + 1), size, font) <= width)
+                length++;
+            yield return line.Substring(start, length);
+            start += length;
+        }
     }
 
     private static double[] ColumnWidths(ReportTable t, double usableWidth) =>
@@ -600,7 +619,7 @@ public class ReportPdfRenderer
         var t = b.Table;
         var usable = Width - CardPad * 2;
         var titleH = 14.0 + (b.Summary is null ? 0 : 11);
-        var firstRowH = t.Rows.Count > 0 ? TableRowHeight(t, usable, t.Rows[0], 0) : 0;
+        var firstRowH = _landscape ? TableRowH : t.Rows.Count > 0 ? TableRowHeight(t, usable, t.Rows[0], 0) : 0;
         EnsureSpace(titleH + HeaderHeight(t, usable) + firstRowH);
 
         _c.Text(b.Label.ToUpperInvariant(), Left, _y, 7, PdfFont.Regular, TextQuaternary);
@@ -617,6 +636,12 @@ public class ReportPdfRenderer
 
         var y = _y;
         DrawTableHeader(t, usable, ref y);
+        if (_landscape)
+        {
+            DrawLandscapeRows(t, usable, ref y);
+            _y = y + 4;
+            return;
+        }
         for (var i = 0; i < t.Rows.Count; i++)
         {
             var rowH = TableRowHeight(t, usable, t.Rows[i], i);
@@ -735,13 +760,47 @@ public class ReportPdfRenderer
     // edge because most office printers cannot image closer than about
     // 10mm - any lower and the controlled-document notice risks being
     // clipped off the printed copy.
+    private void DrawLandscapeRows(ReportTable table, double usableWidth, ref double y)
+    {
+        var widths = ColumnWidths(table, usableWidth);
+        for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
+        {
+            var cells = RowLines(table, usableWidth, table.Rows[rowIndex], rowIndex);
+            var lines = Math.Max(1, cells.Max(cell => cell.Count));
+            for (var offset = 0; offset < lines;)
+            {
+                if (y + TableRowH > PageBottom)
+                {
+                    _y = y;
+                    EnsureSpace(HeaderHeight(table, usableWidth) + TableRowH);
+                    y = _y;
+                    DrawTableHeader(table, usableWidth, ref y);
+                }
+
+                var fit = 1 + (int)((PageBottom - y - TableRowH) / TableLineStep);
+                var count = Math.Min(lines - offset, fit);
+                var x = Left + CardPad;
+                for (var col = 0; col < cells.Count; col++)
+                {
+                    for (var line = 0; line < count && line + offset < cells[col].Count; line++)
+                        _c.Text(cells[col][line + offset], x, y + 3 + line * TableLineStep, TableCellSize, PdfFont.Regular, TextSecondary);
+                    x += widths[col];
+                }
+
+                offset += count;
+                y += TableRowH + (count - 1) * TableLineStep;
+                _c.Line(Left, y, Left + Width, y, Border, 0.4);
+            }
+        }
+    }
+
     private void DrawFooter(int pageNumber, int pageCount)
     {
         var y = PageBottom + 4;
         _c.Line(Left, y, Left + Width, y, BorderStrong);
         _c.Text("This is a controlled document generated by MicroLIMS. Any printed copy is uncontrolled.",
             Left, y + 5, 7, PdfFont.Bold, TextTertiary, PdfAlign.Center, Width);
-        _c.Text($"Document ID: {_documentId}  |  Generated: {DateTime.UtcNow:dd-MMM-yyyy HH:mm} UTC  |  Page {pageNumber} of {pageCount}",
+        _c.Text($"Document ID: {_documentId}  |  Generated: {(_generatedAtUtc ?? DateTime.UtcNow):dd-MMM-yyyy HH:mm} UTC  |  Page {pageNumber} of {pageCount}",
             Left, y + 14, 7, PdfFont.Regular, TextQuaternary, PdfAlign.Center, Width);
     }
 }

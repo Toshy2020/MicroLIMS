@@ -217,6 +217,9 @@ public static class PermissionConstants
     public const string RetentionManage = "Retention.Manage";
     public const string RetentionApproveDisposal = "Retention.ApproveDisposal";
 
+    // Review by exception: a Section Head sets the per-section review settings (near-expiry window). Laboratory configuration, so never the System Administrator.
+    public const string ReviewConfigure = "Review.Configure";
+
     public static readonly IReadOnlyList<string> RdManagerGrants =
     [
         StabilityView, StabilityApprove, SectionsViewAll, SamplesTrackAll,
@@ -258,7 +261,8 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage,
+        ReviewConfigure
     };
 
     // What the built-in System Administrator role holds. Segregation of duties
@@ -325,7 +329,8 @@ public static class PermissionConstants
         NotificationsConfigure,
         QualityView, QualityRaise, QualityInvestigate, QualityLabConclude, QualityApprove,
         InstrumentsConfigure, InstrumentsRead, InstrumentsManageChecks,
-        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage
+        ErpConfigure, ErpMonitor, ErpApproveCorrection, ApiManage, ApiViewAccessLog, CustomersManage,
+        ReviewConfigure
     };
 
     // Declared and granted, but no feature checks them yet. Kept in the

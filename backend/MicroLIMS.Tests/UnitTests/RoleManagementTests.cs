@@ -207,6 +207,30 @@ public class RoleManagementTests
         Assert.Contains("Unknown permission code", ex.Message);
     }
 
+    // Review settings are laboratory configuration: the independent quality unit never holds them.
+    [Trait("URS", "URS-REV-018")]
+    [Fact]
+    public async Task UpdatePermissionsAsync_RefusesReviewConfigureForAQaRole_AndChangesNothing()
+    {
+        var db = CreateDbContext();
+        db.Roles.Add(new Role { Id = 5, Type = RoleType.Qa, Name = "Quality Assurance", IsSystemRole = true, IsActive = true });
+        db.SaveChanges();
+        var service = CreateService(db);
+
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            service.UpdatePermissionsAsync(5, new List<string> { PermissionConstants.AuditReview, PermissionConstants.ReviewConfigure },
+                actingUserId: 1, "Test reason", "pw"));
+
+        Assert.Contains(PermissionConstants.ReviewConfigure, ex.Message);
+        Assert.False(await db.RolePermissions.AsNoTracking().AnyAsync(rp => rp.RoleId == 5));
+        Assert.False(await db.AuditLogs.AsNoTracking().AnyAsync(a => a.EntityName == nameof(Role) && a.EntityId == "5" && a.Action == "ROLE_PERMISSIONS_UPDATED"));
+        // A role of another type that holds a QA-only code is refused the same way.
+        var other = await service.CreateAsync("Quality Reviewer", null, RoleType.Analyst, "Test reason");
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            service.UpdatePermissionsAsync(other.Id, new List<string> { PermissionConstants.AccessReviewSign, PermissionConstants.ReviewConfigure },
+                actingUserId: 1, "Test reason", "pw"));
+    }
+
     [Fact]
     public async Task UpdatePermissionsAsync_WritesAConsolidatedAuditEntry()
     {

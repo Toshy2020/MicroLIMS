@@ -2717,5 +2717,9 @@
   "Review.ExceptionNoLongerPresent": "This item is no longer on the review list. Reload the list to see what changed.",
   "Review.ExceptionTickConflict": "This item was just ticked by another request. Reload the list and try again.",
   "Review.ExceptionsNotSeen": "Exceptions not yet seen: {{count}}. Reload the list and tick each new item before completing the review. Items: {{keys}}.",
-  "Review.ExceptionCommentTooLong": "A tick comment cannot exceed {{max}} characters."
+  "Review.ExceptionCommentTooLong": "A tick comment cannot exceed {{max}} characters.",
+  "Review.ConfigureRequired": "You do not have permission to change the review settings of a laboratory section.",
+  "Review.SettingsSectionNotFound": "Laboratory section not found.",
+  "Review.NearExpiryDaysInvalid": "The near-expiry window must be a whole number of days from 1 to 365, or empty to turn it off.",
+  "Review.SettingsVersionStale": "The review settings changed after they were loaded. Reload and try again."
 }

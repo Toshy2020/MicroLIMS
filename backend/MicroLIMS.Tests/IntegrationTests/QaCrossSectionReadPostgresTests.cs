@@ -191,8 +191,12 @@ public sealed class QaCrossSectionReadPostgresTests
             Assert.DoesNotContain(qaSecHeadB.AnalystWorkloads, a => a.AnalystId == w.AnalystAId);
 
             // Reviewer dashboard, incubation overview, and summary accept QA's null scope cleanly
-            var qaReviewer = await dashboard.GetReviewerDashboardAsync(w.QaUserId, qaScopeAll.SectionIds);
-            Assert.Contains(qaReviewer.ReviewQueue, s => s.SampleId == w.ReviewSampleAId);
+            // The review queue is paged (F6); QA sees every section of the shared test database, so walk the pages.
+            var qaReviewer = await dashboard.GetReviewerDashboardAsync(w.QaUserId, qaScopeAll.SectionIds, page: 1, pageSize: 100);
+            var qaQueue = qaReviewer.ReviewQueue.ToList();
+            for (var page = 2; (page - 1) * 100 < qaReviewer.ReviewQueueTotalCount; page++)
+                qaQueue.AddRange((await dashboard.GetReviewerDashboardAsync(w.QaUserId, qaScopeAll.SectionIds, page: page, pageSize: 100)).ReviewQueue);
+            Assert.Contains(qaQueue, s => s.SampleId == w.ReviewSampleAId);
             var qaInc = await dashboard.GetIncubationOverviewAsync(false, w.QaUserId, qaScopeAll.SectionIds);
             Assert.True(qaInc.Count >= 2);
             var qaSummary = await dashboard.GetSummaryAsync(RoleType.Qa, w.QaUserId, qaScopeAll.SectionIds);

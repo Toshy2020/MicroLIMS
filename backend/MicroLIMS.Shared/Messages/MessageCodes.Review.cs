@@ -7,6 +7,10 @@ public static partial class MessageCodes
     public const string ReviewExceptionTickConflict = "Review.ExceptionTickConflict";
     public const string ReviewExceptionsNotSeen = "Review.ExceptionsNotSeen";
     public const string ReviewExceptionCommentTooLong = "Review.ExceptionCommentTooLong";
+    public const string ReviewConfigureRequired = "Review.ConfigureRequired";
+    public const string ReviewSettingsSectionNotFound = "Review.SettingsSectionNotFound";
+    public const string ReviewNearExpiryDaysInvalid = "Review.NearExpiryDaysInvalid";
+    public const string ReviewSettingsVersionStale = "Review.SettingsVersionStale";
 
     private static Dictionary<string, string[]> ReviewParameters() => new()
     {
@@ -14,5 +18,9 @@ public static partial class MessageCodes
         [ReviewExceptionTickConflict] = [],
         [ReviewExceptionsNotSeen] = ["count", "keys"],
         [ReviewExceptionCommentTooLong] = ["max"],
+        [ReviewConfigureRequired] = [],
+        [ReviewSettingsSectionNotFound] = [],
+        [ReviewNearExpiryDaysInvalid] = [],
+        [ReviewSettingsVersionStale] = [],
     };
 }

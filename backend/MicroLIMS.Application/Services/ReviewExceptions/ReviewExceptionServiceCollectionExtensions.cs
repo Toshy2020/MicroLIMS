@@ -16,6 +16,7 @@ public static class ReviewExceptionServiceCollectionExtensions
         services.AddScoped<IReviewExceptionSource, MaterialsEquipmentSource>();
         services.AddScoped<IReviewExceptionService, ReviewExceptionService>();
         services.AddScoped<IReviewExceptionTickService, ReviewExceptionTickService>();
+        services.AddScoped<ReviewSettingsService>();
         return services;
     }
 

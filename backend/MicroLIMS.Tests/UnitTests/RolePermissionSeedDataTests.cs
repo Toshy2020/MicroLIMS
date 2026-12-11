@@ -174,12 +174,13 @@ public class RolePermissionSeedDataTests
             PermissionConstants.IdentificationConfigure, PermissionConstants.IdentificationConfirm
         };
 
-        Assert.Equal(88, codes.Count);
+        Assert.Equal(89, codes.Count);
         Assert.Equal(expected.Concat(new[]
         {
             PermissionConstants.StabilityView, PermissionConstants.StabilityManage, PermissionConstants.StabilityPull,
             PermissionConstants.RetentionView, PermissionConstants.RetentionMove, PermissionConstants.RetentionManage,
-            PermissionConstants.EmAnalyticsView, PermissionConstants.EmAnalyticsConfigure, PermissionConstants.ReportsBuild, PermissionConstants.ReportsShare
+            PermissionConstants.EmAnalyticsView, PermissionConstants.EmAnalyticsConfigure, PermissionConstants.ReportsBuild, PermissionConstants.ReportsShare,
+            PermissionConstants.ReviewConfigure
         }).OrderBy(c => c), codes.OrderBy(c => c));
         // Not granted to SectionHead per the catalog:
         Assert.DoesNotContain(PermissionConstants.UsersManage, codes);
@@ -314,7 +315,7 @@ public class RolePermissionSeedDataTests
         // Update this only when a per-role set above changes.
         var db = CreateSeededDbContext();
         var total = await db.RolePermissions.CountAsync();
-        Assert.Equal(241, total);
+        Assert.Equal(242, total);
     }
 
     [Fact]
@@ -324,7 +325,25 @@ public class RolePermissionSeedDataTests
         DbSeeder.SeedPermissionsAndGrants(db); // second call
 
         Assert.Equal(PermissionConstants.All.Count, await db.Permissions.CountAsync());
-        Assert.Equal(241, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+        Assert.Equal(242, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+    }
+
+    // Review by exception: the per-section review settings are laboratory configuration for the Section Head.
+    // The System Administrator never holds it (CLAUDE.md Principle 3), and no other built-in role does either.
+    [Trait("URS", "URS-REV-018")]
+    // FS-REV-016 Requirement trait follows with the slice D documents (RequirementTagTests).
+    [Fact]
+    public async Task ReviewConfigure_IsSectionHeadOnly_NeverTheSystemAdministrator()
+    {
+        var db = CreateSeededDbContext();
+        var code = PermissionConstants.ReviewConfigure;
+
+        Assert.Contains(code, await CodesForRole(db, RoleType.SectionHead));
+        foreach (var role in Enum.GetValues<RoleType>().Where(r => r != RoleType.SectionHead))
+            Assert.DoesNotContain(code, await CodesForRole(db, role));
+        Assert.DoesNotContain(code, PermissionConstants.SystemAdministratorGrants);
+        Assert.Contains(code, PermissionConstants.Enforced);
+        Assert.Contains(code, PermissionConstants.All);
     }
 
     [Fact]

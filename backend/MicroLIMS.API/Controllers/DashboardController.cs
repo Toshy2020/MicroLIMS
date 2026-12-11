@@ -87,8 +87,11 @@ public class DashboardController : ControllerBase
 
     [HttpGet("reviewer")]
     [Authorize(Policy = PermissionConstants.DashboardsReview)]
-    public async Task<IActionResult> GetReviewerDashboard([FromQuery] string? lab = null) =>
-        Ok(ApiResponse<object>.Ok(await _dashboardService.GetReviewerDashboardAsync(CurrentUserId, await Scope(lab))));
+    public async Task<IActionResult> GetReviewerDashboard(
+        [FromQuery] string? lab = null, [FromQuery] int page = 1, [FromQuery] int pageSize = DashboardService.DefaultQueuePageSize,
+        CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _dashboardService.GetReviewerDashboardAsync(
+            CurrentUserId, await Scope(lab), page, pageSize, cancellationToken)));
 
     [HttpGet("analyst-metrics")]
     public async Task<IActionResult> GetAnalystMetrics([FromQuery] string? lab = null)

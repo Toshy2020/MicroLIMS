@@ -331,7 +331,7 @@ public class RolePermissionSeedDataTests
     // Review by exception: the per-section review settings are laboratory configuration for the Section Head.
     // The System Administrator never holds it (CLAUDE.md Principle 3), and no other built-in role does either.
     [Trait("URS", "URS-REV-018")]
-    // FS-REV-016 Requirement trait follows with the slice D documents (RequirementTagTests).
+    [Trait("Requirement", "FS-REV-016")]
     [Fact]
     public async Task ReviewConfigure_IsSectionHeadOnly_NeverTheSystemAdministrator()
     {

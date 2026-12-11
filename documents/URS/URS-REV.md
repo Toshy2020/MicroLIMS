@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-REV |
 | Title | Sample review, approval and segregation of duties user requirements |
-| Version | 0.5 |
+| Version | 0.6 |
 | Status | Draft — pending approval |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -20,6 +20,7 @@
 | 0.3 | 2026-11-25 | AI coding agent, draft from code | Added OOS investigation approval gate and non-propagation requirement (URS-REV-013; Draft — pending approval). |
 | 0.4 | 2026-12-11 | AI coding agent, draft from F6 | Added review exception requirements: server-computed exceptions in the Values, Incubation and Results and history groups (URS-REV-014), and materials and equipment judged at the time of use with an optional near-expiry warning (URS-REV-015; Draft — pending approval). |
 | 0.5 | 2026-12-11 | AI coding agent, draft from F6 | Added per-reviewer "Seen" marks on review exceptions, the check that refuses completion until every current exception is marked, and the stored list bound to the review signature (URS-REV-016; Draft — pending approval). |
+| 0.6 | 2026-12-11 | AI coding agent, draft from F6 | Added review exceptions for manual values on instrument fields, competency overrides and photos added later (URS-REV-017), and the grouped review screen with its marks and counter, the queue counts and paging, and the per-section near-expiry setting (URS-REV-018; Draft — pending approval). |
 
 ## Requirements
 
@@ -124,4 +125,18 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Requirement:** The system shall let each reviewer mark each review exception of a laboratory section as "Seen", with an optional comment, and shall let that reviewer remove the mark. Removing a mark shall keep the earlier mark on record. The system shall allow a reviewer to mark or unmark an exception only when that reviewer could complete the review of the section. The system shall refuse to complete the review while any current exception of the section lacks a "Seen" mark from the reviewer who completes it, and shall make that check before the reviewer's password is checked. The system shall store, with the review signature, the list of exceptions checked at signing: a header for every completed review, even when the section has no exceptions, and one record for each exception with the reviewer's mark and comment. The stored list shall not be changed or deleted.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e), 11.50; EU GMP Annex 11 clauses 9 and 14 (to be confirmed by QA)
+**Status:** Active
+
+### URS-REV-017
+*(Draft — pending approval)*
+**Requirement:** The system shall show as review exceptions, for the current tests of a laboratory section, each value typed by hand on a field of the sample's own records that an instrument can supply (for example HPLC and ICP weights, and weight-variation, UV and titration weights), each competency override granted on a test, and each photo added after its record was locked. It shall show none of these for a superseded test order, and shall not show as typed by hand a value that came from an instrument.
+**GxP:** Yes
+**Serves:** F6 review by exception design, R6 decision 1, and the user decision on the scope of manual values (2026-12-11)
+**Status:** Active
+
+### URS-REV-018
+*(Draft — pending approval)*
+**Requirement:** The system shall show the review exceptions of a laboratory section grouped by group, each with a "Seen" mark and an optional comment, and shall show a counter of the marks. It shall keep the completion of the review disabled, with the reason given, until every exception is marked. It shall show in the reviewer queue, for each section, the number of its exceptions and the groups they fall in, and shall page that queue. It shall show the approver, in words, each tested result whose test has no specification limits. It shall let a user who holds the review-configuration permission set the near-expiry period of a laboratory section that the user may configure, as a whole number of days from 1 to 365, or turn it off.
+**GxP:** Yes
+**Serves:** F6 review by exception design, R6 decision 1, and the user decision on the reviewer queue paging (2026-12-11)
 **Status:** Active

@@ -15,7 +15,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 // ticked them completes and stores a record of each kind.
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-017")]
-// Slice D adds [Trait("Requirement", "FS-REV-015")] once that FS entry exists (RequirementTagTests refuses an unknown ID).
+[Trait("Requirement", "FS-REV-015")]
 public class ReviewExceptionLaterSourcesPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime T0 = new(2026, 12, 1, 14, 0, 0, DateTimeKind.Utc);

@@ -13,9 +13,9 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 // Review by exception, lane 24 slice B: the per-section near-expiry setting (Review.Configure, Section Head only)
 // and the exception counts on the reviewer queue. Separate arrange / act / assert contexts throughout.
-// FS-REV-016 Requirement trait follows with the slice D documents (RequirementTagTests).
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-018")]
+[Trait("Requirement", "FS-REV-016")]
 public class ReviewSettingsPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime Now = ReviewExceptionScenario.Now;

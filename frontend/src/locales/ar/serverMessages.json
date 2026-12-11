@@ -2717,5 +2717,9 @@
   "Review.ExceptionNoLongerPresent": "هذا البند لم يعد ضمن قائمة المراجعة. أعد تحميل القائمة لمعرفة ما تغيّر.",
   "Review.ExceptionTickConflict": "تم وضع علامة على هذا البند للتو بواسطة طلب آخر. أعد تحميل القائمة وحاول مرة أخرى.",
   "Review.ExceptionsNotSeen": "استثناءات لم تُشاهد بعد: {{count}}. أعد تحميل القائمة وضع علامة على كل بند جديد قبل إكمال المراجعة. البنود: {{keys}}.",
-  "Review.ExceptionCommentTooLong": "يجب ألا يتجاوز تعليق العلامة {{max}} حرفًا."
+  "Review.ExceptionCommentTooLong": "يجب ألا يتجاوز تعليق العلامة {{max}} حرفًا.",
+  "Review.ConfigureRequired": "ليست لديك صلاحية تغيير إعدادات المراجعة لقسم في المختبر.",
+  "Review.SettingsSectionNotFound": "قسم المختبر غير موجود.",
+  "Review.NearExpiryDaysInvalid": "يجب أن تكون نافذة القرب من انتهاء الصلاحية عددًا صحيحًا من الأيام بين 1 و365، أو تُترك فارغة لإيقافها.",
+  "Review.SettingsVersionStale": "تغيّرت إعدادات المراجعة بعد تحميلها. أعد التحميل وحاول مرة أخرى."
 }

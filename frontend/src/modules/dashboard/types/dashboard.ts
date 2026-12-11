@@ -187,6 +187,14 @@ export interface ReviewerQueueItem {
   tests: ReviewerQueueTest[];
   sectionId?: number;
   sectionName?: string;
+  // The review exceptions of this (sample, section), counted by the server, and how they split by group.
+  exceptionCount: number;
+  exceptionGroups: ReviewerQueueExceptionGroup[];
+}
+
+export interface ReviewerQueueExceptionGroup {
+  group: string;
+  count: number;
 }
 
 export interface ReviewerRecentlyReviewed {
@@ -217,7 +225,11 @@ export interface ReviewerDashboard {
   dueTodayCount: number;
   retestsInProgressCount: number;
   completedTodayCount: number;
+  // One page of the queue; the counts above are over the whole queue.
   reviewQueue: ReviewerQueueItem[];
+  reviewQueuePage: number;
+  reviewQueuePageSize: number;
+  reviewQueueTotalCount: number;
   attentionItems: ReviewerAttentionItem[];
   recentlyReviewed: ReviewerRecentlyReviewed[];
 }

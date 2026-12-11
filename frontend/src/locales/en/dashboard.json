@@ -175,7 +175,10 @@
       "intro": "Samples whose tests are all complete, awaiting independent scientific review.",
       "viewAll": "View Full Workspace →",
       "clear": "Review Queue is Clear",
-      "clearBody": "No samples are currently waiting for scientific review."
+      "clearBody": "No samples are currently waiting for scientific review.",
+      "pageOf": "Page {{page}} of {{pages}} ({{total}} samples)",
+      "previous": "Previous",
+      "next": "Next"
     },
     "columns": {
       "sampleRef": "Sample / Ref",
@@ -185,7 +188,8 @@
       "worstResult": "Worst Result",
       "inReview": "In Review",
       "priority": "Priority",
-      "action": "Action"
+      "action": "Action",
+      "exceptions": "Exceptions"
     },
     "review": "Review",
     "recent": {
@@ -193,7 +197,15 @@
       "intro": "Historical scientific review audit trail.",
       "empty": "No recent review history.",
       "tests": "Tests: {{code}}"
-    }
+    },
+    "exceptionGroups": {
+      "Values": "Values",
+      "Incubation": "Incubation",
+      "MaterialsEquipment": "Materials and equipment",
+      "ResultsHistory": "Results and history"
+    },
+    "exceptionsCell": "{{n}} exceptions: {{groups}}",
+    "noExceptions": "No exceptions"
   },
   "selfAssign": {
     "fallbackLoad": "Could not load section self-assignment settings.",
@@ -276,5 +288,33 @@
     "effectivenessDueHint": "CAPAs ready for effectiveness verification",
     "labOpen": "Lab open records & actions",
     "labOpenHint": "Open quality records and actions in your laboratory"
+  },
+  "reviewSettings": {
+    "heading": "Review exception settings",
+    "intro": "For each of your sections, set how many days before expiry a material counts as near expiry in the review exceptions. Turn it off to stop reporting near-expiry items.",
+    "loadFailed": "Could not load the review settings.",
+    "retry": "Retry",
+    "emptyTitle": "No sections assigned",
+    "emptyBody": "You are not currently assigned to any laboratory section.",
+    "valueOff": "Near-expiry warning: off",
+    "valueDays": "Near-expiry warning: {{days}} days before expiry",
+    "rowFailed": "The settings of this section could not be loaded.",
+    "lastChanged": "Last changed by {{name}}",
+    "edit": "Edit",
+    "editAria": "Edit review settings for {{section}}",
+    "dialogTitle": "Review settings: {{section}}",
+    "dialogIntro": "A material used within this many days of its expiry is listed as a near-expiry exception.",
+    "off": "Off (no near-expiry exception)",
+    "daysLabel": "Near-expiry window (days)",
+    "daysHelp": "A whole number from {{min}} to {{max}}.",
+    "rangeError": "Enter a whole number of days from {{min}} to {{max}}, or turn the setting off.",
+    "save": "Save",
+    "saved": "Review settings saved for {{section}}.",
+    "conflict": "The review settings changed after you opened this form. Reload them and try again.",
+    "saveFailed": "The review settings could not be saved.",
+    "reload": "Reload current settings",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "The review settings have not been saved. Close without saving them?",
+    "discardConfirm": "Discard"
   }
 }

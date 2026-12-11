@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { ApprovalSignaturesCard } from "./ApprovalSignaturesCard";
 import type { SampleSummary, SampleSectionSummaryDetail } from "../types/sampleSummaryTypes";
@@ -266,5 +267,109 @@ describe("ApprovalSignaturesCard retention requirement at review", () => {
     );
 
     expect(screen.queryByText(/Retention/i)).toBeNull();
+  });
+});
+
+describe("ApprovalSignaturesCard review hold and tests with no specification", () => {
+  const section: SampleSectionSummaryDetail = {
+    sectionId: 1, sectionCode: "FP", sectionName: "Physicochemical", status: "UnderApproval", canView: true,
+    reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
+    certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null
+  };
+  const row = (testOrderId: number, testCode: string, over: Record<string, unknown> = {}) => ({
+    kind: "Tested", sectionId: 1, testOrderId, testCode, testDisplayName: `${testCode} name`, specification: null,
+    result: "5", analystName: "A", analystAt: null, conform: true, limitsNotConfigured: false, noResult: false, ...over
+  });
+
+  it("flags each tested result that has no specification, in words", () => {
+    const certificate = {
+      sample: { matrix: null, simple: null },
+      sections: [{
+        sectionId: 1, sectionName: "Physicochemical",
+        scope: { matrix: null, simple: { overallComplies: true, rows: [row(1, "ASSAY"), row(2, "PH", { limitsNotConfigured: true })] } }
+      }]
+    } as never;
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          canReview={false}
+          canApprove
+          summary={mockSummary({ status: "UnderApproval", certificate, sections: [section] })}
+          reviewableSections={[]}
+          reviewSectionId=""
+          onReviewSectionChange={vi.fn()}
+          approvableSections={[section]}
+          approvalSectionId={1}
+          effectiveApprovalSectionId={1}
+        />
+      </PinnedLightTheme>
+    );
+    const list = screen.getByRole("region", { name: "Tests with no specification" });
+    expect(within(list).getByText(/PH name/)).toBeTruthy();
+    expect(within(list).getByText("No specification")).toBeTruthy();
+    expect(within(list).queryByText(/ASSAY name/)).toBeNull();
+  });
+
+  it("shows no flag list when every tested result has limits", () => {
+    const certificate = {
+      sample: { matrix: null, simple: null },
+      sections: [{ sectionId: 1, sectionName: "Physicochemical", scope: { matrix: null, simple: { overallComplies: true, rows: [row(1, "ASSAY")] } } }]
+    } as never;
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps} canReview={false} canApprove
+          summary={mockSummary({ status: "UnderApproval", certificate, sections: [section] })}
+          reviewableSections={[]} reviewSectionId="" onReviewSectionChange={vi.fn()}
+          approvableSections={[section]} approvalSectionId={1} effectiveApprovalSectionId={1}
+        />
+      </PinnedLightTheme>
+    );
+    expect(screen.queryByRole("region", { name: "Tests with no specification" })).toBeNull();
+  });
+
+  it("holds Complete review while a reason is given, keeping it focusable and describing it", async () => {
+    const user = userEvent.setup();
+    const onReviewClick = vi.fn();
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          onReviewClick={onReviewClick}
+          reviewBlockedReason="Mark every exception as seen: 2 left"
+          summary={mockSummary({ category: "FinishedProduct" })}
+          reviewableSections={[{ ...section, status: "UnderReview" }]}
+          reviewSectionId={1}
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    const button = screen.getByRole("button", { name: /Submit Review/i });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("Mark every exception as seen: 2 left")).toBeTruthy();
+    await user.click(button);
+    expect(onReviewClick).not.toHaveBeenCalled();
+  });
+
+  it("lets Complete review through when nothing holds it", async () => {
+    const user = userEvent.setup();
+    const onReviewClick = vi.fn();
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          onReviewClick={onReviewClick}
+          reviewBlockedReason={null}
+          summary={mockSummary({ category: "FinishedProduct" })}
+          reviewableSections={[{ ...section, status: "UnderReview" }]}
+          reviewSectionId={1}
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    await user.click(screen.getByRole("button", { name: /Submit Review/i }));
+    expect(onReviewClick).toHaveBeenCalledTimes(1);
   });
 });

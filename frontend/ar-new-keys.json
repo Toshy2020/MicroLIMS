@@ -1,8 +1,0 @@
-{
-  "serverMessages": {
-    "Review.ConfigureRequired": "You do not have permission to change the review settings of a laboratory section.",
-    "Review.SettingsSectionNotFound": "Laboratory section not found.",
-    "Review.NearExpiryDaysInvalid": "The near-expiry window must be a whole number of days from 1 to 365, or empty to turn it off.",
-    "Review.SettingsVersionStale": "The review settings changed after they were loaded. Reload and try again."
-  }
-}

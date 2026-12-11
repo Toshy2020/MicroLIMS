@@ -35,6 +35,7 @@ import { tableHeadSx } from "../../theme";
 import { SummaryTiles } from "../../components/configHierarchy/SummaryTiles";
 import { PartialOutageBanner } from "../../components/lab";
 import { SectionSelfAssignmentCard } from "./components/SectionSelfAssignmentCard";
+import { ReviewSettingsCard } from "./components/ReviewSettingsCard";
 import { useDashboardLab } from "./DashboardLabContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
@@ -840,6 +841,11 @@ export function SectionHeadDashboardPage() {
       {/* Section Self-Assignment Control (Samples.AssignAnalyst only) */}
       <Box sx={{ mb: 2.5 }}>
         <SectionSelfAssignmentCard />
+      </Box>
+
+      {/* Review exception settings (Review.Configure only) */}
+      <Box sx={{ mb: 2.5 }}>
+        <ReviewSettingsCard />
       </Box>
 
       {/* Tier 6: Laboratory Trends & Distribution */}

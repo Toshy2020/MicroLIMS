@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -5,32 +6,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
-import { exportLogService } from "../../../components/lab/table/services/exportLogService";
 import { ReportingService } from "../services/ReportingService";
 import type {
   ResultRecordItem,
   ResultRecordSearchParams,
   ResultRecordSearchResponse,
 } from "../types/reportingTypes";
-import { i18n } from "../../../i18n";
 import { ReportResultsTable } from "./ReportResultsTable";
 
 vi.mock("../services/ReportingService", () => ({
   ReportingService: {
-    searchResults: vi.fn(),
+    exportPdf: vi.fn(),
+    exportSelectedCsv: vi.fn(),
     exportCsv: vi.fn(),
   },
 }));
-
-vi.mock("../../../components/lab/table/services/exportLogService", () => ({
-  exportLogService: {
-    log: vi.fn(),
-  },
-}));
-
-const mockedSearchResults = vi.mocked(ReportingService.searchResults);
-const mockedExportCsv = vi.mocked(ReportingService.exportCsv);
-const mockedExportLog = vi.mocked(exportLogService.log);
 
 function makeRecord(overrides: Partial<ResultRecordItem> & { id: number; referenceNumber: string }): ResultRecordItem {
   return {
@@ -102,54 +92,8 @@ function renderTable(
   );
 }
 
-let writtenPdfHtml: string[] = [];
-let downloadedBlobs: Blob[] = [];
-let windowOpenSpy: ReturnType<typeof vi.spyOn>;
-let createObjectUrlSpy: ReturnType<typeof vi.spyOn>;
-let revokeObjectUrlSpy: ReturnType<typeof vi.spyOn>;
-let anchorClickSpy: ReturnType<typeof vi.spyOn>;
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.clearAllMocks();
-  writtenPdfHtml = [];
-  downloadedBlobs = [];
-  mockedExportLog.mockResolvedValue({
-    exportId: 501,
-    serverTimeUtc: "2026-11-14T12:00:00Z",
-    timeZoneId: "Africa/Cairo",
-    exportedBy: "Dr. Ada",
-  });
-  windowOpenSpy = vi.spyOn(window, "open").mockImplementation(() => {
-    const fakeDoc = {
-      open: vi.fn(),
-      write: (html: string) => {
-        writtenPdfHtml.push(html);
-      },
-      close: vi.fn(),
-    };
-    return { document: fakeDoc } as unknown as Window;
-  });
-  createObjectUrlSpy = vi
-    .spyOn(URL, "createObjectURL")
-    .mockImplementation((obj: Blob | MediaSource) => {
-      if (obj instanceof Blob) downloadedBlobs.push(obj);
-      return "blob:mock-url";
-    });
-  revokeObjectUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  anchorClickSpy = vi
-    .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(() => {});
-});
-
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  windowOpenSpy.mockRestore();
-  createObjectUrlSpy.mockRestore();
-  revokeObjectUrlSpy.mockRestore();
-  anchorClickSpy.mockRestore();
-});
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe("ReportResultsTable", () => {
   it("renders all columns in order and toggles column visibility from the Columns menu", async () => {
@@ -227,46 +171,18 @@ describe("ReportResultsTable", () => {
     expect(screen.getByText(/1 selected/i)).toBeTruthy();
   });
 
-  it("select-all-matching uses fetchAllPages when exporting selected PDF", async () => {
+  it("requests a server PDF for all matching results", async () => {
     const user = userEvent.setup();
-    const page1Items = Array.from({ length: 100 }, (_, i) =>
-      makeRecord({ id: i + 1, referenceNumber: `FP-P1-${i + 1}` })
-    );
-    const page2Items = [makeRecord({ id: 101, referenceNumber: "FP-P2-101" })];
-
-    mockedSearchResults.mockImplementation(async (params) => {
-      if (params.page === 1) {
-        return { items: page1Items, totalCount: 101, page: 1, pageSize: 100 };
-      }
-      return { items: page2Items, totalCount: 101, page: 2, pageSize: 100 };
-    });
-
-    renderTable({ items: page1Items.slice(0, 25), totalCount: 101, page: 1, pageSize: 25 });
-
-    await user.click(screen.getByText(/Select All 101 Matching Records/i));
-    expect(screen.getByText(/All 101 selected/i)).toBeTruthy();
-
+    renderTable({ items: [makeRecord({ id: 1, referenceNumber: "FP-1" })], totalCount: 110, page: 1, pageSize: 25 });
+    await user.click(screen.getByRole("checkbox", { name: /select all rows/i }));
+    await user.click(screen.getByRole("button", { name: /selects every approved result matching your current filters/i }));
     await user.click(screen.getByRole("button", { name: "Export Selected PDF" }));
-
-    await waitFor(() => {
-      expect(mockedSearchResults).toHaveBeenCalledTimes(2);
-    });
-    expect(mockedSearchResults).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ page: 1, pageSize: 100 })
-    );
-    expect(mockedSearchResults).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ page: 2, pageSize: 100 })
-    );
-    expect(writtenPdfHtml).toHaveLength(1);
-    expect(writtenPdfHtml[0]).toContain("FP-P1-1");
-    expect(writtenPdfHtml[0]).toContain("FP-P2-101");
+    expect(ReportingService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, null, "all", expect.any(AbortSignal));
   });
 
   it("server export call ReportingService.exportCsv(appliedParams) is unchanged", async () => {
     const user = userEvent.setup();
-    mockedExportCsv.mockResolvedValue(undefined);
+    vi.mocked(ReportingService.exportCsv).mockResolvedValue(undefined);
     const items = [makeRecord({ id: 1, referenceNumber: "FP-001" })];
     renderTable({ items, totalCount: 1, page: 1, pageSize: 25 }, APPLIED_PARAMS);
 
@@ -274,104 +190,41 @@ describe("ReportResultsTable", () => {
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => {
-      expect(mockedExportCsv).toHaveBeenCalledTimes(1);
+      expect(ReportingService.exportCsv).toHaveBeenCalledTimes(1);
     });
-    expect(mockedExportCsv).toHaveBeenCalledWith(APPLIED_PARAMS);
+    expect(ReportingService.exportCsv).toHaveBeenCalledWith(APPLIED_PARAMS);
   });
 
-  it("PDF export receives only the selected records", async () => {
+  it("requests a server PDF for the page and separately for selected records", async () => {
     const user = userEvent.setup();
-    const items = [
-      makeRecord({ id: 101, referenceNumber: "FP-SEL-101", approvalStatus: "Approved" }),
-      makeRecord({ id: 102, referenceNumber: "FP-UNSEL-102", approvalStatus: "Approved" }),
-    ];
+    const items = [makeRecord({ id: 101, referenceNumber: "FP-101" }), makeRecord({ id: 102, referenceNumber: "FP-102" })];
     renderTable({ items, totalCount: 2, page: 1, pageSize: 25 });
-
+    await user.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(ReportingService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, null, "page", expect.any(AbortSignal));
     await user.click(screen.getByRole("checkbox", { name: "Select row 101" }));
     await user.click(screen.getByRole("button", { name: "Export Selected PDF" }));
-
-    expect(writtenPdfHtml).toHaveLength(1);
-    expect(writtenPdfHtml[0]).toContain("FP-SEL-101");
-    expect(writtenPdfHtml[0]).not.toContain("FP-UNSEL-102");
+    expect(ReportingService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, [101], "selected", expect.any(AbortSignal));
   });
 
-  it("Export Selected CSV logs through exportLogService and builds CSV with exportCsv.ts keeping the same headers", async () => {
-    const user = userEvent.setup();
-    const items = [
-      makeRecord({ id: 101, referenceNumber: "=FP-SEL-101", approvalStatus: "Approved" }),
-      makeRecord({ id: 102, referenceNumber: "FP-UNSEL-102", approvalStatus: "Approved" }),
-    ];
-    renderTable({ items, totalCount: 2, page: 1, pageSize: 25 });
+  it("shows the server error when a PDF request fails", async () => {
+    const reportError = vi.spyOn(toast, "error").mockImplementation(() => "");
+    try {
+      vi.mocked(ReportingService.exportPdf).mockRejectedValueOnce(new Error("Report unavailable"));
+      renderTable({ items: [makeRecord({ id: 1, referenceNumber: "FP-1" })], totalCount: 1, page: 1, pageSize: 25 });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() => expect(reportError).toHaveBeenCalledWith("Report unavailable"));
+    } finally {
+      reportError.mockRestore();
+    }
+  });
 
+  it("requests server CSV using the scoped record IDs", async () => {
+    const user = userEvent.setup();
+    const items = [makeRecord({ id: 101, referenceNumber: "FP-101" })];
+    renderTable({ items, totalCount: 1, page: 1, pageSize: 25 });
     await user.click(screen.getByRole("checkbox", { name: "Select row 101" }));
     await user.click(screen.getByRole("button", { name: "Export Selected CSV" }));
-
-    await waitFor(() => {
-      expect(mockedExportLog).toHaveBeenCalledTimes(1);
-    });
-    expect(mockedExportLog).toHaveBeenCalledWith({
-      tableKey: "reports.results",
-      filterJson: JSON.stringify(APPLIED_PARAMS),
-      columns: [
-        "Date/Time",
-        "Reference",
-        "Subject",
-        "Subject Detail",
-        "Category",
-        "Test Code",
-        "Test Name",
-        "Reported Value",
-        "Unit",
-        "Result Level",
-        "Alert Limit",
-        "Action Limit",
-        "Spec Limit",
-        "Status",
-        "Analyst",
-        "Approved By",
-        "Approval Date",
-      ],
-      rowCount: 1,
-      recordIds: ["101"],
-    });
-
-    await waitFor(() => {
-      expect(downloadedBlobs).toHaveLength(1);
-    });
-    const bytes = new Uint8Array(await downloadedBlobs[0].arrayBuffer());
-    const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-    expect(text.startsWith("\uFEFF")).toBe(true);
-    const lines = text.slice(1).split("\r\n");
-    expect(lines[0]).toBe("Exported by,Dr. Ada");
-    expect(lines[5]).toBe("Export ID,501");
-    expect(lines[6]).toBe("");
-    expect(lines[7]).toBe(
-      "Date/Time,Reference,Subject,Subject Detail,Category,Test Code,Test Name,Reported Value,Unit,Result Level,Alert Limit,Action Limit,Spec Limit,Status,Analyst,Approved By,Approval Date"
-    );
-    expect(lines[8]).toContain("'=FP-SEL-101");
-  });
-  it("Export Selected CSV is English with no Arabic characters or direction marks while the interface is Arabic", async () => {
-    await i18n.loadLanguages("ar");
-    await i18n.loadNamespaces(["reports", "common"]);
-    await i18n.changeLanguage("ar");
-    try {
-      const user = userEvent.setup();
-      const items = [makeRecord({ id: 101, referenceNumber: "FP-SEL-101", approvalStatus: "Approved" })];
-      renderTable({ items, totalCount: 1, page: 1, pageSize: 25 });
-
-      await user.click(screen.getByRole("checkbox", { name: /101/ }));
-      await user.click(screen.getByRole("button", { name: i18n.t("search.table.exportSelectedCsv", { ns: "reports" }) }));
-
-      await waitFor(() => {
-        expect(downloadedBlobs).toHaveLength(1);
-      });
-      const text = await downloadedBlobs[0].text();
-      expect(text).toContain("Date/Time,Reference,Subject");
-      expect(text).not.toMatch(/[\u0600-\u06FF]/);
-      expect(text).not.toMatch(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/);
-    } finally {
-      await i18n.changeLanguage("en");
-    }
+    expect(ReportingService.exportSelectedCsv).toHaveBeenCalledWith(APPLIED_PARAMS, [101], expect.any(AbortSignal));
   });
 
   it("renders all 50 rows when pageSize is 50 and shows exactly one pagination", async () => {
@@ -413,5 +266,29 @@ describe("ReportResultsTable", () => {
     await user.click(screen.getByRole("combobox", { name: /rows per page/i }));
     await user.click(screen.getByRole("option", { name: "100" }));
     expect(onPageSizeChange).toHaveBeenCalledWith(100);
+  });
+
+  it("ignores double clicks without aborting, shows busy spinner while running, then clears", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    let capturedSignal: AbortSignal | undefined;
+    vi.mocked(ReportingService.exportPdf).mockImplementationOnce((_f, _ids, _m, signal) => {
+      capturedSignal = signal;
+      return new Promise<void>((resolve) => { finish = resolve; });
+    });
+
+    renderTable({ items: [makeRecord({ id: 1, referenceNumber: "FP-1" })], totalCount: 1, page: 1, pageSize: 25 });
+    const button = screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement;
+    await user.dblClick(button);
+
+    expect(ReportingService.exportPdf).toHaveBeenCalledTimes(1);
+    expect(capturedSignal?.aborted).toBe(false);
+    expect(button.disabled).toBe(true);
+    expect(within(button).getByRole("progressbar")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBe(button);
+
+    finish();
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(within(button).queryByRole("progressbar")).toBeNull();
   });
 });

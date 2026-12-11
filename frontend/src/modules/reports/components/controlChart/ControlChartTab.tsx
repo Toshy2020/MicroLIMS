@@ -1,6 +1,8 @@
+import { useReportDownload } from "../../services/useReportDownload";
+import { saveServerDownload } from "../../services/serverDownload";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Checkbox, Chip, Divider, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper,
+  Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper,
   Select, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography, useTheme
 } from "@mui/material";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -20,7 +22,7 @@ import { ControlChartService } from "../../services/ControlChartService";
 import { LocationCascadeFilter, hasLocationHierarchy } from "../LocationCascadeFilter";
 import { RecordDetailDialog } from "../RecordDetailDialog";
 import { CompareDialog } from "../CompareDialog";
-import { captureChartsAsPng, downloadCsv } from "../../utils/chartExport";
+import { captureChartsAsPng } from "../../utils/chartExport";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { serverMessage } from "../../../../utils/errorMessage";
 import { toDateInputValue } from "../../utils/dateRange";
@@ -179,6 +181,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export function ControlChartTab() {
   const { t } = useTranslation("reports");
+  const { download, busy: downloading, activeKey } = useReportDownload(t("controlChart.errors.exportFailed"));
   const theme = useTheme();
   const canManageLimits = useHasPermission(PERMISSIONS.MASTER_DATA_MANAGE);
 
@@ -209,6 +212,7 @@ export function ControlChartTab() {
   const offscreenRef = useRef<HTMLDivElement>(null);
   const offscreenDone = useRef<((el: HTMLElement) => void) | null>(null);
   const [review, setReview] = useState<LimitReviewResult | null>(null);
+  const [reviewSource, setReviewSource] = useState<typeof chartSource>(null);
   const [events, setEvents] = useState<QualitativeEventItem[] | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -243,7 +247,7 @@ export function ControlChartTab() {
     const request = v === "chart"
       ? ControlChartService.getChart(c, s).then((r) => { if (!cancelled) { setChart(r); setChartSource({ criteria: c, settings: s }); } })
       : v === "review"
-        ? ControlChartService.getLimitReview(c, s).then((r) => { if (!cancelled) { setReview(r); setSelected(new Set()); } })
+        ? ControlChartService.getLimitReview(c, s).then((r) => { if (!cancelled) { setReview(r); setReviewSource({ criteria: c, settings: s }); setSelected(new Set()); } })
         : ReportingService.getQualitativeEvents({
           testCode: c.testCode, subjectName: c.subjectName || undefined, category: c.category,
           fromDate: c.fromDate ? `${c.fromDate}T00:00:00.000Z` : undefined, toDate: c.toDate ? `${c.toDate}T23:59:59.999Z` : undefined
@@ -286,6 +290,7 @@ export function ControlChartTab() {
     setChart(null);
     setChartSource(null);
     setReview(null);
+    setReviewSource(null);
     setEvents(null);
     setSelected(new Set());
     setError(null);
@@ -383,35 +388,16 @@ export function ControlChartTab() {
 
   const generateReport = async (title: string, notes: string, includeSummary: boolean, format: ReportFormat) => {
     const { blob, fileName } = await ControlChartService.downloadReport(title, notes, includeSummary, format, reportItems);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveServerDownload(blob, fileName);
     toast.success(t("controlChart.toasts.downloaded", { fileName }));
   };
 
   const exportPointsCsv = () => {
-    if (!chart) return;
-    const head = ["Date", "Reference", "Reported", "Plotted value", "Moving range", "Result level", "Failed tests", "In calculation"];
-    const lines = chart.points.map((p) => [
-      p.date.slice(0, 10), p.referenceNumber, p.reportedValue, p.value, p.movingRange ?? "", p.resultLevel, p.rules.join(" "), p.inCalculation ? "Yes" : "No"
-    ]);
-    downloadCsv([head, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"),
-      `control_chart_${criteria.testCode}_${criteria.subjectName}.csv`.replace(/\s+/g, "_"));
+    if (chartSource) void download(signal => ControlChartService.exportPoints(chartSource.criteria, chartSource.settings, signal), "pointsCsv");
   };
 
   const exportReviewCsv = () => {
-    if (!review) return;
-    const head = ["Location", "Configuration", "n", "Mean", "SD", "Sigma used", "Proposed alert", "Proposed action", "Current alert", "Current action", "Cpk", "Flagged points"];
-    const lines = review.rows.flatMap((r) => (r.limitTargets.length ? r.limitTargets : [null]).map((t) => [
-      r.subjectName, t?.testType ?? "", r.count, fmt(r.mean), fmt(r.standardDeviation), fmt(r.sigmaUsed),
-      fmt(r.proposedAlert), fmt(r.proposedAction), t?.alertLimit ?? fmt(r.currentAlert), t?.actionLimit ?? fmt(r.currentAction),
-      fmt(r.cpk), r.flaggedPoints
-    ]));
-    downloadCsv([head, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"),
-      `limit_review_${criteria.testCode}_${criteria.category}.csv`);
+    if (reviewSource) void download(signal => ControlChartService.exportReview(reviewSource.criteria, reviewSource.settings, signal), "reviewCsv");
   };
 
   // ---- Apply ----------------------------------------------------------
@@ -645,7 +631,7 @@ export function ControlChartTab() {
                     </Button>
                   </span></Tooltip>
                   <Tooltip title={t("controlChart.actions.downloadPngTooltip")}><span><Button size="small" disabled={!!offscreen} onClick={exportPng}><ImageIcon fontSize="small" /></Button></span></Tooltip>
-                  <Tooltip title={t("controlChart.actions.downloadCsvTooltip")}><span><Button size="small" onClick={exportPointsCsv}><FileDownloadIcon fontSize="small" /></Button></span></Tooltip>
+                  <Tooltip title={t("controlChart.actions.downloadCsvTooltip")}><span><Button size="small" aria-label={t("controlChart.actions.downloadCsvTooltip")} disabled={downloading} onClick={exportPointsCsv}>{activeKey === "pointsCsv" ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon fontSize="small" />}</Button></span></Tooltip>
                 </Stack>
               </Stack>
               <Stack direction="row" sx={{ mb: 1, flexWrap: "wrap" }}>
@@ -788,7 +774,7 @@ export function ControlChartTab() {
                   disabled={!!batch || !review.rows.some((r) => r.count > 0)} onClick={addAllToReport}>
                   {batch ? t("controlChart.actions.addingProgress", { done: batch.done, total: batch.total }) : t("controlChart.actions.addAllToReport")}
                 </Button>
-                <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportReviewCsv}>CSV</Button>
+                <Button size="small" startIcon={activeKey === "reviewCsv" ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />} disabled={downloading} onClick={exportReviewCsv}>CSV</Button>
                 {canApplyCategory && (
                   <Tooltip title={canManageLimits ? "" : t("controlChart.actions.needsManagePermission")}>
                     <span>

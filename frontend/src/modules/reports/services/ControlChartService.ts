@@ -1,3 +1,4 @@
+import { postReportDownload } from "./serverDownload";
 import { apiClient } from "../../../services/apiClient";
 import {
   AppliedLimit,
@@ -37,35 +38,38 @@ function fileNameFrom(contentDisposition: string | undefined, fallback: string):
   return match?.[1] ? decodeURIComponent(match[1]) : fallback;
 }
 
+function chartParams(c: ControlChartCriteria) {
+  return {
+    testCode: c.testCode, subjectName: c.subjectName, category: c.category,
+    fromDate: dayStart(c.fromDate), toDate: dayEnd(c.toDate),
+    calculationFrom: dayStart(c.calculationFrom), calculationTo: dayEnd(c.calculationTo),
+    approvedOnly: c.approvedOnly, capabilityBasis: c.capabilityBasis,
+    customLsl: c.capabilityBasis === "Custom" ? optionalNumber(c.customLsl) : undefined,
+    customUsl: c.capabilityBasis === "Custom" ? optionalNumber(c.customUsl) : undefined
+  };
+}
+
+function reviewParams(c: ControlChartCriteria) {
+  return {
+    testCode: c.testCode, category: c.category, fromDate: dayStart(c.fromDate), toDate: dayEnd(c.toDate), approvedOnly: c.approvedOnly
+  };
+}
+
 export const ControlChartService = {
+  exportPoints: (c: ControlChartCriteria, settings: ControlChartSettings, signal: AbortSignal) =>
+    postReportDownload("/reporting/control-chart/export/csv", { ...chartParams(c), settings }, "control_chart.csv", signal),
+
+  exportReview: (c: ControlChartCriteria, settings: ControlChartSettings, signal: AbortSignal) =>
+    postReportDownload("/reporting/control-chart/limit-review/export/csv", { ...reviewParams(c), settings }, "limit_review.csv", signal),
+
   getChart: (c: ControlChartCriteria, s: ControlChartSettings) =>
     apiClient.get<{ success: boolean; data: ControlChartResult }>("/reporting/control-chart", {
-      params: {
-        testCode: c.testCode,
-        subjectName: c.subjectName,
-        category: c.category,
-        fromDate: dayStart(c.fromDate),
-        toDate: dayEnd(c.toDate),
-        calculationFrom: dayStart(c.calculationFrom),
-        calculationTo: dayEnd(c.calculationTo),
-        approvedOnly: c.approvedOnly,
-        capabilityBasis: c.capabilityBasis,
-        customLsl: c.capabilityBasis === "Custom" ? optionalNumber(c.customLsl) : undefined,
-        customUsl: c.capabilityBasis === "Custom" ? optionalNumber(c.customUsl) : undefined,
-        ...settingsParams(s)
-      }
+      params: { ...chartParams(c), ...settingsParams(s) }
     }).then((r) => r.data.data),
 
   getLimitReview: (c: ControlChartCriteria, s: ControlChartSettings) =>
     apiClient.get<{ success: boolean; data: LimitReviewResult }>("/reporting/control-chart/limit-review", {
-      params: {
-        testCode: c.testCode,
-        category: c.category,
-        fromDate: dayStart(c.fromDate),
-        toDate: dayEnd(c.toDate),
-        approvedOnly: c.approvedOnly,
-        ...settingsParams(s)
-      }
+      params: { ...reviewParams(c), ...settingsParams(s) }
     }).then((r) => r.data.data),
 
   applyLimits: (

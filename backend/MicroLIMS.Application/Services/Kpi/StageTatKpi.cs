@@ -55,18 +55,18 @@ public sealed class StageTatKpi : IKpi
             var rows = signoffs[s.Id].ToList();
             var submitted = rows.Where(x => x.SubmittedForReviewAt != null).Select(x => x.SubmittedForReviewAt!.Value).ToList();
             if (prepared.TryGetValue(s.Id, out var preparedAt) && submitted.Count > 0)
-                byStage["Testing"].Add((s.Id, KpiScope.Days(preparedAt, submitted.Max())));
+                byStage["Testing"].Add((s.Id, TurnaroundClockRules.TestingDays(preparedAt, submitted.Max())));
 
             var review = rows.Where(x => x.SubmittedForReviewAt != null && x.ReviewedAt != null)
-                .Select(x => KpiScope.Days(x.SubmittedForReviewAt!.Value, x.ReviewedAt!.Value)).ToList();
+                .Select(x => TurnaroundClockRules.ReviewDays(x.SubmittedForReviewAt!.Value, x.ReviewedAt!.Value)).ToList();
             if (review.Count > 0) byStage["Review"].Add((s.Id, review.Max()));
 
             var approval = rows.Where(x => x.ReviewedAt != null && x.ApprovedAt != null)
-                .Select(x => KpiScope.Days(x.ReviewedAt!.Value, x.ApprovedAt!.Value)).ToList();
+                .Select(x => TurnaroundClockRules.ApprovalDays(x.ReviewedAt!.Value, x.ApprovedAt!.Value)).ToList();
             if (approval.Count > 0) byStage["Approval"].Add((s.Id, approval.Max()));
         }
         foreach (var i in incubations)
-            byStage["Incubation"].Add((i.SampleId, KpiScope.Days(i.StartedAt, i.CompletedAt)));
+            byStage["Incubation"].Add((i.SampleId, TurnaroundClockRules.IncubationDays(i.StartedAt, i.CompletedAt)));
 
         var series = Stages.Select(stage =>
         {

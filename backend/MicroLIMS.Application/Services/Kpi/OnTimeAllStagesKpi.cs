@@ -6,9 +6,6 @@ namespace MicroLIMS.Application.Services.Kpi;
 // Tile 2. Replaces the old max-across-sections stage window: each section is judged on its own timestamps.
 public sealed class OnTimeAllStagesKpi : IKpi
 {
-    // Review and approval SLAs, in calendar hours.
-    private static readonly TimeSpan StageLimit = TimeSpan.FromHours(24);
-
     private readonly IMicroLimsDbContext _db;
     private readonly WorkflowProfileService _profiles;
 
@@ -83,12 +80,9 @@ public sealed class OnTimeAllStagesKpi : IKpi
             // The profile in force when the sample was approved (D4), not today's.
             var target = AnalystStageTarget.DaysFor(codes[s.Id], s.ApprovedAt, resolver);
             defaultTests += target.TestsOnDefault;
-            var deadline = preparedAt.AddDays((double)target.Days);
 
             var ok = sectionRows.All(x =>
-                x.Submitted <= deadline
-                && (x.ReviewedAt is null || x.ReviewedAt.Value - x.Submitted <= StageLimit)
-                && (x.ReviewedAt is null || x.ApprovedAt is null || x.ApprovedAt.Value - x.ReviewedAt.Value <= StageLimit));
+                TurnaroundClockRules.IsSectionOnTime(preparedAt, x.Submitted, x.ReviewedAt, x.ApprovedAt, target.Days));
             evaluated++;
             if (ok) onTime++;
             monthly.Add((s.ApprovedAt, ok ? 1m : 0m, 1m));

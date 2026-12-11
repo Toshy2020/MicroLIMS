@@ -342,3 +342,13 @@ test("invalid_or_duplicate_oq_id_and_unknown_requirement_fail", (t) => {
   assertError(errors, "duplicate OQ ID OQ-MIC-01");
   assertError(errors, "unknown URS-MIC-999");
 });
+
+test("scoped draft accepts explicit Unassessed placeholders", (t) => {
+  const draft = "| Status | Draft |";
+  const scope = "| Requirement scope | URS-MIC-002 |";
+  const pending = "| URS-MIC-002 | Failure | [SITE: severity] | [SITE: probability] | [SITE: detection] | [SITE: RPN] | Unassessed | Control | Test |";
+  assert.deepEqual(checkRisk(t, [draft, scope, pending]), []);
+  assertError(checkRisk(t, [draft, scope]), "URS-MIC-002", "has no risk row");
+  assertError(checkRisk(t, [draft, scope, pending.replace("URS-MIC-002", "URS-MIC-001")]), "outside the declared requirement scope");
+  assertError(checkRisk(t, ["| Status | Approved |", scope, pending]), "Requirement scope", "Draft");
+});

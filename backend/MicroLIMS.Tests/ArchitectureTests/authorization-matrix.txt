@@ -127,6 +127,8 @@ ControlChartController.ApplyLimits(ApplyTrendLimitsRequest): SystemAdministrator
 ControlChartController.GenerateReport(ControlChartReportRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ControlChartController.GetChart(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Boolean, SettingsParameters, CapabilityBasis, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ControlChartController.GetLimitReview(String, SampleCategory, Nullable`1, Nullable`1, Boolean, SettingsParameters): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ControlChartExportsController.ExportPoints(ControlChartQuery, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ControlChartExportsController.ExportReview(LimitReviewQuery, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 CryovialController.Approve(Int32, ApproveRequest): SectionHead
 CryovialController.Destroy(Int32): SectionHead,Reviewer,Analyst
 CryovialController.GetAll(): SectionHead,Reviewer,Analyst
@@ -519,6 +521,7 @@ ItemPreparationConfigurationController.Upsert(Int32, UpsertPreparationConfigurat
 KpiDashboardController.GetDashboard(DateOnly, DateOnly, String, String, String, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
 KpiDashboardController.GetDefinitions(DateOnly, DateOnly, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
 KpiDashboardController.GetRecords(String, DateOnly, DateOnly, String, String, String, Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
+KpiExportController.Export(KpiPdfRequest, CancellationToken): SystemAdministrator,SectionHead,Qa,RdManager
 KpiWorkloadController.CreateAvailability(SaveAvailabilityRequest): SystemAdministrator,SectionHead
 KpiWorkloadController.GetSettings(Int32): SystemAdministrator,SectionHead,Qa,RdManager
 KpiWorkloadController.GetWorkload(DateOnly, DateOnly, String, String, String, Nullable`1): SystemAdministrator,SectionHead,Qa,RdManager
@@ -534,6 +537,10 @@ LaboratoryOrganizationController.GetMemberships(Int32): SystemAdministrator
 LaboratoryOrganizationController.GetMySections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 LaboratoryOrganizationController.GetSections(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 LaboratoryOrganizationController.ReplaceMemberships(Int32, ReplaceUserMembershipsRequest): SystemAdministrator
+LegacyReportExportsController.ExportMedia(MediaPdfRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+LegacyReportExportsController.ExportResults(ResultsPdfRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+LegacyReportExportsController.ExportSelectedCsv(ResultsPdfRequest, CancellationToken): SectionHead,Reviewer,QcManager
+LegacyReportExportsController.ExportStrains(StrainsPdfRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MasterDataUsageController.Get(MasterRecordType, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 MasterDataWorkbookController.Download(): SystemAdministrator,SectionHead
 MasterDataWorkbookController.GetFile(Int32): SystemAdministrator,SectionHead
@@ -782,6 +789,11 @@ ReferenceOrganismController.Create(SaveReferenceOrganismRequest): SystemAdminist
 ReferenceOrganismController.GetAll(Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReferenceOrganismController.SetActive(Int32, Boolean): SystemAdministrator,SectionHead
 ReferenceOrganismController.Update(Int32, SaveReferenceOrganismRequest): SystemAdministrator,SectionHead
+ReportSchedulesController.Create(Int32, SaveReportScheduleRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportSchedulesController.Delete(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportSchedulesController.List(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportSchedulesController.Resume(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportSchedulesController.Update(Int32, Int32, UpdateReportScheduleRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ReportingAdminController.Backfill(): SystemAdministrator
 ReportingController.ExportMediaGpt(String, String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReportingController.ExportReferenceStrains(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
@@ -801,6 +813,10 @@ ReportingController.GetReferenceStrainFilterOptions(): SystemAdministrator,Secti
 ReportingController.GetReferenceStrainResults(String, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReportingController.GetResults(String, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Nullable`1, String, Nullable`1, Int32, Int32, String, Boolean): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ReportingController.GetTrend(String, String, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ReportsBuilderController.Datasets(): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportsBuilderController.Export(ReportSpec, String, CancellationToken): SectionHead,Reviewer,QcManager
+ReportsBuilderController.Preview(ReportSpec, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+ReportSnapshotsController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ResultController.GetForTestOrder(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 RetentionController.Correct(Int32, CorrectRetainedSampleQuantityRequest, CancellationToken): SectionHead
 RetentionController.CreateLocation(CreateStorageLocationRequest, CancellationToken): SectionHead
@@ -879,6 +895,16 @@ SampleSummaryController.GetSummary(Int32, Boolean, CancellationToken): SystemAdm
 SampleSummaryController.GetSummaryPdf(Int32, Boolean, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleSummaryController.GetSummaryWord(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleTrackingController.Get(SampleTrackingFilterDto): SystemAdministrator,SectionHead,Qa,RdManager
+SavedReportsController.Copy(Int32, CopySavedReportRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Create(SaveReportRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Delete(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Export(Int32, String, CancellationToken): SectionHead,Reviewer,QcManager
+SavedReportsController.Get(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.List(CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Preview(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Share(Int32, ShareSavedReportRequest, CancellationToken): SectionHead,QcManager,Qa
+SavedReportsController.Unshare(Int32, UnshareSavedReportRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
+SavedReportsController.Update(Int32, UpdateSavedReportRequest, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 ScanController.Resolve(String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SectionCountersController.Get(String): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SectionCountersController.GetDocumentControl(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager

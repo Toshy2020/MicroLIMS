@@ -1,6 +1,7 @@
+import { useReportDownload } from "../services/useReportDownload";
 import { useState } from "react";
 import {
-  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, useTheme
+  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -8,8 +9,6 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import { MediaGptDetail, MediaGptListItem, MediaGptSearchParams, MediaGptSearchResponse } from "../types/mediaGptTypes";
 import { MediaGptReportService } from "../services/MediaGptReportService";
 import { MediaGptDetailDialog } from "./MediaGptDetailDialog";
-import { exportMediaGptPdf } from "../utils/exportMediaGptPdf";
-import { useAuth } from "../../../contexts/AuthContext";
 import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
 import { useRowSelection } from "../../../components/lab/table/useRowSelection";
 import { useTranslation } from "../../../i18n";
@@ -47,7 +46,7 @@ export function MediaGptResultsTable({
 }: MediaGptResultsTableProps) {
   const { t } = useTranslation("reports");
   const theme = useTheme();
-  const { fullName } = useAuth();
+  const { download, busy: exportingPdf } = useReportDownload(t("mediaGpt.errors.exportFailed"));
   const resetKey = JSON.stringify({
     search: appliedParams.search,
     mediaType: appliedParams.mediaType,
@@ -79,6 +78,7 @@ export function MediaGptResultsTable({
   };
 
   const handleExportCsv = async () => {
+    if (exportingCsv) return;
     setExportingCsv(true);
     setExportError(null);
     try {
@@ -90,18 +90,11 @@ export function MediaGptResultsTable({
     }
   };
 
-  const handleExportPdf = () => {
-    const recordsToExport = selection.count > 0
-      ? items.filter((r) => selection.isSelected(r.id))
-      : items;
-
-    exportMediaGptPdf(recordsToExport, {
-      title: "Media & Growth Promotion Test (GPT) Report",
-      criteriaSummary: `Filters: ${appliedParams.mediaType || "All Media Types"} • ${appliedParams.evaluationType || "All Evaluation Types"}`,
-      generatedBy: fullName || "Authorized User",
-      isSelection: selection.count > 0
-    });
-  };
+  const handleExportPdf = () => download(signal => MediaGptReportService.exportPdf(
+    { ...appliedParams, page, pageSize },
+    selection.count > 0 ? items.filter(row => selection.isSelected(row.id)).map(row => row.id) : null,
+    signal
+  ));
 
   const columns: RegisterColumn<MediaGptListItem>[] = [
     { key: "lotNumber", label: t("mediaGpt.table.columns.lotNumber"), render: (r) => (
@@ -196,20 +189,20 @@ export function MediaGptResultsTable({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<FileDownloadIcon />}
+            startIcon={exportingCsv ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
             onClick={handleExportCsv}
             disabled={exportingCsv || totalCount === 0}
             sx={{ fontWeight: 600 }}
           >
-            {exportingCsv ? t("mediaGpt.table.exporting") : t("mediaGpt.table.exportCsv")}
+            {t("mediaGpt.table.exportCsv")}
           </Button>
           <Button
             size="small"
             variant="contained"
             color="primary"
-            startIcon={<PictureAsPdfIcon />}
+            startIcon={exportingPdf ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
             onClick={handleExportPdf}
-            disabled={items.length === 0}
+            disabled={items.length === 0 || exportingPdf}
             sx={{ fontWeight: 600 }}
           >
             {selection.count > 0 ? t("mediaGpt.table.printPdfSelected", { count: selection.count }) : t("mediaGpt.table.printPdf")}

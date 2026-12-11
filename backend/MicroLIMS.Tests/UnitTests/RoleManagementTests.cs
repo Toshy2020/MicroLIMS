@@ -93,13 +93,15 @@ public class RoleManagementTests
         // replaced role-only gates (review dashboard, media preparation,
         // receiving for their own lab, correcting a sample), and
         // MonitoringPlan.View, samples.prepare, Solutions.Release, Data.Export, Competency.View, Oos.View, Quality.View, Quality.Raise, Instruments.Read, and Stability.View (stability spec 5: Reviewer reads studies).
-        Assert.Equal(26, reviewer!.PermissionCodes.Count); // the three hidden Discussions.View/Create + Messages.Use grants are not listed
+        Assert.Equal(27, reviewer!.PermissionCodes.Count); // the three hidden Discussions.View/Create + Messages.Use grants are not listed
         Assert.Contains(PermissionConstants.SamplesReview, reviewer.PermissionCodes);
         Assert.Contains(PermissionConstants.DocumentsReview, reviewer.PermissionCodes);
         Assert.Contains(PermissionConstants.InstrumentsRead, reviewer.PermissionCodes);
         Assert.Contains(PermissionConstants.StabilityView, reviewer.PermissionCodes);
         Assert.Contains(PermissionConstants.RetentionView, reviewer.PermissionCodes);
         Assert.Contains(PermissionConstants.EmAnalyticsView, reviewer.PermissionCodes);
+        Assert.Contains(PermissionConstants.ReportsBuild, reviewer.PermissionCodes);
+        Assert.DoesNotContain(PermissionConstants.ReportsShare, reviewer.PermissionCodes);
     }
 
     [Fact]

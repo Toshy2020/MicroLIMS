@@ -1,4 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { MyReportsPage } from "../modules/reports/builder/MyReportsPage";
+import { ReportBuilderPage } from "../modules/reports/builder/ReportBuilderPage";
 import { Tabs, Tab, Box } from "@mui/material";
 import { useTranslation } from "../i18n";
 import { PageHeader } from "../components/PageHeader";
@@ -17,7 +20,7 @@ import { SampleCategory } from "../modules/reports/types/reportingTypes";
 
 const TAB_KEYS = ["overview", "search", "media-gpt", "reference-strains", "control-charts", "performance"] as const;
 
-// The KPI tab is the last entry. It owns its filters, so the page-level period selector is hidden there.
+// KPI and Builder own their filters.
 const PERFORMANCE_TAB = 5;
 const CONTROL_CHARTS_TAB = 4;
 
@@ -25,16 +28,29 @@ export function ReportsPage() {
   // Without Kpi.View the KPI tab is dropped from both lists, so a link to
   // ?tab=performance falls back to Overview. The server enforces the permission too.
   const canViewKpi = useHasPermission(PERMISSIONS.KPI_VIEW);
+  const canBuild = useHasPermission(PERMISSIONS.REPORTS_BUILD);
   const { t } = useTranslation("reports");
   const tabKeys = useMemo<readonly string[]>(
-    () => (canViewKpi ? TAB_KEYS : TAB_KEYS.slice(0, PERFORMANCE_TAB)),
-    [canViewKpi]
+    () => {
+      const keys = canViewKpi ? TAB_KEYS : TAB_KEYS.slice(0, PERFORMANCE_TAB);
+      return canBuild ? [...keys, "builder", "my-reports"] : keys;
+    },
+    [canBuild, canViewKpi]
   );
 
   // The address wins, then the tab used last time. Trending was merged into
   // Control Charts; old links still land there.
   const [tabKey, setTabKey] = usePersistedTab<string>("reports", tabKeys, "tab", { trending: "control-charts" });
   const tab = Math.max(0, tabKeys.indexOf(tabKey));
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    // Make the remembered Builder selection explicit before it receives edits.
+    if (tabKey === "builder" && params.get("tab")?.toLowerCase() !== "builder") {
+      const next = new URLSearchParams(params);
+      next.set("tab", "builder");
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams, tabKey]);
 
   const handleTabChange = (newTab: number) => {
     const safeTab = Math.max(0, Math.min(newTab, tabKeys.length - 1));
@@ -42,7 +58,6 @@ export function ReportsPage() {
   };
 
   const [period, setPeriod] = useState<QuickPeriod>("30d");
-  const defaultRange = useMemo(() => computeQuickPeriodRange("30d"), []);
   const [customFrom, setCustomFrom] = useState(toDateInputValue(new Date(Date.now() - 30 * 86400000)));
   const [customTo, setCustomTo] = useState(toDateInputValue(new Date()));
 
@@ -51,7 +66,7 @@ export function ReportsPage() {
       return { fromDate: customFrom ? `${customFrom}T00:00:00.000Z` : undefined, toDate: customTo ? `${customTo}T23:59:59.999Z` : undefined };
     }
     return computeQuickPeriodRange(period);
-  }, [period, customFrom, customTo, defaultRange]);
+  }, [period, customFrom, customTo]);
 
   const handleAnalyzeTrend = (testCode: string, subjectName: string, category: SampleCategory) => {
     presetControlChart({ category, testCode, subjectName });
@@ -62,7 +77,7 @@ export function ReportsPage() {
     <>
       <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} />
 
-      {tab !== PERFORMANCE_TAB && (
+      {tabKey !== "performance" && tabKey !== "builder" && tabKey !== "my-reports" && (
         <QuickPeriodSelector
           period={period}
           customFrom={customFrom}
@@ -130,9 +145,12 @@ export function ReportsPage() {
           <ControlChartTab />
         )}
 
-        {tab === PERFORMANCE_TAB && canViewKpi && (
+        {tabKey === "performance" && canViewKpi && (
           <KpiPerformanceTab />
         )}
+
+        {tabKey === "builder" && <ReportBuilderPage />}
+        {tabKey === "my-reports" && <MyReportsPage />}
       </Box>
     </>
   );

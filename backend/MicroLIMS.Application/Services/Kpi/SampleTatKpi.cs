@@ -35,7 +35,7 @@ public sealed class SampleTatKpi : IKpi
         if (samples.Count == 0) return (KpiCore.Nothing(), new List<KpiRecordDto>());
 
         var rows = samples.OrderBy(s => s.ApprovedAt).ThenBy(s => s.Id)
-            .Select(s => (Sample: s, Days: KpiScope.Days(s.ReceivedAt, s.ApprovedAt))).ToList();
+            .Select(s => (Sample: s, Days: TurnaroundClockRules.SampleTatDays(s.ReceivedAt, s.ApprovedAt))).ToList();
         var days = rows.Select(r => r.Days).ToList();
         var core = new KpiCore(KpiScope.Percentile(days, 0.5m), null, null, days.Count, KpiCore.NoGaps, KpiCore.NoSeries,
             new Dictionary<string, decimal?> { ["p90"] = KpiScope.Percentile(days, 0.9m) }, KpiCore.NoFlags);

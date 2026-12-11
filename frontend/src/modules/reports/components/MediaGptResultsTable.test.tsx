@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -17,6 +18,7 @@ vi.mock("../services/MediaGptReportService", () => ({
   MediaGptReportService: {
     getById: vi.fn(),
     exportCsv: vi.fn(),
+    exportPdf: vi.fn(),
   },
 }));
 
@@ -75,30 +77,8 @@ function renderTable(
   );
 }
 
-let writtenPdfHtml: string[] = [];
-let windowOpenSpy: ReturnType<typeof vi.spyOn>;
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.clearAllMocks();
-  writtenPdfHtml = [];
-  windowOpenSpy = vi.spyOn(window, "open").mockImplementation(() => {
-    const fakeDoc = {
-      open: vi.fn(),
-      write: (html: string) => {
-        writtenPdfHtml.push(html);
-      },
-      close: vi.fn(),
-    };
-    return { document: fakeDoc } as unknown as Window;
-  });
-});
-
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  windowOpenSpy.mockRestore();
-});
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe("MediaGptResultsTable", () => {
   it("renders all columns in order", () => {
@@ -164,9 +144,7 @@ describe("MediaGptResultsTable", () => {
     const pdfButton = screen.getByRole("button", { name: /Print \/ PDF View \(1\)/i });
     await user.click(pdfButton);
 
-    expect(writtenPdfHtml).toHaveLength(1);
-    expect(writtenPdfHtml[0]).toContain("LOT-SEL-001");
-    expect(writtenPdfHtml[0]).not.toContain("LOT-UNSEL-002");
+    expect(MediaGptReportService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, [1], expect.any(AbortSignal));
   });
 
   it("renders all 50 rows when pageSize is 50 and shows exactly one pagination", async () => {
@@ -208,5 +186,58 @@ describe("MediaGptResultsTable", () => {
     await user.click(screen.getByRole("combobox", { name: /rows per page/i }));
     await user.click(screen.getByRole("option", { name: "100" }));
     expect(onPageSizeChange).toHaveBeenCalledWith(100);
+  });
+
+  it("ignores double clicks, keeps button name with spinner while busy, and shows toast on error", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    let signalRef: AbortSignal | undefined;
+    vi.mocked(MediaGptReportService.exportPdf)
+      .mockImplementationOnce((_p, _ids, signal) => {
+        signalRef = signal;
+        return new Promise<void>((resolve) => { finish = resolve; });
+      })
+      .mockRejectedValueOnce(new Error("PDF failed"));
+
+    renderTable({ items: [makeLot({ id: 1, lotNumber: "LOT-001" })], totalCount: 1, page: 1, pageSize: 25 });
+    const pdfButton = screen.getByRole("button", { name: "Print / PDF View" }) as HTMLButtonElement;
+    await user.dblClick(pdfButton);
+
+    expect(MediaGptReportService.exportPdf).toHaveBeenCalledTimes(1);
+    expect(signalRef?.aborted).toBe(false);
+    expect(pdfButton.disabled).toBe(true);
+    expect(within(pdfButton).getByRole("progressbar")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Print / PDF View" })).toBe(pdfButton);
+
+    finish();
+    await waitFor(() => expect(pdfButton.disabled).toBe(false));
+    expect(within(pdfButton).queryByRole("progressbar")).toBeNull();
+
+    const errorSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    try {
+      await user.click(pdfButton);
+      await waitFor(() => expect(errorSpy).toHaveBeenCalledWith("PDF failed"));
+      expect(pdfButton.disabled).toBe(false);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("keeps CSV button name with spinner while exporting", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    mockedExportCsv.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+
+    renderTable({ items: [makeLot({ id: 1, lotNumber: "LOT-001" })], totalCount: 1, page: 1, pageSize: 25 });
+    const csvButton = screen.getByRole("button", { name: "Export CSV (Flattened)" }) as HTMLButtonElement;
+    await user.dblClick(csvButton);
+
+    expect(mockedExportCsv).toHaveBeenCalledTimes(1);
+    expect(csvButton.disabled).toBe(true);
+    expect(within(csvButton).getByRole("progressbar")).toBeTruthy();
+
+    finish();
+    await waitFor(() => expect(csvButton.disabled).toBe(false));
+    expect(within(csvButton).queryByRole("progressbar")).toBeNull();
   });
 });

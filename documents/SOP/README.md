@@ -8,6 +8,7 @@ approval, deviation handling, user account management, backup/restore.
 - **Microbial identification (E4).** See [SOP-Microbial-Identification.md](SOP-Microbial-Identification.md). Draft template — not approved. Complete the site values for kits, thresholds, and instrument printout handling before approval.
 - **Environmental monitoring analytics (F1).** See [SOP-EM-Analytics.md](SOP-EM-Analytics.md). Draft template — not approved. Complete the site values for controlled grades, floor plans, site seasons, adverse-trend rules, and excursion response before approval.
 - **Plate and evidence photos (F2).** See [SOP-Evidence-Photos.md](SOP-Evidence-Photos.md). Draft template — not approved. Complete the site values for required steps, section media evaluation settings, camera/lighting rules, added-later custody verification, and PDF appendix expectations before approval.
+- **Self-service reports (F5).** See [SOP-Self-Service-Reports.md](SOP-Self-Service-Reports.md). Draft template — not approved. Complete the site values for sharing approvers, row limit and snapshot retention, and the handling of the unrecorded control chart PNG download before approval.
 
 These notes are inputs for the SOP authors. They are not approved procedures. Site-specific values are for the laboratory and QA to set.
 

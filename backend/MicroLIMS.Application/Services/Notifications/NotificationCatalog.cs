@@ -68,6 +68,8 @@ public static class NotificationCatalog
         new("ErpLotCancelledAfterReceipt", "warning", false, "ERP inspection lot cancelled after sample receipt"),
         new("ErpOutboxDeliveryFailed", "error", false, "ERP outbox delivery failed"),
         new("WebhookPaused", "error", false, "Webhook subscription paused"),
+        new("ScheduledReportReady", "info", false, "Scheduled report ready"),
+        new("ScheduledReportFailed", "warning", false, "Scheduled report failed"),
     ];
 
     public static IReadOnlyDictionary<string, NotificationTypeInfo> Types { get; } =

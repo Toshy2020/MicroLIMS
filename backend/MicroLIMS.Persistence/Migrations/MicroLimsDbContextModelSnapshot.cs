@@ -13017,6 +13017,269 @@ namespace MicroLIMS.Persistence.Migrations
                     b.ToTable("ReportSnapshots");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DayOfMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastRunAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<TimeOnly>("LocalTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateTime>("NextRunAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PausedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int?>("Weekday")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("IsActive", "NextRunAtUtc");
+
+                    b.ToTable("ReportSchedules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReportSchedules_DayOfMonth", "\"DayOfMonth\" IS NULL OR (\"DayOfMonth\" BETWEEN 1 AND 28)");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportScheduleRecipient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ScheduleId", "SectionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReportScheduleRecipients_ScheduleId_SectionId")
+                        .HasFilter("\"SectionId\" IS NOT NULL");
+
+                    b.HasIndex("ScheduleId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReportScheduleRecipients_ScheduleId_UserId")
+                        .HasFilter("\"UserId\" IS NOT NULL");
+
+                    b.ToTable("ReportScheduleRecipients", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReportScheduleRecipients_OneTarget", "(\"UserId\" IS NOT NULL) <> (\"SectionId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReportShares_ReportId_Everyone")
+                        .HasFilter("\"SectionId\" IS NULL");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("ReportId", "SectionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReportShares_ReportId_SectionId")
+                        .HasFilter("\"SectionId\" IS NOT NULL");
+
+                    b.ToTable("ReportShares", (string)null);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.SavedReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SpecJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SavedReports_OwnerUserId_Name");
+
+                    b.ToTable("SavedReports", (string)null);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ScheduledReportSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<int[]>("RecipientSectionIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.PrimitiveCollection<int[]>("RecipientUserIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<int?>("ReportId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReportName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("RowsJson")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("RowsSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("RunAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SpecJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("RunAtUtc");
+
+                    b.HasIndex("ScheduleId");
+
+                    b.ToTable("ScheduledReportSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Result", b =>
                 {
                     b.Property<int>("Id")
@@ -22845,6 +23108,96 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Report");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportSchedule", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Reports.SavedReport", "Report")
+                        .WithMany("Schedules")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportScheduleRecipient", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Reports.ReportSchedule", "Schedule")
+                        .WithMany("Recipients")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Schedule");
+
+                    b.Navigation("Section");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportShare", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Reports.SavedReport", "Report")
+                        .WithMany("Shares")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Report");
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.SavedReport", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ScheduledReportSnapshot", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Reports.SavedReport", "Report")
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Reports.ReportSchedule", "Schedule")
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("Report");
+
+                    b.Navigation("Schedule");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Result", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.TestOrder", "TestOrder")
@@ -25189,6 +25542,18 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Links");
 
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.ReportSchedule", b =>
+                {
+                    b.Navigation("Recipients");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Reports.SavedReport", b =>
+                {
+                    b.Navigation("Schedules");
+
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.DisposalRequest", b =>

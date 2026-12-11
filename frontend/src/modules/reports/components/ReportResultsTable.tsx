@@ -1,6 +1,7 @@
+import { useReportDownload } from "../services/useReportDownload";
 import { useMemo, useState } from "react";
 import {
-  Box, Paper, Typography, Chip, Checkbox, Tooltip, IconButton, Menu, MenuItem, Button, Alert, Link, Stack, useTheme
+  Box, Paper, Typography, Chip, Checkbox, Tooltip, IconButton, Menu, MenuItem, Button, Alert, Link, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
@@ -14,15 +15,9 @@ import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { RecordDetailDialog } from "./RecordDetailDialog";
 import { ReportingService } from "../services/ReportingService";
-import { exportResultsPdf } from "../utils/exportPdf";
-import { useAuth } from "../../../contexts/AuthContext";
 import { ResultRecordItem, ResultRecordSearchParams, ResultRecordSearchResponse, SampleCategory } from "../types/reportingTypes";
 import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
-import { buildCsv, downloadCsv } from "../../../components/lab/table/exportCsv";
-import { exportLogService } from "../../../components/lab/table/services/exportLogService";
-import { TABLES } from "../../../components/lab/table/tableRegistry";
 import { useRowSelection } from "../../../components/lab/table/useRowSelection";
-import { fetchAllPages } from "../../../services/fetchAllPages";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
@@ -59,21 +54,6 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function summarizeFilters(params: ResultRecordSearchParams): string {
-  const parts: string[] = [];
-  if (params.search) parts.push(`Search: "${params.search}"`);
-  if (params.category) parts.push(`Category: ${params.category}`);
-  if (params.testCode) parts.push(`Test: ${params.testCode}`);
-  if (params.resultLevel) parts.push(`Level: ${params.resultLevel}`);
-  if (params.approvalStatus) parts.push(`Status: ${params.approvalStatus}`);
-  if (params.fromDate || params.toDate) {
-    const from = params.fromDate ? new Date(params.fromDate).toLocaleDateString("en-GB") : "Start";
-    const to = params.toDate ? new Date(params.toDate).toLocaleDateString("en-GB") : "Present";
-    parts.push(`Date Range: ${from} – ${to}`);
-  }
-  return parts.length > 0 ? parts.join(" | ") : "All Active Results";
-}
-
 interface ReportResultsTableProps {
   results: ResultRecordSearchResponse | null;
   loading: boolean;
@@ -97,7 +77,7 @@ export function ReportResultsTable({
 }: ReportResultsTableProps) {
   const { t } = useTranslation("reports");
   const theme = useTheme();
-  const { fullName } = useAuth();
+  const { download, busy: downloading, activeKey } = useReportDownload(t("search.errors.exportFailed"));
   const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>(
     Object.fromEntries(ALL_COLUMNS.map((c) => [c, true])) as Record<ColumnKey, boolean>
   );
@@ -147,98 +127,16 @@ export function ReportResultsTable({
     }
   };
 
-  const handleExportCurrentPdf = () => {
-    exportResultsPdf(items, {
-      title: "Laboratory Results Export",
-      criteriaSummary: summarizeFilters(appliedParams),
-      generatedBy: fullName || "Authorized User",
-      isSelection: false
-    });
-  };
+  const exportFilters = { ...appliedParams, page, pageSize };
+  const handleExportCurrentPdf = () =>
+    download(signal => ReportingService.exportPdf(exportFilters, null, "page", signal), "pagePdf");
 
-  const handleExportSelectedCsv = async () => {
-    if (selection.allMatching) {
-      await runExport();
-      return;
-    }
-    if (selectedRecords.length === 0) return;
-    const headers = [
-      "Date/Time", "Reference", "Subject", "Subject Detail", "Category", "Test Code", "Test Name",
-      "Reported Value", "Unit", "Result Level", "Alert Limit", "Action Limit", "Spec Limit",
-      "Status", "Analyst", "Approved By", "Approval Date"
-    ];
-    setExportError(null);
-    let logResult;
-    try {
-      logResult = await exportLogService.log({
-        tableKey: "reports.results",
-        filterJson: JSON.stringify(appliedParams),
-        columns: headers,
-        rowCount: selectedRecords.length,
-        recordIds: selectedRecords.map((r) => String(r.id))
-      });
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : t("search.errors.exportFailed"));
-      return;
-    }
-    const headerRows: string[][] = [
-      ["Exported by", logResult.exportedBy],
-      ["Exported at", `${logResult.serverTimeUtc} (${logResult.timeZoneId})`],
-      ["List", TABLES["reports.results"]?.title ?? "reports.results"],
-      ["Filters", summarizeFilters(appliedParams)],
-      ["Rows", String(selectedRecords.length)],
-      ["Export ID", String(logResult.exportId)]
-    ];
-    const rows = selectedRecords.map((r) => [
-      r.resultEnteredAt,
-      r.referenceNumber,
-      r.subjectName,
-      r.subjectDetail ?? "",
-      r.category,
-      r.testCode,
-      r.testDisplayName || r.testCode,
-      r.reportedValue,
-      r.unit ?? "",
-      r.resultLevel,
-      r.alertLimit ?? "",
-      r.actionLimit ?? "",
-      r.specLimit ?? "",
-      r.approvalStatus,
-      r.resultEnteredByName ?? "",
-      r.approvedByName ?? "",
-      r.approvedAt ?? ""
-    ]);
-    const csv = buildCsv(headerRows, headers, rows);
-    downloadCsv(`selected_laboratory_results_${new Date().toISOString().slice(0, 10)}.csv`, csv);
-  };
+  const handleExportSelectedCsv = () => selection.allMatching ? runExport()
+    : download(signal => ReportingService.exportSelectedCsv(exportFilters, selectedRecords.map(row => row.id), signal), "selectedCsv");
 
-  const handleExportSelectedPdf = async () => {
-    if (selection.allMatching) {
-      setExporting(true);
-      try {
-        // Every matching result, page by page - not just the first page.
-        const allMatching = await fetchAllPages((page, pageSize) => ReportingService.searchResults({ ...appliedParams, page, pageSize }));
-        exportResultsPdf(allMatching, {
-          title: "Laboratory Results Export (All Matching)",
-          criteriaSummary: summarizeFilters(appliedParams),
-          generatedBy: fullName || "Authorized User",
-          isSelection: true
-        });
-      } catch (err) {
-        setExportError(err instanceof Error ? err.message : t("search.errors.exportFailed"));
-      } finally {
-        setExporting(false);
-      }
-      return;
-    }
-
-    exportResultsPdf(selectedRecords, {
-      title: "Laboratory Results Export (Selected Records)",
-      criteriaSummary: `Export of ${selectedRecords.length} Selected Record${selectedRecords.length === 1 ? "" : "s"}`,
-      generatedBy: fullName || "Authorized User",
-      isSelection: true
-    });
-  };
+  const handleExportSelectedPdf = () =>
+    download(signal => ReportingService.exportPdf(exportFilters, selection.allMatching ? null : selectedRecords.map(row => row.id),
+      selection.allMatching ? "all" : "selected", signal), "selectedPdf");
 
   // Maps each toggleable ColumnKey to its real RegisterTable column definition -
   // visibleColumns (driven by the Columns menu) filters this list before
@@ -312,8 +210,8 @@ export function ReportResultsTable({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<PictureAsPdfIcon />}
-            disabled={totalCount === 0}
+            startIcon={activeKey === "pagePdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+            disabled={totalCount === 0 || downloading}
             onClick={handleExportCurrentPdf}
           >
             {t("search.table.exportPdf")}
@@ -321,7 +219,7 @@ export function ReportResultsTable({
           <Button
             size="small"
             variant="contained"
-            startIcon={<FileDownloadIcon />}
+            startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
             disabled={exporting || totalCount === 0}
             onClick={() => setExportConfirmOpen(true)}
           >
@@ -366,7 +264,8 @@ export function ReportResultsTable({
             <Button
               size="small"
               variant="contained"
-              startIcon={<PictureAsPdfIcon />}
+              startIcon={activeKey === "selectedPdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+              disabled={downloading}
               onClick={handleExportSelectedPdf}
             >
               {t("search.table.exportSelectedPdf")}
@@ -374,7 +273,8 @@ export function ReportResultsTable({
             <Button
               size="small"
               variant="outlined"
-              startIcon={<FileDownloadIcon />}
+              startIcon={activeKey === "selectedCsv" || (selection.allMatching && exporting) ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
+              disabled={downloading || exporting}
               onClick={handleExportSelectedCsv}
             >
               {t("search.table.exportSelectedCsv")}

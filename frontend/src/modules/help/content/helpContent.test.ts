@@ -17,9 +17,9 @@ function menuPaths(groups: MenuGroup[]): string[] {
 }
 
 describe("guide chapters", () => {
-  it("CHAPTERS has 51 entries numbered 1-51 with titles", () => {
-    expect(CHAPTERS).toHaveLength(51);
-    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 51 }, (_, i) => i + 1));
+  it("CHAPTERS has 52 entries numbered 1-52 with titles", () => {
+    expect(CHAPTERS).toHaveLength(52);
+    expect(CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 52 }, (_, i) => i + 1));
     for (const chapter of CHAPTERS) {
       expect(chapter.id).toMatch(/^\d\d-[a-z0-9-]+$/);
       expect(chapter.title.length).toBeGreaterThan(0);

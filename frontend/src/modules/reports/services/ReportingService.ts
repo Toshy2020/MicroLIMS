@@ -1,3 +1,4 @@
+import { postReportDownload, saveServerDownload } from "./serverDownload";
 import { AxiosError } from "axios";
 import { apiClient } from "../../../services/apiClient";
 import {
@@ -17,6 +18,12 @@ function extractFileName(contentDisposition: string | undefined): string {
 }
 
 export const ReportingService = {
+  exportPdf: (filters: ResultRecordSearchParams, recordIds: number[] | null, mode: "page" | "selected" | "all", signal: AbortSignal) =>
+    postReportDownload("/reporting/results/export/pdf", { filters, recordIds, mode }, "laboratory-results.pdf", signal),
+
+  exportSelectedCsv: (filters: ResultRecordSearchParams, recordIds: number[], signal: AbortSignal) =>
+    postReportDownload("/reporting/results/export/selected-csv", { filters, recordIds, mode: "selected" }, "selected_laboratory_results.csv", signal),
+
   searchResults: (params: ResultRecordSearchParams) =>
     apiClient.get<{ success: boolean; data: ResultRecordSearchResponse }>("/reporting/results", { params }).then((r) => r.data.data),
 
@@ -78,14 +85,7 @@ export const ReportingService = {
       const response = await apiClient.get("/reporting/results/export", { params, responseType: "blob" });
       const fileName = extractFileName(response.headers["content-disposition"]);
 
-      const url = window.URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      saveServerDownload(response.data, fileName);
     } catch (err) {
       // responseType "blob" means axios can't parse a JSON error body for
       // us (e.g. the 10,000-row cap message) - it arrives as a Blob, so

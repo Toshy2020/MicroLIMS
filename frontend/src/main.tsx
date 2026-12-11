@@ -1,13 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import App from "./App";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { ThemeModeProvider } from "./theme/ThemeModeContext";
 import { BenchModeProvider } from "./theme/BenchModeContext";
-import { SystemStatusProvider } from "./contexts/SystemStatusContext";
-import { AuthProvider } from "./contexts/AuthContext";
-import { LanguageProvider } from "./i18n/LanguageProvider";
-import { LiveProvider } from "./contexts/LiveContext";
+import { appRoutes } from "./appRoutes";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { installGlobalErrorHandlers } from "./services/errorReporter";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
@@ -18,6 +14,9 @@ import { registerServiceWorker } from "./pwa/registerServiceWorker";
 installGlobalErrorHandlers();
 registerServiceWorker();
 
+// Data routing lets the builder block navigation while it has unsaved edits.
+const router = createBrowserRouter(appRoutes());
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {/* Outside the providers on purpose: a crash in ThemeModeProvider or
@@ -26,17 +25,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <AppErrorBoundary>
       <BenchModeProvider>
       <ThemeModeProvider>
-        <BrowserRouter>
-          <SystemStatusProvider>
-            <AuthProvider>
-              <LanguageProvider>
-                <LiveProvider>
-                  <App />
-                </LiveProvider>
-              </LanguageProvider>
-            </AuthProvider>
-          </SystemStatusProvider>
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </ThemeModeProvider>
       </BenchModeProvider>
     </AppErrorBoundary>

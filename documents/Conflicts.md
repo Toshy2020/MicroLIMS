@@ -1436,3 +1436,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** What happens to a queued photo whose reading was saved before the photo reached the server?
 - **Decision:** The server refuses the `Pending` upload with a coded message; the device queue keeps the entry as failed with that message until discarded; the analyst adds the photo again to the saved reading with an added-later reason. A system-written reason is not used.
 - **Date:** 2026-12-08
+
+### CONF-249
+- **Area:** Reports (F5)
+- **Status:** Resolved
+- **What the code does:** The Control Chart PNG image is captured from the chart drawn in the browser and downloaded without a server call, so it is not recorded in the export log.
+- **What the other source says:** Self-service reports design spec (2026-11-11) section 5.5: every export is recorded in the export log, and browser-produced exports move to the server path.
+- **Question:** Move the PNG to the server (a different-looking image), log the browser image through a server call, or keep it as it is?
+- **Decision:** Keep it as it is: a browser download, not logged. Recorded as a known exception in FS-RPT-016 and RA-RPT (URS-RPT-017) for Site QA. Every other report export, including the Control Chart CSVs, is produced on the server and logged.
+- **Date:** 2026-12-08

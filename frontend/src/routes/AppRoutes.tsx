@@ -27,6 +27,8 @@ const NotFoundPage = lazy(() => import("../pages/NotFound").then((m) => ({ defau
 const ProfilePage = lazy(() => import("../pages/Profile").then((m) => ({ default: m.ProfilePage })));
 const ChangePasswordPage = lazy(() => import("../pages/ChangePassword").then((m) => ({ default: m.ChangePasswordPage })));
 const SetSigningPasswordPage = lazy(() => import("../pages/SetSigningPassword").then((m) => ({ default: m.SetSigningPasswordPage })));
+const SnapshotPage = lazy(() => import("../modules/reports/builder/SnapshotPage"));
+const SavedReportBuilderRoute = lazy(() => import("../modules/reports/builder/ReportBuilderPage").then(m => ({ default: m.SavedReportBuilderRoute })));
 const ReportsPage = lazy(() => import("../pages/Reports").then((m) => ({ default: m.ReportsPage })));
 const DiscussionsFeedPage = lazy(() => import("../modules/discussions/DiscussionsFeedPage").then((m) => ({ default: m.DiscussionsFeedPage })));
 const DiscussionDetailPage = lazy(() => import("../modules/discussions/DiscussionDetailPage").then((m) => ({ default: m.DiscussionDetailPage })));
@@ -217,6 +219,10 @@ export function AppRoutes() {
             <Route path="/discussions/:id" element={<DiscussionDetailPage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/reports/snapshots/:id" element={<SnapshotPage />} />
+            <Route element={<PermissionRoute code={PERMISSIONS.REPORTS_BUILD} />}>
+              <Route path="/reports/saved/:id" element={<SavedReportBuilderRoute />} />
+            </Route>
             <Route path="/sections/:slug" element={<SectionPage />} />
             <Route path="/groups/:slug" element={<SectionPage />} />
 

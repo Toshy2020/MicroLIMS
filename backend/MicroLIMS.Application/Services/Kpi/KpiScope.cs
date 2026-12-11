@@ -112,7 +112,7 @@ public static class KpiScope
 
     // ---- maths ----
 
-    public static decimal Days(DateTime from, DateTime to) => Math.Round((decimal)(to - from).TotalDays, 2);
+    public static decimal Days(DateTime from, DateTime to) => TurnaroundClockRules.Days(from, to);
 
     public static decimal? Rate(decimal numerator, decimal denominator) =>
         denominator == 0 ? null : Math.Round(numerator / denominator, 4);

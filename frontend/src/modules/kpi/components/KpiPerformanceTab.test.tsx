@@ -1,5 +1,7 @@
+import { toast } from "sonner";
+import { exportKpiPdf } from "../services/kpiReportService";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { ReportingService } from "../../reports/services/ReportingService";
@@ -19,6 +21,7 @@ vi.mock("../services/kpiWorkloadService", () => ({
 vi.mock("../../reports/services/ReportingService", () => ({
   ReportingService: { getFilterOptions: vi.fn() }
 }));
+vi.mock("../services/kpiReportService", () => ({ exportKpiPdf: vi.fn() }));
 const auth = vi.hoisted(() => ({ canConfigureProfiles: true }));
 
 vi.mock("../../../contexts/AuthContext", () => ({
@@ -154,25 +157,59 @@ describe("KpiPerformanceTab", () => {
     expect(screen.queryByRole("button", { name: "Workflow Profiles" })).toBeNull();
   });
 
-  it("enables the PDF export only once the figures are loaded, then prints them", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+  it("enables the PDF export only once the figures are loaded, then requests the server file", async () => {
     renderTab();
     const button = () => screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
     await waitFor(() => expect(button().disabled).toBe(false));
     await userEvent.click(button());
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(exportKpiPdf).toHaveBeenCalledWith(expect.objectContaining({ from: expect.any(String) }), true, null, expect.any(AbortSignal));
   });
 
-  it("prints the workload failure note when exporting after the workload request failed", async () => {
+  it("requests the workload failure note when exporting after the workload request failed", async () => {
     vi.mocked(kpiWorkloadService.workload).mockRejectedValue({ response: { data: { message: "Workload refused" } } });
-    const doc = { open: vi.fn(), write: vi.fn(), close: vi.fn() };
-    vi.spyOn(window, "open").mockReturnValue({ document: doc } as unknown as Window);
     renderTab();
     await screen.findByText("Workload refused");
     const button = () => screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement;
     await waitFor(() => expect(button().disabled).toBe(false));
     await userEvent.click(button());
-    expect(String(doc.write.mock.calls[0][0])).toContain("Workload could not be loaded: Workload refused");
+    expect(exportKpiPdf).toHaveBeenCalledWith(expect.anything(), false, "Workload refused", expect.any(AbortSignal));
+  });
+
+  it("ignores double clicks, shows busy spinner without changing button name, and shows toast on error", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    let signalRef: AbortSignal | undefined;
+    vi.mocked(exportKpiPdf)
+      .mockReset()
+      .mockImplementationOnce((_f, _w, _e, signal) => {
+        signalRef = signal;
+        return new Promise<void>((resolve) => { finish = resolve; });
+      })
+      .mockRejectedValueOnce(new Error("KPI export failed"));
+
+    renderTab();
+    const button = screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+
+    await user.dblClick(button);
+    expect(exportKpiPdf).toHaveBeenCalledTimes(1);
+    expect(signalRef?.aborted).toBe(false);
+    expect(button.disabled).toBe(true);
+    expect(within(button).getByRole("progressbar")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBe(button);
+
+    finish();
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(within(button).queryByRole("progressbar")).toBeNull();
+
+    const errorSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    try {
+      await user.click(button);
+      await waitFor(() => expect(errorSpy).toHaveBeenCalledWith("KPI export failed"));
+      expect(button.disabled).toBe(false);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

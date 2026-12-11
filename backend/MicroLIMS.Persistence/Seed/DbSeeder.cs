@@ -471,6 +471,8 @@ public static class DbSeeder
             (PermissionConstants.RolesManage, "Manage roles and their granted permissions."),
             (PermissionConstants.AuditView, "View audit logs and traceability records."),
             (PermissionConstants.ReportingAdmin, "Run administrative reporting operations (e.g. ResultRecord backfill)."),
+            (PermissionConstants.ReportsBuild, "Build and preview scoped reports."),
+            (PermissionConstants.ReportsShare, "Share reports and schedule them for others."),
             (PermissionConstants.SamplesReview, "Submit a technical review decision on a sample."),
             (PermissionConstants.SamplesApprove, "Submit a release/approval decision on a sample."),
             (PermissionConstants.SamplesReceive, "Receive samples for any laboratory on the main Receiving page and add a laboratory to a sample."),
@@ -729,6 +731,15 @@ public static class DbSeeder
                     .Append(PermissionConstants.EmAnalyticsConfigure).Distinct().ToArray(),
                 RoleType.Reviewer or RoleType.Analyst or RoleType.QcManager or RoleType.Qa =>
                     grant.Codes.Append(PermissionConstants.EmAnalyticsView).Distinct().ToArray(),
+                _ => grant.Codes
+            })).ToArray();
+
+            grants = grants.Select(grant => (grant.Role, Codes: grant.Role switch
+            {
+                RoleType.SectionHead or RoleType.QcManager or RoleType.Qa =>
+                    grant.Codes.Append(PermissionConstants.ReportsBuild).Append(PermissionConstants.ReportsShare).ToArray(),
+                RoleType.Analyst or RoleType.Reviewer =>
+                    grant.Codes.Append(PermissionConstants.ReportsBuild).ToArray(),
                 _ => grant.Codes
             })).ToArray();
 

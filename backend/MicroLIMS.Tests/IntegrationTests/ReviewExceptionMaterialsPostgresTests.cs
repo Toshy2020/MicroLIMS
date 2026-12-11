@@ -12,6 +12,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 // reads no clock: a "now" set years away changes nothing. Every row is real, in PostgreSQL.
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-015")]
+[Trait("Requirement", "FS-REV-013")]
 public class ReviewExceptionMaterialsPostgresTests(PostgresTestFixture fixture)
 {
     // Lab time is Africa/Cairo, UTC+2 in winter.

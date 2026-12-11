@@ -9,6 +9,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-014")]
+[Trait("Requirement", "FS-REV-012")]
 public class ReviewExceptionResultsPostgresTests(PostgresTestFixture fixture)
 {
     // The Results and history group only, unless the whole list is wanted.

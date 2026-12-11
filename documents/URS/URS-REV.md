@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-REV |
 | Title | Sample review, approval and segregation of duties user requirements |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft — pending approval |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-18 | AI coding agent, draft from code | Required segregation of duties when returning a test to the analyst (URS-REV-004). |
 | 0.3 | 2026-11-25 | AI coding agent, draft from code | Added OOS investigation approval gate and non-propagation requirement (URS-REV-013; Draft — pending approval). |
+| 0.4 | 2026-12-11 | AI coding agent, draft from F6 | Added review exception requirements: server-computed exceptions in the Values, Incubation and Results and history groups (URS-REV-014), and materials and equipment judged at the time of use with an optional near-expiry warning (URS-REV-015; Draft — pending approval). |
 
 ## Requirements
 
@@ -101,4 +102,18 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Requirement:** The system shall block section approval and rejection while a covering OOS investigation is open or when a failing reviewed test order lacks an investigation; shall block approval when an OOS investigation is concluded as `Confirmed`, when a failing test order belongs to a signed retest plan, or when an `Invalidated` investigation's planned retest samples are not all approved; shall refuse direct retest decisions when an OOS investigation covers the section; and shall skip automatic retest outcome propagation when an OOS investigation exists for the origin sample and section.
 **GxP:** Yes
 **Serves:** 21 CFR 211.192; EU GMP Annex 11 clause 9 (to be confirmed by QA)
+**Status:** Active
+
+### URS-REV-014
+*(Draft — pending approval)*
+**Requirement:** The system shall compute the review exceptions of a laboratory section on the server, in the Values, Incubation and Results and history groups. It shall give each exception a stable key built from its facts, so that a changed fact asks the reviewer to confirm the exception again. It shall let a superseded test contribute only its return history. It shall show "Could not be checked" where a fact needed to judge a test cannot be determined.
+**GxP:** Yes
+**Serves:** F6 review by exception design and R6 decision 1
+**Status:** Active
+
+### URS-REV-015
+*(Draft — pending approval)*
+**Requirement:** The system shall judge each lot, solution and instrument that a test used against the expiry or calibration due date that was in force at the recorded time of use, by lab calendar date. It shall let a laboratory section set a near-expiry period, and shall warn the reviewer of a lot used within that period before its expiry.
+**GxP:** Yes
+**Serves:** F6 review by exception design and R6 decision 1
 **Status:** Active

@@ -10,6 +10,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-014")]
+[Trait("Requirement", "FS-REV-012")]
 public class ReviewExceptionServicePostgresTests(PostgresTestFixture fixture)
 {
     private async Task<(ReviewExceptionScenario Scenario, int OrderA, int OrderB)> SeedTwoSectionsAsync()

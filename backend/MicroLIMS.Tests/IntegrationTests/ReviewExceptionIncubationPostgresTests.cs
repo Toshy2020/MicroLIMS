@@ -8,6 +8,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 // is always shown, and a window that cannot be found is "could not be checked". Every row is real, in PostgreSQL.
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-014")]
+[Trait("Requirement", "FS-REV-012")]
 public class ReviewExceptionIncubationPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime Start = ReviewExceptionScenario.Now.AddDays(-5);

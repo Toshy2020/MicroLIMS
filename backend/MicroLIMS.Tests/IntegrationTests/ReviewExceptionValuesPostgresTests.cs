@@ -8,6 +8,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-014")]
+[Trait("Requirement", "FS-REV-012")]
 public class ReviewExceptionValuesPostgresTests(PostgresTestFixture fixture)
 {
     private static async Task<IReadOnlyList<ReviewException>> ComputeAsync(PostgresTestFixture fixture, ReviewExceptionScenario s)

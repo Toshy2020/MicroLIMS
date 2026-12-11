@@ -6,6 +6,7 @@ using Xunit;
 namespace MicroLIMS.Tests.UnitTests;
 
 [Trait("URS", "URS-REV-014")]
+[Trait("Requirement", "FS-REV-012")]
 public class ReviewExceptionKeyTests
 {
     private const string TimeFact = "2026-12-01T08:00:00.0000000Z";

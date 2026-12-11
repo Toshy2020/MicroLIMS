@@ -557,6 +557,12 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("EventUid");
 
+                    b.HasIndex("TestOrderId")
+                        .HasDatabaseName("IX_AuditLogs_TestOrderId");
+
+                    b.HasIndex("EntityName", "EntityId")
+                        .HasDatabaseName("IX_AuditLogs_EntityName_EntityId");
+
                     b.ToTable("AuditLogs", (string)null);
                 });
 
@@ -13955,6 +13961,46 @@ namespace MicroLIMS.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewSectionSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("NearExpiryDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SectionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReviewSectionSettings_SectionId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("ReviewSectionSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewSectionSettings_NearExpiryDays", "\"NearExpiryDays\" IS NULL OR (\"NearExpiryDays\" >= 1 AND \"NearExpiryDays\" <= 365)");
+                        });
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewWorkflowEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -23462,6 +23508,25 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewSectionSetting", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Section");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewWorkflowEvent", b =>

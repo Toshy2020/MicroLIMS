@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.ReviewExceptions;
 using MicroLIMS.Domain.Entities;
@@ -41,10 +42,19 @@ internal sealed class ReviewExceptionScenario
     public static ReviewExceptionService CreateService(MicroLimsDbContext db) =>
         new(db, new UserSectionScopeService(db), new IReviewExceptionSource[] { new ValuesSource(db), new ResultsHistorySource(db) });
 
-    // The service with every source, the incubation source included.
-    public static ReviewExceptionService CreateFullService(MicroLimsDbContext db) =>
+    // The service with every source. The clock is used only to turn a recorded time of use into the lab date;
+    // pass one set far away to prove that no source reads "now".
+    public static ReviewExceptionService CreateFullService(MicroLimsDbContext db, ILabClock? clock = null) =>
         new(db, new UserSectionScopeService(db),
-            new IReviewExceptionSource[] { new ValuesSource(db), new IncubationSource(db), new ResultsHistorySource(db) });
+            new IReviewExceptionSource[]
+            {
+                new ValuesSource(db), new IncubationSource(db), new MaterialsEquipmentSource(db, clock ?? LabClockAt(Now)),
+                new ResultsHistorySource(db)
+            });
+
+    // A lab clock (Africa/Cairo) whose "now" is fixed at the given time.
+    public static ILabClock LabClockAt(DateTime utcNow) =>
+        new LabClock(new FixedTimeProvider(new DateTimeOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc))), LabClock.ResolveTimeZone("Africa/Cairo"));
 
     private async Task SeedAsync()
     {
@@ -159,7 +169,8 @@ internal sealed class ReviewExceptionScenario
 
     // An analysis entry (signed by the analyst) with one parameter result; returns (analysisId, parameterResultId).
     public async Task<(int AnalysisId, int ParameterResultId)> AddAnalysisAsync(
-        int orderId, ResultStatus status, string display = "2.5", bool analysisActive = true, bool parameterActive = true, string parameterName = "Assay")
+        int orderId, ResultStatus status, string display = "2.5", bool analysisActive = true, bool parameterActive = true, string parameterName = "Assay",
+        int? equipmentId = null, DateTime? analysedAt = null)
     {
         await using var db = _fixture.CreateDbContext();
         var signature = new ElectronicSignature
@@ -171,7 +182,7 @@ internal sealed class ReviewExceptionScenario
         await db.SaveChangesAsync();
         var analysis = new TestAnalysis
         {
-            TestOrderId = orderId, AnalysisType = WorkflowType.Titration, AnalysedAt = Now.AddHours(-2), IsActive = analysisActive,
+            TestOrderId = orderId, AnalysisType = WorkflowType.Titration, AnalysedAt = analysedAt ?? Now.AddHours(-2), IsActive = analysisActive, EquipmentId = equipmentId,
             EnteredByUserId = AnalystId, EnteredAt = Now.AddHours(-2), SignatureId = signature.Id
         };
         db.TestAnalyses.Add(analysis);
@@ -300,7 +311,7 @@ internal sealed class ReviewExceptionScenario
     // given window; stage2 adds a TestWorkflowStepIncubationStage with its own window. Returns the lot id.
     public async Task<int> AddIncubationStepAsync(
         int orderId, string stepName = "Count", int? mediumMinHours = 24, int? mediumMaxHours = 72,
-        (int Min, int Max)? stage2 = null, bool withMedium = true)
+        (int Min, int Max)? stage2 = null, bool withMedium = true, DateTime? lotExpiry = null)
     {
         await using var db = _fixture.CreateDbContext();
         var code = await db.TestOrders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.TestCode).SingleAsync();
@@ -337,7 +348,7 @@ internal sealed class ReviewExceptionScenario
         var lot = new Media
         {
             Material = material, LotNumber = $"LOT-{code}", IsReleasedForUse = true, Status = MediaStatus.Active,
-            ExpiryDate = Now.AddDays(30), PreparedByUserId = AnalystId
+            ExpiryDate = lotExpiry ?? Now.AddDays(30), PreparedByUserId = AnalystId
         };
         db.Media.Add(lot);
         await db.SaveChangesAsync();
@@ -347,18 +358,210 @@ internal sealed class ReviewExceptionScenario
     // A completed incubation row. startUtc is IncubationStartUtc; completedAt is the read time.
     public async Task<int> AddIncubationAsync(
         int orderId, DateTime startUtc, DateTime? completedAt, string stepName = "Count", int stageNumber = 1, int? mediaId = null,
-        bool overridden = false)
+        bool overridden = false, int? incubatorId = null)
     {
         await using var db = _fixture.CreateDbContext();
         var incubation = new Incubation
         {
             TestOrderId = orderId, StepNumber = 1, StepName = stepName, StageNumber = stageNumber, MediaId = mediaId,
-            StartedAt = startUtc, IncubationStartUtc = startUtc, CompletedAt = completedAt, StartedByUserId = AnalystId,
+            StartedAt = startUtc, IncubationStartUtc = startUtc, CompletedAt = completedAt, StartedByUserId = AnalystId, IncubatorEquipmentId = incubatorId,
             MinimumDurationOverriddenByUserId = overridden ? ReviewerId : null,
             MinimumDurationOverriddenAt = overridden ? startUtc.AddHours(1) : null
         };
         db.Incubations.Add(incubation);
         await db.SaveChangesAsync();
         return incubation.Id;
+    }
+    // ---- materials and equipment (slice C) ----
+
+    private int _records;
+
+    private string Tag() => $"{_uid}{++_records}";
+
+    // A piece of equipment of the lab section; dueDate is its calibration due date (null = none recorded).
+    public async Task<int> AddEquipmentAsync(DateTime? dueDate, EquipmentType type = EquipmentType.Incubator, string? code = null)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var equipment = new Equipment { Name = $"RE equipment {Tag()}", Code = code ?? $"EQ-{Tag()}", Type = type, SectionId = SectionId, CalibrationDueDate = dueDate };
+        db.Equipment.Add(equipment);
+        await db.SaveChangesAsync();
+        return equipment.Id;
+    }
+
+    // A stock lot (a standard); expiry null = the lot has no expiry.
+    public async Task<int> AddMaterialLotAsync(DateTime? expiry, MaterialType type = MaterialType.Chemical)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var material = new Material
+        {
+            MaterialName = $"RE lot {Tag()}", Code = $"MC-{Tag()}", MaterialType = type, BatchNumber = $"BATCH-{Tag()}",
+            ReceivingDate = Now.AddDays(-60), ExpiryDate = expiry, Unit = MaterialUnit.Gram, SectionId = SectionId,
+            QuantityReceived = 10, QuantityRemaining = 10, CreatedByUserId = AnalystId, LastModifiedByUserId = AnalystId
+        };
+        db.Materials.Add(material);
+        await db.SaveChangesAsync();
+        return material.Id;
+    }
+
+    // A prepared solution (mobile phase); expiresAt null = not completed.
+    public async Task<int> AddPreparationAsync(DateTime? expiresAt)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var master = NewSolutionMaster("RE phase", SolutionType.MobilePhase);
+        db.SolutionMasters.Add(master);
+        await db.SaveChangesAsync();
+        var preparation = new SolutionPreparation
+        {
+            SectionId = SectionId, Code = $"MP-{Tag()}", SolutionMasterId = master.Id, Type = SolutionType.MobilePhase,
+            Status = SolutionPreparationStatus.Prepared, StartedByUserId = AnalystId, StartedAt = Now.AddDays(-10),
+            PreparedByUserId = AnalystId, PreparedAt = Now.AddDays(-10), ExpiresAt = expiresAt, FinalVolumeMl = 1000m
+        };
+        db.SolutionPreparations.Add(preparation);
+        await db.SaveChangesAsync();
+        return preparation.Id;
+    }
+
+    private SolutionMaster NewSolutionMaster(string name, SolutionType type) => new()
+    {
+        SectionId = SectionId, Name = $"{name} {Tag()}", Type = type, CreatedByUserId = AnalystId, LastModifiedByUserId = AnalystId,
+        CreatedAt = Now.AddDays(-30), LastModifiedAt = Now.AddDays(-30)
+    };
+
+    // An HPLC run on the instrument, started at startedAt, with the order assigned (removed: assignment withdrawn),
+    // one mobile phase per preparation, and a system suitability record whose analytes name the standard lots.
+    // sstConfirmedAt null = the record was never confirmed.
+    public async Task<int> AddHplcRunAsync(
+        int orderId, int equipmentId, DateTime startedAt, IReadOnlyList<int>? mobilePhasePreparationIds = null,
+        IReadOnlyList<int>? sstStandardMaterialIds = null, DateTime? sstConfirmedAt = null, bool removed = false)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var tag = Tag();
+        var method = new HplcMethod
+        {
+            SectionId = SectionId, Abbreviation = $"M{tag}"[..Math.Min(20, tag.Length + 1)], Name = $"RE method {tag}", EffectiveDate = startedAt,
+            ColumnDesignation = "L1", DiluentSolution = NewSolutionMaster("RE diluent", SolutionType.Diluent)
+        };
+        var column = new ChromatographyColumn
+        {
+            SectionId = SectionId, Code = $"COL-{tag}", Name = $"RE column {tag}", CreatedByUserId = AnalystId, LastModifiedByUserId = AnalystId
+        };
+        var run = new HplcRun
+        {
+            Code = $"HR-{tag}", SectionId = SectionId, EquipmentId = equipmentId, HplcMethod = method, ChromatographyColumn = column,
+            StartedAt = startedAt, AnalystUserId = AnalystId, MethodSnapshotJson = "{}", Status = HplcRunStatus.Completed
+        };
+        var channels = new[] { "A", "B", "C", "D" };
+        var phases = mobilePhasePreparationIds ?? Array.Empty<int>();
+        for (var i = 0; i < phases.Count; i++)
+            run.MobilePhases.Add(new HplcRunMobilePhase { Channel = channels[i], SolutionPreparationId = phases[i] });
+        if (sstStandardMaterialIds is { Count: > 0 } || sstConfirmedAt is not null)
+        {
+            var sst = new HplcSstRecord
+            {
+                Code = $"SST-{tag}", Status = HplcSstStatus.Passed, ConfirmedAt = sstConfirmedAt,
+                ConfirmedByUserId = sstConfirmedAt is null ? null : AnalystId
+            };
+            foreach (var materialId in sstStandardMaterialIds ?? Array.Empty<int>())
+                sst.Analytes.Add(new HplcSstAnalyte { AnalyteName = $"Analyte {materialId}", StandardMaterialId = materialId, HplcMethodAnalyteId = 0, Passed = true });
+            run.Sst = sst;
+        }
+        run.Samples.Add(new HplcRunSample
+        {
+            TestOrderId = orderId, AssignedAt = startedAt, AssignedByUserId = AnalystId,
+            Status = removed ? HplcRunSampleStatus.Removed : HplcRunSampleStatus.Assigned,
+            RemovedAt = removed ? startedAt.AddMinutes(5) : null, RemovedByUserId = removed ? AnalystId : null, RemovedReason = removed ? "Assigned in error" : null
+        });
+        db.HplcRuns.Add(run);
+        await db.SaveChangesAsync();
+        return run.Id;
+    }
+
+    // An ICP run on the instrument with the order assigned and a calibration whose standard lot is given
+    // (null = no standard recorded); confirmedAt null = the calibration was never confirmed.
+    public async Task<int> AddIcpRunAsync(
+        int orderId, int equipmentId, DateTime startedAt, int? standardMaterialId = null, DateTime? confirmedAt = null, bool removed = false)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var tag = Tag();
+        var run = new IcpRun
+        {
+            Code = $"ICP-{tag}", SectionId = SectionId, EquipmentId = equipmentId, StartedAt = startedAt, AnalystUserId = AnalystId,
+            Status = IcpRunStatus.Completed,
+            Calibration = new IcpCalibration
+            {
+                Code = $"ICAL-{tag}", Status = confirmedAt is null ? IcpCalibrationStatus.Pending : IcpCalibrationStatus.Confirmed,
+                CalibrationStandardMaterialId = standardMaterialId, ConfirmedAt = confirmedAt,
+                ConfirmedByUserId = confirmedAt is null ? null : AnalystId
+            }
+        };
+        run.Samples.Add(new IcpRunSample
+        {
+            TestOrderId = orderId, AssignedAt = startedAt, AssignedByUserId = AnalystId,
+            Status = removed ? IcpRunSampleStatus.Removed : IcpRunSampleStatus.Assigned,
+            RemovedAt = removed ? startedAt.AddMinutes(5) : null, RemovedByUserId = removed ? AnalystId : null, RemovedReason = removed ? "Assigned in error" : null
+        });
+        db.IcpRuns.Add(run);
+        await db.SaveChangesAsync();
+        return run.Id;
+    }
+
+    // Equipment inserted by raw SQL, so automatic audit capture never sees it: a record never changed through
+    // the system, whose current value is the only value there is.
+    public async Task<int> AddEquipmentWithoutAuditAsync(DateTime? dueDate)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var code = $"EQN-{Tag()}";
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO \"Equipment\" (\"Name\", \"Code\", \"Type\", \"SectionId\", \"CalibrationDueDate\") VALUES ({0}, {1}, {2}, {3}, {4})",
+            $"RE raw {code}", code, (int)EquipmentType.Incubator, SectionId, (object?)dueDate ?? DBNull.Value);
+        return await db.Equipment.AsNoTracking().Where(e => e.Code == code).Select(e => e.Id).SingleAsync();
+    }
+
+    // The section's near-expiry setting (days); null leaves the warning off.
+    public async Task AddSettingAsync(int? nearExpiryDays, int? sectionId = null)
+    {
+        await using var db = _fixture.CreateDbContext();
+        db.ReviewSectionSettings.Add(new ReviewSectionSetting
+        {
+            SectionId = sectionId ?? SectionId, NearExpiryDays = nearExpiryDays, UpdatedByUserId = ReviewerId, UpdatedAtUtc = Now
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // Changes a date of an existing record through the system, so that automatic audit capture records it.
+    public async Task ChangeEquipmentDueDateAsync(int equipmentId, DateTime? dueDate)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var equipment = await db.Equipment.SingleAsync(e => e.Id == equipmentId);
+        equipment.CalibrationDueDate = dueDate;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task ChangeMaterialExpiryAsync(int materialId, DateTime? expiry)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var material = await db.Materials.SingleAsync(m => m.Id == materialId);
+        material.ExpiryDate = expiry;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task ChangeMediaExpiryAsync(int mediaId, DateTime expiry)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var media = await db.Media.SingleAsync(m => m.Id == mediaId);
+        media.ExpiryDate = expiry;
+        await db.SaveChangesAsync();
+    }
+
+    // An audit row written directly with the entity's JSON, to model history the system cannot read or an exact timeline.
+    public async Task AddRawAuditAsync(string entityName, int entityId, string? previous, string? now, DateTime at)
+    {
+        await using var db = _fixture.CreateDbContext();
+        db.AuditLogs.Add(new AuditLog
+        {
+            EntityName = entityName, EntityId = entityId.ToString(System.Globalization.CultureInfo.InvariantCulture), Action = "Update",
+            PreviousValue = previous, NewValue = now, UserId = AnalystId, Timestamp = at
+        });
+        await db.SaveChangesAsync();
     }
 }

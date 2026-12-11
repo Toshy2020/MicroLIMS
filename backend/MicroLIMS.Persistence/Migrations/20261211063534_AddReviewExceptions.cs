@@ -42,6 +42,62 @@ namespace MicroLIMS.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "ReviewExceptionTicks",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    SampleId = table.Column<int>(type: "integer", nullable: false),
+                    SectionId = table.Column<int>(type: "integer", nullable: false),
+                    Key = table.Column<string>(type: "character(64)", nullable: false),
+                    ReviewerUserId = table.Column<int>(type: "integer", nullable: false),
+                    Comment = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    TickedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UntickedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ReviewExceptionTicks", x => x.Id);
+                    table.CheckConstraint("CK_ReviewExceptionTicks_Key", "\"Key\" ~ '^[0-9a-f]{64}$'");
+                    table.ForeignKey(
+                        name: "FK_ReviewExceptionTicks_DocumentSections_SectionId",
+                        column: x => x.SectionId,
+                        principalTable: "DocumentSections",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ReviewExceptionTicks_Samples_SampleId",
+                        column: x => x.SampleId,
+                        principalTable: "Samples",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ReviewExceptionTicks_Users_ReviewerUserId",
+                        column: x => x.ReviewerUserId,
+                        principalTable: "Users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ReviewExceptionTicks_ActiveTick",
+                table: "ReviewExceptionTicks",
+                columns: new[] { "SampleId", "SectionId", "Key", "ReviewerUserId" },
+                unique: true,
+                filter: "\"UntickedAtUtc\" IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ReviewExceptionTicks_ReviewerUserId",
+                table: "ReviewExceptionTicks",
+                column: "ReviewerUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ReviewExceptionTicks_SectionId",
+                table: "ReviewExceptionTicks",
+                column: "SectionId");
+
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_EntityName_EntityId",
                 table: "AuditLogs",
@@ -77,6 +133,20 @@ namespace MicroLIMS.Persistence.Migrations
                     END IF;
                 END $$;
                 """);
+
+            // Ticks are the reviewers' working record: refuse to drop them while any exist.
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    LOCK TABLE "ReviewExceptionTicks" IN ACCESS EXCLUSIVE MODE;
+                    IF EXISTS (SELECT 1 FROM "ReviewExceptionTicks") THEN
+                        RAISE EXCEPTION 'Cannot roll back review exceptions while review exception ticks exist.';
+                    END IF;
+                END $$;
+                """);
+
+            migrationBuilder.DropTable(
+                name: "ReviewExceptionTicks");
 
             migrationBuilder.DropTable(
                 name: "ReviewSectionSettings");

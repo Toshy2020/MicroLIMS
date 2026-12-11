@@ -146,6 +146,23 @@ public static class TestServiceFactory
             time,
             retainedSamples: RetainedSample(db, time));
 
+    // The reviewer's "Seen" ticks over the real exception service with every source (real classes, same DbContext).
+    internal static MicroLIMS.Application.Services.ReviewExceptions.ReviewExceptionTickService ReviewExceptionTicks(
+        MicroLimsDbContext db, TimeProvider? time = null)
+    {
+        var labClock = time is null ? LabClock.Default : new LabClock(time, LabClock.Default.LabTimeZone);
+        var scope = new UserSectionScopeService(db);
+        var exceptions = new MicroLIMS.Application.Services.ReviewExceptions.ReviewExceptionService(db, scope,
+            new MicroLIMS.Application.Services.ReviewExceptions.IReviewExceptionSource[]
+            {
+                new MicroLIMS.Application.Services.ReviewExceptions.ValuesSource(db),
+                new MicroLIMS.Application.Services.ReviewExceptions.IncubationSource(db),
+                new MicroLIMS.Application.Services.ReviewExceptions.MaterialsEquipmentSource(db, labClock),
+                new MicroLIMS.Application.Services.ReviewExceptions.ResultsHistorySource(db)
+            });
+        return new(db, SampleReview(db, time), exceptions, scope, time ?? TimeProvider.System);
+    }
+
     public static MicroLIMS.Application.Services.Retention.StorageLocationService StorageLocation(
         MicroLimsDbContext db,
         TimeProvider? time = null) =>

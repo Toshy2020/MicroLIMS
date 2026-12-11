@@ -2713,5 +2713,8 @@
   "Retention.ScanNotRetentionEntity": "This label is not a retained sample / location",
   "Retention.VersionConflict": "This retention record was updated elsewhere; reload and try again.",
   "Sample.RetentionAlreadyInUse": "Retained sample already in use.",
-  "Sample.RetentionChangeReasonRequired": "A reason is required to change an already-entered retention quantity."
+  "Sample.RetentionChangeReasonRequired": "A reason is required to change an already-entered retention quantity.",
+  "Review.ExceptionNoLongerPresent": "This item is no longer on the review list. Reload the list to see what changed.",
+  "Review.ExceptionTickConflict": "This item was just ticked by another request. Reload the list and try again.",
+  "Review.ExceptionCommentTooLong": "A tick comment cannot exceed {{max}} characters."
 }

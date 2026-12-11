@@ -100,7 +100,8 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
         await using (var review = fixture.CreateDbContext())
         {
             var controller = new SampleReviewController(TestServiceFactory.SampleReview(review, Clock),
-                new UserSectionScopeService(review), Notifier(), NullLogger<SampleReviewController>.Instance)
+                new UserSectionScopeService(review), Notifier(), TestServiceFactory.ReviewExceptionTicks(review, Clock),
+                NullLogger<SampleReviewController>.Instance)
             {
                 ControllerContext = Context(reviewer.Id)
             };

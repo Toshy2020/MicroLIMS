@@ -1,0 +1,7 @@
+{
+  "serverMessages": {
+    "Review.ExceptionNoLongerPresent": "This item is no longer on the review list. Reload the list to see what changed.",
+    "Review.ExceptionTickConflict": "This item was just ticked by another request. Reload the list and try again.",
+    "Review.ExceptionCommentTooLong": "A tick comment cannot exceed {{max}} characters."
+  }
+}

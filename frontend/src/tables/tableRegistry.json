@@ -416,6 +416,34 @@
     "filters": ["search", "materialId", "status"]
   },
   {
+    "key": "reports.builderPreview",
+    "title": "Report preview",
+    "idColumn": "row",
+    "columns": [{ "key": "row", "label": "Server row", "defaultVisible": true }],
+    "filters": []
+  },
+  {
+    "key": "reports.snapshot",
+    "title": "Report snapshot",
+    "idColumn": "row",
+    "columns": [{ "key": "row", "label": "Server row", "defaultVisible": true }],
+    "filters": []
+  },
+  {
+    "key": "reports.saved",
+    "title": "My reports",
+    "idColumn": "name",
+    "columns": [{ "key": "name", "label": "Report name", "defaultVisible": true }],
+    "filters": []
+  },
+  {
+    "key": "reports.schedules",
+    "title": "Report schedules",
+    "idColumn": "localTime",
+    "columns": [{ "key": "localTime", "label": "Laboratory time", "defaultVisible": true }],
+    "filters": []
+  },
+  {
     "key": "reports.results",
     "title": "Laboratory Results",
     "idColumn": "referenceNumber",

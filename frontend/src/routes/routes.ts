@@ -330,6 +330,8 @@ export const PERMISSIONS = {
   LABELS_REPRINT: "Labels.Reprint",
   LABELS_CONFIGURE: "Labels.Configure",
   TABLE_VIEWS_SHARE: "TableViews.Share",
+  REPORTS_BUILD: "Reports.Build",
+  REPORTS_SHARE: "Reports.Share",
   DATA_EXPORT: "Data.Export",
   NOTIFICATIONS_CONFIGURE: "Notifications.Configure",
   COMPETENCY_VIEW: "Competency.View",

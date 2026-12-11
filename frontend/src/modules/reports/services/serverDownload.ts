@@ -1,4 +1,5 @@
 import { AxiosError } from "axios";
+import { translateServerErrorBody } from "../../../i18n/serverMessages";
 import { apiClient } from "../../../services/apiClient";
 
 export function saveServerDownload(blob: Blob, fileName: string): void {
@@ -18,7 +19,10 @@ export async function postReportDownload(path: string, request: unknown, fallbac
     const data: unknown = error instanceof AxiosError ? error.response?.data : undefined;
     if (data instanceof Blob && data.type.includes("json")) {
       const body: { message?: string } | null = await data.text().then(text => JSON.parse(text)).catch(() => null);
-      if (body?.message) throw new Error(body.message);
+      if (body?.message) {
+        await translateServerErrorBody(body);
+        if (error instanceof AxiosError && error.response) error.response.data = body;
+      }
     }
     throw error;
   });

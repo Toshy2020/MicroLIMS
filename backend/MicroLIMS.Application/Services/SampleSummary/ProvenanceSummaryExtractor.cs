@@ -209,6 +209,13 @@ internal static class ProvenanceSummaryExtractor
 
     private static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)
     {
+        // Stored snapshots are not all objects at every level (a replicate list may hold plain numbers): only an
+        // object has properties, anything else has none.
+        if (obj.ValueKind != JsonValueKind.Object)
+        {
+            value = default;
+            return false;
+        }
         if (obj.TryGetProperty(name, out value)) return true;
         foreach (var prop in obj.EnumerateObject())
         {

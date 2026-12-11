@@ -70,6 +70,22 @@ public class ProvenanceSummaryExtractorTests
         Assert.Equal(("300.5", "mg"), (found[1].Value, found[1].Unit));
     }
 
+    // Found by the F6 gate: snapshots whose lists hold plain numbers (not objects) made the review exception
+    // list and the reviewer dashboard throw. They carry no provenance, so they give no entries.
+    [Fact]
+    public void Lists_of_plain_numbers_give_no_entries_and_do_not_throw()
+    {
+        var calculation = """
+            {"replicates":[1.5,2.5],"replicateWeights":[300.5,301.2],"units":[1,2],
+             "standard":{"entries":[50.1]},"standardWeightProvenances":[7]}
+            """;
+
+        var found = ProvenanceSummaryExtractor.ReadEntries(calculation, [calculation], WorkflowType.Titration);
+
+        Assert.Empty(found);
+        Assert.Null(ProvenanceSummaryExtractor.Extract(Analysis(WorkflowType.Titration, calculation, calculation)));
+    }
+
     [Fact]
     public void Entry_without_a_stored_value_has_none()
     {

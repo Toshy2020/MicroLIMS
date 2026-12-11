@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Interfaces;
 
 namespace MicroLIMS.Application.Services.ReviewExceptions;
 
@@ -16,4 +18,12 @@ public static class ReviewExceptionServiceCollectionExtensions
         services.AddScoped<IReviewExceptionTickService, ReviewExceptionTickService>();
         return services;
     }
+
+    // The real service with every source over one DbContext, for a caller built without the container
+    // (SampleReviewService's fallback). Never a stub: the same classes DI registers.
+    internal static IReviewExceptionService CreateDefault(IMicroLimsDbContext db, IUserSectionScopeService scope, ILabClock clock) =>
+        new ReviewExceptionService(db, scope, new IReviewExceptionSource[]
+        {
+            new ValuesSource(db), new ResultsHistorySource(db), new IncubationSource(db), new MaterialsEquipmentSource(db, clock)
+        });
 }

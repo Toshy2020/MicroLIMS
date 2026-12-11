@@ -13961,6 +13961,135 @@ namespace MicroLIMS.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionList", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExceptionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ListSha256")
+                        .IsRequired()
+                        .HasColumnType("character(64)");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReviewSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReviewerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewSignatureId")
+                        .IsUnique();
+
+                    b.HasIndex("ReviewerUserId");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("SampleId", "SectionId");
+
+                    b.ToTable("ReviewExceptionLists", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewExceptionLists_ExceptionCount", "\"ExceptionCount\" >= 0");
+
+                            t.HasCheckConstraint("CK_ReviewExceptionLists_ListSha256", "\"ListSha256\" ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("DetailsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EvidenceRef")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("character(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("ReviewExceptionListId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReviewExceptionTickId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TestCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("TestOrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("TickedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewExceptionTickId");
+
+                    b.HasIndex("TestOrderId");
+
+                    b.HasIndex("ReviewExceptionListId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("ReviewExceptionRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewExceptionRecords_Key", "\"Key\" ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionTick", b =>
                 {
                     b.Property<int>("Id")
@@ -23564,6 +23693,68 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Section");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionList", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "ReviewSignature")
+                        .WithMany()
+                        .HasForeignKey("ReviewSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "ReviewerUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Sample", "Sample")
+                        .WithMany()
+                        .HasForeignKey("SampleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReviewSignature");
+
+                    b.Navigation("ReviewerUser");
+
+                    b.Navigation("Sample");
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionRecord", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.ReviewExceptionList", "List")
+                        .WithMany("Records")
+                        .HasForeignKey("ReviewExceptionListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ReviewExceptionTick", "Tick")
+                        .WithMany()
+                        .HasForeignKey("ReviewExceptionTickId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.TestOrder", "TestOrder")
+                        .WithMany()
+                        .HasForeignKey("TestOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("List");
+
+                    b.Navigation("TestOrder");
+
+                    b.Navigation("Tick");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionTick", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.User", "ReviewerUser")
@@ -25715,6 +25906,11 @@ namespace MicroLIMS.Persistence.Migrations
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Retention.StorageLocation", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.ReviewExceptionList", b =>
+                {
+                    b.Navigation("Records");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Role", b =>

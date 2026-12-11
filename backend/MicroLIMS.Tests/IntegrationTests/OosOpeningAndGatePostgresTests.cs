@@ -37,6 +37,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         }
 
         var clock = new FixedTimeProvider(new DateTimeOffset(2041, 9, 2, 10, 0, 0, TimeSpan.Zero));
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(clock), seed.Sample.Id, section.Id, reviewer.Id, clock);
         await using (var act = fixture.CreateDbContext(clock))
             await TestServiceFactory.SampleReview(act, clock)
                 .CompleteReviewAsync(seed.Sample.Id, reviewer.Id, ActionGuardScenarios.Password, null, null, section.Id);
@@ -255,7 +256,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await using (var verify = fixture.CreateDbContext())
         {
             var sample = await verify.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
@@ -306,7 +307,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var seed = await _scenarios.UnderReviewAsync(section, analystId: analyst.Id);
         await RecordResultAsync(seed.Orders[0].Id, analyst.Id, value);
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await using var verify = fixture.CreateDbContext();
         Assert.Equal(opens, await verify.OosInvestigations.AsNoTracking().AnyAsync(i => i.SampleId == seed.Sample.Id));
         Assert.True(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s =>
@@ -327,7 +328,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var interpretation = "Stage 3: Does not comply " + new string('x', 520) + " (OutOfSpecification)";
         await RecordResultAsync(seed.Orders[0].Id, analyst.Id, interpretation);
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await AssertOpenedForOrderAsync(seed.Sample.Id, seed.Orders[0].Id, reviewer.Id);
         await using var verify = fixture.CreateDbContext();
         Assert.Equal(interpretation[..500], await verify.OosInvestigationResults.AsNoTracking()
@@ -376,7 +377,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             await arrange.SaveChangesAsync();
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         if (opens)
             await AssertOpenedForOrderAsync(seed.Sample.Id, orderId, reviewer.Id);
         else
@@ -467,8 +468,8 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         foreach (var order in sample.Orders)
             await RecordResultAsync(order.Id, analyst.Id, nameof(ResultStatus.Detected));
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, sample.Sample.Id, first.Id));
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, sample.Sample.Id, second.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, sample.Sample.Id, first.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, sample.Sample.Id, second.Id));
         await using var verify = fixture.CreateDbContext();
         var investigations = await verify.OosInvestigations.AsNoTracking().Where(i => i.SampleId == sample.Sample.Id)
             .Include(i => i.Results).OrderBy(i => i.Id).ToListAsync();
@@ -495,6 +496,8 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         await RecordResultAsync(seed.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
         await RecordResultAsync(second.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
         var clock = new FixedTimeProvider(new DateTimeOffset(2042, 6, 5, 12, 0, 0, TimeSpan.Zero));
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(clock), seed.Sample.Id, section.Id, reviewer.Id, clock);
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(clock), second.Sample.Id, section.Id, reviewer.Id, clock);
 
         await using (var act = fixture.CreateDbContext(clock))
             await TestServiceFactory.SampleReview(act, clock)
@@ -531,7 +534,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var origin = await _scenarios.UnderReviewAsync(section, analystId: analyst.Id);
         var head = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.OosManage], section);
         await RecordResultAsync(origin.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, origin.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, origin.Sample.Id));
         int investigationId;
         uint version;
         await using (var setup = fixture.CreateDbContext())
@@ -580,7 +583,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             retestOrderId = order.Id;
         }
         await RecordResultAsync(retestOrderId, analyst.Id, nameof(ResultStatus.Detected));
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, retestId));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, retestId));
         await using var verify = fixture.CreateDbContext();
         Assert.False(await verify.OosInvestigations.AsNoTracking().AnyAsync(i => i.SampleId == retestId));
         var persisted = await verify.OosInvestigations.AsNoTracking().Include(i => i.Results)
@@ -615,6 +618,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             originalId = original.Id;
         }
 
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, reviewer.Id);
         await using var closer = fixture.CreateDbContext();
         await using var review = fixture.CreateDbContext();
         await using var observer = fixture.CreateDbContext();
@@ -674,7 +678,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             }
         }
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await AssertOpenedForOrderAsync(seed.Sample.Id, seed.Orders[0].Id, reviewer.Id);
     }
 
@@ -688,7 +692,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var seed = await _scenarios.UnderReviewAsync(section, analystId: analyst.Id, testCode: code);
         await _scenarios.AnalysisAsync(seed.Orders[0].Id, analyst, comparison: ResultStatus.OutOfSpecification);
 
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         await AssertOpenedForOrderAsync(seed.Sample.Id, seed.Orders[0].Id, reviewer.Id);
     }
 
@@ -715,7 +719,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
                 arrange.SampleLocations.Add(new SampleLocation { SampleId = seed.Sample.Id, TestOrderId = orderId });
             await arrange.SaveChangesAsync();
         }
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, seed.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, seed.Sample.Id));
         if (locations == 1)
         {
             await AssertOpenedForOrderAsync(seed.Sample.Id, orderId, reviewer.Id);
@@ -758,6 +762,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         }
 
         var clock = new FixedTimeProvider(new DateTimeOffset(2043, 1, 5, 12, 0, 0, TimeSpan.Zero));
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(clock), seed.Sample.Id, section.Id, reviewer.Id, clock);
         await using (var act = fixture.CreateDbContext(clock))
             await TestServiceFactory.SampleReview(act, clock)
                 .CompleteReviewAsync(seed.Sample.Id, reviewer.Id, ActionGuardScenarios.Password, null, null);
@@ -798,7 +803,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         }
         await ApproveAsAsync(new(head.Id, passing.Sample.Id));
         await AssertApprovedAsync(passing.Sample.Id, head.Id);
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, failing.Sample.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, failing.Sample.Id));
         await using var verify = fixture.CreateDbContext();
         var investigations = await verify.OosInvestigations.AsNoTracking().Include(i => i.Results)
             .Where(i => i.SampleId == failing.Sample.Id).ToListAsync();
@@ -834,7 +839,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         await _scenarios.AddSectionAsync(sample, other, ApprovalStatus.Reviewed, WorkflowStep.Reviewed,
             SectionSignoffStatus.UnderApproval, reviewer.Id);
         await RecordResultAsync(sample.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
-        await _scenarios.CompleteReviewAsync(new(reviewer.Id, sample.Sample.Id, section.Id));
+        await _scenarios.CompleteReviewTickedAsync(new(reviewer.Id, sample.Sample.Id, section.Id));
 
         await ApproveAsAsync(new(head.Id, sample.Sample.Id, other.Id));
         await using (var act = fixture.CreateDbContext())
@@ -911,6 +916,8 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
             }
             else
             {
+                // The wrong password must be what refuses it, so the exceptions are ticked first.
+                await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, reviewer.Id);
                 await Assert.ThrowsAsync<SignatureVerificationException>(() =>
                     review.CompleteReviewAsync(seed.Sample.Id, reviewer.Id, "wrong password", null, null));
             }
@@ -942,6 +949,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var seed = await _scenarios.UnderReviewAsync(section, analystId: analyst.Id);
         await RecordResultAsync(seed.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
 
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, reviewer.Id);
         var fault = new FailAuditInsert();
         await using (var act = fixture.CreateDbContext(fault))
         {
@@ -987,6 +995,8 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
         var seed = await _scenarios.UnderReviewAsync(section, analystId: analyst.Id);
         await RecordResultAsync(seed.Orders[0].Id, analyst.Id, nameof(ResultStatus.Detected));
 
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, reviewer.Id);
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), seed.Sample.Id, section.Id, secondReviewer.Id);
         var numberReads = new NumberReadCounter();
         await using var first = fixture.CreateDbContext(numberReads);
         await using var second = fixture.CreateDbContext(numberReads);

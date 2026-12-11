@@ -5,12 +5,14 @@ public static partial class MessageCodes
 {
     public const string ReviewExceptionNoLongerPresent = "Review.ExceptionNoLongerPresent";
     public const string ReviewExceptionTickConflict = "Review.ExceptionTickConflict";
+    public const string ReviewExceptionsNotSeen = "Review.ExceptionsNotSeen";
     public const string ReviewExceptionCommentTooLong = "Review.ExceptionCommentTooLong";
 
     private static Dictionary<string, string[]> ReviewParameters() => new()
     {
         [ReviewExceptionNoLongerPresent] = [],
         [ReviewExceptionTickConflict] = [],
+        [ReviewExceptionsNotSeen] = ["count", "keys"],
         [ReviewExceptionCommentTooLong] = ["max"],
     };
 }

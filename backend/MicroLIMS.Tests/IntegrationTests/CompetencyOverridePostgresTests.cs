@@ -186,6 +186,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
             var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => ReviewAsync(act, sample.Sample.Id, head, otherSection.Id));
             Assert.Equal("Sample.CannotReviewOverrode", refused.Code);
         }
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), sample.Sample.Id, order.SectionId, reviewer);
         await using (var act = fixture.CreateDbContext())
             await ReviewAsync(act, sample.Sample.Id, reviewer, order.SectionId);
 
@@ -309,6 +310,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
         }
 
         var (_, reviewer, _) = await ReadyForReviewAsync(sample);
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), sample.Sample.Id, order.SectionId, reviewer);
         await using (var act = fixture.CreateDbContext())
             await ReviewAsync(act, sample.Sample.Id, reviewer, order.SectionId);
         await using (var act = fixture.CreateDbContext())

@@ -241,6 +241,7 @@ public class ResultProjectionTests
         foreach (var userId in new[] { 1, 2, 3 })
             TestServiceFactory.AssignUserToMicroSection(db, userId);
         var reviewService = TestServiceFactory.SampleReview(db);
+        await ReviewExceptionTestHelper.TickAllAsync(() => db, sampleId, null, reviewerId: 2, ownsContexts: false);
         await reviewService.CompleteReviewAsync(sampleId, reviewerUserId: 2, Password, null, null);
 
         var approvalService = TestServiceFactory.SampleApproval(db);

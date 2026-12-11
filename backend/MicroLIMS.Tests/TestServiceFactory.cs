@@ -139,12 +139,14 @@ public static class TestServiceFactory
     public static CryovialSummaryService CryovialSummary(MicroLimsDbContext db) =>
         new(db, new PdfGenerator(), new MicroLIMS.Infrastructure.Word.WordGenerator(), ReviewGate(db));
 
-    public static SampleReviewService SampleReview(MicroLimsDbContext db, TimeProvider? time = null) =>
+    public static SampleReviewService SampleReview(MicroLimsDbContext db, TimeProvider? time = null,
+        MicroLIMS.Application.Services.ReviewExceptions.IReviewExceptionService? reviewExceptions = null) =>
         new(db, new SegregationOfDutiesGuard(db), ReviewGate(db), new UserSectionScopeService(db),
             new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
             OosInvestigation(db, time),
             time,
-            retainedSamples: RetainedSample(db, time));
+            retainedSamples: RetainedSample(db, time),
+            reviewExceptions: reviewExceptions);
 
     // The reviewer's "Seen" ticks over the real exception service with every source (real classes, same DbContext).
     internal static MicroLIMS.Application.Services.ReviewExceptions.ReviewExceptionTickService ReviewExceptionTicks(

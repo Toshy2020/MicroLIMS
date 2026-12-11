@@ -322,6 +322,15 @@ internal sealed class ActionGuardScenarios
         await TestServiceFactory.SampleReview(db).CompleteReviewAsync(t.RecordId, t.UserId, Password, "Reviewed", null, t.SectionId);
     }
 
+    // For tests that are not about review exceptions but complete a review whose sample shows some (an out-of-specification
+    // result, a return, a replaced entry): ticks each of them as the reviewer, then completes. Not for refusal cases, which
+    // must keep failing at their own check.
+    public async Task CompleteReviewTickedAsync(Target t)
+    {
+        await ReviewExceptionTestHelper.TickAllAsync(() => _fixture.CreateDbContext(), t.RecordId, t.SectionId, t.UserId);
+        await CompleteReviewAsync(t);
+    }
+
     public async Task ReturnToAnalystAsync(Target t)
     {
         await using var db = _fixture.CreateDbContext();

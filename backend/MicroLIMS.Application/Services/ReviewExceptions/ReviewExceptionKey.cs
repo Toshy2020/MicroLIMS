@@ -17,6 +17,15 @@ public static class ReviewExceptionKey
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
+    // The fingerprint of a whole list, stored with the signed review: lowercase hex SHA-256 of the sorted keys
+    // joined by "|" (the empty list hashes the empty string).
+    public static string ForList(IEnumerable<string> keys)
+    {
+        var sorted = keys.ToList();
+        sorted.Sort(StringComparer.Ordinal);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('|', sorted))));
+    }
+
     internal static string Fact(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     internal static string Fact(DateTime utc) => Iso(utc);

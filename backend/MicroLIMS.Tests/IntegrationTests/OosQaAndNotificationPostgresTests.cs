@@ -97,6 +97,9 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
             await arrange.SaveChangesAsync();
         }
 
+        // The out-of-specification result is a review exception: the reviewer ticks it before completing (F6).
+        await ReviewExceptionTestHelper.TickAllAsync(() => fixture.CreateDbContext(), origin.Sample.Id, section.Id, reviewer.Id, Clock);
+
         await using (var review = fixture.CreateDbContext())
         {
             var controller = new SampleReviewController(TestServiceFactory.SampleReview(review, Clock),

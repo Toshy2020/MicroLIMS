@@ -341,7 +341,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 await TestServiceFactory.SampleReview(act).AutoSubmitForReviewIfReadyAsync(sampleId, s.Actor);
                 await act.SaveChangesAsync();
             }
-            await review.CompleteReviewAsync(new(reviewer.Id, sampleId, section.Id));
+            await review.CompleteReviewTickedAsync(new(reviewer.Id, sampleId, section.Id));
             if (scenario.Decided)
             {
                 var approver = await review.HeadAsync(section);

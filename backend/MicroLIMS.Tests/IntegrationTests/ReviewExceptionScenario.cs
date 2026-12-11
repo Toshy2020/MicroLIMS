@@ -41,6 +41,11 @@ internal sealed class ReviewExceptionScenario
     public static ReviewExceptionService CreateService(MicroLimsDbContext db) =>
         new(db, new UserSectionScopeService(db), new IReviewExceptionSource[] { new ValuesSource(db), new ResultsHistorySource(db) });
 
+    // The service with every source, the incubation source included.
+    public static ReviewExceptionService CreateFullService(MicroLimsDbContext db) =>
+        new(db, new UserSectionScopeService(db),
+            new IReviewExceptionSource[] { new ValuesSource(db), new IncubationSource(db), new ResultsHistorySource(db) });
+
     private async Task SeedAsync()
     {
         await using var db = _fixture.CreateDbContext();
@@ -289,5 +294,71 @@ internal sealed class ReviewExceptionScenario
         });
         await db.SaveChangesAsync();
         return (investigation.Id, investigation.Number);
+    }
+
+    // A workflow definition for the order's test code with one step. The step's medium (product + lot) carries the
+    // given window; stage2 adds a TestWorkflowStepIncubationStage with its own window. Returns the lot id.
+    public async Task<int> AddIncubationStepAsync(
+        int orderId, string stepName = "Count", int? mediumMinHours = 24, int? mediumMaxHours = 72,
+        (int Min, int Max)? stage2 = null, bool withMedium = true)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var code = await db.TestOrders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.TestCode).SingleAsync();
+        var definition = new TestDefinition { Code = code, DisplayName = code, SectionId = SectionId, WorkflowType = WorkflowType.CountTest };
+        db.TestDefinitions.Add(definition);
+        await db.SaveChangesAsync();
+        var step = new TestWorkflowStep
+        {
+            TestDefinitionId = definition.Id, StepOrder = 1, StepName = stepName, IsFinalStep = true, RequiresIncubationTransfer = stage2 is not null
+        };
+        db.TestWorkflowSteps.Add(step);
+        await db.SaveChangesAsync();
+        if (stage2 is { } s2)
+            db.TestWorkflowStepIncubationStages.Add(new TestWorkflowStepIncubationStage
+            {
+                TestWorkflowStepId = step.Id, StageNumber = 2, TempMin = 30, TempMax = 35, IncubationMinHours = s2.Min, IncubationMaxHours = s2.Max
+            });
+        // MediaProduct.Code is at most 10 characters.
+        var product = new MediaProduct { Name = $"RE medium {code}", Code = ("M" + Guid.NewGuid().ToString("N"))[..10] };
+        db.MediaProducts.Add(product);
+        await db.SaveChangesAsync();
+        if (withMedium)
+            db.TestWorkflowStepMedias.Add(new TestWorkflowStepMedia
+            {
+                TestWorkflowStepId = step.Id, MediaProductId = product.Id, TempMin = 30, TempMax = 35,
+                IncubationMinHours = mediumMinHours ?? 0, IncubationMaxHours = mediumMaxHours ?? 0
+            });
+        var material = new Material
+        {
+            MaterialName = product.Name, Code = product.Code, MediaProductId = product.Id, MaterialType = MaterialType.DehydratedMedia,
+            BatchNumber = code, ReceivingDate = Now.AddDays(-30), Unit = MaterialUnit.Gram, SectionId = SectionId,
+            CreatedByUserId = AnalystId, LastModifiedByUserId = AnalystId
+        };
+        var lot = new Media
+        {
+            Material = material, LotNumber = $"LOT-{code}", IsReleasedForUse = true, Status = MediaStatus.Active,
+            ExpiryDate = Now.AddDays(30), PreparedByUserId = AnalystId
+        };
+        db.Media.Add(lot);
+        await db.SaveChangesAsync();
+        return lot.Id;
+    }
+
+    // A completed incubation row. startUtc is IncubationStartUtc; completedAt is the read time.
+    public async Task<int> AddIncubationAsync(
+        int orderId, DateTime startUtc, DateTime? completedAt, string stepName = "Count", int stageNumber = 1, int? mediaId = null,
+        bool overridden = false)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var incubation = new Incubation
+        {
+            TestOrderId = orderId, StepNumber = 1, StepName = stepName, StageNumber = stageNumber, MediaId = mediaId,
+            StartedAt = startUtc, IncubationStartUtc = startUtc, CompletedAt = completedAt, StartedByUserId = AnalystId,
+            MinimumDurationOverriddenByUserId = overridden ? ReviewerId : null,
+            MinimumDurationOverriddenAt = overridden ? startUtc.AddHours(1) : null
+        };
+        db.Incubations.Add(incubation);
+        await db.SaveChangesAsync();
+        return incubation.Id;
     }
 }

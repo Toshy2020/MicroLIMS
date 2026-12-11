@@ -16,6 +16,7 @@ namespace MicroLIMS.Tests.UnitTests;
 
 // The two tick endpoints and the coded 409 they rely on. No database: routes, policy and the error mapping only.
 [Trait("URS", "URS-REV-016")]
+[Trait("Requirement", "FS-REV-014")]
 public class ReviewExceptionTickEndpointTests
 {
     private sealed class NoCapture : IErrorCaptureService

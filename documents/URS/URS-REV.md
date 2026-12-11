@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-REV |
 | Title | Sample review, approval and segregation of duties user requirements |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft — pending approval |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-11-18 | AI coding agent, draft from code | Required segregation of duties when returning a test to the analyst (URS-REV-004). |
 | 0.3 | 2026-11-25 | AI coding agent, draft from code | Added OOS investigation approval gate and non-propagation requirement (URS-REV-013; Draft — pending approval). |
 | 0.4 | 2026-12-11 | AI coding agent, draft from F6 | Added review exception requirements: server-computed exceptions in the Values, Incubation and Results and history groups (URS-REV-014), and materials and equipment judged at the time of use with an optional near-expiry warning (URS-REV-015; Draft — pending approval). |
+| 0.5 | 2026-12-11 | AI coding agent, draft from F6 | Added per-reviewer "Seen" marks on review exceptions, the check that refuses completion until every current exception is marked, and the stored list bound to the review signature (URS-REV-016; Draft — pending approval). |
 
 ## Requirements
 
@@ -116,4 +117,11 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Requirement:** The system shall judge each lot, solution and instrument that a test used against the expiry or calibration due date that was in force at the recorded time of use, by lab calendar date. It shall let a laboratory section set a near-expiry period, and shall warn the reviewer of a lot used within that period before its expiry.
 **GxP:** Yes
 **Serves:** F6 review by exception design and R6 decision 1
+**Status:** Active
+
+### URS-REV-016
+*(Draft — pending approval)*
+**Requirement:** The system shall let each reviewer mark each review exception of a laboratory section as "Seen", with an optional comment, and shall let that reviewer remove the mark. Removing a mark shall keep the earlier mark on record. The system shall allow a reviewer to mark or unmark an exception only when that reviewer could complete the review of the section. The system shall refuse to complete the review while any current exception of the section lacks a "Seen" mark from the reviewer who completes it, and shall make that check before the reviewer's password is checked. The system shall store, with the review signature, the list of exceptions checked at signing: a header for every completed review, even when the section has no exceptions, and one record for each exception with the reviewer's mark and comment. The stored list shall not be changed or deleted.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(e), 11.50; EU GMP Annex 11 clauses 9 and 14 (to be confirmed by QA)
 **Status:** Active

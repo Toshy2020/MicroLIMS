@@ -13,6 +13,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 // the persisted row and its audit entry are both asserted, each from a fresh DbContext.
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-016")]
+[Trait("Requirement", "FS-REV-014")]
 public class ReviewExceptionTickPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime T0 = new(2026, 12, 1, 14, 0, 0, DateTimeKind.Utc);

@@ -20,6 +20,7 @@ namespace MicroLIMS.Tests.IntegrationTests;
 // the persisted rows and the audit entries from a fresh DbContext, and the refusals leave nothing behind.
 [Collection("PostgresDatabaseCollection")]
 [Trait("URS", "URS-REV-016")]
+[Trait("Requirement", "FS-REV-014")]
 public class ReviewExceptionSignaturePostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime T0 = new(2026, 12, 1, 14, 0, 0, DateTimeKind.Utc);

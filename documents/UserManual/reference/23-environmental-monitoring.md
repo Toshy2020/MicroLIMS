@@ -193,7 +193,7 @@ Analysts start incubation for each test (§23.4).
 Choose the media lot and incubator and start the incubation of each EM test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator). **Skip Wait** needs the supervisor permission (by default: Section Head, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst). **Skip Wait** needs the supervisor permission (by default: Section Head).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -244,7 +244,7 @@ After the final window, enter the plate readings (§23.5).
 Enter the colony counts (or growth observations for a pathogen test) for all rooms in one grid, see each room's status against its limits, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).

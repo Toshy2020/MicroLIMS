@@ -6,7 +6,7 @@
 The traceability chain shows the records linked to an audited record. It is part of the audit event drawer of the Audit Trail (see §35). There is no separate traceability page or menu item.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### How to open it
 1. Search the Audit Trail (see §35.2).

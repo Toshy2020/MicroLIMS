@@ -23,7 +23,7 @@ The sample status is then recomputed from all of its sections.
 Release a laboratory section whose results conform to specification, with the Section Head's electronic signature and optional certificate remarks.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**, which follows a signed technical review (§17). Otherwise: "Sample must be under approval before a decision can be made."
@@ -102,7 +102,7 @@ View or print the sample report and the Certificate of Analysis (see §21). If t
 Reject a laboratory section whose results do not conform to specification, using the option **Not Conform (Final Conclusion): Close this sample**.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.
@@ -147,7 +147,7 @@ If another laboratory still has open tests on the sample, it can continue or use
 Stop the remaining open tests of your laboratory section after another laboratory section has rejected the sample.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section being closed.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section being closed.
 
 #### Before you start
 - Another section of the sample must be **Rejected**. Otherwise: "Testing can be closed only after another laboratory rejected the sample."

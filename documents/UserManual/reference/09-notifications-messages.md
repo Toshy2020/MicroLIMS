@@ -101,7 +101,7 @@ To reply: choose the conversation, type in the message box, and press Enter.
 Share questions, decisions, and knowledge with colleagues in posts and comments, sorted into categories.
 
 #### Who can use it
-Every signed-in user. The *Discussions Viewing* and *Discussions Creation* permissions have no effect. Authors can always edit and delete their own posts and comments. Marking a post important, editing or deleting other people's posts, and editing other people's comments needs the *Discussions Moderation* permission (by default: System Administrator, Section Head).
+Every signed-in user. The *Discussions Viewing* and *Discussions Creation* permissions have no effect. Authors can always edit and delete their own posts and comments. Marking a post important, editing or deleting other people's posts, and editing other people's comments needs the *Discussions Moderation* permission (by default: Section Head).
 
 #### What you see
 - The screen **Discussions & Knowledge Sharing** (open **Discussions** from the account menu) with the button **New Discussion**.

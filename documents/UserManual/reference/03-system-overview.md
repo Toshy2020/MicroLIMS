@@ -23,7 +23,7 @@ flowchart TD
 
 #### 1. Sample Receiving and Tracking
 - **Receive Sample**: records the receipt of finished product, raw material, packaging material, water, environmental monitoring, and after-cleaning samples. The system creates the tests configured for the item automatically.
-- **Tracking Board**: shows every sample and the stage it has reached in each laboratory. It needs the *Cross-Lab Sample Tracking* permission (by default: System Administrator, Section Head).
+- **Tracking Board**: shows every sample and the stage it has reached in each laboratory. It needs the *Cross-Lab Sample Tracking* permission (by default: System Administrator, Section Head, QA, R&D Manager).
 
 #### 2. Testing Workspaces and Result Entry
 - **Laboratory workspaces**: separate workspaces for Microbiology, FP, and RM & PM, where analysts see their assigned work and open result entry.

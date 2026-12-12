@@ -188,7 +188,7 @@ Clicking a role opens its detail screen:
 - "Role {id} not found."
 - "Could not create this role."
 
-> **Note for reviewers:** Roles: 10 permissions marked "Legacy-only" have no effect; do not rely on them to restrict access. (GAP-015)
+> **Note for reviewers:** Roles: 3 permissions marked "Legacy-only" have no effect; do not rely on them to restrict access. (GAP-015)
 
 > **Note for reviewers:** Role and user changes are audited but not signed and need no second person; nothing prevents removing the *Role & permission management* permission from an administrative role. (GAP-009)
 

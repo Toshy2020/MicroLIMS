@@ -34,7 +34,7 @@ Users who are members of the relevant laboratory section. The system blocks the 
   - With one sample selected or several checked: **Laboratory Register (N of M)**, page sizes 25, 50, 100.
   - Empty list: "No matching samples found."
 - Selected-sample panel (shown when exactly one sample is selected). Header buttons in order: **Sample Summary**, **Audit History**, **Edit Details**, **Void Sample**, **Prepare Sample** (only when preparation is outstanding) and **Deselect**.
-  - **Edit Details** and **Void Sample** need the *Correct samples* permission (by default: Section Head, Reviewer, System Administrator). **Edit Details** is disabled once the sample has been submitted for review. **Void Sample** is not shown once the sample is voided.
+  - **Edit Details** and **Void Sample** need the *Correct samples* permission (by default: Section Head, Reviewer). **Edit Details** is disabled once the sample has been submitted for review. **Void Sample** is not shown once the sample is voided.
   - Information cards: **ASSIGNED TO**, **PREP STATUS**, **CAUSE OF TESTING**, **BATCH NUMBER**, **CONTROL NUMBER**, **RECEIVED AT**, **SAMPLED BY**, **SAMPLE QTY**, **STORAGE**, **EXP DATE**, **CATEGORY**, plus one category-specific card: **STAGE** (Product), **SAMPLING POINT** (Water), **PREV PRODUCT** (After Cleaning), otherwise **MFG DATE**.
   - For item-based samples, links to the item documents **SOP** and **Verification Report**. When opening a test workflow dialog on an item-based sample, the dialog also displays the captured SOP method and revision (`Method: {code} rev. {revision} · {title} · Effective {date}`), the reason it was not recorded (`SOP not recorded: {reason}`), or `Not recorded (before {date})` for pre-capture records, and shows a notice if a newer revision of that SOP became effective while the test was running. *(Draft — pending approval)*
   - When preparation is outstanding, the banner **Sample Needs Preparation** with the text "Record the sample preparation and sign for it before starting laboratory tests." (Product, Raw Material, Packaging Material) or "Test locations and configuration must be completed before starting laboratory tests." (other categories), and the button **Start Preparation**.
@@ -262,7 +262,7 @@ The prepared samples unlock the **Compatible Actions** section for grouped incub
 Choose one released media lot and one suitable incubator and start incubation for compatible tests of several prepared samples together.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Two or more samples are ticked in the register.
@@ -339,7 +339,7 @@ Plates stay in incubation until the minimum time has passed; the tests then appe
 Let a supervisor bypass the minimum incubation time of one test so that results can be recorded before that time has passed.
 
 #### Who can use it
-Requires the *Supervise test workflows* permission (by default: Section Head, System Administrator).
+Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
 An incubation must be open on the test and its minimum time must not yet have passed.

@@ -7,7 +7,7 @@ The Dashboard is the home screen after sign-in. MicroLIMS shows one of four dash
 - Reviewer: the **Reviewer Command Center**.
 - Section Head, and any other role type: the **Section Head Command Center**.
 
-The data on a dashboard follows your permissions and your laboratory assignment. The Reviewer dashboard needs the *Reviewer Dashboard* permission (by default: System Administrator, Section Head, Reviewer), and the Section Head dashboard needs the *Lab Overview Dashboard* permission (by default: System Administrator, Section Head). The Analyst dashboard is available to users with the Analyst base role type only.
+The data on a dashboard follows your permissions and your laboratory assignment. The Reviewer dashboard needs the *Reviewer Dashboard* permission (by default: System Administrator, Section Head, Reviewer, QA), and the Section Head dashboard needs the *Lab Overview Dashboard* permission (by default: System Administrator, Section Head, QA, R&D Manager). The Analyst dashboard is available to users with the Analyst base role type only.
 
 Dashboards cannot be exported.
 

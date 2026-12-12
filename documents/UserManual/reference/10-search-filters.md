@@ -77,7 +77,7 @@ Open to every signed-in user. It searches results in your laboratory sections.
 ### 10.4 Audit Trail Search
 
 #### Audit Trail (Audit Search)
-Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head).
+Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head, QA).
 - **From Date** and **To Date**.
 - **Action**: **All Actions**, **Create**, **Update**, **Delete**.
 - **Entity Category**: **All Entities** and the record types, each shown as a name with its internal key in brackets.

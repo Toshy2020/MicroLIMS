@@ -14,7 +14,7 @@ MicroLIMS does not record a passage number or generation count for reference str
 See the working cryovial batches, their approval status, remaining vials and expiry, and start the actions on a batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 Make sure the reference organisms exist in the Organisms list (§32).
@@ -56,7 +56,7 @@ The approval status is **Pending Review**, **Approved** or **Rejected**. A batch
 Prepare a working cryovial batch from a lyophilized microorganism stock lot, record the physical check, the storage freezer and the identity confirmation on released media.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator). The stock and freezer lists in the dialog also need *Material Stock Management* and *Equipment Inventory Management* (by default: Section Head, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst). The stock and freezer lists in the dialog also need *Material Stock Management* and *Equipment Inventory Management* (by default: Section Head, Analyst).
 
 #### Before you start
 - A lyophilized microorganism stock lot must be in stock in Materials Stock, with an organism set, a current Certificate of Analysis (COA), no expiry in the past and enough discs.
@@ -140,7 +140,7 @@ A user with the approval permission, other than the preparer, approves or reject
 Release a prepared batch for use with a signature, or reject it.
 
 #### Who can use it
-Requires the *Cryovial Batch Approval* permission (by default: Section Head, System Administrator).
+Requires the *Cryovial Batch Approval* permission (by default: Section Head).
 
 #### Before you start
 - The screen offers **Approve** and **Reject** only for a pending batch that is not destroyed (the server itself checks only that the batch is still pending).
@@ -193,7 +193,7 @@ Thaw, move or destroy as needed (§26.4).
 Record the use of a vial, change the storage place of a batch, or decommission a batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - Thaw: the batch must be **Approved**, not destroyed, not expired and have vials left.
@@ -262,7 +262,7 @@ All thaw events and moves appear in the batch record (§26.5).
 Review or print the history of one batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator) to load the data.
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst) to load the data.
 
 #### What you see
 - Choose **View laboratory report record** in the row menu. The record opens in a new tab.

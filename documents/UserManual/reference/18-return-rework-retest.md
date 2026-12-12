@@ -6,7 +6,7 @@
 Send a count test or a physicochemical result-entry test back to the assigned analyst for a recount or result re-entry before the review is signed. The current count readings or active analysis entries are set aside and the test returns to testing.
 
 #### Who can use it
-Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head, System Administrator). You must be assigned to the laboratory section of the test.
+Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head). You must be assigned to the laboratory section of the test.
 
 #### Before you start
 - The test is a count test or a physicochemical result-entry test whose result is entered. Pathogen, location (EM/Water/After Cleaning) and biochemical tests do not offer the button.
@@ -69,7 +69,7 @@ The analyst recounts or re-enters the readings in the testing workspace. When al
 Order a retest of selected tests as a Section Head decision. The selected tests are superseded on the original sample and one new retest sample, linked to the original, receives new copies of them.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.
@@ -138,7 +138,7 @@ The new retest sample appears in the testing workspace and goes through testing,
 Order two new samples, each holding copies of the selected tests, to be tested by two different analysts. This is the decision **New Sample Required: Close and request new sample**.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). The list of analysts is loaded only for users holding the *Sample Analyst Assignment* permission (by default: Section Head, System Administrator); otherwise the screen shows "The list of eligible analysts could not be loaded. Close and reopen this sample to try again." You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). The list of analysts is loaded only for users holding the *Sample Analyst Assignment* permission (by default: Section Head); otherwise the screen shows "The list of eligible analysts could not be loaded. Close and reopen this sample to try again." You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.

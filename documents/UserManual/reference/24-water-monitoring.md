@@ -203,7 +203,7 @@ Analysts start incubation for each test (§24.4).
 Choose the media lot and incubator and start the incubation of each water test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -221,7 +221,7 @@ Requires the *Test Workflow Execution* permission (by default: Section Head, Rev
 1. Choose the **Media batch**.
 2. Choose the **Stage 1 Incubator**.
 3. Click **Start Incubation**.
-4. Wait for the required time. The dialog shows "Incubation in progress" and "Expected reading: {datetime}". A user with the supervisor permission (by default: Section Head, System Administrator) can click **Skip Wait**, which asks for no reason or password.
+4. Wait for the required time. The dialog shows "Incubation in progress" and "Expected reading: {datetime}". A user with the supervisor permission (by default: Section Head) can click **Skip Wait**, which asks for no reason or password.
 
 #### System behavior
 - The test changes from Pending to **Incubating** and the sample changes from **Received** to **Under Testing** at the first incubation start.
@@ -247,7 +247,7 @@ After incubation, enter the plate readings (§24.5).
 Enter the colony counts for all sampling points in one grid, see the average and status of each point, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).

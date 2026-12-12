@@ -97,7 +97,7 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 #### "You can receive samples only for your own laboratory."
 - **What it means:** You hold the *Own-lab sample receiving* permission rather than the global *Receive samples* permission, and you selected a laboratory where you are not a member.
-- **What to do:** In the receiving dialog select only your own laboratories. Receiving for all laboratories needs the *Receive samples* permission (by default: Section Head, System Administrator).
+- **What to do:** In the receiving dialog select only your own laboratories. Receiving for all laboratories needs the *Receive samples* permission (by default: Section Head).
 
 #### "You do not have permission to query the global audit trail."
 - **What it means:** This message belongs to the Document Control audit trail (see §38), not to the Audit Trail screen of §35. Your account is not allowed to search the Document Control audit trail.
@@ -167,7 +167,7 @@ For the actions listed in §37.4, MicroLIMS does not let the same person perform
 
 #### "This incubation window needs at least {h} hours - not ready until {utc} UTC." / "Stage 1 incubation for step "{step}" requires at least {h} hours of incubation - not ready until {utc} UTC." / "Stage 2 incubation for step "{step}" requires at least {h} hours of incubation - not ready until {utc} UTC."
 - **What it means:** The minimum incubation time set in the Test Master or media configuration has not passed, so the result cannot be entered yet.
-- **What to do:** Wait until the stated UTC time. The test then changes to **Ready to Read**. A user with the *Supervise testing workflows* permission (by default: Section Head, System Administrator) can use **Skip Wait**; the screen then records that the minimum wait was skipped.
+- **What to do:** Wait until the stated UTC time. The test then changes to **Ready to Read**. A user with the *Supervise testing workflows* permission (by default: Section Head) can use **Skip Wait**; the screen then records that the minimum wait was skipped.
 
 #### "Minimum incubation time not elapsed. Available from: {utc} UTC."
 - **What it means:** In a pathogen test the minimum incubation time of the step has not passed.

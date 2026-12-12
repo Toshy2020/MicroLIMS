@@ -14,7 +14,7 @@ MicroLIMS does not have a separate sterility test step or record, although the w
 Set up each dehydrated medium as a media product: its name and unique product code (the code is the first part of every lot number), the time and temperature pairs it can be incubated at, and its evaluation configuration (Growth Promotion or Indication / Inhibition, recovery limits and challenge organisms).
 
 #### Who can use it
-Requires the *Master Data Management* permission (by default: Section Head, System Administrator). Changing a media product code is different: it is limited to users whose role type is Section Head. A System Administrator cannot change a code, even though that role holds every permission by default.
+Requires the *Master Data Management* permission (by default: Section Head, System Administrator). Changing a media product code is different: it is limited to users whose role type is Section Head. A System Administrator can use Master Data Management to edit the other media master data.
 
 #### Before you start
 - Make sure the challenge organisms you need exist in the Organisms list (§32).
@@ -118,7 +118,7 @@ Media products, conditions and configurations have no status; they stay in place
 Prepare a media lot from dehydrated media stock, record the sterilisation (autoclave) details, deduct the used weight from stock, and create the lot's evaluation automatically.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator). The stock and equipment lists in the dialog also need *Material Stock Management* (by default: Section Head, Analyst, System Administrator).
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst). The stock and equipment lists in the dialog also need *Material Stock Management* (by default: Section Head, Analyst).
 
 #### Before you start
 - A dehydrated-media stock lot must exist in Materials Stock, in stock (not depleted or expired), linked to a media product, with a current Certificate of Analysis (COA) and enough quantity.
@@ -201,7 +201,7 @@ Analysts carry out the evaluation challenges (§22.3).
 Evaluate a prepared lot. Each challenge organism is given a working source (a reference cryovial batch or a lyophilized disk), incubated, read and judged. The evaluation types are Growth Promotion (recovery compared with a reference lot), Indication, Inhibition and Enrichment.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator), within your laboratory sections. Choosing the working source also loads cryovial and stock lists, which need the *Cryovial Management* and *Material Stock Management* permissions.
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst), within your laboratory sections. Choosing the working source also loads cryovial and stock lists, which need the *Cryovial Management* and *Material Stock Management* permissions.
 
 #### Before you start
 - The lot must have its evaluation (created automatically at preparation).
@@ -297,7 +297,7 @@ For each challenge:
 Release a conforming lot for routine testing with a signed decision, or reject it.
 
 #### Who can use it
-Requires the *Media Lot Release* permission (by default: Section Head, System Administrator). The buttons are hidden from users without it.
+Requires the *Media Lot Release* permission (by default: Section Head). The buttons are hidden from users without it.
 
 #### Before you start
 - The lot must show **Awaiting Approval** (evaluation completed and Conform).
@@ -372,7 +372,7 @@ A released lot can be stored (§22.5) and chosen in test screens (§14, §15).
 Record where released media is stored, move stock between places, and mark a lot out of stock.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - The lot must show **Released** and still be active.
@@ -448,7 +448,7 @@ The lot stays in the register and in the **Approved Media** tab until it is out 
 Review or print the history of one lot: identity, preparation, evaluation, signatures and archived copies.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator) to load the data.
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst) to load the data.
 
 #### What you see
 - Open the lot in **Media Preparation & Evaluation** and click **View Lot Record**. The record opens in a new tab.

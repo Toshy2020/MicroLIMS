@@ -5,7 +5,7 @@
 View, search, filter, and monitor incoming and in-progress laboratory samples across table, card, and kanban views, inspect workload summary indicators, and access sample-level actions.
 
 #### Who can use it
-Requires the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head, System Administrator) or both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head, System Administrator). Holders of the own-lab permission work with the laboratory sections they belong to; holders of both permissions can receive for any laboratory section. Row actions have their own permissions: **Assign Analyst** (*Assign responsible analyst* permission; by default Section Head, System Administrator), **Add Laboratory** (global sample receiving permission) and the edit icon and **Void Sample** (*Sample correction & voiding* permission; by default Section Head, Reviewer, System Administrator).
+Requires the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head) or both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head). Holders of the own-lab permission work with the laboratory sections they belong to; holders of both permissions can receive for any laboratory section. Row actions have their own permissions: **Assign Analyst** (*Assign responsible analyst* permission; by default Section Head, System Administrator), **Add Laboratory** (global sample receiving permission) and the edit icon and **Void Sample** (*Sample correction & voiding* permission; by default Section Head, Reviewer, System Administrator).
 
 #### Before you start
 You must be signed in with an account that holds one of the receiving permissions above.
@@ -100,7 +100,7 @@ You must be signed in with an account that holds one of the receiving permission
 Provide a read-only cross-laboratory overview of every received sample across both Microbiology and Physicochemical laboratories, showing overall sample progress and the specific workflow stage in each laboratory.
 
 #### Who can use it
-Requires the *Cross-lab sample tracking* permission (by default: Section Head, System Administrator).
+Requires the *Cross-lab sample tracking* permission (by default: Section Head, System Administrator, QA, R&D Manager).
 
 #### Before you start
 Samples must be registered in the system with at least one test order created.
@@ -159,7 +159,7 @@ Samples must be registered in the system with at least one test order created.
 Modify administrative and traceability details of a received sample under electronic signature control and audit trail recording before testing results are submitted for review.
 
 #### Who can use it
-Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer, System Administrator).
+Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer).
 
 #### Before you start
 - The sample must be in **Received** or **Under Testing** status. Once any test of the sample is submitted for review, the sample record is locked and cannot be edited.
@@ -241,7 +241,7 @@ The system enforces the following exact validation rules:
 Strike an erroneously created or invalid sample and all of its current (non-superseded) tests, including tests that are already approved or rejected, from active laboratory workflows under electronic signature and audit trail tracking.
 
 #### Who can use it
-Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer, System Administrator).
+Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer).
 
 #### Before you start
 The sample must not already be in Voided status.

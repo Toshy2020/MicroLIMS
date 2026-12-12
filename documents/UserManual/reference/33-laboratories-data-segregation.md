@@ -24,9 +24,9 @@ These laboratories are the same sections that Document Control uses.
 Inside the Physicochemical Laboratory an assignment can carry an area: **FP** (Finished Product workspace), **RM & PM** (Raw Material and Packaging Material workspace) or **Both** (no area restriction).
 
 #### Sample receiving and tracking
-- Requires the *Receive samples* permission (by default: Section Head, System Administrator) to receive samples for any laboratory.
-- Requires the *Receive samples for own laboratory* permission (by default: Analyst, Reviewer, Section Head, System Administrator) to receive only for assigned laboratories. For another laboratory: "You can receive samples only for your own laboratory."
-- Requires the *Track all samples* permission (by default: Section Head, System Administrator) to see the tracking board across laboratories.
+- Requires the *Receive samples* permission (by default: Section Head) to receive samples for any laboratory.
+- Requires the *Receive samples for own laboratory* permission (by default: Analyst, Reviewer, Section Head) to receive only for assigned laboratories. For another laboratory: "You can receive samples only for your own laboratory."
+- Requires the *Track all samples* permission (by default: Section Head, System Administrator, QA, R&D Manager) to see the tracking board across laboratories.
 
 > **Note for reviewers:** The physicochemical area (FP / RM & PM) is applied in the testing workspaces but not when editing tests or specifications; only section assignment is checked there. (GAP-708)
 

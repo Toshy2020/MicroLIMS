@@ -38,7 +38,7 @@ The Audit Trail screen is read-only. The system is also set up to refuse changes
 Search and review historical audit records using date ranges, action, entity category, or laboratory identifiers.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### Before you start
 - Have the relevant record identifiers (such as a Sample Reference or Batch Number) ready if you are searching for a specific laboratory event.
@@ -100,7 +100,7 @@ Inspect any event to see the modified fields or the linked records.
 Examine field-level before-and-after differences, view the raw before and after data, and open the complete history of a record without the search cap.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### Before you start
 - Run an audit search as described in §35.2 and find the event row.

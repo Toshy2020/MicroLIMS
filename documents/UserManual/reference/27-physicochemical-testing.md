@@ -13,7 +13,7 @@ Physicochemical testing is done from the **Physicochemical Laboratory** group of
 Find the physicochemical test orders assigned to you and open the test dialog in which the result is recorded and signed.
 
 #### Who can use it
-Recording results requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). What you can open depends on your laboratory section and on the physicochemical areas assigned to you.
+Recording results requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). What you can open depends on your laboratory section and on the physicochemical areas assigned to you.
 
 #### Before you start
 - The sample has been received in the Physicochemical laboratory.
@@ -45,7 +45,7 @@ The sample section moves to **Under Review** when all of its tests have a signed
 Record and sign results for direct measurements, gravimetric determinations (**Loss on Drying** or **Ash / Residue**) and qualitative observations.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The test order is not superseded and is not already at the ready, reviewed or approved step ("Test order N is already at X - its workflow can no longer be submitted against.").
@@ -126,7 +126,7 @@ The result cannot be edited. When all tests of the sample section are ready, the
 Record titration tests (direct or residual, including Karl Fischer) using a standardized titrant, calculate the result, acknowledge a due titrant when allowed, and sign the result.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). Standardizing the titrant needs a different permission (section 28.2).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). Standardizing the titrant needs a different permission (section 28.2).
 
 #### Before you start
 - All the order-level conditions listed in section 27.2 apply.
@@ -219,7 +219,7 @@ Review and approval of the sample follow as in section 27.2. The person who reco
 Record tests that are evaluated in stages. When the first stage does not give a final answer, the same test continues with more units in a second (and for dissolution a third) stage. Each stage is signed separately.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - All the order-level conditions listed in section 27.2 apply.
@@ -317,7 +317,7 @@ As in section 27.2: review and approval follow once all tests of the sample sect
 Start an HPLC run on an instrument, enter and confirm system suitability (SST), assign sample tests, enter replicate weights and peak responses, upload evidence, send each sample for review with a signature, and complete or abandon the run.
 
 #### Who can use it
-Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator). The pages can be opened by any signed-in user. Instruments and methods are limited to your laboratory section.
+Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head). The pages can be opened by any signed-in user. Instruments and methods are limited to your laboratory section.
 
 #### Before you start
 - The instrument is an HPLC instrument with no open run ("\"X\" already has an open run."), its calibration is not overdue ("Calibration overdue since yyyy-MM-dd.") and its inventory status is not Out of Service or Retired ("Equipment is X.").
@@ -447,7 +447,7 @@ The reviewer and approver work on the sample in the testing workspace, where the
 Run gas chromatography on a GC instrument. The GC Workspace uses the same screens and steps as the HPLC Workspace (section 27.5); this section lists only the differences. Residual solvents are reported in ppm per solvent.
 
 #### Who can use it
-Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - The instrument is a GC instrument with no open run, calibration not overdue and not Out of Service or Retired ("\"X\" is not a GC instrument; method Z needs one.").
@@ -496,7 +496,7 @@ Run: **Open**, then **Completed** or **Abandoned**. System suitability: **Pendin
 Run ICP-OES determinations: record the calibration for each element, confirm it with a signature, record continuing calibration verification (CCV) where the method requires it, assign sample tests, enter replicate concentrations, and send each sample for review with a signature.
 
 #### Who can use it
-Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator). The pages can be opened by any signed-in user.
+Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head). The pages can be opened by any signed-in user.
 
 #### Before you start
 - The instrument is an ICP-OES instrument with no open run ("\"X\" is not an ICP-OES instrument." / "\"X\" already has an open run."), calibration not overdue and not Out of Service or Retired.
@@ -601,7 +601,7 @@ Review and approval of the sample follow in the testing workspace. A returned sa
 Attach the instrument reports and chromatograms that support a run or a sample result, and replace a file when a corrected one is needed.
 
 #### Who can use it
-Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - The file is a PDF, PNG or JPEG, not empty, and not larger than 25 MB.

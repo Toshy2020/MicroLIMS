@@ -10,7 +10,7 @@ MicroLIMS has workflows for preparing mobile phases, diluents and volumetric tit
 Prepare a mobile phase (code prefix MP), a diluent (DL) or a volumetric titrant (VS) from a master recipe against stock lots. The stock is deducted when the preparation is signed, and the solution expires automatically at the end of its shelf life.
 
 #### Who can use it
-Requires the *Prepare solutions* permission (by default: Analyst, Section Head, System Administrator). The page is hidden from users without it.
+Requires the *Prepare solutions* permission (by default: Analyst, Section Head). The page is hidden from users without it.
 
 #### Before you start
 - An active recipe exists in the Solutions Master (section 28.4).
@@ -84,7 +84,7 @@ To cancel or discard, open the record page. **Cancel Preparation** (only while *
 Standardize a prepared volumetric titrant against a primary standard or against another titrant, calculate its factor, and record whether it passed.
 
 #### Who can use it
-Requires the *Prepare solutions* permission (by default: Analyst, Section Head, System Administrator). Reading the history needs only a login.
+Requires the *Prepare solutions* permission (by default: Analyst, Section Head). Reading the history needs only a login.
 
 #### Before you start
 - The titrant preparation (code VS-...) is **Prepared** and not expired or discarded ("This preparation is expired or discarded and cannot be standardized.").
@@ -146,10 +146,10 @@ Qualify an in-house working standard against a primary reference standard by HPL
 
 #### Who can use it
 The **Working Standards** page can be opened by any signed-in user. Actions need:
-- Creating or editing a draft, and uploading documents: *Qualify working standards* (by default: Analyst, Section Head, System Administrator).
-- Assigning to an HPLC run, entering replicates and submitting: *Qualify working standards* and *Operate HPLC, GC and ICP workstations* (by default: Analyst, Section Head, System Administrator).
-- Review, return, or reject at review: *Review samples* (by default: Reviewer, Section Head, System Administrator).
-- Approval, or reject at approval: *Approve samples* (by default: Section Head, System Administrator).
+- Creating or editing a draft, and uploading documents: *Qualify working standards* (by default: Analyst, Section Head).
+- Assigning to an HPLC run, entering replicates and submitting: *Qualify working standards* and *Operate HPLC, GC and ICP workstations* (by default: Analyst, Section Head).
+- Review, return, or reject at review: *Review samples* (by default: Reviewer, Section Head).
+- Approval, or reject at approval: *Approve samples* (by default: Section Head).
 
 #### Before you start
 - An active reference standard entry exists in Reagents & Standards (section 28.5).

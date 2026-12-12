@@ -16,7 +16,7 @@ MicroLIMS does not have equipment qualification records (IQ/OQ/PQ).
 View laboratory equipment assets, monitor operational availability, track calibration due dates and overdue statuses, and inspect equipment activity.
 
 #### Who can use it
-Requires the *Manage equipment* permission (by default: Analyst, Section Head, System Administrator). The equipment shown is limited to the laboratory sections the user is assigned to.
+Requires the *Manage equipment* permission (by default: Analyst, Section Head). The equipment shown is limited to the laboratory sections the user is assigned to.
 
 #### Before you start
 - The user must be assigned to the relevant laboratory section (Microbiology or Physicochemical).
@@ -59,8 +59,8 @@ Requires the *Manage equipment* permission (by default: Analyst, Section Head, S
 Register new equipment assets, record changes to operational status with a comment, and keep calibration certificates with a check that the stored file is unchanged.
 
 #### Who can use it
-- **Registering and editing equipment, and uploading certificates**: requires the *Manage equipment* permission (by default: Analyst, Section Head, System Administrator).
-- **Superseding and voiding certificates**: requires the *Control equipment documents* permission (by default: Section Head, System Administrator).
+- **Registering and editing equipment, and uploading certificates**: requires the *Manage equipment* permission (by default: Analyst, Section Head).
+- **Superseding and voiding certificates**: requires the *Control equipment documents* permission (by default: Section Head).
 
 #### Before you start
 - The equipment code must not already exist.
@@ -248,7 +248,7 @@ Maintain the chromatography column list: code, name, serial number, USP designat
 
 #### Who can use it
 - **Opening the page**: requires the *Manage master data* permission (by default: Section Head, System Administrator).
-- **Adding, editing and deactivating columns**: requires the *Manage equipment* permission (by default: Section Head, Analyst, System Administrator).
+- **Adding, editing and deactivating columns**: requires the *Manage equipment* permission (by default: Section Head, Analyst).
 
 #### Before you start
 - Have the column code, name, serial number and USP designation available.

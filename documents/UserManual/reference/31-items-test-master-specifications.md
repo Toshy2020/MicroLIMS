@@ -84,7 +84,7 @@ Keep the item's SOP and Verification Report with their versions, and keep the st
 
 #### Who can use it
 - **Opening the Items page and configuring or approving the preparation protocol**: requires the *Manage items* permission (by default: Section Head, System Administrator).
-- **Uploading SOPs and Verification Reports**: requires the *Upload item documents* permission (by default: Section Head, System Administrator).
+- **Uploading SOPs and Verification Reports**: requires the *Upload item documents* permission (by default: Section Head).
 - **Viewing and downloading documents**: any signed-in user who can open the item.
 
 #### Before you start

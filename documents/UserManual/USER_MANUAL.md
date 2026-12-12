@@ -393,7 +393,7 @@ flowchart TD
 
 #### 1. Sample Receiving and Tracking
 - **Receive Sample**: records the receipt of finished product, raw material, packaging material, water, environmental monitoring, and after-cleaning samples. The system creates the tests configured for the item automatically.
-- **Tracking Board**: shows every sample and the stage it has reached in each laboratory. It needs the *Cross-Lab Sample Tracking* permission (by default: System Administrator, Section Head).
+- **Tracking Board**: shows every sample and the stage it has reached in each laboratory. It needs the *Cross-Lab Sample Tracking* permission (by default: System Administrator, Section Head, QA, R&D Manager).
 
 #### 2. Testing Workspaces and Result Entry
 - **Laboratory workspaces**: separate workspaces for Microbiology, FP, and RM & PM, where analysts see their assigned work and open result entry.
@@ -442,23 +442,23 @@ Controlled documents such as SOPs: drafting, technical review, approval signatur
 
 ### 4.1 How Access Is Controlled
 MicroLIMS controls access in three ways:
-1. **Roles**: a role is a named set of permissions assigned to a user account. Every role is built on one of four base role types: System Administrator, Section Head, Reviewer, or Analyst. The base type also decides which dashboard a user sees and a few rules that permissions do not change.
-2. **Permissions**: each permission allows a specific kind of action, such as *Sample Technical Review*. The system defines 50 permissions. This section shows each permission with its internal code, because the code appears on the Roles screen.
-3. **Laboratory assignment**: an administrator assigns each user to laboratory sections. Laboratory data is limited to those sections.
+1. **Roles**: a role is a named set of permissions assigned to a user account. Every role has one of the seven base types listed in §4.2. The base type also affects dashboard selection and role-type rules.
+2. **Permissions**: each enforced permission controls a kind of access, such as *Sample Technical Review*. The system defines 113 permission codes, listed in §4.3.
+3. **Laboratory assignment**: an administrator assigns each user to laboratory sections. The system uses these assignments to determine which laboratory records the user can work on.
 
-> **Administrative role editability:** The permissions described for the four system roles are **defaults**, not fixed assignments. An administrator who holds the *Role & Permission Management* permission (`Roles.Manage`) can create custom roles, rename roles, and change the permissions of any role, including the four system roles. System roles cannot be deleted. The permissions actually granted in a laboratory may differ from the defaults in this guide.
+> **Administrative role editability:** The permissions described here are the seeded defaults. A user holding *Role & Permission Management* (`Roles.Manage`) can create custom roles, rename roles and edit the permissions of other roles, including built-in roles, subject to the checks in §4.4. Built-in roles cannot be deleted. The permissions in use at a site may differ from the defaults in this guide.
 
 > **Note for reviewers:** The role permissions actually in use on the live system have not been checked against the defaults described here. (GAP-015)
 
 #### Laboratory Assignment
-- **Microbiology Laboratory**: gives access to the Microbiology workspace, media preparation, reference cryovials, and microbiology configuration.
+- **Microbiology Laboratory**: gives access to the Microbiology workspace, media preparation, reference cryovials, and microbiology configuration, subject to applicable permissions.
 - **Physicochemical Laboratory**: a user can be limited to one area, **FP** (the FP Workspace) or **RM & PM** (the RM & PM Workspace). The assignment dialog offers **FP**, **RM & PM**, or **Both**.
-- **No assignment**: a user with no laboratory assignment sees no laboratory data. The system shows: "Your account is not assigned to any laboratory section. Ask an administrator to assign one."
-- **System Administrators**: users whose base type is System Administrator are not limited by laboratory assignment and can see both laboratories and all areas.
+- **No assignment**: users without section assignments need cross-section read permission to see section-scoped records.
+- **Cross-section access**: `Sections.ViewAll` gives read access across laboratory sections. `Sections.ConfigureAll` extends section scope for configuration. Write access to GxP laboratory records follows section membership.
 
 #### When Changes Take Effect
-- **Permission changes**: a change to a role's permissions reaches signed-in users when their access renews, which is normally within 15 minutes.
-- **Base role type, disabled account, locked account, password change**: these are checked on every request, so an old session stops working at the next action. A role change within the same base type does not end existing sessions.
+- **Permission changes**: changing a role's grants invalidates access tokens issued with the previous grants. Users receive the new permissions when a new access token is issued.
+- **Base role type, disabled account, locked account, password change**: these are checked on every request, so an old session stops working at the next action.
 - **Own account**: users cannot change their own role, disable their own account, or delete their own account.
 
 ---
@@ -467,102 +467,183 @@ MicroLIMS controls access in three ways:
 
 #### System Administrator
 - **Base type**: System Administrator.
-- **Default permissions**: all 50.
-- **Typical responsibilities**: user accounts, laboratory assignments, roles and permissions, the audit trail, error monitoring, Document Control configuration, and global laboratory configuration.
-- **Limits**: System Administrators have **no exemption** from segregation-of-duties rules. They cannot review or approve work they performed or prepared. They cannot change a media product code (only the Section Head base type can), and they cannot void a Document Master.
+- **Default permissions**: 32.
+- **Typical responsibilities**: manage users, laboratory assignments, roles, system settings, integrations and Document Control configuration. Review audit and error logs and manage laboratory master data and workflow profiles alongside the Section Head.
+- **Limits**: the default grants omit GxP test execution, sample review and release approval. The same record-level segregation rules apply to this base type. It cannot change a media product code or void a Document Master.
 
 #### Section Head
 - **Base type**: Section Head.
-- **Default permissions**: 43.
-- **Typical responsibilities**: assigns tests to analysts, supervises testing (including incubation time overrides and pathogen session resets), performs technical reviews, records release decisions on samples, releases media lots and cryovial batches, tracks OOS investigations, manages laboratory configuration, and acts as Document Controller in Document Control.
+- **Default permissions**: 89.
+- **Typical responsibilities**: assign analysts, supervise testing, review and approve samples, release media and cryovial batches, manage OOS investigations and laboratory configuration, and act as a Document Controller.
 - **Only the Section Head base type can**: change a media product code under electronic signature, void a Document Master, and override the proposed revision number of a document.
-- **Limits**: by default does not manage user accounts, roles, or Document Control configuration, and does not see Error Monitoring. Cannot approve a sample they reviewed or tested.
+- **Limits**: the default grants omit user and role management, Document Control configuration, and Error Monitoring. A Section Head cannot approve a sample they reviewed or tested.
 
 #### Reviewer
 - **Base type**: Reviewer.
-- **Default permissions**: 15.
-- **Typical responsibilities**: technical review of results, returning count and physicochemical result-entry tests to analysts, and acting as the assigned technical reviewer of document revisions.
-- **Limits**: cannot record release decisions, release media lots, or approve cryovial batches. Cannot review a test or sample they performed or prepared.
+- **Default permissions**: 30.
+- **Typical responsibilities**: perform technical reviews, return count and physicochemical tests to analysts, release prepared solutions, and act as an assigned reviewer or approver in Document Control.
+- **Limits**: the default grants omit sample release decisions, media lot release and cryovial batch approval. A Reviewer cannot review a test or sample they performed or prepared.
 
 #### Analyst
 - **Base type**: Analyst.
-- **Default permissions**: 15.
-- **Typical responsibilities**: receiving samples for their own laboratory sections, sample preparation, count and observation entry, pathogen tests, HPLC, GC, and ICP work, solution preparation, working standards, and inventory updates.
-- **Limits**: no review or release permissions. In the testing workspaces, an analyst sees the tests assigned to them by default. Cannot review or approve their own work.
+- **Default permissions**: 31.
+- **Typical responsibilities**: receive and prepare samples for assigned sections, enter test results, operate HPLC, GC and ICP workstations, prepare solutions, qualify working standards, and update materials and equipment inventory.
+- **Limits**: the default grants omit review and release. In the testing workspaces, an analyst sees the tests assigned to them by default. An Analyst cannot review or approve their own work.
 
-The system has no separate Reception or QA role. Product, Raw Material and Packaging Material samples are received by users who hold a receiving permission. Environmental Monitoring, Water and After Cleaning samples can be received by any signed-in user (see §23–§25).
+#### QC Manager
+- **Base type**: QC Manager.
+- **Default permissions**: 18.
+- **Typical responsibilities**: give final approval to not-applicable test requests, sign or withdraw analyst qualifications, sign laboratory conclusions and reports on quality events, and build and share reports.
 
-> **Note for reviewers:** Which custom roles the laboratory uses for Reception and QA staff has not been confirmed. (GAP-050)
+#### Quality Assurance
+- **Base type**: Quality Assurance (`Qa`, shown as **QA**).
+- **Default permissions**: 34.
+- **Typical responsibilities**: read records across sections, sign audit trail and user access reviews, perform assigned Document Control reviews and approvals, make quality-event and ERP correction decisions, and approve retained sample disposal authorizations.
+
+#### R&D Manager
+- **Base type**: R&D Manager.
+- **Default permissions**: 8.
+- **Typical responsibilities**: view stability studies across sections, approve stability protocols, amendments and reports, and maintain storage conditions.
+
+There is no separate built-in Reception role. Product, Raw Material and Packaging Material sample receipt requires *Own-Lab Sample Receiving*. *Global Sample Receiving* extends receipt on the main Receiving page to any laboratory. Environmental Monitoring, Water and After Cleaning receipt also requires *Own-Lab Sample Receiving* (see §23–§25).
+
+> **Note for reviewers:** Which roles the laboratory assigns to its reception staff has not been confirmed. (GAP-050)
 
 ---
 
 ### 4.3 Permission Catalogue
 
-Of the 50 permissions, 40 are **Enforced**: the system checks them. The other 10 are marked **Legacy-only**: ticking or unticking them on the Roles screen has no effect on access.
+Of the 113 permissions, 110 are **Enforced**. The other three are **Legacy-only**. They remain in the seed for existing grants, are hidden from the Roles screen, and are not checked by any endpoint or service. Default counts include these seeded grants.
 
-Default roles in the table: SA = System Administrator, SH = Section Head, REV = Reviewer, ANA = Analyst.
+Default roles in the table: SA = System Administrator, SH = Section Head, REV = Reviewer, ANA = Analyst, QC = QC Manager, QA = Quality Assurance, RD = R&D Manager. A permission can be required alongside laboratory scope, document assignments, or other permissions.
 
 | # | Permission code | Plain-language name | Default roles | Status | What it allows |
 |---|---|---|:---:|:---:|---|
-| 1 | `Users.Manage` | User Account Management | SA | Enforced | Create, edit, lock/unlock, disable, force password change, recover passwords, delete users, and manage laboratory assignments. |
-| 2 | `Roles.Manage` | Role & Permission Management | SA | Enforced | Create custom roles, rename roles, edit permissions, delete unassigned custom roles. |
-| 3 | `Audit.View` | Audit Trail Viewing | SA, SH | Enforced | View audit events, change differences, record history, and traceability chains. |
-| 4 | `Reporting.Admin` | Administrative Reporting | SA | Enforced | Run administrative reporting maintenance (no screen is provided for it). |
-| 5 | `Samples.Review` | Sample Technical Review | SA, SH, REV | Enforced | Submit technical reviews on sample sections, return count and physicochemical result-entry tests to analysts, and review working standards. |
-| 6 | `Samples.Approve` | Sample Release Approval | SA, SH | Enforced | Record release decisions (Approve, Not Conform, New Sample Required, Retest Retained Sample), close testing, and approve working standards. |
-| 7 | `Samples.Receive` | Global Sample Receiving | SA, SH | Enforced | Receive samples for any laboratory and add a laboratory to an existing sample. Applies to Product, Raw Material and Packaging Material samples only, where receipt also requires *Own-lab sample receiving*; this permission widens it to every laboratory. |
-| 8 | `Samples.TrackAll` | Cross-Lab Sample Tracking | SA, SH | Enforced | View the Tracking Board across all laboratory sections. |
-| 9 | `Signatures.Manage` | Signature Trail Viewing | SA, SH | Enforced | View the electronic signature history of a record (no separate screen is provided for it). |
-| 10 | `TestWorkflow.Execute` | Test Workflow Execution | SA, SH, REV, ANA | Enforced | Enter microbiology counts, observations, pathogen test steps, and test results, and media evaluation (growth promotion, indication and inhibition) steps. |
-| 11 | `TestWorkflow.BiochemicalDecision` | Biochemical Decision Recording | SA, SH, REV | Enforced | Record biochemical confirmation decisions in pathogen testing (no screen is provided for it). |
-| 12 | `Cryovials.Manage` | Cryovial Management | SA, SH, REV, ANA | Enforced | Prepare batches, thaw, move storage, and destroy reference cryovials. |
-| 13 | `Cryovials.Approve` | Cryovial Batch Approval | SA, SH | Enforced | Approve or reject prepared cryovial batches. |
-| 14 | `Materials.Manage` | Material Stock Management | SA, SH, ANA | Enforced | Receive material lots, update details, consume stock, and upload documents. |
-| 15 | `Materials.DocumentControl` | Material Document Control | SA, SH | Enforced | Supersede or void material documents. |
-| 16 | `Equipment.Manage` | Equipment Inventory Management | SA, SH, ANA | Enforced | Register equipment, update inventory details, and upload documents. |
-| 17 | `Equipment.DocumentControl` | Equipment Document Control | SA, SH | Enforced | Supersede or void equipment documents. |
-| 18 | `Items.Manage` | Items Master Management | SA, SH | Enforced | Manage items, specifications, and item preparation configurations. |
-| 19 | `Items.DocumentUpload` | Item Document Upload | SA, SH | Enforced | Upload controlled documents to an item. |
-| 20 | `MasterData.Manage` | Master Data Management | SA, SH | Enforced | Manage laboratory configuration: environmental monitoring, water, after cleaning, organisms, media, equipment, test definitions, receiving configuration, and the Master Data Workbook. |
-| 21 | `Discussions.View` | Discussions Viewing | SA, SH, REV, ANA | Legacy-only | No effect: Discussions are open to all signed-in users. |
-| 22 | `Discussions.Create` | Discussions Creation | SA, SH, REV, ANA | Legacy-only | No effect: all signed-in users can post. |
-| 23 | `Discussions.EditAny` | Discussions Moderation | SA, SH | Enforced | Edit or delete any post or comment, and mark posts important. |
-| 24 | `Messages.Use` | Messaging Use | SA, SH, REV, ANA | Legacy-only | No effect: Messages are open to all signed-in users. |
-| 25 | `System.ViewErrorLog` | Error Log Monitoring | SA | Enforced | View and manage the technical error log. |
-| 26 | `System.ViewSecurityAudit` | Security Audit Viewing | SA | Legacy-only | No effect: security events are recorded but cannot be viewed. |
-| 27 | `Documents.Register` | Document Master Registration | SA, SH, ANA | Enforced | Register a new controlled Document Master. |
-| 28 | `Documents.DraftEdit` | Document Draft Editing | SA, SH, ANA | Legacy-only | No effect: Document Control decides by fixed rules (role type and document assignment). |
-| 29 | `Documents.RevisionCreate` | Document Revision Creation | SA, SH, ANA | Legacy-only | No effect: fixed Document Control rules apply. |
-| 30 | `Documents.Review` | Document Technical Review | SA, REV | Legacy-only | No effect: the assigned technical reviewer is decided in Document Control. |
-| 31 | `Documents.Approve` | Document Revision Approval | SA, SH, REV | Legacy-only | No effect: the assigned approver is decided in Document Control. |
-| 32 | `Documents.PeriodicReview` | Document Periodic Review | SA, SH, REV | Legacy-only | No effect: the assigned periodic reviewer is decided in Document Control. |
-| 33 | `Documents.TrainingAssign` | Document Training Assignment | SA, SH | Enforced | Assign reading and training, and view the full training matrix. |
-| 34 | `Documents.TrainingViewMatrix` | Training Matrix Viewing | SA, SH, REV | Legacy-only | No effect: the training matrix follows *Document Training Assignment*. |
-| 35 | `Documents.ConfigManage` | Document Control Configuration | SA | Enforced | Manage document types, departments, sections, numbering, and settings. The user must also have the System Administrator base type. |
-| 36 | `Dashboards.LabOverview` | Lab Overview Dashboard | SA, SH | Enforced | View the Section Head dashboard. |
-| 37 | `Dashboards.Review` | Reviewer Dashboard | SA, SH, REV | Enforced | View the Reviewer dashboard. |
-| 38 | `Kpi.View` | KPI Dashboard Viewing | SA, SH | Enforced | View the KPI / Performance tab of Reports. |
-| 39 | `Kpi.ViewTeam` | Team KPI & Workload Viewing | SA, SH | Enforced | View KPI and workload figures of other analysts; without it, only your own figures. |
-| 40 | `Kpi.ConfigureProfiles` | KPI Profile Configuration | SA, SH | Enforced | Create and sign workflow profile versions. |
-| 41 | `Media.Prepare` | Media Lot Preparation | SA, SH, REV, ANA | Enforced | Prepare media lots, record storage moves, and mark lots out of stock. |
-| 42 | `Media.Release` | Media Lot Release | SA, SH | Enforced | Release or reject media lots under electronic signature. |
-| 43 | `Oos.Manage` | OOS Tracking Management | SA, SH | Enforced | Manage OOS groups and investigation documents. |
-| 44 | `TestWorkflow.Supervise` | Test Workflow Supervision | SA, SH | Enforced | Override minimum incubation times and reset pathogen sessions. |
-| 45 | `Samples.ReceiveOwnLab` | Own-Lab Sample Receiving | SA, SH, REV, ANA | Enforced | Receive samples for the laboratory sections you are assigned to. Applies to Product, Raw Material and Packaging Material samples only. |
-| 46 | `Samples.Correct` | Sample Correction & Voiding | SA, SH, REV | Enforced | Correct sample details and void samples under electronic signature. |
-| 47 | `Samples.AssignAnalyst` | Sample Analyst Assignment | SA, SH | Enforced | Assign analysts to sample tests. |
-| 48 | `Solutions.Prepare` | Solution Preparation | SA, SH, ANA | Enforced | Prepare solutions and mobile phases, and standardize titrants. |
-| 49 | `Hplc.Operate` | HPLC/GC/ICP Operation | SA, SH, ANA | Enforced | Start instrument runs, confirm system suitability, enter replicates, and submit runs. |
-| 50 | `WorkingStandards.Qualify` | Working Standard Qualification | SA, SH, ANA | Enforced | Prepare working standards, attach documents, and enter qualification replicates. |
-
-> **Note for reviewers:** Ten permissions marked "Legacy-only" have no effect in the application; do not rely on them to restrict access. (GAP-015)
-
-A custom role behaves like its base type for the rules that depend on the role type (for example the dashboard shown and media product code changes), whatever permissions are ticked.
+| 1 | `Users.Manage` | User Account Management | SA | Enforced | Create and edit users, manage laboratory assignments, lock or unlock accounts, reset passwords and manage account sessions and MFA. |
+| 2 | `Roles.Manage` | Role & Permission Management | SA | Enforced | Create custom roles, rename roles, change permissions of other roles, and delete unassigned custom roles, subject to the rules in §4.4. |
+| 3 | `Audit.View` | Audit Trail Viewing | SA, SH, QA | Enforced | View audit events, change differences, record history, traceability and audit trail review records. |
+| 4 | `Reporting.Admin` | Administrative Reporting | SA | Enforced | Run the ResultRecord backfill. |
+| 5 | `Samples.Review` | Sample Technical Review | SH, REV | Enforced | Record technical review decisions for sample sections, return tests for rework, and review working standard qualifications. |
+| 6 | `Samples.Approve` | Sample Release Approval | SH | Enforced | Record release decisions for sample sections, close testing, and approve or reject working standard qualifications at approval. |
+| 7 | `Samples.Receive` | Global Sample Receiving | SH | Enforced | Receive item-based samples for any laboratory when you also hold `Samples.ReceiveOwnLab`. Add a laboratory to an existing sample. |
+| 8 | `Samples.TrackAll` | Cross-Lab Sample Tracking | SA, SH, QA, RD | Enforced | View the Tracking Board across laboratory sections. |
+| 9 | `Signatures.Manage` | Signature Trail Viewing | SA, SH | Enforced | View electronic signature history for a record. |
+| 10 | `TestWorkflow.Execute` | Test Workflow Execution | SH, REV, ANA | Enforced | Record test results, execute pathogen session and media evaluation steps, and record isolate and identification workflow data. |
+| 11 | `TestWorkflow.BiochemicalDecision` | Biochemical Decision Recording | SH, REV | Enforced | Record a biochemical confirmation decision. The workflow endpoint also requires `TestWorkflow.Execute`. |
+| 12 | `Cryovials.Manage` | Cryovial Management | SH, REV, ANA | Enforced | Prepare, thaw and destroy cryovials, view cryovial summaries, and record biological waste destruction. |
+| 13 | `Cryovials.Approve` | Cryovial Batch Approval | SH | Enforced | Approve or reject a prepared cryovial batch or change its storage location. These endpoints also require `Cryovials.Manage`. |
+| 14 | `Materials.Manage` | Material Stock Management | SH, ANA | Enforced | Receive or update material stock, record consumption, and view and upload material documents. |
+| 15 | `Materials.DocumentControl` | Material Document Control | SH | Enforced | Supersede or void material documents. The controller also requires `Materials.Manage`. |
+| 16 | `Equipment.Manage` | Equipment Inventory Management | SH, ANA | Enforced | Manage equipment inventory and chromatography columns, and view or upload equipment documents. |
+| 17 | `Equipment.DocumentControl` | Equipment Document Control | SH | Enforced | Supersede or void equipment documents. |
+| 18 | `Items.Manage` | Items Master Management | SA, SH | Enforced | Create, edit, freeze, unfreeze or delete items and manage their preparation configurations. |
+| 19 | `Items.DocumentUpload` | Item Document Upload | SH | Enforced | Upload controlled documents to an item. |
+| 20 | `MasterData.Manage` | Master Data Management | SA, SH | Enforced | Manage laboratory configuration, including specifications, test definitions, environmental monitoring, water, after cleaning, equipment configuration, media, organisms and the Master Data Workbook. |
+| 21 | `Discussions.View` | Discussions Viewing | SA, SH, REV, ANA, QC, QA, RD | Legacy-only | No endpoint or service checks this code. |
+| 22 | `Discussions.Create` | Discussions Creation | SA, SH, REV, ANA | Legacy-only | No endpoint or service checks this code. |
+| 23 | `Discussions.EditAny` | Discussions Moderation | SH | Enforced | Moderate discussions by editing or deleting other users’ posts and comments or marking posts important. |
+| 24 | `Messages.Use` | Messaging Use | SA, SH, REV, ANA, QA, RD | Legacy-only | No endpoint or service checks this code. |
+| 25 | `System.ViewErrorLog` | Error Log Monitoring | SA | Enforced | Access the technical error log, monitoring and database overview endpoints. |
+| 26 | `System.ViewSecurityAudit` | Security Audit Viewing | SA, QA | Enforced | View login history and security events through the audit endpoints, which also require `Audit.View`. |
+| 27 | `Documents.Register` | Document Master Registration | SH, ANA | Enforced | Register a controlled Document Master. |
+| 28 | `Documents.DraftEdit` | Document Draft Editing | SH, ANA | Enforced | Edit a draft’s metadata and files or cancel a draft revision, subject to document ownership, authorship and controller rules. |
+| 29 | `Documents.RevisionCreate` | Document Revision Creation | SH, ANA | Enforced | Create a revision when you are the document owner, an assigned author, or the Document Controller. |
+| 30 | `Documents.Review` | Document Technical Review | SH, REV, QA | Enforced | Perform technical review when assigned to the revision, subject to the segregation rules in §4.4. |
+| 31 | `Documents.Approve` | Document Revision Approval | SH, REV, QA | Enforced | Record an approval decision when designated as the approver, subject to the segregation rules in §4.4. |
+| 32 | `Documents.PeriodicReview` | Document Periodic Review | SH, REV, QA | Enforced | Perform a periodic review when assigned to the effective document. |
+| 33 | `Documents.TrainingAssign` | Document Training Assignment | SH | Enforced | Assign reading and training and view the full training matrix. |
+| 34 | `Documents.TrainingViewMatrix` | Training Matrix Viewing | SA, SH, REV, QA | Enforced | View and export the full training matrix. |
+| 35 | `Documents.ConfigManage` | Document Control Configuration | SA | Enforced | Manage Document Control types, departments, sections, numbering and settings. |
+| 36 | `Dashboards.LabOverview` | Lab Overview Dashboard | SA, SH, QA, RD | Enforced | View the Section Head dashboard data. |
+| 37 | `Dashboards.Review` | Reviewer Dashboard | SA, SH, REV, QA | Enforced | View the Reviewer dashboard data. |
+| 38 | `Kpi.View` | KPI Dashboard Viewing | SA, SH, QA, RD | Enforced | View and export laboratory KPIs and access workload and workflow profiles. |
+| 39 | `Kpi.ViewTeam` | Team KPI & Workload Viewing | SA, SH, QA | Enforced | See other analysts’ KPI and workload figures when you also hold `Kpi.View`. |
+| 40 | `Kpi.ConfigureProfiles` | KPI Profile Configuration | SA, SH | Enforced | Create and sign workflow profile versions and configure workload settings and availability. |
+| 41 | `Media.Prepare` | Media Lot Preparation | SH, REV, ANA | Enforced | Prepare media lots, record storage moves and mark lots out of stock. |
+| 42 | `Media.Release` | Media Lot Release | SH | Enforced | Sign a decision to release or reject a prepared lot. The media endpoint also requires `Media.Prepare`. |
+| 43 | `Oos.Manage` | OOS Tracking Management | SH | Enforced | Manage OOS groups, investigation documents, investigation sign-offs and retest plans. |
+| 44 | `TestWorkflow.Supervise` | Test Workflow Supervision | SH | Enforced | Override minimum incubation times and reset pathogen sessions, with `TestWorkflow.Execute` also required by the workflow controllers. |
+| 45 | `Samples.ReceiveOwnLab` | Own-Lab Sample Receiving | SH, REV, ANA | Enforced | Receive samples for assigned laboratories. The environmental monitoring, water and after-cleaning receipt and preparation endpoints also check this permission. |
+| 46 | `Samples.Correct` | Sample Correction & Voiding | SH, REV | Enforced | Correct or void sample records and change selected tests or the sample customer. |
+| 47 | `Samples.AssignAnalyst` | Sample Analyst Assignment | SH | Enforced | Assign analysts to samples and test orders and manage section self-assignment settings. |
+| 48 | `Solutions.Prepare` | Solution Preparation | SH, ANA | Enforced | Start, edit, complete, cancel or discard solution preparations and standardize titrants. |
+| 49 | `Hplc.Operate` | HPLC/GC/ICP Operation | SH, ANA | Enforced | Start and manage instrument runs, confirm system suitability, enter replicates and submit runs. |
+| 50 | `WorkingStandards.Qualify` | Working Standard Qualification | SH, ANA | Enforced | Prepare qualifications, attach documents, assign qualifications to runs and enter or submit qualification replicates. |
+| 51 | `Access.Review` | Periodic Access Review | SA, QA | Enforced | List, generate and export periodic access reviews. Findings and signing follow the `Access.Review.Sign` check described below. |
+| 52 | `Access.Review.Sign` | Access Review Decision & Signing | QA | Enforced | With `Access.Review`, record findings and sign access reviews. The sign-off check requires this permission when an active, unlocked user on an active role holds it. If nobody meets those conditions, holders of `Access.Review` can record findings and sign. |
+| 53 | `Api.Manage` | Public API Management | SA | Enforced | Manage public API service accounts, keys, scopes and webhooks. |
+| 54 | `Api.ViewAccessLog` | Public API Access Log Viewing | SA, QA | Enforced | View the public API access log. |
+| 55 | `Audit.Review` | Audit Trail Review & Signing | QA | Enforced | Start a review, record or close findings and sign an audit trail review. The endpoints also require `Audit.View`. |
+| 56 | `CalendarEvent.Manage` | Calendar Event Management | SH, REV | Enforced | Create, edit or cancel calendar events and manage event attachments. |
+| 57 | `Competency.Manage` | Analyst Qualification Management | SH, QC | Enforced | Sign or withdraw analyst qualifications and manage section competency settings. |
+| 58 | `Competency.Override` | Test Competency Override | SH | Enforced | Sign a competency override for a test order. |
+| 59 | `Competency.View` | Analyst Qualification Viewing | SH, REV, ANA, QC, QA | Enforced | View the competency matrix and personal qualifications, and export the matrix. |
+| 60 | `Customers.Manage` | Customer Master Data Management | SA, SH | Enforced | List, create and update customer master records. |
+| 61 | `Data.Export` | Data Export | SH, REV, QC | Enforced | Record table CSV export events and export selected results or Builder reports. Builder and saved report export also require `Reports.Build`. |
+| 62 | `Documents.Reassign` | Document Responsibility Reassignment | SH | Enforced | Transfer a deactivated user’s document responsibilities to an eligible active member of the same department, subject to department access and assignment rules. |
+| 63 | `EmAnalytics.Configure` | Environmental Monitoring Analytics Configuration | SH | Enforced | Configure seasons, trend rules, grades, areas, floor plans and markers. |
+| 64 | `EmAnalytics.View` | Environmental Monitoring Analytics Viewing | SH, REV, ANA, QC, QA | Enforced | View environmental monitoring trends, flora and floor plans and export trends and flora. |
+| 65 | `EquipmentPlan.Approve` | Equipment Plan Approval | SH | Enforced | Sign an equipment plan revision into force. |
+| 66 | `EquipmentPlan.Manage` | Equipment Plan Management | SH | Enforced | Save instrument schedules and generate equipment plan drafts. |
+| 67 | `EquipmentWork.Record` | Equipment Work Recording | SH, REV, ANA | Enforced | Record equipment calibrations and add or void maintenance logbook entries. |
+| 68 | `Erp.ApproveCorrection` | ERP Correction Approval | QA | Enforced | Approve post-decision corrections on ERP-linked samples, release held messages and close manual correction tasks. |
+| 69 | `Erp.Configure` | ERP Integration Configuration | SA | Enforced | Manage integration clients and mappings, and reprocess inbound messages or retry outbound messages. |
+| 70 | `Erp.Monitor` | ERP Integration Monitoring | SA, SH, QA | Enforced | View inbound and outbound messages, message payloads and manual correction tasks. |
+| 71 | `Identification.Configure` | Identification Configuration | SH | Enforced | Manage identification mappings and confidence thresholds. |
+| 72 | `Identification.Confirm` | Identification Decision Confirmation | SH | Enforced | Confirm identification decisions on recorded attempts. |
+| 73 | `Instruments.Configure` | Instrument Connectivity Configuration | SA | Enforced | Save and test instrument formats and access the instrument format list. |
+| 74 | `Instruments.ManageChecks` | Instrument Check Configuration | SH | Enforced | Manage balance daily check settings, including weights and limits. |
+| 75 | `Instruments.Read` | Instrument Data Viewing | SH, REV, ANA, QC, QA | Enforced | View instrument formats, readings, balance check records and pending instrument data. |
+| 76 | `Labels.Configure` | Barcode Label Configuration | SH | Enforced | Change label formats, including sizes, layouts and default copy counts. |
+| 77 | `Labels.Reprint` | Barcode Label Reprinting | SH | Enforced | Reprint barcode labels with a documented reason, subject to the record’s access rules. |
+| 78 | `MaterialCategories.Manage` | Material Category Management | SH | Enforced | Create, change, activate and deactivate material categories. |
+| 79 | `Materials.Release` | Material Stock Lot Release | SH | Enforced | Release a received material stock lot for use. |
+| 80 | `MonitoringPlan.Approve` | Monitoring Plan Approval | SH | Enforced | Approve monitoring plan revisions, close monitoring deviations and provide the second signature for changes that require it. |
+| 81 | `MonitoringPlan.Manage` | Monitoring Plan Management | SH | Enforced | Generate monitoring plan revisions, maintain monitoring settings and calendars, add manual entries, skip occurrences and request window changes. |
+| 82 | `MonitoringPlan.View` | Monitoring Plan Viewing | SA, SH, REV, ANA, QC, QA | Enforced | View the annual monitoring plan, its calendar and occurrences, and equipment calendar and history. |
+| 83 | `Notifications.Configure` | Notification & Escalation Configuration | SH, QC | Enforced | Set mandatory notification types and configure escalation rules and working hours. |
+| 84 | `Oos.Contribute` | OOS Investigation Contribution | SH, ANA | Enforced | Add analyst statements and answer investigation checklists. |
+| 85 | `Oos.RequestDeviation` | OOS Deviation Request | QA | Enforced | Request a deviation from an OOS investigation. |
+| 86 | `Oos.View` | OOS Investigation Viewing | SH, REV, ANA, QC, QA | Enforced | View OOS investigations, access investigation documents and export investigation PDFs. |
+| 87 | `Quality.Approve` | Quality Record Approval | QA | Enforced | Approve quality records, verify completion, check effectiveness, close or cancel records, and decide due-date extensions. |
+| 88 | `Quality.Investigate` | Quality Record Investigation | SH | Enforced | Investigate deviations or complaints, write CAPA plans and assess change impacts, subject to the record’s workflow checks. |
+| 89 | `Quality.LabConclude` | Quality Laboratory Conclusion | SH, QC | Enforced | Sign laboratory conclusions on deviations and laboratory reports on complaints. |
+| 90 | `Quality.Raise` | Quality Record Initiation | SH, REV, ANA, QC, QA | Enforced | Raise deviations, propose change controls, and add links and attachments to quality records when authorized. |
+| 91 | `Quality.View` | Quality Record Viewing | SH, REV, ANA, QC, QA | Enforced | View deviations, CAPAs, change controls and complaints within the applicable scope. |
+| 92 | `Reports.Build` | Report Building | SH, REV, ANA, QC, QA | Enforced | Discover datasets, preview and save scoped reports, and schedule reports for yourself. Export also requires `Data.Export`. |
+| 93 | `Reports.Share` | Report Sharing | SH, QC, QA | Enforced | Share saved reports and schedule them for other recipients. These endpoints also require `Reports.Build`. |
+| 94 | `Retention.ApproveDisposal` | Retained Sample Disposal Approval | QA | Enforced | Approve retained sample disposal requests. |
+| 95 | `Retention.Manage` | Retained Sample Management | SH | Enforced | Manage retained sample storage locations and retention rules, and correct retained sample records. |
+| 96 | `Retention.Move` | Retained Sample Movement | SH, ANA | Enforced | Register samples, put them away, take them out, return them and record withdrawals. |
+| 97 | `Retention.View` | Retained Sample Viewing | SH, REV, ANA, QC, QA | Enforced | View retained samples, storage locations and custody records. |
+| 98 | `Review.Configure` | Review Settings Configuration | SH | Enforced | Manage a laboratory section’s near-expiry window for review exceptions. |
+| 99 | `samples.prepare` | Sample Preparation | SH, REV, ANA | Enforced | Record, confirm or batch-confirm sample preparation. |
+| 100 | `Sections.ConfigureAll` | Cross-Section Configuration | SA | Enforced | Extend configuration access to all laboratory sections when the feature uses configuration scope. |
+| 101 | `Sections.ViewAll` | Cross-Section Read Access | SA, QA, RD | Enforced | Read records across laboratory sections without section membership, subject to the feature’s other access checks. |
+| 102 | `Solutions.Release` | Prepared Solution Release | SH, REV | Enforced | Release a prepared solution for use. |
+| 103 | `Stability.Approve` | Stability Approval | RD | Enforced | Approve or return protocols, amendments and reports, discontinue studies and maintain storage conditions. |
+| 104 | `Stability.Manage` | Stability Study Management | SH | Enforced | Draft and author protocols and amendments, assign chambers, link time-zero results and prepare stability reports. |
+| 105 | `Stability.Pull` | Stability Pull Execution | SH, ANA | Enforced | Place and move stability inventory, execute pulls and record chamber excursions. |
+| 106 | `Stability.View` | Stability Study Viewing | SH, REV, ANA, QC, QA, RD | Enforced | View stability protocols, inventory, results, trends and storage conditions within the permitted scope. |
+| 107 | `System.ConfigureSettings` | System Settings Configuration | SA | Enforced | Manage operating settings and administrative integrations and access administrative features during maintenance mode. |
+| 108 | `System.ManageJobs` | Background Job Management | SA | Enforced | View job status and run history and manually run housekeeping jobs that support manual execution. |
+| 109 | `TableViews.Share` | Table View Sharing | SH, QC | Enforced | Share saved table views with laboratory sections you belong to. |
+| 110 | `tests.not-applicable.final-approve` | Not-Applicable Test Final Approval | QC | Enforced | Give final approval to a Section Head-approved not-applicable test request as a different signer. |
+| 111 | `tests.not-applicable.manage` | Not-Applicable Test Management | SH | Enforced | Create, give the first approval to, or withdraw a not-applicable test request. |
+| 112 | `tests.outsource` | Test Outsourcing | SH | Enforced | Outsource a test to an external laboratory. The workflow endpoint also requires `TestWorkflow.Execute`. |
+| 113 | `Tests.SelfAssign` | Test Self-Assignment | ANA | Enforced | Take eligible unassigned tests in your own section when self-assignment is enabled and release them while nothing is recorded on them. |
 
 ---
 
 ### 4.4 Segregation of Duties
-The system compares the people who did the work, not their roles. **System Administrators and Section Heads are not exempt.** A user is treated as having performed a test if they were the assigned analyst, prepared the sample, or entered or submitted results or observations for it. For environmental monitoring, water, and after-cleaning samples, the user who confirms preparation counts as having performed the tests.
+
+#### Role permission changes
+The Roles screen rejects a permission set that combines `Users.Manage` or `Roles.Manage` with any code in the system's GxP execution and approval list. The list includes sample receiving, correction, preparation, assignment, review and approval, as well as test execution and supervision, laboratory release and specified document and plan sign-offs. Configuration and master-data permissions sit outside these two lists. As recorded in CONF-040, the System Administrator and Section Head share laboratory configuration and master-data responsibilities. Their exact default grants and section scope are shown in §4.3.
+
+The independence check applies to every QA or R&D Manager base type and to any role holding `Audit.Review`, `Access.Review.Sign`, `Quality.Approve`, `Erp.ApproveCorrection`, `Stability.Approve` or `Retention.ApproveDisposal`. Such a role cannot hold `Users.Manage`, `Roles.Manage` or any code on the GxP execution and approval list, with exceptions for `Documents.Review` and `Documents.Approve`. The check also forbids `Sections.ConfigureAll`, `System.ConfigureSettings`, `MasterData.Manage`, `Items.Manage`, `Documents.ConfigManage`, `Kpi.ConfigureProfiles`, `Signatures.Manage`, `System.ManageJobs` and `Review.Configure`. These checks run before the server signs or saves a permission change. Document assignments and record-level segregation still apply to document review and approval.
+
+#### Work performed on a record
+The record checks compare the people who performed, reviewed and approved the work, including users with the System Administrator or Section Head base type. A user is treated as having performed a test if they were the assigned analyst, prepared the sample, or entered or submitted results or observations for it. For environmental monitoring, water, and after-cleaning samples, the user who confirms preparation counts as having performed the tests.
 
 | Action | Rule | Message shown |
 |---|---|---|
@@ -585,13 +666,13 @@ The system compares the people who did the work, not their roles. **System Admin
 <!-- WF-ROLES-001 -->
 ### 4.5.1 Create a Custom Role
 #### Purpose
-Define a new role with its own set of permissions, based on one of the four base role types.
+Define a new role with its own set of permissions, based on one of the seven base role types in §4.2.
 
 #### Who can use it
 Requires the *Role & Permission Management* permission (by default: System Administrator).
 
 #### Before you start
-Decide which base role type (System Administrator, Section Head, Reviewer, or Analyst) fits the role. The base type cannot be changed later and it decides the dashboard and the role-type rules described in 4.3.
+Decide which base role type listed in §4.2 fits the role. The base type cannot be changed later and it decides the dashboard and the role-type rules described in §4.2 and §4.4.
 
 #### What you see
 - **ADMINISTRATION** > **Roles**: a list with columns **Role**, **Type**, **Status**, and **Users**, a search field "Search by role name...", and the button **Create Role**.
@@ -603,9 +684,9 @@ Decide which base role type (System Administrator, Section Head, Reviewer, or An
 1. In the sidebar, open **ADMINISTRATION** > **Roles**.
 2. Click **Create Role**.
 3. On the **Name** step, enter the **Role Name** (required) and an optional **Description**. Click **Next**.
-4. On the **Base Type** step, choose one of the options **SystemAdministrator**, **SectionHead**, **Reviewer**, or **Analyst** (default: Analyst). Click **Next**.
+4. On the **Base Type** step, choose one of the options **System Administrator**, **Section Head**, **Reviewer**, **Analyst**, **QC Manager**, **QA**, or **R&D Manager** (default: Analyst). Click **Next**.
 5. On the **Permissions** step, tick the permissions to grant. To start from an existing role, choose it in **Or clone permissions from any existing role:**. Each permission shows an **Enforced** or **Legacy-only** label. Click **Next**.
-6. On the **Review** step, check the name, description, base type, and the chosen permissions, then click **Create Role**.
+6. On the **Review** step, check the role details and chosen permissions. Enter the reason, click **Create Role**, and confirm the permission grants with your password.
 
 #### System behavior
 The system creates the role and saves the ticked permissions. The new role appears in the Roles list as a **Custom** role with status **Active**.
@@ -619,7 +700,7 @@ The system creates the role and saves the ticked permissions. The new role appea
 
 > **Note for reviewers:** Creating a role is done in two separate saves, so an interruption can leave the base-type defaults in place. (GAP-107)
 
-> **Note for reviewers:** Role and permission changes are recorded in the audit trail but are not electronically signed, need no reason, and need no second person. Nothing prevents removing the *Role & Permission Management* permission from the System Administrator or Section Head role. (GAP-009)
+> **Note for reviewers:** Role permission changes require a reason and electronic signature. The administration continuity check protects the permissions needed to keep the system administrable. (GAP-009)
 
 ---
 
@@ -643,12 +724,12 @@ Requires the *Role & Permission Management* permission (by default: System Admin
 1. In the **Roles** list, click the role.
 2. Change **Name** or **Description** if needed.
 3. In **Permissions**, tick or untick permissions.
-4. Click **Save Changes**.
+4. Enter the reason and click **Save Changes**. Confirm permission changes with your password.
 
 To delete a custom role: click **Delete Role** and confirm the question `Delete role "{name}"? This cannot be undone.`
 
 #### System behavior
-The system saves the changes and records in the audit trail which permissions were granted and revoked. Users who hold the role receive the new permissions when their access next renews, normally within 15 minutes. Changing the permissions does not change the role's base type.
+The system saves the changes and records in the audit trail which permissions were granted and revoked. Users who hold the role receive the new permissions when a new access token is issued. Changing the permissions does not change the role's base type.
 
 #### Validation
 - "Role name is required."
@@ -1106,7 +1187,7 @@ The Dashboard is the home screen after sign-in. MicroLIMS shows one of four dash
 - Reviewer: the **Reviewer Command Center**.
 - Section Head, and any other role type: the **Section Head Command Center**.
 
-The data on a dashboard follows your permissions and your laboratory assignment. The Reviewer dashboard needs the *Reviewer Dashboard* permission (by default: System Administrator, Section Head, Reviewer), and the Section Head dashboard needs the *Lab Overview Dashboard* permission (by default: System Administrator, Section Head). The Analyst dashboard is available to users with the Analyst base role type only.
+The data on a dashboard follows your permissions and your laboratory assignment. The Reviewer dashboard needs the *Reviewer Dashboard* permission (by default: System Administrator, Section Head, Reviewer, QA), and the Section Head dashboard needs the *Lab Overview Dashboard* permission (by default: System Administrator, Section Head, QA, R&D Manager). The Analyst dashboard is available to users with the Analyst base role type only.
 
 Dashboards cannot be exported.
 
@@ -1345,7 +1426,7 @@ To reply: choose the conversation, type in the message box, and press Enter.
 Share questions, decisions, and knowledge with colleagues in posts and comments, sorted into categories.
 
 #### Who can use it
-Every signed-in user. The *Discussions Viewing* and *Discussions Creation* permissions have no effect. Authors can always edit and delete their own posts and comments. Marking a post important, editing or deleting other people's posts, and editing other people's comments needs the *Discussions Moderation* permission (by default: System Administrator, Section Head).
+Every signed-in user. The *Discussions Viewing* and *Discussions Creation* permissions have no effect. Authors can always edit and delete their own posts and comments. Marking a post important, editing or deleting other people's posts, and editing other people's comments needs the *Discussions Moderation* permission (by default: Section Head).
 
 #### What you see
 - The screen **Discussions & Knowledge Sharing** (open **Discussions** from the account menu) with the button **New Discussion**.
@@ -1477,7 +1558,7 @@ Open to every signed-in user. It searches results in your laboratory sections.
 ### 10.4 Audit Trail Search
 
 #### Audit Trail (Audit Search)
-Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head).
+Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head, QA).
 - **From Date** and **To Date**.
 - **Action**: **All Actions**, **Create**, **Update**, **Delete**.
 - **Entity Category**: **All Entities** and the record types, each shown as a name with its internal key in brackets.
@@ -1547,7 +1628,7 @@ Needs the *Error Log Monitoring* permission (by default: System Administrator).
 View, search, filter, and monitor incoming and in-progress laboratory samples across table, card, and kanban views, inspect workload summary indicators, and access sample-level actions.
 
 #### Who can use it
-Requires the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head, System Administrator) or both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head, System Administrator). Holders of the own-lab permission work with the laboratory sections they belong to; holders of both permissions can receive for any laboratory section. Row actions have their own permissions: **Assign Analyst** (*Assign responsible analyst* permission; by default Section Head, System Administrator), **Add Laboratory** (global sample receiving permission) and the edit icon and **Void Sample** (*Sample correction & voiding* permission; by default Section Head, Reviewer, System Administrator).
+Requires the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head) or both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head). Holders of the own-lab permission work with the laboratory sections they belong to; holders of both permissions can receive for any laboratory section. Row actions have their own permissions: **Assign Analyst** (*Assign responsible analyst* permission; by default Section Head, System Administrator), **Add Laboratory** (global sample receiving permission) and the edit icon and **Void Sample** (*Sample correction & voiding* permission; by default Section Head, Reviewer, System Administrator).
 
 #### Before you start
 You must be signed in with an account that holds one of the receiving permissions above.
@@ -1642,7 +1723,7 @@ You must be signed in with an account that holds one of the receiving permission
 Provide a read-only cross-laboratory overview of every received sample across both Microbiology and Physicochemical laboratories, showing overall sample progress and the specific workflow stage in each laboratory.
 
 #### Who can use it
-Requires the *Cross-lab sample tracking* permission (by default: Section Head, System Administrator).
+Requires the *Cross-lab sample tracking* permission (by default: Section Head, System Administrator, QA, R&D Manager).
 
 #### Before you start
 Samples must be registered in the system with at least one test order created.
@@ -1701,7 +1782,7 @@ Samples must be registered in the system with at least one test order created.
 Modify administrative and traceability details of a received sample under electronic signature control and audit trail recording before testing results are submitted for review.
 
 #### Who can use it
-Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer, System Administrator).
+Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer).
 
 #### Before you start
 - The sample must be in **Received** or **Under Testing** status. Once any test of the sample is submitted for review, the sample record is locked and cannot be edited.
@@ -1783,7 +1864,7 @@ The system enforces the following exact validation rules:
 Strike an erroneously created or invalid sample and all of its current (non-superseded) tests, including tests that are already approved or rejected, from active laboratory workflows under electronic signature and audit trail tracking.
 
 #### Who can use it
-Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer, System Administrator).
+Requires the *Sample correction & voiding* permission (by default: Section Head, Reviewer).
 
 #### Before you start
 The sample must not already be in Voided status.
@@ -1837,8 +1918,8 @@ The system enforces the following exact validation rules:
 Register incoming samples of Finished Product, Raw Material, or Packaging Material, assign the destination laboratory sections, and automatically generate test orders for all configured laboratory tests.
 
 #### Who can use it
-- Users who hold both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head, System Administrator) can receive for any laboratory section.
-- Users with the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head, System Administrator) can receive samples only for the laboratory sections where they hold an active membership.
+- Users who hold both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head) can receive for any laboratory section.
+- Users with the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head) can receive samples only for the laboratory sections where they hold an active membership.
 
 > **Note for reviewers:** Users who hold *Global sample receiving* alone cannot receive Product, Raw Material, or Packaging Material samples because the endpoint also requires *Own-lab sample receiving*. Whether this requirement is intended has not been confirmed. (GAP-909)
 
@@ -2174,7 +2255,7 @@ A sample must be registered in the system through sample receiving or preparatio
 Add an additional laboratory section (such as the Physicochemical Laboratory to an existing Microbiology sample, or vice versa) to a registered Product, Raw Material, or Packaging Material sample under electronic signature control.
 
 #### Who can use it
-Requires the *Global sample receiving* permission (by default: Section Head, System Administrator).
+Requires the *Global sample receiving* permission (by default: Section Head).
 
 #### Before you start
 - The sample must belong to the Product, Raw Material, or Packaging Material category (a laboratory cannot be added to Environmental Monitoring, Water, or After Cleaning samples).
@@ -2236,7 +2317,7 @@ The sample appears in the added laboratory's register. If preparation is needed 
 Assign or reassign a designated laboratory analyst to every current test order that is not Approved or Rejected (including tests whose results are already entered, and voided or cancelled tests) on a sample, or clear an existing assignment so that any authorized analyst may prepare the sample.
 
 #### Who can use it
-Requires the *Sample analyst assignment* permission (by default: Section Head, System Administrator).
+Requires the *Sample analyst assignment* permission (by default: Section Head).
 
 #### Before you start
 The sample must be within the user's laboratory section scope.
@@ -2333,7 +2414,7 @@ Users who are members of the relevant laboratory section. The system blocks the 
   - With one sample selected or several checked: **Laboratory Register (N of M)**, page sizes 25, 50, 100.
   - Empty list: "No matching samples found."
 - Selected-sample panel (shown when exactly one sample is selected). Header buttons in order: **Sample Summary**, **Audit History**, **Edit Details**, **Void Sample**, **Prepare Sample** (only when preparation is outstanding) and **Deselect**.
-  - **Edit Details** and **Void Sample** need the *Correct samples* permission (by default: Section Head, Reviewer, System Administrator). **Edit Details** is disabled once the sample has been submitted for review. **Void Sample** is not shown once the sample is voided.
+  - **Edit Details** and **Void Sample** need the *Correct samples* permission (by default: Section Head, Reviewer). **Edit Details** is disabled once the sample has been submitted for review. **Void Sample** is not shown once the sample is voided.
   - Information cards: **ASSIGNED TO**, **PREP STATUS**, **CAUSE OF TESTING**, **BATCH NUMBER**, **CONTROL NUMBER**, **RECEIVED AT**, **SAMPLED BY**, **SAMPLE QTY**, **STORAGE**, **EXP DATE**, **CATEGORY**, plus one category-specific card: **STAGE** (Product), **SAMPLING POINT** (Water), **PREV PRODUCT** (After Cleaning), otherwise **MFG DATE**.
   - For item-based samples, links to the item documents **SOP** and **Verification Report**. When opening a test workflow dialog on an item-based sample, the dialog also displays the captured SOP method and revision (`Method: {code} rev. {revision} · {title} · Effective {date}`), the reason it was not recorded (`SOP not recorded: {reason}`), or `Not recorded (before {date})` for pre-capture records, and shows a notice if a newer revision of that SOP became effective while the test was running. *(Draft — pending approval)*
   - When preparation is outstanding, the banner **Sample Needs Preparation** with the text "Record the sample preparation and sign for it before starting laboratory tests." (Product, Raw Material, Packaging Material) or "Test locations and configuration must be completed before starting laboratory tests." (other categories), and the button **Start Preparation**.
@@ -2561,7 +2642,7 @@ The prepared samples unlock the **Compatible Actions** section for grouped incub
 Choose one released media lot and one suitable incubator and start incubation for compatible tests of several prepared samples together.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Two or more samples are ticked in the register.
@@ -2638,7 +2719,7 @@ Plates stay in incubation until the minimum time has passed; the tests then appe
 Let a supervisor bypass the minimum incubation time of one test so that results can be recorded before that time has passed.
 
 #### Who can use it
-Requires the *Supervise test workflows* permission (by default: Section Head, System Administrator).
+Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
 An incubation must be open on the test and its minimum time must not yet have passed.
@@ -2734,7 +2815,7 @@ Later samples of the item show the configuration in the confirm form (see 14.2).
 Choose a released media lot and a suitable incubator to start the plate incubation of one microbiological count test after preparation is confirmed.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared. Tests of the FP section need no preparation.
@@ -2801,7 +2882,7 @@ The plates stay in the incubator. The dialog shows the temperature range, durati
 Move the plates of a two-stage count test from the first incubator to a second one for the Stage 2 incubation.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Stage 1 has reached its minimum incubation time, or a supervisor used **Skip Wait**.
@@ -2847,7 +2928,7 @@ Result entry opens when the Stage 2 incubation period has ended.
 Record plate counts (CFU) or the observations TNTC and Uncountable, let the system calculate the result using the dilution factor and the average of the plates, and compare it with the limits.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Incubation is complete. For a single-stage test the screen enables **Calculate** only when it considers the incubation ready (or after **Skip Wait**). For a two-stage test the end of the Stage 2 window must have passed.
@@ -2944,7 +3025,7 @@ The test shows its result and status in the workspace. When all tests of the sec
 Enter plate counts for all rooms, sampling points or machine parts of a test in one grid. The system calculates the averages and statuses and a summary of the worst result.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Incubation is started for the test. If the template has several incubation windows, all earlier windows must be closed.
@@ -3009,7 +3090,7 @@ The location results and the batch summary are stored and the test waits for tec
 Record, for every monitored location, whether pathogen growth was observed.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 The test is on its final incubation window and the minimum incubation time has passed (or **Skip Wait** was used).
@@ -3056,7 +3137,7 @@ The test waits for technical review once the other tests of the section are comp
 Record "Complies" or "Does not comply" for each parameter of a qualitative physicochemical test, with an electronic signature.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). Details of the other physicochemical panels are in the physicochemical sections of this guide.
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). Details of the other physicochemical panels are in the physicochemical sections of this guide.
 
 #### Before you start
 - The sample's item has specifications of the qualitative or presence/absence kind for the test.
@@ -3124,7 +3205,7 @@ The test waits for technical review.
 Understand the steps of a qualitative pathogen test opened from its test card: broth enrichment, selective plating, confirmatory plating and biochemical test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is received and its preparation is confirmed.
@@ -3158,7 +3239,7 @@ Step: Waiting, then **Incubating**, then **Ready**. Status: Pending, then In Pro
 Start the pre-enrichment or selective broth incubation, or link the test to the shared TSB tube already running for the sample.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared.
@@ -3215,7 +3296,7 @@ The broth step is complete and the test moves to selective plating.
 Plate the enriched broth on selective agar, incubate, and record what is seen to decide whether the target is absent or presumptively present.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The broth step is complete.
@@ -3275,7 +3356,7 @@ Presumptive positive: set up confirmatory plating. Target absent: the test waits
 Plate on the permitted confirmatory media, record the plate observations, and decide whether to conclude as Detected or continue with the biochemical test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Selective plating was recorded as **Growth matching expected appearance**.
@@ -3340,7 +3421,7 @@ Concluded as Detected: the test waits for review. Otherwise the analyst does the
 Record the biochemical identification result and finish the pathogen test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The preceding step was conforming: a confirmatory result where all media conformed or that was inconclusive, or a selective plating with growth matching the expected appearance.
@@ -3388,7 +3469,7 @@ The test is complete and cannot be changed by the analyst; it waits for technica
 Run the pathogen tests of one sample across all its locations in one workspace: shared TSB enrichment, a Location × Test grid of primary observations, confirmatory plating for flagged locations, and completion.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared and its monitoring locations exist.
@@ -3454,7 +3535,7 @@ The sample goes to the technical reviewer.
 Let a supervisor clear all entries of a sample's testing session so that the tests can be started again. The reset applies to every test order of the sample, including count tests, physicochemical tests and superseded orders, not only the pathogen tests.
 
 #### Who can use it
-Requires the *Supervise test workflows* permission (by default: Section Head, System Administrator).
+Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
 The sample is not **Voided** or **Rejected**.
@@ -3536,7 +3617,7 @@ All current (non-superseded) tests of the laboratory section must reach the **Re
 Check the recorded test results of a laboratory section and apply an electronic signature confirming that the technical review is complete.
 
 #### Who can use it
-Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head, System Administrator). You must be assigned to the laboratory section being reviewed (users with unrestricted access are not limited to assigned sections).
+Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head). You must be assigned to the laboratory section being reviewed (users with unrestricted access are not limited to assigned sections).
 
 #### Before you start
 - The laboratory section must be in **Under review** status. Otherwise the system shows: "Sample must be under review before it can be reviewed."
@@ -3700,7 +3781,7 @@ Users with the permission `Review.Configure`. The Section Head role holds it for
 Send a count test or a physicochemical result-entry test back to the assigned analyst for a recount or result re-entry before the review is signed. The current count readings or active analysis entries are set aside and the test returns to testing.
 
 #### Who can use it
-Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head, System Administrator). You must be assigned to the laboratory section of the test.
+Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head). You must be assigned to the laboratory section of the test.
 
 #### Before you start
 - The test is a count test or a physicochemical result-entry test whose result is entered. Pathogen, location (EM/Water/After Cleaning) and biochemical tests do not offer the button.
@@ -3763,7 +3844,7 @@ The analyst recounts or re-enters the readings in the testing workspace. When al
 Order a retest of selected tests as a Section Head decision. The selected tests are superseded on the original sample and one new retest sample, linked to the original, receives new copies of them.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.
@@ -3832,7 +3913,7 @@ The new retest sample appears in the testing workspace and goes through testing,
 Order two new samples, each holding copies of the selected tests, to be tested by two different analysts. This is the decision **New Sample Required: Close and request new sample**.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). The list of analysts is loaded only for users holding the *Sample Analyst Assignment* permission (by default: Section Head, System Administrator); otherwise the screen shows "The list of eligible analysts could not be loaded. Close and reopen this sample to try again." You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). The list of analysts is loaded only for users holding the *Sample Analyst Assignment* permission (by default: Section Head); otherwise the screen shows "The list of eligible analysts could not be loaded. Close and reopen this sample to try again." You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.
@@ -3922,7 +4003,7 @@ The sample status is then recomputed from all of its sections.
 Release a laboratory section whose results conform to specification, with the Section Head's electronic signature and optional certificate remarks.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**, which follows a signed technical review (§17). Otherwise: "Sample must be under approval before a decision can be made."
@@ -4001,7 +4082,7 @@ View or print the sample report and the Certificate of Analysis (see §21). If t
 Reject a laboratory section whose results do not conform to specification, using the option **Not Conform (Final Conclusion): Close this sample**.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section.
 
 #### Before you start
 - The laboratory section must be **Under approval**.
@@ -4046,7 +4127,7 @@ If another laboratory still has open tests on the sample, it can continue or use
 Stop the remaining open tests of your laboratory section after another laboratory section has rejected the sample.
 
 #### Who can use it
-Requires the *Sample Release Approval* permission (by default: Section Head, System Administrator). You must be assigned to the laboratory section being closed.
+Requires the *Sample Release Approval* permission (by default: Section Head). You must be assigned to the laboratory section being closed.
 
 #### Before you start
 - Another section of the sample must be **Rejected**. Otherwise: "Testing can be closed only after another laboratory rejected the sample."
@@ -4386,7 +4467,7 @@ MicroLIMS does not have a separate sterility test step or record, although the w
 Set up each dehydrated medium as a media product: its name and unique product code (the code is the first part of every lot number), the time and temperature pairs it can be incubated at, and its evaluation configuration (Growth Promotion or Indication / Inhibition, recovery limits and challenge organisms).
 
 #### Who can use it
-Requires the *Master Data Management* permission (by default: Section Head, System Administrator). Changing a media product code is different: it is limited to users whose role type is Section Head. A System Administrator cannot change a code, even though that role holds every permission by default.
+Requires the *Master Data Management* permission (by default: Section Head, System Administrator). Changing a media product code is different: it is limited to users whose role type is Section Head. A System Administrator can use Master Data Management to edit the other media master data.
 
 #### Before you start
 - Make sure the challenge organisms you need exist in the Organisms list (§32).
@@ -4490,7 +4571,7 @@ Media products, conditions and configurations have no status; they stay in place
 Prepare a media lot from dehydrated media stock, record the sterilisation (autoclave) details, deduct the used weight from stock, and create the lot's evaluation automatically.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator). The stock and equipment lists in the dialog also need *Material Stock Management* (by default: Section Head, Analyst, System Administrator).
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst). The stock and equipment lists in the dialog also need *Material Stock Management* (by default: Section Head, Analyst).
 
 #### Before you start
 - A dehydrated-media stock lot must exist in Materials Stock, in stock (not depleted or expired), linked to a media product, with a current Certificate of Analysis (COA) and enough quantity.
@@ -4573,7 +4654,7 @@ Analysts carry out the evaluation challenges (§22.3).
 Evaluate a prepared lot. Each challenge organism is given a working source (a reference cryovial batch or a lyophilized disk), incubated, read and judged. The evaluation types are Growth Promotion (recovery compared with a reference lot), Indication, Inhibition and Enrichment.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator), within your laboratory sections. Choosing the working source also loads cryovial and stock lists, which need the *Cryovial Management* and *Material Stock Management* permissions.
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst), within your laboratory sections. Choosing the working source also loads cryovial and stock lists, which need the *Cryovial Management* and *Material Stock Management* permissions.
 
 #### Before you start
 - The lot must have its evaluation (created automatically at preparation).
@@ -4669,7 +4750,7 @@ For each challenge:
 Release a conforming lot for routine testing with a signed decision, or reject it.
 
 #### Who can use it
-Requires the *Media Lot Release* permission (by default: Section Head, System Administrator). The buttons are hidden from users without it.
+Requires the *Media Lot Release* permission (by default: Section Head). The buttons are hidden from users without it.
 
 #### Before you start
 - The lot must show **Awaiting Approval** (evaluation completed and Conform).
@@ -4744,7 +4825,7 @@ A released lot can be stored (§22.5) and chosen in test screens (§14, §15).
 Record where released media is stored, move stock between places, and mark a lot out of stock.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - The lot must show **Released** and still be active.
@@ -4820,7 +4901,7 @@ The lot stays in the register and in the **Approved Media** tab until it is out 
 Review or print the history of one lot: identity, preparation, evaluation, signatures and archived copies.
 
 #### Who can use it
-Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst, System Administrator) to load the data.
+Requires the *Media Lot Preparation* permission (by default: Section Head, Reviewer, Analyst) to load the data.
 
 #### What you see
 - Open the lot in **Media Preparation & Evaluation** and click **View Lot Record**. The record opens in a new tab.
@@ -5032,7 +5113,7 @@ Analysts start incubation for each test (§23.4).
 Choose the media lot and incubator and start the incubation of each EM test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator). **Skip Wait** needs the supervisor permission (by default: Section Head, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst). **Skip Wait** needs the supervisor permission (by default: Section Head).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -5083,7 +5164,7 @@ After the final window, enter the plate readings (§23.5).
 Enter the colony counts (or growth observations for a pathogen test) for all rooms in one grid, see each room's status against its limits, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).
@@ -5355,7 +5436,7 @@ Analysts start incubation for each test (§24.4).
 Choose the media lot and incubator and start the incubation of each water test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -5373,7 +5454,7 @@ Requires the *Test Workflow Execution* permission (by default: Section Head, Rev
 1. Choose the **Media batch**.
 2. Choose the **Stage 1 Incubator**.
 3. Click **Start Incubation**.
-4. Wait for the required time. The dialog shows "Incubation in progress" and "Expected reading: {datetime}". A user with the supervisor permission (by default: Section Head, System Administrator) can click **Skip Wait**, which asks for no reason or password.
+4. Wait for the required time. The dialog shows "Incubation in progress" and "Expected reading: {datetime}". A user with the supervisor permission (by default: Section Head) can click **Skip Wait**, which asks for no reason or password.
 
 #### System behavior
 - The test changes from Pending to **Incubating** and the sample changes from **Received** to **Under Testing** at the first incubation start.
@@ -5399,7 +5480,7 @@ After incubation, enter the plate readings (§24.5).
 Enter the colony counts for all sampling points in one grid, see the average and status of each point, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).
@@ -5651,7 +5732,7 @@ Analysts start incubation for each test (§25.4).
 Choose the media lot and incubator and start the incubation of each swab, rinse or pathogen test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator). **Skip Wait** needs the supervisor permission (by default: Section Head, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst). **Skip Wait** needs the supervisor permission (by default: Section Head).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -5696,7 +5777,7 @@ After incubation, enter the counts or growth observations (§25.5).
 Enter the swab and rinse counts (or growth observations for a pathogen test) for all parts in one grid, see the status of each part, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).
@@ -5777,7 +5858,7 @@ MicroLIMS does not record a passage number or generation count for reference str
 See the working cryovial batches, their approval status, remaining vials and expiry, and start the actions on a batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 Make sure the reference organisms exist in the Organisms list (§32).
@@ -5819,7 +5900,7 @@ The approval status is **Pending Review**, **Approved** or **Rejected**. A batch
 Prepare a working cryovial batch from a lyophilized microorganism stock lot, record the physical check, the storage freezer and the identity confirmation on released media.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator). The stock and freezer lists in the dialog also need *Material Stock Management* and *Equipment Inventory Management* (by default: Section Head, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst). The stock and freezer lists in the dialog also need *Material Stock Management* and *Equipment Inventory Management* (by default: Section Head, Analyst).
 
 #### Before you start
 - A lyophilized microorganism stock lot must be in stock in Materials Stock, with an organism set, a current Certificate of Analysis (COA), no expiry in the past and enough discs.
@@ -5903,7 +5984,7 @@ A user with the approval permission, other than the preparer, approves or reject
 Release a prepared batch for use with a signature, or reject it.
 
 #### Who can use it
-Requires the *Cryovial Batch Approval* permission (by default: Section Head, System Administrator).
+Requires the *Cryovial Batch Approval* permission (by default: Section Head).
 
 #### Before you start
 - The screen offers **Approve** and **Reject** only for a pending batch that is not destroyed (the server itself checks only that the batch is still pending).
@@ -5956,7 +6037,7 @@ Thaw, move or destroy as needed (§26.4).
 Record the use of a vial, change the storage place of a batch, or decommission a batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 - Thaw: the batch must be **Approved**, not destroyed, not expired and have vials left.
@@ -6025,7 +6106,7 @@ All thaw events and moves appear in the batch record (§26.5).
 Review or print the history of one batch.
 
 #### Who can use it
-Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst, System Administrator) to load the data.
+Requires the *Cryovial Management* permission (by default: Section Head, Reviewer, Analyst) to load the data.
 
 #### What you see
 - Choose **View laboratory report record** in the row menu. The record opens in a new tab.
@@ -6057,7 +6138,7 @@ Physicochemical testing is done from the **Physicochemical Laboratory** group of
 Find the physicochemical test orders assigned to you and open the test dialog in which the result is recorded and signed.
 
 #### Who can use it
-Recording results requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). What you can open depends on your laboratory section and on the physicochemical areas assigned to you.
+Recording results requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). What you can open depends on your laboratory section and on the physicochemical areas assigned to you.
 
 #### Before you start
 - The sample has been received in the Physicochemical laboratory.
@@ -6089,7 +6170,7 @@ The sample section moves to **Under Review** when all of its tests have a signed
 Record and sign results for direct measurements, gravimetric determinations (**Loss on Drying** or **Ash / Residue**) and qualitative observations.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The test order is not superseded and is not already at the ready, reviewed or approved step ("Test order N is already at X - its workflow can no longer be submitted against.").
@@ -6170,7 +6251,7 @@ The result cannot be edited. When all tests of the sample section are ready, the
 Record titration tests (direct or residual, including Karl Fischer) using a standardized titrant, calculate the result, acknowledge a due titrant when allowed, and sign the result.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). Standardizing the titrant needs a different permission (section 28.2).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). Standardizing the titrant needs a different permission (section 28.2).
 
 #### Before you start
 - All the order-level conditions listed in section 27.2 apply.
@@ -6263,7 +6344,7 @@ Review and approval of the sample follow as in section 27.2. The person who reco
 Record tests that are evaluated in stages. When the first stage does not give a final answer, the same test continues with more units in a second (and for dissolution a third) stage. Each stage is signed separately.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - All the order-level conditions listed in section 27.2 apply.
@@ -6361,7 +6442,7 @@ As in section 27.2: review and approval follow once all tests of the sample sect
 Start an HPLC run on an instrument, enter and confirm system suitability (SST), assign sample tests, enter replicate weights and peak responses, upload evidence, send each sample for review with a signature, and complete or abandon the run.
 
 #### Who can use it
-Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator). The pages can be opened by any signed-in user. Instruments and methods are limited to your laboratory section.
+Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head). The pages can be opened by any signed-in user. Instruments and methods are limited to your laboratory section.
 
 #### Before you start
 - The instrument is an HPLC instrument with no open run ("\"X\" already has an open run."), its calibration is not overdue ("Calibration overdue since yyyy-MM-dd.") and its inventory status is not Out of Service or Retired ("Equipment is X.").
@@ -6491,7 +6572,7 @@ The reviewer and approver work on the sample in the testing workspace, where the
 Run gas chromatography on a GC instrument. The GC Workspace uses the same screens and steps as the HPLC Workspace (section 27.5); this section lists only the differences. Residual solvents are reported in ppm per solvent.
 
 #### Who can use it
-Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - The instrument is a GC instrument with no open run, calibration not overdue and not Out of Service or Retired ("\"X\" is not a GC instrument; method Z needs one.").
@@ -6540,7 +6621,7 @@ Run: **Open**, then **Completed** or **Abandoned**. System suitability: **Pendin
 Run ICP-OES determinations: record the calibration for each element, confirm it with a signature, record continuing calibration verification (CCV) where the method requires it, assign sample tests, enter replicate concentrations, and send each sample for review with a signature.
 
 #### Who can use it
-Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator). The pages can be opened by any signed-in user.
+Every action that changes data requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head). The pages can be opened by any signed-in user.
 
 #### Before you start
 - The instrument is an ICP-OES instrument with no open run ("\"X\" is not an ICP-OES instrument." / "\"X\" already has an open run."), calibration not overdue and not Out of Service or Retired.
@@ -6645,7 +6726,7 @@ Review and approval of the sample follow in the testing workspace. A returned sa
 Attach the instrument reports and chromatograms that support a run or a sample result, and replace a file when a corrected one is needed.
 
 #### Who can use it
-Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - The file is a PDF, PNG or JPEG, not empty, and not larger than 25 MB.
@@ -6741,7 +6822,7 @@ MicroLIMS has workflows for preparing mobile phases, diluents and volumetric tit
 Prepare a mobile phase (code prefix MP), a diluent (DL) or a volumetric titrant (VS) from a master recipe against stock lots. The stock is deducted when the preparation is signed, and the solution expires automatically at the end of its shelf life.
 
 #### Who can use it
-Requires the *Prepare solutions* permission (by default: Analyst, Section Head, System Administrator). The page is hidden from users without it.
+Requires the *Prepare solutions* permission (by default: Analyst, Section Head). The page is hidden from users without it.
 
 #### Before you start
 - An active recipe exists in the Solutions Master (section 28.4).
@@ -6815,7 +6896,7 @@ To cancel or discard, open the record page. **Cancel Preparation** (only while *
 Standardize a prepared volumetric titrant against a primary standard or against another titrant, calculate its factor, and record whether it passed.
 
 #### Who can use it
-Requires the *Prepare solutions* permission (by default: Analyst, Section Head, System Administrator). Reading the history needs only a login.
+Requires the *Prepare solutions* permission (by default: Analyst, Section Head). Reading the history needs only a login.
 
 #### Before you start
 - The titrant preparation (code VS-...) is **Prepared** and not expired or discarded ("This preparation is expired or discarded and cannot be standardized.").
@@ -6877,10 +6958,10 @@ Qualify an in-house working standard against a primary reference standard by HPL
 
 #### Who can use it
 The **Working Standards** page can be opened by any signed-in user. Actions need:
-- Creating or editing a draft, and uploading documents: *Qualify working standards* (by default: Analyst, Section Head, System Administrator).
-- Assigning to an HPLC run, entering replicates and submitting: *Qualify working standards* and *Operate HPLC, GC and ICP workstations* (by default: Analyst, Section Head, System Administrator).
-- Review, return, or reject at review: *Review samples* (by default: Reviewer, Section Head, System Administrator).
-- Approval, or reject at approval: *Approve samples* (by default: Section Head, System Administrator).
+- Creating or editing a draft, and uploading documents: *Qualify working standards* (by default: Analyst, Section Head).
+- Assigning to an HPLC run, entering replicates and submitting: *Qualify working standards* and *Operate HPLC, GC and ICP workstations* (by default: Analyst, Section Head).
+- Review, return, or reject at review: *Review samples* (by default: Reviewer, Section Head).
+- Approval, or reject at approval: *Approve samples* (by default: Section Head).
 
 #### Before you start
 - An active reference standard entry exists in Reagents & Standards (section 28.5).
@@ -7049,7 +7130,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 See the stock of your laboratory section: quantities left, expiry dates and storage locations.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator). Only the lots of your own laboratory section are listed.
+Requires the *Manage materials* permission (by default: Analyst, Section Head). Only the lots of your own laboratory section are listed.
 
 #### Before you start
 You are assigned to the laboratory section whose stock you want to see.
@@ -7085,7 +7166,7 @@ The status of a lot is calculated each time, not stored:
 Add a newly received lot to the stock of your laboratory section.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Manage materials* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - For chemicals, indicators, primary standards and reference standards, the entry exists in the Reagents & Reference Standards master (section 28.5). It must be active, of your laboratory, and of the matching category.
@@ -7157,8 +7238,8 @@ The lot appears in the register. For dehydrated media, lyophilized microorganism
 Attach, replace and void the documents of a lot: Certificate of Analysis, supplier certificate, specification, safety data sheet and others.
 
 #### Who can use it
-- Viewing and uploading documents: *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
-- Replacing (superseding) and voiding documents: *Control material documents* permission (by default: Section Head, System Administrator).
+- Viewing and uploading documents: *Manage materials* permission (by default: Analyst, Section Head).
+- Replacing (superseding) and voiding documents: *Control material documents* permission (by default: Section Head).
 
 #### Before you start
 - The file is a PDF, JPG, JPEG, PNG, WEBP or TIFF file, not empty, within the maximum size (25 MB by default), and its content matches its extension.
@@ -7249,7 +7330,7 @@ Stock is deducted by:
 Correct the details of a lot: material type, name, manufacturer, code, batch number, receiving and expiry dates, storage location, organism and ATCC number, quantity received, unit, minimum stock level, and purity and moisture for standards.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Manage materials* permission (by default: Analyst, Section Head).
 
 #### What you see
 The dialog **Edit Material** with the fields of the lot and the buttons **Cancel** and **Save Changes**. A note explains that changing **Quantity Received** adjusts **Qty Remaining** by the difference.
@@ -7292,7 +7373,7 @@ MicroLIMS does not have equipment qualification records (IQ/OQ/PQ).
 View laboratory equipment assets, monitor operational availability, track calibration due dates and overdue statuses, and inspect equipment activity.
 
 #### Who can use it
-Requires the *Manage equipment* permission (by default: Analyst, Section Head, System Administrator). The equipment shown is limited to the laboratory sections the user is assigned to.
+Requires the *Manage equipment* permission (by default: Analyst, Section Head). The equipment shown is limited to the laboratory sections the user is assigned to.
 
 #### Before you start
 - The user must be assigned to the relevant laboratory section (Microbiology or Physicochemical).
@@ -7335,8 +7416,8 @@ Requires the *Manage equipment* permission (by default: Analyst, Section Head, S
 Register new equipment assets, record changes to operational status with a comment, and keep calibration certificates with a check that the stored file is unchanged.
 
 #### Who can use it
-- **Registering and editing equipment, and uploading certificates**: requires the *Manage equipment* permission (by default: Analyst, Section Head, System Administrator).
-- **Superseding and voiding certificates**: requires the *Control equipment documents* permission (by default: Section Head, System Administrator).
+- **Registering and editing equipment, and uploading certificates**: requires the *Manage equipment* permission (by default: Analyst, Section Head).
+- **Superseding and voiding certificates**: requires the *Control equipment documents* permission (by default: Section Head).
 
 #### Before you start
 - The equipment code must not already exist.
@@ -7524,7 +7605,7 @@ Maintain the chromatography column list: code, name, serial number, USP designat
 
 #### Who can use it
 - **Opening the page**: requires the *Manage master data* permission (by default: Section Head, System Administrator).
-- **Adding, editing and deactivating columns**: requires the *Manage equipment* permission (by default: Section Head, Analyst, System Administrator).
+- **Adding, editing and deactivating columns**: requires the *Manage equipment* permission (by default: Section Head, Analyst).
 
 #### Before you start
 - Have the column code, name, serial number and USP designation available.
@@ -7672,7 +7753,7 @@ Keep the item's SOP and Verification Report with their versions, and keep the st
 
 #### Who can use it
 - **Opening the Items page and configuring or approving the preparation protocol**: requires the *Manage items* permission (by default: Section Head, System Administrator).
-- **Uploading SOPs and Verification Reports**: requires the *Upload item documents* permission (by default: Section Head, System Administrator).
+- **Uploading SOPs and Verification Reports**: requires the *Upload item documents* permission (by default: Section Head).
 - **Viewing and downloading documents**: any signed-in user who can open the item.
 
 #### Before you start
@@ -8391,9 +8472,9 @@ These laboratories are the same sections that Document Control uses.
 Inside the Physicochemical Laboratory an assignment can carry an area: **FP** (Finished Product workspace), **RM & PM** (Raw Material and Packaging Material workspace) or **Both** (no area restriction).
 
 #### Sample receiving and tracking
-- Requires the *Receive samples* permission (by default: Section Head, System Administrator) to receive samples for any laboratory.
-- Requires the *Receive samples for own laboratory* permission (by default: Analyst, Reviewer, Section Head, System Administrator) to receive only for assigned laboratories. For another laboratory: "You can receive samples only for your own laboratory."
-- Requires the *Track all samples* permission (by default: Section Head, System Administrator) to see the tracking board across laboratories.
+- Requires the *Receive samples* permission (by default: Section Head) to receive samples for any laboratory.
+- Requires the *Receive samples for own laboratory* permission (by default: Analyst, Reviewer, Section Head) to receive only for assigned laboratories. For another laboratory: "You can receive samples only for your own laboratory."
+- Requires the *Track all samples* permission (by default: Section Head, System Administrator, QA, R&D Manager) to see the tracking board across laboratories.
 
 > **Note for reviewers:** The physicochemical area (FP / RM & PM) is applied in the testing workspaces but not when editing tests or specifications; only section assignment is checked there. (GAP-708)
 
@@ -8739,7 +8820,7 @@ The **Trending & Analysis** tab is structured in a three-column layout:
 Monitor operational throughput, turnaround times, quality metrics, and capacity utilization across laboratory sections, and inspect the specific testing records contributing to each performance indicator.
 
 #### Who can use it
-Requires the *View KPIs* permission (by default: Section Head, System Administrator). The tab and the **KPI / Performance** quick action on the Overview are hidden from users lacking this permission. Seeing the workload figures of other analysts requires the *View team KPIs and workload* permission (by default: Section Head, System Administrator); users without it see only their own workload row. The headline tiles show laboratory-level figures for everyone who can open the tab.
+Requires the *View KPIs* permission (by default: Section Head, System Administrator, QA, R&D Manager). The tab and the **KPI / Performance** quick action on the Overview are hidden from users lacking this permission. Seeing the workload figures of other analysts requires the *View team KPIs and workload* permission (by default: Section Head, System Administrator, QA); users without it see only their own workload row. The headline tiles show laboratory-level figures for everyone who can open the tab.
 
 #### What you see
 ![SS-344: KPI Performance Dashboard & Workload Table](../Screenshots/ss-344-kpi-performance-workload.png)
@@ -8929,7 +9010,7 @@ The Audit Trail screen is read-only. The system is also set up to refuse changes
 Search and review historical audit records using date ranges, action, entity category, or laboratory identifiers.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### Before you start
 - Have the relevant record identifiers (such as a Sample Reference or Batch Number) ready if you are searching for a specific laboratory event.
@@ -8991,7 +9072,7 @@ Inspect any event to see the modified fields or the linked records.
 Examine field-level before-and-after differences, view the raw before and after data, and open the complete history of a record without the search cap.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### Before you start
 - Run an audit search as described in §35.2 and find the event row.
@@ -9034,7 +9115,7 @@ Clicking **Inspect Event & Traceability Chain** opens a details drawer containin
 The traceability chain shows the records linked to an audited record. It is part of the audit event drawer of the Audit Trail (see §35). There is no separate traceability page or menu item.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
 
 #### How to open it
 1. Search the Audit Trail (see §35.2).
@@ -9282,7 +9363,7 @@ Open to all signed-in users. However, because the page queries both document mas
 ![SS-381: Document Control Dashboard](../Screenshots/ss-381-dc-dashboard.png)
 The **Document Control Dashboard** presents:
 - Header title **Document Control Dashboard** with subtitle "Document governance overview, lifecycle metrics, and quality records status".
-- Navigation buttons in the header: **My Reading List**, **Document Library**, and **Register Document** (visible only to users holding the *Document Master Registration* permission; by default: System Administrator, Section Head, Analyst).
+- Navigation buttons in the header: **My Reading List**, **Document Library**, and **Register Document** (visible only to users holding the *Document Master Registration* permission; by default: Section Head, Analyst).
 - Six summary metric cards:
   1. **Total Documents**: count of all documents registered in the system catalog, including voided records, with caption "In system catalog".
   2. **Effective Records**: count of active document masters with an active, effective revision, with caption "Active & released".
@@ -9418,7 +9499,7 @@ The **Document Detail** page presents:
 Register a new controlled document master record in the catalog, allocate a permanent system sequence number, establish metadata ownership, and create initial Draft Revision 01.
 
 #### Who can use it
-Requires the *Document Master Registration* permission (by default: System Administrator, Section Head, Analyst).
+Requires the *Document Master Registration* permission (by default: Section Head, Analyst).
 
 #### Before you start
 - Verify that active Document Types, Departments, and Sections are configured in system master data.
@@ -9810,7 +9891,7 @@ Opening a periodic review task from the document detail page launches the **Peri
 Track personal controlled document reading and training assignments, access released PDF documents in the controlled viewer, and record a read-and-understood acknowledgement (checkbox confirmation, no password).
 
 #### Who can use it
-Open to all signed-in users. Each user sees their own personal training assignments. Users holding the *Document Training Assignment* permission (by default: Section Head, System Administrator) can view assignments across personnel.
+Open to all signed-in users. Each user sees their own personal training assignments. Users holding the *Document Training Assignment* permission (by default: Section Head) can view assignments across personnel.
 
 #### What you see
 ![SS-387: My Reading List & Legal Acknowledgement Dialog](../Screenshots/ss-387-dc-reading-list-ack.png)
@@ -9885,7 +9966,7 @@ Clicking **Acknowledge** opens the **Controlled Document Training Acknowledgemen
 Track, verify, and cross-reference personnel qualifications against active controlled documents across departments, and identify training compliance gaps or superseded qualifications.
 
 #### Who can use it
-Open to all signed-in users. Users holding the *Document Training Assignment* permission (by default: Section Head, System Administrator) can view the entire matrix; the *Training Matrix Viewing* permission has no effect, so Reviewers do not see the whole matrix by default; users without this permission see only their own row. The **Document Compliance Profile** drawer and the compliance KPIs are not limited in this way: any user who can open the matrix can see every assigned person's status for a document.
+Open to all signed-in users. Users holding the *Document Training Assignment* permission (by default: Section Head) or the *Training Matrix Viewing* permission (by default: Section Head, Reviewer, Quality Assurance, System Administrator) can view the entire matrix; users without either permission see only their own row. The **Document Compliance Profile** drawer and the compliance KPIs are not limited in this way: any user who can open the matrix can see every assigned person's status for a document.
 
 #### What you see
 ![SS-388: Training Matrix Grid](../Screenshots/ss-388-dc-training-matrix.png)
@@ -10135,7 +10216,7 @@ Some Document Control functions run automatically or have no screen:
 - **Training escalations**: The same process checks open reading assignments at three points: 3 days before the due date, at the due date (the assignment then shows as overdue), and 1 day after the due date. Each is recorded once as an escalation entry with an audit trail entry. MicroLIMS has no screen for viewing or resolving escalations and sends no message for them. (GAP-807)
 - **Document retirement**: MicroLIMS cannot retire an Effective document; there is no Obsolete step. Periodic review allows selecting "Obsolescence Recommended", but the resulting approval task cannot be completed. (GAP-818)
 - **Role Curriculum Management**: MicroLIMS does not provide a user interface screen for defining or maintaining role-to-document training curricula or per-document grace periods. (GAP-809, GAP-819)
-- **Permissions that have no effect**: The permissions *Document Draft Editing*, *Document Revision Creation*, *Document Technical Review*, *Document Revision Approval*, *Document Periodic Review* and *Training Matrix Viewing* do not change what anyone can do. Authority follows the user's role type and the per-document assignments; voiding is for Section Heads only. (GAP-015)
+- **Permissions checked together with assignments**: *Document Draft Editing*, *Document Revision Creation*, *Document Technical Review*, *Document Revision Approval* and *Document Periodic Review* are checked in addition to the per-document rules: a user needs both the permission and the ownership, authorship or assignment that the action requires. *Training Matrix Viewing* lets the holder see every user's row in the training matrix. Voiding is for Section Heads only.
 
 ---
 
@@ -10367,7 +10448,7 @@ Clicking a role opens its detail screen:
 - "Role {id} not found."
 - "Could not create this role."
 
-> **Note for reviewers:** Roles: 10 permissions marked "Legacy-only" have no effect; do not rely on them to restrict access. (GAP-015)
+> **Note for reviewers:** Roles: 3 permissions marked "Legacy-only" have no effect; do not rely on them to restrict access. (GAP-015)
 
 > **Note for reviewers:** Role and user changes are audited but not signed and need no second person; nothing prevents removing the *Role & permission management* permission from an administrative role. (GAP-009)
 
@@ -10583,7 +10664,7 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 #### "You can receive samples only for your own laboratory."
 - **What it means:** You hold the *Own-lab sample receiving* permission rather than the global *Receive samples* permission, and you selected a laboratory where you are not a member.
-- **What to do:** In the receiving dialog select only your own laboratories. Receiving for all laboratories needs the *Receive samples* permission (by default: Section Head, System Administrator).
+- **What to do:** In the receiving dialog select only your own laboratories. Receiving for all laboratories needs the *Receive samples* permission (by default: Section Head).
 
 #### "You do not have permission to query the global audit trail."
 - **What it means:** This message belongs to the Document Control audit trail (see §38), not to the Audit Trail screen of §35. Your account is not allowed to search the Document Control audit trail.
@@ -10653,7 +10734,7 @@ For the actions listed in §37.4, MicroLIMS does not let the same person perform
 
 #### "This incubation window needs at least {h} hours - not ready until {utc} UTC." / "Stage 1 incubation for step "{step}" requires at least {h} hours of incubation - not ready until {utc} UTC." / "Stage 2 incubation for step "{step}" requires at least {h} hours of incubation - not ready until {utc} UTC."
 - **What it means:** The minimum incubation time set in the Test Master or media configuration has not passed, so the result cannot be entered yet.
-- **What to do:** Wait until the stated UTC time. The test then changes to **Ready to Read**. A user with the *Supervise testing workflows* permission (by default: Section Head, System Administrator) can use **Skip Wait**; the screen then records that the minimum wait was skipped.
+- **What to do:** Wait until the stated UTC time. The test then changes to **Ready to Read**. A user with the *Supervise testing workflows* permission (by default: Section Head) can use **Skip Wait**; the screen then records that the minimum wait was skipped.
 
 #### "Minimum incubation time not elapsed. Available from: {utc} UTC."
 - **What it means:** In a pathogen test the minimum incubation time of the step has not passed.
@@ -10792,7 +10873,7 @@ The browser watches for activity. After 20 minutes without keyboard, mouse or to
 ### 43.2 Testing, Incubation and Workflow
 
 #### 9. Why can't I enter results for a test that is incubating?
-Each incubation has a minimum time set in the Test Master or media configuration. Until it has passed, result entry is locked and the message shows the earliest time, for example "This incubation window needs at least {h} hours - not ready until {utc} UTC." The test changes to **Ready to Read** when the time has passed. A user with the *Supervise testing workflows* permission (by default: Section Head, System Administrator) can use **Skip Wait** (see §42.6).
+Each incubation has a minimum time set in the Test Master or media configuration. Until it has passed, result entry is locked and the message shows the earliest time, for example "This incubation window needs at least {h} hours - not ready until {utc} UTC." The test changes to **Ready to Read** when the time has passed. A user with the *Supervise testing workflows* permission (by default: Section Head) can use **Skip Wait** (see §42.6).
 
 #### 10. Why does my electronic signature fail?
 You must type your own current sign-in password in the **Electronic Signature** dialog. A wrong password gives "Password verification failed. The signature was not applied." After 5 wrong attempts within 15 minutes signing is refused for 15 minutes: "Too many failed signature attempts. Wait 15 minutes, then try again. The signature was not applied." Your sign-in account is not locked by this (see §37).
@@ -11064,10 +11145,10 @@ Groups appear in the fixed order below. Empty groups are hidden. Each group card
 | 3 | **Incubation ending today** | Open incubations on active tests assigned to you (or started by you) that are not ready to read yet, whose expected reading or end time falls before the end of today in the laboratory time zone. | Users with assigned or started incubations in their readable sections |
 | 4 | **Incubation ending in the next 24 hours** | Open incubations on active tests assigned to you (or started by you) that are not ready to read yet, whose expected reading or end time falls after the end of today in the laboratory time zone and within the next 24 hours from now. | Users with assigned or started incubations in their readable sections |
 | 5 | **Tests to perform** | Open test orders (**Pending** or **In Progress**, not superseded) assigned to you in your readable sections that have no open incubation and no pending return. | Users with assigned tests in their readable sections |
-| 6 | **Awaiting my review** | Sample sections in **Under Review** status within the laboratory sections you are a member of. | Requires the *Review samples* permission (by default: Reviewer, Section Head, System Administrator) |
-| 7 | **Awaiting my approval** | Sample sections in **Under Approval** status within your member sections, plus media lots in your member sections whose evaluation completed as conforming and are awaiting a release decision. | Requires the *Approve samples* permission for samples and the *Release media* permission for media lots (by default: Section Head, QC Manager, System Administrator) |
+| 6 | **Awaiting my review** | Sample sections in **Under Review** status within the laboratory sections you are a member of. | Requires the *Review samples* permission (by default: Reviewer, Section Head) |
+| 7 | **Awaiting my approval** | Sample sections in **Under Approval** status within your member sections, plus media lots in your member sections whose evaluation completed as conforming and are awaiting a release decision. | Requires the *Approve samples* permission for samples and the *Release media* permission for media lots (by default: Section Head) |
 | 8 | **Available in my section** | Unassigned open test orders (not superseded and not outsourced) in the laboratory sections you are a member of, ready for you to take when self-assignment is enabled. | Requires the *Self-assign tests* permission (by default: Analyst) |
-| 9 | **Unassigned tests** | Unassigned open test orders (not superseded and not outsourced) in your readable sections waiting to be assigned to an analyst. | Requires the *Sample analyst assignment* permission (by default: Section Head, System Administrator) |
+| 9 | **Unassigned tests** | Unassigned open test orders (not superseded and not outsourced) in your readable sections waiting to be assigned to an analyst. | Requires the *Sample analyst assignment* permission (by default: Section Head) |
 | 10 | **Documents** | Your pending or in-progress document technical review tasks, your pending document approval tasks, and your open training or reading assignments (statuses **Assigned**, **Reading**, **Overdue**, **KAF Pending**, or **Failed**). | All signed-in users |
 | 11 | **Equipment** | Open calibration and preventive maintenance tasks that are overdue, due today, or due within the look-ahead window (7 days by default). | Requires the *Record equipment work* permission |
 | 12 | **Media, solutions and strains** | Incomplete media evaluations (growth promotion, indication/inhibition, or enrichment characteristics) on media lots you prepared; prepared or active media lots and prepared solutions you prepared that expire within the look-ahead window (7 days by default) or have already expired; and reference cryovials you thawed whose destruction reminder time has passed without a recorded destruction. | Users who prepared the media or solutions, or thawed the cryovials, in their readable sections |

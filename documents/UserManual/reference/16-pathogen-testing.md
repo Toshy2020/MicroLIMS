@@ -6,7 +6,7 @@
 Understand the steps of a qualitative pathogen test opened from its test card: broth enrichment, selective plating, confirmatory plating and biochemical test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is received and its preparation is confirmed.
@@ -40,7 +40,7 @@ Step: Waiting, then **Incubating**, then **Ready**. Status: Pending, then In Pro
 Start the pre-enrichment or selective broth incubation, or link the test to the shared TSB tube already running for the sample.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared.
@@ -97,7 +97,7 @@ The broth step is complete and the test moves to selective plating.
 Plate the enriched broth on selective agar, incubate, and record what is seen to decide whether the target is absent or presumptively present.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The broth step is complete.
@@ -157,7 +157,7 @@ Presumptive positive: set up confirmatory plating. Target absent: the test waits
 Plate on the permitted confirmatory media, record the plate observations, and decide whether to conclude as Detected or continue with the biochemical test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Selective plating was recorded as **Growth matching expected appearance**.
@@ -222,7 +222,7 @@ Concluded as Detected: the test waits for review. Otherwise the analyst does the
 Record the biochemical identification result and finish the pathogen test.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The preceding step was conforming: a confirmatory result where all media conformed or that was inconclusive, or a selective plating with growth matching the expected appearance.
@@ -270,7 +270,7 @@ The test is complete and cannot be changed by the analyst; it waits for technica
 Run the pathogen tests of one sample across all its locations in one workspace: shared TSB enrichment, a Location × Test grid of primary observations, confirmatory plating for flagged locations, and completion.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared and its monitoring locations exist.
@@ -336,7 +336,7 @@ The sample goes to the technical reviewer.
 Let a supervisor clear all entries of a sample's testing session so that the tests can be started again. The reset applies to every test order of the sample, including count tests, physicochemical tests and superseded orders, not only the pathogen tests.
 
 #### Who can use it
-Requires the *Supervise test workflows* permission (by default: Section Head, System Administrator).
+Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
 The sample is not **Voided** or **Rejected**.

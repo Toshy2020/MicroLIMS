@@ -44,7 +44,7 @@ A sample must be registered in the system through sample receiving or preparatio
 Add an additional laboratory section (such as the Physicochemical Laboratory to an existing Microbiology sample, or vice versa) to a registered Product, Raw Material, or Packaging Material sample under electronic signature control.
 
 #### Who can use it
-Requires the *Global sample receiving* permission (by default: Section Head, System Administrator).
+Requires the *Global sample receiving* permission (by default: Section Head).
 
 #### Before you start
 - The sample must belong to the Product, Raw Material, or Packaging Material category (a laboratory cannot be added to Environmental Monitoring, Water, or After Cleaning samples).
@@ -106,7 +106,7 @@ The sample appears in the added laboratory's register. If preparation is needed 
 Assign or reassign a designated laboratory analyst to every current test order that is not Approved or Rejected (including tests whose results are already entered, and voided or cancelled tests) on a sample, or clear an existing assignment so that any authorized analyst may prepare the sample.
 
 #### Who can use it
-Requires the *Sample analyst assignment* permission (by default: Section Head, System Administrator).
+Requires the *Sample analyst assignment* permission (by default: Section Head).
 
 #### Before you start
 The sample must be within the user's laboratory section scope.

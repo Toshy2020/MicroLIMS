@@ -351,12 +351,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-040
 - **Area:** ADM
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** The System Administrator built-in grants include `MasterData.Manage`, `Items.Manage`, `KpiConfigureProfiles`, `DocumentsConfigManage`, `Sections.ConfigureAll` and `System.ConfigureSettings`; the Section Head seed grants include `MasterData.Manage`, `Items.Manage` and `KpiConfigureProfiles`. The segregation-of-duties rule enforced by the role screen only refuses a role that holds `Users.Manage` or `Roles.Manage` together with a code in a fixed list of laboratory execution and approval codes; configuration codes are not in either list. The code comment says administrators control "users, roles, configuration, master data". Location: `backend/MicroLIMS.Shared/Constants/PermissionConstants.cs` — `SystemAdministratorGrants`; `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` — role grants for `RoleType.SectionHead`; `backend/MicroLIMS.Shared/Constants/SegregationOfDutiesRules.cs` — `AdministrationCodes`, `GxpExecutionAndApprovalCodes`, `FindConflicts`; `backend/MicroLIMS.Application/Services/RoleService.cs` — `UpdatePermissionsCoreAsync`.
 - **What the other source says:** CLAUDE.md line 36 (Principle 1): laboratory configuration is created by the Section Head. CLAUDE.md lines 44-46 (Principle 3): System Administration and Laboratory Administration (Section Head) remain strictly separated.
 - **Question:** Should master data, item and workflow configuration be a Section Head right only, with the System Administrator limited to users, roles and system settings? If not, which of these codes may both roles hold?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** No change. By site decision, configuration and master data (`MasterData.Manage`, `Items.Manage`, `Kpi.ConfigureProfiles`, `Documents.ConfigManage`, `Sections.ConfigureAll`, `System.ConfigureSettings`) are administered jointly by the System Administrator and the Section Head. The separation required by Frozen Principle 3 is applied between administration (`Users.Manage`, `Roles.Manage`) and GxP execution and approval, as `SegregationOfDutiesRules.FindConflicts` already enforces on the Roles screen; configuration codes stay outside both lists. Configuration changes remain audited. User decision, W2 G10 (audit gap G10 in `docs/ui-modernization/04-gmp-workflow-protection-matrix.md`).
+- **Date:** 2026-12-12
 
 ### CONF-060
 - **Area:** RCV
@@ -1462,4 +1462,13 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **What the other source says:** `CLAUDE.md` Rule 3.3.5 requires the backend to generate and bind signature content and the human-readable record to manifest its meaning.
 - **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
 - **Decision:** Open for user and Site QA review of the G2 inventory.
+- **Date:** 2026-12-12
+
+### CONF-252
+- **Area:** RPT
+- **Status:** Open
+- **What the code does:** The seed grants `Reports.Build` to Analyst, Reviewer, Section Head, QC Manager and QA. It grants `Reports.Share` to Section Head, QC Manager and QA. The System Administrator and R&D Manager receive neither by default. `ReportsBuilderController` requires `Reports.Build` and additionally checks `Data.Export` on export. `SavedReportsController` requires `Reports.Build` and additionally checks `Reports.Share` on sharing. Locations: `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` (`SeedPermissionsAndGrants`) and `backend/MicroLIMS.API/Controllers/ReportsBuilderController.cs` and `SavedReportsController.cs`.
+- **What the other source says:** The self-service reports design, `docs/superpowers/specs/2026-11-11-self-service-reports-design.md` §5.6, assigns `Reports.Build` to “All laboratory roles, QA”. `documents/FunctionalSpecification/FS-RPT.md` (FS-RPT-017) names the five seeded roles explicitly. Both sources name Section Head, QC Manager and QA for `Reports.Share`. `documents/Validation/OQ/OQ-RPT.md` (OQ-RPT-05) flags the difference for review against the approved role matrix.
+- **Question:** Does “all laboratory roles” include the R&D Manager or any other role outside the five named by FS-RPT-017? Which built-in roles should receive `Reports.Build` by default?
+- **Decision:** Open for Site QA.
 - **Date:** 2026-12-12

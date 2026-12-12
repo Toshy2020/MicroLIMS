@@ -18,7 +18,7 @@ You write sections of the MicroLIMS **end-user guide** for laboratory analysts, 
 - English. Short paragraphs, numbered procedures, tables where useful. Use the application's own UI labels in **bold** exactly as quoted in the knowledge files (button **Approve**, tab **Pending Review**).
 - No API, database, class, enum or file names. No `[src: …]` tags. No BR/WF/SCR ids in the text (an HTML comment `<!-- WF-SAMPLE-001 -->` before a procedure is allowed and wanted, for traceability).
 - Error messages: quote them exactly as in the knowledge files, in quotation marks.
-- Permissions: name the permission in plain words and the default roles holding it, e.g. "Requires the *Review samples* permission (by default: Reviewer, Section Head, System Administrator)." Roles are editable by administrators, so always say "by default".
+- Permissions: name the permission in plain words and the default roles holding it, e.g. "Requires the *Review samples* permission (by default: Reviewer, Section Head)." Roles are editable by administrators, so always say "by default".
 
 ## Section file format
 File starts with `## <§>. <Title>` (e.g. `## 12. Sample Receiving`). For each major screen / procedure use these level-4 headings, skipping any that would be empty:

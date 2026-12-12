@@ -197,7 +197,7 @@ Analysts start incubation for each test (§25.4).
 Choose the media lot and incubator and start the incubation of each swab, rinse or pathogen test.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator). **Skip Wait** needs the supervisor permission (by default: Section Head, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst). **Skip Wait** needs the supervisor permission (by default: Section Head).
 
 #### Before you start
 - The sample must be prepared. **Open Workflow** is disabled until preparation is complete.
@@ -242,7 +242,7 @@ After incubation, enter the counts or growth observations (§25.5).
 Enter the swab and rinse counts (or growth observations for a pathogen test) for all parts in one grid, see the status of each part, and send the test to review.
 
 #### Who can use it
-Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst, System Administrator).
+Requires the *Test Workflow Execution* permission (by default: Section Head, Reviewer, Analyst).
 
 #### Before you start
 The final incubation window must be open and its minimum time elapsed (or skipped by a supervisor).

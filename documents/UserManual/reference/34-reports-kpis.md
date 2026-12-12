@@ -283,7 +283,7 @@ The **Trending & Analysis** tab is structured in a three-column layout:
 Monitor operational throughput, turnaround times, quality metrics, and capacity utilization across laboratory sections, and inspect the specific testing records contributing to each performance indicator.
 
 #### Who can use it
-Requires the *View KPIs* permission (by default: Section Head, System Administrator). The tab and the **KPI / Performance** quick action on the Overview are hidden from users lacking this permission. Seeing the workload figures of other analysts requires the *View team KPIs and workload* permission (by default: Section Head, System Administrator); users without it see only their own workload row. The headline tiles show laboratory-level figures for everyone who can open the tab.
+Requires the *View KPIs* permission (by default: Section Head, System Administrator, QA, R&D Manager). The tab and the **KPI / Performance** quick action on the Overview are hidden from users lacking this permission. Seeing the workload figures of other analysts requires the *View team KPIs and workload* permission (by default: Section Head, System Administrator, QA); users without it see only their own workload row. The headline tiles show laboratory-level figures for everyone who can open the tab.
 
 #### What you see
 ![SS-344: KPI Performance Dashboard & Workload Table](../../Screenshots/ss-344-kpi-performance-workload.png)

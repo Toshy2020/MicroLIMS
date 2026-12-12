@@ -6,8 +6,8 @@
 Register incoming samples of Finished Product, Raw Material, or Packaging Material, assign the destination laboratory sections, and automatically generate test orders for all configured laboratory tests.
 
 #### Who can use it
-- Users who hold both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head, System Administrator) can receive for any laboratory section.
-- Users with the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head, System Administrator) can receive samples only for the laboratory sections where they hold an active membership.
+- Users who hold both the *Global sample receiving* and the *Own-lab sample receiving* permissions (by default: Section Head) can receive for any laboratory section.
+- Users with the *Own-lab sample receiving* permission (by default: Analyst, Reviewer, Section Head) can receive samples only for the laboratory sections where they hold an active membership.
 
 > **Note for reviewers:** Users who hold *Global sample receiving* alone cannot receive Product, Raw Material, or Packaging Material samples because the endpoint also requires *Own-lab sample receiving*. Whether this requirement is intended has not been confirmed. (GAP-909)
 

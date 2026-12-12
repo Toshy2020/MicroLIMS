@@ -11,7 +11,7 @@
 See the stock of your laboratory section: quantities left, expiry dates and storage locations.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator). Only the lots of your own laboratory section are listed.
+Requires the *Manage materials* permission (by default: Analyst, Section Head). Only the lots of your own laboratory section are listed.
 
 #### Before you start
 You are assigned to the laboratory section whose stock you want to see.
@@ -47,7 +47,7 @@ The status of a lot is calculated each time, not stored:
 Add a newly received lot to the stock of your laboratory section.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Manage materials* permission (by default: Analyst, Section Head).
 
 #### Before you start
 - For chemicals, indicators, primary standards and reference standards, the entry exists in the Reagents & Reference Standards master (section 28.5). It must be active, of your laboratory, and of the matching category.
@@ -119,8 +119,8 @@ The lot appears in the register. For dehydrated media, lyophilized microorganism
 Attach, replace and void the documents of a lot: Certificate of Analysis, supplier certificate, specification, safety data sheet and others.
 
 #### Who can use it
-- Viewing and uploading documents: *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
-- Replacing (superseding) and voiding documents: *Control material documents* permission (by default: Section Head, System Administrator).
+- Viewing and uploading documents: *Manage materials* permission (by default: Analyst, Section Head).
+- Replacing (superseding) and voiding documents: *Control material documents* permission (by default: Section Head).
 
 #### Before you start
 - The file is a PDF, JPG, JPEG, PNG, WEBP or TIFF file, not empty, within the maximum size (25 MB by default), and its content matches its extension.
@@ -211,7 +211,7 @@ Stock is deducted by:
 Correct the details of a lot: material type, name, manufacturer, code, batch number, receiving and expiry dates, storage location, organism and ATCC number, quantity received, unit, minimum stock level, and purity and moisture for standards.
 
 #### Who can use it
-Requires the *Manage materials* permission (by default: Analyst, Section Head, System Administrator).
+Requires the *Manage materials* permission (by default: Analyst, Section Head).
 
 #### What you see
 The dialog **Edit Material** with the fields of the lot and the buttons **Cancel** and **Save Changes**. A note explains that changing **Quantity Received** adjusts **Qty Remaining** by the difference.

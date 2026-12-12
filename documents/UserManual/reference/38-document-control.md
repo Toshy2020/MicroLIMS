@@ -12,7 +12,7 @@ Open to all signed-in users. However, because the page queries both document mas
 ![SS-381: Document Control Dashboard](../../Screenshots/ss-381-dc-dashboard.png)
 The **Document Control Dashboard** presents:
 - Header title **Document Control Dashboard** with subtitle "Document governance overview, lifecycle metrics, and quality records status".
-- Navigation buttons in the header: **My Reading List**, **Document Library**, and **Register Document** (visible only to users holding the *Document Master Registration* permission; by default: System Administrator, Section Head, Analyst).
+- Navigation buttons in the header: **My Reading List**, **Document Library**, and **Register Document** (visible only to users holding the *Document Master Registration* permission; by default: Section Head, Analyst).
 - Six summary metric cards:
   1. **Total Documents**: count of all documents registered in the system catalog, including voided records, with caption "In system catalog".
   2. **Effective Records**: count of active document masters with an active, effective revision, with caption "Active & released".
@@ -148,7 +148,7 @@ The **Document Detail** page presents:
 Register a new controlled document master record in the catalog, allocate a permanent system sequence number, establish metadata ownership, and create initial Draft Revision 01.
 
 #### Who can use it
-Requires the *Document Master Registration* permission (by default: System Administrator, Section Head, Analyst).
+Requires the *Document Master Registration* permission (by default: Section Head, Analyst).
 
 #### Before you start
 - Verify that active Document Types, Departments, and Sections are configured in system master data.
@@ -540,7 +540,7 @@ Opening a periodic review task from the document detail page launches the **Peri
 Track personal controlled document reading and training assignments, access released PDF documents in the controlled viewer, and record a read-and-understood acknowledgement (checkbox confirmation, no password).
 
 #### Who can use it
-Open to all signed-in users. Each user sees their own personal training assignments. Users holding the *Document Training Assignment* permission (by default: Section Head, System Administrator) can view assignments across personnel.
+Open to all signed-in users. Each user sees their own personal training assignments. Users holding the *Document Training Assignment* permission (by default: Section Head) can view assignments across personnel.
 
 #### What you see
 ![SS-387: My Reading List & Legal Acknowledgement Dialog](../../Screenshots/ss-387-dc-reading-list-ack.png)
@@ -615,7 +615,7 @@ Clicking **Acknowledge** opens the **Controlled Document Training Acknowledgemen
 Track, verify, and cross-reference personnel qualifications against active controlled documents across departments, and identify training compliance gaps or superseded qualifications.
 
 #### Who can use it
-Open to all signed-in users. Users holding the *Document Training Assignment* permission (by default: Section Head, System Administrator) can view the entire matrix; the *Training Matrix Viewing* permission has no effect, so Reviewers do not see the whole matrix by default; users without this permission see only their own row. The **Document Compliance Profile** drawer and the compliance KPIs are not limited in this way: any user who can open the matrix can see every assigned person's status for a document.
+Open to all signed-in users. Users holding the *Document Training Assignment* permission (by default: Section Head) or the *Training Matrix Viewing* permission (by default: Section Head, Reviewer, Quality Assurance, System Administrator) can view the entire matrix; users without either permission see only their own row. The **Document Compliance Profile** drawer and the compliance KPIs are not limited in this way: any user who can open the matrix can see every assigned person's status for a document.
 
 #### What you see
 ![SS-388: Training Matrix Grid](../../Screenshots/ss-388-dc-training-matrix.png)
@@ -865,7 +865,7 @@ Some Document Control functions run automatically or have no screen:
 - **Training escalations**: The same process checks open reading assignments at three points: 3 days before the due date, at the due date (the assignment then shows as overdue), and 1 day after the due date. Each is recorded once as an escalation entry with an audit trail entry. MicroLIMS has no screen for viewing or resolving escalations and sends no message for them. (GAP-807)
 - **Document retirement**: MicroLIMS cannot retire an Effective document; there is no Obsolete step. Periodic review allows selecting "Obsolescence Recommended", but the resulting approval task cannot be completed. (GAP-818)
 - **Role Curriculum Management**: MicroLIMS does not provide a user interface screen for defining or maintaining role-to-document training curricula or per-document grace periods. (GAP-809, GAP-819)
-- **Permissions that have no effect**: The permissions *Document Draft Editing*, *Document Revision Creation*, *Document Technical Review*, *Document Revision Approval*, *Document Periodic Review* and *Training Matrix Viewing* do not change what anyone can do. Authority follows the user's role type and the per-document assignments; voiding is for Section Heads only. (GAP-015)
+- **Permissions checked together with assignments**: *Document Draft Editing*, *Document Revision Creation*, *Document Technical Review*, *Document Revision Approval* and *Document Periodic Review* are checked in addition to the per-document rules: a user needs both the permission and the ownership, authorship or assignment that the action requires. *Training Matrix Viewing* lets the holder see every user's row in the training matrix. Voiding is for Section Heads only.
 
 ---
 

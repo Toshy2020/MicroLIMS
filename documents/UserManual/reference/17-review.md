@@ -31,7 +31,7 @@ All current (non-superseded) tests of the laboratory section must reach the **Re
 Check the recorded test results of a laboratory section and apply an electronic signature confirming that the technical review is complete.
 
 #### Who can use it
-Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head, System Administrator). You must be assigned to the laboratory section being reviewed (users with unrestricted access are not limited to assigned sections).
+Requires the *Sample Technical Review* permission (by default: Reviewer, Section Head). You must be assigned to the laboratory section being reviewed (users with unrestricted access are not limited to assigned sections).
 
 #### Before you start
 - The laboratory section must be in **Under review** status. Otherwise the system shows: "Sample must be under review before it can be reviewed."

@@ -6,7 +6,7 @@
 Choose a released media lot and a suitable incubator to start the plate incubation of one microbiological count test after preparation is confirmed.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - The sample is prepared. Tests of the FP section need no preparation.
@@ -73,7 +73,7 @@ The plates stay in the incubator. The dialog shows the temperature range, durati
 Move the plates of a two-stage count test from the first incubator to a second one for the Stage 2 incubation.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Stage 1 has reached its minimum incubation time, or a supervisor used **Skip Wait**.
@@ -119,7 +119,7 @@ Result entry opens when the Stage 2 incubation period has ended.
 Record plate counts (CFU) or the observations TNTC and Uncountable, let the system calculate the result using the dilution factor and the average of the plates, and compare it with the limits.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Incubation is complete. For a single-stage test the screen enables **Calculate** only when it considers the incubation ready (or after **Skip Wait**). For a two-stage test the end of the Stage 2 window must have passed.
@@ -216,7 +216,7 @@ The test shows its result and status in the workspace. When all tests of the sec
 Enter plate counts for all rooms, sampling points or machine parts of a test in one grid. The system calculates the averages and statuses and a summary of the worst result.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 - Incubation is started for the test. If the template has several incubation windows, all earlier windows must be closed.
@@ -281,7 +281,7 @@ The location results and the batch summary are stored and the test waits for tec
 Record, for every monitored location, whether pathogen growth was observed.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator).
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head).
 
 #### Before you start
 The test is on its final incubation window and the minimum incubation time has passed (or **Skip Wait** was used).
@@ -328,7 +328,7 @@ The test waits for technical review once the other tests of the section are comp
 Record "Complies" or "Does not comply" for each parameter of a qualitative physicochemical test, with an electronic signature.
 
 #### Who can use it
-Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head, System Administrator). Details of the other physicochemical panels are in the physicochemical sections of this guide.
+Requires the *Execute test workflows* permission (by default: Analyst, Reviewer, Section Head). Details of the other physicochemical panels are in the physicochemical sections of this guide.
 
 #### Before you start
 - The sample's item has specifications of the qualitative or presence/absence kind for the test.

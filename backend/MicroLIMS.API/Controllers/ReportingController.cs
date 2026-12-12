@@ -33,6 +33,8 @@ public class ReportingController : ControllerBase
     private readonly ReferenceStrainReportService _referenceStrainReport;
     private readonly IUserSectionScopeService _scopeService;
 
+    private readonly ILabClock _clock;
+
     // Every report covers only the caller's laboratory sections.
     private Task<IReadOnlyList<int>?> Scope() => _scopeService.GetReadableSectionIdsAsync(int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
 
@@ -41,9 +43,10 @@ public class ReportingController : ControllerBase
         DataExportAuditService exportAudit,
         MediaGptReportService mediaGptReport,
         ReferenceStrainReportService referenceStrainReport,
-        IUserSectionScopeService scopeService)
+        IUserSectionScopeService scopeService, ILabClock clock)
     {
         _scopeService = scopeService;
+        _clock = clock;
         _query = query;
         _exportAudit = exportAudit;
         _mediaGptReport = mediaGptReport;
@@ -164,7 +167,7 @@ public class ReportingController : ControllerBase
             throw new InvalidOperationException(
                 $"This filter matches {result.TotalCount} rows, which exceeds the {MaxExportRows:N0}-row export limit. Narrow your filters (e.g. a shorter date range) and try again.");
 
-        var csv = BuildCsv(result.Items);
+        var csv = BuildCsv(result.Items, _clock.LabTimeZone);
 
         var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         var filterJson = JsonSerializer.Serialize(new
@@ -252,7 +255,7 @@ public class ReportingController : ControllerBase
             throw new InvalidOperationException(
                 $"This filter matches {result.TotalCount} challenge rows, which exceeds the {MaxExportRows:N0}-row export limit. Narrow your filters (e.g. a shorter date range) and try again.");
 
-        var csv = BuildMediaGptCsv(result.Items);
+        var csv = BuildMediaGptCsv(result.Items, _clock.LabTimeZone);
 
         var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         var filterJson = JsonSerializer.Serialize(new
@@ -334,7 +337,7 @@ public class ReportingController : ControllerBase
             throw new InvalidOperationException(
                 $"This filter matches {result.TotalCount} rows, which exceeds the {MaxExportRows:N0}-row export limit. Narrow your filters and try again.");
 
-        var csv = BuildReferenceStrainCsv(result.Items);
+        var csv = BuildReferenceStrainCsv(result.Items, _clock.LabTimeZone);
 
         var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         var filterJson = JsonSerializer.Serialize(new
@@ -348,7 +351,7 @@ public class ReportingController : ControllerBase
         return File(Encoding.UTF8.GetBytes(csv), "text/csv", fileName);
     }
 
-    private static string BuildCsv(List<ResultRecordResponse> items)
+    internal static string BuildCsv(List<ResultRecordResponse> items, TimeZoneInfo labZone)
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', new[]
@@ -362,7 +365,7 @@ public class ReportingController : ControllerBase
         {
             sb.AppendLine(string.Join(',', new[]
             {
-                r.ResultEnteredAt.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture),
+                ReportDocumentMapper.Dt(r.ResultEnteredAt, labZone, "dd MMM yyyy HH:mm zzz", ""),
                 r.ReferenceNumber,
                 r.SubjectName,
                 r.SubjectDetail ?? "",
@@ -377,9 +380,9 @@ public class ReportingController : ControllerBase
                 r.SpecLimit ?? "",
                 r.SampleStatus.ToString(),
                 r.ResultEnteredByName,
-                r.ResultEnteredAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                ReportDocumentMapper.Dt(r.ResultEnteredAt, labZone, "yyyy-MM-dd HH:mm:ss zzz", ""),
                 r.ApprovedByName ?? "",
-                r.ApprovedAt?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "",
+                ReportDocumentMapper.Dt(r.ApprovedAt, labZone, "yyyy-MM-dd HH:mm:ss zzz", ""),
                 r.Round.ToString(CultureInfo.InvariantCulture)
             }.Select(EscapeCsvField)));
         }
@@ -387,7 +390,7 @@ public class ReportingController : ControllerBase
         return sb.ToString();
     }
 
-    private static string BuildMediaGptCsv(List<MediaGptExportRowDto> items)
+    internal static string BuildMediaGptCsv(List<MediaGptExportRowDto> items, TimeZoneInfo labZone)
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', new[]
@@ -411,11 +414,11 @@ public class ReportingController : ControllerBase
                 r.IsReleasedForUse ? "Yes" : "No",
                 r.PreparedByName,
                 r.ApprovedByName ?? "",
-                r.ApprovedAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "",
+                ReportDocumentMapper.Dt(r.ApprovedAt, labZone, "yyyy-MM-dd HH:mm zzz", ""),
                 r.EvaluationType,
                 r.EvaluationStatus,
                 r.EvaluationOutcome ?? "",
-                r.EvaluationCompletedAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "",
+                ReportDocumentMapper.Dt(r.EvaluationCompletedAt, labZone, "yyyy-MM-dd HH:mm zzz", ""),
                 r.OrganismName,
                 r.AtccNumber ?? "",
                 r.ChallengeRole ?? "",
@@ -432,14 +435,14 @@ public class ReportingController : ControllerBase
                 r.IsTurbid.HasValue ? (r.IsTurbid.Value ? "Yes" : "No") : "",
                 r.ChallengeOutcome ?? "",
                 r.ReadByName ?? "",
-                r.ReadAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? ""
+                ReportDocumentMapper.Dt(r.ReadAt, labZone, "yyyy-MM-dd HH:mm zzz", "")
             }.Select(EscapeCsvField)));
         }
 
         return sb.ToString();
     }
 
-    private static string BuildReferenceStrainCsv(List<ReferenceStrainExportRowDto> items)
+    internal static string BuildReferenceStrainCsv(List<ReferenceStrainExportRowDto> items, TimeZoneInfo labZone)
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', new[]
@@ -471,7 +474,7 @@ public class ReportingController : ControllerBase
                 r.IsDestroyed ? "Yes" : "No",
                 r.PreparedByName,
                 r.ApprovedByName ?? "",
-                r.ApprovedAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "",
+                ReportDocumentMapper.Dt(r.ApprovedAt, labZone, "yyyy-MM-dd HH:mm zzz", ""),
                 r.IdentityConfirmationsCount.ToString(CultureInfo.InvariantCulture),
                 r.ThawEventsCount.ToString(CultureInfo.InvariantCulture),
                 r.DirectGptUsageCount.ToString(CultureInfo.InvariantCulture),

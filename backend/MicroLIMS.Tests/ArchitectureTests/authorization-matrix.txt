@@ -853,6 +853,7 @@ RetentionRulesController.List(Nullable`1, CancellationToken): SectionHead
 RetentionRulesController.Recalculate(Int32, RetentionReasonRequest, CancellationToken): SectionHead
 RetentionRulesController.Update(Int32, UpdateRetentionRuleRequest, CancellationToken): SectionHead
 ReviewSettingsController.Get(Int32, CancellationToken): SectionHead
+ReviewSettingsController.GetSections(CancellationToken): SectionHead
 ReviewSettingsController.Set(Int32, SetReviewSettingsRequest, CancellationToken): SectionHead
 RoleController.Create(CreateRoleRequest): SystemAdministrator
 RoleController.Delete(Int32, DeleteRoleRequest): SystemAdministrator

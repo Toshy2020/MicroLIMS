@@ -5,20 +5,15 @@ import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider, type Role } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
-import { laboratorySectionService, type LaboratorySection } from "../../../services/laboratorySectionService";
-import { reviewSettingsService, type ReviewSettingsDto } from "../../../services/reviewSettingsService";
+import { reviewSettingsService, type ConfigurableReviewSection, type ReviewSettingsDto } from "../../../services/reviewSettingsService";
 import { ReviewSettingsCard } from "./ReviewSettingsCard";
 
-// Network boundaries only: the section list and the review settings service.
-vi.mock("../../../services/laboratorySectionService", () => ({
-  laboratorySectionService: { getMySections: vi.fn() }
-}));
 vi.mock("../../../services/reviewSettingsService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../services/reviewSettingsService")>()),
-  reviewSettingsService: { get: vi.fn(), setNearExpiryDays: vi.fn() }
+  reviewSettingsService: { getSections: vi.fn(), get: vi.fn(), setNearExpiryDays: vi.fn() }
 }));
 
-const getMySections = vi.mocked(laboratorySectionService.getMySections);
+const getSections = vi.mocked(reviewSettingsService.getSections);
 const get = vi.mocked(reviewSettingsService.get);
 const save = vi.mocked(reviewSettingsService.setNearExpiryDays);
 
@@ -30,8 +25,8 @@ function seedAuth(permissions: string[], role: Role = "SectionHead") {
   localStorage.setItem("microlims_user_id", "7");
 }
 
-const section = (sectionId: number, sectionName: string): LaboratorySection => ({
-  sectionId, sectionCode: sectionName.slice(0, 3).toUpperCase(), sectionName, departmentId: 1, departmentCode: "QC", departmentName: "QC"
+const section = (sectionId: number, sectionName: string): ConfigurableReviewSection => ({
+  sectionId, sectionName
 });
 const settings = (sectionId: number, nearExpiryDays: number | null, version = 3): ReviewSettingsDto => ({
   sectionId, nearExpiryDays, updatedAtUtc: nearExpiryDays == null ? null : "2026-12-01T09:00:00Z", updatedByName: "Sam Head", version
@@ -51,10 +46,10 @@ function mount() {
 
 beforeEach(() => {
   seedAuth([PERMISSIONS.REVIEW_CONFIGURE]);
-  getMySections.mockReset();
+  getSections.mockReset();
   get.mockReset();
   save.mockReset();
-  getMySections.mockResolvedValue([section(1, "Microbiology"), section(2, "Physicochemical")]);
+  getSections.mockResolvedValue([section(1, "Microbiology"), section(2, "Physicochemical")]);
   get.mockImplementation(async (id) => (id === 1 ? settings(1, 30) : settings(2, null, 0)));
 });
 
@@ -71,13 +66,15 @@ describe("ReviewSettingsCard", () => {
     seedAuth([PERMISSIONS.SAMPLES_REVIEW]);
     mount();
     expect(screen.queryByRole("heading", { name: "Review exception settings" })).toBeNull();
-    expect(getMySections).not.toHaveBeenCalled();
+    expect(getSections).not.toHaveBeenCalled();
   });
 
-  it("lists each section with its near-expiry window, or off", async () => {
+  it("FS-REV-016 lists each configurable section with its near-expiry window, or off", async () => {
     mount();
     expect(await screen.findByText("Near-expiry warning: 30 days before expiry")).toBeTruthy();
     expect(screen.getByText("Near-expiry warning: off")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Edit review settings for Physicochemical" }));
+    expect(dialog().getByLabelText(/Off/)).toBeTruthy();
     expect(get).toHaveBeenCalledWith(1, expect.any(AbortSignal));
   });
 
@@ -188,14 +185,14 @@ describe("ReviewSettingsCard", () => {
   });
 
   it("shows an empty state when the user has no sections", async () => {
-    getMySections.mockResolvedValue([]);
+    getSections.mockResolvedValue([]);
     mount();
-    expect(await screen.findByText("No sections assigned")).toBeTruthy();
+    expect(await screen.findByText("No configurable sections")).toBeTruthy();
   });
 
   it("shows the failure with a retry when the sections cannot be loaded", async () => {
     const user = userEvent.setup();
-    getMySections.mockRejectedValueOnce({ isAxiosError: true, message: "Network down", response: { status: 500, data: { message: "Sections are unavailable." } } });
+    getSections.mockRejectedValueOnce({ isAxiosError: true, message: "Network down", response: { status: 500, data: { message: "Sections are unavailable." } } });
     mount();
     expect(await screen.findByText("Sections are unavailable.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Retry" }));

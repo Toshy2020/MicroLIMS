@@ -132,6 +132,12 @@ const panel = () => within(screen.getByRole("region", { name: "Review exceptions
 const completeReview = () => screen.findByRole("button", { name: /Submit Review/i });
 
 describe("SampleSummaryDialog review exceptions", () => {
+  it("FS-REV-016 links to the specific OOS investigation", async () => {
+    getExceptions.mockResolvedValue(list([item("oos", "ResultsHistory", "OutOfSpecification", { evidenceRef: "oosInvestigation:37" })]));
+    mount();
+    expect((await screen.findByRole("link", { name: /investigation.*37/i })).getAttribute("href")).toBe("/oos-tracking/37");
+  });
+
   it("shows the exceptions grouped by group, with a counter that announces", async () => {
     getExceptions.mockResolvedValue(list(THREE));
     mount();

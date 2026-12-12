@@ -83,7 +83,7 @@ public class DashboardController : ControllerBase
     [HttpGet("section-head")]
     [Authorize(Policy = PermissionConstants.DashboardsLabOverview)]
     public async Task<IActionResult> GetSectionHeadDashboard([FromQuery] string? lab = null) =>
-        Ok(ApiResponse<object>.Ok(await _dashboardService.GetSectionHeadDashboardAsync(await Scope(lab))));
+        Ok(ApiResponse<object>.Ok(await _dashboardService.GetSectionHeadDashboardAsync(await Scope(lab), HttpContext.RequestAborted)));
 
     [HttpGet("reviewer")]
     [Authorize(Policy = PermissionConstants.DashboardsReview)]

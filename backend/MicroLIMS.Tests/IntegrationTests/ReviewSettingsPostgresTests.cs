@@ -335,6 +335,55 @@ public class ReviewSettingsPostgresTests(PostgresTestFixture fixture)
     // ---- queue counts ----
 
     [PostgresFact]
+    public async Task Section_list_follows_configurable_scope_and_requires_review_configure()
+    {
+        var scenario = await ReviewExceptionScenario.CreateAsync(fixture);
+        var restricted = await UserOfRoleAsync(RoleType.SectionHead, scenario.SectionId, "restricted");
+        var unrestricted = await UserOfRoleAsync(RoleType.SectionHead, null, "all", await HeadWithConfigureAllRoleAsync());
+        var refused = await UserOfRoleAsync(RoleType.SystemAdministrator, null, "admin");
+
+        await using var actDb = fixture.CreateDbContext();
+        var service = Settings(actDb);
+        var assigned = await service.GetSectionsAsync(restricted);
+        Assert.Equal(scenario.SectionId, Assert.Single(assigned).SectionId);
+        var all = await service.GetSectionsAsync(unrestricted);
+        await Assert.ThrowsAsync<CodedAccessDeniedException>(() => service.GetSectionsAsync(refused));
+
+        await using var assertDb = fixture.CreateDbContext();
+        var expected = await assertDb.DocumentSections.AsNoTracking().OrderBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(s => new ConfigurableReviewSectionDto(s.Id, s.Name)).ToListAsync();
+        Assert.Equal(expected, all);
+    }
+
+    [PostgresFact]
+    public async Task Section_head_queue_row_counts_its_exceptions_per_group_and_a_clean_row_counts_zero()
+    {
+        var dirty = await ReviewExceptionScenario.CreateAsync(fixture);
+        var order = await dirty.AddOrderAsync();
+        await dirty.AddAuditAsync(order, "Plate recounted after recheck");            // Values
+        await dirty.AddReturnAsync(order, "Recount the plates");                       // Results and history
+        var clean = await ReviewExceptionScenario.CreateAsync(fixture);
+        await clean.AddOrderAsync();
+
+        SectionHeadDashboardDto queue;
+        await using (var actDb = fixture.CreateDbContext())
+        {
+            var dashboard = new DashboardService(actDb, new KpiService(actDb, _time), _time, ReviewExceptionScenario.CreateFullService(actDb));
+            queue = await dashboard.GetSectionHeadDashboardAsync(new[] { dirty.SectionId, clean.SectionId });
+        }
+
+        var dirtyRow = Assert.Single(queue.ReviewQueueItems, r => r.SampleId == dirty.SampleId);
+        Assert.Equal(2, dirtyRow.ExceptionCount);
+        Assert.Equal(
+            new[] { ("Values", 1), ("ResultsHistory", 1) },
+            dirtyRow.ExceptionGroups.Select(g => (g.Group, g.Count)));
+
+        var cleanRow = Assert.Single(queue.ReviewQueueItems, r => r.SampleId == clean.SampleId);
+        Assert.Equal(0, cleanRow.ExceptionCount);
+        Assert.Empty(cleanRow.ExceptionGroups);
+    }
+
+    [PostgresFact]
     public async Task Queue_row_counts_its_exceptions_per_group_and_a_clean_row_counts_zero()
     {
         var dirty = await ReviewExceptionScenario.CreateAsync(fixture);

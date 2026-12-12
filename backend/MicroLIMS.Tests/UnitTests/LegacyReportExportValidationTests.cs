@@ -152,7 +152,7 @@ public class LegacyReportExportValidationTests
         var audit = new DataExportAuditService(db, Time);
         return new(
             new ReportingQueryService(db, Time),
-            new MediaGptReportService(db),
+            new MediaGptReportService(db, LabClock.Default),
             new ReferenceStrainReportService(db),
             new UserSectionScopeService(db),
             new LegacyReportWriter(new PdfGenerator(), audit, db, Clock),

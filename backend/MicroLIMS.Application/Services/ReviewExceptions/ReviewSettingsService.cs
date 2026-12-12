@@ -11,6 +11,8 @@ namespace MicroLIMS.Application.Services.ReviewExceptions;
 
 // The settings of one laboratory section for the review exception list. An absent row reads as
 // "everything off" at version 0.
+public sealed record ConfigurableReviewSectionDto(int SectionId, string SectionName);
+
 public sealed record ReviewSettingsDto(
     int SectionId, int? NearExpiryDays, DateTime? UpdatedAtUtc, string? UpdatedByName, uint Version);
 
@@ -25,6 +27,15 @@ public sealed class ReviewSettingsService(
 {
     public const int MinNearExpiryDays = 1;
     public const int MaxNearExpiryDays = 365;
+
+    public async Task<List<ConfigurableReviewSectionDto>> GetSectionsAsync(int actingUserId, CancellationToken cancellationToken = default)
+    {
+        var ids = await ConfigurableSectionsAsync(actingUserId, cancellationToken);
+        var sections = db.DocumentSections.AsNoTracking();
+        if (ids is not null) sections = sections.Where(section => ids.Contains(section.Id));
+        return await sections.OrderBy(section => section.Name).ThenBy(section => section.Id)
+            .Select(section => new ConfigurableReviewSectionDto(section.Id, section.Name)).ToListAsync(cancellationToken);
+    }
 
     public async Task<ReviewSettingsDto> GetAsync(int sectionId, int actingUserId, CancellationToken cancellationToken = default)
     {
@@ -95,14 +106,19 @@ public sealed class ReviewSettingsService(
         return setting ?? new ReviewSettingsDto(sectionId, null, null, null, 0u);
     }
 
-    private async Task RequireAsync(int sectionId, int actingUserId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<int>?> ConfigurableSectionsAsync(int actingUserId, CancellationToken cancellationToken)
     {
         if (!await permissions.UserHasPermissionAsync(actingUserId, PermissionConstants.ReviewConfigure, cancellationToken))
             throw new CodedAccessDeniedException(MessageCodes.ReviewConfigureRequired,
                 "You do not have permission to change the review settings of a laboratory section.");
 
         // null means the caller may configure every section (Sections.ConfigureAll).
-        var configurable = await scope.GetConfigurableSectionIdsAsync(actingUserId, cancellationToken);
+        return await scope.GetConfigurableSectionIdsAsync(actingUserId, cancellationToken);
+    }
+
+    private async Task RequireAsync(int sectionId, int actingUserId, CancellationToken cancellationToken)
+    {
+        var configurable = await ConfigurableSectionsAsync(actingUserId, cancellationToken);
         var reachable = configurable is null || configurable.Contains(sectionId);
         if (!reachable || !await db.DocumentSections.AsNoTracking().AnyAsync(section => section.Id == sectionId, cancellationToken))
             throw new NotFoundException(MessageCodes.ReviewSettingsSectionNotFound, "Laboratory section not found.");

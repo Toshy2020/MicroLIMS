@@ -34,8 +34,10 @@ public record SectionHeadReviewQueueItemDto(
     DateTime SubmittedForReviewAt,
     double AgeHours,
     string? WorstResultLevel,
-    int? SectionId = null,
-    string? SectionName = null
+    int? SectionId,
+    string? SectionName,
+    int ExceptionCount,
+    List<ReviewerQueueExceptionGroupDto> ExceptionGroups
 );
 
 public record SectionHeadApprovalQueueItemDto(
@@ -548,7 +550,14 @@ public class DashboardService
         };
     }
 
-    public async Task<SectionHeadDashboardDto> GetSectionHeadDashboardAsync(IReadOnlyCollection<int>? sectionIds = null)
+    private async Task<List<ReviewerQueueExceptionGroupDto>> ExceptionGroupsAsync(int sampleId, int sectionId, CancellationToken cancellationToken)
+    {
+        var found = await _exceptions.ComputeAsync(sampleId, sectionId, cancellationToken);
+        return found.GroupBy(e => e.Group).OrderBy(g => g.Key)
+            .Select(g => new ReviewerQueueExceptionGroupDto(g.Key.ToString(), g.Count())).ToList();
+    }
+
+    public async Task<SectionHeadDashboardDto> GetSectionHeadDashboardAsync(IReadOnlyCollection<int>? sectionIds = null, CancellationToken cancellationToken = default)
     {
         var now = _time.GetUtcNow().UtcDateTime;
         var cutoff = now.Subtract(DelayThreshold);
@@ -704,6 +713,13 @@ public class DashboardService
 
         var attentionCount = overdue + totalRetestsInProgress + reviewQueueOverdue + approvalQueueOverdue;
 
+        var returnedRows = new List<SectionHeadReviewQueueItemDto>();
+        foreach (var row in reviewQueueItems.Take(10))
+        {
+            var groups = await ExceptionGroupsAsync(row.SampleId, row.SectionId.GetValueOrDefault(), cancellationToken);
+            returnedRows.Add(row with { ExceptionCount = groups.Sum(g => g.Count), ExceptionGroups = groups });
+        }
+
         return new SectionHeadDashboardDto(
             activeTests,
             incubating,
@@ -721,7 +737,7 @@ public class DashboardService
             reviewQueueItems.Count,
             reviewQueueOverdue,
             reviewQueueOldestHours,
-            reviewQueueItems.Take(10).ToList(),
+            returnedRows,
             approvalQueueItems.Count,
             approvalQueueOverdue,
             approvalQueueOldestHours,
@@ -882,10 +898,7 @@ public class DashboardService
         var queuePage = new List<ReviewerQueueItemDto>();
         foreach (var row in reviewQueue.Skip((page - 1) * pageSize).Take(pageSize))
         {
-            var found = await _exceptions.ComputeAsync(row.SampleId, row.SectionId.GetValueOrDefault(), cancellationToken);
-            var groups = found.GroupBy(e => e.Group).OrderBy(g => g.Key)
-                .Select(g => new ReviewerQueueExceptionGroupDto(g.Key.ToString(), g.Count()))
-                .ToList();
+            var groups = await ExceptionGroupsAsync(row.SampleId, row.SectionId.GetValueOrDefault(), cancellationToken);
             queuePage.Add(row with { ExceptionCount = groups.Sum(g => g.Count), ExceptionGroups = groups });
         }
 

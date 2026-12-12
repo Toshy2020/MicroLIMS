@@ -85,7 +85,8 @@ public static class SectionHeadQueueBuilder
                     ageHours,
                     worstLevel,
                     entry.SectionId,
-                    sectionNames.GetValueOrDefault(entry.SectionId)
+                    sectionNames.GetValueOrDefault(entry.SectionId),
+                    0, []
                 );
             })
             .OrderByDescending(r => r.AgeHours)

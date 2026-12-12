@@ -53,7 +53,7 @@ public sealed class LegacyExportPostgresTests(PostgresTestFixture fixture)
         await using (var db = fixture.CreateDbContext())
         {
             var api = new LegacyReportExportsController(
-                new ReportingQueryService(db), new MediaGptReportService(db), new ReferenceStrainReportService(db),
+                new ReportingQueryService(db), new MediaGptReportService(db, LabClock.Default), new ReferenceStrainReportService(db),
                 new UserSectionScopeService(db), Writer(db), new DataExportAuditService(db, Time), Clock)
             {
                 ControllerContext = Context(world.AnalystAId),
@@ -146,7 +146,7 @@ public sealed class LegacyExportPostgresTests(PostgresTestFixture fixture)
         {
             var writer = new LegacyReportWriter(new FailingPdfGenerator(), new DataExportAuditService(db, Time), db, Clock);
             var api = new LegacyReportExportsController(
-                new ReportingQueryService(db), new MediaGptReportService(db), new ReferenceStrainReportService(db),
+                new ReportingQueryService(db), new MediaGptReportService(db, LabClock.Default), new ReferenceStrainReportService(db),
                 new UserSectionScopeService(db), writer, new DataExportAuditService(db, Time), Clock)
                 { ControllerContext = Context(world.AnalystAId) };
             await Assert.ThrowsAsync<InvalidOperationException>(
@@ -438,7 +438,7 @@ public sealed class LegacyExportPostgresTests(PostgresTestFixture fixture)
 
     private static ResultRecordSearchRequest ResultsFilters(string code) => new(null, null, code, null, null, null, null, null, null, null);
     private LegacyReportExportsController Legacy(MicroLimsDbContext db, int userId) =>
-        new(new ReportingQueryService(db), new MediaGptReportService(db), new ReferenceStrainReportService(db),
+        new(new ReportingQueryService(db), new MediaGptReportService(db, LabClock.Default), new ReferenceStrainReportService(db),
             new UserSectionScopeService(db), Writer(db), new DataExportAuditService(db, Time), Clock)
             { ControllerContext = Context(userId) };
 

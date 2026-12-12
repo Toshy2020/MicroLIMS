@@ -3557,11 +3557,11 @@ Requires the *Sample Technical Review* permission (by default: Reviewer, Section
   - The test results of the sample. Expanding a test order shows its captured SOP method and revision (or `SOP not recorded: {reason}` / `Not recorded (before {date})` for pre-capture records), together with any notice that a newer SOP revision became effective while the test was running. *(Draft — pending approval)*
   - Card **Approval & Electronic Signatures**, showing "Awaiting technical review by authorized reviewer." and the form **Submit Technical Review**:
     - **Laboratory Section** (shown only when more than one section is reviewable).
-    - The alert "By submitting, I confirm I have reviewed all test results for {section}." (or "... for this sample.").
+    - The review statement supplied by the server.
     - **Comment (optional)**. This internal comment is never printed on the Certificate of Analysis.
     - Button **Submit Review** (disabled while more than one section is reviewable and none is chosen).
   - Footer: "Sample Reference: {ref} · Record Status: {status} · MicroLIMS Operational View".
-- **Electronic Signature** dialog: your full name (or username) and role, the confirmation sentence, the field **Password** (Enter submits), and the buttons **Cancel** and **Sign** (shows "Signing..." while working; disabled while the password is empty).
+- **Electronic Signature** dialog: your full name (or username) and role, the laboratory section followed by the exact review statement the server records, the field **Password** (Enter submits), and the buttons **Cancel** and **Sign** (shows "Signing..." while working; disabled while the password is empty).
 
 ![SS-171: Sample Summary (dialog)](../Screenshots/ss-171-sample-summary-review.png)
 
@@ -3946,7 +3946,7 @@ Requires the *Sample Release Approval* permission (by default: Section Head, Sys
   - **Certificate Remarks (optional)**, shown only when **Approve** is selected. Helper text: "Printed on the Certificate of Analysis exactly as typed. Leave blank to show "No remarks." Separate from the internal comment above, which never appears on the certificate."
   - When **Approve** is selected and a test in the section is out of specification, the warning "Out-of-specification results in {section}: {tests}. Approving will certify them as conforming - consider Not Conform or a retest."
   - **Submit Decision** (disabled until the decision is valid).
-- **Electronic Signature** dialog: your name and role, the text of the selected option (for example "Approve: Results conform to specifications"), the field **Password**, and the buttons **Cancel** and **Sign**.
+- **Electronic Signature** dialog: your name and role, the laboratory section and selected option, followed by the exact statement the server records for that decision, the field **Password**, and the buttons **Cancel** and **Sign**.
 
 [SCREENSHOT SS-191]
 
@@ -4011,7 +4011,7 @@ Requires the *Sample Release Approval* permission (by default: Section Head, Sys
 
 #### What you see
 - On the card **Approval & Electronic Signatures**, form **Submit Release Decision**: the option **Not Conform (Final Conclusion): Close this sample**, **Comment (optional)** and **Submit Decision**.
-- **Electronic Signature** dialog with the text "Not Conform (Final Conclusion): Close this sample" and the field **Password**.
+- **Electronic Signature** dialog with the section and rejection option above the recorded rejection statement and the field **Password**.
 
 #### How to use it
 1. In the **Sample Summary** dialog, go to the **Approval & Electronic Signatures** card.

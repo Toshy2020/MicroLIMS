@@ -75,6 +75,15 @@
     }
   },
   "sampleSummary": {
+    "signatureMeanings": {
+      "Reviewed": "I have reviewed the test data and confirm it is complete and accurate.",
+      "Approved": "I approve the release of this record for its intended use.",
+      "Rejected": "I reject this record; it does not conform to specification.",
+      "NewSampleRequested": "New sample requested",
+      "RetestRequested": "I am ordering a retest of the retained sample."
+    },
+    "reviewContext": "Section: {{section}}",
+    "decisionContext": "Section: {{section}}. Decision: {{decision}}",
     "identity": {
       "title": "Sample Identity",
       "referenceNumber": "Reference Number",

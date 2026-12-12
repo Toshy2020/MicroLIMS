@@ -1,4 +1,26 @@
 {
+  "ReviewSignature": {
+    "Meaning": "Reviewed",
+    "MeaningText": "I have reviewed the test data and confirm it is complete and accurate."
+  },
+  "DecisionSignatures": {
+    "Approve": {
+      "Meaning": "Approved",
+      "MeaningText": "I approve the release of this record for its intended use."
+    },
+    "Reject": {
+      "Meaning": "Rejected",
+      "MeaningText": "I reject this record; it does not conform to specification."
+    },
+    "NewSampleRequest": {
+      "Meaning": "NewSampleRequested",
+      "MeaningText": "New sample requested"
+    },
+    "RetestRetainedSample": {
+      "Meaning": "RetestRequested",
+      "MeaningText": "I am ordering a retest of the retained sample."
+    }
+  },
   "Stability": null,
   "CustomerName": null,
   "SampleId": 1,

@@ -52,11 +52,11 @@ Requires the *Sample Technical Review* permission (by default: Reviewer, Section
   - The test results of the sample. Expanding a test order shows its captured SOP method and revision (or `SOP not recorded: {reason}` / `Not recorded (before {date})` for pre-capture records), together with any notice that a newer SOP revision became effective while the test was running. *(Draft — pending approval)*
   - Card **Approval & Electronic Signatures**, showing "Awaiting technical review by authorized reviewer." and the form **Submit Technical Review**:
     - **Laboratory Section** (shown only when more than one section is reviewable).
-    - The alert "By submitting, I confirm I have reviewed all test results for {section}." (or "... for this sample.").
+    - The review statement supplied by the server.
     - **Comment (optional)**. This internal comment is never printed on the Certificate of Analysis.
     - Button **Submit Review** (disabled while more than one section is reviewable and none is chosen).
   - Footer: "Sample Reference: {ref} · Record Status: {status} · MicroLIMS Operational View".
-- **Electronic Signature** dialog: your full name (or username) and role, the confirmation sentence, the field **Password** (Enter submits), and the buttons **Cancel** and **Sign** (shows "Signing..." while working; disabled while the password is empty).
+- **Electronic Signature** dialog: your full name (or username) and role, the laboratory section followed by the exact review statement the server records, the field **Password** (Enter submits), and the buttons **Cancel** and **Sign** (shows "Signing..." while working; disabled while the password is empty).
 
 ![SS-171: Sample Summary (dialog)](../../Screenshots/ss-171-sample-summary-review.png)
 

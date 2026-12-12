@@ -3,6 +3,7 @@ import { render, screen, cleanup, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { i18n } from "../../i18n";
 import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
 import { SampleSummaryService } from "./services/SampleSummaryService";
 import { evidencePhotoService } from "../../services/evidencePhotoService";
@@ -140,6 +141,11 @@ beforeEach(() => {
 });
 
 const createSample = (over: Partial<SampleSummary> = {}): SampleSummary => ({
+  reviewSignature: { meaning: "Reviewed", meaningText: "Review statement from the service." },
+  decisionSignatures: {
+    Approve: { meaning: "Approved", meaningText: "Approval statement from the service." },
+    Reject: { meaning: "Rejected", meaningText: "Rejection statement from the service." }
+  },
   sampleId: 77,
   referenceNumber: "RM0926077",
   category: "RawMaterial",
@@ -227,6 +233,10 @@ describe("SampleSummaryDialog review flow", () => {
     const submitReviewBtn = await screen.findByRole("button", { name: /Submit Review/i });
     await user.click(submitReviewBtn);
 
+    const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    expect(signing.getByRole("alert").textContent).toBe("Review statement from the service.");
+    expect(signing.getByText("Section: Physicochemical").closest("[role=alert]")).toBeNull();
+    expect(signing.queryByText(/By submitting, I confirm/)).toBeNull();
     await sign(user);
 
     await waitFor(() => expect(mockCompleteReview).toHaveBeenCalledTimes(1));
@@ -576,9 +586,63 @@ describe("SampleSummaryDialog gated actions", () => {
   }, 15000);
 });
 
+it.each([
+  ["Approve: Results conform to specifications", "Approval statement from the service."],
+  ["Not Conform (Final Conclusion): Close this sample", "Rejection statement from the service."]
+])("shows the served statement for %s with the decision outside it", async (label, statement) => {
+  const user = userEvent.setup();
+  const sample = createSample({ status: "UnderApproval" });
+  mockGetSummary.mockResolvedValue({ ...sample, sections: sample.sections?.map(s => ({ ...s, status: "UnderApproval" })) });
+  mount();
+  await user.click(await screen.findByRole("radio", { name: label }));
+  await user.click(await screen.findByRole("button", { name: "Submit Decision" }));
+  const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  expect(signing.getByRole("alert").textContent).toBe(statement);
+  expect(signing.getByText("Section: Physicochemical. Decision: " + label).closest("[role=alert]")).toBeNull();
+});
+
+it("blocks signing by button and Enter when the served review statement is missing", async () => {
+  const user = userEvent.setup();
+  mockGetSummary.mockResolvedValue(createSample({ category: "FinishedProduct", reviewSignature: undefined }));
+  mount();
+  const submit = await screen.findByRole("button", { name: "Submit Review" });
+  await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
+  await user.click(submit);
+  const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  expect(signing.getByRole("alert").textContent).toMatch(/statement is unavailable/);
+  await user.type(signing.getByLabelText(/^Password/), "password{Enter}");
+  expect(signing.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(mockCompleteReview).not.toHaveBeenCalled();
+});
+
 describe("SampleSummaryDialog in Arabic RTL", () => {
   afterEach(async () => {
     await resetLanguage();
+  });
+
+  it.each(["translated", "missing", "identical"])("shows one recorded statement with the %s meaning-code translation", async mode => {
+    const user = userEvent.setup();
+    const statement = "I have reviewed the test data and confirm it is complete and accurate.";
+    mockGetSummary.mockResolvedValue(createSample({ category: "FinishedProduct", reviewSignature: { meaning: "Reviewed", meaningText: statement } }));
+    await renderInArabic(dialog, ["common", "testingWorkspace"]);
+    const resources = i18n.getResourceBundle("ar", "testingWorkspace");
+    const original = resources.sampleSummary.signatureMeanings;
+    const ar = i18n.getFixedT("ar", "testingWorkspace");
+    const translated = ar("sampleSummary.approval.confirmReviewSample");
+    try {
+      resources.sampleSummary.signatureMeanings = mode === "missing" ? {} : { Reviewed: mode === "translated" ? translated : statement };
+      const submit = await screen.findByRole("button", { name: ar("sampleSummary.approval.submitReview") });
+      await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
+      await user.click(submit);
+      const signing = within(screen.getByRole("dialog", { name: i18n.t("signature.title") }));
+      expect(signing.getAllByText(statement)).toHaveLength(1);
+      expect(signing.getByRole("note").textContent).toBe(i18n.t("signature.englishRecorded"));
+      expect(signing.queryAllByText(translated)).toHaveLength(mode === "translated" ? 1 : 0);
+      expect(signing.queryAllByRole("region", { name: i18n.t("signature.arabicTranslation") })).toHaveLength(mode === "translated" ? 1 : 0);
+    } finally {
+      if (original === undefined) delete resources.sampleSummary.signatureMeanings;
+      else resources.sampleSummary.signatureMeanings = original;
+    }
   });
 
   it("renders RTL layout, Arabic heading, and sample identifier in LTR bdi", async () => {

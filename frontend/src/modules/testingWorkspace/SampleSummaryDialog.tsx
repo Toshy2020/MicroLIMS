@@ -34,7 +34,7 @@ import { SampleSummary, TestOrderSummaryDetail } from "./types/sampleSummaryType
 import { PathogenSessionDialog } from "./pathogenSession/PathogenSessionDialog";
 import { UserService, UserRecord } from "../users/services/UserService";
 import { CloseTestingDialog } from "./dialogs/CloseTestingDialog";
-import { DECISION_OPTIONS, formatDate, formatSectionStatus, isTestOrderNonPassing } from "./sampleSummary/summaryFormatting";
+import { formatDate, formatSectionStatus, isTestOrderNonPassing } from "./sampleSummary/summaryFormatting";
 import { SampleIdentityCard, SamplePreparationCard } from "./sampleSummary/SummaryCards";
 import { TestResultsSection } from "./sampleSummary/TestResultsSection";
 import { ApprovalSignaturesCard } from "./sampleSummary/ApprovalSignaturesCard";
@@ -200,6 +200,10 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     [summary?.sections]
   );
 
+  const translationFor = (code?: string): string | undefined => code
+    ? i18n.getResource("ar", "testingWorkspace", `sampleSummary.signatureMeanings.${code}`)
+    : undefined;
+
   const effectiveReviewSectionId =
     reviewableSections.length === 1
       ? reviewableSections[0].sectionId
@@ -213,6 +217,11 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       : approvalSectionId !== ""
       ? Number(approvalSectionId)
       : undefined;
+
+  // The section (and decision) is context shown above the recorded statement;
+  // it is left out rather than shown as an empty "Section:" label.
+  const reviewSectionName = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName;
+  const decisionSectionName = approvableSections.find((s) => s.sectionId === effectiveApprovalSectionId)?.sectionName;
 
   // The server's answer about each action, with its own reason. The section a review or a decision is for is
   // part of the question, so each has its own.
@@ -1015,18 +1024,9 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       {summary && (
         <SignatureDialog
           open={confirmingReview}
-          meaningStatement={
-            reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)
-              ? `By submitting, I confirm I have reviewed all test results for ${reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName}.`
-              : "By submitting, I confirm I have reviewed all test results for this sample."
-          }
-          meaningStatementTranslation={
-            reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)
-              ? t("sampleSummary.approval.confirmReviewSection", {
-                  section: reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName ?? ""
-                })
-              : t("sampleSummary.approval.confirmReviewSample")
-          }
+          context={reviewSectionName ? t("sampleSummary.reviewContext", { section: reviewSectionName }) : undefined}
+          meaningStatement={summary.reviewSignature?.meaningText ?? ""}
+          meaningStatementTranslation={translationFor(summary.reviewSignature?.meaning)}
           onCancel={() => setConfirmingReview(false)}
           onConfirm={handleReviewConfirm}
         />
@@ -1034,8 +1034,11 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       {summary && (
         <SignatureDialog
           open={confirmingDecision}
-          meaningStatement={DECISION_OPTIONS.find((o) => o.value === decision)?.label ?? ""}
-          meaningStatementTranslation={t(`sampleSummary.decisions.${decision}`)}
+          context={decisionSectionName
+            ? t("sampleSummary.decisionContext", { section: decisionSectionName, decision: t(`sampleSummary.decisions.${decision}`) })
+            : t(`sampleSummary.decisions.${decision}`)}
+          meaningStatement={summary.decisionSignatures?.[decision]?.meaningText ?? ""}
+          meaningStatementTranslation={translationFor(summary.decisionSignatures?.[decision]?.meaning)}
           onCancel={() => setConfirmingDecision(false)}
           onConfirm={handleDecisionConfirm}
         />

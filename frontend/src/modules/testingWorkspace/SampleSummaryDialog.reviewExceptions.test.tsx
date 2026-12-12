@@ -70,6 +70,7 @@ const THREE = [
 ];
 
 const sample = (): SampleSummary => ({
+  reviewSignature: { meaning: "Reviewed", meaningText: "Review statement from the service." },
   sampleId: 77, referenceNumber: "FP0926077", category: "FinishedProduct", displayName: "Tablet", productionStage: null,
   causeOfTesting: "Routine", batchNumber: "B1", grade: null, retentionQuantity: null, retentionQuantityUnit: null,
   controlNumber: "C1", status: "UnderReview", statusDisplay: "Under review", receivedByName: "R",

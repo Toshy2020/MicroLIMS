@@ -1,3 +1,4 @@
+import type { SampleApprovalDecision, SampleSignatureMeaning } from "../services/SampleSummaryService";
 // Mirrors backend MicroLIMS.Application.DTOs.SampleSummaryDto and friends.
 
 import type { CertificateOfAnalysis } from "../coaAggregation";
@@ -256,6 +257,8 @@ export type OverallSampleStatus =
   | "Cancelled";
 
 export interface SampleSummary {
+  reviewSignature?: SampleSignatureMeaning;
+  decisionSignatures?: Partial<Record<SampleApprovalDecision, SampleSignatureMeaning>>;
   stability?: import("../../../services/stabilityService").SampleStability | null;
   labTimeZoneId?: string;
   sopCaptureStartDateUtc?: string | null;

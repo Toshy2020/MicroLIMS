@@ -64,6 +64,7 @@
     "someDataFailed": "Some data could not be loaded: {{sources}}."
   },
   "signature": {
+    "meaningUnavailable": "The recorded signature statement is unavailable. Close and reload before signing.",
     "title": "Electronic Signature",
     "signing": "Signing...",
     "commentOptional": "Comment (optional)",

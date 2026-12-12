@@ -14,7 +14,7 @@ import { sectionScope } from "../coaAggregation";
 import { SampleSummary, SampleSectionSummaryDetail } from "../types/sampleSummaryTypes";
 import { isRawMaterialPhyschemReview, isRetentionValid, RETENTION_UNITS } from "../utils/moistureRetentionHelpers";
 import { UserRecord } from "../../users/services/UserService";
-import { DECISION_OPTIONS, SIGNATURE_STATEMENTS, formatExactTime, isTestOrderNonPassing } from "./summaryFormatting";
+import { DECISION_OPTIONS, formatExactTime, isTestOrderNonPassing } from "./summaryFormatting";
 import { OosBanner } from "../../oosTracking/components/OosBanner";
 import type { OosInvestigationListItemDto } from "../../../services/oosInvestigationService";
 
@@ -119,6 +119,7 @@ export function ApprovalSignaturesCard({
   const hasSignatures = summary.signatures.length > 0;
   const isApproved = summary.status === "Approved";
   const isRejected = summary.status === "Rejected";
+  const decisionStatement = summary.decisionSignatures?.[isRejected ? "Reject" : "Approve"]?.meaningText;
 
   const isRetestDecision = decision === "RetestRetainedSample" || decision === "NewSampleRequest";
   const sectionChosen = approvableSections.length <= 1 || approvalSectionId !== "";
@@ -193,9 +194,9 @@ export function ApprovalSignaturesCard({
 
   const visibleDecisionOptions = useMemo(
     () =>
-      DECISION_OPTIONS.filter((opt) => {
-        if (opt.value === "RetestRetainedSample") return retestEntry === null || retestEntry.allowed;
-        if (opt.value === "NewSampleRequest") return newSampleEntry === null || newSampleEntry.allowed;
+      DECISION_OPTIONS.filter((option) => {
+        if (option === "RetestRetainedSample") return retestEntry === null || retestEntry.allowed;
+        if (option === "NewSampleRequest") return newSampleEntry === null || newSampleEntry.allowed;
         return true;
       }),
     [retestEntry, newSampleEntry]
@@ -295,7 +296,7 @@ export function ApprovalSignaturesCard({
                 <Ltr>{formatExactTime(summary.reviewedAt)}</Ltr> · {t("sampleSummary.approval.verified")}
               </Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.5 }}>
-                "{SIGNATURE_STATEMENTS.Reviewed}"
+                {summary.reviewSignature?.meaningText && `"${summary.reviewSignature.meaningText}"`}
               </Typography>
 
             </Box>
@@ -314,7 +315,7 @@ export function ApprovalSignaturesCard({
                 <Ltr>{formatExactTime(summary.approvedAt)}</Ltr> · {t("sampleSummary.approval.verified")}
               </Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.5 }}>
-                "{isRejected ? SIGNATURE_STATEMENTS.Rejected : SIGNATURE_STATEMENTS.Approved}"
+                {decisionStatement}
               </Typography>
             </Box>
           )}
@@ -354,9 +355,7 @@ export function ApprovalSignaturesCard({
             </TextField>
           )}
           <Alert severity="info" sx={{ fontSize: 12, py: 0.5, mb: 1.5 }}>
-            {activeReviewSection
-              ? t("sampleSummary.approval.confirmReviewSection", { section: activeReviewSection.sectionName })
-              : t("sampleSummary.approval.confirmReviewSample")}
+            {summary.reviewSignature?.meaningText || t("signature.meaningUnavailable", { ns: "common" })}
           </Alert>
           {retentionCheck?.reason && <Typography variant="body2">{retentionCheck.reason}</Typography>}
           {showRetention && (
@@ -465,12 +464,12 @@ export function ApprovalSignaturesCard({
             onChange={(e) => setDecision(e.target.value as SampleApprovalDecision)}
             sx={{ mb: 1.5 }}
           >
-            {visibleDecisionOptions.map((opt) => (
+            {visibleDecisionOptions.map((option) => (
               <FormControlLabel
-                key={opt.value}
-                value={opt.value}
+                key={option}
+                value={option}
                 control={<Radio size="small" />}
-                label={<Typography sx={{ fontSize: 12 }}>{t(`sampleSummary.decisions.${opt.value}`)}</Typography>}
+                label={<Typography sx={{ fontSize: 12 }}>{t(`sampleSummary.decisions.${option}`)}</Typography>}
               />
             ))}
           </RadioGroup>

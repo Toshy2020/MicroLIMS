@@ -1162,6 +1162,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RPT-006")]
     public async Task Certificate_reports_only_named_reportable_retest_with_signer_manifestation()
     {
         var lab = await _seed.SectionAsync();
@@ -1281,7 +1282,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
         Assert.Contains("retest 2, plan revision 1", line);
         Assert.Contains("Retest plan approved by", line);
         Assert.Contains(head.FullName, line);
-        Assert.Contains("UTC", line);
+        Assert.EndsWith(signedAt.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " +00:00", line);
     }
 
     [PostgresFact]

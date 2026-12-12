@@ -562,7 +562,6 @@ public class SampleSummaryService
         doc.Blocks.Add(new PageBreakBlock());
         doc.Blocks.Add(new HeadingBlock { Text = "Evidence Photos Appendix" });
 
-        var zone = _labZone ?? TimeZoneInfo.Utc;
         foreach (var photo in photos)
         {
             var displayBytes = await _fileStorage.ReadAsync(photo.DisplayStorageKey);
@@ -578,11 +577,7 @@ public class SampleSummaryService
             if (!string.IsNullOrWhiteSpace(photo.Caption))
                 parts.Add(photo.Caption);
 
-            var utc = DateTime.SpecifyKind(photo.UploadedAtUtc, DateTimeKind.Utc);
-            var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(utc, TimeSpan.Zero), zone);
-            var formattedTimestamp = zone == TimeZoneInfo.Utc
-                ? $"{local:dd-MMM-yyyy HH:mm} UTC"
-                : $"{local:dd-MMM-yyyy HH:mm zzz}";
+            var formattedTimestamp = ReportDocumentMapper.Dt(photo.UploadedAtUtc, _labZone);
 
             var uploaderName = photo.UploadedByUser?.FullName ?? "Unknown";
             parts.Add($"Uploaded by {uploaderName} at {formattedTimestamp}");
@@ -637,7 +632,7 @@ public class SampleSummaryService
             $"Control Number: {s.ControlNumber}",
             $"Cause of Testing: {s.CauseOfTesting}",
             $"Received By: {s.ReceivedByName}",
-            $"Received At: {s.ReceivedAt:dd-MMM-yyyy HH:mm}",
+            $"Received At: {ReportDocumentMapper.Dt(s.ReceivedAt, labZone)}",
             $"Sampled By: {s.SampledBy}",
             $"Sample Quantity: {s.SampleQuantity ?? "-"}",
             $"Mfg Date: {(s.MfgDate is null ? "-" : s.MfgDate.Value.ToString("dd-MMM-yyyy"))}",
@@ -670,7 +665,7 @@ public class SampleSummaryService
             lines.Add($"Diluent: {PreparationMaterialService.WithLot(p.Diluent, p.DiluentLotCode)}");
             lines.Add($"Neutralizer: {PreparationMaterialService.WithLot(p.Neutralizer, p.NeutralizerLotCode)}");
             lines.Add($"Prepared By: {p.PreparedByName}");
-            lines.Add($"Prepared At: {p.PreparedAt:dd-MMM-yyyy HH:mm}");
+            lines.Add($"Prepared At: {ReportDocumentMapper.Dt(p.PreparedAt, labZone)}");
             lines.Add("");
         }
 
@@ -687,10 +682,10 @@ public class SampleSummaryService
             foreach (var competencyOverride in order.CompetencyOverrides)
             {
                 lines.Add($"  {competencyOverride.Meaning} for {competencyOverride.AnalystName}");
-                lines.Add($"  Signed by {competencyOverride.GrantedByFullName} at {competencyOverride.GrantedAtUtc:dd-MMM-yyyy HH:mm:ss} UTC");
+                lines.Add($"  Signed by {competencyOverride.GrantedByFullName} at {ReportDocumentMapper.Dt(competencyOverride.GrantedAtUtc, labZone)}");
                 lines.Add($"  Reason: {competencyOverride.Reason}");
                 if (competencyOverride.EndedAtUtc is { } endedAt)
-                    lines.Add($"  Ended at {endedAt:dd-MMM-yyyy HH:mm:ss} UTC");
+                    lines.Add($"  Ended at {ReportDocumentMapper.Dt(endedAt, labZone)}");
             }
 
             foreach (var inc in order.Incubations)
@@ -702,14 +697,14 @@ public class SampleSummaryService
                 lines.Add($"  {stageLabel}");
                 lines.Add($"    Media Lot: {inc.MediaLotNumber ?? "-"} ({inc.MediaMaterialName ?? "-"})   Incubator: {inc.IncubatorName ?? "-"}");
                 lines.Add($"    Temperature: {inc.Temperature ?? "-"}   Duration: {inc.Duration ?? "-"}");
-                lines.Add($"    Started At: {FormatDateTime(inc.StartedAt)} (by {inc.StartedByName ?? "-"})");
+                lines.Add($"    Started At: {ReportDocumentMapper.Dt(inc.StartedAt, labZone)} (by {inc.StartedByName ?? "-"})");
                 if (isStage1Transferred)
                 {
-                    lines.Add($"    Transferred At: {FormatDateTime(inc.TransferredAt ?? inc.CompletedAt)}   Transferred By: {inc.TransferredByName ?? "-"}");
+                    lines.Add($"    Transferred At: {ReportDocumentMapper.Dt(inc.TransferredAt ?? inc.CompletedAt, labZone)}   Transferred By: {inc.TransferredByName ?? "-"}");
                 }
                 else
                 {
-                    lines.Add($"    Completed At: {FormatDateTime(inc.CompletedAt)}   Completed By: {inc.CompletedByName ?? "-"}");
+                    lines.Add($"    Completed At: {ReportDocumentMapper.Dt(inc.CompletedAt, labZone)}   Completed By: {inc.CompletedByName ?? "-"}");
                 }
                 if (inc.Outcome is not null) lines.Add($"    Outcome: {inc.Outcome}");
             }
@@ -720,7 +715,7 @@ public class SampleSummaryService
                 foreach (var loc in order.Locations)
                 {
                     lines.Add($"    Location: {loc.LocationName}   CFU: {loc.CFUResult?.ToString() ?? "-"}   Reported: {loc.ReportedResult ?? "-"}   Status: {loc.Status?.ToString() ?? "-"}");
-                    lines.Add($"    Entered By: {loc.EnteredByName ?? "-"}   Entered At: {FormatDateTime(loc.EnteredAt)}");
+                    lines.Add($"    Entered By: {loc.EnteredByName ?? "-"}   Entered At: {ReportDocumentMapper.Dt(loc.EnteredAt, labZone)}");
                 }
             }
             else if (order.CountTestReadings.Count > 0)
@@ -731,13 +726,13 @@ public class SampleSummaryService
                     lines.Add($"    Plate Readings: {r.PlateReadings}   Dilution Factor: {r.DilutionFactor}");
                     lines.Add($"    Average: {r.Average}   Calculated: {r.CalculatedResult}   Reported Result: {r.ReportedResult}   Status: {r.Status}");
                     lines.Add($"    Limits (Alert/Action/Spec): {FormatLimit(r.AlertLimit)} / {FormatLimit(r.ActionLimit)} / {FormatLimit(r.SpecLimit)}");
-                    lines.Add($"    Entered By: {r.EnteredByName}   Entered At: {FormatDateTime(r.EnteredAt)}");
+                    lines.Add($"    Entered By: {r.EnteredByName}   Entered At: {ReportDocumentMapper.Dt(r.EnteredAt, labZone)}");
                 }
             }
             else if (order.Analysis is { } analysis)
             {
                 lines.Add($"  FINAL RESULT ({analysis.AnalysisType}):");
-                lines.Add($"    Analysed At: {FormatDateTime(analysis.AnalysedAt)}   Entered By: {analysis.EnteredByName}   Entered At: {FormatDateTime(analysis.EnteredAt)}");
+                lines.Add($"    Analysed At: {ReportDocumentMapper.Dt(analysis.AnalysedAt, labZone)}   Entered By: {analysis.EnteredByName}   Entered At: {ReportDocumentMapper.Dt(analysis.EnteredAt, labZone)}");
                 foreach (var pr in analysis.ParameterResults)
                 {
                     lines.Add($"    {pr.ParameterName}: {pr.ReportedDisplay}   Spec: {FormatLimit(pr.SpecLimit)}   Status: {pr.ComparisonStatus}");
@@ -747,7 +742,7 @@ public class SampleSummaryService
             {
                 lines.Add("  FINAL RESULT:");
                 foreach (var p in order.PathogenObservations)
-                    lines.Add($"    {p.StepName}: Observation = {p.Observation}   Entered By: {p.ObservedByName}   Entered At: {FormatDateTime(p.ObservedAt)}");
+                    lines.Add($"    {p.StepName}: Observation = {p.Observation}   Entered By: {p.ObservedByName}   Entered At: {ReportDocumentMapper.Dt(p.ObservedAt, labZone)}");
             }
 
             if (order.BiochemicalResults.Count > 0)
@@ -756,21 +751,21 @@ public class SampleSummaryService
                 foreach (var b in order.BiochemicalResults)
                 {
                     var call = b.OrganismDetected is true ? nameof(ResultStatus.Detected) : b.OrganismDetected is false ? "Not Detected" : "Undetermined";
-                    lines.Add($"    {b.StepName}: {b.BiochemicalResultText}   Interpretation: {call}   Entered By: {b.SubmittedByName}   Entered At: {FormatDateTime(b.SubmittedAt)}");
+                    lines.Add($"    {b.StepName}: {b.BiochemicalResultText}   Interpretation: {call}   Entered By: {b.SubmittedByName}   Entered At: {ReportDocumentMapper.Dt(b.SubmittedAt, labZone)}");
                 }
             }
             else if (order.Results.Count > 0 && order.Analysis is null)
             {
                 lines.Add("  FINAL RESULT:");
                 foreach (var r in order.Results)
-                    lines.Add($"    Result: {r.InterpretedValue ?? r.RawValue}   Entered By: {r.EnteredByName}   Entered At: {FormatDateTime(r.EnteredAt)}");
+                    lines.Add($"    Result: {r.InterpretedValue ?? r.RawValue}   Entered By: {r.EnteredByName}   Entered At: {ReportDocumentMapper.Dt(r.EnteredAt, labZone)}");
             }
 
             if (order.WorkflowHistory.Count > 0)
             {
                 lines.Add("  WORKFLOW HISTORY:");
                 foreach (var h in order.WorkflowHistory)
-                    lines.Add($"    {h.FromStep} -> {h.ToStep} by {h.PerformedByName} at {h.Timestamp:dd-MMM-yyyy HH:mm}" + (h.Note is null ? "" : $" - {h.Note}"));
+                    lines.Add($"    {h.FromStep} -> {h.ToStep} by {h.PerformedByName} at {ReportDocumentMapper.Dt(h.Timestamp, labZone)}" + (h.Note is null ? "" : $" - {h.Note}"));
             }
 
             lines.Add("");
@@ -781,7 +776,7 @@ public class SampleSummaryService
         {
             var decisionSuffix = e.Decision is null ? "" : $" ({e.Decision})";
             var commentSuffix = string.IsNullOrWhiteSpace(e.Comment) ? "" : $" - \"{e.Comment}\"";
-            lines.Add($"{e.EventType}{decisionSuffix} - {e.PerformedByName} - {e.Timestamp:dd-MMM-yyyy HH:mm}{commentSuffix}");
+            lines.Add($"{e.EventType}{decisionSuffix} - {e.PerformedByName} - {ReportDocumentMapper.Dt(e.Timestamp, labZone)}{commentSuffix}");
         }
         lines.Add("");
 
@@ -791,14 +786,13 @@ public class SampleSummaryService
             foreach (var sig in s.Signatures)
             {
                 var commentSuffix = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
-                lines.Add($"{sig.PrintedName} ({sig.Role}) - {sig.Meaning} - {sig.SignedAt:dd-MMM-yyyy HH:mm}{commentSuffix}");
+                lines.Add($"{sig.PrintedName} ({sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{commentSuffix}");
             }
         }
 
         return lines;
     }
 
-    private static string FormatDateTime(DateTime? d) => d is null ? "-" : d.Value.ToString("dd-MMM-yyyy HH:mm");
     private static string FormatLimit(string? limit) => string.IsNullOrWhiteSpace(limit) ? "-" : limit;
 
     // Postgres numeric columns come back with their full scale (8500.000000);

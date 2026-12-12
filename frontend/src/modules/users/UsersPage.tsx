@@ -407,6 +407,7 @@ export function UsersPage() {
               size="small"
               label={t("fields.password")}
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               helperText={t("create.passwordHelper")}

@@ -16,13 +16,15 @@ public class MediaSummaryService
     private readonly IPdfGenerator _pdfGenerator;
     private readonly IWordGenerator _wordGenerator;
     private readonly ReviewGateService _reviewGate;
+    private readonly TimeZoneInfo? _labZone;
 
-    public MediaSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate)
+    public MediaSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, Interfaces.ILabClock? labClock = null)
     {
         _db = db;
         _pdfGenerator = pdfGenerator;
         _wordGenerator = wordGenerator;
         _reviewGate = reviewGate;
+        _labZone = labClock?.LabTimeZone;
     }
 
     public async Task<MediaSummaryDto?> GetSummaryAsync(int mediaId)
@@ -146,26 +148,26 @@ public class MediaSummaryService
     {
         var summary = await GetSummaryAsync(mediaId);
         if (summary is null) return null;
-        return (FileStemFor(summary), await _pdfGenerator.GenerateReportAsync(ReportDocumentMapper.ForMedia(summary)));
+        return (FileStemFor(summary), await _pdfGenerator.GenerateReportAsync(ReportDocumentMapper.ForMedia(summary, _labZone)));
     }
 
     public async Task<(string fileNameStem, byte[] bytes)?> GenerateSummaryWordAsync(int mediaId)
     {
         var summary = await GetSummaryAsync(mediaId);
         if (summary is null) return null;
-        return (FileStemFor(summary), await _wordGenerator.GenerateFromLinesAsync(TitleFor(summary), BuildReportLines(summary)));
+        return (FileStemFor(summary), await _wordGenerator.GenerateFromLinesAsync(TitleFor(summary), BuildReportLines(summary, _labZone)));
     }
 
     public async Task<ReportDocument?> BuildReportDocumentAsync(int mediaId)
     {
         var summary = await GetSummaryAsync(mediaId);
-        return summary is null ? null : ReportDocumentMapper.ForMedia(summary);
+        return summary is null ? null : ReportDocumentMapper.ForMedia(summary, _labZone);
     }
 
     private static string TitleFor(MediaSummaryDto s) => $"Media Lot Record - {s.LotNumber}";
     private static string FileStemFor(MediaSummaryDto s) => $"MediaLot_{s.LotNumber.Replace('/', '-')}";
 
-    private static List<string> BuildReportLines(MediaSummaryDto s)
+    private static List<string> BuildReportLines(MediaSummaryDto s, TimeZoneInfo? labZone)
     {
         var lines = new List<string>
         {
@@ -181,7 +183,7 @@ public class MediaSummaryService
             $"Autoclave: {s.AutoclaveName ?? "-"}   Program: {s.AutoclaveProgram}   Load: {s.LoadType}",
             $"Temperature: {s.Temperature}   Cycle Time: {s.CycleTime}   Cycle Number: {s.CycleNumber}",
             $"pH: {s.Ph}",
-            $"Prepared By: {s.PreparedByName} - {s.PreparedAt:dd-MMM-yyyy HH:mm}",
+            $"Prepared By: {s.PreparedByName} - {ReportDocumentMapper.Dt(s.PreparedAt, labZone)}",
             "",
         };
         if (s.Additives.Count > 0)
@@ -197,7 +199,7 @@ public class MediaSummaryService
             $"Status: {s.Status}   Approval: {s.ApprovalStatus}   Released For Use: {(s.IsReleasedForUse ? "Yes" : "No")}",
         });
         if (s.ApprovedByName is not null)
-            lines.Add($"Decided By: {s.ApprovedByName} - {s.ApprovedAt:dd-MMM-yyyy HH:mm}");
+            lines.Add($"Decided By: {s.ApprovedByName} - {ReportDocumentMapper.Dt(s.ApprovedAt, labZone)}");
         lines.Add("");
 
         if (s.Evaluation is not null)
@@ -205,7 +207,7 @@ public class MediaSummaryService
             var e = s.Evaluation;
             lines.Add("MEDIA EVALUATION");
             lines.Add($"Type: {e.EvaluationType}   Status: {e.Status}   Outcome: {e.Outcome ?? "-"}");
-            lines.Add($"Assigned: {e.AssignedAt:dd-MMM-yyyy HH:mm}   Completed: {(e.CompletedAt is null ? "-" : e.CompletedAt.Value.ToString("dd-MMM-yyyy HH:mm"))}");
+            lines.Add($"Assigned: {ReportDocumentMapper.Dt(e.AssignedAt, labZone)}   Completed: {ReportDocumentMapper.Dt(e.CompletedAt, labZone)}");
             if (e.CompletedByName is not null) lines.Add($"Completed By: {e.CompletedByName}");
             lines.Add("");
 
@@ -222,7 +224,7 @@ public class MediaSummaryService
                     lines.Add($"    Observed: {c.ObservedDescription}   Expected: {c.ExpectedDescription ?? "-"}");
                 if (c.IsTurbid is not null)
                     lines.Add($"    Turbid: {(c.IsTurbid.Value ? "Yes" : "No")}");
-                lines.Add($"    Outcome: {c.Outcome ?? "-"}   Read By: {c.ReadByName ?? "-"} - {(c.ReadAt is null ? "-" : c.ReadAt.Value.ToString("dd-MMM-yyyy HH:mm"))}");
+                lines.Add($"    Outcome: {c.Outcome ?? "-"}   Read By: {c.ReadByName ?? "-"} - {ReportDocumentMapper.Dt(c.ReadAt, labZone)}");
                 lines.Add("");
             }
         }
@@ -232,7 +234,7 @@ public class MediaSummaryService
         {
             var decision = ev.Decision is null ? "" : $" ({ev.Decision})";
             var comment = string.IsNullOrWhiteSpace(ev.Comment) ? "" : $" - \"{ev.Comment}\"";
-            lines.Add($"{ev.EventType}{decision} - {ev.PerformedByName} - {ev.Timestamp:dd-MMM-yyyy HH:mm}{comment}");
+            lines.Add($"{ev.EventType}{decision} - {ev.PerformedByName} - {ReportDocumentMapper.Dt(ev.Timestamp, labZone)}{comment}");
         }
         if (s.Timeline.Count == 0) lines.Add("(no lifecycle events)");
         lines.Add("");
@@ -243,7 +245,7 @@ public class MediaSummaryService
             foreach (var sig in s.Signatures)
             {
                 var comment = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
-                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.Meaning} - {sig.SignedAt:dd-MMM-yyyy HH:mm}{comment}");
+                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{comment}");
             }
         }
 

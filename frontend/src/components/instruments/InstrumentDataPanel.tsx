@@ -458,6 +458,7 @@ export function InstrumentDataPanel({
                 >
                   <TextField
                     type="password"
+                    autoComplete="current-password"
                     size="small"
                     label={t("instrumentData.passwordLabel")}
                     value={password}

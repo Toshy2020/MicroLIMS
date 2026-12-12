@@ -137,6 +137,7 @@ export function AdminPasswordRecovery() {
                   label={t("adminRecovery.newPassword")}
                   size="small"
                   type={showNewPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   onBlur={() => setNewPasswordBlurred(true)}
@@ -163,6 +164,7 @@ export function AdminPasswordRecovery() {
                   label={t("adminRecovery.confirmNewPassword")}
                   size="small"
                   type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   fullWidth

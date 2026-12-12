@@ -66,6 +66,7 @@ export function SetSigningPasswordPage() {
           <TextField
             label={t("setSigningPassword.newPassword")}
             type="password"
+            autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             onBlur={() => setNewPasswordBlurred(true)}
@@ -75,6 +76,7 @@ export function SetSigningPasswordPage() {
           <TextField
             label={t("setSigningPassword.confirmPassword")}
             type="password"
+            autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required

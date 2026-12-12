@@ -8,6 +8,7 @@ public enum ReportTone { Positive, Danger, Warning, Neutral }
 public class ReportDocument
 {
     public bool Landscape { get; init; }
+    public TimeZoneInfo? FooterTimeZone { get; init; }
     public DateTime? GeneratedAtUtc { get; init; }
     public string Kind { get; set; } = string.Empty;      // "SAMPLE SUMMARY REPORT"
     public string DocumentId { get; set; } = string.Empty; // "FP0826003"

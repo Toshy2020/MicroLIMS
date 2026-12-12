@@ -87,6 +87,7 @@ public class SampleReportDocumentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RPT-006")]
     public void IncubationTable_NamesEachStep_AndKeepsOperatorNames()
     {
         var card = ReportDocumentMapper.ForSample(FinishedProduct()).Blocks.OfType<CardBlock>().Single();
@@ -94,8 +95,8 @@ public class SampleReportDocumentTests
 
         Assert.Equal(new[] { "TSB", "RVS", "XLD" }, table.Rows.Select(r => r[0]));
         Assert.Equal("TSB/03/26\nTryptic Soy Broth", table.Rows[0][1]);
-        Assert.Equal("15-Sep-2026 19:14\nAhmed shawky", table.Rows[0][5]);
-        Assert.Equal("16-Sep-2026 18:35\nNadeen Mohamed", table.Rows[0][6]);
+        Assert.Equal("15-Sep-2026 19:14 +00:00\nAhmed shawky", table.Rows[0][5]);
+        Assert.Equal("16-Sep-2026 18:35 +00:00\nNadeen Mohamed", table.Rows[0][6]);
     }
 
     [Fact]

@@ -86,6 +86,7 @@ export function ChangePasswordPage() {
             <TextField
               label={isDirectoryUser ? t("changePassword.currentSigningPassword") : t("changePassword.currentPassword")}
               type="password"
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoFocus
@@ -94,6 +95,7 @@ export function ChangePasswordPage() {
             <TextField
               label={isDirectoryUser ? t("changePassword.newSigningPassword") : t("changePassword.newPassword")}
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
@@ -102,6 +104,7 @@ export function ChangePasswordPage() {
             <TextField
               label={isDirectoryUser ? t("changePassword.confirmSigningPassword") : t("changePassword.confirmPassword")}
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required

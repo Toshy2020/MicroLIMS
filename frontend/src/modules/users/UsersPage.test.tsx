@@ -1,8 +1,10 @@
+import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ThemeProvider } from "@mui/material/styles";
-import { lightTheme } from "../../theme";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { UsersPage } from "./UsersPage";
 import { UserService, UserRecord } from "./services/UserService";
 import { RoleService } from "../roles/services/RoleService";
@@ -17,13 +19,6 @@ vi.mock("./services/UserService", () => ({
   }
 }));
 vi.mock("../roles/services/RoleService", () => ({ RoleService: { getAll: vi.fn() } }));
-vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => ({ userId: 1, fullName: "Admin One", username: "admin", role: "SystemAdministrator" })
-}));
-vi.mock("./dialogs/UserSectionsDialog", () => ({ UserSectionsDialog: () => null }));
-const toastError = vi.fn();
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toastError(...a) } }));
-
 const target: UserRecord = {
   id: 2, fullName: "Jane Analyst", username: "janalyst", email: "jane@example.com", roleId: 4,
   role: { id: 4, name: "Analyst", type: "Analyst" }, isActive: true, isLocked: true, lockedUntil: null,
@@ -45,104 +40,118 @@ beforeEach(() => {
   vi.mocked(UserService.resetMfa).mockResolvedValue();
   vi.mocked(UserService.assignHardwareToken).mockResolvedValue();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
 function renderPage() {
-  return render(<ThemeProvider theme={lightTheme}><UsersPage /></ThemeProvider>);
+  localStorage.setItem("microlims_user_id", "1");
+  localStorage.setItem("microlims_username", "admin");
+  localStorage.setItem("microlims_full_name", "Admin One");
+  localStorage.setItem("microlims_role", "SystemAdministrator");
+  return render(<PinnedLightTheme><MemoryRouter><AuthProvider><UsersPage /><Toaster /></AuthProvider></MemoryRouter></PinnedLightTheme>);
 }
 
 // The signature dialog is the topmost one; the create form also has a Password field behind it.
-function sign(password: string) {
+async function sign(password: string) {
+  const user = userEvent.setup();
   const dialogs = screen.getAllByRole("dialog");
   const top = dialogs[dialogs.length - 1];
-  fireEvent.change(within(top).getByLabelText(/^Password/), { target: { value: password } });
-  fireEvent.click(within(top).getByRole("button", { name: "Sign" }));
+  await user.type(within(top).getByLabelText(/^Password/), password);
+  await user.click(within(top).getByRole("button", { name: "Sign" }));
 }
 
 async function openAction(label: string) {
-  fireEvent.click(await screen.findByRole("button", { name: label }));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: label }));
   return await screen.findByRole("dialog");
 }
 
 describe("UsersPage reasons and signatures", () => {
   it("will not create a user without a reason", { timeout: 20000 }, async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByText("Jane Analyst");
-    fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: "New Person" } });
-    fireEvent.change(screen.getByLabelText(/^Username/), { target: { value: "newperson" } });
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "Passw0rd!" } });
-    fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);
-    fireEvent.click(await screen.findByRole("option", { name: "Reviewer" }));
+    await user.type(screen.getByLabelText(/^Full Name/), "New Person");
+    await user.type(screen.getByLabelText(/^Username/), "newperson");
+    expect(screen.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("new-password");
+    await user.type(screen.getByLabelText(/^Password/), "Passw0rd!");
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(await screen.findByRole("option", { name: "Reviewer" }));
 
-    fireEvent.submit(screen.getByRole("button", { name: "Create User" }).closest("form")!);
+    await user.type(screen.getByLabelText(/^Reason/), "   ");
+    await user.click(screen.getByRole("button", { name: "Create User" }));
 
     expect(UserService.create).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalled();
+    expect(await screen.findByText("Full Name, Username, Password, Role, and a Reason are required.")).toBeTruthy();
   });
 
   it("requires the reason to unlock", async () => {
+    const user = userEvent.setup();
     renderPage();
     const dialog = await openAction("Unlock Account");
     const unlock = within(dialog).getByRole("button", { name: "Unlock Account" }) as HTMLButtonElement;
     expect(unlock.disabled).toBe(true);
 
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Unlock/), { target: { value: "Identity verified" } });
-    fireEvent.click(unlock);
+    await user.type(within(dialog).getByLabelText(/Reason for Unlock/), "Identity verified");
+    await user.click(unlock);
 
     await waitFor(() => expect(UserService.unlock).toHaveBeenCalledWith(2, "Identity verified"));
   });
 
   it("requires the reason for a profile edit and sends it", async () => {
+    const user = userEvent.setup();
     renderPage();
     const dialog = await openAction("Edit Profile");
     const save = within(dialog).getByRole("button", { name: "Save Profile" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
 
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Change/), { target: { value: "Name corrected" } });
-    fireEvent.click(save);
+    await user.type(within(dialog).getByLabelText(/Reason for Change/), "Name corrected");
+    await user.click(save);
 
     await waitFor(() => expect(UserService.updateProfile).toHaveBeenCalledWith(
       2, "Jane Analyst", "janalyst", "jane@example.com", null, "Name corrected", undefined));
   });
 
   it("requires the reason to force a password change", async () => {
+    const user = userEvent.setup();
     renderPage();
     const dialog = await openAction("Force Password Change at Next Login");
     const force = within(dialog).getByRole("button", { name: "Force Password Change" }) as HTMLButtonElement;
     expect(force.disabled).toBe(true);
 
-    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: "Policy" } });
-    fireEvent.click(force);
+    await user.type(within(dialog).getByLabelText(/^Reason/), "Policy");
+    await user.click(force);
 
     await waitFor(() => expect(UserService.forcePasswordChange).toHaveBeenCalledWith(2, "Policy"));
   });
 
   it("changes a role only after the reason and the signature password", async () => {
+    const user = userEvent.setup();
     renderPage();
     const dialog = await openAction("Change Role");
     const change = within(dialog).getByRole("button", { name: "Change Role" }) as HTMLButtonElement;
     expect(change.disabled).toBe(true);
 
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Change/), { target: { value: "Promotion" } });
-    fireEvent.click(change);
+    await user.type(within(dialog).getByLabelText(/Reason for Change/), "Promotion");
+    await user.click(change);
 
     // Nothing is sent until the administrator signs.
     expect(UserService.changeRole).not.toHaveBeenCalled();
     const signature = await screen.findByText("Electronic Signature");
     expect(signature).toBeTruthy();
-    sign("my-password");
+    await sign("my-password");
 
     await waitFor(() => expect(UserService.changeRole).toHaveBeenCalledWith(2, 4, "Promotion", "my-password"));
   });
 
   it("keeps the signature dialog open with the server's message when the password is refused", async () => {
+    const user = userEvent.setup();
     vi.mocked(UserService.changeRole).mockRejectedValue({ response: { data: { message: "Password verification failed. The signature was not applied." } } });
     renderPage();
     const dialog = await openAction("Change Role");
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Change/), { target: { value: "Promotion" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Change Role" }));
+    await user.type(within(dialog).getByLabelText(/Reason for Change/), "Promotion");
+    await user.click(within(dialog).getByRole("button", { name: "Change Role" }));
     await screen.findByText("Electronic Signature");
-    sign("wrong");
+    await sign("wrong");
 
     expect(await screen.findByText("Password verification failed. The signature was not applied.")).toBeTruthy();
     expect(screen.getByText("Electronic Signature")).toBeTruthy();
@@ -156,21 +165,22 @@ describe("UsersPage reasons and signatures", () => {
   });
 
   it("shows inactive users only on the Inactive tab, with reactivation as the sole action", async () => {
+    const user = userEvent.setup();
     const inactive: UserRecord = { ...target, id: 3, fullName: "Old Timer", username: "oldtimer", isActive: false, isLocked: false };
     vi.mocked(UserService.getAll).mockImplementation(async (status) => (status === "inactive" ? [inactive] : [target]));
     renderPage();
     await screen.findByText("Jane Analyst");
     expect(screen.queryByText("Old Timer")).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Inactive" }));
+    await user.click(screen.getByRole("tab", { name: "Inactive" }));
     await screen.findByText("Old Timer");
     expect(screen.queryByText("Jane Analyst")).toBeNull();
     expect(UserService.getAll).toHaveBeenCalledWith("inactive");
     expect(screen.queryByRole("button", { name: "Change Role" })).toBeNull();
 
     const dialog = await openAction("Reactivate Account");
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Enabling/), { target: { value: "Returned from leave" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reactivate Account" }));
+    await user.type(within(dialog).getByLabelText(/Reason for Enabling/), "Returned from leave");
+    await user.click(within(dialog).getByRole("button", { name: "Reactivate Account" }));
     await waitFor(() => expect(UserService.setStatus).toHaveBeenCalledWith(3, true, "Returned from leave"));
   });
 

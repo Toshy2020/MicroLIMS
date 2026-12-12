@@ -1,3 +1,4 @@
+import { PinnedLightTheme } from "../theme/PinnedLightTheme";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -62,7 +63,7 @@ function seedDirectorySession(signingPasswordRequired = true) {
 function renderWithLayout(initialPath = "/dashboard") {
   return render(
     <ThemeModeProvider>
-      <AuthProvider>
+      <PinnedLightTheme><AuthProvider>
         <MemoryRouter initialEntries={[initialPath]}>
           <Routes>
             <Route element={<MainLayout />}>
@@ -73,7 +74,7 @@ function renderWithLayout(initialPath = "/dashboard") {
             </Route>
           </Routes>
         </MemoryRouter>
-      </AuthProvider>
+      </AuthProvider></PinnedLightTheme>
     </ThemeModeProvider>
   );
 }
@@ -99,6 +100,8 @@ describe("SetSigningPasswordPage", () => {
     seedDirectorySession(true);
     renderWithLayout("/set-signing-password");
 
+    expect(screen.getByLabelText(/^New Signing Password/).getAttribute("autocomplete")).toBe("new-password");
+    expect(screen.getByLabelText(/^Confirm Signing Password/).getAttribute("autocomplete")).toBe("new-password");
     await user.type(screen.getByLabelText(/^New Signing Password/), "ValidPass1!");
     await user.type(screen.getByLabelText(/^Confirm Signing Password/), "Different1!");
     await user.click(screen.getByRole("button", { name: "Save Signing Password" }));

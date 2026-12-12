@@ -1,5 +1,7 @@
+import { PinnedLightTheme } from "../theme/PinnedLightTheme";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, type SignInMethod } from "../contexts/AuthContext";
 import { ChangePasswordPage } from "./ChangePassword";
@@ -16,11 +18,11 @@ afterEach(() => {
 function renderPage(signInMethod: SignInMethod = "Local") {
   localStorage.setItem("microlims_sign_in_method", signInMethod);
   render(
-    <AuthProvider>
+    <PinnedLightTheme><AuthProvider>
       <MemoryRouter>
         <ChangePasswordPage />
       </MemoryRouter>
-    </AuthProvider>
+    </AuthProvider></PinnedLightTheme>
   );
   return signInMethod === "Directory"
     ? screen.getByLabelText(/^New Signing Password/)
@@ -34,26 +36,28 @@ describe("ChangePasswordPage policy checklist", () => {
     expect(screen.queryByTitle("Not met")).toBeNull();
   });
 
-  it("ticks rules as they are met while typing, without flagging the rest", () => {
+  it("ticks rules as they are met while typing, without flagging the rest", async () => {
+    const user = userEvent.setup();
     const input = renderPage();
-    fireEvent.change(input, { target: { value: "abcdefgh" } });
+    await user.type(input, "abcdefgh");
     expect(screen.getAllByTitle("Met")).toHaveLength(2);
     expect(screen.getAllByTitle("Not met yet")).toHaveLength(3);
   });
 
-  it("marks unmet rules as failed once the field is left", () => {
+  it("marks unmet rules as failed once the field is left", async () => {
+    const user = userEvent.setup();
     const input = renderPage();
-    fireEvent.change(input, { target: { value: "abcdefgh" } });
-    fireEvent.blur(input);
+    await user.type(input, "abcdefgh");
+    await user.tab();
     expect(screen.getAllByTitle("Not met")).toHaveLength(3);
   });
 
   it("uses signing password wording for a directory user", () => {
     renderPage("Directory");
     expect(screen.getByRole("heading", { name: "Change Signing Password" })).toBeTruthy();
-    expect(screen.getByLabelText(/^Current Signing Password/)).toBeTruthy();
-    expect(screen.getByLabelText(/^New Signing Password/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Confirm New Signing Password/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Current Signing Password/).getAttribute("autocomplete")).toBe("current-password");
+    expect(screen.getByLabelText(/^New Signing Password/).getAttribute("autocomplete")).toBe("new-password");
+    expect(screen.getByLabelText(/^Confirm New Signing Password/).getAttribute("autocomplete")).toBe("new-password");
     expect(screen.getByRole("button", { name: "Change Signing Password" })).toBeTruthy();
   });
 });

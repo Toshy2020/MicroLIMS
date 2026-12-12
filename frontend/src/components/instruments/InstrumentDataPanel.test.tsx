@@ -141,6 +141,7 @@ describe("InstrumentDataPanel", () => {
     await user.type(rep1Input, "2");
 
     const passwordInput = screen.getByLabelText(/signing password/i);
+    expect(passwordInput.getAttribute("autocomplete")).toBe("current-password");
     await user.type(passwordInput, "AnalystPass1!");
 
     expect(adoptButton).toHaveProperty("disabled", false);

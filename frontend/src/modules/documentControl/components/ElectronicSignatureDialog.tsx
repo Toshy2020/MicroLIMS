@@ -190,6 +190,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
           <TextField
             label={t("signatureDialog.passwordLabel")}
             type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
             required
             fullWidth
             autoFocus

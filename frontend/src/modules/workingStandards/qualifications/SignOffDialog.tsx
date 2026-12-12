@@ -219,6 +219,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
           <TextField
             label={t("signOffDialog.passwordLabel")}
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

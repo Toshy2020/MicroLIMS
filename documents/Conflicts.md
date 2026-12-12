@@ -747,12 +747,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-158
 - **Area:** RPT
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** Dates and times in the archived sample report, including the signing time of each electronic signature, are formatted with the pattern "dd-MMM-yyyy HH:mm". No time zone or "UTC" mark is printed. Whether the value is converted from UTC before it reaches the mapper was not traced. Location: `backend/MicroLIMS.Application/Services/ReportDocumentMapper.cs` — `Dt` (line 16), `ToSignatureBlock` (line 44).
 - **What the other source says:** `CLAUDE.md` Rule 3.3 item 5 (line 116): every generated report of a signed record must show the signer's printed full name, the UTC date and time of signing displayed with an explicit time zone, and the meaning. `CLAUDE.md` Section 5 item 6 (line 195): always display the time zone alongside regulated timestamps.
 - **Question:** Should the report print the time zone with every regulated timestamp and signature time? Is the value passed to the mapper UTC?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Every date-time in the generated sample report / Certificate of Analysis, media and cryovial reports and the cryovial Word export is printed in the laboratory time zone with its UTC offset (`dd-MMM-yyyy HH:mm zzz`, e.g. `12-Dec-2026 14:05 +02:00`); date-only values stay date-only; the values are UTC instants converted at formatting time. User decision, W2 G1.
+- **Date:** 2026-12-12
 
 ### CONF-159
 - **Area:** RPT

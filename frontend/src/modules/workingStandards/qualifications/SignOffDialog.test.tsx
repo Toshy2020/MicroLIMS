@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { AuthProvider } from "../../../contexts/AuthContext";
@@ -36,7 +37,7 @@ describe("SignOffDialog meaning statement", () => {
   it("shows only the recorded English statement when the interface is English", async () => {
     render(
       <PinnedLightTheme>
-        <LanguageProvider>
+        <MemoryRouter><LanguageProvider>
           <AuthProvider>
             <SignOffDialog
               open
@@ -47,11 +48,12 @@ describe("SignOffDialog meaning statement", () => {
               onSuccess={vi.fn()}
             />
           </AuthProvider>
-        </LanguageProvider>
+        </LanguageProvider></MemoryRouter>
       </PinnedLightTheme>
     );
 
     expect(await screen.findByText(EN_APPROVE_MEANING)).toBeTruthy();
+    expect(screen.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
     expect(screen.queryByText(AR_APPROVE_MEANING)).toBeNull();
   });
 

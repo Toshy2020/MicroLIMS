@@ -16,13 +16,15 @@ public class CryovialSummaryService
     private readonly IPdfGenerator _pdfGenerator;
     private readonly IWordGenerator _wordGenerator;
     private readonly ReviewGateService _reviewGate;
+    private readonly TimeZoneInfo? _labZone;
 
-    public CryovialSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate)
+    public CryovialSummaryService(IMicroLimsDbContext db, IPdfGenerator pdfGenerator, IWordGenerator wordGenerator, ReviewGateService reviewGate, Interfaces.ILabClock? labClock = null)
     {
         _db = db;
         _pdfGenerator = pdfGenerator;
         _wordGenerator = wordGenerator;
         _reviewGate = reviewGate;
+        _labZone = labClock?.LabTimeZone;
     }
 
     public async Task<CryovialSummaryDto?> GetSummaryAsync(int cryovialId)
@@ -119,24 +121,24 @@ public class CryovialSummaryService
     {
         var summary = await GetSummaryAsync(cryovialId);
         if (summary is null) return null;
-        return (FileStemFor(summary), await _pdfGenerator.GenerateReportAsync(ReportDocumentMapper.ForCryovial(summary)));
+        return (FileStemFor(summary), await _pdfGenerator.GenerateReportAsync(ReportDocumentMapper.ForCryovial(summary, _labZone)));
     }
 
     public async Task<(string fileNameStem, byte[] bytes)?> GenerateSummaryWordAsync(int cryovialId)
     {
         var summary = await GetSummaryAsync(cryovialId);
         if (summary is null) return null;
-        return (FileStemFor(summary), await _wordGenerator.GenerateFromLinesAsync(TitleFor(summary), BuildReportLines(summary)));
+        return (FileStemFor(summary), await _wordGenerator.GenerateFromLinesAsync(TitleFor(summary), BuildReportLines(summary, _labZone)));
     }
 
     public async Task<ReportDocument?> BuildReportDocumentAsync(int cryovialId)
     {
         var summary = await GetSummaryAsync(cryovialId);
-        return summary is null ? null : ReportDocumentMapper.ForCryovial(summary);
+        return summary is null ? null : ReportDocumentMapper.ForCryovial(summary, _labZone);
     }
 
-    private static string DestructionText(BiologicalWasteDestruction d) =>
-        $"{BiologicalWasteDestructionService.ReferenceOf(d.Id)} ({d.AutoclaveEquipment?.Name ?? "autoclave"}, cycle {d.CycleNumber}, {d.CycleStartedAt:dd-MMM-yyyy HH:mm})";
+    private string DestructionText(BiologicalWasteDestruction d) =>
+        $"{BiologicalWasteDestructionService.ReferenceOf(d.Id)} ({d.AutoclaveEquipment?.Name ?? "autoclave"}, cycle {d.CycleNumber}, {ReportDocumentMapper.Dt(d.CycleStartedAt, _labZone)})";
 
     // "ORG-001 (ATCC 8739)"; "-" on batches without a reference strain.
     public static string StrainText(CryovialSummaryDto s)
@@ -151,7 +153,7 @@ public class CryovialSummaryService
     private static string FileStemFor(CryovialSummaryDto s) =>
         $"CryovialBatch_{new string(s.Code.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray())}";
 
-    private static List<string> BuildReportLines(CryovialSummaryDto s)
+    internal static List<string> BuildReportLines(CryovialSummaryDto s, TimeZoneInfo? labZone)
     {
         var physicalCheckDisplay = s.PhysicalCheckConfirmed
             ? (string.IsNullOrWhiteSpace(s.PhysicalCheckText)
@@ -175,13 +177,13 @@ public class CryovialSummaryService
             $"Vials Prepared: {s.NumberOfVialsPrepared}   Vials Remaining: {s.VialsRemaining}",
             $"Storage Condition: {s.StorageCondition}",
             $"Physical Check: {physicalCheckDisplay}",
-            $"Prepared By: {s.PreparedByName} - {s.PreparedAt:dd-MMM-yyyy HH:mm}",
+            $"Prepared By: {s.PreparedByName} - {ReportDocumentMapper.Dt(s.PreparedAt, labZone)}",
             "",
             "APPROVAL STATUS",
             $"Status: {s.ApprovalStatus}{(s.IsDestroyed ? " (destroyed)" : "")}",
         };
         if (s.ApprovedByName is not null)
-            lines.Add($"Decided By: {s.ApprovedByName} - {s.ApprovedAt:dd-MMM-yyyy HH:mm}");
+            lines.Add($"Decided By: {s.ApprovedByName} - {ReportDocumentMapper.Dt(s.ApprovedAt, labZone)}");
         lines.Add("");
 
         lines.Add("IDENTITY CONFIRMATION PANEL");
@@ -206,7 +208,7 @@ public class CryovialSummaryService
             foreach (var t in s.ThawHistory)
             {
                 var notes = string.IsNullOrWhiteSpace(t.Notes) ? "" : $" - {t.Notes}";
-                lines.Add($"{t.ThawedAt:dd-MMM-yyyy HH:mm} - {t.ThawedByName}{notes}");
+                lines.Add($"{ReportDocumentMapper.Dt(t.ThawedAt, labZone)} - {t.ThawedByName}{notes}");
                 if (t.UsedInMediaLots.Count > 0)
                     lines.Add($"    Used in media lots: {string.Join(", ", t.UsedInMediaLots)}");
                 lines.Add($"    Destroyed: {t.Destruction ?? "not yet"}");
@@ -219,7 +221,7 @@ public class CryovialSummaryService
         {
             var decision = ev.Decision is null ? "" : $" ({ev.Decision})";
             var comment = string.IsNullOrWhiteSpace(ev.Comment) ? "" : $" - \"{ev.Comment}\"";
-            lines.Add($"{ev.EventType}{decision} - {ev.PerformedByName} - {ev.Timestamp:dd-MMM-yyyy HH:mm}{comment}");
+            lines.Add($"{ev.EventType}{decision} - {ev.PerformedByName} - {ReportDocumentMapper.Dt(ev.Timestamp, labZone)}{comment}");
         }
         if (s.Timeline.Count == 0) lines.Add("(no lifecycle events)");
         lines.Add("");
@@ -230,7 +232,7 @@ public class CryovialSummaryService
             foreach (var sig in s.Signatures)
             {
                 var comment = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
-                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.Meaning} - {sig.SignedAt:dd-MMM-yyyy HH:mm}{comment}");
+                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{comment}");
             }
         }
 

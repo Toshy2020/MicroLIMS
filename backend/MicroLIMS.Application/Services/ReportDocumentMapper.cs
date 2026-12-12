@@ -27,7 +27,20 @@ public static class ReportDocumentMapper
             yield return ($"{location.LocationName} / {isolate.Number}", identity);
         }
     }
-    private static string Dt(DateTime? v) => v is null ? "-" : v.Value.ToString("dd-MMM-yyyy HH:mm");
+    private static DateTimeOffset InLabZone(DateTime value, TimeZoneInfo? labZone)
+    {
+        var utc = value.Kind switch
+        {
+            DateTimeKind.Local => value.ToUniversalTime(),
+            DateTimeKind.Unspecified => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+            _ => value
+        };
+        return TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), labZone ?? TimeZoneInfo.Utc);
+    }
+
+    public static string Dt(DateTime? value, TimeZoneInfo? labZone) => value is { } instant
+        ? InLabZone(instant, labZone).ToString("dd-MMM-yyyy HH:mm zzz", CultureInfo.InvariantCulture)
+        : "-";
     private static string D(DateTime? v) => v is null ? "-" : v.Value.ToString("dd-MMM-yyyy");
     private static string FormatLimit(string? limit) => string.IsNullOrWhiteSpace(limit) ? "-" : limit;
 
@@ -48,26 +61,26 @@ public static class ReportDocumentMapper
         _ => Humanize(observation)
     };
 
-    private static SignatureBlock ToSignatureBlock(List<SignatureDto> signatures) => new()
+    private static SignatureBlock ToSignatureBlock(List<SignatureDto> signatures, TimeZoneInfo? labZone) => new()
     {
         Signatures = signatures.Select(s => new SignatureEntry
         {
             PrintedName = s.PrintedName,
             Username = s.Username,
             Role = Humanize(s.Role),
-            SignedAt = Dt(s.SignedAt),
+            SignedAt = Dt(s.SignedAt, labZone),
             Meaning = s.MeaningText,
             Comment = s.Comment
         }).ToList()
     };
 
-    private static ListBlock ToTimelineBlock(List<SampleWorkflowEventDto> timeline) => new()
+    private static ListBlock ToTimelineBlock(List<SampleWorkflowEventDto> timeline, TimeZoneInfo? labZone) => new()
     {
         Label = "lifecycle timeline",
         EmptyText = "No lifecycle events recorded.",
         Rows = timeline.Select(e => (
             Left: Humanize(e.EventType) + (e.Decision is null ? "" : $" - {Humanize(e.Decision)}"),
-            Right: $"{e.PerformedByName}  |  {Dt(e.Timestamp)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")
+            Right: $"{e.PerformedByName}  |  {Dt(e.Timestamp, labZone)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")
         )).ToList()
     };
 
@@ -75,7 +88,7 @@ public static class ReportDocumentMapper
     {
         var label = string.IsNullOrEmpty(title) ? "" : $" · {title}";
         var date = effective is { } utc
-            ? $" · Effective {TimeZoneInfo.ConvertTime(new DateTimeOffset(utc, TimeSpan.Zero), labZone ?? TimeZoneInfo.Utc):dd-MMM-yyyy HH:mm zzz}"
+            ? $" · Effective {Dt(utc, labZone)}"
             : "";
         return $"{code} rev. {number}{label}{date}";
     }
@@ -83,7 +96,7 @@ public static class ReportDocumentMapper
     internal static string PreCaptureText(DateTime? startDateUtc, TimeZoneInfo? labZone)
     {
         if (startDateUtc is not { } utc) return "SOP not recorded";
-        var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(utc, TimeSpan.Zero), labZone ?? TimeZoneInfo.Utc);
+        var local = InLabZone(utc, labZone);
         return $"Not recorded (before {local.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)})";
     }
 
@@ -110,13 +123,14 @@ public static class ReportDocumentMapper
 
         var doc = new ReportDocument
         {
+            FooterTimeZone = labZone ?? TimeZoneInfo.Utc,
             Kind = "Sample summary report",
             DocumentId = s.ReferenceNumber,
             Subtitle = $"{Humanize(s.Category)} · {s.DisplayName}" + (s.BatchNumber is null ? "" : $" · Batch: {s.BatchNumber}"),
             SubtitleEmphasis = s.DisplayName,
             BadgeText = s.StatusDisplay,
             BadgeTone = tone,
-            HeaderNote = $"Received {Dt(s.ReceivedAt)}"
+            HeaderNote = $"Received {Dt(s.ReceivedAt, labZone)}"
         };
 
         // After Cleaning samples are traced to the product made before the
@@ -150,7 +164,7 @@ public static class ReportDocumentMapper
             ("Manufactured", D(s.MfgDate)),
             ("Expires", D(s.ExpDate)),
             ("Received by", s.ReceivedByName),
-            ("Received at", Dt(s.ReceivedAt)),
+            ("Received at", Dt(s.ReceivedAt, labZone)),
             ("Sampled by", s.SampledBy)
         };
         if (s.ReviewedByName is not null) dates.Add(("Reviewed by", s.ReviewedByName));
@@ -187,7 +201,7 @@ public static class ReportDocumentMapper
                     ("Technique", Humanize(p.Technique), p.Technique == "Filtration" ? $"Filt {p.FiltrationVolume} / Wash {p.WashingVolume}" : null),
                     ("Diluent", string.IsNullOrEmpty(p.Diluent) ? "-" : p.Diluent, string.IsNullOrEmpty(p.DiluentLotCode) ? null : $"lot {p.DiluentLotCode}"),
                     ("Neutralizer", string.IsNullOrEmpty(p.Neutralizer) ? "-" : p.Neutralizer, string.IsNullOrEmpty(p.NeutralizerLotCode) ? null : $"lot {p.NeutralizerLotCode}"),
-                    ("Prepared by", p.PreparedByName, Dt(p.PreparedAt))
+                    ("Prepared by", p.PreparedByName, Dt(p.PreparedAt, labZone))
                 }
             });
         }
@@ -198,7 +212,7 @@ public static class ReportDocumentMapper
         doc.Blocks.Add(new HeadingBlock { Text = "test results" });
         foreach (var t in s.TestOrders)
         {
-            var card = ToTestCard(t);
+            var card = ToTestCard(t, labZone);
             if (t.SopCapture is not null || s.ItemId.HasValue)
                 card.MetaLines.Add(SopCaptureText(t.SopCapture, labZone, s.SopCaptureStartDateUtc));
             doc.Blocks.Add(card);
@@ -217,12 +231,12 @@ public static class ReportDocumentMapper
         }
 
         doc.Blocks.Add(new HeadingBlock { Text = "lifecycle timeline" });
-        doc.Blocks.Add(ToSampleTimelineBlock(s));
+        doc.Blocks.Add(ToSampleTimelineBlock(s, labZone));
 
         if (s.Signatures.Count > 0)
         {
             doc.Blocks.Add(new HeadingBlock { Text = "electronic signatures" });
-            doc.Blocks.Add(ToSignatureBlock(s.Signatures));
+            doc.Blocks.Add(ToSignatureBlock(s.Signatures, labZone));
         }
 
         return doc;
@@ -231,22 +245,22 @@ public static class ReportDocumentMapper
     // The sample's whole life in one dated list: receipt, the first
     // incubation (testing started), then every recorded workflow event
     // with who did it and any comment - in time order.
-    private static ListBlock ToSampleTimelineBlock(SampleSummaryDto s)
+    private static ListBlock ToSampleTimelineBlock(SampleSummaryDto s, TimeZoneInfo? labZone)
     {
         var entries = new List<(DateTime At, string Left, string Right)>
         {
-            (s.ReceivedAt, "Received", $"{s.ReceivedByName}  |  {Dt(s.ReceivedAt)}")
+            (s.ReceivedAt, "Received", $"{s.ReceivedByName}  |  {Dt(s.ReceivedAt, labZone)}")
         };
 
         var firstIncubation = s.TestOrders.SelectMany(t => t.Incubations).OrderBy(i => i.StartedAt).FirstOrDefault();
         if (firstIncubation is not null)
             entries.Add((firstIncubation.StartedAt, "Testing started",
-                (firstIncubation.StartedByName is null ? "" : $"{firstIncubation.StartedByName}  |  ") + Dt(firstIncubation.StartedAt)));
+                (firstIncubation.StartedByName is null ? "" : $"{firstIncubation.StartedByName}  |  ") + Dt(firstIncubation.StartedAt, labZone)));
 
         foreach (var e in s.Timeline)
             entries.Add((e.Timestamp,
                 Humanize(e.EventType) + (e.Decision is null ? "" : $" - {Humanize(e.Decision)}"),
-                $"{e.PerformedByName}  |  {Dt(e.Timestamp)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")));
+                $"{e.PerformedByName}  |  {Dt(e.Timestamp, labZone)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")));
 
         return new ListBlock
         {
@@ -330,9 +344,9 @@ public static class ReportDocumentMapper
         };
     }
 
-    private static CardBlock ToTestCard(TestOrderSummaryDetailDto t)
+    private static CardBlock ToTestCard(TestOrderSummaryDetailDto t, TimeZoneInfo? labZone)
     {
-        if (t.Analysis is not null) return ToAnalysisCard(t, t.Analysis);
+        if (t.Analysis is not null) return ToAnalysisCard(t, t.Analysis, labZone);
 
         var reading = t.CountTestReadings.LastOrDefault();
         var incubation = t.Incubations.LastOrDefault();
@@ -389,10 +403,10 @@ public static class ReportDocumentMapper
         };
 
         AddSpecificationLine(card, t);
-        AddReportableRetestLine(card, t);
+        AddReportableRetestLine(card, t, labZone);
 
         if (t.Incubations.Count > 0)
-            card.Tables.Add(ToIncubationTable(t.Incubations));
+            card.Tables.Add(ToIncubationTable(t.Incubations, labZone));
 
         if (reading is not null)
         {
@@ -404,16 +418,16 @@ public static class ReportDocumentMapper
                 ("Calculated", Cfu(reading.CalculatedResult))
             };
             card.MetaLines.Add($"Reported: {reading.ReportedResult}    Limits (alert/action/spec): {FormatLimit(reading.AlertLimit)} / {FormatLimit(reading.ActionLimit)} / {FormatLimit(reading.SpecLimit)}");
-            card.MetaLines.Add($"Entered by: {reading.EnteredByName}    Entered at: {Dt(reading.EnteredAt)}");
+            card.MetaLines.Add($"Entered by: {reading.EnteredByName}    Entered at: {Dt(reading.EnteredAt, labZone)}");
         }
 
         foreach (var p in t.PathogenObservations.OrderBy(p => p.StepOrder))
-            card.Rows.Add((Humanize(p.StepName), $"{ObservationText(p.Observation)}  |  {p.ObservedByName}  |  {Dt(p.ObservedAt)}"));
+            card.Rows.Add((Humanize(p.StepName), $"{ObservationText(p.Observation)}  |  {p.ObservedByName}  |  {Dt(p.ObservedAt, labZone)}"));
 
         foreach (var b in t.BiochemicalResults)
         {
             var call = b.OrganismDetected is true ? nameof(ResultStatus.Detected) : b.OrganismDetected is false ? "Not Detected" : "Undetermined";
-            card.Rows.Add((Humanize(b.StepName), $"{call}: {b.BiochemicalResultText}  |  {b.SubmittedByName}  |  {Dt(b.SubmittedAt)}"));
+            card.Rows.Add((Humanize(b.StepName), $"{call}: {b.BiochemicalResultText}  |  {b.SubmittedByName}  |  {Dt(b.SubmittedAt, labZone)}"));
         }
 
         card.Rows.AddRange(IdentificationRows(t));
@@ -448,7 +462,7 @@ public static class ReportDocumentMapper
                     loc.CFUResult?.ToString() ?? "-",
                     loc.ReportedResult ?? "-",
                     loc.Status?.ToString() ?? "-",
-                    $"{loc.EnteredByName ?? "-"} · {Dt(loc.EnteredAt)}"
+                    $"{loc.EnteredByName ?? "-"} · {Dt(loc.EnteredAt, labZone)}"
                 });
             }
         }
@@ -463,7 +477,7 @@ public static class ReportDocumentMapper
             ?? t.PathogenObservations.LastOrDefault()?.ObservedAt
             ?? t.Locations.LastOrDefault()?.EnteredAt;
 
-        card.FooterLeft = enteredBy is null ? "No result recorded yet" : $"Entered by {enteredBy} · {Dt(enteredAt)}";
+        card.FooterLeft = enteredBy is null ? "No result recorded yet" : $"Entered by {enteredBy} · {Dt(enteredAt, labZone)}";
         card.FooterRight = t.IsOosInvalidated ? "Invalidated"
             : t.IsSuperseded ? "Superseded"
             : t.Locations.Count > 0 ? TestOrderConformance.Overall(t) switch
@@ -508,17 +522,17 @@ public static class ReportDocumentMapper
             card.MetaLines.Add($"Specification: {t.SpecificationText}");
     }
 
-    private static void AddReportableRetestLine(CardBlock card, TestOrderSummaryDetailDto t)
+    private static void AddReportableRetestLine(CardBlock card, TestOrderSummaryDetailDto t, TimeZoneInfo? labZone)
     {
         if (t.ReportableRetest is not { } r) return;
         card.MetaLines.Add(
-            $"Reportable retest {r.ReferenceNumber} (retest {r.RetestNumber}, plan revision {r.PlanRevision}) · {r.MeaningText} by {r.SignerFullName} · {Oos.OosInvestigationService.FormatUtcWithZone(r.SignedAtUtc)}");
+            $"Reportable retest {r.ReferenceNumber} (retest {r.RetestNumber}, plan revision {r.PlanRevision}) · {r.MeaningText} by {r.SignerFullName} · {Dt(r.SignedAtUtc, labZone)}");
     }
 
     // One row per incubation, every value in full. The stage is named only
     // when the step really was split into two incubation stages; separate
     // steps (TSB, RVS, XLD) are told apart by their step name.
-    private static ReportTable ToIncubationTable(List<IncubationDetailDto> incubations)
+    private static ReportTable ToIncubationTable(List<IncubationDetailDto> incubations, TimeZoneInfo? labZone)
     {
         var hasOutcome = incubations.Any(i => !string.IsNullOrWhiteSpace(i.Outcome));
         var columns = new List<TableColumn>
@@ -549,8 +563,8 @@ public static class ReportDocumentMapper
                 inc.IncubatorName ?? "-",
                 inc.Temperature ?? "-",
                 inc.Duration ?? "-",
-                Dt(inc.StartedAt) + (inc.StartedByName is null ? "" : $"\n{inc.StartedByName}"),
-                endAt is null ? "-" : Dt(endAt) + (endBy is null ? "" : $"\n{endBy}") + (transferred ? "\n(transferred)" : "")
+                Dt(inc.StartedAt, labZone) + (inc.StartedByName is null ? "" : $"\n{inc.StartedByName}"),
+                endAt is null ? "-" : Dt(endAt, labZone) + (endBy is null ? "" : $"\n{endBy}") + (transferred ? "\n(transferred)" : "")
             };
             if (hasOutcome) row.Add(inc.Outcome ?? "-");
             rows.Add(row);
@@ -562,7 +576,7 @@ public static class ReportDocumentMapper
     // Generic TestAnalysis (physico-chemical) results: the parameter table
     // with its verdicts, and the run details. Raw readings follow the card
     // as their own tables (ToReadingsTables) so a long run can page-break.
-    private static CardBlock ToAnalysisCard(TestOrderSummaryDetailDto t, AnalysisDetailDto a)
+    private static CardBlock ToAnalysisCard(TestOrderSummaryDetailDto t, AnalysisDetailDto a, TimeZoneInfo? labZone)
     {
         var exception = a.ParameterResults.Any(p => !ConformingStatuses.Contains(p.ComparisonStatus));
         var single = a.ParameterResults.Count == 1 ? a.ParameterResults[0] : null;
@@ -571,7 +585,7 @@ public static class ReportDocumentMapper
         var card = new CardBlock
         {
             Title = $"{t.TestCode} - {t.TestDisplayName}",
-            Subtitle = CardSubtitle(t, (a.EquipmentCode is null ? "" : $"Instrument: {a.EquipmentCode} · ") + $"Analysed: {Dt(a.AnalysedAt)}"),
+            Subtitle = CardSubtitle(t, (a.EquipmentCode is null ? "" : $"Instrument: {a.EquipmentCode} · ") + $"Analysed: {Dt(a.AnalysedAt, labZone)}"),
             HeadlineValue = single is not null ? single.ReportedDisplay
                 : $"{a.ParameterResults.Count} parameter{(a.ParameterResults.Count == 1 ? "" : "s")}",
             HeadlineUnit = verdict,
@@ -579,17 +593,17 @@ public static class ReportDocumentMapper
         };
 
         AddSpecificationLine(card, t);
-        AddReportableRetestLine(card, t);
+        AddReportableRetestLine(card, t, labZone);
 
         var instrument = a.EquipmentCode is null ? a.EquipmentName ?? "-"
             : a.EquipmentCode + (a.EquipmentName is null ? "" : $" ({a.EquipmentName})");
-        card.MetaLines.Add($"Instrument: {instrument}    Analysed: {Dt(a.AnalysedAt)}"
+        card.MetaLines.Add($"Instrument: {instrument}    Analysed: {Dt(a.AnalysedAt, labZone)}"
             + (a.UnitAmount is null ? "" : $"    Unit amount: {Num(a.UnitAmount.Value)}"));
         var conditions = a.AnalysisType == WorkflowType.Titration ? TitrationConditions(a.ConditionsJson) : GenericConditions(a.ConditionsJson);
         if (conditions is not null) card.MetaLines.Add($"Conditions: {conditions}");
         if (a.AnalysisType == WorkflowType.UvSpectrophotometry && UvJudgedOn(a) is { } judged) card.MetaLines.Add($"Judged on: {judged}");
         if (!string.IsNullOrWhiteSpace(a.Comment)) card.MetaLines.Add($"Comment: {a.Comment}");
-        card.MetaLines.Add($"Entered by: {a.EnteredByName ?? "-"}    Entered at: {Dt(a.EnteredAt)}");
+        card.MetaLines.Add($"Entered by: {a.EnteredByName ?? "-"}    Entered at: {Dt(a.EnteredAt, labZone)}");
 
         card.TableColumns = new()
         {
@@ -613,7 +627,7 @@ public static class ReportDocumentMapper
             });
         }
 
-        card.FooterLeft = a.EnteredByName is null ? "No result recorded yet" : $"Entered by {a.EnteredByName} · {Dt(a.EnteredAt)}";
+        card.FooterLeft = a.EnteredByName is null ? "No result recorded yet" : $"Entered by {a.EnteredByName} · {Dt(a.EnteredAt, labZone)}";
         card.FooterRight = verdict;
         return card;
     }
@@ -851,7 +865,7 @@ public static class ReportDocumentMapper
         return m.Success ? m.Groups[1].Success ? m.Groups[1].Value.Length : 0 : 2;
     }
 
-    public static ReportDocument ForMedia(MediaSummaryDto s)
+    public static ReportDocument ForMedia(MediaSummaryDto s, TimeZoneInfo? labZone = null)
     {
         var tone = s.Status == "OutOfStock" ? ReportTone.Neutral
             : s.IsReleasedForUse ? ReportTone.Positive
@@ -868,12 +882,13 @@ public static class ReportDocumentMapper
 
         var doc = new ReportDocument
         {
+            FooterTimeZone = labZone ?? TimeZoneInfo.Utc,
             Kind = "Media lot record",
             DocumentId = s.LotNumber,
             Subtitle = $"{Humanize(s.MediaClass)} · {s.MaterialName}",
             BadgeText = badge,
             BadgeTone = tone,
-            HeaderNote = $"Prepared {Dt(s.PreparedAt)}"
+            HeaderNote = $"Prepared {Dt(s.PreparedAt, labZone)}"
         };
 
         var release = new List<(string, string)>
@@ -884,7 +899,7 @@ public static class ReportDocumentMapper
             ("Prepared by", s.PreparedByName)
         };
         if (s.ApprovedByName is not null) release.Add(("Decided by", s.ApprovedByName));
-        if (s.ApprovedAt is not null) release.Add(("Decided at", Dt(s.ApprovedAt)));
+        if (s.ApprovedAt is not null) release.Add(("Decided at", Dt(s.ApprovedAt, labZone)));
 
         doc.Blocks.Add(new TwoColumnBlock
         {
@@ -909,7 +924,7 @@ public static class ReportDocumentMapper
                 ("Weight / volume", $"{s.TotalWeight} g · {s.TotalVolume}", null),
                 ("Autoclave", s.AutoclaveName ?? "-", $"{s.AutoclaveProgram} · {s.LoadType}"),
                 ("Cycle", $"{s.Temperature} °C · {s.CycleTime} min", $"Cycle no. {s.CycleNumber}"),
-                ("pH", s.Ph.ToString(), Dt(s.PreparedAt))
+                ("pH", s.Ph.ToString(), Dt(s.PreparedAt, labZone))
             }
         });
 
@@ -936,11 +951,11 @@ public static class ReportDocumentMapper
             var card = new CardBlock
             {
                 Title = Humanize(e.EvaluationType),
-                Subtitle = $"Assigned {Dt(e.AssignedAt)}" + (e.CompletedByName is null ? "" : $" · Completed by {e.CompletedByName}"),
+                Subtitle = $"Assigned {Dt(e.AssignedAt, labZone)}" + (e.CompletedByName is null ? "" : $" · Completed by {e.CompletedByName}"),
                 HeadlineValue = Humanize(e.Outcome),
                 HeadlineUnit = Humanize(e.Status),
                 Tone = e.Outcome == "NonConform" ? ReportTone.Danger : e.Outcome is null ? ReportTone.Neutral : ReportTone.Positive,
-                FooterLeft = e.CompletedAt is null ? "Evaluation in progress" : $"Completed {Dt(e.CompletedAt)}",
+                FooterLeft = e.CompletedAt is null ? "Evaluation in progress" : $"Completed {Dt(e.CompletedAt, labZone)}",
                 FooterRight = Humanize(e.Outcome ?? e.Status)
             };
 
@@ -956,7 +971,7 @@ public static class ReportDocumentMapper
                 if (c.ObservedDescription is not null) detail.Add($"Observed: {c.ObservedDescription}");
                 if (c.ExpectedDescription is not null) detail.Add($"Expected: {c.ExpectedDescription}");
                 if (c.IsTurbid is not null) detail.Add(c.IsTurbid.Value ? "Turbid" : "Clear");
-                if (c.ReadByName is not null) detail.Add($"{c.ReadByName} · {Dt(c.ReadAt)}");
+                if (c.ReadByName is not null) detail.Add($"{c.ReadByName} · {Dt(c.ReadAt, labZone)}");
 
                 card.Rows.Add((
                     c.OrganismName + (c.ChallengeRole is null ? "" : $" ({Humanize(c.ChallengeRole)})"),
@@ -970,18 +985,18 @@ public static class ReportDocumentMapper
         }
 
         doc.Blocks.Add(new HeadingBlock { Text = "lifecycle timeline" });
-        doc.Blocks.Add(ToTimelineBlock(s.Timeline));
+        doc.Blocks.Add(ToTimelineBlock(s.Timeline, labZone));
 
         if (s.Signatures.Count > 0)
         {
             doc.Blocks.Add(new HeadingBlock { Text = "electronic signatures" });
-            doc.Blocks.Add(ToSignatureBlock(s.Signatures));
+            doc.Blocks.Add(ToSignatureBlock(s.Signatures, labZone));
         }
 
         return doc;
     }
 
-    public static ReportDocument ForCryovial(CryovialSummaryDto s)
+    public static ReportDocument ForCryovial(CryovialSummaryDto s, TimeZoneInfo? labZone = null)
     {
         var tone = s.IsDestroyed || s.ApprovalStatus == "Rejected" ? ReportTone.Danger
             : s.ApprovalStatus == "Approved" ? ReportTone.Positive
@@ -994,12 +1009,13 @@ public static class ReportDocumentMapper
 
         var doc = new ReportDocument
         {
+            FooterTimeZone = labZone ?? TimeZoneInfo.Utc,
             Kind = "Cryovial batch record",
             DocumentId = s.Code,
             Subtitle = $"{s.OrganismName} · {s.MaterialName}",
             BadgeText = badge,
             BadgeTone = tone,
-            HeaderNote = $"Prepared {Dt(s.PreparedAt)}"
+            HeaderNote = $"Prepared {Dt(s.PreparedAt, labZone)}"
         };
 
         var stock = new List<(string, string)>
@@ -1011,7 +1027,7 @@ public static class ReportDocumentMapper
             ("Prepared by", s.PreparedByName)
         };
         if (s.ApprovedByName is not null) stock.Add(("Decided by", s.ApprovedByName));
-        if (s.ApprovedAt is not null) stock.Add(("Decided at", Dt(s.ApprovedAt)));
+        if (s.ApprovedAt is not null) stock.Add(("Decided at", Dt(s.ApprovedAt, labZone)));
 
         doc.Blocks.Add(new TwoColumnBlock
         {
@@ -1070,7 +1086,7 @@ public static class ReportDocumentMapper
                 Label = "thaw history",
                 Rows = s.ThawHistory.Select(t => (
                     Left: "Vial thawed",
-                    Right: $"{t.ThawedByName}  |  {Dt(t.ThawedAt)}" + (string.IsNullOrWhiteSpace(t.Notes) ? "" : $"  |  {t.Notes}")
+                    Right: $"{t.ThawedByName}  |  {Dt(t.ThawedAt, labZone)}" + (string.IsNullOrWhiteSpace(t.Notes) ? "" : $"  |  {t.Notes}")
                         + (t.UsedInMediaLots.Count == 0 ? "" : $"  |  Used in: {string.Join(", ", t.UsedInMediaLots)}")
                         + $"  |  Destroyed: {t.Destruction ?? "not yet"}"
                 )).ToList()
@@ -1078,12 +1094,12 @@ public static class ReportDocumentMapper
         }
 
         doc.Blocks.Add(new HeadingBlock { Text = "lifecycle timeline" });
-        doc.Blocks.Add(ToTimelineBlock(s.Timeline));
+        doc.Blocks.Add(ToTimelineBlock(s.Timeline, labZone));
 
         if (s.Signatures.Count > 0)
         {
             doc.Blocks.Add(new HeadingBlock { Text = "electronic signatures" });
-            doc.Blocks.Add(ToSignatureBlock(s.Signatures));
+            doc.Blocks.Add(ToSignatureBlock(s.Signatures, labZone));
         }
 
         return doc;

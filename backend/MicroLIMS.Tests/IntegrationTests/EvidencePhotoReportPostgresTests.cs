@@ -31,6 +31,45 @@ public sealed class EvidencePhotoReportPostgresTests(PostgresTestFixture fixture
     private static readonly LabClock FixedClock = new(FixedTime, TimeZoneInfo.CreateCustomTimeZone("FixtureLab", TimeSpan.FromHours(2), "Fixture Lab", "Fixture Lab"));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RPT-006")]
+    public async Task SummaryPdf_PrintsSignedRecordNameMeaningAndSigningTimeWithOffset()
+    {
+        var scenario = await SeedScenarioAsync();
+        int signatureId;
+        await using (var arrangeDb = fixture.CreateDbContext(FixedTime))
+        {
+            var signer = await arrangeDb.Users.AsNoTracking().SingleAsync(u => u.Id == scenario.ActorId);
+            var signature = new ElectronicSignature
+            {
+                EntityType = nameof(Sample), EntityId = scenario.SampleId, UserId = signer.Id,
+                UserFullNameSnapshot = signer.FullName, UsernameSnapshot = signer.Username,
+                RoleSnapshot = "Analyst", MeaningOfSignature = SignatureMeaning.Reviewed,
+                SignedAt = new DateTime(2026, 1, 15, 10, 5, 0, DateTimeKind.Utc)
+            };
+            arrangeDb.ElectronicSignatures.Add(signature);
+            await arrangeDb.SaveChangesAsync();
+            signatureId = signature.Id;
+        }
+
+        byte[] bytes;
+        await using (var actDb = fixture.CreateDbContext(FixedTime))
+        {
+            var result = await CreateSummaryService(actDb, new InMemoryFileStorageService())
+                .GenerateSummaryPdfAsync(scenario.SampleId, [scenario.SectionAId]);
+            Assert.NotNull(result);
+            bytes = result.Value.bytes;
+        }
+
+        await using var assertDb = fixture.CreateDbContext(FixedTime);
+        var signed = await assertDb.ElectronicSignatures.AsNoTracking().SingleAsync(s => s.Id == signatureId);
+        using var pdf = PdfDocument.Open(bytes);
+        var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+        Assert.Contains(signed.UserFullNameSnapshot + " @" + signed.UsernameSnapshot, text);
+        Assert.Contains("15-Jan-2026 12:05 +02:00", text);
+        Assert.Contains("I have reviewed the test data and confirm it is complete and accurate.", text);
+    }
+
+    [PostgresFact]
     public async Task SummaryPdf_WithIncludePhotosTrue_EmbedsNonVoidedPhotosAndCaptions_AndExcludesVoided()
     {
         var s = await SeedScenarioAsync();

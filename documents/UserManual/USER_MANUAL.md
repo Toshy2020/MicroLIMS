@@ -4230,7 +4230,7 @@ Open the **Sample Summary** dialog of the sample and click **Printable Report** 
 #### How to use it
 1. In the **Sample Summary** dialog, click **Printable Report** (or **Open Printable Report**).
 2. Read the identity, preparation, test results and timeline.
-3. Check that the review and release signatures appear in the **electronic signatures** block.
+3. Check that the review and release signatures appear in the **electronic signatures** block. Generated reports show signing and event times in laboratory time with the UTC offset, for example `12-Dec-2026 14:05 +02:00`.
 4. To print or save a PDF, click **Print / Save PDF** and choose a printer or "Save as PDF" in the browser dialog.
 5. To get a PDF built by the system instead, click **Export PDF** in the **Sample Summary** dialog (the button shows "Exporting…" while working).
 

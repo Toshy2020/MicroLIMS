@@ -317,6 +317,7 @@ export function BalanceCheckDialog({
         {!loading && config && config.dailyCheckEnabled && sortedWeights.length > 0 && !latestOutcome?.passed && (
           <TextField
             type="password"
+            autoComplete="current-password"
             size="small"
             fullWidth
             required

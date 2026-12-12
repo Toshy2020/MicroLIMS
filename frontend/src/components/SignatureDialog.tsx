@@ -147,6 +147,7 @@ export function SignatureDialog({
         <TextField
           label={isDirectoryUser && !signerUsername ? t("signature.signingPassword") : t("signature.password")}
           type="password"
+          autoComplete={signerUsername ? "off" : "current-password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helperText={

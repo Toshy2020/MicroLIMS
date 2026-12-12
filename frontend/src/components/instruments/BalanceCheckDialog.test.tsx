@@ -133,6 +133,7 @@ describe("BalanceCheckDialog", () => {
     await user.type(reasonBoxes[0], "Daily verification weight check");
     await user.type(reasonBoxes[1], "Daily verification weight check");
 
+    expect(screen.getByLabelText(/Analyst password/i).getAttribute("autocomplete")).toBe("current-password");
     await user.type(screen.getByLabelText(/Analyst password/i), "secret123");
     await user.click(screen.getByRole("button", { name: "Sign & Record Check" }));
 

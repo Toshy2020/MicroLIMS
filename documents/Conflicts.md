@@ -1454,3 +1454,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Should review exceptions judge expiry and calibration by the instant of the due date, or by lab calendar date?
 - **Decision:** Decided by the user 2026-12-11: review exceptions judge expiry and calibration by lab calendar date. A lot is usable through its whole expiry day, and equipment through its whole calibration due day. Equipment with no due date counts as in calibration (CONF-003). CONF-013, CONF-126 and CONF-128 stay open.
 - **Date:** 2026-12-11
+
+### CONF-251
+- **Area:** Electronic signature meaning (G2)
+- **Status:** Open
+- **What the code does:** Signature dialogs show client-composed meaning statements that differ from the recorded `ReportVocabulary` meaning on 54 screen files (56 usages; inventory: G2). Sample review and decision dialogs were fixed in W2 G2. Of 75 usages, 8 are Same, 56 Different, 11 Server-served already and 0 No signature record.
+- **What the other source says:** `CLAUDE.md` Rule 3.3.5 requires the backend to generate and bind signature content and the human-readable record to manifest its meaning.
+- **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
+- **Decision:** Open for user and Site QA review of the G2 inventory.
+- **Date:** 2026-12-12

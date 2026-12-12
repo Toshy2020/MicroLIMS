@@ -6,12 +6,23 @@ using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Application.DTOs;
 
+public sealed record SampleSignatureMeaning(string Meaning)
+{
+    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning);
+}
+
 // Everything the floating Sample Summary page (reviewer/Section Head)
 // needs in one call: receiving data, preparation, every TestOrder's full
 // step/result history (including superseded retest rounds), the
 // sample-level lifecycle timeline, and its signature trail.
 public class SampleSummaryDto
 {
+    public SampleSignatureMeaning ReviewSignature { get; } = new(SampleReviewService.ReviewMeaning.ToString());
+    public IReadOnlyDictionary<string, SampleSignatureMeaning> DecisionSignatures { get; } =
+        new[] { Domain.Enums.ApprovalDecision.Approve, Domain.Enums.ApprovalDecision.Reject,
+            Domain.Enums.ApprovalDecision.NewSampleRequest, Domain.Enums.ApprovalDecision.RetestRetainedSample }
+        .ToDictionary(d => d.ToString(), d => new SampleSignatureMeaning(SampleApprovalService.MeaningFor(d).ToString()));
+
     public Services.Stability.StabilitySampleContext? Stability { get; set; }
     public string? CustomerName { get; set; }
     public int SampleId { get; set; }

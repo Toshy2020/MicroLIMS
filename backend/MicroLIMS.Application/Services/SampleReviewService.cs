@@ -26,6 +26,8 @@ namespace MicroLIMS.Application.Services;
 // the old whole-sample review did.
 public class SampleReviewService
 {
+    public const SignatureMeaning ReviewMeaning = SignatureMeaning.Reviewed;
+
     private readonly IMicroLimsDbContext _db;
     private readonly SegregationOfDutiesGuard _segregationOfDuties;
     private readonly ReviewGateService _reviewGate;
@@ -194,7 +196,7 @@ public class SampleReviewService
         // commit together in the single SaveChangesAsync at the end).
         var signature = await _reviewGate.SignAndLogAsync(
             ReviewEntityTypes.Sample, sampleId, reviewerUserId, password,
-            SignatureMeaning.Reviewed, ReviewWorkflowEventType.ReviewCompleted, comment, ipAddress, sectionId: section);
+            ReviewMeaning, ReviewWorkflowEventType.ReviewCompleted, comment, ipAddress, sectionId: section);
 
         // A failing review takes the OOS number lock before any sample write, as manual opening does.
         var (investigation, opened, phaseTwoStarted, excursion, excursionOpened) = await _oos.ApplyReviewedSectionAsync(sample, section, currentOrders, reviewerUserId, ct);

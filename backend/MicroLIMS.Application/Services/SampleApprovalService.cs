@@ -25,6 +25,18 @@ namespace MicroLIMS.Application.Services;
 // sample-approval decisions.
 public class SampleApprovalService
 {
+    public static SignatureMeaning MeaningFor(ApprovalDecision decision) => decision switch
+    {
+        ApprovalDecision.Approve => SignatureMeaning.Approved,
+        ApprovalDecision.Reject => SignatureMeaning.Rejected,
+        ApprovalDecision.NewSampleRequest => SignatureMeaning.NewSampleRequested,
+        ApprovalDecision.RetestRetainedSample => SignatureMeaning.RetestRequested,
+        _ => throw new BusinessRuleException(
+            MessageCodes.SampleInvalidApprovalDecision,
+            $"'{decision}' is not a valid sample-level decision.",
+            new Dictionary<string, string> { ["decision"] = decision.ToString() })
+    };
+
     private readonly IMicroLimsDbContext _db;
     private readonly ReviewGateService _reviewGate;
     private readonly SampleSummaryService _summary;
@@ -264,17 +276,7 @@ public class SampleApprovalService
             ? await _retests.GetRetestCauseIdAsync(ct)
             : 0;
 
-        var meaning = decision switch
-        {
-            ApprovalDecision.Approve => SignatureMeaning.Approved,
-            ApprovalDecision.Reject => SignatureMeaning.Rejected,
-            ApprovalDecision.NewSampleRequest => SignatureMeaning.NewSampleRequested,
-            ApprovalDecision.RetestRetainedSample => SignatureMeaning.RetestRequested,
-            _ => throw new BusinessRuleException(
-                MessageCodes.SampleInvalidApprovalDecision,
-                $"'{decision}' is not a valid sample-level decision.",
-                new Dictionary<string, string> { ["decision"] = decision.ToString() })
-        };
+        var meaning = MeaningFor(decision);
 
         // Signs first - if password verification fails, nothing below is
         // written (the signature, the event, and the state change below

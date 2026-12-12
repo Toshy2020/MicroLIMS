@@ -53,21 +53,6 @@ export function isTestOrderNonPassing(order: TestOrderSummaryDetail): boolean {
   return false;
 }
 
-export const DECISION_OPTIONS: { value: SampleApprovalDecision; label: string }[] = [
-  { value: "Approve", label: "Approve: Results conform to specifications" },
-  { value: "Reject", label: "Not Conform (Final Conclusion): Close this sample" },
-  { value: "NewSampleRequest", label: "New Sample Required: Close and request new sample" },
-  { value: "RetestRetainedSample", label: "Retest Retained Sample: Return to testing" }
+export const DECISION_OPTIONS: readonly SampleApprovalDecision[] = [
+  "Approve", "Reject", "NewSampleRequest", "RetestRetainedSample"
 ];
-
-// Only for placeholders shown before a signature record exists (a lab
-// decided but the signature trail has not loaded) - a recorded signature
-// renders its own server-worded meaningText. Must match the server's
-// ReportVocabulary.SignatureMeaning word for word.
-export const SIGNATURE_STATEMENTS: Record<string, string> = {
-  Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
-  Approved: "I approve the release of this record for its intended use.",
-  Rejected: "I reject this record; it does not conform to specification.",
-  RetestRequested: "I am ordering a retest of the retained sample.",
-  InvestigationOrdered: "I am ordering an investigation into these results."
-};

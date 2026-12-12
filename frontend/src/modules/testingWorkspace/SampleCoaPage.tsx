@@ -20,7 +20,6 @@ import {
 } from "./types/sampleSummaryTypes";
 import { SopMethodLine, SopRevisionNotice } from "./components/SopMethodDetails";
 import { reportStyles } from "./reportStyles";
-import { SIGNATURE_STATEMENTS } from "./sampleSummary/summaryFormatting";
 import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import { dt, d, humanize } from "./SampleReportPage";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
@@ -58,15 +57,11 @@ const coaPrintStyles = `
 }
 `;
 
-// A recorded signature prints its server-worded meaningText; these are
-// the placeholders for a lab that decided without one on the trail, and
-// share SIGNATURE_STATEMENTS so the certificate and the summary report
-// word a decision the same way. "Closed" is a lab closing its testing,
-// which is not a signature meaning and so is only worded here.
-const MEANING_TEXT: Record<string, string> = {
-  ...SIGNATURE_STATEMENTS,
-  Closed: "I am closing this laboratory's testing; it will not be resumed on this sample."
-};
+function placeholderMeaning(summary: SampleSummary, meaning: string) {
+  if (meaning === "Closed") return "I am closing this laboratory's testing; it will not be resumed on this sample.";
+  if (meaning === summary.reviewSignature?.meaning) return summary.reviewSignature.meaningText;
+  return Object.values(summary.decisionSignatures ?? {}).find(entry => entry?.meaning === meaning)?.meaningText;
+}
 
 // A lab's section status while it's still in the testing/review/approval
 // pipeline - the "not final yet" set the CoA-unavailable screen reports
@@ -141,12 +136,14 @@ function lastSignatureByMeaning(signatures: SignatureTrailItem[], meaning: strin
 }
 
 function SignatureBlock({
+  summary,
   fallbackRole,
   sig,
   fallbackName,
   fallbackAt,
   fallbackMeaning
 }: {
+  summary: SampleSummary;
   fallbackRole: string;
   sig: SignatureTrailItem | undefined;
   fallbackName: string | null;
@@ -155,12 +152,13 @@ function SignatureBlock({
 }) {
   const name = sig?.printedName ?? fallbackName;
   const meaning = sig?.meaning ?? fallbackMeaning ?? (fallbackRole === "Reviewer" ? "Reviewed" : "Approved");
+  const statement = sig?.meaningText ?? placeholderMeaning(summary, meaning);
   const at = sig?.signedAt ?? fallbackAt;
   return (
     <div className="coa-sig-block">
       <div className="sn">{name ?? "—"}</div>
       <div className="sr">{sig ? humanize(sig.role) : fallbackRole}</div>
-      <div className="sm">"{sig?.meaningText ?? MEANING_TEXT[meaning] ?? humanize(meaning)}"</div>
+      {statement && <div className="sm">"{statement}"</div>}
       <div className="st">{dt(at)}</div>
     </div>
   );
@@ -678,8 +676,8 @@ export function SampleCoaPage() {
               </div>
 
               <div className="coa-sig-strip">
-                <SignatureBlock fallbackRole="Reviewer" sig={reviewerSig} fallbackName={s.reviewedByName} fallbackAt={s.reviewedAt} />
-                <SignatureBlock fallbackRole="Approver" sig={approverSig} fallbackName={s.approvedByName} fallbackAt={s.approvedAt} fallbackMeaning={approverFallbackMeaning} />
+                <SignatureBlock summary={s} fallbackRole="Reviewer" sig={reviewerSig} fallbackName={s.reviewedByName} fallbackAt={s.reviewedAt} />
+                <SignatureBlock summary={s} fallbackRole="Approver" sig={approverSig} fallbackName={s.approvedByName} fallbackAt={s.approvedAt} fallbackMeaning={approverFallbackMeaning} />
               </div>
             </>
           ) : activeVariant === "combined" ? (
@@ -811,18 +809,14 @@ export function SampleCoaPage() {
                           : isClosed
                           ? `Testing closed by ${sec.sectionName}`
                           : `Approver: ${sec.sectionName}`;
-                        const meaning = isRejected
-                          ? MEANING_TEXT["Rejected"]
-                          : isClosed
-                          ? MEANING_TEXT["Closed"]
-                          : MEANING_TEXT["Approved"];
+                        const meaning = isClosed || isRejected ? placeholderMeaning(s, sec.status) : s.decisionSignatures?.Approve?.meaningText;
                         const at = isClosed ? sec.closedAt : sec.approvedAt;
 
                         return (
                           <div className="coa-sig-block" key={sec.sectionId}>
                             <div className="sn">{name}</div>
                             <div className="sr">{role}</div>
-                            <div className="sm">"{meaning}"</div>
+                            {meaning && <div className="sm">"{meaning}"</div>}
                             {isClosed && sec.closeReason ? (
                               <div className="sm">Reason: {sec.closeReason}</div>
                             ) : null}
@@ -911,7 +905,7 @@ export function SampleCoaPage() {
                     }}
                   >
                     {activeSection.reviewedByName && (
-                      <SignatureBlock
+                      <SignatureBlock summary={s}
                         fallbackRole="Reviewer"
                         sig={undefined}
                         fallbackName={activeSection.reviewedByName}
@@ -919,7 +913,7 @@ export function SampleCoaPage() {
                         fallbackMeaning="Reviewed"
                       />
                     )}
-                    <SignatureBlock
+                    <SignatureBlock summary={s}
                       fallbackRole="Approver"
                       sig={undefined}
                       fallbackName={activeSection.approvedByName}

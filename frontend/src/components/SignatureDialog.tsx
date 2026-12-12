@@ -18,6 +18,7 @@ interface SignatureDialogProps {
   // The same statement in Arabic, shown below the English one when the interface is Arabic.
   // Only the English statement is recorded and printed; the translation helps the signer read it.
   meaningStatementTranslation?: string;
+  context?: string;
   showComment?: boolean;
   commentLabel?: string;
   comment?: string;
@@ -50,7 +51,7 @@ interface SignatureDialogProps {
  * @a11y Focuses password input on open, announces validation errors via `<Alert>`, and supports `Escape` dismissal.
  */
 export function SignatureDialog({
-  open, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
+  open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
   requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, signerUsername, onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
@@ -65,7 +66,8 @@ export function SignatureDialog({
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
-  const complete = !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
+  const hasStatement = Boolean(meaningStatement?.trim());
+  const complete = hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
     || (!!secondUsername.trim() && !!secondPassword && (!secondSignerReason || !!secondSignerReason.value.trim())));
 
   const handleConfirm = async () => {
@@ -127,11 +129,12 @@ export function SignatureDialog({
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{formatRoleName(role, roleName, t)}</Typography>
           </Box>
         )}
+        {context && <Typography variant="body2">{context}</Typography>}
         {/* The recorded statement is English: it stays first and left-to-right in both languages. */}
-        <Alert severity="info">
-          {isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}
+        <Alert severity={hasStatement ? "info" : "error"}>
+          {!hasStatement ? t("signature.meaningUnavailable") : isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}
         </Alert>
-        {isArabic && meaningStatementTranslation && (
+        {isArabic && hasStatement && meaningStatementTranslation && meaningStatementTranslation.trim() !== meaningStatement.trim() && (
           <Box component="section" aria-label={t("signature.arabicTranslation")} sx={{ px: 2, py: 1, border: 1, borderColor: "divider", borderRadius: 1 }}>
             <Typography variant="body2">{meaningStatementTranslation}</Typography>
           </Box>

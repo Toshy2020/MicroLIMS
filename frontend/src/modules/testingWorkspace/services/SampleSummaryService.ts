@@ -6,6 +6,11 @@ import { SampleSummary } from "../types/sampleSummaryTypes";
 // TestOrder-level-only (the old ApprovalService/DecisionDialog).
 export type SampleApprovalDecision = "Approve" | "Reject" | "NewSampleRequest" | "RetestRetainedSample";
 
+export interface SampleSignatureMeaning {
+  meaning: string;
+  meaningText: string;
+}
+
 // Downloads a blob response as a file - same pattern as ReportsPage's
 // existing report downloads (apiClient with responseType "blob" so the
 // Authorization header still attaches, then an object URL + temp <a>).

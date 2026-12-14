@@ -35,6 +35,7 @@ public class AppendOnlyAuditHardeningPostgresTests
     };
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-004")]
     public Task Truncate_IsBlocked_OnEveryAppendOnlyTable() =>
         PostgresCases.RunAsync(AppendOnlyTables, async table =>
         {

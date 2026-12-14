@@ -31,10 +31,12 @@ public class MyWorkUrgencyTests
         Assert.Equal(MyWorkUrgencyLevel.Now, MyWorkUrgency.ForReading(true, Now.AddHours(-1), Now.AddHours(-1), Now, EndOfDay, 4));
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-007")]
     public void ForReading_ReadyLongerThanLimit_Overdue() =>
         Assert.Equal(MyWorkUrgencyLevel.Overdue, MyWorkUrgency.ForReading(true, Now.AddHours(-5), Now.AddHours(-5), Now, EndOfDay, 4));
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-007")]
     public void ForReading_LimitZero_NeverOverdue() =>
         Assert.Equal(MyWorkUrgencyLevel.Now, MyWorkUrgency.ForReading(true, Now.AddDays(-30), Now.AddDays(-30), Now, EndOfDay, 0));
 
@@ -43,6 +45,7 @@ public class MyWorkUrgencyTests
         Assert.Equal(MyWorkUrgencyLevel.Today, MyWorkUrgency.ForReading(false, null, EndOfDay.AddMinutes(-30), Now, EndOfDay, 4));
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-007")]
     public void ForStatusAge_23h59_None_24h01_Overdue()
     {
         Assert.Equal(MyWorkUrgencyLevel.None, MyWorkUrgency.ForStatusAge(Now - SampleWorkflowQueues.OverdueAfter + TimeSpan.FromMinutes(1), Now));

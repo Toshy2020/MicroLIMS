@@ -10,6 +10,7 @@ public class EquipmentScheduleCalculatorTests
     private static readonly IReadOnlySet<DateOnly> NoHolidays = new HashSet<DateOnly>();
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void AddInterval_months_clamps_month_end()
     {
         var result = EquipmentScheduleCalculator.AddInterval(new DateOnly(2026, 1, 31), 1, IntervalUnit.Months);
@@ -17,6 +18,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void DueAfter_moves_weekend_back()
     {
         var lastActual = new DateOnly(2026, 4, 24);
@@ -27,6 +29,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void DueAfter_moves_forward_when_previous_is_before_today()
     {
         var lastActual = new DateOnly(2026, 4, 24);
@@ -37,6 +40,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void DueAfter_moves_forward_when_previous_is_before_last_actual()
     {
         var lastActual = new DateOnly(2026, 4, 30);
@@ -48,6 +52,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void DueAfter_certificate_wins()
     {
         var lastActual = new DateOnly(2026, 3, 10);
@@ -78,6 +83,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void ProjectYear_stops_at_year_end()
     {
         var lastActual = new DateOnly(2026, 10, 1);
@@ -90,6 +96,7 @@ public class EquipmentScheduleCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-008")]
     public void ProjectYear_monthly_does_not_drift_after_short_month()
     {
         var dates = EquipmentScheduleCalculator.ProjectYear(

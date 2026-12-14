@@ -359,6 +359,7 @@ public class MasterDataBatchPhyschemPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task MaterialMaster_FailureInsideTransaction_RollsBackEarlierRows()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -897,6 +898,7 @@ public class MasterDataBatchPhyschemPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Equipment_OneInvalid_NoneCreated_RowAndMessageReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1044,6 +1046,7 @@ public class MasterDataBatchPhyschemPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Equipment_FailureInsideTransaction_RollsBackEarlierRows()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];

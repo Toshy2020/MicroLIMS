@@ -99,6 +99,7 @@ public class UvRecorderTests
     // ---- the STM numbers ----
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-012")]
     public async Task Riboflavin_DriedBasis_UsesTheSampleLod()
     {
         using var db = NewDb();
@@ -144,6 +145,7 @@ public class UvRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-012")]
     public async Task DriedBasis_WithoutLod_IsRefused()
     {
         using var db = NewDb();
@@ -264,6 +266,7 @@ public class UvRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-012")]
     public async Task StandardComparison_RefusesExpiredLot_NoPurity_OutOfStock_AndOtherSectionLot()
     {
         // expired
@@ -324,6 +327,7 @@ public class UvRecorderTests
 
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-012")]
     public async Task StandardComparison_RefusesALotOfAnotherMaterial_AcceptsTheRightOne()
     {
         using var db = NewDb();
@@ -425,6 +429,7 @@ public class UvRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-012")]
     public async Task EquipmentThatIsNotASpectrophotometer_IsRefused()
     {
         using var db = NewDb();

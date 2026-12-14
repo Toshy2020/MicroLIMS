@@ -34,6 +34,7 @@ public class NotificationAuditExclusionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-003")]
     public async Task SaveChanges_GxpEntityAlongsideNotification_StillAuditsTheGxpEntity()
     {
         await using var db = NewDb();
@@ -47,6 +48,7 @@ public class NotificationAuditExclusionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-003")]
     public async Task SaveChanges_EmailOutboxAndEscalationEvent_WriteNoAuditLog_WhileConfigEntitiesAreAudited()
     {
         await using var db = NewDb();

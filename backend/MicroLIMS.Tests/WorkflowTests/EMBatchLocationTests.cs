@@ -169,6 +169,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task PrepareAsync_RoomFromWrongDepartment_Throws()
     {
         await using var db = NewDb();
@@ -190,6 +191,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-008")]
     public async Task RecordBatchResultsAsync_MissingLocation_ThrowsAndListsIt()
     {
         await using var db = NewDb();
@@ -225,6 +227,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task HappyPath_ThreeRooms_AllLocationsGetResults_TestOrderReady()
     {
         await using var db = NewDb();
@@ -283,6 +286,8 @@ public class EMBatchLocationTests
     // dilution factor is always 1 (EM/After Cleaning are direct-count
     // categories), never free-typed for the whole batch.
     [Fact]
+    [Trait("Requirement", "FS-MIC-008")]
+    [Trait("Requirement", "FS-ENV-003")]
     public async Task RecordBatchResultsAsync_MultipleReadingsPerLocation_AveragesWithDilutionFactorOne()
     {
         await using var db = NewDb();
@@ -405,6 +410,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task BothTestCodesReady_SampleFlipsToUnderReview()
     {
         await using var db = NewDb();
@@ -461,6 +467,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-009")]
     public async Task CloseCurrentIncubationWindowAsync_BeforeMinimumDuration_Throws()
     {
         await using var db = NewDb();
@@ -567,6 +574,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-010")]
     public async Task RecordBatchPathogenResultsAsync_ObservationStep_SetsDetectedAbsentPerLocation()
     {
         await using var db = NewDb();
@@ -612,6 +620,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-009")]
     public async Task OverrideMinimumDurationAsync_ThenRecordBatchResults_SucceedsBeforeMinimumElapsed()
     {
         await using var db = NewDb();
@@ -660,6 +669,7 @@ public class EMBatchLocationTests
     // of scope for this feature and confirmed untouched separately). Both
     // are per-row gates; this is the one actually exercised by real data.
     [Fact]
+    [Trait("Requirement", "FS-MIC-009")]
     public async Task OverrideMinimumDurationAsync_OnFirstWindow_DoesNotBypassSecondWindowsOwnWait()
     {
         await using var db = NewDb();

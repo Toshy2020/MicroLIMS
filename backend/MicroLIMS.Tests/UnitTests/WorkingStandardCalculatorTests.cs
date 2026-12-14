@@ -9,6 +9,7 @@ public class WorkingStandardCalculatorTests
     // Hand-checked: mean 99.0; deviations ±0.5/0 -> sum sq 1.0, var 0.2, SD 0.44721,
     // RSD 0.4517 %; potency = 99.0 x 100 / 99.5 = 99.4975 -> 99.497.
     [Fact]
+    [Trait("Requirement", "FS-WST-005")]
     public void Evaluate_SixGoodReplicates_PassesWithDriedBasisPotency()
     {
         var r = WorkingStandardCalculator.Evaluate(new[] { 98.5m, 99.0m, 99.5m, 98.5m, 99.0m, 99.5m }, 0.5m);

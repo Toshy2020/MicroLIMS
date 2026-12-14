@@ -167,7 +167,7 @@ afterEach(() => {
 });
 
 describe("MyWorkPage", () => {
-  it("renders groups in server order with headings and counts and omits empty groups", async () => {
+  it("renders groups in server order with headings and counts and omits empty groups [FS-NTF-010]", async () => {
     vi.mocked(myWorkService.get).mockResolvedValue(makeResponse());
 
     renderPage();
@@ -239,7 +239,7 @@ describe("MyWorkPage", () => {
     expect(dashLink.getAttribute("href")).toBe("/dashboard");
   });
 
-  it("redirects a user with no groups and a dashboard permission to /dashboard once without looping", async () => {
+  it("redirects a user with no groups and a dashboard permission to /dashboard once without looping [FS-NTF-010]", async () => {
     const user = userEvent.setup();
     localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.DASHBOARDS_LAB_OVERVIEW]));
     vi.mocked(myWorkService.get).mockResolvedValue(makeResponse({ groups: [] }));
@@ -278,7 +278,7 @@ describe("MyWorkPage", () => {
     expect(myWorkService.get).toHaveBeenCalledTimes(2);
   });
 
-  it("shows PartialOutageBanner naming unavailable sources and Retry refetches", async () => {
+  it("shows PartialOutageBanner naming unavailable sources and Retry refetches [FS-NTF-010]", async () => {
     const user = userEvent.setup();
     vi.mocked(myWorkService.get).mockResolvedValue(
       makeResponse({ unavailableSources: ["IncubationSource", "EquipmentSource"] })
@@ -461,7 +461,7 @@ describe("MyWorkPage", () => {
     expect(document.activeElement).toBe(updatedLink);
   });
 
-  it("renders next24Hours group with title and count and navigates like endingToday on item click", async () => {
+  it("renders next24Hours group with title and count and navigates like endingToday on item click [FS-NTF-011]", async () => {
     const user = userEvent.setup();
     vi.mocked(myWorkService.get).mockResolvedValue(
       makeResponse({

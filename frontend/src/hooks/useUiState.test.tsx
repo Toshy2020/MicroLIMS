@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("useUiState", () => {
-  it("reads the value from the server store", async () => {
+  it("reads the value from the server store [FS-NTF-038]", async () => {
     service.getAll.mockResolvedValue({ "tour.analyst.v1": "skipped" });
     render(<Probe stateKey="tour.analyst.v1" />);
 
@@ -68,7 +68,7 @@ describe("useUiState", () => {
     expect(localStorage.getItem("microlims.uiState.7.tour.analyst.v1")).toBeNull();
   });
 
-  it("stores and removes through the service when it is reachable, leaving localStorage alone", async () => {
+  it("stores and removes through the service when it is reachable, leaving localStorage alone [FS-NTF-038]", async () => {
     const user = userEvent.setup();
     service.getAll.mockResolvedValue({});
     service.set.mockResolvedValue(undefined);
@@ -130,7 +130,7 @@ describe("useUiState", () => {
     expect(localStorage.getItem("microlims.uiState.7.b.two")).toBeNull();
   });
 
-  it("does not show one user's local values to another user", async () => {
+  it("does not show one user's local values to another user [FS-NTF-038]", async () => {
     service.getAll.mockRejectedValue(new Error("offline"));
     localStorage.setItem("microlims.uiState.7.flag.x", "seven");
     localStorage.setItem("microlims.uiState.8.flag.x", "eight");

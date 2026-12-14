@@ -311,6 +311,7 @@ public class AgentFramePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
     public async Task Heartbeat_updates_last_seen_immediately_and_computes_online_late_offline_from_lab_clock()
     {
         var t0 = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);

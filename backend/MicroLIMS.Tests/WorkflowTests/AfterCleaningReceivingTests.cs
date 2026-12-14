@@ -20,6 +20,7 @@ public class AfterCleaningReceivingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task ReceiveAsync_MissingPreviousProductName_Throws()
     {
         using var db = NewDb();
@@ -45,6 +46,7 @@ public class AfterCleaningReceivingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task ReceiveAsync_MissingPreviousProductBatchNumber_Throws()
     {
         using var db = NewDb();
@@ -70,6 +72,7 @@ public class AfterCleaningReceivingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task ReceiveAsync_ValidArbitraryPreviousProductAndBatch_PersistsCorrectlyWithoutItemId()
     {
         using var db = NewDb();

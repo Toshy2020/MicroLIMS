@@ -25,6 +25,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void WeeklyOnSunday_HasATargetEachWeek_WithTheLateTolerance()
     {
         var periods = Run(new FrequencyRuleDto(FrequencyType.Weekly, 1, DayOfWeek.Sunday));
@@ -46,6 +47,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void TargetOnANonWorkingWeekday_MovesToTheNextWorkingDay_AndTheWindowMoves()
     {
         // Friday is not a working day in a Sunday-to-Thursday week.
@@ -58,6 +60,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void TargetOnAHoliday_MovesToTheNextWorkingDay()
     {
         var holidays = new HashSet<DateOnly> { new(2026, 1, 4) };
@@ -70,6 +73,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void EarlyTolerance_OpensTheWindowBeforeTheTarget()
     {
         var first = Run(new FrequencyRuleDto(FrequencyType.Weekly, 1, DayOfWeek.Sunday), early: 1)[0];
@@ -143,6 +147,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void Generator_ReportsTargetsItCannotPlan_AndSkipsPeriodsBeforeTheEffectiveDate()
     {
         var items = new[] { new PlanItem(null, null, "WT_TAMC") };
@@ -170,6 +175,7 @@ public class PlanWindowCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-003")]
     public void Daily_HasOneDayWindowPerWorkingDay_SkippingDaysOff()
     {
         var holiday = new DateOnly(2026, 1, 5); // a Monday

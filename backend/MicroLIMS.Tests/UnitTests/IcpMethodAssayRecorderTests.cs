@@ -31,6 +31,7 @@ public class IcpMethodAssayRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-014")]
     public async Task Submit_Assay_PersistsRowAndCalculationJson()
     {
         var (f, run, rsId) = await EnteredAsync();
@@ -116,6 +117,7 @@ public class IcpMethodAssayRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-014")]
     public async Task Submit_WithoutSampleReport_Throws()
     {
         var (f, _, rsId) = await EnteredAsync(report: false);
@@ -133,6 +135,7 @@ public class IcpMethodAssayRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-014")]
     public async Task Submit_BlockedElement_Throws()
     {
         var s = await SeedAsync();
@@ -151,6 +154,7 @@ public class IcpMethodAssayRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-014")]
     public async Task Submit_WrongPassword_NothingPersisted()
     {
         var (f, _, rsId) = await EnteredAsync();

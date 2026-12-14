@@ -127,6 +127,7 @@ public class EquipmentInventoryLabTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-008")]
     public async Task List_ShowsOnlyInScopeAssets_AdminSeesAll()
     {
         await using var db = NewDb();
@@ -178,6 +179,7 @@ public class EquipmentInventoryLabTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-008")]
     public async Task Create_OutOfScopeSection_ThrowsUnauthorizedAccessException()
     {
         await using var db = NewDb();
@@ -245,6 +247,7 @@ public class EquipmentInventoryLabTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-008")]
     public async Task Update_OutOfScopeAsset_ThrowsUnauthorizedAccessException()
     {
         await using var db = NewDb();

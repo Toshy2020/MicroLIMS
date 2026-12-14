@@ -27,6 +27,7 @@ public class EquipmentOverduePostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-EQP-013")]
     public async Task OverdueJob_WritesNullUserIds_AndAuditRowsNameTheSystemActor()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();

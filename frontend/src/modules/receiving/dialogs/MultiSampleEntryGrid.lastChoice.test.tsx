@@ -71,7 +71,7 @@ function Harness() {
 afterEach(cleanup);
 
 describe("MultiSampleEntryGrid - pre-filled Sampled by cell", () => {
-  it("keeps every typed character and Tab moves to the next column", async () => {
+  it("keeps every typed character and Tab moves to the next column [FS-RCV-014]", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 

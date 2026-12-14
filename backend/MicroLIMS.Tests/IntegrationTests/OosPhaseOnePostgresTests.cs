@@ -20,6 +20,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     private const string EntityType = nameof(OosInvestigation);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-011")]
     public async Task Template_save_is_audited_and_stale_version_is_refused()
     {
         var section = await _seed.SectionAsync();
@@ -78,10 +79,12 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Phase_one_refused_with_empty_template() =>
         await RefusesAsync(await OpenAsync(template: false), "Oos.PhaseOneTemplateEmpty");
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Only_performing_analyst_can_append_statement()
     {
         var world = await OpenAsync(statement: false, answer: false);
@@ -107,14 +110,17 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Unanswered_active_item_refuses_signature() =>
         await RefusesAsync(await OpenAsync(answer: false), "Oos.PhaseOneChecklistIncomplete");
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Missing_analyst_statement_refuses_signature() =>
         await RefusesAsync(await OpenAsync(statement: false), "Oos.PhaseOneStatementRequired");
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Incorrect_password_leaves_phase_and_results_unchanged()
     {
         var world = await OpenAsync();
@@ -125,6 +131,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Signer_who_performed_the_test_is_refused_with_exact_message()
     {
         var world = await OpenAsync();
@@ -165,6 +172,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Laboratory_error_invalidates_links_and_preserves_original_results()
     {
         var world = await OpenAsync();
@@ -175,6 +183,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task No_error_starts_phase_two_and_second_signature_is_refused()
     {
         var world = await OpenAsync();
@@ -186,6 +195,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-011")]
     public async Task Category_edit_requires_both_permissions_and_audits_the_reason()
     {
         var section = await _seed.SectionAsync();
@@ -217,6 +227,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-011")]
     public async Task No_cause_found_cannot_be_renamed_or_deactivated()
     {
         var editor = await HeadAsync(await _seed.SectionAsync(), master: true);
@@ -293,6 +304,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Checklist_answers_append_with_audit_and_stale_signing_is_refused()
     {
         var world = await OpenAsync();
@@ -350,6 +362,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Facts_return_recorded_incubation_and_result_audit_and_omit_missing_data()
     {
         var world = await OpenAsync();
@@ -390,6 +403,7 @@ public sealed class OosPhaseOnePostgresTests(PostgresTestFixture fixture) : ICla
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-004")]
     public async Task Facts_return_linked_equipment_media_solutions_and_standards()
     {
         var world = await OpenAsync();

@@ -173,7 +173,7 @@ describe("Saved views favourites", () => {
 });
 
 describe("Saved views UI (Task 4)", () => {
-  it('views menu lists "My views" and "Shared views" with the section name', async () => {
+  it('views menu lists "My views" and "Shared views" with the section name [FS-NTF-041]', async () => {
     const user = userEvent.setup();
     mockedList.mockResolvedValue([
       makeView({ id: 1, name: "My Active", scope: "Personal" }),
@@ -200,7 +200,7 @@ describe("Saved views UI (Task 4)", () => {
     expect(within(popover).getByText("Microbiology")).toBeTruthy();
   });
 
-  it("choosing a view applies it and puts view=<id> in the URL", async () => {
+  it("choosing a view applies it and puts view=<id> in the URL [FS-NTF-041]", async () => {
     const user = userEvent.setup();
     mockedList.mockResolvedValue([
       makeView({
@@ -310,7 +310,7 @@ describe("Saved views UI (Task 4)", () => {
     });
   });
 
-  it('"Share with section" appears only with TableViews.Share and lists only my sections', async () => {
+  it('"Share with section" appears only with TableViews.Share and lists only my sections [FS-NTF-041]', async () => {
     const user = userEvent.setup();
     const mySections: LaboratorySection[] = [
       {
@@ -418,7 +418,7 @@ describe("Saved views UI (Task 4)", () => {
     expect(screen.getByTestId("view-id").textContent).toBe("");
   });
 
-  it('view naming a removed column applies the rest and shows "Not applied: column \'x\'" and saving again drops unknown parts', async () => {
+  it('view naming a removed column applies the rest and shows "Not applied: column \'x\'" and saving again drops unknown parts [FS-NTF-041]', async () => {
     const user = userEvent.setup();
     const staleView = makeView({
       id: 9,
@@ -503,7 +503,7 @@ describe("Saved views UI (Task 4)", () => {
     await waitFor(() => expect(mockedRemove).toHaveBeenCalledWith(5));
   });
 
-  it("a link with view=<id> the user cannot see falls back to page defaults with a notice", async () => {
+  it("a link with view=<id> the user cannot see falls back to page defaults with a notice [FS-NTF-041]", async () => {
     mockedList.mockResolvedValue([makeView({ id: 1, name: "Visible View" })]);
 
     renderHarness("/?view=999");

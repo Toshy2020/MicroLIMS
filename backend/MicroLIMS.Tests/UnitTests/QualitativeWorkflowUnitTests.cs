@@ -211,6 +211,7 @@ public class QualitativeWorkflowUnitTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-005")]
     public async Task DoesNotConform_WithoutObservationText_Refused()
     {
         using var db = NewDb();
@@ -247,6 +248,7 @@ public class QualitativeWorkflowUnitTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-005")]
     public async Task NonQualitativeSpec_Refused()
     {
         using var db = NewDb();

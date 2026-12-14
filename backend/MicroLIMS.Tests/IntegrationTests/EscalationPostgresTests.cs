@@ -209,6 +209,7 @@ public class EscalationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-018")]
     public async Task Create_Audited()
     {
         await EnsureDefaultWorkingHoursAsync();
@@ -297,6 +298,7 @@ public class EscalationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-018")]
     public async Task Create_ForSectionIAmNotIn_Refused()
     {
         await EnsureDefaultWorkingHoursAsync();
@@ -483,6 +485,7 @@ public class EscalationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-018")]
     public async Task Evaluate_FiresAtThresholdInWorkingHours_NotBefore()
     {
         await EnsureDefaultWorkingHoursAsync();
@@ -725,6 +728,7 @@ public class EscalationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-018")]
     public async Task Evaluate_FiresOncePerRecord_EvenAcrossPasses_AndConcurrentPasses()
     {
         await EnsureDefaultWorkingHoursAsync();
@@ -1749,6 +1753,7 @@ public class EscalationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-018")]
     public async Task Evaluate_SkipsLabCalendarNonWorkingDate()
     {
         await EnsureDefaultWorkingHoursAsync();

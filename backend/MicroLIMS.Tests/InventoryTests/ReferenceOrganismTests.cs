@@ -105,6 +105,7 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-008")]
     public async Task Create_DuplicateCodeOrCollectionAndStrain_IsRejected_ButOtherCollectionIsFine()
     {
         var w = await SeedAsync();
@@ -123,6 +124,7 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-008")]
     public async Task Edit_IsLimitedToTheOwnerLab_ButEveryoneReads()
     {
         var w = await SeedAsync();
@@ -164,6 +166,8 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-009")]
+    [Trait("Requirement", "FS-CRY-010")]
     public async Task WithStock_CodeAndIdentityAreFrozen_AndCodeChangesOnlyBySignedChange()
     {
         var w = await SeedAsync();
@@ -196,6 +200,7 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-011")]
     public async Task WithoutStock_CodeAndIdentityCanBeEdited_AndStrainCanBeDeactivated()
     {
         var w = await SeedAsync();
@@ -214,6 +219,7 @@ public class ReferenceOrganismTests
     // ---- Lyophilized receipt -------------------------------------------------------------
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-011")]
     public async Task Receipt_RequiresAnActiveStrain_AndNoFreeTextOrganism()
     {
         var w = await SeedAsync();
@@ -349,6 +355,7 @@ public class ReferenceOrganismTests
     // ---- Organism (species) master --------------------------------------------------------
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-019")]
     public async Task OrganismDelete_IsBlockedByTargetOrganismStepsAndStrains_WithAFriendlyMessage()
     {
         var w = await SeedAsync();
@@ -375,6 +382,7 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-019")]
     public async Task OrganismMaster_DuplicateAtccNumber_GetsAFriendlyMessage()
     {
         var w = await SeedAsync();

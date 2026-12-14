@@ -231,6 +231,7 @@ public class SigningPasswordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-026")]
     public async Task SetInitial_AppliesPolicy_StoresHash_SetsTimestamp_WritesAuditWithRedactedHash()
     {
         var clock = new FakeTimeProvider(BaseUtc);
@@ -298,6 +299,7 @@ public class SigningPasswordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-026")]
     public async Task Sign_DirectoryUser_WithSigningPassword_Succeeds()
     {
         var clock = new FakeTimeProvider(BaseUtc);
@@ -330,6 +332,7 @@ public class SigningPasswordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-026")]
     public async Task Sign_DirectoryUser_BeforeSettingSigningPassword_Fails()
     {
         var clock = new FakeTimeProvider(BaseUtc);

@@ -204,6 +204,7 @@ public class ExportAdoptionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
     public async Task Hplc_Proposals_Adoption_UnconfirmedIsolation_Provenance_And_Audit()
     {
         var clock = new FixedTimeProvider(FixedNow);
@@ -613,6 +614,7 @@ public class ExportAdoptionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
     public async Task BadExportFile_IsQuarantined_WithRawFileAndPayloadPreserved()
     {
         var clock = new FixedTimeProvider(FixedNow);
@@ -681,6 +683,8 @@ public class ExportAdoptionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-020")]
+    [Trait("Requirement", "FS-INS-021")]
     public async Task Icp_XmlAdoption_And_OcrReportAutofill_PersistInstrumentAndOcrProvenance()
     {
         var clock = new FixedTimeProvider(FixedNow);

@@ -221,7 +221,7 @@ describe("EquipmentPage paste", () => {
     expect(acceptButton().disabled).toBe(false);
   });
 
-  it("unknown choice names and unsupported equipment types are preview errors", async () => {
+  it("unknown choice names and unsupported equipment types are preview errors [FS-MDM-037]", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -265,7 +265,7 @@ describe("EquipmentPage paste", () => {
     expect(acceptButton().disabled).toBe(true);
   });
 
-  it("Accept then Save sends one batch call with the exact payload and reloads", async () => {
+  it("Accept then Save sends one batch call with the exact payload and reloads [FS-MDM-037]", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -329,7 +329,7 @@ describe("EquipmentPage paste", () => {
     );
   });
 
-  it("server row error appears on that pending row and nothing is cleared", async () => {
+  it("server row error appears on that pending row and nothing is cleared [FS-MDM-037]", async () => {
     const user = userEvent.setup();
     vi.mocked(EquipmentConfigurationService.createEquipmentBatch).mockRejectedValueOnce(
       makeBatchError([
@@ -363,7 +363,7 @@ describe("EquipmentPage paste", () => {
     expect(within(pendingTable).getByText("INC-03")).toBeTruthy();
   });
 
-  it("Cancel and Discard send nothing", async () => {
+  it("Cancel and Discard send nothing [FS-MDM-037]", async () => {
     const user = userEvent.setup();
     renderPage();
 

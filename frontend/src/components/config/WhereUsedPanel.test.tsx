@@ -55,7 +55,7 @@ describe("WhereUsedPanel", () => {
     expect(capturedSignal?.aborted).toBe(true);
   });
 
-  it("lists lines with counts as text, marks open-work lines with 'Open', and links to ListRoute", async () => {
+  it("lists lines with counts as text, marks open-work lines with 'Open', and links to ListRoute [FS-MDM-038]", async () => {
     const summary: UsageSummary = {
       type: "TestDefinition",
       id: 10,

@@ -68,6 +68,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-002")]
     public async Task Scenario02_SysAdminCanEditProfileInformation()
     {
         var db = CreateDbContext();
@@ -115,6 +116,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-004")]
     public async Task Scenario05_SysAdminCannotDisableOwnAccount()
     {
         var db = CreateDbContext();
@@ -130,6 +132,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-004")]
     public async Task Scenario06_SysAdminCanDisableUserWithReason()
     {
         var db = CreateDbContext();
@@ -147,6 +150,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-004")]
     public async Task Scenario07_SysAdminCanEnableDisabledUser()
     {
         var db = CreateDbContext();
@@ -162,6 +166,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-005")]
     public async Task Scenario08_SysAdminCanUnlockLockedUser()
     {
         var db = CreateDbContext();
@@ -179,6 +184,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-005")]
     public async Task Scenario09_SysAdminCanInitiatePasswordReset()
     {
         var db = CreateDbContext();
@@ -212,6 +218,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-005")]
     public async Task Scenario11_PasswordResetEnforcesPasswordPolicy()
     {
         var failures = PasswordPolicy.Validate("weak");
@@ -223,6 +230,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-005")]
     public async Task Scenario12_PasswordHistoryEnforcedOnReset()
     {
         var db = CreateDbContext();
@@ -252,6 +260,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-005")]
     public async Task Scenario13_ForcePasswordChangeSetsFlagCorrectly()
     {
         var db = CreateDbContext();
@@ -396,6 +405,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-010")]
     public async Task ChangeRole_IsRejected_WhenDemotingTheLastActiveHolderOfUsersManage()
     {
         var db = CreateDbContext();
@@ -438,6 +448,7 @@ public class UserManagementSecurityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-010")]
     public async Task SetStatus_IsRejected_WhenDisablingTheLastActiveHolder()
     {
         var db = CreateDbContext();

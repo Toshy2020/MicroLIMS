@@ -97,7 +97,7 @@ describe("WaterLocationResultGridDialog paste", () => {
     expect(reading("Tap 1").value).toBe("");
   });
 
-  it("after Accept nothing is saved until the normal Submit, which uses the water service call", async () => {
+  it("after Accept nothing is saved until the normal Submit, which uses the water service call [FS-MIC-014]", async () => {
     const user = userEvent.setup();
     service.recordWaterBatchReadings.mockResolvedValue({ ok: true });
     await openAndPaste(user, "Return Loop\t30\nTap 1\t10\nTank Outlet\t20\n");

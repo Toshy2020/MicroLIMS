@@ -19,6 +19,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     private readonly ActionGuardScenarios _seed = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Sign_creates_exactly_planned_samples()
     {
         var world = await ArrangeAsync(otherSectionInvestigation: true);
@@ -75,6 +76,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Plan_refused_before_phase_one_signed()
     {
         var world = await ArrangeAsync(phaseOneSigned: false);
@@ -84,6 +86,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Unsigned_plan_creates_nothing()
     {
         var world = await ArrangeAsync();
@@ -173,6 +176,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Original_analyst_allowed_on_retained_retest_but_refused_on_new_sample()
     {
         var world = await ArrangeAsync();
@@ -189,6 +193,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Amendment_needs_reason_and_new_signature()
     {
         var world = await ArrangeAsync();
@@ -244,6 +249,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Concurrent_signs_create_samples_once()
     {
         var world = await ArrangeAsync();
@@ -507,6 +513,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Sign_binds_reportable_sample_and_audits_update()
     {
         var world = await ArrangeAsync();
@@ -565,6 +572,7 @@ public sealed class OosRetestPlanPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Trigger_blocks_raw_update_of_reportable_columns_when_signed_and_fk_blocks_foreign_sample()
     {
         var world = await ArrangeAsync();

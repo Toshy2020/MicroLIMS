@@ -173,6 +173,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task First_print_writes_log_row_and_LABEL_PRINTED_audit_event()
     {
         int userId;
@@ -234,6 +235,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-027")]
     public async Task Returned_pdf_has_one_page_per_requested_label()
     {
         int userId;
@@ -269,6 +271,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-029")]
     public async Task Reprint_without_permission_is_forbidden_and_writes_nothing()
     {
         int userId;
@@ -310,6 +313,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-029")]
     public async Task Reprint_without_reason_or_with_short_reason_is_rejected()
     {
         int userId;
@@ -360,6 +364,8 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-029")]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Reprint_with_permission_and_reason_writes_print_number_2_and_LABEL_REPRINTED()
     {
         int userId;
@@ -525,6 +531,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-027")]
     public async Task Copies_0_and_51_are_rejected_and_nothing_is_written()
     {
         int userId;
@@ -607,6 +614,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-027")]
     public async Task User_without_the_create_permission_is_forbidden()
     {
         int userId;
@@ -693,6 +701,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Label_too_small_fails_before_anything_is_logged()
     {
         int userId;
@@ -746,6 +755,7 @@ public class LabelPrintPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Two_concurrent_first_prints_yield_print_numbers_1_and_2_or_one_conflict()
     {
         int userId;

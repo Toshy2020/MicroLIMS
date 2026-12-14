@@ -572,6 +572,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Gate_off_characterisation_is_identical_with_no_setting_or_setting_false()
     {
         foreach (var op in Enum.GetValues<CharacterisationOp>())
@@ -854,6 +855,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Every_gated_write_is_refused_without_change_control() =>
         PostgresCases.RunAsync(Enum.GetValues<GatedMethod>(), async method =>
         {
@@ -884,6 +886,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
         });
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Approved_change_control_allows_listed_record_and_marks_link_changed() =>
         PostgresCases.RunAsync(Enum.GetValues<GatedMethod>(), async method =>
         {
@@ -946,6 +949,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
         });
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Gate_refusal_messages_match_spec_for_every_rule()
     {
         var clock = new MutableClock(BaseNow);
@@ -1045,6 +1049,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Cross_laboratory_move_checks_both_sections()
     {
         var clock = new MutableClock(BaseNow);
@@ -1157,6 +1162,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task CreateTestWithSteps_and_subsequent_edit_match_by_new_record_code()
     {
         var clock = new MutableClock(BaseNow);
@@ -1226,6 +1232,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Batch_copy_and_workbook_paths_respect_gate()
     {
         var clock = new MutableClock(BaseNow);
@@ -1356,6 +1363,7 @@ public partial class ChangeControlGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-023")]
     public async Task Section_settings_and_header_middleware_enforce_rules()
     {
         var clock = new MutableClock(BaseNow);

@@ -28,6 +28,7 @@ public class PreparedLotNumberTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-004")]
     public async Task PrepareMedia_ContinuesAfterHighestExistingNumber_NotTheLotCount()
     {
         await using var db = NewDb();
@@ -42,6 +43,7 @@ public class PreparedLotNumberTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-004")]
     public async Task PrepareMedia_SameCodeOnDifferentMaterialBatches_SharesOneSequence()
     {
         await using var db = NewDb();
@@ -74,6 +76,7 @@ public class PreparedLotNumberTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-003")]
     public async Task PrepareCryovials_SameCodeOnDifferentMaterialBatches_ContinuesAfterHighest()
     {
         await using var db = NewDb();

@@ -164,7 +164,7 @@ describe("TestMasterWizard", () => {
 
   afterEach(cleanup);
 
-  it("'New from existing' pre-fills everything except code and display name, and creating leaves the source unchanged", async () => {
+  it("'New from existing' pre-fills everything except code and display name, and creating leaves the source unchanged [FS-MDM-042]", async () => {
     const sourceSteps: WorkflowStepItem[] = [
       {
         id: 55,
@@ -334,7 +334,7 @@ describe("TestMasterWizard", () => {
     );
   });
 
-  it("create sends one with-steps call containing test, stages, and steps", async () => {
+  it("create sends one with-steps call containing test, stages, and steps [FS-MDM-044]", async () => {
     const user = userEvent.setup();
     const { onCreateWithSteps } = renderWizard({
       lab: "micro",

@@ -65,6 +65,7 @@ public class ListExportPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-013")]
     public async Task Log_WithPermission_WritesDataExportLog_WithUserFiltersRowCount()
     {
         var (userId, fullName) = await CreateUserAsync(PermissionConstants.DataExport);
@@ -168,6 +169,7 @@ public class ListExportPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-013")]
     public async Task Log_RowCountMismatch_Rejected()
     {
         var (userId, _) = await CreateUserAsync(PermissionConstants.DataExport);

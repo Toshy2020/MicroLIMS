@@ -405,6 +405,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-005")]
     public async Task Rest_delivery_succeeds_once_with_idempotency_header_and_does_not_resend()
     {
         await CleanOutboxAsync();
@@ -517,6 +518,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-005")]
     public async Task Retry_schedule_timestamps_exact_and_marks_failed_with_alert_after_max_attempts()
     {
         await CleanOutboxAsync();
@@ -673,6 +675,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-005")]
     public async Task Per_ordering_key_ordering_blocks_later_messages_and_held_is_never_sent()
     {
         await CleanOutboxAsync();
@@ -738,6 +741,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-005")]
     public async Task Agent_file_route_delivers_via_pickup_and_confirm_and_recovers_on_pickup_timeout()
     {
         await CleanOutboxAsync();
@@ -1075,6 +1079,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-005")]
     public async Task Second_agent_confirm_refused_double_confirm_idempotent_and_rest_row_never_handed_to_agent()
     {
         await CleanOutboxAsync();
@@ -1248,6 +1253,7 @@ public class ErpOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task Tampered_certificate_attachment_is_not_sent_marked_permanent_failed_with_audit_and_alert()
     {
         await CleanOutboxAsync();

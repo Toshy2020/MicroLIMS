@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe("useLiveRefresh", () => {
-  it("connected: a matching signal triggers refetch; a non-matching one does not", async () => {
+  it("connected: a matching signal triggers refetch; a non-matching one does not [FS-NTF-020]", async () => {
     vi.useFakeTimers();
     const connection = createFakeLiveConnection();
     const refetch = vi.fn();
@@ -91,7 +91,7 @@ describe("useLiveRefresh", () => {
     expect(refetch).toHaveBeenCalledTimes(2);
   });
 
-  it("offline: polls at fallbackMs; a hidden tab does not poll", async () => {
+  it("offline: polls at fallbackMs; a hidden tab does not poll [FS-NTF-020]", async () => {
     vi.useFakeTimers();
     const connection = createFakeLiveConnection({ startFails: true });
     const refetch = vi.fn();
@@ -120,7 +120,7 @@ describe("useLiveRefresh", () => {
     expect(refetch).toHaveBeenCalledTimes(2);
   });
 
-  it("reconnect: refetches once and stops polling", async () => {
+  it("reconnect: refetches once and stops polling [FS-NTF-020]", async () => {
     vi.useFakeTimers();
     const connection = createFakeLiveConnection();
     const refetch = vi.fn();

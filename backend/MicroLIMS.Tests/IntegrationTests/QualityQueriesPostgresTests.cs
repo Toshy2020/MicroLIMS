@@ -123,6 +123,7 @@ public sealed class QualityQueriesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-019")]
     public async Task List_filters_and_paging_clamp_work()
     {
         var clock = new MutableClock(Utc(2089, 3, 10));
@@ -212,6 +213,7 @@ public sealed class QualityQueriesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-019")]
     public async Task Read_scope_and_analyst_visibility_enforced_across_list_detail_and_pdf()
     {
         var clock = new MutableClock(Utc(2089, 4, 1));
@@ -316,6 +318,7 @@ public sealed class QualityQueriesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-019")]
     public async Task Detail_and_pdf_include_path_steps_multiple_signers_truncated_links_note_and_export_audit()
     {
         var clock = new MutableClock(Utc(2089, 5, 10, 14));

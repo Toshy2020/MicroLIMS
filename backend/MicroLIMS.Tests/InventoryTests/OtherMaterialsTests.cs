@@ -278,6 +278,7 @@ public class OtherMaterialsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-003")]
     public async Task Receive_ExpiryIsRequiredOnlyWhenTheCategorySaysSo()
     {
         var w = await SeedAsync();
@@ -321,6 +322,7 @@ public class OtherMaterialsTests
     // ---- COA, quantity, release ---------------------------------------------------------------
 
     [Fact]
+    [Trait("Requirement", "FS-INV-005")]
     public async Task Consume_OtherLotInACoaCategory_IsBlockedWithoutACoa_AndAllowedWithOne()
     {
         var w = await SeedAsync();
@@ -395,6 +397,7 @@ public class OtherMaterialsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-007")]
     public async Task ApprovalGate_HoldsTheLotUntilAnotherPersonReleasesIt()
     {
         var w = await SeedAsync();
@@ -433,6 +436,7 @@ public class OtherMaterialsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-007")]
     public async Task ApprovalGate_RejectedLotIsNeverUsable_AndRejectionNeedsAComment()
     {
         var w = await SeedAsync();
@@ -453,6 +457,7 @@ public class OtherMaterialsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-007")]
     public async Task Release_NeedsWriteAccessToTheLotsSection_AndAGatedLot()
     {
         var w = await SeedAsync();
@@ -472,6 +477,7 @@ public class OtherMaterialsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-006")]
     public async Task UsableReferenceStandards_ExcludeLotsHeldForRelease()
     {
         var w = await SeedAsync();

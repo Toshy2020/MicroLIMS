@@ -52,7 +52,7 @@ describe("BenchModeProvider", () => {
     expect(screen.getByTestId("state").textContent).toBe("off");
   });
 
-  it("persists on per device and is read back by a fresh mount", async () => {
+  it("persists on per device and is read back by a fresh mount [FS-NTF-027]", async () => {
     const user = userEvent.setup();
     const first = renderProbe();
     await user.click(screen.getByRole("button", { name: "turn on" }));
@@ -107,7 +107,7 @@ describe("BenchModeProvider", () => {
     expect(screen.getByTestId("offer").textContent).toBe("no-offer");
   });
 
-  it("survives logout: auth keys are cleared, the bench keys stay", async () => {
+  it("survives logout: auth keys are cleared, the bench keys stay [FS-NTF-027]", async () => {
     const user = userEvent.setup();
     localStorage.setItem(MODE_KEY, "on");
     localStorage.setItem(OFFERED_KEY, "true");

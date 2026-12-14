@@ -67,6 +67,7 @@ public class ItemMassAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-002")]
     public async Task Update_AppliesTheAllowedFields_AndLeavesSpecificationsAndActiveStateAlone()
     {
         await using var db = NewDb();
@@ -95,6 +96,7 @@ public class ItemMassAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-002")]
     public async Task Create_StillRefusesCategoriesManagedElsewhere()
     {
         await using var db = NewDb();
@@ -109,6 +111,7 @@ public class ItemMassAssignmentTests
     [InlineData(null, 0.0, "g", "Minimum sample quantity must be greater than zero.")]
     [InlineData(5.0, null, null, "Enter the unit for the minimum sample quantity.")]
     [InlineData(null, 5.0, " ", "Enter the unit for the minimum sample quantity.")]
+    [Trait("Requirement", "FS-MDM-002")]
     public async Task CreateAndUpdate_RejectABadMinimumSampleQuantity(double? min, double? retestMin, string? unit, string message)
     {
         await using var db = NewDb();

@@ -222,6 +222,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-010")]
     public async Task Full_lifecycle_persists_state_signatures_and_audit_triad()
     {
         var clock = new MutableClock(BaseNow);
@@ -311,6 +312,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-010")]
     public async Task Laboratory_user_cannot_receive_complaint()
     {
         var clock = new MutableClock(BaseNow);
@@ -321,6 +323,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Owner_cannot_sign_lab_report()
     {
         var clock = new MutableClock(BaseNow);
@@ -340,6 +343,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-010")]
     public async Task Conclusion_without_lab_report_is_refused()
     {
         var clock = new MutableClock(BaseNow);
@@ -353,6 +357,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-011")]
     public async Task Linked_sample_not_readable_by_viewer_is_shown_as_number_only()
     {
         var clock = new MutableClock(BaseNow);
@@ -387,6 +392,7 @@ public class QualityComplaintPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Raiser_and_owner_cannot_conclude_or_close()
     {
         var clock = new MutableClock(BaseNow);

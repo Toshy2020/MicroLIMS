@@ -390,6 +390,7 @@ public class ScanResolvePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-033")]
     public async Task Prefixed_payload_resolves_each_of_the_six_types()
     {
         SeededWorld w;
@@ -458,6 +459,7 @@ public class ScanResolvePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-033")]
     public async Task Bare_code_matching_two_types_is_ambiguous_with_both_candidates()
     {
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -544,6 +546,7 @@ public class ScanResolvePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-033")]
     public async Task Record_in_another_section_is_not_found()
     {
         SeededWorld w;
@@ -652,6 +655,7 @@ public class ScanResolvePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-033")]
     public async Task Expired_media_lot_is_found_but_not_usable_with_reason()
     {
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -724,6 +728,7 @@ public class ScanResolvePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-033")]
     public async Task Asset_scan_returns_linked_equipment_id()
     {
         SeededWorld w;

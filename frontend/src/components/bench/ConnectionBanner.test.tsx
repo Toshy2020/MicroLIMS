@@ -10,7 +10,7 @@ vi.mock("../../services/apiClient", () => ({
 }));
 
 describe("ConnectionBanner", () => {
-  it("banner text is exactly \"No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save.\" with role=\"alert\"", () => {
+  it("banner text is exactly \"No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save.\" with role=\"alert\" [FS-NTF-032]", () => {
     renderWithTheme(<ConnectionBanner online={false} unsavedCount={0} />, { bench: true });
 
     const alert = screen.getByRole("alert");
@@ -26,7 +26,7 @@ describe("ConnectionBanner", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("on reconnect announces \"Connection restored. You have 2 unsaved entries.\" and sends nothing", async () => {
+  it("on reconnect announces \"Connection restored. You have 2 unsaved entries.\" and sends nothing [FS-NTF-032]", async () => {
     const user = userEvent.setup();
     const { rerender } = renderWithTheme(<ConnectionBanner online={false} unsavedCount={2} />, { bench: true });
     expect(screen.getByRole("alert")).toBeTruthy();

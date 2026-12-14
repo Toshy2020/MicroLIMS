@@ -156,6 +156,7 @@ public class WorkingHoursPostgresTests
     ]);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-017")]
     public async Task Put_ReplacesAllSeven_Audited()
     {
         var (headId, _) = await SeedUserAsync(RoleType.SectionHead);
@@ -225,6 +226,7 @@ public class WorkingHoursPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-017")]
     public async Task Put_StartAfterEnd_FieldError()
     {
         var (headId, _) = await SeedUserAsync(RoleType.SectionHead);
@@ -260,6 +262,7 @@ public class WorkingHoursPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-017")]
     public async Task Put_WithoutPermission_403()
     {
         var (_, analystUsername) = await SeedUserAsync(RoleType.Analyst);

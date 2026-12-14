@@ -204,6 +204,7 @@ public class TitrantStandardizationServiceTests
     // --- Happy paths ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-007")]
     public async Task Standardize_PrimaryStandard_ThreeReplicates_MeanAndRsdStored()
     {
         await using var db = NewDb();
@@ -234,6 +235,7 @@ public class TitrantStandardizationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-007")]
     public async Task Standardize_AgainstVolumetricSolution_ComputesFactorFromReferenceCurrent()
     {
         await using var db = NewDb();
@@ -325,6 +327,7 @@ public class TitrantStandardizationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-008")]
     public async Task Standardize_FailedRun_DoesNotReplaceThePreviousPassedCurrentFactor()
     {
         await using var db = NewDb();
@@ -392,6 +395,7 @@ public class TitrantStandardizationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-008")]
     public async Task GetCurrentFactor_ValidThenDue_AsTimePasses()
     {
         await using var db = NewDb();
@@ -417,6 +421,7 @@ public class TitrantStandardizationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-008")]
     public async Task GetCurrentFactor_ZeroValidityDays_IsBeforeEachUse()
     {
         await using var db = NewDb();
@@ -545,6 +550,7 @@ public class TitrantStandardizationServiceTests
         Password, null);
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-007")]
     public async Task Standardize_DeductsSummedWeightFromLot()
     {
         await using var db = NewDb();
@@ -554,6 +560,7 @@ public class TitrantStandardizationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-007")]
     public async Task Standardize_InsufficientStock_RefusedWithNoSignatureAndStockUnchanged()
     {
         await using var db = NewDb();

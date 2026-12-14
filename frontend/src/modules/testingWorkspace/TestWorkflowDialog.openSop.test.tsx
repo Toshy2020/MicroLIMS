@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe("captured SOP", () => {
-  it("shows the stored revision and the server notice", () => {
+  it("shows the stored revision and the server notice [FS-MDM-048]", () => {
     renderDialog(12, {
       status: "Captured", documentMasterId: 77, documentCode: "SOP-QC-014", title: "Assay",
       revisionId: 4, revisionNumber: "03", effectiveDateUtc: "2026-10-01T00:00:00Z", capturedAtUtc: "2026-10-02T00:00:00Z"
@@ -69,7 +69,7 @@ describe("captured SOP", () => {
     expect(screen.getByText(/A newer revision \(rev\. 04\) became effective/)).toBeTruthy();
   });
 
-  it("replaces the workspace snapshot when the current step returns a newly captured SOP", async () => {
+  it("replaces the workspace snapshot when the current step returns a newly captured SOP [FS-MDM-048]", async () => {
     workflow.getCurrentStep.mockResolvedValue({
       testOrderId: 9, allStepsComplete: true, workflowType: "CountTest", step: null, completedSteps: [],
       sopCapture: {
@@ -83,12 +83,12 @@ describe("captured SOP", () => {
     expect(screen.queryByText("SOP not recorded")).toBeNull();
   });
 
-  it("shows that old tests have no capture", () => {
+  it("shows that old tests have no capture [FS-MDM-048]", () => {
     renderDialog(12);
     expect(screen.getByText("SOP not recorded")).toBeTruthy();
   });
 
-  it("shows the unresolved reason", () => {
+  it("shows the unresolved reason [FS-MDM-048]", () => {
     renderDialog(12, {
       status: "Ambiguous", documentMasterId: null, documentCode: null, title: null,
       revisionId: null, revisionNumber: null, effectiveDateUtc: null, capturedAtUtc: "2026-10-02T00:00:00Z"
@@ -98,7 +98,7 @@ describe("captured SOP", () => {
 });
 
 describe('TestWorkflowDialog "Open SOP"', () => {
-  it("Linked: opens the document in a new tab without opener access", async () => {
+  it("Linked: opens the document in a new tab without opener access [FS-MDM-047]", async () => {
     const user = userEvent.setup();
     getForItem.mockResolvedValue(stm({}));
     renderDialog(12);
@@ -124,7 +124,7 @@ describe('TestWorkflowDialog "Open SOP"', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("no read access (403): says so and opens nothing", async () => {
+  it("no read access (403): says so and opens nothing [FS-MDM-047]", async () => {
     const user = userEvent.setup();
     getForItem.mockRejectedValue({ response: { status: 403 } });
     renderDialog(12);
@@ -135,7 +135,7 @@ describe('TestWorkflowDialog "Open SOP"', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("no itemId -> no button, and no request for the SOP", () => {
+  it("no itemId -> no button, and no request for the SOP [FS-MDM-047]", () => {
     renderDialog(null);
     renderDialog(undefined);
 

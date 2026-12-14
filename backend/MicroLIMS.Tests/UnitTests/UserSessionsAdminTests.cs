@@ -66,6 +66,7 @@ public class UserSessionsAdminTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-011")]
     public async Task List_ExcludesRevokedAndExpired_AndExposesNoHash()
     {
         using var db = CreateDb();
@@ -87,6 +88,7 @@ public class UserSessionsAdminTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-011")]
     public async Task Revoke_RequiresReason_AndChangesNothingWithout()
     {
         using var db = CreateDb();
@@ -102,6 +104,7 @@ public class UserSessionsAdminTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-011")]
     public async Task Revoke_RevokesAllAndWritesSecurityEventAndAuditReason()
     {
         using var db = CreateDb();
@@ -139,6 +142,7 @@ public class UserSessionsAdminTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-011")]
     public void Controller_RequiresUsersManage()
     {
         var attr = typeof(AdminUserSessionsController).GetCustomAttribute<AuthorizeAttribute>();

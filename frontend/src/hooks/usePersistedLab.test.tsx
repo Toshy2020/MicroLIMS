@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe("usePersistedLab", () => {
-  it("URL value wins over stored", async () => {
+  it("URL value wins over stored [FS-NTF-024]", async () => {
     service.getAll.mockResolvedValue({ "nav.lastLab": "FP" });
     renderAt("/?lab=micro", <Probe />);
 
@@ -53,7 +53,7 @@ describe("usePersistedLab", () => {
     expect(screen.getByLabelText("lab").textContent).toBe("MICRO");
   });
 
-  it("stored value applied when URL is silent", async () => {
+  it("stored value applied when URL is silent [FS-NTF-024]", async () => {
     service.getAll.mockResolvedValue({ "nav.lastLab": "FP" });
     renderAt("/", <Probe />);
 
@@ -61,7 +61,7 @@ describe("usePersistedLab", () => {
     await waitFor(() => expect(screen.getByLabelText("lab").textContent).toBe("FP"));
   });
 
-  it("stored laboratory the user no longer has falls back to the first available", async () => {
+  it("stored laboratory the user no longer has falls back to the first available [FS-NTF-024]", async () => {
     service.getAll.mockResolvedValue({ "nav.lastLab": "QA" });
     renderAt("/", <Probe />);
 
@@ -70,7 +70,7 @@ describe("usePersistedLab", () => {
     expect(screen.getByLabelText("lab").textContent).toBe("MICRO");
   });
 
-  it("choosing a laboratory stores it and updates ?lab=", async () => {
+  it("choosing a laboratory stores it and updates ?lab= [FS-NTF-024]", async () => {
     const user = userEvent.setup();
     service.getAll.mockResolvedValue({});
     renderAt("/", <Probe />);

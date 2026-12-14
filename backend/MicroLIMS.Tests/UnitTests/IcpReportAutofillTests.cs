@@ -82,6 +82,7 @@ public class IcpReportAutofillTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-015")]
     public async Task SeveralSolutionsForTheSample_ArePresentedForTheAnalystToChoose()
     {
         var reader = new FakeReader(Report(
@@ -169,6 +170,7 @@ public class IcpReportAutofillTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-015")]
     public async Task OnlyTheCurrentReportIsRead_AndNothingIsSaved()
     {
         var reader = new FakeReader(Report(Solution("FP-7777 Top", "Zn 213.857 9.5 mg/L", "Ca 317.933 19 mg/L")));

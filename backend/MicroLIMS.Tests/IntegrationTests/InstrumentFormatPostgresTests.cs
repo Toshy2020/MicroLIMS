@@ -238,6 +238,7 @@ public class InstrumentFormatPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Multi_instrument_agent_links_equipment_audits_and_refuses_duplicate_active_agent()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -293,6 +294,7 @@ public class InstrumentFormatPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Format_save_versions_append_only_notifies_section_head_and_is_audited()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -433,6 +435,7 @@ public class InstrumentFormatPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Format_TestAsync_returns_parsed_fields_and_per_sample_errors()
     {
         await using var db = _fixture.CreateDbContext();

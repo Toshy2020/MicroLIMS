@@ -163,6 +163,7 @@ public class AccessReviewQaSignaturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-014")]
     public async Task Administrator_refused_once_active_qa_signer_exists()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -295,6 +296,7 @@ public class AccessReviewQaSignaturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-014")]
     public async Task Locked_qa_user_does_not_count()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -400,6 +402,7 @@ public class AccessReviewQaSignaturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-014")]
     public async Task Qa_adds_finding_and_signs()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>

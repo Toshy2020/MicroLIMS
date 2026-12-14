@@ -58,7 +58,7 @@ describe("BenchKeypad (props)", () => {
     expect(onMinus).toHaveBeenCalledTimes(1);
   });
 
-  it("keys are at least 48 px with 8 px gaps and have accessible names", () => {
+  it("keys are at least 48 px with 8 px gaps and have accessible names [FS-NTF-028]", () => {
     renderWithTheme(<BenchKeypad onDigit={() => {}} onBackspace={() => {}} onNext={() => {}} onMinus={() => {}} allowDecimal />, { bench: true });
     const keys = screen.getAllByRole("button");
     expect(keys.length).toBe(14);
@@ -74,7 +74,7 @@ describe("BenchKeypad (props)", () => {
 });
 
 describe("RegistryBenchKeypad", () => {
-  it("digits go to the focused field and Backspace removes one", async () => {
+  it("digits go to the focused field and Backspace removes one [FS-NTF-028]", async () => {
     const user = userEvent.setup();
     renderWithTheme(<Form />, { bench: true });
     await user.click(screen.getByLabelText("Plate A"));
@@ -96,7 +96,7 @@ describe("RegistryBenchKeypad", () => {
     expect(document.activeElement).toBe(a);
   });
 
-  it("Next calls onNext and moves focus to the next field in DOM order", async () => {
+  it("Next calls onNext and moves focus to the next field in DOM order [FS-NTF-028]", async () => {
     const user = userEvent.setup();
     const onNextA = vi.fn();
     renderWithTheme(<Form onNextA={onNextA} />, { bench: true });
@@ -108,7 +108,7 @@ describe("RegistryBenchKeypad", () => {
     expect(screen.getByTestId("b").textContent).toBe("9");
   });
 
-  it("offers the decimal key only for a decimal field", async () => {
+  it("offers the decimal key only for a decimal field [FS-NTF-028]", async () => {
     const user = userEvent.setup();
     renderWithTheme(<Form />, { bench: true });
     await user.click(screen.getByLabelText("Plate A"));
@@ -118,7 +118,7 @@ describe("RegistryBenchKeypad", () => {
     expect(screen.getByTestId("b").textContent).toBe(".");
   });
 
-  it("offers a Minus sign key only for a decimal field and toggles a leading minus", async () => {
+  it("offers a Minus sign key only for a decimal field and toggles a leading minus [FS-NTF-028]", async () => {
     const user = userEvent.setup();
     renderWithTheme(<Form />, { bench: true });
     await user.click(screen.getByLabelText("Plate A"));
@@ -145,7 +145,7 @@ describe("RegistryBenchKeypad", () => {
     expect(screen.getByTestId("v").textContent).toBe("12");
   });
 
-  it("is absent outside bench mode", () => {
+  it("is absent outside bench mode [FS-NTF-028]", () => {
     renderWithTheme(<Form />, { bench: false });
     expect(screen.queryByRole("group", { name: "Number keypad" })).toBeNull();
   });

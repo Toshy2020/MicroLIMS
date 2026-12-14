@@ -161,6 +161,7 @@ public class DraftContextPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-014")]
     public async Task HeaderPresent_AuditRowsOfThatRequest_CarrySourceContext_TimestampIsServerClock()
     {
         // 09:15 at +02:00 is 07:15 UTC; the server clock is 2031-03-04 05:06:07.
@@ -173,6 +174,7 @@ public class DraftContextPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-014")]
     public async Task HeaderInFuture_StoredVerbatim_TimestampUnaffected()
     {
         // Ten years after the server clock: stored as stated, not corrected, not rejected.

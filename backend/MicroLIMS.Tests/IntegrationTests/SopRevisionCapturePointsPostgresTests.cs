@@ -139,6 +139,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     // ------------------------------------------------------------------ analysis recorders
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Measurement_result_captures_the_revision()
     {
         var c = await NewScenarioAsync();
@@ -457,6 +458,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Media_selection_of_a_count_test_captures_the_revision()
     {
         var c = await NewScenarioAsync();
@@ -972,6 +974,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     // ------------------------------------------------------------------ the second step, the audit trail, statuses
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Second_step_does_not_recapture()
     {
         var c = await NewScenarioAsync();
@@ -995,6 +998,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Audit_row_of_first_step_contains_captured_values()
     {
         var c = await NewScenarioAsync();
@@ -1265,6 +1269,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     // ------------------------------------------------------------------ two first steps at the same time
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Concurrent_first_steps_capture_once()
     {
         var c = await NewScenarioAsync();

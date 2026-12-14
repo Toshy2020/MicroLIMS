@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("ManageFavouritesDialog", () => {
-  it("Move up/down by keyboard persists the new order", async () => {
+  it("Move up/down by keyboard persists the new order [FS-NTF-022]", async () => {
     const user = userEvent.setup();
     seedFavourites([
       { t: "p", path: "/my-work" },
@@ -89,7 +89,7 @@ describe("ManageFavouritesDialog", () => {
     expect(fakeUiStateService.set).not.toHaveBeenCalled();
   });
 
-  it("favourite page not in my menu: greyed, \"No longer available\", Remove works", async () => {
+  it("favourite page not in my menu: greyed, \"No longer available\", Remove works [FS-NTF-022]", async () => {
     const user = userEvent.setup();
     seedFavourites([
       { t: "p", path: "/admin/secret" },

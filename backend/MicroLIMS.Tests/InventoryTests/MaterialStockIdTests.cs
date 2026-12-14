@@ -59,6 +59,7 @@ public class MaterialStockIdTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-002")]
     public async Task Receipt_GeneratesFormattedUniqueIds_ForEveryNewLot()
     {
         var (db, userId) = await SeedAsync();

@@ -93,6 +93,7 @@ public class MaintenanceModeTests
     [InlineData("DELETE", "/api/documents/9")]
     [InlineData("PATCH", "/api/users/2")]
     [InlineData("POST", "/api/admin/jobs/SessionTokenCleanupWorker/run")]
+    [Trait("Requirement", "FS-ADM-009")]
     public async Task WhenOn_WritesAreRefusedWith503AndTheMessage(string method, string path)
     {
         var rig = CreateRig();
@@ -107,6 +108,7 @@ public class MaintenanceModeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-009")]
     public async Task WhenOn_TheConfiguredMessageIsUsed()
     {
         var rig = CreateRig();
@@ -141,6 +143,7 @@ public class MaintenanceModeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-009")]
     public async Task WhenOn_TheSettingsEndpointStaysOpenSoMaintenanceCanBeEnded()
     {
         var rig = CreateRig();
@@ -169,6 +172,7 @@ public class MaintenanceModeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-009")]
     public async Task WhenOn_InstrumentAgentWritesAreRefusedToo()
     {
         var rig = CreateRig();

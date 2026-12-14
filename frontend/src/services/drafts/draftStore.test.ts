@@ -15,7 +15,7 @@ describe("draftStore", () => {
     expect(await draftStore.get(7, "count-entry", "other-plate")).toBeUndefined();
   });
 
-  it("listForUser returns only that user's drafts, and get never returns another user's draft", async () => {
+  it("listForUser returns only that user's drafts, and get never returns another user's draft [FS-NTF-030]", async () => {
     await draftStore.put(makeDraft({ userId: 1, recordKey: "a", values: { v: "mine" } }));
     await draftStore.put(makeDraft({ userId: 2, recordKey: "b", values: { v: "theirs" } }));
     await draftStore.put(makeDraft({ userId: 2, recordKey: "a", values: { v: "theirs too" } }));
@@ -28,7 +28,7 @@ describe("draftStore", () => {
     expect(await draftStore.listForUser(3)).toEqual([]);
   });
 
-  it("countOtherUsers returns a count and no values", async () => {
+  it("countOtherUsers returns a count and no values [FS-NTF-030]", async () => {
     await draftStore.put(makeDraft({ userId: 1, recordKey: "a", values: { v: "mine" } }));
     await draftStore.put(makeDraft({ userId: 2, recordKey: "b", values: { v: "secret" } }));
     await draftStore.put(makeDraft({ userId: 3, recordKey: "c", values: { v: "secret" } }));
@@ -39,7 +39,7 @@ describe("draftStore", () => {
     expect(typeof count).toBe("number");
   });
 
-  it("purge removes drafts older than the retention and reports how many", async () => {
+  it("purge removes drafts older than the retention and reports how many [FS-NTF-030]", async () => {
     const now = new Date("2031-03-05T12:00:00.000Z");
     await draftStore.put(makeDraft({ userId: 1, recordKey: "old", values: {}, updatedAtDevice: "2031-03-04T11:59:00.000Z" }));
     await draftStore.put(makeDraft({ userId: 2, recordKey: "older", values: {}, updatedAtDevice: "2031-03-01T00:00:00.000Z" }));

@@ -27,7 +27,7 @@ function order(testOrderId: number, testCode: string): TestOrderSummaryDetail {
   };
 }
 
-it("shows each test's stored SOP in review and displays unresolved reasons separately", async () => {
+it("shows each test's stored SOP in review and displays unresolved reasons separately [FS-MDM-048]", async () => {
   const date = "2026-10-01T00:00:00Z";
   const user = userEvent.setup();
   render(

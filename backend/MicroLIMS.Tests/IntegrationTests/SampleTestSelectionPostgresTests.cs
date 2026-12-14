@@ -102,6 +102,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task Receive_PeriodicRetest_CreatesNoOrders_AndStaysInTheRegisterAsReceived()
     {
         var w = await ReceiveAsync();
@@ -145,6 +146,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task GetEligible_ListsAssignedTestsThatApplyToTheGradeInTheSamplesLabs()
     {
         var w = await ReceiveAsync();
@@ -158,6 +160,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task SectionHead_SelectsTests_CreatesOrdersSignatureAndAudit()
     {
         var w = await ReceiveAsync();
@@ -205,6 +208,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task Analyst_IsRefused_AndNothingIsCreated()
     {
         var w = await ReceiveAsync();
@@ -230,6 +234,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task WrongPassword_FailsVerification_AndCreatesNothing()
     {
         var w = await ReceiveAsync();
@@ -269,6 +274,7 @@ public class SampleTestSelectionPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-007")]
     public async Task TwoLaboratories_AreChosenPerLaboratory_AndTheSampleStaysAwaitingUntilBothAreDone()
     {
         var w = await ReceiveAsync(bothLabs: true);

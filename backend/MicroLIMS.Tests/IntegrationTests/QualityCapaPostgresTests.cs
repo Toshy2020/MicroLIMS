@@ -170,6 +170,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Full_path_effective_closes_with_triad_at_each_signed_step()
     {
         var clock = new MutableClock(BaseNow);
@@ -244,6 +245,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Action_completed_by_someone_else_refused()
     {
         var clock = new MutableClock(BaseNow);
@@ -272,6 +274,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Verify_with_open_action_refused_naming_it()
     {
         var clock = new MutableClock(BaseNow);
@@ -290,6 +293,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Effectiveness_refused_before_planned_date()
     {
         var clock = new MutableClock(BaseNow);
@@ -308,6 +312,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Not_effective_requires_linked_new_capa()
     {
         var clock = new MutableClock(BaseNow);
@@ -594,6 +599,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-008")]
     public async Task Return_resave_approve_persists_comment_and_reason()
     {
         var clock = new MutableClock(BaseNow);
@@ -680,6 +686,7 @@ public class QualityCapaPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Approved_capa_action_database_trigger_enforces_immutability()
     {
         var clock = new MutableClock(BaseNow);

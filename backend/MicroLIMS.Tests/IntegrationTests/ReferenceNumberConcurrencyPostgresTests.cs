@@ -63,6 +63,7 @@ public class ReferenceNumberConcurrencyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-003")]
     public async Task TwoConcurrentTransactions_SameCategory_GetDistinctConsecutiveNumbers()
     {
         var clock = ClockIn(2081, 4);
@@ -114,6 +115,7 @@ public class ReferenceNumberConcurrencyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-003")]
     public async Task TwoConcurrentProductReceives_BothSucceed()
     {
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -206,6 +208,7 @@ public class ReferenceNumberConcurrencyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-003")]
     public async Task NumberFormat_Unchanged()
     {
         var clock = ClockIn(2085, 7);

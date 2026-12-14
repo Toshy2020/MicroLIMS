@@ -29,12 +29,14 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     private readonly ActionGuardScenarios _scenarios = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public Task Approved_decision_writes_three_messages() => AssertDecisionAsync(ApprovalDecision.Approve, SampleStatus.Approved, "A");
 
     [PostgresFact]
     public Task Rejected_decision_writes_three_messages() => AssertDecisionAsync(ApprovalDecision.Reject, SampleStatus.Rejected, "R");
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task Results_exclude_superseded_invalidated_and_unmapped_parameters()
     {
         var section = await _scenarios.SectionAsync();
@@ -178,6 +180,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task Missing_certificate_holds_only_certificate_and_alerts_qa_and_administrator()
     {
         var section = await _scenarios.SectionAsync();
@@ -358,6 +361,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task Inactive_decision_mapping_holds_usage_decision_and_alerts()
     {
         var section = await _scenarios.SectionAsync();
@@ -496,6 +500,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task No_mapped_results_holds_results_message_and_alerts()
     {
         var section = await _scenarios.SectionAsync();
@@ -524,6 +529,7 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
     public async Task Duplicate_characteristic_holds_results_message_and_alerts()
     {
         var section = await _scenarios.SectionAsync();

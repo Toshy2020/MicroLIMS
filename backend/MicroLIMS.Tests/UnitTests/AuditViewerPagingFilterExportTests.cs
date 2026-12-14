@@ -54,6 +54,7 @@ public class AuditViewerPagingFilterExportTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-006")]
     public async Task KeysetPaging_WalksEveryRowOnceNewestFirst_AndStopsAtTheEnd()
     {
         await using var db = NewDb();
@@ -96,6 +97,7 @@ public class AuditViewerPagingFilterExportTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-006")]
     public async Task NewFilters_CategoryActorCorrelationAndReason_Narrow()
     {
         await using var db = NewDb();
@@ -156,6 +158,7 @@ public class AuditViewerPagingFilterExportTests
         Assert.Equal(expected, AuditExportService.Cell(input));
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-008")]
     public async Task Export_WritesFilteredRows_GuardsFormulas_AndRecordsTheExportFirst()
     {
         await using var db = NewDb();
@@ -216,6 +219,7 @@ public class AuditViewerPagingFilterExportTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-010")]
     public async Task SecurityEventsAndLoginHistory_PageByKeyset()
     {
         await using var db = NewDb();
@@ -241,6 +245,7 @@ public class AuditViewerPagingFilterExportTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-010")]
     public void SecurityAuditEndpoints_RequireSystemViewSecurityAudit_AndTheCodeIsEnforced()
     {
         Assert.Contains(PermissionConstants.SystemViewSecurityAudit, PermissionConstants.Enforced);

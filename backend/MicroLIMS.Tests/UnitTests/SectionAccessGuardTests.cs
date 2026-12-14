@@ -115,6 +115,7 @@ public class SectionAccessGuardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-001")]
     public async Task EnsureTestOrderAccessAsync_Admin_ReadsEverywhere_ButCannotWrite()
     {
         await using var db = NewDb();
@@ -376,6 +377,7 @@ public class SectionAccessGuardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-001")]
     public async Task EnsurePathogenSampleAccessAsync_OneOfTwoPathogenOrdersOutOfScope_Throws()
     {
         await using var db = NewDb();
@@ -422,6 +424,7 @@ public class SectionAccessGuardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-001")]
     public async Task EnsurePathogenSampleAccessAsync_Admin_ReadsEverywhere_ButCannotWrite()
     {
         await using var db = NewDb();

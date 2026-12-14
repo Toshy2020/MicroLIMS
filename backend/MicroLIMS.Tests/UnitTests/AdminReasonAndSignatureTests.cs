@@ -67,6 +67,7 @@ public class AdminReasonAndSignatureTests
     }
 
     [Theory, MemberData(nameof(BlankReasons))]
+    [Trait("Requirement", "FS-ADM-001")]
     public async Task UserActions_WithoutAReason_AreRefused(string? reason)
     {
         var db = CreateDb();
@@ -125,6 +126,7 @@ public class AdminReasonAndSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-001")]
     public async Task UserActions_StoreTheReasonInTheAuditLogReasonColumn()
     {
         var db = CreateDb();
@@ -208,6 +210,7 @@ public class AdminReasonAndSignatureTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("wrong password")]
+    [Trait("Requirement", "FS-ADM-003")]
     public async Task ChangeRole_WithoutTheRightPassword_IsRefusedAndNothingChanges(string? password)
     {
         var db = CreateDb();
@@ -220,6 +223,7 @@ public class AdminReasonAndSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-003")]
     public async Task ChangeRole_WithTheRightPassword_SignsAgainstTheUser()
     {
         var db = CreateDb();
@@ -240,6 +244,7 @@ public class AdminReasonAndSignatureTests
     [Theory]
     [InlineData(null)]
     [InlineData("wrong password")]
+    [Trait("Requirement", "FS-ADM-007")]
     public async Task UpdatePermissions_WithoutTheRightPassword_IsRefusedAndNothingChanges(string? password)
     {
         var db = CreateDb();
@@ -284,6 +289,7 @@ public class AdminReasonAndSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-006")]
     public async Task DeleteRole_WithTheRightPassword_SignsAgainstTheDeletedRole()
     {
         var db = CreateDb();

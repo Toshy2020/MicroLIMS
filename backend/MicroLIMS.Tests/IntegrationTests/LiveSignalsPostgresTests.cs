@@ -428,6 +428,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task Connect_WithValidToken_ReceivesOwnUserSignals_NotAnotherUsers()
     {
         var (dept, sec1, _) = await SeedSectionsAsync();
@@ -473,6 +474,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task SectionSignal_ReachesMembersOnly()
     {
         var (dept, sec1, sec2) = await SeedSectionsAsync();
@@ -513,6 +515,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task RemovedFromSection_StopsReceivingAfterNextReevaluation()
     {
         var (dept, sec1, sec2) = await SeedSectionsAsync();
@@ -796,6 +799,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task Signal_PublishedAfterCommit()
     {
         RecordingPublisher? recorder = null;
@@ -842,6 +846,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task Signal_NotPublishedWhenTransactionRollsBack()
     {
         RecordingPublisher? recorder = null;
@@ -928,6 +933,7 @@ public class LiveSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-019")]
     public async Task SignalPayload_HasOnlyKindKeyActor()
     {
         var (dept, sec1, _) = await SeedSectionsAsync();

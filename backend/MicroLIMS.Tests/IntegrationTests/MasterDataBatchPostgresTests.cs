@@ -167,6 +167,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task OneInvalid_NoneCreated_RowAndFieldReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -268,6 +269,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task _201Rows_Rejected()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -288,6 +290,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task WithoutPermission_403()
     {
         var method = typeof(WaterMasterDataController).GetMethod(nameof(WaterMasterDataController.CreateWaterSamplingPointsBatch));
@@ -318,6 +321,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task SectionICannotConfigure_Rejected()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -487,6 +491,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Rooms_OneInvalid_NoneCreated_RowAndFieldReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -721,6 +726,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task RoomTestConfigs_OneInvalid_NoneCreated_RowAndFieldReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -917,6 +923,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-021")]
     public async Task SingleRoom_DuplicateNameInDepartment_Refused()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -975,6 +982,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-021")]
     public async Task SingleConfig_DuplicateActive_Refused()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1062,6 +1070,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-021")]
     public async Task UpdateRoom_DuplicateNameInDepartment_Refused_AndSelfUpdateAllowed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1114,6 +1123,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-021")]
     public async Task UpdateRoomTestConfig_DuplicateActive_Refused_AndSelfUpdateAllowed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1421,6 +1431,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Specs_OneInvalid_NoneCreated_RowAndMessageReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1450,6 +1461,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Specs_TwoRowsWithUnknownItem_BothReportedBeforeAnyWrite()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1603,6 +1615,7 @@ public class MasterDataBatchPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-036")]
     public async Task Specs_FailureInsideTransaction_RollsBackEarlierRows()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];

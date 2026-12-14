@@ -22,6 +22,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     private readonly ActionGuardScenarios _scenarios = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Action_limit_result_opens_excursion_and_does_not_block_approval_or_certificate()
     {
         var section = await _scenarios.SectionAsync();
@@ -96,6 +97,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Alert_limit_opens_excursion_only_when_switched_on()
     {
         var section = await _scenarios.SectionAsync();
@@ -155,6 +157,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Monitoring_plan_sample_opens_no_excursion()
     {
         var section = await _scenarios.SectionAsync();
@@ -262,6 +265,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Manual_excursion_opening_respects_permission_and_section_scope()
     {
         var section = await _scenarios.SectionAsync();
@@ -294,6 +298,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Excursion_closure_enforces_checklist_category_sod_password_version_and_scope()
     {
         var section = await _scenarios.SectionAsync();
@@ -607,6 +612,7 @@ public sealed class OosExcursionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-009")]
     public async Task Second_exceedance_in_same_section_joins_open_excursion()
     {
         var section = await _scenarios.SectionAsync();

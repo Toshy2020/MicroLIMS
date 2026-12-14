@@ -92,6 +92,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task Outbox_SentOnce_WhenTwoSendersRun()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -163,6 +164,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task Outbox_FailedSend_SchedulesNextAttempt_1_5_15_60_240()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero));
@@ -227,6 +229,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task Outbox_FifthFailure_MarksFailed_StopsRetrying()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero));
@@ -279,6 +282,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task Outbox_UsesUserEmail_NeverMicrolimsLocal()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -329,6 +333,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task UserWithoutEmail_NoOutboxRow_InAppStillCreated()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -366,6 +371,7 @@ public class EmailOutboxPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task EmailBody_HasTypeIdentifierDueLinkAndPreferenceFooter_NoResultValue()
     {
         var now = new DateTimeOffset(2026, 11, 15, 8, 30, 0, TimeSpan.Zero);

@@ -145,15 +145,20 @@ public class ActionAvailabilityPostgresTests
         });
     }
 
+    [Trait("Requirement", "FS-NTF-026")]
     [PostgresFact] public Task ReviewComplete_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.ReviewComplete);
     [PostgresFact] public Task ReviewReturn_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.ReviewReturn);
+    [Trait("Requirement", "FS-NTF-026")]
     [PostgresFact] public Task ApprovalApprove_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.ApprovalApprove);
     [PostgresFact] public Task ApprovalReject_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.ApprovalReject);
     [PostgresFact] public Task SampleVoid_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.SampleVoid);
     [PostgresFact] public Task SampleAssign_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.SampleAssign);
     [PostgresFact] public Task TestTake_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.TestTake);
+    [Trait("Requirement", "FS-NTF-026")]
     [PostgresFact] public Task TestRelease_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.TestRelease);
+    [Trait("Requirement", "FS-NTF-026")]
     [PostgresFact] public Task MediaRelease_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.MediaRelease);
+    [Trait("Requirement", "FS-NTF-026")]
     [PostgresFact] public Task DocumentApprove_Availability_Reason_Equals_ThrownMessage() => ReasonEqualsThrownMessageAsync(GatedActions.DocumentApprove);
 
     // The approval prerequisites hold back Approve only: on the same sample Reject is offered, and works.
@@ -331,6 +336,7 @@ public class ActionAvailabilityPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-026")]
     public async Task Availability_ChangesNothing()
     {
         // Allowed states of every endpoint, and the approval of a sample that has no sign-off row yet: the action
@@ -385,6 +391,7 @@ public class ActionAvailabilityPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-026")]
     public async Task RecordINotReadable_404()
     {
         // Member of another section, no Sections.ViewAll: none of the section's records is readable.

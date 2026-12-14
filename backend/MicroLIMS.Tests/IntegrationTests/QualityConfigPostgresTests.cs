@@ -91,6 +91,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-013")]
     public async Task Section_template_wins_and_answers_keep_their_text_after_edit()
     {
         var (record, owner, qa) = await WorldAsync(QualityRecordType.ChangeControl);
@@ -129,6 +130,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-014")]
     public async Task Due_rules_skip_lab_holidays_and_null_rules_leave_the_date_empty()
     {
         var (_, owner, qa) = await WorldAsync(QualityRecordType.Complaint);
@@ -155,6 +157,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Extension_approval_and_refusal_are_audited_signed_and_immutable()
     {
         var (record, owner, qa) = await WorldAsync(QualityRecordType.Capa);
@@ -223,6 +226,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Responsible_user_can_extend_their_action_without_changing_the_record_due_date()
     {
         var (record, owner, qa) = await WorldAsync(QualityRecordType.Capa);
@@ -257,6 +261,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-014")]
     public async Task Quality_approval_is_required_to_administer_classifications_and_updates_are_audited()
     {
         var (_, owner, qa) = await WorldAsync(QualityRecordType.Complaint);
@@ -283,6 +288,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Requester_cannot_decide_even_with_quality_approval_permission()
     {
         var (record, owner, qa) = await WorldAsync(QualityRecordType.Deviation, qaOwner: true);
@@ -294,6 +300,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Overdue_records_and_actions_use_the_supplied_lab_date()
     {
         var (record, owner, _) = await WorldAsync(QualityRecordType.Deviation);
@@ -306,6 +313,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Overdue_records_and_actions_respect_section_scope_and_analyst_own_filter()
     {
         var (ownRecord, owner, _) = await WorldAsync(QualityRecordType.Deviation);
@@ -366,6 +374,7 @@ public sealed class QualityConfigPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-013")]
     public async Task Answer_is_refused_on_terminal_or_cancelled_record_without_persisting()
     {
         var (record, owner, qa) = await WorldAsync(QualityRecordType.Deviation);

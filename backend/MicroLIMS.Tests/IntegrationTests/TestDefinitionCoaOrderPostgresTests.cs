@@ -20,6 +20,8 @@ public class TestDefinitionCoaOrderPostgresTests
     public TestDefinitionCoaOrderPostgresTests(PostgresTestFixture fixture) => _fixture = fixture;
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-009")]
+    [Trait("Requirement", "FS-MDM-010")]
     public async Task CoaOrder_IsCreatedChangedAndCleared_WithAudit_AndOutOfRangeIsRejected()
     {
         var tag = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();

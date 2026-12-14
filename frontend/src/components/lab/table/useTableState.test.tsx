@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe("useTableState", () => {
-  it("Back restores the previous filter", async () => {
+  it("Back restores the previous filter [FS-NTF-039]", async () => {
     const user = userEvent.setup();
     const { router } = renderWithRouter("/");
 
@@ -113,7 +113,7 @@ describe("useTableState", () => {
     expect(screen.getByTestId("search-main").textContent).toBe("");
   });
 
-  it("filter change resets page to 1", async () => {
+  it("filter change resets page to 1 [FS-NTF-039]", async () => {
     const user = userEvent.setup();
     renderWithRouter("/");
 
@@ -143,7 +143,7 @@ describe("useTableState", () => {
     expect(skipped).toContain("column:removedColumn");
   });
 
-  it("two tables on one page do not share URL parameters", async () => {
+  it("two tables on one page do not share URL parameters [FS-NTF-039]", async () => {
     const user = userEvent.setup();
 
     function TwoTablesPage() {

@@ -157,6 +157,7 @@ public class CountPreviewPostgresTests
 
     // Preview and save of the same readings, through the same controller, must agree to the character.
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-012")]
     public async Task Preview_ReturnsSameReportedValueAsSubsequentSave()
     {
         await PostgresCases.RunAsync(new[]
@@ -193,6 +194,7 @@ public class CountPreviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-012")]
     public async Task Preview_PersistsNothing()
     {
         var orderId = await ArrangeIncubatingWaterOrderAsync();
@@ -216,6 +218,7 @@ public class CountPreviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-012")]
     public async Task Preview_OtherSection_Forbidden()
     {
         var orderId = await ArrangeIncubatingWaterOrderAsync();
@@ -274,6 +277,7 @@ public class CountPreviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-012")]
     public async Task Preview_ThousandsSeparatorAndNonDigits_AreRefused()
     {
         await PostgresCases.RunAsync(new[] { "1,000", "1.000", "1 000", "+5", "-3", "1e3", " 12 " }, async reading =>
@@ -300,6 +304,7 @@ public class CountPreviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-012")]
     public async Task Preview_TntcAndUncountableTogether_IsRefused()
     {
         await PostgresCases.RunAsync(new[]

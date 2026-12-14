@@ -63,6 +63,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-009")]
     public async Task Draft_excludes_instrument_without_baseline_and_reports_exception()
     {
         var w = await BuildAsync();
@@ -116,6 +117,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-009")]
     public async Task Draft_projects_monthly_and_weekly()
     {
         var w = await BuildAsync();
@@ -164,6 +166,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-010")]
     public async Task Approve_rejects_same_user()
     {
         var w = await BuildAsync();
@@ -191,6 +194,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-010")]
     public async Task Approve_requires_reason_for_second_revision()
     {
         var w = await BuildAsync();
@@ -239,6 +243,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-010")]
     public async Task Second_revision_keeps_original_due_date_and_records_rescheduled_event()
     {
         var w = await BuildAsync();
@@ -291,6 +296,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-010")]
     public async Task Retired_instrument_tasks_are_retired_not_deleted()
     {
         var w = await BuildAsync();
@@ -333,6 +339,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-009")]
     public async Task Draft_uses_register_due_date_from_certificate()
     {
         var w = await BuildAsync(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero));
@@ -358,6 +365,7 @@ public class EquipmentPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-009")]
     public async Task Draft_among_non_retired_sharing_manufacturer_and_serial_plans_lowest_id_and_reports_exception()
     {
         var w = await BuildAsync();

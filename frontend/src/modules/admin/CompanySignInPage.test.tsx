@@ -47,7 +47,7 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 const renderPage = () => render(<PinnedLightTheme><AuthProvider><CompanySignInPage /></AuthProvider></PinnedLightTheme>);
 
 describe("CompanySignInPage", () => {
-  it("page shows mode, read-only configuration, last test time with time zone, and each blocker as text", async () => {
+  it("page shows mode, read-only configuration, last test time with time zone, and each blocker as text [FS-SEC-034]", async () => {
     vi.mocked(SsoAdminService.getOverview).mockResolvedValue(overview({
       blockers: ["No emergency account has a second factor.", "2 company-login users are not linked."]
     }));

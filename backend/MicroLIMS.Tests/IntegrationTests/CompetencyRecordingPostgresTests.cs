@@ -19,6 +19,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     private static readonly DateTime AnalysedAt = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Incubation_and_reading_refuse_the_actor_even_when_assigned_analyst_is_qualified()
     {
         var setup = await SeedAsync();
@@ -118,6 +119,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Session_matrix_saves_only_the_qualified_order_and_restores_prior_audit_reason()
     {
         var setup = await SeedAsync();
@@ -148,6 +150,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Session_primary_save_skips_refused_orders_and_rejects_an_all_refused_save()
     {
         var setup = await SeedAsync();
@@ -505,6 +508,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Grouped_TSB_start_skips_an_unqualified_sibling_after_one_recording()
     {
         var setup = await SeedAsync();
@@ -609,6 +613,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     private static string Refusal(TestOrder order) => $"You are not qualified for {order.TestCode}.";
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-001")]
     public async Task Stage_recorders_check_section_scope_before_competency()
     {
         await PostgresCases.RunAsync(new[] { WorkflowType.Dissolution, WorkflowType.Disintegration, WorkflowType.WeightVariation }, async type =>
@@ -636,6 +641,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Analysis_and_stage_recorders_refuse_before_signature_or_persistence()
     {
         var cases = new[]
@@ -697,6 +703,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Instrument_submissions_refuse_the_actor_before_signature_or_persistence()
     {
         await PostgresCases.RunAsync(new[] { WorkflowType.HplcMethodAssay, WorkflowType.IcpMethodAssay }, async workflow =>
@@ -778,6 +785,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Outsourced_result_refuses_the_actor_before_signature_or_persistence()
     {
         var setup = await SeedAsync(WorkflowType.Measurement, outsourced: true);

@@ -9,6 +9,7 @@ namespace MicroLIMS.Tests.UnitTests;
 public class CleaningResidueCalculatorTests
 {
     [Fact]
+    [Trait("Requirement", "FS-ACL-006")]
     public void Calculate_UgPerSwab_CalculatesCorrectly()
     {
         // Formula: (sample response / std mean response) * std conc (µg/mL) * extraction vol (mL)
@@ -34,6 +35,7 @@ public class CleaningResidueCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-006")]
     public void Calculate_UgPerCm2_DividesBySwabArea()
     {
         // 1000 / 2000 * 10 * 5 = 25 µg/swab. Swab area = 25 cm² => 1.00 µg/cm²
@@ -135,6 +137,7 @@ public class CleaningResidueCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-006")]
     public void Evaluate_ReturnsJudgedRows_WithinLimits_AndOutOfSpecification()
     {
         var spec = new Specification

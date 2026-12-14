@@ -50,6 +50,7 @@ public class IncubationLockTests
     // SelectMediaAsync creates an Incubation with server-calculated window
     // from Test Master configuration (IncubationMinHours/MaxHours).
     [Fact]
+    [Trait("Requirement", "FS-MIC-002")]
     public async Task SelectMediaAsync_CreatesIncubationWithServerCalculatedWindow()
     {
         await using var db = PathogenTestData.NewDb();
@@ -74,6 +75,7 @@ public class IncubationLockTests
     // SubmitBrothAsync must verify that the minimum time has elapsed
     // before allowing submission.
     [Fact]
+    [Trait("Requirement", "FS-PAT-009")]
     public async Task SubmitBrothAsync_RequiresMinimumDurationCompleted()
     {
         await using var db = PathogenTestData.NewDb();

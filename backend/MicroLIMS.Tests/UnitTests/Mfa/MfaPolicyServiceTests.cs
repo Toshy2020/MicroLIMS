@@ -112,6 +112,7 @@ public class MfaPolicyServiceTests
 
     [Theory]
     [MemberData(nameof(EvaluateCases))]
+    [Trait("Requirement", "FS-SEC-017")]
     public async Task EvaluateAsync_AppliesPolicyRolesAndGraceRules(
         string policy,
         string requiredRoles,

@@ -91,6 +91,7 @@ public class MustChangePasswordEnforcementTests
     // ---- 4. Ordinary operations are refused while the flag is set ----
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-004")]
     public async Task FlaggedUser_IsRefusedOrdinaryOperations()
     {
         using var db = CreateDbContext(mustChangePassword: true);
@@ -110,6 +111,7 @@ public class MustChangePasswordEnforcementTests
     [InlineData("ChangePassword")]
     [InlineData("Me")]
     [InlineData("Logout")]
+    [Trait("Requirement", "FS-SEC-004")]
     public async Task FlaggedUser_MayStillReachTheRecoveryActions(string actionName)
     {
         using var db = CreateDbContext(mustChangePassword: true);

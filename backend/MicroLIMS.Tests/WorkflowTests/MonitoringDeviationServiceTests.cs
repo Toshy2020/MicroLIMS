@@ -117,6 +117,7 @@ public class MonitoringDeviationServiceTests
     // ---- opening ----
 
     [Fact]
+    [Trait("Requirement", "FS-MON-007")]
     public async Task Scan_OpensOneDeviationForEachMissedOccurrence_AndIgnoresTheRest()
     {
         var w = await BuildAsync();
@@ -137,6 +138,7 @@ public class MonitoringDeviationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-007")]
     public async Task Scan_IsRepeatable_NothingIsOpenedTwice()
     {
         var w = await BuildAsync();
@@ -150,6 +152,7 @@ public class MonitoringDeviationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-008")]
     public async Task Scan_ForAnActionLimitResult_OpensADeviation_AndFollowUpSampling()
     {
         var w = await BuildAsync();
@@ -179,6 +182,7 @@ public class MonitoringDeviationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-008")]
     public async Task Scan_IgnoresAlertLevelResultsAndResultsWithinLimits()
     {
         var w = await BuildAsync();
@@ -196,6 +200,7 @@ public class MonitoringDeviationServiceTests
     // ---- closing ----
 
     [Fact]
+    [Trait("Requirement", "FS-MON-010")]
     public async Task Close_AsNotApplicable_SkipsTheOccurrences_UnderOneSharedSignaturePair()
     {
         var w = await BuildAsync();
@@ -239,6 +244,7 @@ public class MonitoringDeviationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-010")]
     public async Task Close_RefusesAClosureThatDoesNotFitTheKind()
     {
         var w = await BuildAsync();
@@ -256,6 +262,7 @@ public class MonitoringDeviationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-010")]
     public async Task Close_NeedsAReasonADifferentSecondSignerAndAnOpenDeviation()
     {
         var w = await BuildAsync();
@@ -295,6 +302,7 @@ public class MonitoringDeviationServiceTests
     // ---- listing ----
 
     [Fact]
+    [Trait("Requirement", "FS-MON-009")]
     public async Task List_ShowsTargetsDueDatesAndCounts()
     {
         var w = await BuildAsync();

@@ -129,6 +129,7 @@ public partial class HplcRunServiceTests
     // ---- GetEligibleTestsAsync ----
 
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Eligible_ListsOnlyOpenOrdersOfTheRunsMethod()
     {
         await using var db = NewDb();
@@ -341,6 +342,7 @@ public partial class HplcRunServiceTests
     // Review Focus: assigning before the SST has passed (even by calling the
     // API directly) is refused.
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Assign_BeforeSstPassed_Throws()
     {
         await using var db = NewDb();
@@ -395,6 +397,7 @@ public partial class HplcRunServiceTests
 
     // Review Focus: the same test order in two open runs is refused.
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Assign_TestOrderAlreadyInAnotherOpenRun_Throws()
     {
         await using var db = NewDb();
@@ -456,6 +459,7 @@ public partial class HplcRunServiceTests
     // ---- RemoveSampleAsync ----
 
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Remove_MarksRemovedWithReason_AndFreesTheOrder()
     {
         await using var db = NewDb();
@@ -523,6 +527,8 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-006")]
+    [Trait("Requirement", "FS-INS-007")]
     public async Task SaveReplicates_StoresRowsAndPreviewsCalculatedAssay()
     {
         await using var db = NewDb();
@@ -569,6 +575,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-006")]
     public async Task SaveReplicates_NonPositiveWeightOrMissingResponse_Throws()
     {
         await using var db = NewDb();
@@ -604,6 +611,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-007")]
     public async Task Entry_BulkStage_UsesIndividualBasisAndPreviewsEachReplicate()
     {
         await using var db = NewDb();

@@ -56,6 +56,7 @@ public class WaterBatchPrepareTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task PrepareAsync_CreatesOneTestOrderPerDistinctCodeAndOneLocationPerPointTest()
     {
         await using var db = NewDb();
@@ -90,6 +91,7 @@ public class WaterBatchPrepareTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task PrepareAsync_RejectsPointFromWrongDepartment()
     {
         await using var db = NewDb();
@@ -124,6 +126,7 @@ public class WaterBatchPrepareTests
     // Storage condition is captured alongside the location selection - it
     // describes how the collected water was held before testing.
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task PrepareAsync_PersistsStorageConditionAndTime()
     {
         await using var db = NewDb();
@@ -147,6 +150,7 @@ public class WaterBatchPrepareTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task PrepareAsync_RejectsMissingStorageCondition()
     {
         await using var db = NewDb();
@@ -169,6 +173,7 @@ public class WaterBatchPrepareTests
     // Refrigerated water has a hold-time limit, so the duration must come
     // with the condition.
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task PrepareAsync_RejectsRefrigeratedWithoutStorageTime()
     {
         await using var db = NewDb();

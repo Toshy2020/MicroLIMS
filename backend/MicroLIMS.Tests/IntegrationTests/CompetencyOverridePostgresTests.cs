@@ -23,6 +23,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
     private readonly ActionGuardScenarios _seed = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-017")]
     public async Task Grant_persists_signed_override_and_sample_audit()
     {
         var (sample, head, analyst) = await ArrangeAsync();
@@ -58,6 +59,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-017")]
     public async Task Override_covers_one_analyst_one_test_order_only()
     {
         var (sample, head, analyst) = await ArrangeAsync();
@@ -167,6 +169,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-017")]
     public async Task Review_ends_override_and_separation_applies_to_the_whole_sample()
     {
         var (sample, head, analyst) = await ArrangeAsync();
@@ -506,6 +509,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-017")]
     public async Task Override_ends_on_void_section_close_supersede_self_take_and_preparation()
     {
         // 1. Void

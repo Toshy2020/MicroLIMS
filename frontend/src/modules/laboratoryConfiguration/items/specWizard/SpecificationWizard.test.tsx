@@ -278,7 +278,7 @@ describe("SpecificationWizard", () => {
     localStorage.clear();
   });
 
-  it("omits Method step for tests without HPLC/ICP method and creates Range fixture payload", async () => {
+  it("omits Method step for tests without HPLC/ICP method and creates Range fixture payload [FS-MDM-044]", async () => {
     const { user, onSuccess, onClose } = renderWizard({ preselectedTestCode: "PH" });
 
     const stepper = await screen.findByRole("list", { name: "Wizard steps" });
@@ -316,7 +316,7 @@ describe("SpecificationWizard", () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it("creates CountTiered fixture payload and shows table wording on Review", async () => {
+  it("creates CountTiered fixture payload and shows table wording on Review [FS-MDM-044]", async () => {
     const { user } = renderWizard({ preselectedTestCode: "TAMC" });
 
     await user.click(await screen.findByRole("button", { name: "Next" }));
@@ -344,7 +344,7 @@ describe("SpecificationWizard", () => {
     );
   });
 
-  it("shows Method step for HPLC Assay and creates HPLC Assay fixture payload", async () => {
+  it("shows Method step for HPLC Assay and creates HPLC Assay fixture payload [FS-MDM-044]", async () => {
     const { user } = renderWizard({ preselectedTestCode: "HPLC_A" });
 
     const stepper = await screen.findByRole("list", { name: "Wizard steps" });
@@ -382,7 +382,7 @@ describe("SpecificationWizard", () => {
     );
   });
 
-  it("sends no stale fields when switching limit type then back (Review Focus 1)", async () => {
+  it("sends no stale fields when switching limit type then back (Review Focus 1) [FS-MDM-044]", async () => {
     const { user } = renderWizard({ preselectedTestCode: "PH" });
 
     await selectOption(user, /Production Stage/i, "Finished Product");
@@ -417,7 +417,7 @@ describe("SpecificationWizard", () => {
     );
   });
 
-  it("blocks Next with validateStep messages when required fields are missing", async () => {
+  it("blocks Next with validateStep messages when required fields are missing [FS-MDM-044]", async () => {
     // 1) Missing Assigned Test on step 1
     const noTestsItem: Item = { ...item, assignedTests: [] };
     const first = renderWizard({ item: noTestsItem });
@@ -442,7 +442,7 @@ describe("SpecificationWizard", () => {
     expect(screen.queryByRole("textbox", { name: "Reference Standard" })).toBeNull();
   });
 
-  it("edits an existing specification and sends the fixture update payload without reason when no open work", async () => {
+  it("edits an existing specification and sends the fixture update payload without reason when no open work [FS-MDM-044]", async () => {
     const { user } = renderWizard({ editingSpec: editingPhSpec });
 
     await user.click(await screen.findByRole("button", { name: "Next" }));

@@ -148,6 +148,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Full_path_closes_without_CAPA_when_not_required()
     {
         var w = await ArrangeAsync();
@@ -189,6 +190,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Owner_cannot_sign_lab_conclusion()
     {
         var w = await ArrangeAsync();
@@ -201,6 +203,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Raiser_cannot_approve_or_close()
     {
         var w = await ArrangeAsync();
@@ -218,6 +221,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Return_preserves_the_signed_conclusion_and_requires_a_new_one()
     {
         var w = await ArrangeAsync();
@@ -248,6 +252,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Closure_requires_an_active_approved_CAPA_and_refuses_cancelled_after_approval()
     {
         var w = await ArrangeAsync();
@@ -359,6 +364,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Closure_names_the_unfinished_action_and_keeps_the_deviation_approved()
     {
         var w = await ArrangeAsync();
@@ -384,6 +390,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Reject_and_cancel_are_signed()
     {
         var w = await ArrangeAsync();
@@ -433,6 +440,7 @@ public partial class QualityDeviationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-007")]
     public async Task Invalid_owner_wrong_password_non_QA_stale_and_other_section_are_refused()
     {
         var w = await ArrangeAsync();

@@ -188,6 +188,7 @@ public class TestDefinitionWithStepsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-041")]
     public async Task WithSteps_CreatesTestStagesSteps_Atomically()
     {
         var world = await ArrangeWorldAsync();
@@ -277,6 +278,7 @@ public class TestDefinitionWithStepsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-041")]
     public async Task WithSteps_InvalidStep_NothingCreated_FieldErrorNamesTheStep()
     {
         var world = await ArrangeWorldAsync();
@@ -338,6 +340,7 @@ public class TestDefinitionWithStepsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-041")]
     public async Task WithSteps_ResultEqualsCreatingTestThenStepsSeparately()
     {
         var world = await ArrangeWorldAsync();
@@ -489,6 +492,7 @@ public class TestDefinitionWithStepsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-041")]
     public async Task WithSteps_SectionCallerCannotConfigure_Refused_NothingCreated()
     {
         var world = await ArrangeWorldAsync();

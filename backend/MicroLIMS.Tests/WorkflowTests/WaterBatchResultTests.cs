@@ -124,6 +124,8 @@ public class WaterBatchResultTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-008")]
+    [Trait("Requirement", "FS-WAT-005")]
     public async Task RecordWaterBatchReadingsAsync_AveragesReadingsPerLocationNoDilution()
     {
         await using var db = NewDb();
@@ -167,6 +169,8 @@ public class WaterBatchResultTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-008")]
+    [Trait("Requirement", "FS-WAT-005")]
     public async Task RecordWaterBatchReadingsAsync_RejectsMissingLocation()
     {
         await using var db = NewDb();
@@ -177,6 +181,7 @@ public class WaterBatchResultTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-005")]
     public async Task RecordWaterBatchReadingsAsync_RejectsEmptyReadingsForALocation()
     {
         await using var db = NewDb();

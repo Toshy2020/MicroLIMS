@@ -118,6 +118,8 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
             .OrderBy(s => s.Id).Select(s => s.Id).FirstAsync();
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-002")]
+    [Trait("Requirement", "FS-QLT-001")]
     public async Task Create_persists_the_number_actor_and_audit_and_rejects_a_stale_version()
     {
         int actor;
@@ -148,6 +150,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-002")]
     public async Task Scope_requires_the_section_and_analyst_participation_including_site_wide_records()
     {
         int analyst, reviewer;
@@ -176,6 +179,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-011")]
     public async Task Link_checks_target_access_and_reverse_lookup_filters_its_sources()
     {
         int analyst, investigator;
@@ -226,6 +230,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-011")]
     public async Task Signed_step_blocks_link_removal_in_service_and_database()
     {
         var (actor, recordId, linkId, version) = await ArrangeLinkAsync();
@@ -264,6 +269,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-003")]
     public async Task First_signature_serializes_with_concurrent_removal()
     {
         var (actor, recordId, linkId, version) = await ArrangeLinkAsync();
@@ -290,6 +296,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-003")]
     public async Task Removal_that_wins_the_row_lock_invalidates_a_pending_signature()
     {
         var (actor, recordId, linkId, version) = await ArrangeLinkAsync();
@@ -319,6 +326,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-012")]
     public async Task Attachments_reject_invalid_evidence_and_void_retains_the_row_and_audit()
     {
         int actor, reader;
@@ -391,6 +399,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-012")]
     public async Task Comment_is_append_only_through_the_service_and_uses_record_scope()
     {
         int actor, other;
@@ -424,6 +433,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-002")]
     public async Task Evidence_writes_require_raise_and_destruction_requires_owner_or_investigator()
     {
         int analyst, reader;
@@ -463,6 +473,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-012")]
     public async Task Download_distinguishes_record_scope_missing_storage_and_integrity_failure()
     {
         int actor, other;
@@ -520,6 +531,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-011")]
     public async Task Resolve_batches_samples_and_oos_while_preserving_target_scope()
     {
         int analyst, outside;
@@ -604,6 +616,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-003")]
     public async Task Sign_requires_a_transaction_and_persists_the_failed_password_audit()
     {
         var (actor, recordId, _, version) = await ArrangeLinkAsync();
@@ -739,6 +752,7 @@ public class QualityCorePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-012")]
     public async Task ReadDtoAsync_computes_IsAddendum_for_attachments_after_terminal_step()
     {
         int actor, qa;

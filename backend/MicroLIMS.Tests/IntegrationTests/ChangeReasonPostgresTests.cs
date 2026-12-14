@@ -200,6 +200,7 @@ public class ChangeReasonPostgresTests
         new(db, new UserSectionScopeService(db));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task EditSpec_WithOpenOrders_NoReason_Refused()
     {
         var (_, specId, testCode, _) = await SeedSpecWithOptionalOpenOrderAsync(withOpenOrder: true);
@@ -224,6 +225,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task EditSpec_WithOpenOrders_WithReason_Saved_ReasonOnAuditRow()
     {
         const string expectedReason = "Correction approved under CAPA-2026-01";
@@ -484,6 +486,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task EditSpec_ClientClaimsNoOpenWork_ServerStillRequiresReason()
     {
         var (_, specId, testCode, _) = await SeedSpecWithOptionalOpenOrderAsync(withOpenOrder: true);
@@ -518,6 +521,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task Reason9Chars_Refused()
     {
         var (_, specId, testCode, _) = await SeedSpecWithOptionalOpenOrderAsync(withOpenOrder: true);
@@ -593,6 +597,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task FreezeTest_NoReason_Refused()
     {
         var tag = Tag();
@@ -619,6 +624,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task UnfreezeTest_NoReason_Refused()
     {
         var tag = Tag();
@@ -646,6 +652,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task FreezeItem_NoReason_Refused()
     {
         var tag = Tag();
@@ -670,6 +677,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-039")]
     public async Task EquipmentEdit_WithIncubationInProgress_RequiresReason()
     {
         var tag = Tag();
@@ -755,6 +763,7 @@ public class ChangeReasonPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-041")]
     public async Task Validate_ReturnsFieldErrors_SavesNothing()
     {
         var tag = Tag();

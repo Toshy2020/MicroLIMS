@@ -41,6 +41,7 @@ public class RoleManagementTests
     private static RoleService CreateService(MicroLimsDbContext db) => new(db, new PermissionService(db), signatureService: new AcceptingSignatureService(db));
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-006")]
     public async Task CreateAsync_CreatesANonSystemRole()
     {
         var db = CreateDbContext();
@@ -116,6 +117,7 @@ public class RoleManagementTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-006")]
     public async Task UpdateAsync_ChangesNameAndDescription()
     {
         var db = CreateDbContext();
@@ -140,6 +142,7 @@ public class RoleManagementTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-006")]
     public async Task DeleteAsync_RejectsSystemRole()
     {
         var db = CreateDbContext();
@@ -150,6 +153,7 @@ public class RoleManagementTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-006")]
     public async Task DeleteAsync_RejectsRoleCurrentlyAssignedToAUser()
     {
         var db = CreateDbContext();
@@ -210,6 +214,7 @@ public class RoleManagementTests
     // Review settings are laboratory configuration: the independent quality unit never holds them.
     [Trait("URS", "URS-REV-018")]
     [Fact]
+    [Trait("Requirement", "FS-SEC-013")]
     public async Task UpdatePermissionsAsync_RefusesReviewConfigureForAQaRole_AndChangesNothing()
     {
         var db = CreateDbContext();
@@ -307,6 +312,7 @@ public class RoleManagementTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-007")]
     public async Task UpdatePermissionsAsync_IncrementsThePermissionVersionOnce_WhateverTheNumberOfChanges()
     {
         var db = CreateDbContext();
@@ -430,6 +436,7 @@ public class RoleManagementTests
     [Theory]
     [InlineData(PermissionConstants.UsersManage)]
     [InlineData(PermissionConstants.RolesManage)]
+    [Trait("Requirement", "FS-ADM-010")]
     public async Task UpdatePermissionsAsync_RejectsRemovingAnAdministrationPermission_FromTheOnlyHoldingRole(string permissionCode)
     {
         var db = CreateDbContext();
@@ -491,6 +498,7 @@ public class RoleManagementTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-007")]
     public async Task UpdatePermissionsAsync_RejectsChangingThePermissionsOfTheActingUsersOwnRole()
     {
         var db = CreateDbContext();
@@ -511,6 +519,7 @@ public class RoleManagementTests
         await db.RolePermissions.CountAsync(rp => rp.RoleId == roleId);
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-007")]
     public async Task UpdatePermissionsAsync_RejectsAdministrationTogetherWithGxpExecution_AndSavesNothing()
     {
         var db = CreateDbContext();

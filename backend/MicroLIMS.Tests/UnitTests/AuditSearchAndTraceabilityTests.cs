@@ -67,6 +67,7 @@ public class AuditSearchAndTraceabilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-007")]
     public async Task AuditSearch_GetForEntity_EnrichesUserIdentity()
     {
         await using var db = NewDb();
@@ -93,6 +94,7 @@ public class AuditSearchAndTraceabilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-009")]
     public async Task Traceability_SampleTestingChain_ConstructsRealGraph()
     {
         await using var db = NewDb();
@@ -163,6 +165,7 @@ public class AuditSearchAndTraceabilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-009")]
     public async Task Traceability_EquipmentChain_ConstructsRealGraph()
     {
         await using var db = NewDb();

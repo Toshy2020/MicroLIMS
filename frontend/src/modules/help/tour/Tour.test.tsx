@@ -259,7 +259,7 @@ afterEach(() => {
 });
 
 describe("First-login tour", () => {
-  it("starts for a user without the key; not for one with it; not while password change is pending", async () => {
+  it("starts for a user without the key; not for one with it; not while password change is pending [FS-NTF-036]", async () => {
     // 1. Starts when the key is absent
     uiStateMock.getAll.mockResolvedValueOnce({});
     const first = renderAppLayout({ role: "Analyst", mustChangePassword: false });
@@ -311,7 +311,7 @@ describe("First-login tour", () => {
     fourth.unmount();
   });
 
-  it("Next/Back/Skip work by keyboard; focus moves into each step and returns to the page at the end", async () => {
+  it("Next/Back/Skip work by keyboard; focus moves into each step and returns to the page at the end [FS-NTF-036]", async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
 
@@ -429,7 +429,7 @@ describe("First-login tour", () => {
     second.unmount();
   });
 
-  it("Replay from Help starts it again without clearing the stored value until it ends", async () => {
+  it("Replay from Help starts it again without clearing the stored value until it ends [FS-NTF-036]", async () => {
     const user = userEvent.setup();
     uiStateMock.getAll.mockResolvedValueOnce({
       [tourStateKey("Analyst")]: "done",
@@ -517,7 +517,7 @@ describe("First-login tour", () => {
     await waitFor(() => expect(onFinishNone).toHaveBeenCalledWith("skipped"));
   });
 
-  it("each role has 5 or 6 steps and every target exists in the app for that role", async () => {
+  it("each role has 5 or 6 steps and every target exists in the app for that role [FS-NTF-036]", async () => {
     const roles: RoleType[] = [
       "Analyst",
       "Reviewer",

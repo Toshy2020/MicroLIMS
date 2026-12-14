@@ -27,6 +27,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     ];
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public Task Resolver_status_is_stored_on_the_test_order() =>
         PostgresCases.RunAsync(
             new (string Scenario, SopCaptureStatus Expected)[]
@@ -93,6 +94,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Already_captured_order_is_not_overwritten()
     {
         var setup = await ArrangeAsync("effective");
@@ -130,6 +132,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Capture_then_save_persists_every_column_and_uses_the_injected_clock()
     {
         var setup = await ArrangeAsync("effective");
@@ -156,6 +159,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public Task Trigger_rejects_any_captured_column_change_after_capture() =>
         PostgresCases.RunAsync(CapturedColumns, TriggerRejectsColumnChangeCaseAsync);
 
@@ -317,6 +321,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task Later_same_document_revision_shows_notice_for_open_test()
     {
         var setup = await ArrangeAsync("effective");
@@ -526,6 +531,7 @@ public class SopRevisionCapturePostgresTests(PostgresTestFixture fixture)
     };
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-048")]
     public async Task CurrentStepViewService_GetAsync_returns_sop_capture_and_newer_revision_notice()
     {
         Setup setup;

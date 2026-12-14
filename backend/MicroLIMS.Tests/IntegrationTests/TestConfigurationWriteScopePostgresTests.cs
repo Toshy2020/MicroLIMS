@@ -169,6 +169,9 @@ public class TestConfigurationWriteScopePostgresTests
     // ---------------------------------------------------------------- workflow type
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-001")]
+    [Trait("Requirement", "FS-MDM-012")]
     public async Task WorkflowType_change_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -176,6 +179,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-012")]
     public async Task WorkflowType_change_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -189,6 +193,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-001")]
     public async Task WorkflowType_change_by_configure_all_succeeds()
     {
         var w = await ArrangeAsync();
@@ -200,6 +205,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-012")]
     public async Task Workflow_type_with_stale_version_refused()
     {
         var w = await ArrangeAsync();
@@ -219,6 +226,9 @@ public class TestConfigurationWriteScopePostgresTests
     // ---------------------------------------------------------------- add step
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-001")]
+    [Trait("Requirement", "FS-MDM-013")]
     public async Task Step_create_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -226,6 +236,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-013")]
     public async Task Step_create_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -252,6 +263,8 @@ public class TestConfigurationWriteScopePostgresTests
     // ---------------------------------------------------------------- change step
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-013")]
     public async Task Step_update_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -259,6 +272,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-013")]
     public async Task Step_update_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -282,6 +296,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-013")]
     public async Task Step_update_with_stale_version_refused()
     {
         var w = await ArrangeAsync();
@@ -297,6 +313,8 @@ public class TestConfigurationWriteScopePostgresTests
     // ---------------------------------------------------------------- move step
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Step_move_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -304,6 +322,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Step_move_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -337,6 +356,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Move_with_stale_version_of_moved_step_refused()
     {
         var w = await ArrangeAsync();
@@ -355,6 +376,8 @@ public class TestConfigurationWriteScopePostgresTests
     // ---------------------------------------------------------------- delete step
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Step_delete_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -362,6 +385,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Step_delete_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -386,6 +410,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-014")]
     public async Task Delete_with_stale_version_refused()
     {
         var w = await ArrangeAsync();
@@ -430,6 +456,8 @@ public class TestConfigurationWriteScopePostgresTests
     private const string TestFreezeReason = "SOP revision requires changing active state";
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-011")]
     public async Task Freeze_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync();
@@ -437,6 +465,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-011")]
     public async Task Unfreeze_by_other_laboratory_refused()
     {
         var w = await ArrangeAsync(active: false);
@@ -445,6 +475,7 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-011")]
     public async Task Freeze_by_own_laboratory_persists_and_audits()
     {
         var w = await ArrangeAsync();
@@ -480,6 +511,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-011")]
     public async Task Freeze_with_stale_version_refused()
     {
         var w = await ArrangeAsync();
@@ -495,6 +528,8 @@ public class TestConfigurationWriteScopePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-018")]
+    [Trait("Requirement", "FS-MDM-011")]
     public async Task Unfreeze_with_stale_version_refused()
     {
         var w = await ArrangeAsync(active: false);

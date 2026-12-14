@@ -301,6 +301,8 @@ public class AfterCleaningPhase4bTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-003")]
+    [Trait("Requirement", "FS-ACL-004")]
     public async Task AfterCleaningPreparation_OneOrderPerConfigForHplcAndIcp_RefusesWrongProduct()
     {
         await using var db = NewDb();
@@ -452,6 +454,7 @@ public class AfterCleaningPhase4bTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-006")]
     public async Task HplcSampleEntry_SyntheticSpecs_AndRecorder_NullSpecificationId()
     {
         await using var db = NewDb();

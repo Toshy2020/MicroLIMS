@@ -147,6 +147,7 @@ public class IcpRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-011")]
     public async Task StartRun_SecondOpenRun_Throws()
     {
         var s = await SeedAsync();
@@ -157,6 +158,7 @@ public class IcpRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-011")]
     public async Task SaveCalibration_AnalystListsElements_ServerComputesVerdicts()
     {
         var s = await SeedAsync();
@@ -343,6 +345,7 @@ public class IcpRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-011")]
     public async Task ConfirmCalibration_WrongPassword_LeavesCalibrationPending()
     {
         var s = await SeedAsync();
@@ -357,6 +360,7 @@ public class IcpRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-011")]
     public async Task ConfirmCalibration_LotExpiredAfterSave_ThrowsAndStaysPending()
     {
         var s = await SeedAsync();
@@ -388,6 +392,7 @@ public class IcpRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-016")]
     public async Task Evidence_SupersedeKeepsOld_AndCalibrationReportGateUsesTheCurrentOne()
     {
         var s = await SeedAsync();

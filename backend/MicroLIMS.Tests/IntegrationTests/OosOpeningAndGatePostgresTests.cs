@@ -19,6 +19,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     private readonly ActionGuardScenarios _scenarios = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Review_of_failing_result_opens_investigation_in_same_transaction()
     {
         var section = await _scenarios.SectionAsync();
@@ -484,6 +485,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Two_openings_in_same_month_after_a_gap_get_distinct_numbers()
     {
         var section = await _scenarios.SectionAsync();
@@ -526,6 +528,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Failing_retest_result_joins_the_origin_investigation()
     {
         var section = await _scenarios.SectionAsync();
@@ -739,6 +742,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Review_snapshots_active_checklist_and_skips_holiday_in_due_dates()
     {
         var section = await _scenarios.SectionAsync();
@@ -941,6 +945,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Review_and_opening_roll_back_together()
     {
         var section = await _scenarios.SectionAsync();
@@ -986,6 +991,7 @@ public class OosOpeningAndGatePostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Concurrent_reviews_of_same_section_open_one_investigation()
     {
         var section = await _scenarios.SectionAsync();

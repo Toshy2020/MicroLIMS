@@ -20,6 +20,7 @@ public class QualitativeResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-005")]
     public async Task RecordQualitativeResult_PostgresEndToEnd_CreatesSignedAnalysisAndResults()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];
@@ -168,6 +169,7 @@ public class QualitativeResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-005")]
     public async Task RecordQualitativeResult_PerContainer_PostgresEndToEnd_PersistsReadingsAndFinalizesOrder()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

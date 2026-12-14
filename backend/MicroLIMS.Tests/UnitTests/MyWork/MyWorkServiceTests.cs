@@ -92,6 +92,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task GroupsFollowFixedOrder_EmptyGroupsOmitted()
     {
         var t = FixedNow.UtcDateTime;
@@ -126,6 +127,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task ItemsOrderedUnlockedThenUrgencyThenOldest()
     {
         var t = FixedNow.UtcDateTime;
@@ -148,6 +150,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task GroupCappedAt50_CountIsExact_HasMoreTrue()
     {
         var t = FixedNow.UtcDateTime;
@@ -183,6 +186,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task ThrowingSource_OthersReturned_KeyListed_ErrorCaptured()
     {
         var t = FixedNow.UtcDateTime;
@@ -212,6 +216,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task Summary_WithFailedSource_IsIncompleteWithNulls()
     {
         var good = new StubSource("good")
@@ -231,6 +236,7 @@ public class MyWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-007")]
     public async Task EndOfLabDay_UsesLabClockZone()
     {
         var source = new StubSource("s");

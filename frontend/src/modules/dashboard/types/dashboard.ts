@@ -104,6 +104,8 @@ export interface SectionHeadAttentionItem {
 }
 
 export interface SectionHeadReviewQueueItem {
+  exceptionCount: number;
+  exceptionGroups: ReviewerQueueExceptionGroup[];
   sampleId: number;
   referenceNumber: string;
   subjectName: string;

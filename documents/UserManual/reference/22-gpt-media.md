@@ -2,6 +2,8 @@
 
 MicroLIMS manages the life of culture media lots: the media product set-up (incubation conditions and the challenges used to evaluate a lot), lot preparation, evaluation (Growth Promotion, Indication, Inhibition and Enrichment), a signed release decision, and storage tracking.
 
+The cryovial source on a media/GPT report shows the thaw time in the laboratory time zone with its UTC offset.
+
 MicroLIMS does not have a separate sterility test step or record, although the word "sterility" appears in some screen text.
 
 > **Note for reviewers:** The screen subtitle and the menu description of Media Preparation & Evaluation mention sterility checks, but no sterility record exists in the application. (GAP-022)

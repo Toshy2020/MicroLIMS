@@ -186,7 +186,7 @@ public class MediaProductPostgresIntegrationTests
         db.MediaEvaluationChallenges.Add(challenge);
         await db.SaveChangesAsync();
 
-        var service = new MediaGptReportService(db);
+        var service = new MediaGptReportService(db, LabClock.Default);
 
         // 1. SearchAsync with search term, mediaType filter, sorting by "MediaType"
         var searchResult = await service.SearchAsync(new MediaGptSearchRequest

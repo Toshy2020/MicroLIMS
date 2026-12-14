@@ -38,9 +38,9 @@ public static class ReportDocumentMapper
         return TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), labZone ?? TimeZoneInfo.Utc);
     }
 
-    public static string Dt(DateTime? value, TimeZoneInfo? labZone) => value is { } instant
-        ? InLabZone(instant, labZone).ToString("dd-MMM-yyyy HH:mm zzz", CultureInfo.InvariantCulture)
-        : "-";
+    public static string Dt(DateTime? value, TimeZoneInfo? labZone, string format = "dd-MMM-yyyy HH:mm zzz", string empty = "-") => value is { } instant
+        ? InLabZone(instant, labZone).ToString(format, CultureInfo.InvariantCulture)
+        : empty;
     private static string D(DateTime? v) => v is null ? "-" : v.Value.ToString("dd-MMM-yyyy");
     private static string FormatLimit(string? limit) => string.IsNullOrWhiteSpace(limit) ? "-" : limit;
 

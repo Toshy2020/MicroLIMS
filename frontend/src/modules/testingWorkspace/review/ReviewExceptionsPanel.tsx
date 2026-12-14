@@ -7,7 +7,7 @@ import { EmptyState } from "../../../components/lab";
 import { Ltr } from "../../../components/Ltr";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { useTranslation } from "../../../i18n";
-import { APP_ROUTES } from "../../../routes/routes";
+import { evidenceRoute } from "./evidenceRoute";
 import { evidencePhotoService } from "../../../services/evidencePhotoService";
 import {
   REVIEW_EXCEPTION_COMMENT_MAX,
@@ -36,13 +36,14 @@ function humanize(value: string): string {
   return value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
 }
 
-// "<kind>:<id>" as the server wrote it. Only a photo (its image) and an OOS investigation (its page) can be opened.
+// "<kind>:<id>" as the server wrote it.
 function EvidenceReference({ evidenceRef }: { evidenceRef: string }) {
   const { t } = useTranslation("testingWorkspace");
   const [failed, setFailed] = useState(false);
   const separator = evidenceRef.indexOf(":");
   const kind = separator < 0 ? evidenceRef : evidenceRef.slice(0, separator);
   const id = separator < 0 ? "" : evidenceRef.slice(separator + 1);
+  const route = evidenceRoute(kind, id);
   const label = t(`reviewExceptions.evidence.${kind}`, { defaultValue: humanize(kind) });
 
   const openPhoto = async () => {
@@ -63,8 +64,8 @@ function EvidenceReference({ evidenceRef }: { evidenceRef: string }) {
         <Button size="small" variant="text" onClick={() => void openPhoto()}>
           {t("reviewExceptions.evidence.viewPhoto", { id })}
         </Button>
-      ) : kind === "oosInvestigation" ? (
-        <Link to={APP_ROUTES.OOS_TRACKING}>{label} <Ltr>{id}</Ltr></Link>
+      ) : route ? (
+        <Link to={route}>{label} <Ltr>{id}</Ltr></Link>
       ) : (
         <span>{label} <Ltr>{id}</Ltr></span>
       )}

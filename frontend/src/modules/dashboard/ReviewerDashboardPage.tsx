@@ -1,3 +1,4 @@
+import { QueueExceptionsCell } from "./components/QueueExceptionsCell";
 import { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -12,7 +13,6 @@ import {
   Button,
   Chip,
   TableSortLabel,
-  Tooltip,
   useTheme
 } from "@mui/material";
 import RateReviewOutlinedIcon from "@mui/icons-material/RateReviewOutlined";
@@ -351,33 +351,7 @@ export function ReviewerDashboardPage() {
                         <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                           {row.analystNames.length > 0 ? row.analystNames.join(", ") : "—"}
                         </TableCell>
-                        <TableCell sx={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
-                          {(row.exceptionCount ?? 0) > 0 ? (
-                            <Tooltip
-                              describeChild
-                              title={(row.exceptionGroups ?? [])
-                                .map((g) => `${t(`reviewer.exceptionGroups.${g.group}`, { defaultValue: g.group })}: ${g.count}`)
-                                .join(", ")}
-                            >
-                              <Box
-                                component="span"
-                                tabIndex={0}
-                                role="group"
-                                aria-label={t("reviewer.exceptionsCell", {
-                                  n: row.exceptionCount,
-                                  groups: (row.exceptionGroups ?? [])
-                                    .map((g) => `${t(`reviewer.exceptionGroups.${g.group}`, { defaultValue: g.group })} ${g.count}`)
-                                    .join(", ")
-                                })}
-                                sx={{ fontWeight: 700 }}
-                              >
-                                {row.exceptionCount}
-                              </Box>
-                            </Tooltip>
-                          ) : (
-                            <Box component="span" aria-label={t("reviewer.noExceptions")} role="group">0</Box>
-                          )}
-                        </TableCell>
+                        <QueueExceptionsCell {...row} />
                         <TableCell sx={{ fontSize: 12 }}>
                           {row.worstResultLevel ? (
                             <Chip

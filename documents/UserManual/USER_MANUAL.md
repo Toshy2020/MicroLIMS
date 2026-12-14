@@ -3708,7 +3708,7 @@ The laboratory section must be under review (see 17.2).
 #### What you see
 - A **Review exceptions** panel above the tests in the **Sample Summary** dialog. It appears when the section is under review and you may complete its review.
 - The items are grouped under **Values**, **Incubation**, **Materials and equipment**, and **Results and history**.
-- Each item has a **Seen** checkbox, a **Comment (optional)** box of up to 1,000 characters, the time it was marked with its time zone, and an evidence link for photos and OOS investigations. Other evidence references are shown as text.
+- Each item has a **Seen** checkbox, a **Comment (optional)** box of up to 1,000 characters, the time it was marked with its time zone, and an evidence reference. Evidence links open the specific material lot, media lot report, solution preparation or OOS investigation. Photo evidence opens the image. Other references show the record type and ID.
 - A counter above the list reads **Seen n of m**.
 - Tests with no exception are shown collapsed, with a one-line summary. Select the test's button to expand it.
 - **Submit Review** is disabled while any item is unmarked. The reason is shown next to it: **Mark every exception as seen: n left**.
@@ -3737,12 +3737,12 @@ The laboratory section must be under review (see 17.2).
 
 ### 17.4 Exception Counts in the Reviewer Queue
 #### Purpose
-Show, for each sample in the reviewer queue, how many review exceptions its section has and in which groups.
+The Reviewer and Section Head queues show how many exceptions each sample has in its section and which groups they belong to.
 
 #### System behavior
-- The **Exceptions** column shows the count for each row. Hover over the count to see the group names.
-- Select the column header to sort the rows on the current page by count. The server's order is kept until you choose a sort.
-- The queue shows 25 rows per page. When the queue has more than one page, paging controls are shown. A row with no exceptions shows 0.
+- The **Exceptions** column shows the count for each row. Hover over or focus a positive count to see the group names.
+- In the Reviewer queue, select the column header to sort the rows on the current page by count. The server's order is kept until you choose a sort.
+- The Reviewer queue shows 25 rows per page. When the queue has more than one page, paging controls are shown. A row with no exceptions shows 0.
 
 ### 17.5 Near-Expiry Setting
 #### Purpose
@@ -3762,9 +3762,7 @@ Users with the permission `Review.Configure`. The Section Head role holds it for
 - The change is audited with its old and new values.
 - If another user changed the setting after you opened the form, the system refuses the save with a message to reload the settings. Reload them and try again.
 
-> **Note for reviewers:** The settings card lists only the sections assigned to you, so other sections cannot be set from it.
-
-> **Note for reviewers:** An evidence reference other than a photo or an OOS investigation is shown as text, not as a link.
+The card lists the sections you may configure, in name order. With both `Review.Configure` and `Sections.ConfigureAll`, you can select any section.
 
 <!-- Review log (Sonnet): 14 corrections; invented items removed: "active membership" wording, SysAdmin-only unrestricted access, raw readings/incubation/analyst-comment detail in the summary, enum/record/database/transaction wording, test order status code; callouts added: none missing (GAP-017/018, GAP-312, GAP-309 present) -->
 <!-- Phase 13 (agy): applied F-B05, F-B11 -->
@@ -4454,6 +4452,8 @@ Nothing further happens in the system.
 ## 22. Growth Promotion Testing and Media
 
 MicroLIMS manages the life of culture media lots: the media product set-up (incubation conditions and the challenges used to evaluate a lot), lot preparation, evaluation (Growth Promotion, Indication, Inhibition and Enrichment), a signed release decision, and storage tracking.
+
+The cryovial source on a media/GPT report shows the thaw time in the laboratory time zone with its UTC offset.
 
 MicroLIMS does not have a separate sterility test step or record, although the word "sterility" appears in some screen text.
 
@@ -8536,6 +8536,8 @@ The user's access follows the new assignment.
 ---
 
 ## 34. Reports, KPIs and Trend Analysis
+
+The results, media/GPT and reference-strain CSV exports display date-times in the laboratory time zone with the UTC offset in effect at the instant. Date-only columns keep their recorded dates.
 
 ### 34.1 Reports Overview
 

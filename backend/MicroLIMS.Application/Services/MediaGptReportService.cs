@@ -1,4 +1,5 @@
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Domain.Entities;
@@ -11,9 +12,12 @@ public class MediaGptReportService
 {
     private readonly IMicroLimsDbContext _db;
 
-    public MediaGptReportService(IMicroLimsDbContext db)
+    private readonly ILabClock _clock;
+
+    public MediaGptReportService(IMicroLimsDbContext db, ILabClock clock)
     {
         _db = db;
+        _clock = clock;
     }
 
     public async Task<MediaGptSearchResult> SearchAsync(MediaGptSearchRequest request, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
@@ -141,7 +145,7 @@ public class MediaGptReportService
 
         var challenges = (evaluation?.Challenges ?? new List<MediaEvaluationChallenge>()).Select(c =>
         {
-            var strainSource = StrainSource(c);
+            var strainSource = StrainSource(c, _clock.LabTimeZone);
 
             return new MediaGptChallengeDetailDto(
                 Id: c.Id,
@@ -358,7 +362,7 @@ public class MediaGptReportService
             {
                 foreach (var c in challenges)
                 {
-                    var strainSource = StrainSource(c);
+                    var strainSource = StrainSource(c, _clock.LabTimeZone);
 
                     rows.Add(new MediaGptExportRowDto(
                         LotNumber: m.LotNumber,
@@ -473,10 +477,10 @@ public class MediaGptReportService
     // Which organism source a challenge used - for a cryovial, the thawed
     // vial too (challenges recorded before vial-level traceability only
     // cite the batch).
-    private static string? StrainSource(MediaEvaluationChallenge c) =>
+    internal static string? StrainSource(MediaEvaluationChallenge c, TimeZoneInfo labZone) =>
         c.Cryovial != null
             ? c.ThawEvent != null
-                ? $"Cryovial {c.Cryovial.Code}, vial thawed {c.ThawEvent.ThawedAt:dd-MMM-yyyy HH:mm}"
+                ? $"Cryovial {c.Cryovial.Code}, vial thawed {ReportDocumentMapper.Dt(c.ThawEvent.ThawedAt, labZone)}"
                 : $"Cryovial {c.Cryovial.Code}"
             : c.LyophilizedDisk != null
                 ? $"{c.LyophilizedDisk.MaterialName} (batch {c.LyophilizedDisk.BatchNumber})"

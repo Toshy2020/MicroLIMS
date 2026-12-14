@@ -77,7 +77,7 @@ public class SectionScopedQueriesPostgresIntegrationTests
             await reporting.GetCompletedByMonthAsync(6, scope);
             await reporting.GetByIdAsync(0, scope);
 
-            var gpt = new MediaGptReportService(db);
+            var gpt = new MediaGptReportService(db, LabClock.Default);
             await gpt.SearchAsync(new MediaGptSearchRequest(), scope);
             await gpt.GetSummaryAsync(null, null, null, scope);
             await gpt.GetFilterOptionsAsync(scope);

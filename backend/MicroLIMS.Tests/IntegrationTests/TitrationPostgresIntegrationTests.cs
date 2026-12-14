@@ -30,6 +30,7 @@ public class TitrationPostgresIntegrationTests
     };
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task UspFactor_Direct_PostgresEndToEnd()
     {
         await using var db = _fixture.CreateDbContext();
@@ -68,6 +69,7 @@ public class TitrationPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task Relative_TwoStandards_DeductsSummedWeightAndPersists()
     {
         await using var db = _fixture.CreateDbContext();
@@ -88,6 +90,7 @@ public class TitrationPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task RejectedRules_RollBackNothingPersisted()
     {
         // Due titrant on UspFactor

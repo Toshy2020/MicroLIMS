@@ -270,6 +270,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-021")]
     public async Task Reset_RevokesCredentialCodesDevicesSessions_WritesAuditRowWithReason()
     {
         var (adminId, _) = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -338,6 +339,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-021")]
     public async Task Reset_OwnAccount_Throws()
     {
         var (adminId, _, _) = await SeedEnrolledUserAsync(RoleType.SystemAdministrator);
@@ -379,6 +381,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-021")]
     public async Task Reset_WithoutUsersManage_Returns403()
     {
         var (_, analystUsername) = await SeedUserAsync(RoleType.Analyst);
@@ -464,6 +467,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-021")]
     public async Task AssignToken_ToSelf_Throws()
     {
         var (adminId, _) = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -619,6 +623,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-020")]
     public async Task AdminRevokeTrustedDevice_NextLoginAsksCode()
     {
         var (adminId, _) = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -770,6 +775,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-017")]
     public async Task PolicyChangeToRequired_WithOneEnrolledAdministrator_IsRefused()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -798,6 +804,7 @@ public class MfaAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-017")]
     public async Task PolicyChangeToRequired_WithTwo_Succeeds()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>

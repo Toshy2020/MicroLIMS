@@ -255,6 +255,7 @@ public class MfaEnrolmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-019")]
     public async Task Confirm_CorrectCode_ActivatesCredential_CreatesTenHashedCodes_RecordsMfaEnrolled()
     {
         var (userId, _) = await SeedUserAsync();
@@ -337,6 +338,7 @@ public class MfaEnrolmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Confirm_LoginTimePath_ConsumesChallenge_IssuesTokensWithMfaVerified()
     {
         var (userId, username) = await SeedUserAsync(RoleType.SectionHead, mfaRequiredSince: BaseUtc.UtcDateTime.AddDays(-8));
@@ -412,6 +414,7 @@ public class MfaEnrolmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-019")]
     public async Task Regenerate_InvalidatesOldCodes_ReturnsTenNew()
     {
         var (userId, username) = await SeedUserAsync();
@@ -509,6 +512,7 @@ public class MfaEnrolmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task RemoveOwnFactor_WhenRoleRequired_IsRejected()
     {
         var (userId, _) = await SeedUserAsync(RoleType.SectionHead);

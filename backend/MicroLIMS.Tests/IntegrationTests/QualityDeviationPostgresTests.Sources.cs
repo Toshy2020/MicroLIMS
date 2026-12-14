@@ -49,6 +49,7 @@ public partial class QualityDeviationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Deviation_from_a_result_cannot_be_owned_by_the_analyst()
     {
         var w = await ArrangeAsync();
@@ -88,6 +89,7 @@ public partial class QualityDeviationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-006")]
     public async Task OOS_request_and_deviation_commit_and_roll_back_together()
     {
         var w = await ArrangeAsync();
@@ -144,6 +146,7 @@ public partial class QualityDeviationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-006")]
     public async Task Audit_finding_is_linked_without_changing_its_status()
     {
         var w = await ArrangeAsync();
@@ -266,6 +269,7 @@ public partial class QualityDeviationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-006")]
     public async Task Monitoring_escalation_links_without_changing_the_source()
     {
         var w = await ArrangeAsync();

@@ -175,6 +175,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-011")]
     public async Task Calibration_rejects_certificate_of_other_instrument()
     {
         var w = await BuildAsync();
@@ -186,6 +187,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-011")]
     public async Task Calibration_rejects_future_date()
     {
         var w = await BuildAsync();
@@ -339,6 +341,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-011")]
     public async Task Calibration_updates_register_and_equipment_due_dates()
     {
         var w = await BuildAsync();
@@ -367,6 +370,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-011")]
     public async Task Calibration_returns_auto_out_of_service_to_service()
     {
         var w = await BuildAsync();
@@ -471,6 +475,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-014")]
     public async Task Void_requires_reason()
     {
         var w = await BuildAsync();
@@ -527,6 +532,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-013")]
     public async Task Overdue_calibration_sets_out_of_service_once()
     {
         var w = await BuildAsync();
@@ -561,6 +567,7 @@ public class EquipmentWorkServiceTests
     // pick a user: the history and the equipment record carry no user id, and
     // the audit trail names the System actor and the worker instead.
     [Fact]
+    [Trait("Requirement", "FS-EQP-013")]
     public async Task Overdue_calibration_is_attributed_to_the_system_not_to_any_user()
     {
         var w = await BuildAsync();
@@ -641,6 +648,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-013")]
     public async Task Overdue_pm_does_not_change_status()
     {
         var w = await BuildAsync();
@@ -675,6 +683,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-014")]
     public async Task AddLogEntryAsync_refuses_duplicate_pm_on_same_date()
     {
         var w = await BuildAsync();
@@ -735,6 +744,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-014")]
     public async Task AddLogEntryAsync_refuses_exact_repeat_breakdown_or_other()
     {
         var w = await BuildAsync();
@@ -832,6 +842,7 @@ public class EquipmentWorkServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-011")]
     public async Task RecordCalibration_refuses_same_date_as_previous_actual_with_clear_message()
     {
         var w = await BuildAsync();

@@ -190,6 +190,7 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-008")]
     public async Task Request_refuses_non_qa_and_out_of_scope_qa()
     {
         var world = await ArrangeAsync();
@@ -229,6 +230,7 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-008")]
     public async Task Request_persists_and_notifies_section_managers_once()
     {
         var world = await ArrangeAsync();
@@ -264,6 +266,7 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-008")]
     public async Task Address_refuses_stale_version_and_other_section_then_persists_and_audits()
     {
         var world = await ArrangeAsync();
@@ -306,6 +309,7 @@ public sealed class OosQaAndNotificationPostgresTests(PostgresTestFixture fixtur
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-008")]
     public async Task Open_request_allows_conclusion_and_qa_can_request_on_concluded_investigation()
     {
         var world = await ArrangeAsync();

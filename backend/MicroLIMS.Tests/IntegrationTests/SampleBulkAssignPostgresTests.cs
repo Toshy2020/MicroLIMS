@@ -169,6 +169,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task AllValid_AssignsEveryTest_OneAuditRowPerChangedTest()
     {
         User head, analyst;
@@ -219,6 +220,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task Mixed_AssignsValid_ReturnsRefusedWithReason_NoAuditForRefused()
     {
         User head, analyst;
@@ -449,6 +451,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task SampleApprovedBetweenSelectionAndSubmit_RowRefused_OthersAssigned()
     {
         User head, analyst;
@@ -504,6 +507,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task Request201Ids_400_NothingChanged()
     {
         User head, analyst;
@@ -579,6 +583,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task WithoutPermission_403()
     {
         var method = typeof(SampleController).GetMethod("BulkAssign");
@@ -640,6 +645,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task FailureMidApply_RollsBackEarlierRowsInTransaction()
     {
         User head, analyst, otherAnalyst;
@@ -752,6 +758,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task PerTestAssign_WithResult_Refused_NothingPersistedNoAudit()
     {
         User head, originalAnalyst, otherAnalyst;
@@ -802,6 +809,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-015")]
     public async Task BulkAssign_SubmittedTests_Refused_NothingPersistedNoAudit()
     {
         User head, originalAnalyst, otherAnalyst;
@@ -848,6 +856,7 @@ public class SampleBulkAssignPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task IntermediateResultRow_WhileInProgress_CanStillBeAssignedBySinglePerTestAndBulk()
     {
         User head, analyst1, analyst2;

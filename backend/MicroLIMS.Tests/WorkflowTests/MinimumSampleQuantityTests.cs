@@ -72,6 +72,7 @@ public class MinimumSampleQuantityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-006")]
     public async Task Receive_QuantityBelowMinimum_WarnsAndSucceeds()
     {
         await using var db = NewDb();
@@ -125,6 +126,7 @@ public class MinimumSampleQuantityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-006")]
     public async Task Receive_PeriodicRetest_BelowRetestMinimum_Warns()
     {
         await using var db = NewDb();
@@ -178,6 +180,7 @@ public class MinimumSampleQuantityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-006")]
     public async Task Receive_MassUnitConversion_0_08_kg_vs_100_g_Warns()
     {
         await using var db = NewDb();
@@ -217,6 +220,7 @@ public class MinimumSampleQuantityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-006")]
     public async Task Receive_IncommensurateUnits_80_mL_vs_100_g_ProducesNoWarning()
     {
         await using var db = NewDb();

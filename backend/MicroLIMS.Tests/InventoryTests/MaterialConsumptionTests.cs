@@ -73,6 +73,8 @@ public class MaterialConsumptionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-005")]
+    [Trait("Requirement", "FS-MED-002")]
     public async Task PrepareMedia_InsufficientStock_ThrowsAndWritesNothing()
     {
         await using var db = NewDb();
@@ -93,6 +95,7 @@ public class MaterialConsumptionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-005")]
     public async Task PrepareMedia_ExpiredMaterial_ThrowsAndWritesNothing()
     {
         await using var db = NewDb();
@@ -113,6 +116,8 @@ public class MaterialConsumptionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-005")]
+    [Trait("Requirement", "FS-MED-002")]
     public async Task PrepareMedia_SufficientStock_DecrementsAndCreatesMediaAtomically()
     {
         await using var db = NewDb();
@@ -231,6 +236,7 @@ public class MaterialConsumptionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-002")]
     public async Task PrepareCryovials_PhysicalCheckNotConfirmed_ThrowsAndWritesNothing()
     {
         await using var db = NewDb();
@@ -253,6 +259,7 @@ public class MaterialConsumptionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-002")]
     public async Task PrepareCryovials_SufficientDiscs_DecrementsAndCreatesCryovial()
     {
         await using var db = NewDb();

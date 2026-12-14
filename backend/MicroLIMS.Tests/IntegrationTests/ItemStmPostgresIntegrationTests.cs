@@ -115,6 +115,7 @@ public class ItemStmPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-047")]
     public async Task BlankSopNumber_IsNotLinked()
     {
         await using var db = _fixture.CreateDbContext();
@@ -127,6 +128,7 @@ public class ItemStmPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-047")]
     public async Task NoMatchingDocument_IsNotFound()
     {
         await using var db = _fixture.CreateDbContext();
@@ -141,6 +143,7 @@ public class ItemStmPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-047")]
     public async Task DraftOnlyDocument_IsNoEffectiveRevision()
     {
         await using var db = _fixture.CreateDbContext();
@@ -160,6 +163,7 @@ public class ItemStmPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-047")]
     public async Task EffectiveRevisionWithPdf_IsEffective()
     {
         await using var db = _fixture.CreateDbContext();
@@ -293,6 +297,7 @@ public class ItemStmPostgresIntegrationTests
 
     // Review Focus 5
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-047")]
     public async Task DownloadDisabledForAnalyst_CanDownloadFalse()
     {
         await using var db = _fixture.CreateDbContext();

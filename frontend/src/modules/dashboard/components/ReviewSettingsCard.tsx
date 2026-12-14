@@ -11,18 +11,18 @@ import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { EmptyState, FormDialog } from "../../../components/lab";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { laboratorySectionService, type LaboratorySection } from "../../../services/laboratorySectionService";
 import {
   NEAR_EXPIRY_DAYS_MAX,
   NEAR_EXPIRY_DAYS_MIN,
   reviewSettingsService,
+  type ConfigurableReviewSection,
   type ReviewSettingsDto
 } from "../../../services/reviewSettingsService";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 
 interface Row {
-  section: LaboratorySection;
+  section: ConfigurableReviewSection;
   settings: ReviewSettingsDto | null;
   failed: boolean;
 }
@@ -58,7 +58,7 @@ export function ReviewSettingsCard() {
     setLoadError(null);
     (async () => {
       try {
-        const sections = await laboratorySectionService.getMySections(controller.signal);
+        const sections = await reviewSettingsService.getSections(controller.signal);
         const loaded = await Promise.all(sections.map(async (section): Promise<Row> => {
           try {
             return { section, settings: await reviewSettingsService.get(section.sectionId, controller.signal), failed: false };

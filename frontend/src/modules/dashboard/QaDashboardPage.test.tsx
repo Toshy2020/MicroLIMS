@@ -200,7 +200,7 @@ afterEach(() => {
 });
 
 describe("QaDashboardPage and dashboard routing", () => {
-  it("Qa lands on the QA dashboard", async () => {
+  it("Qa lands on the QA dashboard [FS-ADM-011]", async () => {
     seedAuth("Qa", ["Audit.View", "Audit.Review", "Documents.Approve"], 10);
 
     renderDashboardRoute();
@@ -219,7 +219,7 @@ describe("QaDashboardPage and dashboard routing", () => {
     expect(screen.queryByRole("heading", { name: /Quality Assurance/i })).toBeNull();
   });
 
-  it("shows the three counts", async () => {
+  it("shows the three counts [FS-ADM-011]", async () => {
     seedAuth("Qa", ["Audit.View", "Audit.Review", "Documents.Approve"], 10);
     vi.mocked(auditTrailReviewService.list).mockResolvedValue([
       makeReviewItem({ id: 1, status: "InProgress", openFindingCount: 2 }),

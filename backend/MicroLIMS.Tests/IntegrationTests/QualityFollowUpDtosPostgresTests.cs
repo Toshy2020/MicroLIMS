@@ -398,6 +398,7 @@ public sealed class QualityFollowUpDtosPostgresTests(PostgresTestFixture fixture
     }
 
     [Fact]
+    [Trait("Requirement", "FS-QLT-016")]
     public void QualityRecordsController_ForTarget_uses_plan_route()
     {
         var method = typeof(QualityRecordsController).GetMethod(nameof(QualityRecordsController.ForTarget));

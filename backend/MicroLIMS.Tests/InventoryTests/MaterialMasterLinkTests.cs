@@ -46,6 +46,7 @@ public class MaterialMasterLinkTests
             MaterialMasterEntryId: masterEntryId, MoisturePercent: moisture);
 
     [Fact]
+    [Trait("Requirement", "FS-INV-003")]
     public async Task Create_Chemical_WithoutEntry_Throws()
     {
         await using var db = NewDb();
@@ -67,6 +68,7 @@ public class MaterialMasterLinkTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-003")]
     public async Task Create_Chemical_WithInactiveEntry_Throws()
     {
         await using var db = NewDb();
@@ -145,6 +147,7 @@ public class MaterialMasterLinkTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-003")]
     public async Task Create_ReferenceStandard_MoistureOutOfRange_Throws()
     {
         await using var db = NewDb();

@@ -44,7 +44,7 @@ describe("IcpReportAutofill", () => {
     expect(onUse).toHaveBeenCalledWith(dto().elements);
   });
 
-  it("marks elements with InstrumentOcr provenance when autofilling from an OCR report", async () => {
+  it("marks elements with InstrumentOcr provenance when autofilling from an OCR report [FS-INS-020]", async () => {
     const ocrDto = dto({ source: "Ocr", isOcr: true, resultSource: "InstrumentOcr", requiresVerification: true });
     vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(ocrDto);
     const onUse = vi.fn();

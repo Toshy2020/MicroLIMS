@@ -346,7 +346,7 @@ describe("MaterialWizard lyophilized microorganism receipt", () => {
 });
 
 describe("MaterialWizard step validation", () => {
-  it("blocks Next on the batch step with the old required-fields message, then lets the user through once filled", async () => {
+  it("blocks Next on the batch step with the old required-fields message, then lets the user through once filled [FS-INV-012]", async () => {
     const user = userEvent.setup();
     renderWizard();
     await screen.findByRole("dialog");
@@ -385,7 +385,7 @@ describe("MaterialWizard step validation", () => {
 });
 
 describe("MaterialWizard review", () => {
-  it("shows the quantity with its unit and the dates as dates, then saves from Review", async () => {
+  it("shows the quantity with its unit and the dates as dates, then saves from Review [FS-INV-012]", async () => {
     const user = userEvent.setup();
     const fixture = DIALOG_MATERIAL_FIXTURES.chemicalNewLot;
     const props = renderWizard();

@@ -225,7 +225,7 @@ afterEach(() => {
 });
 
 describe("What's new automatic prompt and dialog", () => {
-  it("is shown once for a newer version and not shown again after closing", async () => {
+  it("is shown once for a newer version and not shown again after closing [FS-NTF-037]", async () => {
     const user = userEvent.setup();
 
     // 1. Wait until UI state loads before showing, then show when whatsNew.lastSeen is absent/older.
@@ -272,7 +272,7 @@ describe("What's new automatic prompt and dialog", () => {
     second.unmount();
   });
 
-  it("shows only items for the signed-in user's role", async () => {
+  it("shows only items for the signed-in user's role [FS-NTF-037]", async () => {
     uiStateMock.getAll.mockResolvedValueOnce({ [tourStateKey("Qa")]: "done" });
     renderAppLayout({ role: "Qa" });
 
@@ -312,7 +312,7 @@ describe("What's new automatic prompt and dialog", () => {
     expect(screen.queryByRole("dialog", { name: "What's new" })).toBeNull();
   });
 
-  it("does not show or store anything when the first-login tour is due or running, nor when blocked", async () => {
+  it("does not show or store anything when the first-login tour is due or running, nor when blocked [FS-NTF-037]", async () => {
     const user = userEvent.setup();
 
     // 1. Tour key absent -> tour runs, What's new does not show even after tour is skipped in the same session.
@@ -359,7 +359,7 @@ describe("What's new automatic prompt and dialog", () => {
     mfaSession.unmount();
   });
 
-  it("Help -> What's new lists all versions filtered by role and opens linked guide chapters", async () => {
+  it("Help -> What's new lists all versions filtered by role and opens linked guide chapters [FS-NTF-037]", async () => {
     const user = userEvent.setup();
     const multiVersionNotes: ReleaseNote[] = [
       {

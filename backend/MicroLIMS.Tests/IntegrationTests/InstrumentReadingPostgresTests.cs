@@ -302,6 +302,7 @@ public class InstrumentReadingPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-018")]
     public async Task SubmitFrameAsync_stores_valid_mt_sics_and_sbi_frames_with_hash_precision_and_audit()
     {
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 25, 10, 30, 0, TimeSpan.Zero));
@@ -569,6 +570,7 @@ public class InstrumentReadingPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-018")]
     public async Task Reading_used_once_under_concurrency()
     {
         var (eqId, _, _) = await SeedBalanceWithFormatAsync("mt-sics");
@@ -679,6 +681,7 @@ public class InstrumentReadingPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-018")]
     public async Task Agent_route_records_reading_with_system_audit_and_refuses_unlinked_equipment()
     {
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 25, 15, 0, 0, TimeSpan.Zero));

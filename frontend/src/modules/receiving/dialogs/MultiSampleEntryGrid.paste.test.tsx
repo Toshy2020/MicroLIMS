@@ -77,7 +77,7 @@ const preview = () => screen.findByRole("table", { name: /paste preview/i });
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
 describe("MultiSampleEntryGrid paste", () => {
-  it("a block fills rows from the focused cell's column and adds rows as needed", async () => {
+  it("a block fills rows from the focused cell's column and adds rows as needed [FS-RCV-014]", async () => {
     const user = userEvent.setup();
     render(<Harness initialRows={[makeRow(), makeRow()]} />);
 
@@ -149,7 +149,7 @@ describe("MultiSampleEntryGrid paste", () => {
     expect(field("Sample 1 quantity").value).toBe("5 g");
   });
 
-  it("Cancel leaves the grid untouched", async () => {
+  it("Cancel leaves the grid untouched [FS-RCV-014]", async () => {
     const user = userEvent.setup();
     render(<Harness initialRows={[makeRow()]} />);
 

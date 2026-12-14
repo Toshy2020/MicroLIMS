@@ -71,6 +71,7 @@ public class PathogenResetInvalidationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PAT-008")]
     public async Task Reset_KeepsResult_MarkedInvalidated_HiddenFromNormalReads_Audited()
     {
         var (sampleId, orderId, resultId) = await SeedAsync();
@@ -145,6 +146,7 @@ public class PathogenResetInvalidationPostgresTests
     // [PostgresFact] looping the cases, not a multi-row [PostgresTheory]: skipped without a database a
     // theory counts as one test, and CI's verify_test_results.py then sees different totals for its two runs.
     [PostgresFact]
+    [Trait("Requirement", "FS-PAT-008")]
     public async Task Reset_WithoutAReasonOfTenCharacters_Refused_NothingChanged()
     {
         var cases = new string?[] { null, "   ", "too short" };

@@ -21,6 +21,7 @@ public class GravimetricResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-004")]
     public async Task RecordGravimetricResult_PostgresEndToEnd_CreatesSignedAnalysisAndResults()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

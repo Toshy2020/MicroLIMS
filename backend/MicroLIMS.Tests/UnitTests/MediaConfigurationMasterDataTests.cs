@@ -46,6 +46,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task GetMediaConfigurations_ReturnsConfigurationsWithChallengesAndOrganisms()
     {
         await using var db = NewDb();
@@ -71,6 +72,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task CreateMediaConfiguration_ValidPayload_CreatesEntityAndAuditLog()
     {
         await using var db = NewDb();
@@ -143,6 +145,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task CreateMediaConfiguration_ConditionOfAnotherProduct_Throws()
     {
         await using var db = NewDb();
@@ -158,6 +161,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task CreateMediaConfiguration_SecondConfigurationForSameProduct_Throws()
     {
         await using var db = NewDb();
@@ -175,6 +179,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task CreateMediaConfiguration_NonExistentOrganism_Throws()
     {
         await using var db = NewDb();
@@ -197,6 +202,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task UpdateMediaConfiguration_ValidPayload_UpdatesConditionAndChildChallenges()
     {
         await using var db = NewDb();
@@ -323,6 +329,7 @@ public class MediaConfigurationMasterDataTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-023")]
     public async Task DeleteMediaConfiguration_NotReferenced_SucceedsAndKeepsCondition()
     {
         await using var db = NewDb();

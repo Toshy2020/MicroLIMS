@@ -89,6 +89,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-002")]
     public async Task SelectMediaAsync_WrongMediaClass_Throws()
     {
         await using var db = NewDb();
@@ -248,6 +249,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task CountTest_NumericResult_DF10_Calculates()
     {
         await using var db = NewDb();
@@ -302,6 +304,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task CountTest_TNTC_SetsRequiresReview()
     {
         await using var db = NewDb();
@@ -323,6 +326,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task CountTest_Uncountable_SetsRequiresReview()
     {
         await using var db = NewDb();
@@ -424,6 +428,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task CountTest_ItemBased_OverrideWithoutNote_Throws()
     {
         await using var db = NewDb();
@@ -449,6 +454,7 @@ public class CountTestWorkflowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task CountTest_ItemBased_OverrideWithNote_RecordsAudit()
     {
         await using var db = NewDb();
@@ -510,6 +516,7 @@ public class CountTestWorkflowTests
     // Test Preparation gates incubation, not just result entry: nothing
     // goes into an incubator before the sample's preparation is signed off.
     [Fact]
+    [Trait("Requirement", "FS-MIC-011")]
     public async Task SelectMediaAsync_WhenSamplePreparationIsOutstanding_ThrowsAndStartsNoIncubation()
     {
         await using var db = NewDb();

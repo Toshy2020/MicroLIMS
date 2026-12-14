@@ -68,6 +68,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Update_of_print_log_is_rejected_by_trigger()
     {
         var format = await GetFormatAsync(LabelEntityType.Sample);
@@ -96,6 +97,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Delete_of_print_log_is_rejected_by_trigger()
     {
         var format = await GetFormatAsync(LabelEntityType.Sample);
@@ -123,6 +125,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-030")]
     public async Task Truncate_of_print_log_is_rejected_by_trigger()
     {
         await using var actDb = _fixture.CreateDbContext();
@@ -227,6 +230,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-026")]
     public async Task Six_label_formats_are_seeded_one_per_type()
     {
         await using var assertDb = _fixture.CreateDbContext();
@@ -270,6 +274,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-031")]
     public async Task Label_format_rejects_out_of_range_size()
     {
         await using var actDb = _fixture.CreateDbContext();
@@ -282,6 +287,7 @@ public class LabelPrintingSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-031")]
     public async Task Label_format_update_is_audited_with_old_and_new_values()
     {
         int formatId;

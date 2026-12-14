@@ -53,6 +53,7 @@ public class HplcDissolutionStandardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-006")]
     public async Task Standard_FromAssignedPassedRun()
     {
         await using var db = NewDb();
@@ -67,6 +68,7 @@ public class HplcDissolutionStandardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-006")]
     public async Task Standard_NotAssigned_IsMissing()
     {
         await using var db = NewDb();
@@ -92,6 +94,7 @@ public class HplcDissolutionStandardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-006")]
     public async Task Standard_SstNotPassed_IsMissing()
     {
         await using var db = NewDb();

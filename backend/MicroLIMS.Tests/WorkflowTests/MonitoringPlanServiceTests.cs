@@ -61,6 +61,7 @@ public class MonitoringPlanServiceTests
     // ---- go-live date ----
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
     public async Task FirstPlanOfTheCurrentYear_StartsToday_AndPlansNothingBeforeIt()
     {
         var w = await BuildAsync(FrequencyType.Weekly, 1, DayOfWeek.Sunday);
@@ -75,6 +76,7 @@ public class MonitoringPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
     public async Task AChosenGoLiveDate_IsUsed_ButNeverInThePastOrOutsideTheYear()
     {
         var w = await BuildAsync(FrequencyType.Weekly, 1, DayOfWeek.Sunday);
@@ -131,6 +133,8 @@ public class MonitoringPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
+    [Trait("Requirement", "FS-MON-005")]
     public async Task ARevision_MovesAWeekendWindowToTheLastWorkingDay_WithASignedEvent()
     {
         var w = await BuildAsync(FrequencyType.Weekly, 1);
@@ -162,6 +166,7 @@ public class MonitoringPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
     public async Task AWindowAPersonChangedWithSignatures_IsLeftAlone()
     {
         var w = await BuildAsync(FrequencyType.Weekly, 1);
@@ -182,6 +187,7 @@ public class MonitoringPlanServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
     public async Task AnOccurrenceWithATestStarted_IsNeverMoved()
     {
         var w = await BuildAsync(FrequencyType.Weekly, 1);
@@ -200,6 +206,7 @@ public class MonitoringPlanServiceTests
     // ---- revising a year that has daily rules ----
 
     [Fact]
+    [Trait("Requirement", "FS-MON-002")]
     public async Task ApprovedYearWithDailyRules_NeedsNoRevisionWhenNothingChanged()
     {
         var w = await BuildAsync(FrequencyType.Daily);

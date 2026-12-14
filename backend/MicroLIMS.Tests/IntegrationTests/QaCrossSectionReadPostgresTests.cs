@@ -58,6 +58,7 @@ public sealed class QaCrossSectionReadPostgresTests
     // Test 2
     // -------------------------------------------------------------------------
     [PostgresFact]
+    [Trait("Requirement", "FS-EQP-001")]
     public async Task Qa_reads_test_orders_results_media_equipment_of_both_sections()
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);
@@ -93,6 +94,7 @@ public sealed class QaCrossSectionReadPostgresTests
     // Test 3
     // -------------------------------------------------------------------------
     [PostgresFact]
+    [Trait("Requirement", "FS-EQP-001")]
     public async Task Analyst_still_reads_only_own_section()
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);

@@ -40,6 +40,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-011")]
     public async Task SubmitAsDetected_SetsDetectedAndFlagsTheMissingBiochemical()
     {
         var (orderId, engine, db) = await AllConformingAsync();
@@ -67,6 +68,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-011")]
     public async Task AnalystDecision_BeforeAllConforming_IsRejected()
     {
         var db = PathogenTestData.NewDb();
@@ -79,6 +81,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-011")]
     public async Task SubmitBiochemical_SetsDetectedAndClearsTheSkippedFlag()
     {
         var (orderId, engine, db) = await AllConformingAsync();
@@ -110,6 +113,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-012")]
     public async Task ReviewerApprove_ClearsRequiresBiochemical()
     {
         var (orderId, engine, db) = await AllConformingAsync();
@@ -125,6 +129,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-012")]
     public async Task ReviewerReturn_SetsTheReturnFieldsAndNotifiesTheAnalyst()
     {
         var (orderId, engine, db) = await AllConformingAsync();
@@ -158,6 +163,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-012")]
     public async Task ReviewerReturn_WithoutAReason_IsRejected()
     {
         var (orderId, engine, db) = await AllConformingAsync();
@@ -238,6 +244,7 @@ public class BiochemicalReviewTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-012")]
     public async Task ReviewerCannotDecideOnTheirOwnResult()
     {
         var (orderId, engine, db) = await AllConformingAsync();

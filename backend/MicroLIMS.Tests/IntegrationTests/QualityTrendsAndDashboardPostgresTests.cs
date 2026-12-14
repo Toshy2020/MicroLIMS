@@ -98,6 +98,7 @@ public sealed class QualityTrendsAndDashboardPostgresTests(PostgresTestFixture f
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-020")]
     public async Task Quality_trends_csv_respects_filters_and_section_scope_and_records_the_export()
     {
         var clock = new MutableClock(Utc(2088, 6, 2));
@@ -173,6 +174,7 @@ public sealed class QualityTrendsAndDashboardPostgresTests(PostgresTestFixture f
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-020")]
     public async Task Trends_group_by_each_dimension_o1_o3_o4_scope_and_repeat_causes()
     {
         var clock = new MutableClock(Utc(2095, 6, 1));
@@ -370,6 +372,7 @@ public sealed class QualityTrendsAndDashboardPostgresTests(PostgresTestFixture f
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-019")]
     public async Task Dashboard_enforces_scope_sod_o2_o5_and_no_false_positives()
     {
         var clock = new MutableClock(Utc(2090, 7, 10));

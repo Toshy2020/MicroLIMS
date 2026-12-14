@@ -103,7 +103,7 @@ public class MediaGptAndReferenceStrainReportTests
         db.MediaEvaluations.AddRange(eval1, eval2, eval3);
         await db.SaveChangesAsync();
 
-        var service = new MediaGptReportService(db);
+        var service = new MediaGptReportService(db, LabClock.Default);
 
         // 1. Unfiltered
         var all = await service.SearchAsync(new MediaGptSearchRequest());
@@ -155,7 +155,7 @@ public class MediaGptAndReferenceStrainReportTests
         db.MediaEvaluations.AddRange(e1, e2, e3);
         await db.SaveChangesAsync();
 
-        var service = new MediaGptReportService(db);
+        var service = new MediaGptReportService(db, LabClock.Default);
         var summary = await service.GetSummaryAsync(null, null, null);
 
         Assert.Equal(3, summary.TotalLots);
@@ -241,7 +241,7 @@ public class MediaGptAndReferenceStrainReportTests
         db.MediaEvaluations.Add(eval);
         await db.SaveChangesAsync();
 
-        var service = new MediaGptReportService(db);
+        var service = new MediaGptReportService(db, LabClock.Default);
         var detail = await service.GetDetailAsync(100);
 
         Assert.NotNull(detail);
@@ -278,7 +278,7 @@ public class MediaGptAndReferenceStrainReportTests
         }
         await db.SaveChangesAsync();
 
-        var service = new MediaGptReportService(db);
+        var service = new MediaGptReportService(db, LabClock.Default);
 
         // Cap exceeded (maxRows = 3 with 5 challenge rows)
         var exceededResult = await service.GetForExportAsync(new MediaGptSearchRequest(), maxRows: 3);

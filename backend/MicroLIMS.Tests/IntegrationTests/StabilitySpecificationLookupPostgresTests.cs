@@ -70,6 +70,7 @@ public class StabilitySpecificationLookupPostgresTests(PostgresTestFixture fixtu
 
     [PostgresFact]
     [Trait("Requirement", "FS-STB-004")]
+    [Trait("Requirement", "FS-MDM-004")]
     public async Task Routine_sample_never_sees_protocol_rows()
     {
         var world = await ArrangePullAsync();

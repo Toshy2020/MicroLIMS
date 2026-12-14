@@ -1,3 +1,4 @@
+import { QueueExceptionsCell } from "./components/QueueExceptionsCell";
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -448,6 +449,7 @@ export function SectionHeadDashboardPage() {
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("columns.sampleRef")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("columns.tests")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("columns.analysts")}</TableCell>
+                      <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("reviewer.columns.exceptions")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("columns.worstResult")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("columns.age")}</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: 12, textAlign: "right" }}>{t("columns.action")}</TableCell>
@@ -492,6 +494,7 @@ export function SectionHeadDashboardPage() {
                         <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                           {row.analystNames.length > 0 ? row.analystNames.join(", ") : "—"}
                         </TableCell>
+                        <QueueExceptionsCell {...row} />
                         <TableCell sx={{ fontSize: 12 }}>
                           {row.worstResultLevel ? (
                             <Chip

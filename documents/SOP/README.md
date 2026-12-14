@@ -3,6 +3,20 @@
 SOPs governing use of MicroLIMS: sample receipt, result entry, review,
 approval, deviation handling, user account management, backup/restore.
 
+## Site SOP templates
+
+Status **Template**. Complete the header and each site decision, then obtain site approval before use.
+
+- [System use](templates/SOP-TPL-01-system-use.md)
+- [Account management](templates/SOP-TPL-02-account-management.md)
+- [Electronic signatures](templates/SOP-TPL-03-electronic-signatures.md)
+- [Audit trail review](templates/SOP-TPL-04-audit-trail-review.md)
+- [Backup and restore](templates/SOP-TPL-05-backup-and-restore.md)
+- [Periodic review](templates/SOP-TPL-06-periodic-review.md)
+- [Incident handling](templates/SOP-TPL-07-incident-handling.md)
+- [Change control and release](templates/SOP-TPL-08-change-control-and-release.md)
+- [Business continuity](templates/SOP-TPL-09-business-continuity.md)
+
 ## SOP notes from functional packages
 
 - **Microbial identification (E4).** See [SOP-Microbial-Identification.md](SOP-Microbial-Identification.md). Draft template — not approved. Complete the site values for kits, thresholds, and instrument printout handling before approval.

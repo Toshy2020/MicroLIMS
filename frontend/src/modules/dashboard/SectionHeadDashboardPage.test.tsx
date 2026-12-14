@@ -120,6 +120,19 @@ describe("SectionHeadDashboardPage", () => {
     });
   });
 
+  it("FS-REV-016 displays the served exception count and group on the review row", async () => {
+    seedAuth([]);
+    const data = makeDashboard();
+    data.reviewQueueItems = [{
+      sampleId: 12, sectionId: 3, referenceNumber: "QC-12", subjectName: "Lot", category: "Water",
+      testCodes: [], analystNames: [], submittedForReviewAt: "2026-12-01T08:00:00Z",
+      ageHours: 2, worstResultLevel: null, exceptionCount: 7, exceptionGroups: [{ group: "Values", count: 7 }]
+    }];
+    vi.mocked(DashboardService.getSectionHeadDashboard).mockResolvedValue(data);
+    renderSectionHeadDashboard();
+    expect((await screen.findByRole("group", { name: /7.*Values/i })).textContent).toBe("7");
+  });
+
   afterEach(() => {
     cleanup();
     localStorage.clear();

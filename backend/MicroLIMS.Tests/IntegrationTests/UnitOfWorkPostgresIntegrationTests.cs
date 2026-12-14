@@ -132,6 +132,7 @@ public class UnitOfWorkPostgresIntegrationTests
     // A wrong password is recorded, then thrown. Rolling the command back
     // must not erase that record, or the attempt escapes the throttle.
     [PostgresFact]
+    [Trait("Requirement", "FS-SIG-003")]
     public async Task RefusedSignature_IsStillRecorded_WhenTheCommandIsRolledBack()
     {
         var code = UniqueCode("UOW-F-");

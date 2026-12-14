@@ -167,6 +167,7 @@ public class EquipmentLabelLinkPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-032")]
     public async Task Asset_code_change_is_rejected_after_a_label_is_printed()
     {
         var w = await ArrangeSectionsAndHeadsAsync();
@@ -284,6 +285,8 @@ public class EquipmentLabelLinkPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-032")]
+    [Trait("Requirement", "FS-MDM-024")]
     public async Task Linking_an_asset_persists_and_is_audited()
     {
         var w = await ArrangeSectionsAndHeadsAsync();
@@ -362,6 +365,7 @@ public class EquipmentLabelLinkPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-032")]
     public async Task Linking_an_asset_already_linked_elsewhere_is_rejected()
     {
         var w = await ArrangeSectionsAndHeadsAsync();
@@ -398,6 +402,8 @@ public class EquipmentLabelLinkPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-032")]
+    [Trait("Requirement", "FS-MDM-024")]
     public async Task Linking_an_asset_outside_callers_sections_is_rejected()
     {
         var w = await ArrangeSectionsAndHeadsAsync();

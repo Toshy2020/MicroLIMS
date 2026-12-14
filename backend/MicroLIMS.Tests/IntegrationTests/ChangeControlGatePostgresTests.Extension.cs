@@ -29,6 +29,7 @@ public partial class ChangeControlGatePostgresTests
     ];
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Location_limit_writes_require_the_exact_record_and_audit_actual_changes() =>
         PostgresCases.RunAsync(LocationTargets, async type =>
         {
@@ -321,6 +322,7 @@ public partial class ChangeControlGatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Deactivating_a_location_requires_its_own_link_and_marks_the_parent_audit() =>
         PostgresCases.RunAsync(LocationTargets.Take(2), async type =>
         {
@@ -375,6 +377,7 @@ public partial class ChangeControlGatePostgresTests
         });
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Empty_location_availability_and_deletion_require_a_site_wide_change_control() =>
         PostgresCases.RunAsync(new[] { QualityLinkTargetType.WaterSamplingPoint, QualityLinkTargetType.Room }, async type =>
         {
@@ -506,6 +509,7 @@ public partial class ChangeControlGatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public Task Hplc_and_gc_child_only_updates_use_the_method_link_and_record_the_child_audit() =>
         PostgresCases.RunAsync(Enum.GetValues<HplcTechnique>(), async technique =>
         {
@@ -636,6 +640,7 @@ public partial class ChangeControlGatePostgresTests
         });
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Icp_element_only_update_marks_the_test_definition_link()
     {
         var clock = new MutableClock(BaseNow);
@@ -681,6 +686,7 @@ public partial class ChangeControlGatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Workbook_rehearsal_reports_the_gated_row_and_load_refuses_it()
     {
         var clock = new MutableClock(BaseNow);

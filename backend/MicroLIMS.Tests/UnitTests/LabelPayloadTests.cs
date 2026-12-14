@@ -15,6 +15,7 @@ public class LabelPayloadTests
     [InlineData(LabelEntityType.EquipmentAsset, "INC-F-ML-F-01-003", "EQ:INC-F-ML-F-01-003")]
     [InlineData(LabelEntityType.StorageLocation, "ROOM-FP-01", "LOC:ROOM-FP-01")]
     [InlineData(LabelEntityType.RetainedSample, "RS-2026-00001", "RS:RS-2026-00001")]
+    [Trait("Requirement", "FS-MDM-026")]
     public void Build_then_parse_round_trips(LabelEntityType type, string code, string payload)
     {
         var built = LabelPayload.Build(type, code);
@@ -70,6 +71,7 @@ public class LabelPayloadTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-026")]
     public void Sample_and_equipment_use_code128_others_datamatrix()
     {
         Assert.Equal(LabelSymbology.Code128, LabelPayload.SymbologyOf(LabelEntityType.Sample));
@@ -84,6 +86,7 @@ public class LabelPayloadTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    [Trait("Requirement", "FS-MDM-026")]
     public void Build_throws_for_null_or_blank_code(string? code)
     {
         Assert.ThrowsAny<ArgumentException>(() => LabelPayload.Build(LabelEntityType.Sample, code!));

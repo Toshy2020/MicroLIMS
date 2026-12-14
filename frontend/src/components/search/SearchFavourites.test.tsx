@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe("GlobalSearchDialog favourites", () => {
-  it("Ctrl+K with an empty query lists favourites first", async () => {
+  it("Ctrl+K with an empty query lists favourites first [FS-NTF-022]", async () => {
     const user = userEvent.setup();
     seedFavourites([
       { t: "p", path: "/reports" },

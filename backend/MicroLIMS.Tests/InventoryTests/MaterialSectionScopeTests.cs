@@ -117,6 +117,8 @@ public class MaterialSectionScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-001")]
+    [Trait("Requirement", "FS-INV-006")]
     public async Task List_ShowsOnlyInScopeMaterials_AdminSeesAll()
     {
         await using var db = NewDb();
@@ -162,6 +164,7 @@ public class MaterialSectionScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-001")]
     public async Task Update_OutOfScopeMaterial_ThrowsUnauthorizedAccessException()
     {
         await using var db = NewDb();

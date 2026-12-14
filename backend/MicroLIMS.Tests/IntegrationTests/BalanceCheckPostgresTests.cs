@@ -422,6 +422,7 @@ public class BalanceCheckPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-019")]
     public async Task RecordCheck_evaluates_absolute_and_percent_at_boundary_signs_and_audits()
     {
         const string password = "CheckPassword1!";
@@ -564,6 +565,7 @@ public class BalanceCheckPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-019")]
     public async Task Failed_check_notifies_section_head_and_keeps_balance_blocked_until_passed()
     {
         const string password = "CheckPassword1!";
@@ -637,6 +639,7 @@ public class BalanceCheckPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-019")]
     public async Task Daily_check_uses_lab_date()
     {
         const string password = "CheckPassword1!";
@@ -721,6 +724,7 @@ public class BalanceCheckPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-019")]
     public async Task Minimum_weight_refuses_both_captured_reading_and_typed_weight_with_unit_scaling()
     {
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 25, 13, 0, 0, TimeSpan.Zero));

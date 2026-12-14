@@ -309,6 +309,7 @@ public class InstrumentIngestControllerTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task BadKeyFlood_IsThrottledPerIp_AndAuditRowsAreCapped()
     {
         var dbName = SeedAgents();

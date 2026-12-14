@@ -19,6 +19,10 @@ public class ReviewSettingsController(ReviewSettingsService settings) : Controll
     // travels in the If-Match header (0 or absent when the section has no settings row yet).
     public sealed record SetReviewSettingsRequest(int? NearExpiryDays);
 
+    [HttpGet("sections")]
+    public async Task<IActionResult> GetSections(CancellationToken cancellationToken) =>
+        Ok(ApiResponse<List<ConfigurableReviewSectionDto>>.Ok(await settings.GetSectionsAsync(CurrentUserId, cancellationToken)));
+
     [HttpGet("{sectionId:int}")]
     public async Task<IActionResult> Get(int sectionId, CancellationToken cancellationToken) =>
         Ok(ApiResponse<ReviewSettingsDto>.Ok(await settings.GetAsync(sectionId, CurrentUserId, cancellationToken)));

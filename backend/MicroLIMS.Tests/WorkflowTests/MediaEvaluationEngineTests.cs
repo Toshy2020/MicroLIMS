@@ -139,6 +139,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-002")]
     public async Task PrepareAsync_AutoAssignsEvaluationAndChallengesFromMatchingSpecs()
     {
         await using var db = NewDb();
@@ -165,6 +166,8 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-006")]
+    [Trait("Requirement", "FS-MED-007")]
     public async Task GrowthPromotion_RecoveryInBand_ConformsAndReleasesMedia()
     {
         await using var db = NewDb();
@@ -215,6 +218,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-008")]
     public async Task GrowthPromotion_RecoveryOutOfBand_NonConformsAndDoesNotReleaseMedia()
     {
         await using var db = NewDb();
@@ -353,6 +357,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-007")]
     public async Task RecordResultAsync_BeforeIncubationPeriodElapses_Throws()
     {
         await using var db = NewDb();
@@ -373,6 +378,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-007")]
     public async Task IndicationInhibition_BothChallengesMustConformToReleaseMedia()
     {
         await using var db = NewDb();
@@ -479,6 +485,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-005")]
     public async Task ThawAndSelectVialAsync_OrganismMismatch_Throws()
     {
         await using var db = NewDb();
@@ -493,6 +500,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-005")]
     public async Task ThawAndSelectVialAsync_UnapprovedCryovial_Throws()
     {
         await using var db = NewDb();
@@ -602,6 +610,7 @@ public class MediaEvaluationEngineTests
         new(db, new MaterialService(db, new UserSectionScopeService(db), new DatabaseSequenceHelper(db)), new UserSectionScopeService(db));
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-005")]
     public async Task ThawAndSelectVialAsync_RecordsThawEvent_DecrementsBatch_AndLinksChallenge()
     {
         await using var db = NewDb();
@@ -738,6 +747,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-006")]
     public async Task ThawedVial_OfAWithdrawnBatch_CannotBeUsed()
     {
         await using var db = NewDb();
@@ -833,6 +843,7 @@ public class MediaEvaluationEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-005")]
     public async Task SelectLyophilizedDiskAsync_Expired_Throws()
     {
         await using var db = NewDb();

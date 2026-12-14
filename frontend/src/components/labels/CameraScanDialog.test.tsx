@@ -116,7 +116,7 @@ describe("CameraScanDialog", () => {
     }
   });
 
-  it("reports the first detected value and stops the camera", async () => {
+  it("reports the first detected value and stops the camera [FS-MDM-035]", async () => {
     const { stop, getUserMedia } = installCameraMocks({
       detectedSequence: [[], [{ rawValue: "MED:ML-2026-001" }]]
     });
@@ -157,7 +157,7 @@ describe("CameraScanDialog", () => {
     expect(alert.textContent).toMatch(/no camera/i);
   });
 
-  it("Escape closes and stops the camera", async () => {
+  it("Escape closes and stops the camera [FS-MDM-035]", async () => {
     const { stop, getUserMedia } = installCameraMocks({
       detectedSequence: [[]]
     });
@@ -214,7 +214,7 @@ describe("CameraScanDialog", () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it("falls back to the bundled decoder when the browser has no BarcodeDetector", async () => {
+  it("falls back to the bundled decoder when the browser has no BarcodeDetector [FS-MDM-035]", async () => {
     ponyfillPrepareMock.mockReset();
     ponyfillDetectMock.mockReset().mockResolvedValue([{ rawValue: "MED:PONYFILL-01" }]);
 

@@ -342,7 +342,7 @@ describe("PreparationWizardPage label printing offer", () => {
     });
   });
 
-  it("solution wizard draft restores to the same step and excludes signature inputs", async () => {
+  it("solution wizard draft restores to the same step and excludes signature inputs [FS-NTF-029]", async () => {
     const user = userEvent.setup();
     await draftStore.put(
       makeDraft({
@@ -404,7 +404,7 @@ describe("PreparationWizardPage label printing offer", () => {
     expect(screen.getByText("Measured pH is out of range.")).toBeTruthy();
   });
 
-  it("network error keeps values and draft; 409 keeps draft as rejected without retrying", async () => {
+  it("network error keeps values and draft; 409 keeps draft as rejected without retrying [FS-NTF-031]", async () => {
     const user = userEvent.setup();
     renderWizard(true);
 

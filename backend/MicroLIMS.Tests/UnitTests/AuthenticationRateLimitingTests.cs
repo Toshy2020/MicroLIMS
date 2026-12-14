@@ -30,6 +30,7 @@ public class AuthenticationRateLimitingTests
     [InlineData(nameof(AuthenticationController.ConfirmAdminPasswordRecovery), RateLimitingPolicies.Authentication)]
     [InlineData(nameof(AuthenticationController.Refresh), RateLimitingPolicies.TokenRefresh)]
     [InlineData(nameof(AuthenticationController.ChangePassword), RateLimitingPolicies.PasswordChange)]
+    [Trait("Requirement", "FS-SEC-012")]
     public void AuthenticationEndpoint_CarriesItsRateLimitPolicy(string action, string policy)
     {
         var method = typeof(AuthenticationController).GetMethod(action)!;
@@ -102,6 +103,7 @@ public class AuthenticationRateLimitingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-012")]
     public async Task Login_IsRefusedWith429_OnceTheClientExceedsTheLimit()
     {
         var (app, client) = await StartAsync(("RateLimiting:Authentication:PermitLimit", "3"));
@@ -163,6 +165,7 @@ public class AuthenticationRateLimitingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-012")]
     public async Task PasswordChange_IsLimitedPerUser_NotPerAddress()
     {
         var (app, client) = await StartAsync(("RateLimiting:PasswordChange:PermitLimit", "2"));

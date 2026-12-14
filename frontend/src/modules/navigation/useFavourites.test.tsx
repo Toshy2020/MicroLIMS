@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 describe("useFavourites", () => {
-  it("sixteenth is refused with \"You can have up to 15 favourites\" and no request is sent", async () => {
+  it("sixteenth is refused with \"You can have up to 15 favourites\" and no request is sent [FS-NTF-022]", async () => {
     const user = userEvent.setup();
     seedFavourites(Array.from({ length: 15 }, (_, i) => ({ t: "p", path: `/page-${i}` })));
     renderStar("/dashboard", "Dashboard");

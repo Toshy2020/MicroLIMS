@@ -71,6 +71,7 @@ public class InstrumentAgentServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Register_returns_plain_key_once_and_stores_only_its_hash()
     {
         var w = NewWorld();
@@ -171,6 +172,7 @@ public class InstrumentAgentServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Rotate_replaces_the_hash_and_the_old_key_no_longer_matches()
     {
         var w = NewWorld();
@@ -186,6 +188,7 @@ public class InstrumentAgentServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task Revoke_requires_a_reason_deactivates_and_audits()
     {
         var w = NewWorld();

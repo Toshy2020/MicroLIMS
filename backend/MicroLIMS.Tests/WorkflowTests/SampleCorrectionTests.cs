@@ -130,6 +130,7 @@ public class SampleCorrectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-009")]
     public async Task CorrectAsync_DescriptiveFields_AreSignedAuditedAndOnTheTimeline()
     {
         await using var db = NewDb();
@@ -202,6 +203,7 @@ public class SampleCorrectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-009")]
     public async Task CorrectAsync_WrongPassword_ChangesNothing()
     {
         await using var db = NewDb();
@@ -222,6 +224,7 @@ public class SampleCorrectionTests
     [InlineData(SampleStatus.UnderApproval)]
     [InlineData(SampleStatus.Approved)]
     [InlineData(SampleStatus.Voided)]
+    [Trait("Requirement", "FS-RCV-009")]
     public async Task CorrectAsync_OnceSubmittedForReview_IsLocked(SampleStatus status)
     {
         await using var db = NewDb();
@@ -333,6 +336,7 @@ public class SampleCorrectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-009")]
     public async Task CorrectAsync_ItemChangeAfterIncubationStarted_IsRefused()
     {
         await using var db = NewDb();
@@ -510,6 +514,7 @@ public class SampleCorrectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-010")]
     public async Task VoidAsync_IsSignedAndAudited_AndRecordsNoApprovalDecision()
     {
         await using var db = NewDb();
@@ -561,6 +566,7 @@ public class SampleCorrectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-010")]
     public async Task VoidAsync_WrongPassword_VoidsNothing()
     {
         await using var db = NewDb();

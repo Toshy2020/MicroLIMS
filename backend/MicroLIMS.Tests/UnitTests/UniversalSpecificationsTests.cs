@@ -46,6 +46,7 @@ public class UniversalSpecificationsTests
 
     // 2. Evaluator for every numeric type incl. exclusive bounds and Percent tolerance
     [Fact]
+    [Trait("Requirement", "FS-MIC-007")]
     public void SpecificationEvaluator_Range_EvaluatesInclusiveAndExclusiveBounds()
     {
         // Inclusive (default)
@@ -130,6 +131,7 @@ public class UniversalSpecificationsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-007")]
     public void SpecificationEvaluator_TargetWithTolerance_EvaluatesAbsoluteAndPercent()
     {
         // Absolute: 100 ± 5 -> [95, 105]
@@ -162,6 +164,7 @@ public class UniversalSpecificationsTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-007")]
     public void SpecificationEvaluator_CountTiered_DelegatesToSpecLimitParser()
     {
         var spec = new Specification

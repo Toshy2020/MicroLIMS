@@ -7,6 +7,7 @@ namespace MicroLIMS.Tests.UnitTests.Sso;
 public class DirectoryUserMatcherTests
 {
     [Fact]
+    [Trait("Requirement", "FS-SEC-025")]
     public void BySubject_Wins()
     {
         var subjectUser = new User { Id = 1, Username = "subj-user", DirectorySubjectId = "sub-1", IsActive = true };
@@ -21,6 +22,7 @@ public class DirectoryUserMatcherTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-025")]
     public void ByUsername_FirstTime_BindsSubject()
     {
         var usernameUser = new User
@@ -41,6 +43,7 @@ public class DirectoryUserMatcherTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-025")]
     public void ByUsername_DifferentStoredSubject_IsMismatch()
     {
         var usernameUser = new User
@@ -73,6 +76,7 @@ public class DirectoryUserMatcherTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-025")]
     public void InactiveUser_UserInactive()
     {
         var inactive = new User

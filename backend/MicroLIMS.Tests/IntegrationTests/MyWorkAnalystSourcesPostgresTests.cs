@@ -184,6 +184,7 @@ public class MyWorkAnalystSourcesPostgresTests
     // ---- tests ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-007")]
     public async Task ReadyIncubation_OnMyTest_AppearsInReadyToRead_NotForAnotherAnalyst()
     {
         int a, b;
@@ -248,6 +249,7 @@ public class MyWorkAnalystSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-007")]
     public async Task SameIncubation_MyWork_MyTasks_AndIncubationOverview_Agree()
     {
         int a;
@@ -303,6 +305,7 @@ public class MyWorkAnalystSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-011")]
     public async Task Incubation_Due2330LabTime_IsToday_Due0030NextDay_IsNext24Hours()
     {
         int a;
@@ -335,6 +338,7 @@ public class MyWorkAnalystSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-011")]
     public async Task Incubation_LabMidnightAnd24HourBoundaries_PartitionedCleanly_AndSectionScoped()
     {
         int a;
@@ -383,6 +387,7 @@ public class MyWorkAnalystSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-007")]
     public async Task ReadyIncubation_WaitedLongerThanSetting_IsOverdue_CountedAsOverdueInSummary()
     {
         int a;
@@ -589,6 +594,7 @@ public class MyWorkAnalystSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-007")]
     public async Task SectionsViewAll_DoesNotAddOtherAnalystsTests()
     {
         int reader, b;

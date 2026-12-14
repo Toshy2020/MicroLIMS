@@ -149,6 +149,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task TestDefinition_CountsEachSource()
     {
         string tag = Tag();
@@ -262,6 +263,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task Specification_CountsEachSource()
     {
         string tag = Tag();
@@ -479,6 +481,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task Equipment_InSectionICannotRead_Refused()
     {
         string tag = Tag();
@@ -773,6 +776,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task OpenVersusHistorical_Separated()
     {
         string tag = Tag();
@@ -827,6 +831,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task SupersededAndCancelledOrders_NotOpen()
     {
         string tag = Tag();
@@ -878,6 +883,7 @@ public class MasterDataUsagePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-038")]
     public async Task UsageInOtherSection_CountedOnlyInOtherSectionsLine()
     {
         string tag = Tag();

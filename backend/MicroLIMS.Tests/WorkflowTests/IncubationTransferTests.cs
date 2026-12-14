@@ -87,6 +87,7 @@ public class IncubationTransferTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-004")]
     public async Task StartStage2Async_BeforeStage1WindowElapses_ThrowsStage1NotComplete()
     {
         await using var db = NewDb();
@@ -151,6 +152,7 @@ public class IncubationTransferTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task RecordResultAsync_BeforeStage2Started_ThrowsStage2NotStarted()
     {
         await using var db = NewDb();
@@ -166,6 +168,7 @@ public class IncubationTransferTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-005")]
     public async Task RecordResultAsync_BeforeStage2WindowElapses_ThrowsIncubationNotComplete()
     {
         await using var db = NewDb();
@@ -200,6 +203,7 @@ public class IncubationTransferTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-004")]
     public async Task StartStage2Async_CopiesMediaIdFromStage1()
     {
         await using var db = NewDb();

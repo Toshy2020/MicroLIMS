@@ -155,6 +155,7 @@ public class MasterDataCopyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-042")]
     public async Task Preview_MarksOkAlreadyPresentInvalid_SavesNothing()
     {
         var tag = Tag();
@@ -242,6 +243,7 @@ public class MasterDataCopyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-042")]
     public async Task Copy_CreatesOkRows_SkipsAlreadyPresent_AllOrNothingOnInvalid()
     {
         var tag = Tag();
@@ -414,6 +416,7 @@ public class MasterDataCopyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-042")]
     public async Task Copy_TargetInSectionICannotConfigure_Refused()
     {
         var tag = Tag();
@@ -748,6 +751,7 @@ public class MasterDataCopyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-042")]
     public async Task ItemCopy_WithBothOptions_CreatesItemSpecsAndAutoAssignedTests_InOneTransaction()
     {
         var tag = Tag();
@@ -875,6 +879,7 @@ public class MasterDataCopyPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-042")]
     public async Task ItemCopy_DoesNotCopyCodeNameSopNumberOrDocuments()
     {
         var tag = Tag();

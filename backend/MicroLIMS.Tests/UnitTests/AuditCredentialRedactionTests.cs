@@ -81,6 +81,7 @@ public class AuditCredentialRedactionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-002")]
     public async Task PasswordChange_RedactsPasswordHistoryCreateAndUserUpdateRows()
     {
         using var db = CreateDbContext();
@@ -122,6 +123,8 @@ public class AuditCredentialRedactionTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-002")]
+    [Trait("Requirement", "FS-SEC-022")]
     public async Task MfaCredentialAndRecoveryCodeAndTrustedDevice_RedactSecretFieldsOnCreateAndUpdate()
     {
         using var db = CreateDbContext();

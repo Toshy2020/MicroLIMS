@@ -55,6 +55,7 @@ public partial class HplcRunServiceTests
         TestServiceFactory.TestWorkflow(db, clock: t.Clock).SubmitHplcMethodAssayAsync(t.RunSampleId, password, "ok", t.Scenario.UserId, "127.0.0.1");
 
     [Fact]
+    [Trait("Requirement", "FS-INS-009")]
     public async Task Submit_MeanBasis_WritesOneAssayResultWithReplicateReadings()
     {
         await using var db = NewDb();
@@ -103,6 +104,7 @@ public partial class HplcRunServiceTests
 
     // Finished + an MgPerUnit spec row: a second result, judged on its own row.
     [Fact]
+    [Trait("Requirement", "FS-INS-007")]
     public async Task Submit_FinishedWithAmountSpec_WritesAssayAndAmountWithTwoStatuses()
     {
         await using var db = NewDb();
@@ -136,6 +138,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-009")]
     public async Task Submit_WithoutSampleReport_Throws()
     {
         await using var db = NewDb();
@@ -173,6 +176,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-009")]
     public async Task Submit_WrongPassword_LeavesNothingPersisted()
     {
         await using var db = NewDb();

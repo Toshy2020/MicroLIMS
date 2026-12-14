@@ -64,6 +64,7 @@ public class PathogenChainInvariantTests
     // step never performed, and the chain then ran on normally to a
     // reportable result.
     [Fact]
+    [Trait("Requirement", "FS-PAT-009")]
     public async Task SelectivePlating_WithBothBrothStepsNeverPerformed_IsRejected()
     {
         var (order, media, incubator, engine, db) = await NewChainAsync();
@@ -93,6 +94,7 @@ public class PathogenChainInvariantTests
     // B3: no test anywhere re-submitted a step. A second submission used
     // to append a second Incubation + WorkflowStepResult for the same step.
     [Fact]
+    [Trait("Requirement", "FS-PAT-009")]
     public async Task Broth_SubmittedTwice_IsRejectedAndLeavesOneResultRow()
     {
         var (order, media, incubator, engine, db) = await NewChainAsync();
@@ -244,6 +246,7 @@ public class PathogenChainInvariantTests
     // abandoning the first - SubmitConfirmatoryObservationsAsync then
     // reads out only the newest row.
     [Fact]
+    [Trait("Requirement", "FS-PAT-010")]
     public async Task ConfirmatorySetup_SubmittedTwiceBeforeReadOut_IsRejectedAndLeavesOneSetup()
     {
         var (order, media, incubator, engine, db) = await NewChainAsync();
@@ -280,6 +283,7 @@ public class PathogenChainInvariantTests
     // enforced by the InMemory provider, so this has to be a code rule or
     // it becomes a DbUpdateException/500 on PostgreSQL only.
     [Fact]
+    [Trait("Requirement", "FS-PAT-010")]
     public async Task ConfirmatoryObservations_ReadingTheSameMediumTwice_IsRejected()
     {
         var (order, media, incubator, engine, db) = await NewChainAsync();

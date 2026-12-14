@@ -219,6 +219,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-007")]
     public async Task DeleteUnusedSpec_WithReason_Deleted()
     {
         var scn = await SeedCountItemWithSpecAsync(isCountTest: false, seedSampleWithResult: false);
@@ -258,6 +259,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-040")]
     public async Task DeleteSpecWithResults_IsRetired_NotDeleted_ResultsUnchanged()
     {
         var scn = await SeedCountItemWithSpecAsync(isCountTest: false, seedSampleWithResult: true);
@@ -298,6 +300,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-040")]
     public async Task RetiredSpec_NotUsedForNewSampleAssignmentOrEvaluation()
     {
         var scn = await SeedCountItemWithSpecAsync(isCountTest: false, seedSampleWithResult: true);
@@ -337,6 +340,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-040")]
     public async Task ResultEntryAgainstRetiredSpec_ThrowsClearMessage()
     {
         var scn = await SeedCountItemWithSpecAsync(isCountTest: true, seedSampleWithResult: true);
@@ -392,6 +396,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-040")]
     public async Task Reinstate_WithReason_Works_Audited()
     {
         var scn = await SeedCountItemWithSpecAsync(isCountTest: false, seedSampleWithResult: true);
@@ -452,6 +457,7 @@ public class SpecificationRetirementPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-040")]
     public async Task AnalysisResultEntry_AgainstRetiredSpec_ThrowsClearMessage_NothingRecorded()
     {
         var tag = Tag();

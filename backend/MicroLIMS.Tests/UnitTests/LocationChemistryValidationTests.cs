@@ -98,6 +98,7 @@ public class LocationChemistryValidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-020")]
     public async Task WaterMasterDataService_CreateAndUpdate_ValidatesLimits()
     {
         await using var db = NewDb();
@@ -138,6 +139,7 @@ public class LocationChemistryValidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-022")]
     public async Task AfterCleaningMasterDataService_CreateAndUpdate_ValidatesLimits()
     {
         await using var db = NewDb();
@@ -175,6 +177,7 @@ public class LocationChemistryValidationTests
     [Theory]
     [InlineData(WorkflowType.HplcMethodAssay)]
     [InlineData(WorkflowType.IcpMethodAssay)]
+    [Trait("Requirement", "FS-MDM-022")]
     public async Task AfterCleaningMasterDataService_RefusesPartLimitOnHplcOrIcpTest(WorkflowType workflowType)
     {
         await using var db = NewDb();

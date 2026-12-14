@@ -147,6 +147,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task SubmitForReview_NotifiesReviewersOfThatSection_NotOtherSections_NotThePerformer()
     {
         int sectionAId, sectionBId, performerReviewerId, eligibleReviewerId, otherSectionReviewerId, sampleId;
@@ -195,6 +196,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task SubmitForReview_Twice_OneNotificationPerReviewer()
     {
         int sectionId, performerId, reviewerId, sampleId;
@@ -249,6 +251,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task CompleteReview_ResolvesReviewWaiting_AndNotifiesApprovers()
     {
         int sectionId, performerId, reviewerId, approverId, sampleId;
@@ -298,6 +301,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task ReturnTest_NotifiesAssignedAnalyst_WithReasonNotInEmail()
     {
         const string returnReason = "Recheck serial dilution step 2";
@@ -385,6 +389,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task AssignAnalyst_NotifiesAssignee_NotWhenAssigningToSelf()
     {
         int sectionId, actingHeadId, targetAnalystId, sampleId, order1Id, order2Id;
@@ -579,6 +584,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task CausingTransactionRollsBack_NoNotificationRows_NoOutboxRows()
     {
         int sectionId, userId;
@@ -627,6 +633,7 @@ public class NotificationPublisherPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-012")]
     public async Task MessageDoesNotContainResultValue()
     {
         const decimal secretResult = 948271m;

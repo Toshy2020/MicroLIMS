@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe("useBreadcrumb", () => {
-  it('page-supplied label is the last crumb and has aria-current="page"', () => {
+  it('page-supplied label is the last crumb and has aria-current="page" [FS-NTF-025]', () => {
     render(<Harness label="SOP-QC-001 Sampling" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     const current = nav.querySelector('[aria-current="page"]');
@@ -62,7 +62,7 @@ describe("useBreadcrumb", () => {
     expect(document.title).toBe("Document Library · MicroLIMS");
   });
 
-  it("document.title includes the label", () => {
+  it("document.title includes the label [FS-NTF-025]", () => {
     render(<Harness label="SOP-QC-001 Sampling" />);
     expect(document.title).toBe("SOP-QC-001 Sampling · Document Library · MicroLIMS");
   });

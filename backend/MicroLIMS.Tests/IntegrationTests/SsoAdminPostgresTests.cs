@@ -204,6 +204,7 @@ public class SsoAdminPostgresTests
     // ---- GET api/admin/sso -------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-031")]
     public async Task GetSso_NeverReturnsClientSecretOrBindPassword()
     {
         var secret = $"Sup3r-Secret-{Guid.NewGuid():N}";
@@ -429,6 +430,7 @@ public class SsoAdminPostgresTests
     // ---- links preview / import --------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-029")]
     public async Task ImportPreview_ReportsEachStatus_ChangesNothing()
     {
         var okUser = await SeedUserAsync();
@@ -522,6 +524,7 @@ public class SsoAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-029")]
     public async Task Import_AppliesOnlyOkRows_InOneTransaction_AuditsEachUser()
     {
         var admin = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -613,6 +616,7 @@ public class SsoAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-029")]
     public async Task Import_WithoutReason_Throws()
     {
         var admin = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -632,6 +636,7 @@ public class SsoAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-029")]
     public async Task Import_Over2000Rows_Refused()
     {
         var admin = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -771,6 +776,7 @@ public class SsoAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-030")]
     public async Task Relink_RequiresReason_ClearsSubject_Audited()
     {
         var admin = await SeedUserAsync(RoleType.SystemAdministrator);
@@ -824,6 +830,7 @@ public class SsoAdminPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-030")]
     public async Task Relink_Self_Throws()
     {
         var subject = $"sub-{Guid.NewGuid():N}";
@@ -845,6 +852,7 @@ public class SsoAdminPostgresTests
     // ---- user list, create and update --------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-034")]
     public async Task UserList_ReturnsLinkStates()
     {
         var t = BaseUtc.UtcDateTime;

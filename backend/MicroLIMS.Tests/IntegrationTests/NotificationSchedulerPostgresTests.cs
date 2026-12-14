@@ -125,6 +125,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task Run_CreatesExpiryNotification_ForUserWithNoSessionOrLogin()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -305,6 +306,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task CalibrationDue_NotifiesPermissionHolderInEquipmentSection_ExcludesOtherSection()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -378,6 +380,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task Run_Twice_NoDuplicates()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -510,6 +513,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task LotNoLongerExpiring_Resolved()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -584,6 +588,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task IncubationRead_ResolvesIncubationReady()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -697,6 +702,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task ItemOverdue_At24h01_Created_At23h59_Not()
     {
         var baseline = new DateTimeOffset(2026, 11, 15, 8, 0, 0, TimeSpan.Zero);
@@ -850,6 +856,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task RetentionPurge_RemovesOldRows_KeepsRecent()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -900,6 +907,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task Digest_OneEmailPerUserPerLabDay_SkippedWhenNothingUnread_SentAtConfiguredLocalHour()
     {
         // Africa/Cairo is UTC+2 in November. Default notifications.digestHourLocal is 7 (07:00 local = 05:00 UTC).
@@ -1005,6 +1013,7 @@ public class NotificationSchedulerPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-013")]
     public async Task GetNotifications_NoLongerComputes()
     {
         var now = DateTimeOffset.UtcNow;

@@ -145,6 +145,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Conf228_extension_decision_refuses_requester_raiser_and_owner_and_allows_other_qa()
     {
         var clock = new MutableClock(BaseNow);
@@ -251,6 +252,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-005")]
     public async Task Conf229_cancel_refuses_raiser_and_owner_for_all_four_types_and_allows_other_qa()
     {
         var clock = new MutableClock(BaseNow);
@@ -342,6 +344,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-010")]
     public async Task Conf234_complaint_justified_requires_linked_non_cancelled_deviation_or_capa()
     {
         var clock = new MutableClock(BaseNow);
@@ -537,6 +540,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-015")]
     public async Task Conf237_record_owner_may_request_action_extension_and_non_owner_non_responsible_refused()
     {
         var clock = new MutableClock(BaseNow);
@@ -590,6 +594,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-012")]
     public async Task Conf238_terminal_record_blocks_links_allows_addendum_comments_and_attachments_and_marks_pdf()
     {
         var clock = new MutableClock(BaseNow);
@@ -681,6 +686,7 @@ public sealed class QualityDecisionsPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-014")]
     public async Task Conf239_due_date_falls_back_to_site_rule_when_classification_rule_has_null_working_days()
     {
         var clock = new MutableClock(BaseNow);

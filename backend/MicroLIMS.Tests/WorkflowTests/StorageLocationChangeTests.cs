@@ -177,6 +177,7 @@ public class StorageLocationChangeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-011")]
     public async Task AddEntry_EquipmentEligibility_Checked()
     {
         using var db = NewDb();
@@ -229,6 +230,7 @@ public class StorageLocationChangeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-011")]
     public async Task Move_WithSplit_ReducesSourceAndCreatesNewTarget()
     {
         using var db = NewDb();
@@ -307,6 +309,7 @@ public class StorageLocationChangeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-011")]
     public async Task Move_WithoutReason_Rejected()
     {
         using var db = NewDb();
@@ -330,6 +333,7 @@ public class StorageLocationChangeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-007")]
     public async Task Cryovial_MoveStorage_UpdatesStorageCondition_AndRequiresReason()
     {
         using var db = NewDb();
@@ -378,6 +382,7 @@ public class StorageLocationChangeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-007")]
     public async Task Cryovial_MoveStorage_Rejected_ForUnapprovedOrDestroyedBatch()
     {
         using var db = NewDb();

@@ -137,6 +137,7 @@ public class TableViewPostgresTests
     // ---- create, validate, audit ----------------------------------------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task Create_Personal_PersistsAndAudits()
     {
         var user = await CreateUserAsync(Array.Empty<string>());
@@ -387,6 +388,7 @@ public class TableViewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task TwentyFirstPersonalView_Rejected()
     {
         var user = await CreateUserAsync(Array.Empty<string>());
@@ -512,6 +514,7 @@ public class TableViewPostgresTests
     // ---- who sees what --------------------------------------------------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task List_ReturnsMineAndMySectionViews_NotOtherUsersPersonal_NotOtherSections()
     {
         var org = await CreateOrgAsync();
@@ -569,6 +572,7 @@ public class TableViewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task CreateSectionView_WithoutPermission_Throws()
     {
         var org = await CreateOrgAsync();
@@ -584,6 +588,7 @@ public class TableViewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task CreateSectionView_ForSectionIAmNotIn_Throws()
     {
         var org = await CreateOrgAsync();
@@ -664,6 +669,7 @@ public class TableViewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task UpdateOrDelete_SectionViewOfAnotherSection_Returns404_EvenForASharer()
     {
         var org = await CreateOrgAsync();
@@ -742,6 +748,7 @@ public class TableViewPostgresTests
     // ---- defaults -------------------------------------------------------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task SetDefault_ToViewICannotSee_Throws()
     {
         var org = await CreateOrgAsync();
@@ -762,6 +769,7 @@ public class TableViewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-040")]
     public async Task SetDefault_Sets_Replaces_Clears_AndAudits()
     {
         var user = await CreateUserAsync(Array.Empty<string>());

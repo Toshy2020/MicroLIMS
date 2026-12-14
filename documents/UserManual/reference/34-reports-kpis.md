@@ -1,5 +1,7 @@
 ## 34. Reports, KPIs and Trend Analysis
 
+The results, media/GPT and reference-strain CSV exports display date-times in the laboratory time zone with the UTC offset in effect at the instant. Date-only columns keep their recorded dates.
+
 ### 34.1 Reports Overview
 
 #### Purpose

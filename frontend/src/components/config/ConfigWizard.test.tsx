@@ -254,7 +254,7 @@ describe("ConfigWizard", () => {
     expect((screen.getByLabelText("Code") as HTMLInputElement).value).toBe("BB-1");
   });
 
-  it("omits steps where applies(model) is false and excludes them from Review summary", async () => {
+  it("omits steps where applies(model) is false and excludes them from Review summary [FS-MDM-043]", async () => {
     const user = userEvent.setup();
     renderWizard();
 
@@ -272,7 +272,7 @@ describe("ConfigWizard", () => {
     expect(screen.getByRole("region", { name: "Identity" })).toBeTruthy();
   });
 
-  it("groups summary rows by step on Review, and Edit jumps to step and focuses field", async () => {
+  it("groups summary rows by step on Review, and Edit jumps to step and focuses field [FS-MDM-043]", async () => {
     const user = userEvent.setup();
     renderWizard();
 
@@ -288,7 +288,7 @@ describe("ConfigWizard", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Details"));
   });
 
-  it("shows before/after diff in edit mode only for changed values", async () => {
+  it("shows before/after diff in edit mode only for changed values [FS-MDM-043]", async () => {
     const user = userEvent.setup();
     const original: SampleModel = {
       name: "Original Name",
@@ -312,7 +312,7 @@ describe("ConfigWizard", () => {
     expect(within(changesSection).queryByText("Old details")).toBeNull();
   });
 
-  it("displays server FieldErrors on Review, marks their step, and blocks Save until fixed", async () => {
+  it("displays server FieldErrors on Review, marks their step, and blocks Save until fixed [FS-MDM-043]", async () => {
     const user = userEvent.setup();
     const validateOnServer = vi
       .fn<(m: SampleModel) => Promise<FieldError[]>>()
@@ -368,7 +368,7 @@ describe("ConfigWizard", () => {
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("opens ChangeReasonDialog when reasonRequired is true, enforces 10 chars, and passes trimmed reason", async () => {
+  it("opens ChangeReasonDialog when reasonRequired is true, enforces 10 chars, and passes trimmed reason [FS-MDM-039]", async () => {
     const user = userEvent.setup();
     const { onSave } = renderWizard({
       mode: "edit",
@@ -452,7 +452,7 @@ describe("ConfigWizard", () => {
     expect(onSave.mock.calls[1][2]).toEqual({ original: serverLatest, recordVersion: 8 });
   });
 
-  it("persists and restores only draftFields across close and reopen", async () => {
+  it("persists and restores only draftFields across close and reopen [FS-MDM-043]", async () => {
     const user = userEvent.setup();
     const first = renderWizard({ draftKey: "draft-restore-test" });
 
@@ -602,7 +602,7 @@ describe("ConfigWizard", () => {
     expect(within(stepper).getAllByRole("listitem")[0].getAttribute("aria-current")).toBe("step");
   });
 
-  it("opens ChangeReasonDialog and retries when server returns reason-required error on save with no reason", async () => {
+  it("opens ChangeReasonDialog and retries when server returns reason-required error on save with no reason [FS-MDM-039]", async () => {
     const user = userEvent.setup();
     const onSave = vi
       .fn()

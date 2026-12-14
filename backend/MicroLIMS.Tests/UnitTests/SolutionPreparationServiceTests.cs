@@ -175,6 +175,7 @@ public class SolutionPreparationServiceTests
     // --- Start ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-002")]
     public async Task Start_MobilePhase_WithoutMethod_Throws()
     {
         await using var db = NewDb();
@@ -188,6 +189,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-002")]
     public async Task Start_MobilePhase_MethodNotUsingSolution_Throws()
     {
         await using var db = NewDb();
@@ -216,6 +218,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-002")]
     public async Task Start_CopiesComponentsAndSnapshot()
     {
         await using var db = NewDb();
@@ -235,6 +238,7 @@ public class SolutionPreparationServiceTests
     // --- Save ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-003")]
     public async Task Save_LotOfOtherEntry_Throws()
     {
         await using var db = NewDb();
@@ -254,6 +258,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-003")]
     public async Task Save_ExpiredLot_Throws()
     {
         await using var db = NewDb();
@@ -272,6 +277,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-003")]
     public async Task Save_InsufficientLot_Throws()
     {
         await using var db = NewDb();
@@ -291,6 +297,7 @@ public class SolutionPreparationServiceTests
     // --- Complete ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-004")]
     public async Task Complete_DeductsStock_SetsCodeExpiryAndStatus()
     {
         await using var db = NewDb();
@@ -410,6 +417,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-004")]
     public async Task Complete_PhOutOfTolerance_Throws()
     {
         await using var db = NewDb();
@@ -450,6 +458,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-004")]
     public async Task Complete_WrongPassword_LeavesInProgress_NoStockChange()
     {
         await using var db = NewDb();
@@ -472,6 +481,7 @@ public class SolutionPreparationServiceTests
     // --- Cancel / Discard ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-005")]
     public async Task Cancel_RequiresReason_NoStockChange()
     {
         await using var db = NewDb();
@@ -530,6 +540,7 @@ public class SolutionPreparationServiceTests
     // --- Expiry ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-005")]
     public async Task GetById_PastExpiry_ShowsExpired_AndNotInAvailable()
     {
         await using var db = NewDb();
@@ -581,6 +592,7 @@ public class SolutionPreparationServiceTests
     // --- Traceability ---
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-001")]
     public async Task GetByLot_ListsPreparationsThatConsumedIt()
     {
         await using var db = NewDb();
@@ -794,6 +806,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-003")]
     public async Task WorkingSolution_RejectsPendingRejectedExpiredAndWrongRecipePreparations()
     {
         await using var db = NewDb();
@@ -884,6 +897,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-004")]
     public async Task Complete_SterilizationRequired_NeedsAWholeAutoclaveRecord()
     {
         await using var db = NewDb();
@@ -951,6 +965,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-006")]
     public async Task Release_Approve_MakesPreparationAvailable_AndRecordsSignature()
     {
         await using var db = NewDb();
@@ -991,6 +1006,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-006")]
     public async Task Release_Reject_NeedsComment_AndKeepsItOutOfAvailable()
     {
         await using var db = NewDb();
@@ -1015,6 +1031,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-006")]
     public async Task Release_ByThePreparer_Throws_NothingSigned()
     {
         await using var db = NewDb();
@@ -1033,6 +1050,7 @@ public class SolutionPreparationServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SOL-006")]
     public async Task Release_WrongPassword_LeavesPendingReview()
     {
         await using var db = NewDb();

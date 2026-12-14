@@ -114,7 +114,7 @@ describe("ScanField", () => {
     cleanup();
   });
 
-  it("selects an offered match and shows Selected {code} in status region", async () => {
+  it("selects an offered match and shows Selected {code} in status region [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({
@@ -134,7 +134,7 @@ describe("ScanField", () => {
     expect(screen.getByRole("status").textContent).toContain("Selected ML-2026-001");
   });
 
-  it("uses linkedEquipmentId for EquipmentAsset when comparing against offeredIds and selecting", async () => {
+  it("uses linkedEquipmentId for EquipmentAsset when comparing against offeredIds and selecting [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({
@@ -163,7 +163,7 @@ describe("ScanField", () => {
     expect(screen.getByRole("status").textContent).toContain("Selected INC-01");
   });
 
-  it("shows server blockedReason in alert and never selects when match is not usable", async () => {
+  it("shows server blockedReason in alert and never selects when match is not usable [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({
@@ -184,7 +184,7 @@ describe("ScanField", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("shows wrong type message with human-readable labels when entityType differs", async () => {
+  it("shows wrong type message with human-readable labels when entityType differs [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({
@@ -208,7 +208,7 @@ describe("ScanField", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("shows not offered message when match id is outside offeredIds", async () => {
+  it("shows not offered message when match id is outside offeredIds [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({
@@ -255,7 +255,7 @@ describe("ScanField", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("shows equipment with no link message when EquipmentAsset has linkedEquipmentId null", async () => {
+  it("shows equipment with no link message when EquipmentAsset has linkedEquipmentId null [FS-MDM-034]", async () => {
     const user = userEvent.setup();
     vi.mocked(labelService.resolveScan).mockResolvedValueOnce(
       makeResolveResponse({

@@ -97,6 +97,7 @@ public class WorkflowStateResolverTests
     // still open below).
     [InlineData(SampleStatus.Rejected, ApprovalStatus.Cancelled, "CANCELLED", "Cancelled")]
     [InlineData(SampleStatus.UnderApproval, ApprovalStatus.Cancelled, "CANCELLED", "Cancelled")]
+    [Trait("Requirement", "FS-PAT-013")]
     public void Resolve_ClosedSampleOrTest_IsLockedWithNoResultEntry(
         SampleStatus sampleStatus, ApprovalStatus testStatus, string expectedState, string expectedStatus)
     {

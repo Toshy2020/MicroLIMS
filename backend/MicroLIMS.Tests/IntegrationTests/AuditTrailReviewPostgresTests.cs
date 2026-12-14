@@ -154,6 +154,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
     public async Task Scope_is_fixed_at_start_and_later_entries_are_excluded()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -342,6 +343,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
     public async Task Sign_binds_signature_to_review_and_sets_outcome()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -416,6 +418,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
     public async Task Sign_by_other_user_refused()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -490,6 +493,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
     public async Task Signed_review_rejects_new_findings()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -527,6 +531,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
     public async Task Signed_review_update_and_delete_rejected_by_trigger()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -582,6 +587,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
     public async Task Finding_delete_rejected_by_trigger()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -620,6 +626,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
     public async Task Close_finding_once_only()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -760,6 +767,7 @@ public class AuditTrailReviewPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
     public async Task Closed_finding_cannot_be_reopened_by_trigger()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];

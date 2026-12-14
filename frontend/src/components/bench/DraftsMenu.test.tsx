@@ -109,7 +109,7 @@ describe("DraftsMenu", () => {
     await waitFor(async () => expect(await draftStore.get(7, draft.formKey, draft.recordKey)).toBeUndefined());
   });
 
-  it("shows \"Another user has unsaved entries on this tablet\" when countOtherUsers > 0, with no detail", async () => {
+  it("shows \"Another user has unsaved entries on this tablet\" when countOtherUsers > 0, with no detail [FS-NTF-030]", async () => {
     const user = userEvent.setup();
     await draftStore.put(makeDraft({ userId: 8, title: "Secret title", values: { v: "secret" } }));
     renderMenu();
@@ -120,7 +120,7 @@ describe("DraftsMenu", () => {
     expect(screen.queryByText("Secret title")).toBeNull();
   });
 
-  it("expired drafts are purged at start and the user is told how many", async () => {
+  it("expired drafts are purged at start and the user is told how many [FS-NTF-030]", async () => {
     await draftStore.put(makeDraft({ userId: 7, recordKey: "old1", values: {}, updatedAtDevice: "2031-03-01T00:00:00.000Z" }));
     await draftStore.put(makeDraft({ userId: 8, recordKey: "old2", values: {}, updatedAtDevice: "2031-03-02T00:00:00.000Z" }));
     await draftStore.put(makeDraft({ userId: 7, recordKey: "fresh", values: {}, updatedAtDevice: "2031-03-04T11:00:00.000Z" }));
@@ -133,7 +133,7 @@ describe("DraftsMenu", () => {
     expect(await draftStore.listForUser(8)).toEqual([]);
   });
 
-  it("uses the retention the server returns", async () => {
+  it("uses the retention the server returns [FS-NTF-030]", async () => {
     vi.mocked(clientSettingsService.get).mockResolvedValue({ benchDraftRetentionHours: 2, features: [] });
     await draftStore.put(makeDraft({ userId: 7, recordKey: "three-hours", values: {}, updatedAtDevice: "2031-03-04T09:00:00.000Z" }));
     renderMenu();

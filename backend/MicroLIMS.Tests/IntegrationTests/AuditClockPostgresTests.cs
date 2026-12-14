@@ -18,6 +18,7 @@ public class AuditClockPostgresTests
     public AuditClockPostgresTests(PostgresTestFixture fixture) => _fixture = fixture;
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-001")]
     public async Task AuditRows_AreStampedByTheInjectedClock_InUtc()
     {
         var name = "Clock organism " + Guid.NewGuid().ToString("N")[..8];

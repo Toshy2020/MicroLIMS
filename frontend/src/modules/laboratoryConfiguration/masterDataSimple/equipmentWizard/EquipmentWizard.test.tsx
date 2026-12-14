@@ -146,7 +146,7 @@ describe("EquipmentWizard", () => {
     expect(EquipmentConfigurationService.getEquipmentById).toHaveBeenCalledWith(source.id);
   });
 
-  it("shows only the chosen type's settings", async () => {
+  it("shows only the chosen type's settings [FS-MDM-045]", async () => {
     const user = userEvent.setup();
     renderWizard();
     const dialog = await screen.findByRole("dialog");
@@ -173,7 +173,7 @@ describe("EquipmentWizard", () => {
     expect(within(dialog).getByLabelText("Connection Settings (optional)")).toBeTruthy();
   });
 
-  it("drops a set point typed for an incubator when the type changes to one without it", async () => {
+  it("drops a set point typed for an incubator when the type changes to one without it [FS-MDM-045]", async () => {
     const user = userEvent.setup();
     renderWizard();
     const dialog = await screen.findByRole("dialog");
@@ -207,7 +207,7 @@ describe("EquipmentWizard", () => {
     expect(within(dialog).queryByLabelText(/Set Point Temp/)).toBeNull();
   });
 
-  it("requires a section when the user has several, and not when editing", async () => {
+  it("requires a section when the user has several, and not when editing [FS-MDM-045]", async () => {
     const user = userEvent.setup();
     renderWizard({ mySections: [micro, env] });
     const dialog = await screen.findByRole("dialog");
@@ -230,7 +230,7 @@ describe("EquipmentWizard", () => {
     expect(within(editDialog).getByLabelText(/Set Point Temp/)).toBeTruthy();
   });
 
-  it("requires CDS software for HPLC equipment on the settings step", async () => {
+  it("requires CDS software for HPLC equipment on the settings step [FS-MDM-045]", async () => {
     const user = userEvent.setup();
     renderWizard({ editing: { ...source, type: "Hplc", cdsSoftware: null, setPointTemperature: null } });
     const dialog = await screen.findByRole("dialog");
@@ -240,7 +240,7 @@ describe("EquipmentWizard", () => {
     expect(within(dialog).queryByLabelText(/Calibration Due Date/)).toBeNull();
   });
 
-  it("New from existing pre-fills type and settings, leaves code, calibration date and documents empty, and saves only after confirmation", async () => {
+  it("New from existing pre-fills type and settings, leaves code, calibration date and documents empty, and saves only after confirmation [FS-MDM-042]", async () => {
     const user = userEvent.setup();
     const { onSaved } = renderWizard({ copyFrom: source });
     const dialog = await screen.findByRole("dialog");
@@ -280,7 +280,7 @@ describe("EquipmentWizard", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(99));
   });
 
-  it("asks for a reason when equipment with open work is edited, then sends it with the update", async () => {
+  it("asks for a reason when equipment with open work is edited, then sends it with the update [FS-MDM-045]", async () => {
     vi.mocked(masterDataUsageService.getUsage).mockResolvedValue({
       type: "Equipment",
       id: 10,
@@ -323,7 +323,7 @@ describe("EquipmentWizard", () => {
     }
   });
 
-  it("after 409 conflict, reloads version 8 and sends version 8 on retry", async () => {
+  it("after 409 conflict, reloads version 8 and sends version 8 on retry [FS-MDM-045]", async () => {
     const conflictErr = new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
       status: 409,
       statusText: "Conflict",

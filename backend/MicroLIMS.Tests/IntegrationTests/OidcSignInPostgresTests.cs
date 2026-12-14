@@ -182,6 +182,7 @@ public class OidcSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-024")]
     public async Task Start_CreatesPendingRequest_ReturnsAuthorizeUriWithPkceAndNonce()
     {
         var clock = new MutableTimeProvider(BaseUtc);
@@ -432,6 +433,7 @@ public class OidcSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-024")]
     public async Task Callback_ReusedPendingState_Refuses()
     {
         var clock = new MutableTimeProvider(BaseUtc);
@@ -580,6 +582,7 @@ public class OidcSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-024")]
     public async Task Exchange_SameCodeTwice_SecondFails()
     {
         var clock = new MutableTimeProvider(BaseUtc);
@@ -701,6 +704,7 @@ public class OidcSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-023")]
     public async Task SsoEndpoints_WhenModeOff_Return404()
     {
         var clock = new MutableTimeProvider(BaseUtc);

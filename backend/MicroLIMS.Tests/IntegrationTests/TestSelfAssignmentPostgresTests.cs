@@ -235,6 +235,7 @@ public class TestSelfAssignmentPostgresTests
     // ---- take ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Take_AssignsToCaller_WritesAuditRow_FromUnassignedToCallerName()
     {
         User analyst;
@@ -261,6 +262,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Take_SettingOff_Throws()
     {
         User analyst, head;
@@ -321,6 +323,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Take_NotMemberOfSection_Throws()
     {
         User viewAllNonMember, outsider;
@@ -376,6 +379,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Take_SupersededClosedOrOutsourcedTest_Throws()
     {
         User analyst;
@@ -398,6 +402,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Take_TwoContextsConcurrently_ExactlyOneSucceeds_OneAuditRow()
     {
         User winner, loser;
@@ -473,6 +478,7 @@ public class TestSelfAssignmentPostgresTests
     // ---- release ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Release_BeforeAnyRecord_Unassigns_Audited()
     {
         User analyst;
@@ -523,6 +529,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Release_AfterAnyRecordByCallerOnTheSample_Throws()
     {
         User analyst;
@@ -583,6 +590,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Release_TestAssignedByASectionHead_Throws()
     {
         User analyst, head;
@@ -616,6 +624,7 @@ public class TestSelfAssignmentPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task Release_LastTakeWasByAnotherUser_Throws()
     {
         // No normal path leaves a test assigned to one analyst while the last assignment row is another user's take
@@ -656,6 +665,7 @@ public class TestSelfAssignmentPostgresTests
     // ---- My Work groups ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-009")]
     public async Task AvailableGroup_ShowsUnassignedInMySections_WithTakeAction_HiddenWhenSettingOff()
     {
         User analyst, head;

@@ -37,7 +37,7 @@ function ShellWithBenchDialog() {
 }
 
 describe("UpdatePrompt", () => {
-  it("UpdatePrompt shows \"A new version is available.\" with Reload; does not appear while a bench dialog is open; appears after it closes", async () => {
+  it("UpdatePrompt shows \"A new version is available.\" with Reload; does not appear while a bench dialog is open; appears after it closes [FS-NTF-033]", async () => {
     const user = userEvent.setup();
     renderWithTheme(<ShellWithBenchDialog />, { bench: true });
 
@@ -57,7 +57,7 @@ describe("UpdatePrompt", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
   });
 
-  it("Reload is never called without a click", async () => {
+  it("Reload is never called without a click [FS-NTF-033]", async () => {
     const user = userEvent.setup();
     const reload = vi.fn();
     renderWithTheme(<UpdatePrompt />, { bench: true });

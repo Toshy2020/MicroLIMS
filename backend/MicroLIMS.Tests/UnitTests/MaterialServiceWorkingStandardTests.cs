@@ -41,6 +41,7 @@ public class MaterialServiceWorkingStandardTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-007")]
     public async Task Update_WorkingStandardLot_Refused()
     {
         await using var db = NewDb();

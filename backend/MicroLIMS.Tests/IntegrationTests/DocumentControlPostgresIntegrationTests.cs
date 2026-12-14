@@ -30,6 +30,7 @@ public class DocumentControlPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-004")]
     public async Task AuditLogs_Update_ThrowsPostgresException()
     {
         await using var db = _fixture.CreateDbContext();
@@ -59,6 +60,7 @@ public class DocumentControlPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-004")]
     public async Task AuditLogs_Delete_ThrowsPostgresException()
     {
         await using var db = _fixture.CreateDbContext();
@@ -163,6 +165,7 @@ public class DocumentControlPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SIG-005")]
     public async Task ElectronicSignatures_Update_ThrowsPostgresException()
     {
         await using var db = _fixture.CreateDbContext();
@@ -194,6 +197,7 @@ public class DocumentControlPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SIG-005")]
     public async Task ElectronicSignatures_Delete_ThrowsPostgresException()
     {
         await using var db = _fixture.CreateDbContext();

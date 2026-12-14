@@ -19,6 +19,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     private const string Cause = "Documented assignable cause.";
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-007")]
     public async Task Conclusion_and_reopening_preserve_signed_history()
     {
         var world = await ArrangeAsync();
@@ -78,6 +79,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Conclusion_refuses_unanswered_items()
     {
         var world = await ArrangeAsync(snapshot: """{"items":[{"phase":2,"key":"check"}]}""");
@@ -85,6 +87,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Invalidated_without_signed_plan_refused()
     {
         var world = await ArrangeAsync();
@@ -92,6 +95,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task No_cause_found_cannot_invalidate()
     {
         var world = await ArrangeAsync(noCause: true);
@@ -113,6 +117,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Wrong_password_leaves_conclusion_unchanged()
     {
         var world = await ArrangeAsync();
@@ -120,6 +125,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Signer_who_performed_an_investigated_test_refused()
     {
         var world = await ArrangeAsync(performerIsHead: true);
@@ -137,6 +143,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Conclusion_refused_until_every_planned_retest_sample_is_reviewed()
     {
         var world = await ArrangeAsync();
@@ -145,6 +152,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Signer_who_performed_a_retest_refused()
     {
         var world = await ArrangeAsync();
@@ -153,6 +161,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Awaiting_retest_uses_phase_one_cause_and_preserves_result_bytes()
     {
         var world = await ArrangeAsync(status: OosInvestigationStatus.AwaitingRetest);
@@ -203,6 +212,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Phase_two_entries_require_phase_and_an_investigation_local_hypothesis()
     {
         var early = await ArrangeAsync(status: OosInvestigationStatus.PhaseOne);
@@ -244,6 +254,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-003")]
     public async Task Manual_open_requires_a_reviewed_failing_section_and_is_audited()
     {
         var world = await ArrangeAsync(createInvestigation: false);
@@ -427,6 +438,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-006")]
     public async Task Confirmed_reverses_invalidation_from_signed_phase_one_after_failing_retest()
     {
         var world = await SignPhaseOneErrorAsync();
@@ -542,10 +554,12 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-007")]
     public Task Reopening_reverses_invalidation_and_allows_confirmation() =>
         AssertReopenThenConcludeAsync(OosConclusion.Confirmed);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-007")]
     public Task Reopening_reverses_invalidation_and_can_reapply_it() =>
         AssertReopenThenConcludeAsync(OosConclusion.Invalidated);
 
@@ -593,6 +607,7 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-007")]
     public async Task Reopening_refusals_preserve_conclusion_signature_and_flags()
     {
         var world = await ArrangeAsync();

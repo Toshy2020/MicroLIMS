@@ -94,6 +94,7 @@ public class StaleFormPostgresIntegrationTests
 
     // Same rule on a record loaded with FindAsync (the item form).
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-002")]
     public async Task ItemEdit_FromAStaleForm_IsRefused()
     {
         int id;

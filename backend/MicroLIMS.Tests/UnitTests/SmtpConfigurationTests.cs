@@ -231,6 +231,7 @@ public class SmtpConfigurationTests
     // =========================================================================
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-007")]
     public async Task RequestPasswordResetAsync_WhenUserHasEmail_DispatchesResetEmailWithToken()
     {
         var db = CreateDbContext();

@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe("RecordChangedBanner", () => {
-  it("banner appears on a signal from another user", async () => {
+  it("banner appears on a signal from another user [FS-NTF-021]", async () => {
     const connection = createFakeLiveConnection();
     await mount(connection, <Harness id={101} onReload={vi.fn()} />);
     expect(screen.queryByRole("status")).toBeNull();
@@ -83,7 +83,7 @@ describe("RecordChangedBanner", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("not for this tab's own save", async () => {
+  it("not for this tab's own save [FS-NTF-021]", async () => {
     const connection = createFakeLiveConnection();
     await mount(connection, <Harness id={103} onReload={vi.fn()} />);
 
@@ -127,7 +127,7 @@ describe("RecordChangedBanner", () => {
     expect(screen.getByRole("status")).toBeTruthy();
   });
 
-  it("Reload with a dirty form asks to discard unsaved changes with Cancel focused", async () => {
+  it("Reload with a dirty form asks to discard unsaved changes with Cancel focused [FS-NTF-021]", async () => {
     const user = userEvent.setup();
     const onReload = vi.fn();
     const connection = createFakeLiveConnection();
@@ -163,7 +163,7 @@ describe("RecordChangedBanner", () => {
     expect(screen.queryByText("Discard your unsaved changes?")).toBeNull();
   });
 
-  it("the page never reloads by itself and form values are untouched while the banner shows", async () => {
+  it("the page never reloads by itself and form values are untouched while the banner shows [FS-NTF-021]", async () => {
     const user = userEvent.setup();
     const onReload = vi.fn();
     const connection = createFakeLiveConnection();

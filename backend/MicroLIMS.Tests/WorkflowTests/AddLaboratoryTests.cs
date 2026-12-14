@@ -86,6 +86,7 @@ public class AddLaboratoryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-008")]
     public async Task AddLab_CreatesTheLabsOrdersOnTheSameSample()
     {
         var (db, item, micro, fp, userId) = await SeedAsync();
@@ -167,6 +168,7 @@ public class AddLaboratoryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-008")]
     public async Task AddLab_LabWithNoTestsForItem_IsRefused()
     {
         var db = NewDb();
@@ -193,6 +195,7 @@ public class AddLaboratoryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-008")]
     public async Task AddLab_RecordsSignatureAndEvent()
     {
         var (db, item, micro, fp, userId) = await SeedAsync();

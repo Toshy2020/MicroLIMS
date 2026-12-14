@@ -48,6 +48,8 @@ public class UserUiStatePostgresTests
         new(db, clock ?? new FixedTimeProvider(FixedNow));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-015")]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task Set_Get_Remove_RoundTrip()
     {
         var userId = await CreateUserAsync();
@@ -96,6 +98,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task UserCannotSeeAnotherUsersKeys()
     {
         var userA = await CreateUserAsync();
@@ -176,6 +179,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task ValueOver2Kb_Rejected()
     {
         var userId = await CreateUserAsync();
@@ -193,6 +197,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task Key101_Rejected()
     {
         var userId = await CreateUserAsync();
@@ -219,6 +224,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task The100thNewKey_IsAccepted()
     {
         var userId = await CreateUserAsync();
@@ -238,6 +244,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-038")]
     public async Task Controller_ActsOnTheCallersIdFromClaims()
     {
         var caller = await CreateUserAsync();
@@ -287,6 +294,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-014")]
     public void Version_ReturnsAssemblyInformationalVersion()
     {
         var controller = new SystemVersionController(new StubEnvironment("Staging"));

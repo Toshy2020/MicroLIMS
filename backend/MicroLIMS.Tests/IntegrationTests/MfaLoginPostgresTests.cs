@@ -244,6 +244,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Login_UserWithActiveCredential_ReturnsChallenge_NoTokens_NoRefreshTokenRow()
     {
         var (userId, username, _) = await SeedUserWithCredentialAsync();
@@ -280,6 +281,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Verify_CorrectCode_IssuesTokens_SetsMfaVerified_UpdatesLastAcceptedStep_RecordsMfaVerifiedEvent()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();
@@ -418,6 +420,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-022")]
     public async Task Verify_FifthWrongCode_LocksAccount_AndChallengeIsDead()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();
@@ -472,6 +475,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Verify_ExpiredChallenge_Fails()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();
@@ -504,6 +508,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Verify_ConsumedChallenge_Fails()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();
@@ -601,6 +606,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-018")]
     public async Task Login_RequiredRole_NotEnrolled_AfterGrace_ReturnsEnrolmentRequired_NoTokens()
     {
         var expiredSince = BaseUtc.UtcDateTime.AddDays(-8);
@@ -719,6 +725,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-020")]
     public async Task Verify_TrustDevice_ReturnsDeviceToken_StoresOnlyHash_ExpiresAfterConfiguredHours()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();
@@ -886,6 +893,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-020")]
     public async Task Login_WithAnotherUsersDeviceToken_AsksCode()
     {
         var (_, usernameA, secretA) = await SeedUserWithCredentialAsync();
@@ -978,6 +986,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-019")]
     public async Task Verify_RecoveryCode_Succeeds_MarksUsed_ReturnsRemainingCount()
     {
         var (userId, username, _) = await SeedUserWithCredentialAsync();
@@ -1030,6 +1039,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-019")]
     public async Task Verify_RecoveryCodeTwice_SecondFails()
     {
         var (userId, username, _) = await SeedUserWithCredentialAsync();
@@ -1118,6 +1128,7 @@ public class MfaLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-022")]
     public async Task Verify_WrongCode_WritesFailedLoginHistoryRow()
     {
         var (userId, username, secret) = await SeedUserWithCredentialAsync();

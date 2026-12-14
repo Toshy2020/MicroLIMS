@@ -67,6 +67,7 @@ public class CryovialApprovalTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-004")]
     public async Task ApproveAsync_RecordsApproverTimestampAndSignature()
     {
         await using var db = NewDb();
@@ -89,6 +90,7 @@ public class CryovialApprovalTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-004")]
     public async Task ApproveAsync_PreparerCannotApproveTheirOwnBatch()
     {
         await using var db = NewDb();
@@ -105,6 +107,7 @@ public class CryovialApprovalTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-004")]
     public async Task ApproveAsync_WrongPassword_LeavesBatchPending()
     {
         await using var db = NewDb();
@@ -120,6 +123,7 @@ public class CryovialApprovalTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-004")]
     public async Task ApproveAsync_Reject_DestroysBatch()
     {
         await using var db = NewDb();

@@ -197,6 +197,7 @@ public class CapturedValuePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-020")]
     public async Task Reading_path_stores_provenance_and_reading_use()
     {
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero));
@@ -252,6 +253,7 @@ public class CapturedValuePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-020")]
     public async Task Typed_path_on_connected_field_requires_equipment_and_reason_between_10_and_1000_chars()
     {
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 25, 11, 0, 0, TimeSpan.Zero));
@@ -363,6 +365,7 @@ public class CapturedValuePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-INS-018")]
     public async Task Reading_validation_refuses_unstable_unreadable_used_other_section_wrong_type_and_expired_calibration_and_accepts_null_due_date()
     {
         var now = new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);

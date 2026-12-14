@@ -16,6 +16,7 @@ public class SectionHeadQueueBuilderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-005")]
     public void ReviewQueue_SortsOldestFirst_AndNamesAssignedAnalyst()
     {
         var young = Entry(1, Now.AddHours(-2), new TestOrder { Id = 10, TestCode = "TAMC", AssignedAnalystId = 5 });
@@ -32,6 +33,7 @@ public class SectionHeadQueueBuilderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-005")]
     public void ReviewQueue_FallsBackToResultRecordSnapshotName_WhenNoAssignee()
     {
         var entry = Entry(1, Now.AddHours(-1), new TestOrder { Id = 10, TestCode = "TAMC" });
@@ -43,6 +45,7 @@ public class SectionHeadQueueBuilderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-005")]
     public void DelayedAttentionItems_OnlyIncludeItemsOlderThan24Hours()
     {
         var q = SectionHeadQueueBuilder.BuildReviewQueue(
@@ -55,6 +58,7 @@ public class SectionHeadQueueBuilderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-005")]
     public void RetestAttentionItems_NameTheOriginSample_WhenItIsKnown()
     {
         var withOrigin = new Sample { Id = 1, ReferenceNumber = "S-1", OriginSampleId = 99, ReceivedAt = Now, TestOrders = { new TestOrder { TestCode = "A" }, new TestOrder { TestCode = "B", IsSuperseded = true } } };

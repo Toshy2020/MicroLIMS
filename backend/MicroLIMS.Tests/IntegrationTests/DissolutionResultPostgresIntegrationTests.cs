@@ -22,6 +22,8 @@ public class DissolutionResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-006")]
+    [Trait("Requirement", "FS-PHY-007")]
     public async Task Dissolution_PostgresEndToEnd_Stage1NextStageRequired_Stage2CompliesAndFinalized()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

@@ -255,6 +255,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-027")]
     public async Task OidcMode_DirectoryUser_CorrectSigningPassword_IsRefused_GenericMessage_NoTokens_NoLockoutIncrement()
     {
         var clock = new FakeTimeProvider(BaseUtc);
@@ -316,6 +317,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-027")]
     public async Task OidcMode_EmergencyAccount_PasswordThenCode_Succeeds_RecordsEvent_EmailsAdministrators()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -377,6 +379,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-027")]
     public async Task EmergencyLogin_IgnoresTrustedDeviceToken_AlwaysAsksCode()
     {
         var clock = new FakeTimeProvider(BaseUtc);
@@ -460,6 +463,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-027")]
     public async Task MarkEmergency_FourthAccount_Throws()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -484,6 +488,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-028")]
     public async Task SwitchOn_WithoutConnectionTest_Refused()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -506,6 +511,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-028")]
     public async Task SwitchOn_WithoutEmergencyAccount_Refused()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -531,6 +537,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-028")]
     public async Task SwitchOn_ActingAdminNotLinked_Refused()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -587,6 +594,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-028")]
     public async Task SwitchOff_IsAlwaysAllowed()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>
@@ -741,6 +749,7 @@ public class SsoLocalLoginPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-028")]
     public async Task SwitchOn_TestPassedThenConfigurationChanged_Refused()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>

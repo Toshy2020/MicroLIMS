@@ -216,6 +216,7 @@ public class PathogenMultiLocationConfirmationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-003")]
     public async Task SavePrimaryObservations_NoGrowth_ResolvesDirectlyToNotDetected()
     {
         var (db, sampleId, orderId, locIds) = SetupSalmonellaBatchEnvironment();
@@ -247,6 +248,7 @@ public class PathogenMultiLocationConfirmationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-004")]
     public async Task GetEligibleLocationsForConfirmation_ExcludesNoGrowthLocations()
     {
         var (db, sampleId, orderId, locIds) = SetupSalmonellaBatchEnvironment();
@@ -296,6 +298,7 @@ public class PathogenMultiLocationConfirmationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-004")]
     public async Task StartSharedConfirmatorySetup_IncorrectMediaCount_ThrowsInvalidMediaCount()
     {
         var (db, sampleId, orderId, locIds) = SetupSalmonellaBatchEnvironment();
@@ -352,6 +355,7 @@ public class PathogenMultiLocationConfirmationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-004")]
     public async Task StartSharedConfirmatorySetup_IncubatorOutsideAChosenMediumRange_Throws()
     {
         var (db, sampleId, orderId, locIds) = SetupSalmonellaBatchEnvironment();
@@ -380,6 +384,7 @@ public class PathogenMultiLocationConfirmationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-005")]
     public async Task ConfirmatoryPlateReadings_MultiMediaAgreement_EvaluatesCorrectly()
     {
         var (db, sampleId, orderId, locIds) = SetupSalmonellaBatchEnvironment();

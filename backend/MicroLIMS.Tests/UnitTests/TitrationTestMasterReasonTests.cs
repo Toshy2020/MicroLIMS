@@ -34,6 +34,7 @@ public class TitrationTestMasterReasonTests
         new(s.Test.Code, displayName ?? s.Test.DisplayName, TitrationEquivalencyFactor: factor) { ChangeReason = reason };
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-010")]
     public async Task ChangingEquivalencyFactor_WithoutReason_Refused()
     {
         var (db, s, svc) = Setup();
@@ -43,6 +44,7 @@ public class TitrationTestMasterReasonTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-010")]
     public async Task ChangingEquivalencyFactor_WithReason_SavesAndAudits()
     {
         var (db, s, svc) = Setup();
@@ -59,6 +61,7 @@ public class TitrationTestMasterReasonTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-010")]
     public async Task ChangingMoistureRole_OnAGravimetricLossTest_NeedsReasonAndIsAudited()
     {
         var (db, s, svc) = Setup();

@@ -45,11 +45,14 @@ export function checkManual(documentsDir, warn = console.warn) {
 const notice = "Template. Not an approved procedure until completed and approved by the site.";
 const headings = ["Purpose", "Scope", "Responsibilities", "Definitions", "Procedure", "Records", "References", "Change history"];
 const settingsFile = "backend/MicroLIMS.Application/Services/SystemSettings/SystemSettingDefinitions.cs";
+const integerSetting = (key) => new RegExp(
+  "new\\(SystemSettingKeys\\." + key + ',\\s*\\w+,\\s*SystemSettingValueType.Integer,\\s*"(\\d+)"',
+);
 const definitions = [
   ["Password minimum length", "backend/MicroLIMS.Shared/Validation/PasswordPolicy.cs", /\bconst int MinimumLength\s*=\s*(\d+)\s*;/],
-  ...["LockoutDurationMinutes", "LockoutMaxFailedAttempts"].map((key) => [
-    key, settingsFile, new RegExp("new\\(SystemSettingKeys\\." + key + ',\\s*\\w+,\\s*SystemSettingValueType.Integer,\\s*"(\\d+)"'),
-  ]),
+  ["security.password.minimumLength", settingsFile, integerSetting("PasswordMinimumLength")],
+  ["LockoutDurationMinutes", settingsFile, integerSetting("LockoutDurationMinutes"), "security.lockout.durationMinutes"],
+  ["LockoutMaxFailedAttempts", settingsFile, integerSetting("LockoutMaxFailedAttempts"), "security.lockout.maxFailedAttempts"],
   ["Idle timeout", "frontend/src/hooks/useIdleTimeout.ts", /\bconst IDLE_TIMEOUT_MS\s*=\s*(\d+)\s*\*\s*60\s*\*\s*1000\s*;/],
 ];
 
@@ -64,22 +67,29 @@ export function checkSopTemplates(documentsDir, repoRoot) {
     headings.forEach((title, i) => {
       const expected = "## " + (i + 1) + ". " + title;
       const index = lines.indexOf(expected);
-      if (index <= previous) errors.push(name + " missing or out-of-order heading " + expected);
+      if (index <= previous) errors.push(name + ":" + (index < 0 ? 1 : index + 1) + " missing or out-of-order heading " + expected);
       previous = Math.max(previous, index);
     });
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
       if (!/\bcurrent default\b/i.test(line)) continue;
-      const definition = definitions.find(([key]) => line.toLowerCase().includes(key.toLowerCase()));
-      if (!definition) {
-        errors.push(name + " unknown current default: " + line);
+      const declaration = /^(.*?)\s+—\s+current default\s+(\d+)(?:\s+[^—]+?)?\s+—\s+confirm\s*$/i.exec(line);
+      const location = name + ":" + (index + 1);
+      if (!declaration) {
+        errors.push(location + " malformed current default declaration");
         continue;
       }
-      const [key, file, pattern] = definition;
+      const label = declaration[1].trim().replace(/^[-*]\s+/, "").replaceAll("`", "");
+      const definition = definitions.find(([key, , , alias]) => label === key || label === alias);
+      if (!definition) {
+        errors.push(location + " unknown current default: " + label);
+        continue;
+      }
+      const [, file, pattern] = definition;
       const code = path.join(repoRoot, file);
       const expected = fs.existsSync(code) ? pattern.exec(fs.readFileSync(code, "utf8"))?.[1] : undefined;
-      const stated = /\bcurrent default\s+(\d+)\b/i.exec(line)?.[1];
-      if (expected === undefined) errors.push(name + " default pattern for " + key + " not found in " + file);
-      else if (stated !== expected) errors.push(name + " " + key + " says " + (stated ?? "(missing number)") + ", code says " + expected);
+      const stated = declaration[2];
+      if (expected === undefined) errors.push(location + " default pattern for " + label + " not found in " + file);
+      else if (stated !== expected) errors.push(location + " " + label + " says " + stated + ", code says " + expected);
     }
   }
   return errors;

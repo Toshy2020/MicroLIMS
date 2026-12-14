@@ -79,7 +79,7 @@ The **User Management** screen displays:
 **Reset Password via Email** (button **Send Reset Link**) starts the e-mail reset. The confirmation is shown even when the user has no e-mail on file, and the reset cannot be completed in the application (see the reviewer notes below).
 
 #### System behavior
-- Each of these actions is recorded in the audit trail with the administrator and, where entered, the reason. None of them is signed.
+- Each of these actions is recorded in the audit trail with the administrator and, where entered, the reason. Changing another user's role is also electronically signed: it needs the administrator's password and a reason. The other actions are not signed.
 - A role change to a different role type makes the user's open session refused at the next request. Other role or permission changes reach the user with their next access token (up to 15 minutes). Existing sessions are not ended.
 
 #### Validation
@@ -88,7 +88,7 @@ The **User Management** screen displays:
 - "Selected Role and a Reason are required for role change."
 - "A reason is required to change a user's role."
 - "A reason is required to disable a user account."
-- "A reason is required for admin-assisted password recovery."
+- "A reason is required for administrator-assisted password recovery."
 
 #### Status
 - Account status: **Active** or **Disabled**.
@@ -110,9 +110,9 @@ The **User Management** screen displays:
 #### What happens next
 The user table refreshes and shows the new status and role.
 
-> **Note for reviewers:** Role and user changes are audited but not signed and need no second person; account creation has no approval step. (GAP-009)
+> **Note for reviewers:** A user's role change is electronically signed, but no change needs a second person and account creation has no approval step. Other user changes are audited but not signed. (GAP-009)
 
-> **Note for reviewers:** "Forgot password?" cannot be completed in the application; ask an administrator for an admin-assisted recovery code. The on-screen text mentions a reset link, but none is sent. (GAP-100)
+> **Note for reviewers:** "Forgot password?" cannot be completed in the application: the e-mail carries a reset token, but no screen accepts it. Ask an administrator for an admin-assisted recovery code. (GAP-100)
 
 > **Note for reviewers:** The role-change audit entry shows the new role id as the previous value. (GAP-112)
 
@@ -128,7 +128,7 @@ Create custom roles, choose which permissions each role has, and edit existing r
 Requires the *Role & permission management* permission (`Roles.Manage`, by default: System Administrator).
 
 #### Before you start
-- Decide which of the four base role types (System Administrator, Section Head, Reviewer, Analyst) the new role should behave like.
+- Decide which of the seven base role types in [chapter 4](04-roles-permissions.md) the new role should behave like.
 
 #### What you see
 ![SS-392: Role Detail & Permission Matrix](../../Screenshots/ss-392-role-permission-matrix.png)
@@ -152,7 +152,7 @@ Clicking a role opens its detail screen:
 ##### 1. Creating a custom role
 1. On the **Roles** screen, click **Create Role**.
 2. **Name**: enter the **Role Name** (required) and optionally a **Description**. Click **Next**.
-3. **Base Type**: choose **SystemAdministrator**, **SectionHead**, **Reviewer** or **Analyst** (default **Analyst**). Click **Next**.
+3. **Base Type**: choose from System Administrator, Section Head, Reviewer, Analyst, QC Manager, QA or R&D Manager. The default is Analyst. Click **Next**.
 4. **Permissions**: optionally select a role under **Or clone permissions from any existing role:**, then tick or untick permissions. Click **Next**.
 5. **Review**: check the summary and click **Create Role**.
 

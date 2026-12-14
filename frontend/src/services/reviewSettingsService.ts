@@ -13,7 +13,18 @@ export interface ReviewSettingsDto {
 export const NEAR_EXPIRY_DAYS_MIN = 1;
 export const NEAR_EXPIRY_DAYS_MAX = 365;
 
+export interface ConfigurableReviewSection {
+  sectionId: number;
+  sectionName: string;
+}
+
 export const reviewSettingsService = {
+  async getSections(signal?: AbortSignal): Promise<ConfigurableReviewSection[]> {
+    const res = await apiClient.get<ApiResponse<ConfigurableReviewSection[]>>("/review/settings/sections", { signal });
+    if (!res.data.data) throw new Error("The review sections response was empty.");
+    return res.data.data;
+  },
+
   async get(sectionId: number, signal?: AbortSignal): Promise<ReviewSettingsDto> {
     const res = await apiClient.get<ApiResponse<ReviewSettingsDto>>(`/review/settings/${sectionId}`, { signal });
     if (!res.data.data) throw new Error("The review settings response was empty.");

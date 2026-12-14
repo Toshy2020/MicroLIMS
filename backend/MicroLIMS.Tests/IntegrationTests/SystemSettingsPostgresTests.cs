@@ -23,6 +23,7 @@ public class SystemSettingsPostgresTests
     public SystemSettingsPostgresTests(PostgresTestFixture fixture) => _fixture = fixture;
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-008")]
     public async Task VersionsTable_RejectsUpdateDeleteAndTruncate()
     {
         await using var db = _fixture.CreateDbContext();

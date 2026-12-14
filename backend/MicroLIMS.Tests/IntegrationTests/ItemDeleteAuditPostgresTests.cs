@@ -17,6 +17,7 @@ public partial class ChangeControlGatePostgresTests
     private const string ItemDeleteReason = "Remove an unused test item";
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-003")]
     public async Task Deleting_unused_item_audits_every_removed_row()
     {
         var clock = new MutableClock(BaseNow);
@@ -51,6 +52,7 @@ public partial class ChangeControlGatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-003")]
     public async Task Item_with_sample_refused_and_nothing_audited()
     {
         var clock = new MutableClock(BaseNow);

@@ -27,6 +27,7 @@ public class QualityGenericCreateRemovedTests
     [InlineData("ChangeControl")]
     [InlineData("Complaint")]
     [InlineData("Deviation")]
+    [Trait("Requirement", "FS-QLT-001")]
     public void No_POST_route_can_bind_api_quality_type_as_a_generic_create(string type)
     {
         var generic = PostRoutes().Where(r =>

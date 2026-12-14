@@ -92,6 +92,7 @@ public class WorkingStandardSignOffTests
     private static WorkingStandardSignRequest Sign() => new(Password, null);
 
     [Fact]
+    [Trait("Requirement", "FS-WST-006")]
     public async Task Review_BySubmitter_Throws()
     {
         var c = await NewCtxAsync();
@@ -110,6 +111,7 @@ public class WorkingStandardSignOffTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-006")]
     public async Task Approve_ByReviewer_Throws()
     {
         var c = await NewCtxAsync();
@@ -120,6 +122,7 @@ public class WorkingStandardSignOffTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-007")]
     public async Task Approve_Initial_CreatesWorkingStandardLot()
     {
         var c = await NewCtxAsync();
@@ -167,6 +170,7 @@ public class WorkingStandardSignOffTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-006")]
     public async Task Return_ClearsResultsAndGoesToDraft()
     {
         var c = await NewCtxAsync();
@@ -184,6 +188,7 @@ public class WorkingStandardSignOffTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-006")]
     public async Task RejectAtReview_RecordsReasonAndSignature()
     {
         var c = await NewCtxAsync();
@@ -197,6 +202,7 @@ public class WorkingStandardSignOffTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-006")]
     public async Task WrongPassword_NoStateChange()
     {
         var c = await NewCtxAsync();

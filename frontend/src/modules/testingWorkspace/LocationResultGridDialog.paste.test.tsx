@@ -226,7 +226,7 @@ describe("LocationResultGridDialog paste", () => {
     expect(reading("Filling Room A").value).toBe("");
   });
 
-  it("after Accept the values are unsaved, and Save sends them through the normal service call", async () => {
+  it("after Accept the values are unsaved, and Save sends them through the normal service call [FS-MIC-014]", async () => {
     const user = userEvent.setup();
     service.recordBatchResults.mockResolvedValue({ ok: true });
     await openAndPaste(user, "Packing Hall C\t9\nFilling Room A\t3\nCapping Zone B\t6\n");

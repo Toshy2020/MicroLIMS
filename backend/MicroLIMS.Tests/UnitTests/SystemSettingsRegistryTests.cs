@@ -132,6 +132,7 @@ public class SystemSettingsRegistryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-008")]
     public async Task Update_RefusesUnknownKeys_InvalidValues_AndNoOpChanges()
     {
         var rig = CreateRig();
@@ -144,6 +145,7 @@ public class SystemSettingsRegistryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-008")]
     public async Task Update_NonGxpKey_NeedsNoSignature_AppendsVersions_AndAuditsAsConfiguration()
     {
         var rig = CreateRig();
@@ -169,6 +171,7 @@ public class SystemSettingsRegistryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ADM-008")]
     public async Task Update_GxpKey_RequiresTheSigningPassword()
     {
         var rig = CreateRig();
@@ -237,6 +240,7 @@ public class SystemSettingsRegistryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-001")]
     public async Task Lockout_UsesTheRegistryValue_AndPasswordMinimumLengthToo()
     {
         var rig = CreateRig();

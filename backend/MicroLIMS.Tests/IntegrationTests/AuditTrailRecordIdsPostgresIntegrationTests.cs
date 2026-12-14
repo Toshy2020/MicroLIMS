@@ -37,6 +37,7 @@ public class AuditTrailRecordIdsPostgresIntegrationTests
     private static JsonElement Values(string json) => JsonDocument.Parse(json).RootElement;
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-001")]
     public async Task CreatedRecords_AreAuditedUnderTheirRealIds_IncludingForeignKeysToOtherNewRows()
     {
         await using var db = _fixture.CreateDbContext();
@@ -71,6 +72,7 @@ public class AuditTrailRecordIdsPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-001")]
     public async Task UpdatesAndDeletes_StillRecordTheValuesBeforeTheChange()
     {
         await using var db = _fixture.CreateDbContext();
@@ -105,6 +107,7 @@ public class AuditTrailRecordIdsPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-001")]
     public async Task WhenTheAuditRowsCannotBeWritten_TheChangeIsNotCommittedEither()
     {
         var code = UniqueCode();

@@ -393,6 +393,7 @@ public class PathogenSessionServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-002")]
     public async Task StartSharedTsbAsync_WhenPreparationNotConfirmed_ThrowsAndLogsRefusal()
     {
         var (db, sampleId, _) = SetupTestEnvironment(1);
@@ -431,6 +432,7 @@ public class PathogenSessionServiceTests
     // Each test is timed by its own TSB medium from Test Master; the shared
     // start only triggers it. The step-level 18-24 h must not leak in either.
     [Fact]
+    [Trait("Requirement", "FS-PAT-002")]
     public async Task StartSharedTsbAsync_EachTestGetsItsOwnMediumWindow()
     {
         var (db, sampleId, _) = SetupTestEnvironment(1);
@@ -458,6 +460,7 @@ public class PathogenSessionServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-002")]
     public async Task StartSharedTsbAsync_TestWithDifferentTsbMedium_DoesNotJoin()
     {
         var (db, sampleId, _) = SetupTestEnvironment(1);
@@ -478,6 +481,7 @@ public class PathogenSessionServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-002")]
     public async Task StartSharedTsbAsync_JoiningTestWindowNotConfigured_RefusesWholeStart()
     {
         var (db, sampleId, _) = SetupTestEnvironment(1);
@@ -494,6 +498,7 @@ public class PathogenSessionServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-002")]
     public async Task StartSharedTsbAsync_IncubatorOutsideAJoiningTestRange_RefusesWholeStart()
     {
         var (db, sampleId, _) = SetupTestEnvironment(1);
@@ -711,6 +716,7 @@ public class PathogenSessionServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-007")]
     public async Task Scenario_20Locations_6AssignedTests_FullLifecycle()
     {
         var (db, sampleId, _) = SetupTestEnvironment(20);
@@ -805,6 +811,7 @@ public class PathogenSessionServiceTests
     // qualitative cell as it went and only then reach the locked test, so a
     // request answered with an error still left part of the grid persisted.
     [Fact]
+    [Trait("Requirement", "FS-PAT-006")]
     public async Task SaveResultMatrix_RejectedForALockedTest_PersistsNothing()
     {
         var (db, sampleId, _) = SetupTestEnvironment(20);
@@ -858,6 +865,7 @@ public class PathogenSessionServiceTests
     // upsert behaviour as LocationPathogenObservationService - rather than
     // adding a duplicate per (location, test order).
     [Fact]
+    [Trait("Requirement", "FS-PAT-006")]
     public async Task SaveResultMatrix_SavedTwice_UpdatesObservationsInsteadOfDuplicating()
     {
         var (db, sampleId, _) = SetupTestEnvironment(3);
@@ -892,6 +900,7 @@ public class PathogenSessionServiceTests
     // a locked test must not leave earlier observations - and the location
     // statuses that route them to confirmation - half-recorded.
     [Fact]
+    [Trait("Requirement", "FS-PAT-003")]
     public async Task SavePrimaryObservations_RejectedForALockedTest_PersistsNothing()
     {
         var (db, sampleId, _) = SetupTestEnvironment(20);
@@ -939,6 +948,7 @@ public class PathogenSessionServiceTests
     // Re-recording an observation without a media snapshot keeps the one
     // already on file (RecordPrimaryObservationAsync's ALCOA+ behaviour).
     [Fact]
+    [Trait("Requirement", "FS-PAT-003")]
     public async Task SavePrimaryObservations_ResavedWithoutSnapshot_KeepsExistingSnapshot()
     {
         var (db, sampleId, _) = SetupTestEnvironment(3);
@@ -1224,6 +1234,7 @@ public class PathogenSessionServiceTests
     // undoing the higher one's decision about the material. Every closed sample
     // is now refused with the coded Sample.ClosedForChanges refusal.
     [Fact]
+    [Trait("Requirement", "FS-PAT-008")]
     public async Task ResetSessionAsync_RefusesToResetARejectedSample()
     {
         var (db, sampleId, _) = SetupTestEnvironment(3);

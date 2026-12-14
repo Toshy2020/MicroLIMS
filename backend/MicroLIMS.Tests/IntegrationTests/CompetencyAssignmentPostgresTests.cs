@@ -25,6 +25,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
     private static readonly DateTimeOffset Now = new(2037, 2, 1, 10, 30, 0, TimeSpan.Zero);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Per_test_assignment_refuses_unqualified_analyst()
     {
         var setup = await ArrangeAsync();
@@ -113,6 +114,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Take_check_and_action_refuse_unqualified_user()
     {
         var setup = await ArrangeAsync();

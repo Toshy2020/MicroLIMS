@@ -184,6 +184,7 @@ public class DirectoryLeaverPostgresTests
     // ---- session cap -------------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-036")]
     public async Task Oidc_RefreshAt11h59_Succeeds_At12h01_Refused()
     {
         var user = await SeedUserAsync(subject: $"sub-{Guid.NewGuid():N}");
@@ -270,6 +271,7 @@ public class DirectoryLeaverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-036")]
     public async Task Oidc_LegacyTokenWithoutStart_CountsFromItsCreation_AndCarriesThatStart()
     {
         var user = await SeedUserAsync(subject: $"sub-{Guid.NewGuid():N}");
@@ -303,6 +305,7 @@ public class DirectoryLeaverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-036")]
     public async Task Login_SetsSessionStartedAt_RotationCarriesIt()
     {
         var user = await SeedUserAsync(method: SignInMethod.Local);
@@ -352,6 +355,7 @@ public class DirectoryLeaverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-037")]
     public async Task Worker_DisabledAccount_DeactivatesUser_RevokesSessions_WritesSystemAudit()
     {
         var subject = $"sub-{Guid.NewGuid():N}";
@@ -380,6 +384,7 @@ public class DirectoryLeaverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-037")]
     public async Task Worker_MissingAccount_Deactivates()
     {
         var subject = $"sub-{Guid.NewGuid():N}";
@@ -408,6 +413,7 @@ public class DirectoryLeaverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-037")]
     public async Task Worker_DirectoryUnavailable_ChangesNothing_ReportsUnavailable()
     {
         // More than one batch (100 users per query), with a disabled account in an early batch and the

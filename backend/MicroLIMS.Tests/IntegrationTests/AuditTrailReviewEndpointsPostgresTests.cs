@@ -336,6 +336,7 @@ public class AuditTrailReviewEndpointsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
     public async Task User_with_audit_view_only_can_read_but_not_act()
     {
         var viewActions = new[]
@@ -465,6 +466,7 @@ public class AuditTrailReviewEndpointsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
     public async Task Pdf_contains_signer_name_utc_time_and_meaning()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];

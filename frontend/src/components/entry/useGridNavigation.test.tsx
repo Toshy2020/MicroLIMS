@@ -269,7 +269,7 @@ describe("useGridNavigation", () => {
     expect(onFormSubmit).not.toHaveBeenCalled();
   });
 
-  it("Ctrl+D calls onCopyDown and is ignored on row 0", async () => {
+  it("Ctrl+D calls onCopyDown and is ignored on row 0 [FS-MIC-014]", async () => {
     const user = userEvent.setup();
     const onCopyDown = vi.fn();
     render(

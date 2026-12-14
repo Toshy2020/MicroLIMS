@@ -87,6 +87,7 @@ public class AnalystQualificationPostgresTests(PostgresTestFixture fixture)
     private readonly InMemoryFileStorageService _storage = new();
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task Expiry_uses_lab_date_and_qualification_persists_signed_evidence_and_audit()
     {
         var (request, head) = await ArrangeAsync(months: 1);
@@ -248,6 +249,7 @@ public class AnalystQualificationPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task Withdraw_records_signature_state_and_audit_once_and_requalification_keeps_history()
     {
         var (request, head) = await ArrangeAsync();

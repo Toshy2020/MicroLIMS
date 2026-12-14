@@ -186,6 +186,7 @@ public class MfaRevocationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-020")]
     public async Task ChangePassword_RevokesTrustedDevices()
     {
         var (userId, username, secret) = await SeedEnrolledUserAsync();
@@ -214,6 +215,8 @@ public class MfaRevocationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-007")]
+    [Trait("Requirement", "FS-SEC-020")]
     public async Task PasswordReset_RevokesTrustedDevices_AndNextLoginStillAsksCode()
     {
         var (userId, username, secret) = await SeedEnrolledUserAsync();
@@ -293,6 +296,7 @@ public class MfaRevocationPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-016")]
     public async Task Startup_PolicyRequired_NoKey_FailsWithMessageNamingMfaActiveKeyId()
     {
         await ScratchPostgresDatabase.RunAsync(async cs =>

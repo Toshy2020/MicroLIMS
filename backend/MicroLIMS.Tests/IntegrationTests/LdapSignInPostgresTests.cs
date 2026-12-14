@@ -169,6 +169,7 @@ public class LdapSignInPostgresTests
     // ---- the tests ---------------------------------------------------------
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-035")]
     public async Task ValidBind_LinkedUser_SignsIn_MethodLdap_BindsSubjectFirstTime()
     {
         var s = await SeedAsync();
@@ -272,6 +273,7 @@ public class LdapSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-035")]
     public async Task DisabledInDirectory_Refused_UserDeactivated_SessionsRevoked_Audited()
     {
         var s = await SeedAsync(storedSubject: "bound-subject");
@@ -448,6 +450,8 @@ public class LdapSignInPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-SEC-031")]
+    [Trait("Requirement", "FS-SEC-035")]
     public async Task PasswordNeverAppearsInSecurityEventsAuditLogsOrLoginHistory()
     {
         var good = $"Good-{Guid.NewGuid():N}!";

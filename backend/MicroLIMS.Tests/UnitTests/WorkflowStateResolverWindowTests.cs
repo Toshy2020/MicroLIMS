@@ -10,6 +10,7 @@ namespace MicroLIMS.Tests.UnitTests;
 public class WorkflowStateResolverWindowTests
 {
     [Fact]
+    [Trait("Requirement", "FS-PAT-013")]
     public void TsbLotMatchesNoStepMedium_IsWindowNotConfigured()
     {
         var utcNow = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc);
@@ -132,6 +133,7 @@ public class WorkflowStateResolverWindowTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PAT-013")]
     public void TsbTiming_IsPerTest()
     {
         var utcNow = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc);

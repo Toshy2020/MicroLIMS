@@ -19,6 +19,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     private static readonly DateTime AnalysedAt = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Incubation_and_reading_refuse_the_actor_even_when_assigned_analyst_is_qualified()
     {
         var setup = await SeedAsync();
@@ -118,6 +119,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Session_matrix_saves_only_the_qualified_order_and_restores_prior_audit_reason()
     {
         var setup = await SeedAsync();
@@ -148,6 +150,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Session_primary_save_skips_refused_orders_and_rejects_an_all_refused_save()
     {
         var setup = await SeedAsync();
@@ -505,6 +508,7 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-015")]
     public async Task Grouped_TSB_start_skips_an_unqualified_sibling_after_one_recording()
     {
         var setup = await SeedAsync();

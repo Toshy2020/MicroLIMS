@@ -40,6 +40,7 @@ public class CompetencySettingsAndMatrixPostgresTests(PostgresTestFixture fixtur
     // ---------------------------------------------------------------- settings
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task Get_returns_off_default_when_no_setting_row_exists()
     {
         var setup = await ArrangeBaseAsync();
@@ -54,6 +55,7 @@ public class CompetencySettingsAndMatrixPostgresTests(PostgresTestFixture fixtur
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task SetGate_persists_setting_signature_and_audit_and_reports_new_state()
     {
         var setup = await ArrangeBaseAsync();
@@ -194,6 +196,7 @@ public class CompetencySettingsAndMatrixPostgresTests(PostgresTestFixture fixtur
     // ------------------------------------------------------------------- impact
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task Impact_previews_only_open_orders_that_would_be_refused_with_reasons()
     {
         var setup = await ArrangeBaseAsync();
@@ -234,6 +237,7 @@ public class CompetencySettingsAndMatrixPostgresTests(PostgresTestFixture fixtur
     // ------------------------------------------------------------------- matrix
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-016")]
     public async Task Matrix_reports_all_cell_statuses_using_lab_date_boundaries()
     {
         var setup = await ArrangeBaseAsync();

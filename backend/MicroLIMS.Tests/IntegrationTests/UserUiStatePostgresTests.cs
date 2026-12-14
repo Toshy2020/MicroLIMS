@@ -48,6 +48,7 @@ public class UserUiStatePostgresTests
         new(db, clock ?? new FixedTimeProvider(FixedNow));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-015")]
     public async Task Set_Get_Remove_RoundTrip()
     {
         var userId = await CreateUserAsync();
@@ -287,6 +288,7 @@ public class UserUiStatePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-014")]
     public void Version_ReturnsAssemblyInformationalVersion()
     {
         var controller = new SystemVersionController(new StubEnvironment("Staging"));

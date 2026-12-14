@@ -112,7 +112,7 @@ describe("SsoCompletePage", () => {
     expect(ssoService.exchange).not.toHaveBeenCalled();
   });
 
-  it("SsoComplete sends a directory user without a signing password to /set-signing-password", async () => {
+  it("SsoComplete sends a directory user without a signing password to /set-signing-password [FS-SEC-033]", async () => {
     window.history.replaceState(null, "", "/sso-complete#code=first-login-code");
 
     vi.mocked(ssoService.exchange).mockResolvedValue({

@@ -51,6 +51,7 @@ public class AdminPasswordRecoveryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-008")]
     public async Task Scenario03_AdminCannotGenerateRecoveryCodeForThemselves()
     {
         var db = CreateDbContext();
@@ -83,6 +84,7 @@ public class AdminPasswordRecoveryTests
     [Theory]
     [InlineData(14, true)]
     [InlineData(16, false)]
+    [Trait("Requirement", "FS-SEC-008")]
     public async Task RecoveryCode_IsHonouredOnlyInsideItsFifteenMinuteWindow(int minutesLater, bool accepted)
     {
         var db = CreateDbContext();
@@ -178,6 +180,7 @@ public class AdminPasswordRecoveryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-008")]
     public async Task Scenario09_10_RecoveryCodeCannotBeUsedTwice()
     {
         var db = CreateDbContext();
@@ -197,6 +200,7 @@ public class AdminPasswordRecoveryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-008")]
     public async Task Scenario11_FifthFailedAttemptInvalidatesCode()
     {
         var db = CreateDbContext();
@@ -313,6 +317,7 @@ public class AdminPasswordRecoveryTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-008")]
     public async Task Scenario18_19_20_AuditEventsGeneratedForRecoveryLifecycle()
     {
         var db = CreateDbContext();

@@ -289,6 +289,7 @@ public class AccessTokenRevalidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-003")]
     public async Task EndToEnd_ValidTokenStopsWorking_AsSoonAsTheAccountIsDisabled()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -305,6 +306,7 @@ public class AccessTokenRevalidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-003")]
     public async Task EndToEnd_ValidTokenStopsWorking_AsSoonAsTheAccountIsLocked()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -338,6 +340,7 @@ public class AccessTokenRevalidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-003")]
     public async Task EndToEnd_PermissionEdit_StopsTheOldToken_AndAFreshTokenWorks()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -356,6 +359,7 @@ public class AccessTokenRevalidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-003")]
     public async Task EndToEnd_MoveToASameTypeRole_StopsTheOldToken()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -443,6 +447,7 @@ public class AccessTokenRevalidationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-003")]
     public async Task EndToEnd_TokenIssuedBeforeAPasswordChange_StopsWorking()
     {
         var dbName = Guid.NewGuid().ToString();

@@ -13,6 +13,7 @@ namespace MicroLIMS.Tests.WorkflowTests;
 public class IncubationWindowEngineTests
 {
     [Fact]
+    [Trait("Requirement", "FS-MIC-002")]
     public async Task SelectMediaAsync_StepMediumWindowNotConfigured_Blocks()
     {
         var db = PathogenTestData.NewDb();
@@ -34,6 +35,7 @@ public class IncubationWindowEngineTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-002")]
     public async Task SelectMediaAsync_IgnoresStepLevelHoursAndTemperature()
     {
         var db = PathogenTestData.NewDb();

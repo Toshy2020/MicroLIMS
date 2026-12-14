@@ -28,6 +28,7 @@ public class AuditEventServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-005")]
     public async Task RecordUserEventAsync_PopulatesAllExpectedFields()
     {
         _db.CurrentUserId = 42;
@@ -66,6 +67,7 @@ public class AuditEventServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-005")]
     public async Task RecordSystemEventAsync_PopulatesAllExpectedFields_WithoutUserId()
     {
         _db.CurrentUserId = 999; // even if db has a user id, system event must not use it
@@ -116,6 +118,7 @@ public class AuditEventServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-AUD-005")]
     public async Task RecordUserEventAsync_CapturesChildFieldChanges()
     {
         _db.CurrentUserId = 7;

@@ -76,6 +76,7 @@ public class AesGcmSecretProtectorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-016")]
     public void TamperedCiphertext_Throws()
     {
         var protector = CreateProtector("k1", ("k1", RandomBase64Key()));
@@ -149,6 +150,7 @@ public class AesGcmSecretProtectorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-016")]
     public void OldKeyStillDecrypts_AfterActiveKeyChanges()
     {
         var k1 = RandomBase64Key();

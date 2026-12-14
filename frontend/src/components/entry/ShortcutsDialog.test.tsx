@@ -5,7 +5,7 @@ import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 
 describe("ShortcutsDialog", () => {
-  it("lists all grid and global keyboard shortcuts with accessible structure", () => {
+  it("lists all grid and global keyboard shortcuts with accessible structure [FS-ADM-013]", () => {
     render(
       <PinnedLightTheme>
         <MemoryRouter>

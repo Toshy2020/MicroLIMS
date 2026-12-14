@@ -45,6 +45,7 @@ public class IncubatorEligibilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-003")]
     public async Task OutOfRangeIncubator_IsExcluded()
     {
         await using var db = NewDb();
@@ -78,6 +79,7 @@ public class IncubatorEligibilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-003")]
     public async Task OverdueCalibration_IsExcluded()
     {
         await using var db = NewDb();
@@ -89,6 +91,7 @@ public class IncubatorEligibilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-003")]
     public async Task BoundaryTemperatures_AreInclusive()
     {
         await using var db = NewDb();
@@ -100,6 +103,7 @@ public class IncubatorEligibilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-003")]
     public async Task IsWithinRangeAsync_MatchesListMembership()
     {
         await using var db = NewDb();

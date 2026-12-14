@@ -334,6 +334,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task ReturnsMyLastIncubator_NotAnotherUsers()
     {
         int myUserId, testOrderId, stepMediaId, mediaProductId, myIncubatorId, myLotId;
@@ -381,6 +382,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task EquipmentCalibrationOverdueToday_NotOffered()
     {
         int userId, testOrderId, stepMediaId, mediaProductId;
@@ -549,6 +551,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task LotExpired_NotOffered()
     {
         int userId, testOrderId, stepMediaId, mediaProductId;
@@ -630,6 +633,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task LotOfAnotherSection_NotOffered()
     {
         int userId, testOrderId, stepMediaId, mediaProductId;
@@ -702,6 +706,8 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-013")]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task SettingOff_ReturnsEmpty()
     {
         int userId, testOrderId, stepMediaId, mediaProductId;
@@ -856,6 +862,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MIC-013")]
     public async Task MediaPreparation_And_SolutionPreparation_ReturnMyLastAutoclave()
     {
         int userId, mediaAutoclaveId, solutionAutoclaveId, solutionMasterId;

@@ -154,6 +154,7 @@ public class SecurityAuditTrailTests
     // ---------- 3 & 4. Login events ----------
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-001")]
     public async Task SuccessfulLogin_RecordsLoginSuccessAndTokenIssued()
     {
         using var db = CreateDbContext();
@@ -201,6 +202,7 @@ public class SecurityAuditTrailTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-001")]
     public async Task FailedLogin_DisabledAccount_RecordsAccountDisabledCode()
     {
         using var db = CreateDbContext();
@@ -252,6 +254,7 @@ public class SecurityAuditTrailTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-006")]
     public async Task FailedPasswordChange_RecordsFailureEvent()
     {
         using var db = CreateDbContext();
@@ -394,6 +397,7 @@ public class SecurityAuditTrailTests
     // ---------- 11. No credentials ever reach the trail ----------
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-010")]
     public async Task SecurityEvents_NeverContainRawTokensOrPasswords()
     {
         using var db = CreateDbContext();
@@ -431,6 +435,7 @@ public class SecurityAuditTrailTests
     // ---------- 13. Correlation and request context ----------
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-010")]
     public async Task SecurityEvents_CarryTheTechnicalCorrelationIdAndRequestContext()
     {
         using var db = CreateDbContext();

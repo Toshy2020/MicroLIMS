@@ -212,6 +212,7 @@ public class RecentRecordPostgresTests
     // ---- tests ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-015")]
     public async Task Touch_AddsOnce_UpdatesTimeOnRepeat()
     {
         var section = await NewSectionAsync();

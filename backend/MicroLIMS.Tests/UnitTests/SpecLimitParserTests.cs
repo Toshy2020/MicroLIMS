@@ -152,6 +152,7 @@ public class SpecLimitParserTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-006")]
     public void TestWorkflowEngine_Compare_EvaluatesRangePrecedenceAndBoundaries()
     {
         const string spec = "90.0 - 110.0 %";
@@ -220,6 +221,7 @@ public class SpecLimitParserTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MIC-006")]
     public void TestWorkflowEngine_Compare_HandlesUnparseableLimits()
     {
         // All unparseable -> LimitsNotConfigured

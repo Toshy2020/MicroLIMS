@@ -86,7 +86,7 @@ describe("LanguageProvider", () => {
     expect(service.getAll).not.toHaveBeenCalled();
   });
 
-  it("uses English for any other browser language and leaves English rendering as it was", () => {
+  it("uses English for any other browser language and leaves English rendering as it was [FS-ADM-015]", () => {
     browserLanguage(["fr-FR"]);
     renderApp();
 

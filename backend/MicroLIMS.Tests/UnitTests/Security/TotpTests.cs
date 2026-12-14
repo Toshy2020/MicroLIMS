@@ -18,6 +18,7 @@ public class TotpTests
     [InlineData(1234567890L, "005924")]
     [InlineData(2000000000L, "279037")]
     [InlineData(20000000000L, "353130")]
+    [Trait("Requirement", "FS-SEC-015")]
     public void Generate_MatchesRfc6238Sha1Vectors(long unixSeconds, string expectedSixDigits)
     {
         var step = Totp.StepAt(UtcAt(unixSeconds), 30);
@@ -28,6 +29,7 @@ public class TotpTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-015")]
     public void Verify_AcceptsPreviousAndNextStep_RejectsTwoStepsAway()
     {
         const int stepSeconds = 30;
@@ -53,6 +55,7 @@ public class TotpTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SEC-015")]
     public void Verify_RejectsStepAlreadyAccepted_AndEarlier()
     {
         const int stepSeconds = 30;

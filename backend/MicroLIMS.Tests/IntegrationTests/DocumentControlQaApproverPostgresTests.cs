@@ -197,6 +197,7 @@ public class DocumentControlQaApproverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-012")]
     public async Task Qa_can_be_assigned_as_approver_and_approve_with_signature()
     {
         int qaUserId;
@@ -261,6 +262,7 @@ public class DocumentControlQaApproverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-012")]
     public async Task Qa_author_cannot_approve_own_revision()
     {
         int qaAuthorId;
@@ -402,6 +404,7 @@ public class DocumentControlQaApproverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-012")]
     public async Task Type_requiring_qa_refuses_approval_route_without_qa_approver()
     {
         int docTypeId;
@@ -439,6 +442,7 @@ public class DocumentControlQaApproverPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ADM-012")]
     public async Task Type_requiring_qa_does_not_become_effective_until_the_qa_approver_has_approved()
     {
         int docTypeId;

@@ -110,6 +110,8 @@ public class AppendOnlyTriggerCatalogPostgresTests
     private sealed record TriggerRow(string Table, string Name, int Type, char Enabled);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-AUD-004")]
+    [Trait("Requirement", "FS-SIG-005")]
     public async Task EveryProtectedTable_HasItsAppendOnlyTriggers_AfterAllMigrations()
     {
         await using var db = _fixture.CreateDbContext();

@@ -100,6 +100,7 @@ public class SessionRevocationTests
 
     // 2. Revoked refresh token -> refresh fails.
     [Fact]
+    [Trait("Requirement", "FS-SEC-002")]
     public async Task Refresh_RevokedToken_Fails()
     {
         using var db = CreateDbContext();
@@ -154,6 +155,7 @@ public class SessionRevocationTests
     // Disabling must revoke the stored rows, not merely fail the check -
     // so the session is dead even if the user is re-enabled later.
     [Fact]
+    [Trait("Requirement", "FS-ADM-004")]
     public async Task Disable_RevokesStoredRefreshTokens_AndReEnablingDoesNotResurrectThem()
     {
         using var db = CreateDbContext();
@@ -226,6 +228,7 @@ public class SessionRevocationTests
 
     // 6. Password-changed user + old refresh token -> refresh fails.
     [Fact]
+    [Trait("Requirement", "FS-SEC-006")]
     public async Task Refresh_AfterPasswordChange_Fails()
     {
         using var db = CreateDbContext();
@@ -270,6 +273,7 @@ public class SessionRevocationTests
     // 8. Rotation still works normally for an active user, and a rotated
     // token cannot be replayed.
     [Fact]
+    [Trait("Requirement", "FS-SEC-002")]
     public async Task Refresh_RotationStillWorks_AndUsedTokenCannotBeReplayed()
     {
         using var db = CreateDbContext();
@@ -291,6 +295,7 @@ public class SessionRevocationTests
 
     // 9. Logout revokes the intended session, and 10. reuse fails.
     [Fact]
+    [Trait("Requirement", "FS-SEC-009")]
     public async Task Logout_RevokesOnlyTheNamedSession()
     {
         using var db = CreateDbContext();
@@ -325,6 +330,7 @@ public class SessionRevocationTests
 
     // A token belonging to somebody else must never revoke their session.
     [Fact]
+    [Trait("Requirement", "FS-SEC-009")]
     public async Task Logout_WithAnotherUsersToken_DoesNotRevokeThatSession()
     {
         using var db = CreateDbContext();
@@ -343,6 +349,7 @@ public class SessionRevocationTests
 
     // 11. Logout is idempotent and safe on an already-revoked token.
     [Fact]
+    [Trait("Requirement", "FS-SEC-009")]
     public async Task Logout_IsIdempotent_AndPreservesTheOriginalRevocationTime()
     {
         using var db = CreateDbContext();

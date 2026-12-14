@@ -34,6 +34,7 @@ public class ElectronicSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SIG-001")]
     public async Task SignAsync_WrongPassword_ThrowsAndWritesNoSignature()
     {
         await using var db = NewDb();
@@ -48,6 +49,7 @@ public class ElectronicSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SIG-001")]
     public async Task SignAsync_CorrectPassword_QueuesSignatureWithSnapshot()
     {
         await using var db = NewDb();
@@ -89,6 +91,7 @@ public class ElectronicSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SIG-001")]
     public async Task SignAsync_UsesTheCustomRoleNameNotTheBaseType()
     {
         await using var db = NewDb();
@@ -109,6 +112,7 @@ public class ElectronicSignatureTests
 
     // Rows signed before RoleNameSnapshot existed have only the type.
     [Fact]
+    [Trait("Requirement", "FS-SIG-004")]
     public async Task GetTrailAsync_FallsBackToTheRoleTypeForRowsWithoutARoleName()
     {
         await using var db = NewDb();
@@ -127,6 +131,7 @@ public class ElectronicSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SIG-002")]
     public async Task SignAsync_WrongPassword_DoesNotIncrementFailedLoginAttemptsOrLockAccount()
     {
         await using var db = NewDb();
@@ -150,6 +155,7 @@ public class ElectronicSignatureTests
     // password is refused - it is not checked at all - which is what stops
     // a signed-in session being used to guess the password.
     [Fact]
+    [Trait("Requirement", "FS-SIG-002")]
     public async Task SignAsync_AfterMaxFailedAttempts_RefusesEvenTheCorrectPassword_WithoutLockingTheAccount()
     {
         await using var db = NewDb();
@@ -175,6 +181,7 @@ public class ElectronicSignatureTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-SIG-002")]
     public async Task SignAsync_FailuresOutsideTheWindow_DoNotCount()
     {
         await using var db = NewDb();

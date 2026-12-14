@@ -77,7 +77,7 @@ describe("TestWorkflowDialog last-choice defaults", () => {
     );
   });
 
-  it("disables Start Incubation with the reason until a pre-filled lot is confirmed", async () => {
+  it("disables Start Incubation with the reason until a pre-filled lot is confirmed [FS-MIC-013]", async () => {
     const user = userEvent.setup();
     vi.mocked(entryDefaultsService.get).mockResolvedValue({
       defaults: [offered("mediaLotId", 101, "TSA-01"), offered("incubatorEquipmentId", 201, "INC-01")]
@@ -92,7 +92,7 @@ describe("TestWorkflowDialog last-choice defaults", () => {
     expect(startButton().disabled).toBe(false);
   });
 
-  it("changing the pre-filled lot removes its caption and unblocks Start Incubation", async () => {
+  it("changing the pre-filled lot removes its caption and unblocks Start Incubation [FS-MIC-013]", async () => {
     const user = userEvent.setup();
     vi.mocked(entryDefaultsService.get).mockResolvedValue({
       defaults: [offered("mediaLotId", 101, "TSA-01"), offered("incubatorEquipmentId", 201, "INC-01")]

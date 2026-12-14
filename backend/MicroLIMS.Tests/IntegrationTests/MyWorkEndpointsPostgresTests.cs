@@ -69,6 +69,7 @@ public class MyWorkEndpointsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-006")]
     public async Task NoSources_List_200_EmptyGroups_Summary_ZeroAndComplete()
     {
         await using var actDb = _fixture.CreateDbContext();
@@ -86,6 +87,7 @@ public class MyWorkEndpointsPostgresTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-006")]
     public void Unauthenticated_401()
     {
         // The pipeline answers 401 when a controller carries [Authorize] and no

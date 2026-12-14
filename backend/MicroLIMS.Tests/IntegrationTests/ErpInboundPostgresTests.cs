@@ -249,6 +249,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-002")]
     public async Task Duplicate_client_message_id_returns_stored_receipt_and_processes_once_via_http_and_service()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -320,6 +321,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-003")]
     public async Task Unknown_material_creates_inactive_item_and_notifies_mapped_section_heads_after_commit()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -510,6 +512,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-003")]
     public async Task Inspection_lot_refuses_unknown_inactive_or_unmapped_and_reprocess_succeeds_after_activation()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -649,6 +652,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-003")]
     public async Task Same_lot_number_twice_creates_one_expected_sample()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -1021,6 +1025,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-002")]
     public async Task Transient_handler_failure_leaves_received_returns_503_and_recovers_after_stale_threshold()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -1128,6 +1133,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-002")]
     public async Task Stale_received_inbox_row_can_be_reprocessed_after_threshold_but_fresh_received_is_rejected()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -1219,6 +1225,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-002")]
     public async Task Stale_reclaim_uses_last_attempt_for_staleness_and_claims_null_attempt_once()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -1479,6 +1486,7 @@ public class ErpInboundPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-003")]
     public async Task Cancel_before_receipt_cancels_expected_sample_and_Cancel_after_receipt_alerts_and_changes_nothing()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];

@@ -121,6 +121,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Noop_gated_write_does_not_mark_link_and_ignores_stale_audit_ids()
     {
         var clock = new MutableClock(BaseNow);
@@ -250,6 +251,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Spec_create_matches_NewRecordCode_for_TestDefinition_and_Item_in_separate_requests()
     {
         var clock = new MutableClock(BaseNow);
@@ -333,6 +335,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-024")]
     public async Task ChangeControl_Propose_and_AddAffected_refuse_Specification_with_NewRecordCode_only()
     {
         var clock = new MutableClock(BaseNow);
@@ -370,6 +373,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-024")]
     public async Task Item_delete_refuses_when_any_spec_section_has_gate_on_and_allows_when_off()
     {
         var clock = new MutableClock(BaseNow);
@@ -436,6 +440,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Stale_tracked_change_control_status_is_refused_after_concurrent_close_or_cancel()
     {
         var clock = new MutableClock(BaseNow);
@@ -485,6 +490,7 @@ public class ChangeControlGateFixesPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-022")]
     public async Task Gate_requires_active_transaction_with_dedicated_code()
     {
         var clock = new MutableClock(BaseNow);

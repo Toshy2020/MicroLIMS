@@ -185,6 +185,7 @@ public class SpecificationOwnershipTests
     // ---- Controller actions ----
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-006")]
     public async Task Update_MicroHead_TamcRow_Succeeds()
     {
         await using var db = NewDb();
@@ -201,6 +202,8 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-001")]
+    [Trait("Requirement", "FS-MDM-006")]
     public async Task Update_MicroHead_AssayRow_Throws()
     {
         await using var db = NewDb();
@@ -214,6 +217,7 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-006")]
     public async Task Update_MicroHead_ChangesTestCodeFromTamcToAssay_Throws()
     {
         await using var db = NewDb();
@@ -233,6 +237,7 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-007")]
     public async Task Delete_MicroHead_AssayRow_Throws()
     {
         await using var db = NewDb();
@@ -247,6 +252,7 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-007")]
     public async Task Delete_Admin_AssayRow_IsRefused()
     {
         await using var db = NewDb();
@@ -260,6 +266,8 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-001")]
+    [Trait("Requirement", "FS-MDM-005")]
     public async Task Create_FpHead_TamcRow_Throws()
     {
         await using var db = NewDb();
@@ -272,6 +280,7 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-005")]
     public async Task Create_Admin_AnyRow_IsRefused()
     {
         await using var db = NewDb();
@@ -285,6 +294,8 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-001")]
+    [Trait("Requirement", "FS-MDM-004")]
     public async Task Get_MicroHead_SeesBothRows_ButCanEditOnlyOwn()
     {
         await using var db = NewDb();
@@ -308,6 +319,7 @@ public class SpecificationOwnershipTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-004")]
     public async Task Get_Admin_SeesBothRows_CanEditNone()
     {
         await using var db = NewDb();

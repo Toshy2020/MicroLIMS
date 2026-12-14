@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe("useBenchDraft", () => {
-  it("saves picked fields only after a change", async () => {
+  it("saves picked fields only after a change [FS-NTF-029]", async () => {
     const { rerender } = renderDraft({ values: EMPTY });
     await wait(600);
     expect(await storedDraft()).toBeUndefined();
@@ -91,7 +91,7 @@ describe("useBenchDraft", () => {
     expect(saved?.state).toBe("open");
   });
 
-  it("fields outside pick() are never stored", async () => {
+  it("fields outside pick() are never stored [FS-NTF-029]", async () => {
     const { rerender } = renderDraft({ values: EMPTY });
     rerender({ values: { colonies: "5", note: "n", password: "Sup3rSecret!" } });
 
@@ -101,7 +101,7 @@ describe("useBenchDraft", () => {
     expect(JSON.stringify(saved)).not.toContain("Sup3rSecret!");
   });
 
-  it("restored draft is offered, not applied, until acceptRestore", async () => {
+  it("restored draft is offered, not applied, until acceptRestore [FS-NTF-029]", async () => {
     await draftStore.put(makeDraft({ userId: 7, values: { colonies: "17", note: "kept" } }));
 
     const { result } = renderDraft({ values: EMPTY });
@@ -116,7 +116,7 @@ describe("useBenchDraft", () => {
     expect(result.current.restored).toBeNull();
   });
 
-  it("does not overwrite an offered draft while the analyst has not chosen", async () => {
+  it("does not overwrite an offered draft while the analyst has not chosen [FS-NTF-029]", async () => {
     await draftStore.put(makeDraft({ userId: 7, values: { colonies: "17", note: "kept" } }));
     const { result, rerender } = renderDraft({ values: EMPTY });
     await waitFor(() => expect(result.current.restored).not.toBeNull());
@@ -139,7 +139,7 @@ describe("useBenchDraft", () => {
     expect(result.current.restoredStartedAt).toBeNull();
   });
 
-  it("onSubmitted removes the draft and later renders do not recreate it", async () => {
+  it("onSubmitted removes the draft and later renders do not recreate it [FS-NTF-029]", async () => {
     const { result, rerender } = renderDraft({ values: EMPTY });
     rerender({ values: { ...EMPTY, colonies: "8" } });
     await waitFor(async () => expect(await storedDraft()).toBeDefined());
@@ -154,7 +154,7 @@ describe("useBenchDraft", () => {
     expect(await storedDraft()).toBeUndefined();
   });
 
-  it("onRejected keeps it with state \"rejected\" and the reason", async () => {
+  it("onRejected keeps it with state \"rejected\" and the reason [FS-NTF-031]", async () => {
     const { result, rerender } = renderDraft({ values: EMPTY });
     rerender({ values: { ...EMPTY, colonies: "8" } });
     await waitFor(async () => expect(await storedDraft()).toBeDefined());
@@ -198,7 +198,7 @@ describe("useBenchDraft", () => {
     expect(result.current.submitHeaders()).toEqual({ "X-Draft-Started-At": "2031-03-04T10:00:00.000Z" });
   });
 
-  it("recordVersion stored is the one the form opened with, even if the prop changes later", async () => {
+  it("recordVersion stored is the one the form opened with, even if the prop changes later [FS-NTF-031]", async () => {
     const { rerender } = renderDraft({ values: EMPTY, recordVersion: 3 });
     rerender({ values: { ...EMPTY, colonies: "1" }, recordVersion: 3 });
     await waitFor(async () => expect(await storedDraft()).toBeDefined());
@@ -209,7 +209,7 @@ describe("useBenchDraft", () => {
     expect((await storedDraft())?.recordVersion).toBe(3);
   });
 
-  it("a restored draft keeps the version it was started against and reports it for the save", async () => {
+  it("a restored draft keeps the version it was started against and reports it for the save [FS-NTF-031]", async () => {
     await draftStore.put(makeDraft({ userId: 7, recordVersion: 2, values: { colonies: "17" } }));
     const { result } = renderDraft({ values: EMPTY, recordVersion: 5 });
     await waitFor(() => expect(result.current.restored).not.toBeNull());

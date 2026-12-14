@@ -117,6 +117,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-014")]
     public async Task List_OnlyMine_FilterByStateTypeSection_Paged_ClampedTo100()
     {
         var baseTime = new DateTime(2026, 11, 15, 8, 0, 0, DateTimeKind.Utc);
@@ -262,6 +263,8 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-014")]
+    [Trait("Requirement", "FS-NTF-002")]
     public async Task MarkRead_SetsReadAt()
     {
         var fixedNow = new DateTimeOffset(2026, 11, 15, 14, 30, 0, TimeSpan.Zero);
@@ -301,6 +304,8 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-014")]
+    [Trait("Requirement", "FS-NTF-002")]
     public async Task MarkRead_OtherUsersNotification_404()
     {
         var fixedNow = new DateTimeOffset(2026, 11, 15, 15, 0, 0, TimeSpan.Zero);
@@ -341,6 +346,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-014")]
     public async Task Summary_CountsUnreadUnresolvedOnly()
     {
         var now = new DateTime(2026, 11, 15, 12, 0, 0, DateTimeKind.Utc);
@@ -400,6 +406,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-015")]
     public async Task Preference_SetDigest_StopsImmediateOutboxRows()
     {
         var now = new DateTimeOffset(2026, 11, 15, 9, 0, 0, TimeSpan.Zero);
@@ -452,6 +459,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-015")]
     public async Task NotificationPreferences_Save_SetsActingUserInAudit()
     {
         // The service gets a fresh act DbContext with CurrentUserId NOT set, so a
@@ -498,6 +506,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-015")]
     public async Task Mandatory_OverridesUserOff()
     {
         var now = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
@@ -581,6 +590,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-015")]
     public async Task Mandatory_SetWithoutPermissionOrForOtherSection_Refused()
     {
         var getMandatoryAuth = typeof(NotificationPreferencesController)
@@ -628,6 +638,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-015")]
     public async Task SetEmailModeOnNonEmailType_Refused()
     {
         int userId;
@@ -652,6 +663,7 @@ public class NotificationCentrePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-016")]
     public async Task OutboxSummary_RequiresUsersManage_CountsWaitingAndFailed()
     {
         var classAuth = typeof(AdminEmailOutboxController).GetCustomAttribute<AuthorizeAttribute>();

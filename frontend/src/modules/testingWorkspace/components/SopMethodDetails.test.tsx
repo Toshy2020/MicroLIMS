@@ -6,7 +6,7 @@ import { SopMethodDetails, SopMethodLine } from "./SopMethodDetails";
 afterEach(cleanup);
 
 describe("SopMethodDetails", () => {
-  it("shows 'Not recorded (before {date})' in the laboratory time zone for pre-capture orders", () => {
+  it("shows 'Not recorded (before {date})' in the laboratory time zone for pre-capture orders [FS-MDM-048]", () => {
     render(
       <PinnedLightTheme>
         <SopMethodDetails
@@ -32,7 +32,7 @@ describe("SopMethodDetails", () => {
     expect(screen.getByText("Not recorded (before 26 Nov 2026)")).toBeTruthy();
   });
 
-  it("keeps existing wording for unresolved capture statuses", () => {
+  it("keeps existing wording for unresolved capture statuses [FS-MDM-048]", () => {
     render(
       <PinnedLightTheme>
         <SopMethodDetails

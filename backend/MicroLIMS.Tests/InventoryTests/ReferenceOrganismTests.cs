@@ -355,6 +355,7 @@ public class ReferenceOrganismTests
     // ---- Organism (species) master --------------------------------------------------------
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-019")]
     public async Task OrganismDelete_IsBlockedByTargetOrganismStepsAndStrains_WithAFriendlyMessage()
     {
         var w = await SeedAsync();
@@ -381,6 +382,7 @@ public class ReferenceOrganismTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-019")]
     public async Task OrganismMaster_DuplicateAtccNumber_GetsAFriendlyMessage()
     {
         var w = await SeedAsync();

@@ -67,6 +67,7 @@ public class RecordChangedSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-021")]
     public async Task SavingASample_QueuesRecordSignalWithActor()
     {
         var sampleId = await SeedSampleAsync();
@@ -123,6 +124,7 @@ public class RecordChangedSignalsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-021")]
     public async Task RolledBackSave_QueuesNothingThatSurvives()
     {
         var sampleId = await SeedSampleAsync();

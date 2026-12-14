@@ -63,6 +63,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-006")]
     public async Task RealInventoryEquipment_IncucellAndHirayama_SummaryIncludesSerialNumbers()
     {
         using var db = NewDb();
@@ -93,6 +94,7 @@ public class EquipmentConfigurationTests
 
     // The physicochemical result panels filter this list by section; without it they offer no instrument.
     [Fact]
+    [Trait("Requirement", "FS-EQP-006")]
     public async Task ConfiguredSummary_CarriesTheEquipmentSection()
     {
         using var db = NewDb();
@@ -177,6 +179,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-003")]
     public async Task UpdateIncubatorSetPoint_ValidatesReason_UpdatesSetPoint_AndLogsHistory()
     {
         using var db = NewDb();
@@ -211,6 +214,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-003")]
     public async Task NonIncubatorSetPointUpdate_ThrowsException()
     {
         using var db = NewDb();
@@ -231,6 +235,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-004")]
     public async Task AutoclaveProgram_CreateEditStatus_LogsHistory()
     {
         using var db = NewDb();
@@ -291,6 +296,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-004")]
     public async Task GetAutoclaveProgramsAsync_ActiveOnly_FiltersByEquipmentAndActiveStatus()
     {
         using var db = NewDb();
@@ -318,6 +324,7 @@ public class EquipmentConfigurationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-005")]
     public async Task LinkInventoryEquipmentToMasterAsync_IsSqlTranslatable_AndMatchesCaseInsensitivelyWithoutDuplicates()
     {
         using var db = NewDb();

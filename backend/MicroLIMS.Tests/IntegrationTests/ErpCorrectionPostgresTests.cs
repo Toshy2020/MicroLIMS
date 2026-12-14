@@ -309,6 +309,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         });
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-006")]
     public async Task Void_with_qa_approval_holds_undelivered_outbox_creates_one_task_and_audits()
     {
         var section = await _scenarios.SectionAsync();
@@ -454,6 +455,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-006")]
     public async Task Reopen_with_qa_approval_holds_outbox_creates_task_and_redecision_writes_no_new_outbox_rows()
     {
         var section1 = await _scenarios.SectionAsync();
@@ -569,6 +571,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-006")]
     public async Task Qa_self_approval_original_approver_non_qa_signer_wrong_password_and_stale_version_refused()
     {
         var section = await _scenarios.SectionAsync();
@@ -698,6 +701,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-007")]
     public async Task Held_message_release_requires_qa_signature_and_refuses_open_task_or_missing_certificate()
     {
         var section = await _scenarios.SectionAsync();
@@ -831,6 +835,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-007")]
     public async Task Held_message_rebuild_on_release_refuses_while_unmapped_and_succeeds_after_mapping_fixed()
     {
         var section = await _scenarios.SectionAsync();
@@ -965,6 +970,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-006")]
     public async Task Manual_correction_task_closed_by_qa_with_comment_and_guards_enforced()
     {
         var section = await _scenarios.SectionAsync();

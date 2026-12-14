@@ -60,6 +60,7 @@ public class WorkingTimeCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-017")]
     public void AcrossNight_SkipsClosedHours()
     {
         var from = LocalToUtc(CairoZone, 2026, 11, 8, 15, 0);  // Sunday 15:00
@@ -71,6 +72,7 @@ public class WorkingTimeCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-017")]
     public void AcrossWeekend_SkipsFridayAndSaturday()
     {
         var from = LocalToUtc(CairoZone, 2026, 11, 12, 12, 0); // Thursday 12:00
@@ -82,6 +84,7 @@ public class WorkingTimeCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-017")]
     public void AcrossNonWorkingDate_SkipsIt()
     {
         var holidays = new HashSet<DateOnly> { new(2026, 11, 15) }; // Sunday holiday
@@ -105,6 +108,7 @@ public class WorkingTimeCalculatorTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-017")]
     public void AcrossDaylightSavingChange_UsesLocalClockTimes()
     {
         // Europe/London 2026-03-29 springs forward at 01:00 UTC (GMT +0 -> BST +1).

@@ -67,6 +67,7 @@ public class DashboardLabScopeTests
     };
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-001")]
     public async Task Resolve_NarrowsToTheRequestedLaboratory_AndKeepsTheOldScopeWithoutOne()
     {
         var f = await SeedAsync();
@@ -90,6 +91,7 @@ public class DashboardLabScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-001")]
     public async Task Resolve_RefusesALaboratoryTheUserDoesNotBelongTo_AndUnknownCodes()
     {
         var f = await SeedAsync();
@@ -100,6 +102,7 @@ public class DashboardLabScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-003")]
     public async Task MyTasks_ForOneLaboratory_ExcludeTheOtherLaboratorysTests()
     {
         var f = await SeedAsync();
@@ -128,6 +131,7 @@ public class DashboardLabScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-001")]
     public async Task AnalystMetrics_ForOneLaboratory_CountOnlyThatLaboratorysTestsAndMedia()
     {
         var f = await SeedAsync();
@@ -170,6 +174,7 @@ public class DashboardLabScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-001")]
     public async Task Notifications_ForOneLaboratory_KeepOnlyThatLaboratorysAndLabNeutralOnes()
     {
         var f = await SeedAsync();

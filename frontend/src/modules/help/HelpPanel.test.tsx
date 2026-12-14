@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe("HelpPanel", () => {
-  it("opens the chapter mapped to the current route and scrolls to the mapped heading", async () => {
+  it("opens the chapter mapped to the current route and scrolls to the mapped heading [FS-NTF-034]", async () => {
     const user = userEvent.setup();
     const services = makeServices({
       resolveTarget: () => ({ chapterId: "12-sample-receiving", heading: "Reading the result" })
@@ -103,7 +103,7 @@ describe("HelpPanel", () => {
     expect(within(panel).queryByRole("heading", { name: "1. Chapter 12-sample-receiving" })).toBeNull();
   });
 
-  it("F1 opens; Escape closes and returns focus to the Help button", async () => {
+  it("F1 opens; Escape closes and returns focus to the Help button [FS-NTF-034]", async () => {
     const user = userEvent.setup();
     renderHelp(makeServices());
 
@@ -143,7 +143,7 @@ describe("HelpPanel", () => {
     expect(screen.getByRole("region", { name: "Help" })).toBeTruthy();
   });
 
-  it("page controls remain clickable while open", async () => {
+  it("page controls remain clickable while open [FS-NTF-034]", async () => {
     const user = userEvent.setup();
     renderHelp(makeServices());
     await openFromMenu(user);
@@ -157,7 +157,7 @@ describe("HelpPanel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("guidance line and version shown", async () => {
+  it("guidance line and version shown [FS-NTF-034]", async () => {
     const user = userEvent.setup();
     renderHelp(makeServices());
     const panel = await openFromMenu(user);
@@ -165,7 +165,7 @@ describe("HelpPanel", () => {
     expect(within(panel).getByText(`Version ${__APP_VERSION__}`)).toBeTruthy();
   });
 
-  it("search lists results and opens one", async () => {
+  it("search lists results and opens one [FS-NTF-034]", async () => {
     const user = userEvent.setup();
     const search = vi.fn(async () => [
       { chapterId: "16-pathogen-testing", title: "Pathogen Testing", heading: "Reading the result", excerpt: "pathogen result" },

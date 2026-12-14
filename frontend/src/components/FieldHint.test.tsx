@@ -74,7 +74,7 @@ function aboutButton() {
 }
 
 describe("FieldHint", () => {
-  it("opens on click, Enter and Space; not on hover", async () => {
+  it("opens on click, Enter and Space; not on hover [FS-NTF-035]", async () => {
     const user = userEvent.setup();
     renderField();
     const button = aboutButton();
@@ -100,7 +100,7 @@ describe("FieldHint", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
-  it("Escape closes and returns focus", async () => {
+  it("Escape closes and returns focus [FS-NTF-035]", async () => {
     const user = userEvent.setup();
     renderField();
     await user.click(aboutButton());
@@ -112,7 +112,7 @@ describe("FieldHint", () => {
     expect(document.activeElement).toBe(aboutButton());
   });
 
-  it('"Read more" opens the help panel at the linked heading', async () => {
+  it('"Read more" opens the help panel at the linked heading [FS-NTF-035]', async () => {
     const user = userEvent.setup();
     renderField();
     await user.click(aboutButton());
@@ -217,7 +217,7 @@ describe("shared field hints", () => {
     expect(missing).toEqual([]);
   });
 
-  it("no hint text matches /\\d+\\s*(cfu|%|°C|hours?|days?)/i and no hint states a number", () => {
+  it("no hint text matches /\\d+\\s*(cfu|%|°C|hours?|days?)/i and no hint states a number [FS-NTF-035]", () => {
     const offending = Object.entries(HINT_FILES).flatMap(([path, mod]) =>
       Object.entries(mod.hints)
         .filter(([, hint]) => /\d+\s*(cfu|%|°C|hours?|days?)/i.test(hint.text) || /\d/.test(hint.text))

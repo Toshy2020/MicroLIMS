@@ -247,6 +247,7 @@ public class RecentRecordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-023")]
     public async Task TwentyFirst_DropsOldest()
     {
         var user = await NewUserAsync();
@@ -283,6 +284,7 @@ public class RecentRecordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-023")]
     public async Task List_OnlyMine()
     {
         var section = await NewSectionAsync();
@@ -359,6 +361,7 @@ public class RecentRecordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-023")]
     public async Task List_DropsRecordINoLongerMayRead_AndReturnsNoLabelForIt()
     {
         var section = await NewSectionAsync();
@@ -432,6 +435,7 @@ public class RecentRecordPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-023")]
     public async Task Clear_RemovesAll()
     {
         var section = await NewSectionAsync();

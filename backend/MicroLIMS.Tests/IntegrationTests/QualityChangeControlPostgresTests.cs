@@ -265,6 +265,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Full_path_succeeds_with_triad_at_each_signed_step()
     {
         var clock = new MutableClock(BaseNow);
@@ -331,6 +332,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Unanswered_checklist_refuses_assessment_signature()
     {
         var clock = new MutableClock(BaseNow);
@@ -382,6 +384,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Close_refused_with_open_task()
     {
         var clock = new MutableClock(BaseNow);
@@ -397,6 +400,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Close_refused_with_unchanged_affected_record_without_justification_and_allowed_with_it()
     {
         var clock = new MutableClock(BaseNow);
@@ -494,6 +498,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Affected_list_frozen_at_assessed()
     {
         var clock = new MutableClock(BaseNow);
@@ -529,6 +534,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Owner_validation_enforced_and_defaults_to_proposer()
     {
         var clock = new MutableClock(BaseNow);
@@ -563,6 +569,7 @@ public class QualityChangeControlPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-009")]
     public async Task Task_completion_guards_enforced()
     {
         var clock = new MutableClock(BaseNow);

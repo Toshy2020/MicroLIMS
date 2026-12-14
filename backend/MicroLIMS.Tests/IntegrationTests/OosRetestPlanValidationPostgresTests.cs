@@ -17,6 +17,7 @@ public sealed class OosRetestPlanValidationPostgresTests(PostgresTestFixture fix
     private readonly ActionGuardScenarios _seed = new(fixture);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Draft_refuses_retest_count_zero()
     {
         var world = await ArrangeAsync();
@@ -31,6 +32,7 @@ public sealed class OosRetestPlanValidationPostgresTests(PostgresTestFixture fix
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Draft_refuses_retest_count_eleven()
     {
         var world = await ArrangeAsync();
@@ -59,6 +61,7 @@ public sealed class OosRetestPlanValidationPostgresTests(PostgresTestFixture fix
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Draft_refuses_empty_judging_rule()
     {
         var world = await ArrangeAsync();
@@ -170,6 +173,7 @@ public sealed class OosRetestPlanValidationPostgresTests(PostgresTestFixture fix
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Draft_refuses_missing_reportable_retest_when_multiple()
     {
         var world = await ArrangeAsync();
@@ -184,6 +188,7 @@ public sealed class OosRetestPlanValidationPostgresTests(PostgresTestFixture fix
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Draft_refuses_reportable_retest_out_of_range()
     {
         var world = await ArrangeAsync();

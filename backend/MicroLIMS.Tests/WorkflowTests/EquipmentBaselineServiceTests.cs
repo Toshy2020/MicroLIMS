@@ -53,6 +53,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Rejects_value_without_unit()
     {
         var w = await BuildAsync();
@@ -95,6 +96,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Rejects_future_baseline()
     {
         var w = await BuildAsync();
@@ -124,6 +126,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Rejects_weeks_over_104()
     {
         var w = await BuildAsync();
@@ -163,6 +166,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Saves_and_audits_change()
     {
         var w = await BuildAsync();
@@ -206,6 +210,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Rejects_baseline_edit_after_completed_calibration()
     {
         var w = await BuildAsync();
@@ -257,6 +262,7 @@ public class EquipmentBaselineServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-EQP-007")]
     public async Task Rejects_stale_version_concurrency()
     {
         var w = await BuildAsync();

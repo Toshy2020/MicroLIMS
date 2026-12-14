@@ -419,7 +419,7 @@ describe("EquipmentPage", () => {
     });
   });
 
-  it("switches between its tabs and remembers the choice", async () => {
+  it("switches between its tabs and remembers the choice [FS-NTF-024]", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -431,7 +431,7 @@ describe("EquipmentPage", () => {
     await waitFor(() => expect(uiStateService.set).toHaveBeenCalledWith("nav.tab.equipmentConfiguration", "history"), { timeout: 2000 });
   });
 
-  it("opens the tab used last time", async () => {
+  it("opens the tab used last time [FS-NTF-024]", async () => {
     vi.mocked(uiStateService.getAll).mockResolvedValue({ "nav.tab.equipmentConfiguration": "history" });
     renderPage();
 

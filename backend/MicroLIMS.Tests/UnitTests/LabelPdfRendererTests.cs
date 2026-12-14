@@ -102,6 +102,7 @@ public class LabelPdfRendererTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-028")]
     public void Code_and_print_date_are_always_present()
     {
         var standardItem = new LabelRenderItem(
@@ -153,6 +154,7 @@ public class LabelPdfRendererTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-029")]
     public void Reprint_number_is_printed()
     {
         var firstPrint = new LabelRenderItem(
@@ -274,6 +276,7 @@ public class LabelPdfRendererTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-028")]
     public void Code_that_does_not_fit_throws_LabelDoesNotFitException()
     {
         var longCode = new string('A', 250);
@@ -303,6 +306,7 @@ public class LabelPdfRendererTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-028")]
     public void Barcode_modules_are_drawn_as_filled_rectangles_at_min_size()
     {
         var fakeEncoder = new FakeTwoByTwoEncoder();

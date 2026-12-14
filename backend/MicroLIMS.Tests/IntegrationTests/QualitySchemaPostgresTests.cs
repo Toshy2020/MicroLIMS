@@ -60,6 +60,7 @@ public class QualitySchemaPostgresTests
     };
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-001")]
     public async Task Concurrent_creation_gets_distinct_numbers_per_type()
     {
         var clock = ClockInYear(2081);
@@ -115,6 +116,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-001")]
     public async Task Number_restarts_per_year_and_type()
     {
         var clock2082 = ClockInYear(2082);
@@ -174,6 +176,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-001")]
     public async Task Number_uses_lab_local_year_across_utc_midnight()
     {
         // 2084-12-31 22:30 UTC is 2085-01-01 00:30 in Africa/Cairo (UTC+2).
@@ -196,6 +199,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Step_and_answer_rows_reject_update_and_delete()
     {
         int stepId;
@@ -269,6 +273,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Record_delete_rejected()
     {
         int childlessRecordId;
@@ -395,6 +400,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Link_delete_allowed_before_signed_step_and_rejected_after()
     {
         int recordId;
@@ -468,6 +474,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Link_core_columns_mutable_before_signed_step_and_immutable_after()
     {
         int recordId;
@@ -558,6 +565,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-004")]
     public async Task Extension_request_allows_single_decision_then_rejects_update_delete_and_truncate()
     {
         int requestId;
@@ -717,6 +725,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-017")]
     public async Task Upgrade_grants_and_audits_exactly_the_expected_quality_permissions()
     {
         await ScratchPostgresDatabase.RunAsync(async connection =>
@@ -770,6 +779,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-017")]
     public async Task Qa_role_cannot_be_granted_investigate_or_lab_conclude()
     {
         int adminId;
@@ -837,6 +847,7 @@ public class QualitySchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-017")]
     public async Task Non_qa_role_cannot_be_granted_approve_with_laboratory_codes()
     {
         int adminId;

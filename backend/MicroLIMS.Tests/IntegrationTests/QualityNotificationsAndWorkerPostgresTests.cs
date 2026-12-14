@@ -112,6 +112,7 @@ public sealed class QualityNotificationsAndWorkerPostgresTests(PostgresTestFixtu
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-021")]
     public async Task Overdue_worker_respects_open_state_o2_enabled_flag_and_dedupe()
     {
         var clock = new MutableClock(Utc(2090, 8, 10));
@@ -244,6 +245,7 @@ public sealed class QualityNotificationsAndWorkerPostgresTests(PostgresTestFixtu
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-QLT-021")]
     public async Task QualityNotifier_events_recipients_scope_and_failure_safety()
     {
         var clock = new MutableClock(Utc(2090, 9, 1));

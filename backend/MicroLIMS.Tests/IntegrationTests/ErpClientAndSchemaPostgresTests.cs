@@ -285,6 +285,7 @@ public class ErpClientAndSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-001")]
     public async Task Rotate_with_overlap_keeps_old_key_until_ValidUntilUtc_and_zero_overlap_revokes_immediately()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -348,6 +349,7 @@ public class ErpClientAndSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-001")]
     public async Task Revoked_key_and_revoked_client_return_401_and_record_security_event_without_secret()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -422,6 +424,7 @@ public class ErpClientAndSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-001")]
     public async Task Client_policies_isolate_Erp_ServiceAccount_and_JWT_and_audit_middleware_attributes_client()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
@@ -765,6 +768,7 @@ public class ErpClientAndSchemaPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-ERP-001")]
     public async Task Key_with_ExpiresAtUtc_succeeds_before_expiry_and_returns_401_at_expiry()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];

@@ -45,6 +45,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     private static DateTime Utc(int month, int day, int hour = 9) => new(2026, month, day, hour, 0, 0, DateTimeKind.Utc);
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Oos_trends_csv_respects_filters_and_section_scope_and_records_the_export()
     {
         var lab = await _seed.SectionAsync();
@@ -194,6 +195,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task List_filters_and_paging_clamp_work()
     {
         var labA = await _seed.SectionAsync();
@@ -288,6 +290,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task List_openOnly_filters_concluded_before_paging_and_returns_accurate_totals()
     {
         var lab = await _seed.SectionAsync();
@@ -349,6 +352,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Section_scope_other_section_returns_not_found()
     {
         var labA = await _seed.SectionAsync();
@@ -389,6 +393,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Analyst_without_manage_sees_only_investigations_with_test_they_performed()
     {
         var lab = await _seed.SectionAsync();
@@ -448,6 +453,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Detail_timeline_and_pdf_include_signer_name_utc_time_with_zone_meaning_and_export_audit()
     {
         var lab = await _seed.SectionAsync();
@@ -737,6 +743,8 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-002")]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Legacy_groups_are_listed_separately_from_investigations()
     {
         var lab = await _seed.SectionAsync();
@@ -782,6 +790,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-010")]
     public async Task Trends_work_for_each_group_by_and_compute_median_working_days()
     {
         var lab = await _seed.SectionAsync();
@@ -1286,6 +1295,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-OOS-005")]
     public async Task Investigation_report_lists_all_retest_samples_with_results_and_marks_reportable()
     {
         var lab = await _seed.SectionAsync();

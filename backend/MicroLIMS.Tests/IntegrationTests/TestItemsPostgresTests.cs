@@ -130,6 +130,7 @@ public class TestItemsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-046")]
     public async Task ListsItemsWithSpecificationOrAutoAssign_ExcludesNotApplicable()
     {
         var tag = Tag();
@@ -167,6 +168,7 @@ public class TestItemsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-046")]
     public async Task SopStatus_Linked_NotFound_NoNumber()
     {
         var tag = Tag();
@@ -195,6 +197,7 @@ public class TestItemsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-046")]
     public async Task SopStatus_LinkedWithoutEffectiveRevision_HasNoRevisionNumber()
     {
         var tag = Tag();
@@ -212,6 +215,7 @@ public class TestItemsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-046")]
     public async Task Paged_ClampedTo100_SearchByCodeOrName()
     {
         var tag = Tag();
@@ -287,6 +291,7 @@ public class TestItemsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-046")]
     public async Task ItemsOfSectionICannotRead_Excluded()
     {
         var tag = Tag();

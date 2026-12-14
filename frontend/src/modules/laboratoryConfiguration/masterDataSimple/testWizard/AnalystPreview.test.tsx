@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 describe("AnalystPreview & previewModel", () => {
-  it("orders steps by stepOrder and resolves media names and incubation windows from the unsaved model", () => {
+  it("orders steps by stepOrder and resolves media names and incubation windows from the unsaved model [FS-MDM-044]", () => {
     const model = createEmptyTestFormModel({
       lab: "micro",
       workflowType: "CountTest",
@@ -112,7 +112,7 @@ describe("AnalystPreview & previewModel", () => {
     );
   });
 
-  it("derives analyst inputs and stages for physicochemical models", () => {
+  it("derives analyst inputs and stages for physicochemical models [FS-MDM-044]", () => {
     const model = createEmptyTestFormModel({
       lab: "fp",
       workflowType: "Gravimetric",
@@ -139,7 +139,7 @@ describe("AnalystPreview & previewModel", () => {
     );
   });
 
-  it("renders 'Preview — configuration only' banner, StepChainStrip, and zero input controls", () => {
+  it("renders 'Preview — configuration only' banner, StepChainStrip, and zero input controls [FS-MDM-044]", () => {
     const steps = previewModel(
       createEmptyTestFormModel({
         lab: "micro",

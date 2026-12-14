@@ -37,6 +37,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-016")]
     public async Task Download_HasAllSheetsInLoadOrder_AndCurrentRows()
     {
         await using var db = _fixture.CreateDbContext();
@@ -89,6 +90,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-016")]
     public async Task Validate_ReportsCreatedCounts_AndLeavesNoRowsOrAudit()
     {
         await using var db = _fixture.CreateDbContext();
@@ -109,6 +111,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-016")]
     public async Task OneBadRowDoesNotStopTheRest()
     {
         await using var db = _fixture.CreateDbContext();
@@ -131,6 +134,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-016")]
     public async Task Validate_UnknownReference_NamesSheetRowAndColumn()
     {
         await using var db = _fixture.CreateDbContext();
@@ -187,6 +191,8 @@ public class MasterDataWorkbookPostgresIntegrationTests
         ("Items", new[] { R(("Code", "IT-" + tag), ("Name", "Item " + tag), ("Category", "RawMaterial"), ("TestCodes", "")) }));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-017")]
+    [Trait("Requirement", "FS-MDM-018")]
     public async Task Commit_CreatesRowsSignatureRecordAndFile_ItemsInactive()
     {
         await using var db = _fixture.CreateDbContext();
@@ -210,6 +216,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-017")]
     public async Task Commit_WithErrors_CreatesNothing()
     {
         await using var db = _fixture.CreateDbContext();
@@ -226,6 +233,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-017")]
     public async Task Commit_WrongPassword_CreatesNothing()
     {
         await using var db = _fixture.CreateDbContext();
@@ -256,6 +264,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-018")]
     public async Task Verify_BySameUser_IsRefused()
     {
         await using var db = _fixture.CreateDbContext();
@@ -268,6 +277,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-018")]
     public async Task Verify_ByAnotherUser_ActivatesItems()
     {
         await using var db = _fixture.CreateDbContext();
@@ -332,6 +342,7 @@ public class MasterDataWorkbookPostgresIntegrationTests
     }));
 
     [PostgresFact]
+    [Trait("Requirement", "FS-MDM-018")]
     public async Task Verify_ByUserOutsideTheEntrySection_IsRefusedBeforeSigning()
     {
         await using var db = _fixture.CreateDbContext();

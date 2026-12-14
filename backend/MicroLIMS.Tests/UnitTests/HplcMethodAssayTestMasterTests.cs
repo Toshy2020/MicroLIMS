@@ -184,6 +184,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-009")]
     public async Task TestDef_HplcMethodAssay_WithoutMethod_Throws()
     {
         await using var db = NewDb();
@@ -211,6 +212,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-009")]
     public async Task TestDef_HplcMethodAssay_MethodFromOtherSection_Throws()
     {
         await using var db = NewDb();
@@ -226,6 +228,8 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-009")]
+    [Trait("Requirement", "FS-MDM-025")]
     public async Task TestDef_HplcMethodAssay_EquationMustMatchWorkflow_Throws()
     {
         await using var db = NewDb();
@@ -240,6 +244,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-009")]
     public async Task TestDef_OtherType_WithMethodId_Throws()
     {
         await using var db = NewDb();
@@ -258,6 +263,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-010")]
     public async Task TestDef_HplcMethodAssay_Update_KeepsInactiveMethodIfUnchanged()
     {
         await using var db = NewDb();
@@ -278,6 +284,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-005")]
     public async Task Spec_HplcMethodAssay_RequiresAnalyteOfThatMethod()
     {
         await using var db = NewDb();
@@ -307,6 +314,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-008")]
     public async Task Spec_HplcMethodAssay_RequiresResultBasisPercentOrMgPerUnit()
     {
         await using var db = NewDb();
@@ -337,6 +345,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-008")]
     public async Task Spec_HplcMethodAssay_MgPerUnit_RequiresLabelClaimAndUnit()
     {
         await using var db = NewDb();
@@ -367,6 +376,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-008")]
     public async Task Spec_HplcMethodAssay_Percent_RejectsLabelClaim()
     {
         await using var db = NewDb();
@@ -398,6 +408,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-005")]
     public async Task Spec_HplcMethodAssay_DuplicateAnalyteAndBasis_Throws()
     {
         await using var db = NewDb();
@@ -434,6 +445,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-008")]
     public async Task Spec_OtherTestType_WithHplcMethodAnalyteId_Throws()
     {
         await using var db = NewDb();
@@ -518,6 +530,7 @@ public class HplcMethodAssayTestMasterTests
     [Theory]
     [InlineData(ResultBasis.PercentLabelClaim, LimitType.NotMoreThan)]
     [InlineData(ResultBasis.Ppm, LimitType.Range)]
+    [Trait("Requirement", "FS-MDM-008")]
     public async Task Spec_RsMethod_RequiresPpmNotMoreThan(ResultBasis basis, LimitType limitType)
     {
         await using var db = NewDb();
@@ -576,6 +589,7 @@ public class HplcMethodAssayTestMasterTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MDM-025")]
     public async Task TestDef_Dissolution_WithGcMethod_Throws()
     {
         await using var db = NewDb();

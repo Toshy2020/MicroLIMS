@@ -164,7 +164,7 @@ afterEach(() => {
 });
 
 describe("VirtualBody and expandable rows in RegisterTable", () => {
-  it("100 rows render all; 101 render a window", () => {
+  it("100 rows render all; 101 render a window [FS-NTF-042]", () => {
     const { rerender } = render(
       <PinnedLightTheme>
         <MemoryRouter>
@@ -206,7 +206,7 @@ describe("VirtualBody and expandable rows in RegisterTable", () => {
     expect(screen.queryByText("SMP-101")).toBeNull();
   });
 
-  it("aria-rowcount equals the total and each rendered row has the right aria-rowindex", () => {
+  it("aria-rowcount equals the total and each rendered row has the right aria-rowindex [FS-NTF-042]", () => {
     render(
       <PinnedLightTheme>
         <MemoryRouter>
@@ -298,7 +298,7 @@ describe("VirtualBody and expandable rows in RegisterTable", () => {
     expect(screen.getAllByRole("row").length).toBeLessThan(30);
   });
 
-  it("arrow-key focus moves beyond the rendered window and scrolls it into view", async () => {
+  it("arrow-key focus moves beyond the rendered window and scrolls it into view [FS-NTF-042]", async () => {
     const user = userEvent.setup();
     render(
       <PinnedLightTheme>
@@ -340,7 +340,7 @@ describe("VirtualBody and expandable rows in RegisterTable", () => {
     expect(document.activeElement).toBe(row15);
   });
 
-  it("expanding a row renders renderExpanded beneath it and does not shift scroll position", async () => {
+  it("expanding a row renders renderExpanded beneath it and does not shift scroll position [FS-NTF-042]", async () => {
     const user = userEvent.setup();
     const rows = makeRows(120);
 
@@ -450,7 +450,7 @@ describe("VirtualBody and expandable rows in RegisterTable", () => {
     expect(screen.queryByTestId("expanded-content-3")).toBeNull();
   });
 
-  it("expanded row stays expanded after scrolling away and back", async () => {
+  it("expanded row stays expanded after scrolling away and back [FS-NTF-042]", async () => {
     const user = userEvent.setup();
     const rows = makeRows(120);
 

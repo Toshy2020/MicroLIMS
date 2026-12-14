@@ -386,6 +386,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task UnderReviewInMySection_Appears_OtherSection_Absent()
     {
         int r, mine, mixedSample;
@@ -462,6 +463,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task SectionsViewAll_DoesNotWidenMyReviewQueue()
     {
         int reader;
@@ -479,6 +481,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task WithoutSamplesReviewPermission_SourceDoesNotApply()
     {
         int noPermission, approverOnly;
@@ -496,6 +499,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task SampleWhereIPerformedOneOfThreeTests_IsLocked_NotCounted_AndReviewCompleteStillRejects()
     {
         int r, lockedSample, openSample;
@@ -564,6 +568,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task UnderApproval_AppearsForApprover_LockedWhenIPerformed()
     {
         int h, openApproval, performed, reviewedByMe;
@@ -609,6 +614,7 @@ public class MyWorkReviewSourcesPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-008")]
     public async Task MediaAwaitingApproval_AppearsOnlyWithMediaRelease()
     {
         int releaser, preparer, evaluator, approverOnly, qualified, notConform, decided, otherSection;

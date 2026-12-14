@@ -29,6 +29,7 @@ public class MessageServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-004")]
     public async Task CreateConversation_OneOnOne_ReusesExistingIfAlreadyPresent()
     {
         using var db = CreateDbContext();
@@ -60,6 +61,7 @@ public class MessageServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-004")]
     public async Task CreateGroupConversation_SupportsMultipleParticipants()
     {
         using var db = CreateDbContext();
@@ -75,6 +77,7 @@ public class MessageServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-004")]
     public async Task UnreadCount_AndMarkAsRead_TracksPerParticipant()
     {
         using var db = CreateDbContext();
@@ -103,6 +106,7 @@ public class MessageServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-NTF-004")]
     public async Task NonParticipant_CannotAccessMessagesOrSend()
     {
         using var db = CreateDbContext();

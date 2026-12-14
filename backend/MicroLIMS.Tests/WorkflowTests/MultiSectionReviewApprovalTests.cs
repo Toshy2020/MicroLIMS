@@ -608,6 +608,7 @@ public class MultiSectionReviewApprovalTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-OOS-002")]
     public async Task Oos_AGroupBelongsToTheSectionThatOrderedTheRetest()
     {
         await using var db = NewDb();

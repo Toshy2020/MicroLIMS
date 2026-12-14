@@ -22,12 +22,11 @@ Nine kinds of technical records are not written to the audit trail: the audit re
 #### Protection of audit records
 The Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
 
-#### Recorded but not visible on any screen
+#### Security trail and export
 - **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, inactive account) is recorded with the IP address.
 - **Security events**: sign-in, session, password and account events are recorded.
-- The Audit Trail screen has no export or print function.
-
-> **Note for reviewers:** Audit Trail shows 300 events at most, has no export, cannot filter on user/role actions, and does not show login history or security events. (GAP-030, GAP-101)
+- The **Login History** and **Security Events** tabs display those records when the user has `System.ViewSecurityAudit` in addition to Audit Trail access.
+- **Export CSV** exports the matching laboratory audit events, with a 50,000-row cap. An `AuditExported` event records the filter, row count and whether the export was truncated.
 
 ---
 
@@ -38,7 +37,7 @@ The Audit Trail screen is read-only. The system is also set up to refuse changes
 Search and review historical audit records using date ranges, action, entity category, or laboratory identifiers.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA). The **Security Events** and **Login History** tabs additionally require `System.ViewSecurityAudit`.
 
 #### Before you start
 - Have the relevant record identifiers (such as a Sample Reference or Batch Number) ready if you are searching for a specific laboratory event.
@@ -61,7 +60,7 @@ The **Audit Trail** screen presents:
     - **User ID**
   - Buttons: **Reset** and **Search Audit Trail**
 - Results table:
-  - Header: **Audit Events (N)** (shows ", capped at 300 latest" when 300 or more records match)
+  - Paged audit results, with navigation below the table.
   - Columns: **Date / Time**, **User**, **Entity**, **Action**, **Changed Fields (Diff)**, **Record Ref**, and **Details**
   - Row button: **Inspect Event & Traceability Chain**
 
@@ -77,13 +76,13 @@ The **Audit Trail** screen presents:
 
 #### System behavior
 - Matching audit events are listed with the newest first.
-- Searches return up to 300 results. If 300 or more events match, the results header adds ", capped at 300 latest".
+- Use the page controls to continue through matching results.
 
 #### Status
 - The audit search screen is read-only.
 
 #### Important rules
-- The **Action** filter offers only **Create**, **Update** and **Delete**. Platform actions written by the system (such as a user role change, a user being disabled, a role permission update, or use of an administrator-assisted password recovery code) cannot be selected in the **Action** filter.
+- The **Action** filter lists **Create**, **Update** and **Delete**. To review named platform actions, leave **Action** on **All Actions** and narrow by time, actor, entity or the available detailed filters.
 
 #### Errors
 - If retrieving audit events fails: "Failed to fetch audit records from the server."

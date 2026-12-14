@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const roles = ["analyst", "reviewer", "section-head", "qc-manager", "system-administrator", "qa", "rd-manager"];
+const roles = ["analyst", "reviewer", "section-head", "qc-manager", "system-administrator", "quality-assurance", "rd-manager"];
 
 export function manualSources(documentsDir) {
   const root = path.join(documentsDir, "UserManual");

@@ -6,6 +6,7 @@ This guide covers the day-to-day operation of MicroLIMS. It is written for:
 - **Technical Reviewers**, who perform the secondary technical review of results and serve as technical reviewers of controlled documents.
 - **Section Heads**, who assign work, record sample release decisions, release media lots and cryovial batches, manage laboratory configuration, and act as Document Controller in Document Control.
 - **System Administrators**, who manage user accounts, laboratory memberships, roles and permissions, review the audit trail, and monitor technical errors.
+- **QC Managers**, **Quality Assurance**, and **R&D Managers**, whose default responsibilities are described in [chapter 4](04-roles-permissions.md).
 - **Document Control and Quality personnel**, who follow the life of controlled documents (SOPs and similar), periodic review, and reading and training records.
 
 Roles are editable by administrators. This guide names the default roles for each permission, and a laboratory may have changed them.
@@ -21,27 +22,25 @@ A user sees the laboratories and areas that an administrator has assigned to the
 
 ### 2.3 Records That Exist but Cannot Be Viewed on Screen
 Some information is recorded by the system, but MicroLIMS has no screen that displays it. This guide gives no procedures for it:
-- **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, disabled account) is recorded, but there is no screen to view it.
-- **Security events**: events about sign-in, sessions, passwords, and role changes are recorded without a viewer. The permission *Security Audit Viewing* has no effect on access.
 - **Electronic signature history**: there is no separate screen listing signatures. For samples, the signatures appear as steps in the traceability chain of the Audit Trail screen.
 - **Administrative reporting backfill, analyst availability settings, KPI section settings, document escalations, and a general results list**: these exist as system functions without a screen.
 - **Instrument report reading**: the system contains code to read some instrument reports, but no screen uses it. Results are entered by hand, and report files can be attached as evidence in the instrument workspaces.
 
-> **Note for reviewers:** Auditors may expect login history, security events, and the signature trail to be viewable. Whether any of them is meant to get a screen has not been confirmed. (GAP-030)
+The Audit Trail screen includes **Security Events** and **Login History** tabs for users with the audit trail and security audit permissions. See [chapter 35](35-audit-trail.md).
 
 ### 2.4 Features Not Found in the Software
 The following were not found in MicroLIMS. This guide gives no procedures for them.
 - A separate **Final Release** step or permission. The Section Head's release decision on a sample (the *Submit Release Decision* card) is the release step in the application.
 - A **sterility test** or sterility result entry. Some screen text in the media area mentions sterility.
-- An **EM annual plan**, EM schedules, water sampling frequencies, or monitoring plans. Sampling is done on demand by receiving and preparing samples.
 - **Reference strain passage tracking**. Cryovials have storage moves, thaw counts, destruction, approval, and an expiry date.
 - **Equipment qualification records** (IQ, OQ, PQ). Equipment records show calibration due dates and calibration certificate documents.
-- A **laboratory incident, deviation, or CAPA module**. The Error Monitoring screen shows technical errors only and states that it is not part of the GxP record.
 - A separate **Titration Methods** master page. Titration settings are part of Test Master.
 - An integration with **SAP** or any other ERP system.
 - A **local AI assistant**.
 - A **live data feed from instruments**. Results are entered by hand and report files are attached as evidence.
-- Separate **Reception** or **QA** roles. Product, Raw Material and Packaging Material samples are received by users who hold a receiving permission. Environmental Monitoring, Water and After Cleaning samples can be received by any signed-in user (see §23–§25). QA staff need a custom role created by an administrator.
+- A separate built-in **Reception** role. Receiving is controlled by receiving permission and laboratory scope. The built-in **QA** role supports quality oversight.
+
+Use **Monitoring Plan** for annual monitoring plans. **Quality Events** handles deviations, CAPAs, complaints and change controls. **Error Monitoring** handles technical incidents.
 
 > **Note for reviewers:** Screen text in the media area mentions sterility, but no sterility test or result entry exists. (GAP-022)
 

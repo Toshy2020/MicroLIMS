@@ -50,10 +50,11 @@ test("build_manual_is_stable", (t) => {
 const notice = "Template. Not an approved procedure until completed and approved by the site.";
 const headings = ["Purpose", "Scope", "Responsibilities", "Definitions", "Procedure", "Records", "References", "Change history"]
   .map((heading, i) => "## " + (i + 1) + ". " + heading).join("\n");
-function checkTemplate(t, text, settings = "") {
+function checkTemplate(t, text, settings = "", sources = {}) {
   const root = fixture(t, {
     "SOP/templates/SOP-TPL-01-example.md": text,
     "backend/MicroLIMS.Application/Services/SystemSettings/SystemSettingDefinitions.cs": settings,
+    ...sources,
   });
   return checkSopTemplates(root, root);
 }
@@ -73,4 +74,52 @@ test("template_defaults_match_code", (t) => {
 });
 test("default_pattern_not_found_in_code_fails", (t) => {
   assert.match(checkTemplate(t, notice + "\n" + headings + "\nLockoutDurationMinutes — current default 15 — confirm")[0], /default pattern.*not found/);
+});
+
+test("template_out_of_order_heading_fails", (t) => {
+  const swapped = headings.replace("## 2. Scope\n## 3. Responsibilities", "## 3. Responsibilities\n## 2. Scope");
+  assert.match(checkTemplate(t, notice + "\n" + swapped)[0], /SOP-TPL-01-example\.md:3 .*out-of-order heading/);
+});
+
+test("template_runtime_setting_keys_match_source_defaults", (t) => {
+  const settings = [
+    'new(SystemSettingKeys.PasswordMinimumLength, SecurityCategory, SystemSettingValueType.Integer, "9",',
+    'new(SystemSettingKeys.LockoutDurationMinutes, SecurityCategory, SystemSettingValueType.Integer, "15",',
+    'new(SystemSettingKeys.LockoutMaxFailedAttempts, SecurityCategory, SystemSettingValueType.Integer, "5",',
+  ].join("\n");
+  const declarations = [
+    "security.password.minimumLength — current default 9 characters — confirm",
+    "security.lockout.durationMinutes — current default 15 minutes — confirm",
+    "security.lockout.maxFailedAttempts — current default 5 attempts — confirm",
+    "Idle timeout — current default 20 minutes — confirm",
+  ];
+  const sources = {
+    "backend/MicroLIMS.Shared/Validation/PasswordPolicy.cs": "public const int MinimumLength = 8;",
+    "frontend/src/hooks/useIdleTimeout.ts": "const IDLE_TIMEOUT_MS = 20 * 60 * 1000;",
+  };
+  const check = (lines) => checkTemplate(t, [notice, headings, ...lines].join("\n"), settings, sources);
+  assert.deepEqual(check(declarations), []);
+  const errors = check(declarations.map((line) => line.replace("default 9", "default 8").replace("default 20", "default 19")));
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /security\.password\.minimumLength says 8, code says 9/);
+  assert.match(errors[1], /Idle timeout says 19, code says 20/);
+});
+
+test("template_password_policy_fallback_matches_constant", (t) => {
+  const sources = {
+    "backend/MicroLIMS.Shared/Validation/PasswordPolicy.cs": "public const int MinimumLength = 8;",
+  };
+  const check = (value) => checkTemplate(t, [notice, headings, "Password minimum length — current default " + value + " — confirm"].join("\n"), "", sources);
+  assert.deepEqual(check(8), []);
+  assert.match(check(9)[0], /Password minimum length says 9, code says 8/);
+});
+
+test("template_default_must_use_a_known_setting", (t) => {
+  assert.match(checkTemplate(t, [notice, headings, "security.unknown — current default 8 — confirm"].join("\n"))[0],
+    /unknown current default.*security\.unknown/);
+});
+
+test("template_default_must_use_the_confirm_format", (t) => {
+  assert.match(checkTemplate(t, [notice, headings, "LockoutDurationMinutes — current default 15"].join("\n"))[0],
+    /example\.md:10 malformed current default declaration/);
 });

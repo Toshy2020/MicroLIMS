@@ -72,7 +72,7 @@ The person who performed the testing cannot review it: "You cannot review a samp
 The reviewer cannot also give the release decision: "You cannot approve a sample you reviewed." A different user with the *Sample Release Approval* permission must approve. A person who tested the sample cannot approve it either: "You cannot approve a sample you tested."
 
 #### 15. Can a System Administrator override these rules?
-No. The segregation-of-duties rules (§37.4) compare user accounts only and System Administrators are not exempt. A System Administrator who prepared or tested a record covered by those rules cannot review or approve it.
+The default System Administrator role lacks sample technical review and approval permissions. Users authorised for those actions are also subject to the independent-review and independent-approval checks described in §37.4.
 
 #### 16. Why can't I verify a Master Data Workbook that I loaded?
 The person who loaded the workbook cannot verify it: "The person who loaded the workbook cannot verify it. Ask a second person." A second authorised user must verify it (see §32).
@@ -85,7 +85,7 @@ The person who loaded the workbook cannot verify it: "The person who loaded the 
 No. MicroLIMS does not have a separate Final Release step or permission. The Section Head's signed release decision on a laboratory section is the last approval step and **Approved** is the final status (see §19).
 
 #### 18. Does MicroLIMS have separate Reception or QA roles?
-No. The four system roles are System Administrator, Section Head, Reviewer and Analyst. Product, Raw Material and Packaging Material samples are received by users who hold a receiving permission; Environmental Monitoring, Water and After Cleaning samples by any signed-in user, and release decisions by users who hold the *Sample Release Approval* permission, as set by the administrator.
+QA is a built-in role. Receiving uses permission and laboratory scope. For the seven roles and the central and own-laboratory receiving grants, see [chapter 4](04-roles-permissions.md).
 
 #### 19. Does MicroLIMS take data directly from instruments or connect to an ERP system?
 No. There is no live instrument feed, no screen for importing instrument reports, no SAP or ERP connection and no AI assistant. Instrument results are entered in the testing workspaces (see §41).

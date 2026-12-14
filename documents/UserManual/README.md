@@ -6,7 +6,7 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 
 <!-- index-only -->
 - [Combined manual](USER_MANUAL.md)
-- Role guides for [Section Head](roles/section-head.md), [QA](roles/qa.md), and [R&D Manager](roles/rd-manager.md)
+- Role guides for [Analyst](roles/analyst.md), [Reviewer](roles/reviewer.md), [Section Head](roles/section-head.md), [QC Manager](roles/qc-manager.md), [System Administrator](roles/system-administrator.md), [Quality Assurance](roles/quality-assurance.md) and [R&D Manager](roles/rd-manager.md)
 - [Reference chapters](reference/)
 - [Screenshot plan](../Screenshots/SCREENSHOT_PLAN.md)
 

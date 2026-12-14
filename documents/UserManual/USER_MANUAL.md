@@ -8,6 +8,630 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 
 ---
 
+# Analyst Role Guide
+
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
+
+Use the laboratory sections assigned to your account. The default role can receive in its own laboratory, perform assigned testing and prepare media or solutions. It has no sample review, approval or sample correction grant.
+
+### Sign in and find my work
+<!-- requirements: URS-SEC-001, URS-NTF-006 -->
+
+**When:** You are starting a session or returning to
+assigned work.
+
+**Before you start:** Have your own account and the second
+factor if sign-in asks for one.
+
+1. Sign in with your own credentials.
+
+2. Complete the MFA challenge if shown.
+
+3. Open **My Work**.
+
+4. Open the assigned task from the queue and match the
+   record ID to the work in front of you.
+
+**The system checks:** The sign-in service checks account
+status and credentials. It returns “Invalid username or
+password.” for refused credential or account checks. The
+queue uses your identity and permissions to select work.
+
+**What happens next:** You can open the underlying record
+from My Work. Opening a task does not complete it.
+
+**More detail:** [05. Login session password](reference/05-login-session-password.md)
+
+See also [45. My Work](reference/45-my-work.md).
+
+### Receive a sample
+<!-- requirements: URS-RCV-001, URS-RCV-004 -->
+
+**When:** A sample has arrived for your laboratory.
+
+**Before you start:** Check its identity and receipt
+details against the source record.
+
+1. Open the receiving form inside your laboratory
+   workspace.
+
+2. Select the item and enter the batch and receipt details
+   shown on the form.
+
+3. Check the requested tests against the receipt.
+
+4. Save the sample.
+
+5. Record the displayed sample number with the source
+   material.
+
+**The system checks:** The laboratory route requires
+`Samples.ReceiveOwnLab`; the receipt guard limits the
+target laboratory to your assignment. Central receiving
+requires `Samples.Receive`.
+
+**What happens next:** The sample is registered and
+configured orders are available in the laboratory
+workflow.
+
+**More detail:** [12. Sample receiving](reference/12-sample-receiving.md)
+
+### Start and record a count test
+<!-- requirements: URS-MIC-001, URS-MIC-002 -->
+
+**When:** You are recording a count test for an assigned
+order.
+
+**Before you start:** Have the associated preparation,
+plates, and raw count record available.
+
+1. Open the order in the testing workspace.
+
+2. Start the first available workflow step.
+
+3. Enter plate counts against their displayed dilution and
+   reading.
+
+4. Review the displayed calculation and save the step.
+
+5. Open the order again to confirm the saved entry and the
+   next available step.
+
+**The system checks:** Execution requires
+`TestWorkflow.Execute` and access to the section. The
+backend calculates the result using the configured rules
+and enforces step order.
+
+**What happens next:** The recorded step advances
+according to the configured workflow. When all results for
+the section are ready, the section moves to review.
+
+**More detail:** [15. Result entry](reference/15-result-entry.md)
+
+> **Note for reviewers:** Verify the step labels against the deployed count-test profile. The code confirms execution gates and the workflow varies by configuration.
+
+### Record a pathogen step
+<!-- requirements: URS-PAT-001, URS-PAT-002 -->
+
+**When:** The previous configured step is complete and a
+pathogen step is ready.
+
+**Before you start:** Check the test order, approved
+method and traceability records.
+
+1. Open the pathogen test and select the available step.
+
+2. Enter the requested observations and traceability
+   identifiers.
+
+3. Save the step.
+
+4. Check the recorded step and its successor in the
+   workflow.
+
+**The system checks:** The server enforces execution
+permission, section access, predecessors and incubation
+readiness. The configured workflow determines the steps.
+
+**What happens next:** The next step becomes available
+when its prerequisites are met.
+
+**More detail:** [16. Pathogen testing](reference/16-pathogen-testing.md)
+
+### Read an incubation
+<!-- requirements: URS-MIC-001, URS-PAT-002, URS-NTF-011 -->
+
+**When:** A reading is due for an incubation in your work.
+
+**Before you start:** Match the physical record to the
+open order and incubation.
+
+1. Open the order from the workspace or My Work.
+
+2. Check the recorded start and the displayed reading
+   window.
+
+3. Open the available reading step.
+
+4. Enter and save the observed reading.
+
+**The system checks:** The backend checks predecessor
+completion and the configured window. If the screen blocks
+the reading, record the refusal and follow
+[SITE TO DEFINE: escalation for an early or late reading]
+.
+
+**What happens next:** A saved reading is attributed to
+your account and can advance the order.
+
+**More detail:** [14. Testing workspace](reference/14-testing-workspace.md)
+
+### Enter a physicochemical result
+<!-- requirements: URS-PHY-001, URS-PHY-002 -->
+
+**When:** You have the raw readings for an assigned test.
+
+**Before you start:** Confirm the method and the required
+instrument and run evidence.
+
+1. Open the assigned order in the physicochemical
+   workspace.
+
+2. Select the active analysis entry for the order.
+
+3. Enter the readings and link the requested evidence.
+
+4. Review the calculated result and any pending stage.
+
+5. Submit it for review when the workflow offers that
+   action.
+
+**The system checks:** The backend evaluates the
+configured method and limits. A required pending stage or
+missing suitability evidence can block approval.
+
+**What happens next:** The result is available for
+technical review when the section is ready.
+
+**More detail:** [27. Physicochemical testing](reference/27-physicochemical-testing.md)
+
+> **Note for reviewers:** Check the record and submit labels for the deployed method. Single-entry and instrument-run workflows use different screens.
+
+### Record EM and water readings
+<!-- requirements: URS-ENV-001, URS-WAT-001 -->
+
+**When:** The monitoring sample has reached its reading
+step.
+
+**Before you start:** Confirm the sample, point,
+monitoring date and observation source.
+
+1. Open the sample in **Environmental Monitoring** or
+   **Water Monitoring**.
+
+2. Check the point and order against the source record.
+
+3. Open the available test or reading step.
+
+4. Enter the observed value and save.
+
+5. Check the result and any recorded limit outcome.
+
+**The system checks:** The backend uses the limits
+associated with the record and checks workflow and scope
+before accepting a reading.
+
+**What happens next:** Saved results feed the monitoring
+record and associated review workflow.
+
+**More detail:** [23. Environmental monitoring](reference/23-environmental-monitoring.md)
+
+See also [24. Water monitoring](reference/24-water-monitoring.md).
+
+> **Note for reviewers:** Verify the available reading action in each configured laboratory workflow.
+
+### Prepare media or a solution
+<!-- requirements: URS-MED-001, URS-SOL-001 -->
+
+**When:** You are recording a preparation for laboratory
+use.
+
+**Before you start:** Have the approved preparation
+instructions and input lot details.
+
+1. Open the preparation area for media or solutions.
+
+2. Select the applicable formula or solution.
+
+3. Record quantities and input lot information requested
+   on the form.
+
+4. Save the preparation.
+
+5. Check the resulting lot record before handing it over
+   for release.
+
+**The system checks:** Media preparation uses
+`Media.Prepare` and solution preparation uses
+`Solutions.Prepare`. Release uses separate permissions.
+
+**What happens next:** The lot is available for the
+applicable testing or release workflow.
+
+**More detail:** [22. Gpt media](reference/22-gpt-media.md)
+
+See also [28. Solution and standard preparation](reference/28-solution-standard-preparation.md).
+
+### Correct an entry
+<!-- requirements: URS-REV-004, URS-RCV-009 -->
+
+**When:** You discover a mistake or receive a returned
+test.
+
+**Before you start:** Identify the entry, supporting
+record, and reason for the correction.
+
+1. Open the record and check whether the original entry
+   was saved.
+
+2. Correct an unsaved entry on the open form before
+   saving.
+
+3. For a returned test, read the reviewer's reason.
+
+4. Enter the replacement result in the reopened step.
+
+5. Check the replacement before submitting it.
+
+**The system checks:** The default Analyst role lacks
+`Samples.Correct` for received sample details. A reviewer
+can return eligible tests before review, and the backend
+keeps the superseded result.
+
+**What happens next:** The replacement follows review
+again. Route locked corrections through
+[SITE TO DEFINE: correction or deviation owner] .
+
+**More detail:** [18. Return rework retest](reference/18-return-rework-retest.md)
+
+### Sign a record
+<!-- requirements: URS-SIG-001, URS-SIG-002 -->
+
+**When:** A workflow asks you to sign a record you are
+authorised to perform.
+
+**Before you start:** Read the record and verify the
+intended action.
+
+1. Open the signature dialog from the action.
+
+2. Read the signature meaning.
+
+3. Enter the reason when requested.
+
+4. Enter your own MicroLIMS password.
+
+5. Confirm and check the recorded outcome.
+
+**The system checks:** The service checks the acting
+user's password. The workflow checks permission and any
+required independence. A bad password can produce
+“Password verification failed. The signature was not
+applied.”
+
+**What happens next:** The signature is linked to the
+record and records the signer, timestamp and meaning.
+
+**More detail:** [37. Electronic signatures](reference/37-electronic-signatures.md)
+
+---
+
+# Reviewer Role Guide
+
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
+
+Use your assigned sections and check the original data before signing. The default role has Samples.Review and does not have Samples.Approve or Audit.View.
+
+### Find what waits for me
+<!-- requirements: URS-REV-003 -->
+
+**When:** You are checking for sections ready for
+technical review.
+
+**Before you start:** Sign in and select the laboratory
+section you are reviewing.
+
+1. Open the review queue.
+
+2. Filter to the relevant section.
+
+3. Open a sample that shows **Under Review**.
+
+4. Confirm the section and sample identifier before
+   opening its test results.
+
+**The system checks:** The review endpoint requires
+`Samples.Review`. Review readiness is calculated from the
+section's current tests.
+
+**What happens next:** You can inspect the section.
+Viewing the queue leaves the status unchanged.
+
+**More detail:** [17. Review](reference/17-review.md)
+
+#### Check the section before you begin
+
+The queue groups work by the laboratory section that signs
+it. A sample may have separate microbiology and
+physicochemical sign-offs.
+
+Check the section badge against the tests you intend to
+review. If a different section is ready, leave that
+section to its own reviewer.
+
+Open the work from the queue again when you have been away
+from the screen. The backend checks the current sign-off
+state when you submit.
+
+If a sample is absent, compare its current status with the
+queue filter and verify your section assignment with the
+Section Head.
+
+A notification helps you find the work. The signed section
+review records that you actually performed it.
+
+#### Review a section with work in two laboratories
+
+Find the sample by its reference and open the ready
+section. If the other section is still in testing,
+check only the tests that belong to your ready
+section. Keep the scope of the signed review visible
+when you return to the queue.
+
+The sample as a whole can still have outstanding work
+after your section passes review. Use the section
+status to check your action, and use the sample status
+to understand the broader workflow.
+
+If a section has a test that is not ready, check the
+order and supporting evidence with the performing
+analyst. Record the exact server message if the issue
+has to be reported through the site process.
+
+### Review a sample
+<!-- requirements: URS-REV-001, URS-REV-011 -->
+
+**When:** A section is Under Review and you are
+independent of the work.
+
+**Before you start:** Have the raw observations,
+applicable limits, and any exception evidence.
+
+1. Open the section's review page.
+
+2. Check each test against its raw record and configured
+   limits.
+
+3. Open any unseen exceptions and verify the supporting
+   evidence.
+
+4. Enter the retention quantity and unit for a
+   physicochemical raw-material review.
+
+5. Sign the review using your own password.
+
+**The system checks:** The service checks section scope,
+readiness, independence and unseen exceptions. One refusal
+is “Cannot complete review: one or more tests are not in
+Ready step.”
+
+**What happens next:** The section moves to Under Approval
+and its reviewed test orders are marked Reviewed.
+
+**More detail:** [17. Review](reference/17-review.md)
+
+#### Before you submit the decision
+
+Use the current test results and raw evidence. A
+superseded reading can remain visible as history alongside
+the current result.
+
+Check the evidence behind any exception before marking it
+as seen. The service tracks exceptions you have seen and
+refuses completion if some are still unseen.
+
+For physicochemical raw material review, check the
+retained quantity against its source and use one of the
+supported units. The service refuses a retention quantity
+for other reviews.
+
+If the section changed since you opened it, reload and
+check the results again before signing.
+
+Verify the next stage on the section you just signed.
+Different sections on the same sample may still be in
+testing or review.
+
+### Return to the analyst
+<!-- requirements: URS-REV-004 -->
+
+**When:** An eligible count or analysis result needs
+rework before review is completed.
+
+**Before you start:** Identify the test and describe what
+the analyst needs to address.
+
+1. Open the test in the review workspace.
+
+2. Choose **Return to Analyst** when available.
+
+3. Enter the reason.
+
+4. Confirm the return.
+
+5. Verify the test is back in the testing workflow.
+
+**The system checks:** The system checks scope, test type,
+status and independence. It can refuse with “Cannot return
+a test to the analyst after the sample has been reviewed.
+Use Reject or Retest at approval instead.”
+
+**What happens next:** The applicable test is reopened and
+the original result history remains available.
+
+**More detail:** [18. Return rework retest](reference/18-return-rework-retest.md)
+
+#### Check the test and its dependencies
+
+A count or result-entry test must be in Result Entered
+status. The available rework action depends on the test
+definition.
+
+If an assay depends on a result that is being returned,
+check the downstream test. A completed review of the
+dependent assay can block the return.
+
+Describe which saved value or evidence needs attention
+when writing the return reason.
+
+After the analyst records the replacement, compare it with
+the return reason and the retained history.
+
+Once the section has been reviewed, refer it to the
+approval process to consider the supported rejection or
+retest decision.
+
+#### Check a returned result before reviewing again
+
+Use the test reference and the return reason to locate
+the replacement. Confirm that the order belongs to the
+same sample and section, then compare the new result
+with its new supporting observations.
+
+Check the history when the original reading or
+calculation matters. A replacement can resolve the
+reason for the return while still requiring a fresh
+review of affected downstream entries.
+
+If the new record leaves the original issue
+unresolved, follow the site's return or deviation
+procedure. A repeated refusal needs attention from the
+responsible laboratory role.
+
+### Why I cannot review my own work
+<!-- requirements: URS-REV-002, URS-ADM-017 -->
+
+**When:** You were assigned the test, prepared the sample,
+recorded data or granted a competency override.
+
+**Before you start:** Check the test history for your
+involvement before a review attempt.
+
+1. Open the sample's review details.
+
+2. Check the assignment and execution records.
+
+3. Leave the section for an independent reviewer if you
+   were involved.
+
+**The system checks:** Examples are “You cannot review a
+sample you tested.” and “You overrode competency for a
+test on this sample, so you cannot review it.”
+
+**What happens next:** A refusal leaves the section
+awaiting an eligible reviewer. Use
+[SITE TO DEFINE: independent reviewer routing] .
+
+**More detail:** [17. Review](reference/17-review.md)
+
+#### Check independence across the sample
+
+Compare your identity with the assigned analyst and with
+the people who recorded results or prepared the sample.
+
+If you granted a competency override for any test on the
+sample, leave all review of that sample to another
+eligible user.
+
+An expired or ended competency override still counts when
+the service checks review independence.
+
+The section stays available for an independent reviewer.
+Report the reassignment need with the section and sample
+identity.
+
+The approver is subject to a separate check that excludes
+the person who signed the review and the people who
+performed the work.
+
+### Read the audit trail of a record
+<!-- requirements: URS-AUD-005, URS-AUD-007 -->
+
+**When:** You need the change history to support a
+technical review.
+
+**Before you start:** Identify the record and relevant
+time window. Check whether you have `Audit.View`.
+
+1. Review the evidence visible on the record's review
+   page.
+
+2. If granted Audit.View, open **Audit Trail** and filter
+   by record.
+
+3. Otherwise, request the record history from
+   [SITE TO DEFINE: authorised audit reader] .
+
+4. Compare the actor, date, changes and reason with the
+   supporting record.
+
+**The system checks:** Audit search requires `Audit.View`
+, which the default Reviewer role does not receive.
+
+**What happens next:** Reading the audit trail does not
+complete or sign the technical review.
+
+**More detail:** [35. Audit trail](reference/35-audit-trail.md)
+
+#### Provide a record-specific request
+
+Give the auditor the actual record identifier and the
+scope of the requested history. Provide the sample and
+test order identifiers if both are involved.
+
+State the time window and any relevant correlation
+identifier you have.
+
+Use the displayed old and new values, actor, timestamp and
+reason to trace the change.
+
+When you receive an exported record, keep its search
+criteria with the review evidence under the site's
+procedure.
+
+Formal audit review is a distinct action. A technical
+review signature does not sign an audit-trail review.
+
+#### Request the minimum useful audit evidence
+
+For an evidence request about a late change, give the
+authorised reader the item changed, the approximate
+interval and the actor if known. Ask for the old
+value, new value and change reason when the source
+event has those fields.
+
+For a cross-section sample, include the test order
+identifier so the reviewer can identify changes to the
+intended test. When receiving a CSV extract, keep the
+evidence reference with the review.
+
+A missing permission and an empty result set have
+different causes. An authorised auditor can confirm
+whether the search was allowed and whether its filter
+matched any entries.
+
+---
+
 # Section Head Role Guide
 
 > **Draft — not approved.** Written from code and the quality record screens (no screenshots yet). Sections on quality events are marked *(Draft — pending approval)*.
@@ -34,9 +658,235 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 - **No change-control gate switch and no classifications or due rules:** Only QA changes these (**Quality Configuration**).
 - **No signing of your own work:** You cannot sign a laboratory conclusion or laboratory report for a record you own. You cannot approve or close a record you raised or own. The server refuses these requests.
 
-## 3. Quality event tasks *(Draft — pending approval)*
+## Core laboratory tasks
 
-### 3.1 Raise a deviation from a sample, test or equipment screen
+### Assign work
+<!-- requirements: URS-RCV-011, URS-RCV-012, URS-ADM-016 -->
+
+**When:** A section has an order that needs an analyst.
+
+**Before you start:** Check the order, section and
+qualifications required for the test.
+
+1. Open the sample's test orders.
+
+2. Select the order and open the assignment action.
+
+3. Select an eligible analyst.
+
+4. Save and check the assigned user.
+
+**The system checks:** The endpoint requires
+`Samples.AssignAnalyst`. The service limits assignment to
+the laboratory context and can enforce qualification when
+the competency gate is enabled.
+
+**What happens next:** The assignment is visible on the
+order and in the assigned analyst's work.
+
+**More detail:** [13. Test orders assignment](reference/13-test-orders-assignment.md)
+
+### Approve or reject a section
+<!-- requirements: URS-REV-005, URS-REV-006, URS-REV-007, URS-REV-013 -->
+
+**When:** A reviewed section is waiting for an approval
+decision.
+
+**Before you start:** Check that you did not perform or
+review the section and review its OOS and suitability
+evidence.
+
+1. Open the section in the approval queue.
+
+2. Read the reviewed results and any outstanding
+   investigation.
+
+3. Select the supported decision.
+
+4. Enter the required reason and sign.
+
+5. Check both the section and sample status.
+
+**The system checks:** The endpoint requires
+`Samples.Approve`; the service checks section, status,
+independence and OOS gates. One refusal is “You cannot
+approve a sample you reviewed.”
+
+**What happens next:** The section records the signed
+decision. The sample's status is derived from its section
+decisions.
+
+**More detail:** [19. Approval](reference/19-approval.md)
+
+### Set up an item, specification and test
+<!-- requirements: URS-MDM-001, URS-MDM-002 -->
+
+**When:** An approved change calls for a new or updated
+laboratory configuration.
+
+**Before you start:** Have the approved method, limits,
+effective-use decision and change record.
+
+1. Open **Test Master** and verify the workflow and
+   requested fields.
+
+2. Open **Items** and select the affected item.
+
+3. Open its specifications and enter the approved values.
+
+4. Save each record with the required reason.
+
+5. Check affected open work using the available where-used
+   information.
+
+**The system checks:** Configuration uses
+`MasterData.Manage` and `Items.Manage` as applicable. A
+specification used by recorded results is retired rather
+than deleted.
+
+**What happens next:** New work uses the eligible
+configuration. Review the impact on open work before
+changing it.
+
+**More detail:** [31. Items test master specifications](reference/31-items-test-master-specifications.md)
+
+### Manage equipment and media release
+<!-- requirements: URS-EQP-001, URS-MED-001 -->
+
+**When:** You are reviewing equipment readiness or
+deciding a media lot release.
+
+**Before you start:** Have the equipment status or the
+batch's preparation and quality evidence.
+
+1. Open the equipment record and check its calibration or
+   qualification status.
+
+2. Record any authorised equipment update from the
+   relevant screen.
+
+3. Open the media lot and inspect its traceability and
+   test records.
+
+4. Use the release action when the lot meets the approved
+   criteria.
+
+5. Verify the resulting lot status.
+
+**The system checks:** The seed grants `Equipment.Manage`
+, `Media.Prepare` and `Media.Release`. The backend checks
+the lot's eligibility and the relevant permissions.
+
+**What happens next:** The equipment record and media lot
+carry their saved status for later selection.
+
+**More detail:** [30. Equipment](reference/30-equipment.md)
+
+See also [22. GPT and media](reference/22-gpt-media.md).
+
+### Manage a monitoring plan
+<!-- requirements: URS-MON-001, URS-MON-002 -->
+
+**When:** An approved change calls for new monitoring
+points or a revised plan.
+
+**Before you start:** Have the approved scope, schedule
+and any required independent approver.
+
+1. Check the approved frequencies on active rooms and
+   water sampling points.
+
+2. Open **Monitoring Plan** and select the year.
+
+3. Generate the draft revision from the configured targets.
+
+4. Preview the occurrences and targets the system could
+   not plan.
+
+5. Use the approval action and supply a reason if that
+   year already has an approved plan.
+
+**The system checks:** The seed includes
+`MonitoringPlan.View`, `MonitoringPlan.Manage` and
+`MonitoringPlan.Approve`. Separate permissions govern
+generation and approval. One refusal is “The master data
+has changed since this draft was generated. Generate the
+draft again before approving it.”
+
+**What happens next:** The approved plan is available to
+the monitoring workflow.
+
+**More detail:** [23. Environmental monitoring](reference/23-environmental-monitoring.md)
+
+See also [24. Water monitoring](reference/24-water-monitoring.md).
+
+### Handle an out-of-limit result
+<!-- requirements: URS-OOS-001, URS-OOS-004, URS-REV-013 -->
+
+**When:** A reviewed result has triggered an OOS
+investigation.
+
+**Before you start:** Gather the result, specification and
+supporting raw data.
+
+1. Open the OOS record from the affected sample or OOS
+   register.
+
+2. Check the failing order and scope.
+
+3. Review the analyst statement and Phase I checklist.
+
+4. Record and sign the assessment when independent and
+   authorised.
+
+5. Follow the next available investigation action.
+
+**The system checks:** The seed grants `Oos.Manage` and
+`Oos.Contribute`. A covering open investigation blocks
+sample approval and rejection.
+
+**What happens next:** The investigation retains its own
+signed decisions. Follow
+[SITE TO DEFINE: investigation escalation and disposition responsibilities]
+.
+
+**More detail:** [20. OOS tracking](reference/20-oos-tracking.md)
+
+### Find reports and certificates
+<!-- requirements: URS-REV-010, URS-RPT-001 -->
+
+**When:** A sample decision is complete or you need to
+inspect its report.
+
+**Before you start:** Confirm the record ID, section and
+decision.
+
+1. Open the sample details.
+
+2. Open the available sample report or certificate.
+
+3. Check the record identity, tests, outcome and printed
+   signature information.
+
+4. Use the output permitted by the site's distribution
+   procedure.
+
+**The system checks:** Access to the underlying record and
+decision controls which report is available. The report is
+archived when the sample is approved or rejected.
+
+**What happens next:** Use
+[SITE TO DEFINE: approved report issue and distribution process]
+.
+
+**More detail:** [21. Sample report and CoA](reference/21-sample-report-coa.md)
+
+## 3. Quality event reference *(Draft — pending approval)*
+
+> **Note for reviewers:** These earlier package instructions are retained
+> for context. Reconfirm their button labels and decisions during site review.
+
+#### 3.1 Raise a deviation from a sample, test or equipment screen
 
 [Reference chapter](reference/46-quality-events.md).
 1. Open the sample in the **Analyst Testing Workspace**, the assigned test card, or the equipment details dialog.
@@ -44,13 +894,13 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 3. Enter **Title**, **Description** (required for these screens), **Immediate action**, **Occurred at (UTC)** and optionally a **Location**. Click **Raise deviation**.
 4. The new deviation is listed under **Quality records** on the same screen. QA then assesses it.
 
-### 3.2 Propose a change control
+#### 3.2 Propose a change control
 
 [Reference chapter](reference/46-quality-events.md).
 1. On **Quality Events**, click **Propose change control**.
 2. Enter **Title**, **What changes**, **Why** and the **Laboratory section** (or **Whole site**). The owner must be an active Section Head or QC Manager of the section; leave **Owner** empty to own it yourself. Click **Propose**.
 
-### 3.3 Record the impact assessment of a change control
+#### 3.3 Record the impact assessment of a change control
 
 [Reference chapter](reference/46-quality-events.md).
 1. While the change is **Proposed**, use the **Affected records** panel to add the items, equipment, controlled documents or test definitions the change affects, or a record that does not exist yet by its planned record code. A new specification is not added by code: list the item or test it belongs to. Existing specifications are chosen from the system's records.
@@ -58,27 +908,27 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 3. Click **Save assessment**. Then click **Sign impact assessment**. The list of affected records is fixed once you sign.
 4. If you are the named owner of the change control, you can save and sign the assessment without the *Quality Investigate* permission (CONF-236). QA still approves or rejects it.
 
-### 3.4 Investigate a deviation
+#### 3.4 Investigate a deviation
 
 [Reference chapter](reference/46-quality-events.md).
 1. When the deviation is at the **Investigation** step, the owner or a Section Head with *Quality Investigate* fills in **Impact assessment**, **Root cause category**, **Root cause** and **Proposed actions**.
 2. Click **Save investigation**. All four fields are required to save.
 3. A Section Head who is not the owner clicks **Sign laboratory conclusion** once the investigation is saved.
 
-### 3.5 Findings and laboratory report for a complaint
+#### 3.5 Findings and laboratory report for a complaint
 
 [Reference chapter](reference/46-quality-events.md).
 1. When the complaint is at the **Investigation** step, record the **Findings** and, if needed, link the complaint samples with the sample search.
 2. Click **Save investigation**, then have a Section Head who is not the owner click **Sign laboratory report**.
 
-### 3.6 CAPAs
+#### 3.6 CAPAs
 
 [Reference chapter](reference/46-quality-events.md).
 1. Create a CAPA from a deviation's closure step, or as a successor of a CAPA that was not effective. Enter **Title**, **Description** and **Owner**. This needs *Quality Investigate*.
 2. As the CAPA owner, write the **CAPA plan**: actions (**Corrective** or **Preventive**, responsible person, due date), **What will be checked**, **How it will be checked** and **Planned date of the effectiveness check**. Click **Save plan** until QA approves it.
 3. Complete the actions you are responsible for in the **Actions** panel. Describe the evidence (required) and, optionally, choose an evidence link.
 
-### 3.7 Implementing master-data changes under an approved change control
+#### 3.7 Implementing master-data changes under an approved change control
 
 [Reference chapter](reference/46-quality-events.md).
 1. When your laboratory requires a change control, the **Change control needed** dialog opens before you save a specification, test definition, test workflow step or stage replicate change.
@@ -86,14 +936,14 @@ The role guides cover tasks by responsibility. The numbered chapters describe ap
 3. Click **Save with this change control**. If it is refused, correct the number and click **Retry with this change control**. Click **Cancel** to stop; nothing is saved.
 4. On the **Master Data Workbook** page, enter the same number in **Change control number (optional)** before you load the file.
 
-### 3.8 Tasks, extensions, attachments and comments
+#### 3.8 Tasks, extensions, attachments and comments
 
 [Reference chapter](reference/46-quality-events.md).
 - **Tasks:** Complete change-control tasks you are responsible for in the **Actions** panel, with evidence.
 - **Extensions:** You can request a later due date for a record you own, for an action you are responsible for, or for an action of a record you own (CONF-237). QA decides the request.
 - **Attachments, links and comments:** Add links (while the record is open), upload attachments and post comments on any record you can read, if you hold *Quality Raise*. On a closed, rejected or cancelled record, links are blocked while comments and attachments remain allowed as a dated addendum (**Added after closure**). You can remove a link (before the first signed step) or void an attachment only on a record you own, or with *Quality Investigate*, which a Section Head holds by default.
 
-### 3.9 Out-of-specification investigations *(Draft — pending approval)*
+#### 3.9 Out-of-specification investigations *(Draft — pending approval)*
 
 [Reference chapter](reference/20-oos-tracking.md).
 Your permissions for OOS work come from the seeded Section Head grants: `Oos.View`, `Oos.Contribute` and `Oos.Manage`. You do not hold `Oos.RequestDeviation`; QA requests deviations on an investigation.
@@ -105,7 +955,7 @@ Your permissions for OOS work come from the seeded Section Head grants: `Oos.Vie
 6. Excursion reviews: open one with `Oos.Contribute` or `Oos.Manage`; close one with `Oos.Manage`.
 7. Section OOS checklist templates are edited with `Oos.Manage` for the sections you configure. Shared cause categories need `Oos.Manage` and `MasterData.Manage` plus a reason (CONF-213).
 
-### 3.10 Analyst competency *(Draft — pending approval)*
+#### 3.10 Analyst competency *(Draft — pending approval)*
 
 [Reference chapter](reference/39-users-roles-administration.md).
 1. **Qualification Matrix:** view the qualifications of analysts in your laboratory (`Competency.View`). Qualify an analyst for a test, or withdraw a qualification (`Competency.Manage`).
@@ -125,70 +975,890 @@ Your permissions for OOS work come from the seeded Section Head grants: `Oos.Vie
 
 ---
 
+# QC Manager Role Guide
+
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
+
+The default grants cover monitoring views, competency management, final not-applicable decisions and specified quality-event actions. The default role has no sample approval, Audit.View, Audit.Review or AccessReview grant.
+
+### Read dashboards and KPIs
+<!-- requirements: URS-RPT-001 -->
+
+**When:** You are reviewing laboratory performance.
+
+**Before you start:** Check which dashboard permissions
+are assigned to your role.
+
+1. Open the available dashboard.
+
+2. Select the section and reporting period.
+
+3. Check the metric definition and filters before
+   recording a value.
+
+**The system checks:** The KPI dashboard requires
+`Kpi.View`, which the default QC Manager does not
+receive. Ask [SITE TO DEFINE: KPI report owner] for
+approved inputs when access is absent.
+
+**What happens next:** Viewing metrics leaves laboratory
+records unchanged.
+
+**More detail:** [34. Reports kpis](reference/34-reports-kpis.md)
+
+> **Note for reviewers:** The seed does not give the QC
+  Manager the Lab Overview or KPI dashboard grants.
+
+#### Check access and context
+
+If the KPI dashboard is available through a configured
+role, use the period and section shown on the screen when
+recording a metric.
+
+For a cross-section report, identify which sections are
+included and check that they match the request.
+
+If the approved input comes from another authorised user,
+ask for the period, scope, metric definition and source
+report.
+
+Keep the version of the output used for the review with
+the site's supporting evidence.
+
+If the record shows a live count, verify the underlying
+records before relying on the number for a quality
+decision.
+
+#### Read a KPI input tied to a period
+
+If a report gives totals for different laboratory
+sections, check the filter and recorded period before
+comparing them. Review the unit shown with the value
+and confirm it matches the reporting question.
+
+If the report is a turnaround report, distinguish the
+whole-sample time from a laboratory stage time. A
+sample can have work in multiple sections and the
+figures answer different questions.
+
+Self-service report previews and exports use the
+caller's read access. Record the report identity and
+filters alongside any value used in the site review.
+
+### Make a decision reserved for the role
+<!-- requirements: URS-MDM-001, URS-ADM-016 -->
+
+**When:** A Section Head approved a not-applicable test
+record that now needs final approval.
+
+**Before you start:** Inspect the justification and the
+prior decision.
+
+1. Open the test's not-applicable record.
+
+2. Check the reason, criticality and actions.
+
+3. Select final approval.
+
+4. Enter your own signature password and verify the final
+   state.
+
+**The system checks:** The endpoint requires the final
+not-applicable approval grant. The service can refuse with
+“Only a Section Head approved record can be given final
+approval.”
+
+**What happens next:** The approved record can be used by
+the applicable specification workflow.
+
+**More detail:** [31. Items test master specifications](reference/31-items-test-master-specifications.md)
+
+See also [13. Test orders and assignment](reference/13-test-orders-assignment.md).
+
+#### Check the prior signature
+
+Open the item's **Not Applicable Tests** section. Check
+the test and grade against the specific record selected
+for final approval.
+
+The service checks the signed Section Head approval and
+requires a different person for final approval.
+
+If the prior signature cannot be verified, the system says
+“The Section Head approval could not be verified.”
+
+A same-signer request is refused with “The QC Manager
+approval must come from a different person than the
+Section Head approval.”
+
+Check the final record before relying on it in a
+specification decision. A final not-applicable decision is
+distinct from a sample's release decision.
+
+#### Review a final approval request
+
+Find the requested item and grade. Check the reason
+and the immediate and long-term actions before signing
+the record.
+
+Check that the prior signature belongs to the Section
+Head who approved the record. If the final action is
+missing, confirm the status and permissions with the
+Section Head or System Administrator.
+
+If a record does not qualify, preserve the request and
+its outstanding issues under the site's process. The
+signed final approval is specific to the item, test
+and grade in the record.
+
+### Review trends
+<!-- requirements: URS-EMA-003, URS-EMA-005, URS-EMA-007 -->
+
+**When:** You are checking environmental monitoring
+performance.
+
+**Before you start:** Have the agreed reporting period and
+scope.
+
+1. Open **EM Analytics**.
+
+2. Select the authorised section and period.
+
+3. Inspect the displayed trend and source records.
+
+4. Record any follow-up under
+   [SITE TO DEFINE: adverse-trend criteria and owner] .
+
+**The system checks:** `EmAnalytics.View` is seeded.
+Configuration uses a separate permission. The service
+applies scope and selected filters.
+
+**What happens next:** Reading a trend leaves sample
+decisions unchanged.
+
+**More detail:** [50. EM analytics](reference/50-em-analytics.md)
+
+#### Record trend evidence
+
+Keep the laboratory section, point and period with the
+trend you review. A changed filter changes the population
+included.
+
+Trace a point of concern back to the source result and its
+monitoring location before reporting it.
+
+Check the unit and configured limits on the underlying
+monitoring record when comparing values.
+
+Record the evidence for the deviation or other quality
+follow-up using the site's approved criteria.
+
+A proposed change to a monitoring limit is a separate
+controlled decision. Refer it to the person authorised to
+configure the applicable record.
+
+### Use audit trail review evidence
+<!-- requirements: URS-AUD-005, URS-AUD-009 -->
+
+**When:** You need audited evidence to assess a quality or
+performance issue.
+
+**Before you start:** Identify the record and period and
+check your actual permissions.
+
+1. Gather the sample or other source record identifiers.
+
+2. Request the relevant audit trail or signed audit review
+   from [SITE TO DEFINE: QA audit reviewer] .
+
+3. Compare the evidence with the quality issue being
+   investigated.
+
+**The system checks:** The default QC Manager lacks
+`Audit.View` and `Audit.Review`. A signed audit review
+requires the review action and permission.
+
+**What happens next:** The QA review and any follow-up
+remain separate records.
+
+**More detail:** [35. Audit trail](reference/35-audit-trail.md)
+
+#### Trace the issue to the signed outcome
+
+Record which laboratory record, period and issue the audit
+request covers so its scope can be reproduced.
+
+If the review includes several sections, identify their
+record references in the request to QA.
+
+Keep a reference to the audit review or extract with the
+quality record.
+
+Keep the technical evidence and the audit evidence linked
+by record identity and time.
+
+If the audit finding requires formal closure, route the
+finding ID to the authorised person rather than treating a
+management note as a signature.
+
+#### Prepare evidence for a finding
+
+Collect the trend or source record, period and
+laboratory scope. Identify the question that the audit
+evidence needs to answer and send the record
+references to the audit reviewer.
+
+Use the signed review or the approved extract in the
+evidence pack. If it includes an open finding, carry
+the finding reference and responsible owner into
+periodic review.
+
+Check with the reviewer before updating the finding
+status in a quality record. A system review decision
+and a formal audit finding each keep their own record.
+
+### Assemble periodic review inputs
+<!-- requirements: URS-QLT-001, URS-EMA-005 -->
+
+**When:** The site is preparing a periodic system review.
+
+**Before you start:** Have the approved period and review
+scope.
+
+1. Gather relevant quality events and monitoring trends.
+
+2. Request signed access review and audit findings from
+   their responsible roles.
+
+3. Request the incident and change records for the same
+   period.
+
+4. Submit the evidence pack under
+   [SITE TO DEFINE: periodic system review owner and decision record]
+   .
+
+**The system checks:** The default role's grants determine
+which inputs it can read directly. Document Control
+periodic review concerns controlled documents.
+
+**What happens next:** The site records the system review
+and its decisions in its approved record.
+
+**More detail:** [46. Quality events](reference/46-quality-events.md)
+
+#### Reconcile the evidence pack
+
+Check the version and environment for alerts, incidents
+and releases. Confirm the period is the same across each
+source.
+
+List open quality actions and their current owners. Link
+the related deviation, change control or CAPA rather than
+creating duplicate evidence.
+
+Use signed access and audit reviews where the site
+requires them. Include unresolved findings in the pack.
+
+Record the source of any KPI or trend used to justify the
+review decision.
+
+Track the site's actions and sign-off under the approved
+periodic review procedure.
+
+#### Check completion of periodic review inputs
+
+A status summary is easiest to evaluate when it names
+the underlying records. List the change control,
+deviation and incident references and identify records
+that are still open.
+
+Check the review period against the report dates. If a
+finding from an earlier period is still open, carry it
+into the current review evidence and retain its
+original reference.
+
+Confirm any missing input with its owner and record
+the gap in the site review. The approved system review
+record is where the reviewer records the decision and
+follow-up.
+
+---
+
+# System Administrator Role Guide
+
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
+
+The seed grants administrative configuration and broad read access. Keep your own named account for routine administration. The seed does not grant execution, technical review or approval of laboratory data.
+
+### Create and disable users
+<!-- requirements: URS-ADM-001, URS-ADM-004 -->
+
+**When:** An approved request authorises an account or a
+leaver needs to lose access.
+
+**Before you start:** Have the approved role, section,
+sign-in method and reason.
+
+1. Open **User Management**.
+
+2. Create the account with its approved details and
+   reason.
+
+3. Arrange secure delivery of the initial credential
+   through [SITE TO DEFINE: credential handover] .
+
+4. For a leaver, open the account and select Disable.
+
+5. Enter the reason and check the resulting status.
+
+**The system checks:** `Users.Manage` is required. A Local
+account must change its initial password. Server
+continuity rules protect administrator access.
+
+**What happens next:** The account is created or disabled
+and the change is audited.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+#### Check the access request against the saved account
+
+Match the selected role with the approved access
+request. For a Local account use the approved
+credential handover and ask the user to complete the
+first sign-in password change.
+
+Check the account state after the save. When disabling
+an account, retain the reason, time, and account
+identifier in the approved leaver record.
+
+Use a separate user-management action for changing a
+role or editing a profile. The server checks the
+target, the acting user and continuity of
+administrative access.
+
+### Assign roles and sections
+<!-- requirements: URS-ADM-003, URS-ADM-007 -->
+
+**When:** An approved access change requires different
+permissions or sections.
+
+**Before you start:** Check the exact role and laboratory
+assignment on the approval.
+
+1. Open **User Management** and select the account.
+
+2. Use the role change action for a new role.
+
+3. Enter the reason and sign when prompted.
+
+4. Open section assignment and save the approved
+   laboratory scope.
+
+5. Verify the resulting role and sections.
+
+**The system checks:** User updates require `Users.Manage`
+; editing role definitions requires `Roles.Manage`. The
+service prevents conflicting administration and GxP
+grants.
+
+**What happens next:** The changed access takes effect
+through server checks and token renewal as applicable.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+### Manage password and lock settings
+<!-- requirements: URS-ADM-005, URS-SEC-002, URS-SEC-005 -->
+
+**When:** An authorised security change or account
+recovery is needed.
+
+**Before you start:** Confirm the environment and approved
+policy or identity verification.
+
+1. Open **System Settings** and review the Security
+   settings.
+
+2. Enter the approved password or lock setting and record
+   the reason.
+
+3. For a locked account, use Unlock in **User Management**
+   and enter the reason.
+
+4. Choose the site's approved password recovery path when
+   a password must be reset.
+
+**The system checks:** Settings require the settings
+policy and user unlock requires `Users.Manage`. Password
+reset and MFA reset are distinct actions.
+
+**What happens next:** Settings and unlock actions are
+auditable. A recovery case is complete when the user can
+sign in under the approved process.
+
+**More detail:** [05. Login session password](reference/05-login-session-password.md)
+
+#### Check the recovery path before closing a case
+
+Distinguish an unlock from a forgotten password and
+from an MFA problem. The actions change separate
+account state.
+
+For an emergency administrator account, use the
+applicable environment's policy and the
+sealed-envelope procedure. Review sign-in history and
+security audit events with the approved reviewer.
+
+Record the account, reason and recovery action. Keep
+the password, recovery code and second factor out of
+the supporting record.
+
+### Prepare an access review
+<!-- requirements: URS-SEC-014 -->
+
+**When:** A periodic access review is due.
+
+**Before you start:** Have the approved period label and
+the responsible QA reviewer.
+
+1. Open **Access Reviews**.
+
+2. Generate a snapshot for the review period.
+
+3. Inspect the review scope and export it when needed.
+
+4. Give QA the review ID.
+
+5. Implement approved account changes through User
+   Management and retain the related decisions.
+
+**The system checks:** The endpoint requires
+`Access.Review`. If any active, unlocked user holds
+`Access.Review.Sign`, the server requires that permission
+to decide and sign. If no such user exists the service
+allows an `Access.Review` holder to decide and sign,
+subject to its other checks.
+
+**What happens next:** The review stays Draft until an
+eligible, independent signer signs it.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+### Change system settings
+<!-- requirements: URS-ADM-008 -->
+
+**When:** An approved environment change requires a
+setting update.
+
+**Before you start:** Have the setting key, approved value
+and reason.
+
+1. Open **System Settings**.
+
+2. Check the current value in the intended environment.
+
+3. Enter the approved new value.
+
+4. Enter the reason and confirm.
+
+5. Refresh the view to check the saved value.
+
+**The system checks:** The `System.ConfigureSettings`
+policy controls access. The settings service validates
+values and audits changes. GxP-relevant settings require
+the acting administrator's password.
+
+**What happens next:** Use the setting history to verify
+the change and its attribution.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+#### Verify the environment and reason for a settings change
+
+Check the environment name and the current setting
+value before applying an approved change. Review the
+displayed setting guidance and the permitted value
+range.
+
+If the setting is GxP-relevant, read the signature
+meaning and confirm you are signing the intended
+setting change.
+
+Open the setting's history and check its before and
+after values and reason against the approval. Record
+the effective environment and verification result in
+the change record.
+
+### Check backups
+<!-- requirements: URS-AUD-003 -->
+
+**When:** A scheduled backup or restore test has been
+reported.
+
+**Before you start:** Have the approved environment and
+operations evidence.
+
+1. Open the database overview.
+
+2. Check the last backup status and time against the
+   backup log.
+
+3. Ask the approved operator to verify the file and
+   complete any restore test under the backup SOP.
+
+4. Record the outcome in
+   [SITE TO DEFINE: backup and restore register] .
+
+**The system checks:** Backup run registration is
+best-effort. The overview reports the latest recorded run
+and cannot establish restorability.
+
+**What happens next:** A restore-test record is produced
+by the site's operations process.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+> **Note for reviewers:** Confirm the environment's
+  deployment-specific backup job and database overview
+  access with operations.
+
+### Monitor application errors
+<!-- requirements: URS-ADM-014 -->
+
+**When:** A user reports an error or you are checking open
+incidents.
+
+**Before you start:** Have the approximate time, feature,
+and any correlation identifier.
+
+1. Check the application and server version in **About**.
+
+2. Open **Error Monitoring**.
+
+3. Filter to the relevant period or status.
+
+4. Open the matching incident and read the occurrences.
+
+5. Record the resolution when investigation is complete.
+
+6. Reopen the incident if further investigation is needed.
+
+**The system checks:** The default grant includes
+`System.ViewErrorLog`. The service groups captured errors
+and can reopen a resolved incident on recurrence.
+
+**What happens next:** The application incident status is
+Open or Resolved. Track regulated impact through
+[SITE TO DEFINE: quality event process] .
+
+**More detail:** [40. Error monitoring](reference/40-error-monitoring.md)
+
+#### Reconcile a technical incident with user evidence
+
+Ask for the affected record, user-visible message,
+time zone and version in the site process. Identify
+the incident through the matching time and correlation
+details.
+
+Review the occurrences before deciding that two
+reports refer to the same failure. Check for a fresh
+occurrence after marking an incident resolved.
+
+If the issue may affect laboratory evidence, record
+the link to the quality review or deviation and keep
+the system incident available as technical evidence.
+
+### Keep laboratory decisions with laboratory roles
+<!-- requirements: URS-REV-012 -->
+
+**When:** An administrator is asked to review, approve or
+perform regulated laboratory work.
+
+**Before you start:** Check the person's seeded and actual
+grants.
+
+1. Identify the requested laboratory action.
+
+2. Refer it to an eligible user in the relevant section.
+
+3. Use read access to gather evidence when authorised.
+
+4. Use the administrator account only for the
+   administrative correction if one is approved.
+
+**The system checks:** Default administrator grants
+exclude `TestWorkflow.Execute`, `Samples.Review` and
+`Samples.Approve`. Role configuration guards incompatible
+grants.
+
+**What happens next:** The laboratory decision records the
+eligible user's identity.
+
+**More detail:** [04. Roles permissions](reference/04-roles-permissions.md)
+
+---
+
 # Quality Assurance (QA) Role Guide
 
-> **Draft — not approved.** Written from code on `2026-11-13` (no screenshots; `documents/UserManual/roles/` had no prior role guides to copy from).
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
 
-| Field | Value |
-|---|---|
-| Title | Quality Assurance (QA) Role Guide |
-| Version | 0.5 |
-| Status | Draft — pending approval |
-| Author | AI coding agent, draft from code |
-| Reviewer | |
-| Approver | |
-| Effective date | |
+The default QA role has cross-section read access, audit review, access review signing, quality decisions and controlled-document approvals. The seed keeps laboratory execution and routine sample approval with laboratory roles.
 
-## 1. What QA can see and do
+### Find work for QA
+<!-- requirements: URS-QLT-001 -->
 
-- **Dashboard (`Quality Assurance Command Center`):** When you sign in as QA, **Dashboard** opens three summary tiles: **Audit trail reviews in progress**, **Open findings**, and **Documents waiting for my approval**.
-- **Read-only oversight across all laboratories:** QA holds `Sections.ViewAll` and has no laboratory section membership, so the section filter does not hide other laboratories from you. What you can open still depends on the view permissions granted to the QA role (sample tracking, laboratory and review dashboards, KPIs, monitoring plan, OOS tracking, audit trail, security audit).
-- **OOS investigation oversight and deviation requests (`Oos.View`, `Oos.RequestDeviation`):** *(Draft — pending approval)* View OOS investigations and excursion reviews across all sections and submit a **Request Deviation** on an investigation in any status. Open deviation requests do not block investigation conclusion; a Section Head addresses them in the investigation page.
-- **Audit trail reviews:** Start, inspect, record findings on, close findings on, export PDFs for, and electronically sign periodic audit trail reviews (**Audit Trail Reviews**).
-- **Access reviews:** Generate/view periodic user access reviews, record or update findings, and electronically sign reviews (**Access Review**).
-- **Controlled documents:** Read controlled documents, review drafts when assigned, and approve revisions when assigned (**Document Control**).
-- **Quality events (`Quality.View`, `Quality.Approve`):** *(Draft — pending approval)* Receive complaints, assess and approve deviations, approve and verify CAPAs, check CAPA effectiveness, approve and close change controls, conclude complaints, decide due-date extensions and cancel records. See section 6.
-- **Quality dashboard tiles (`Quality.View`):** *(Draft — pending approval)* The QA dashboard also shows **Waiting for my decision**, **My open records & actions**, **Overdue quality items** and **Effectiveness checks due**. **Waiting for my decision** opens the **Quality Events** register without a filter. **My open records & actions** opens it filtered to records you own (`owner=me`), **Overdue quality items** to overdue records (`overdue=true`), and **Effectiveness checks due** to CAPAs (`type=Capa`).
-- **Analyst competency oversight (`Competency.View`):** *(Draft — pending approval)* View the **Qualification Matrix** across laboratories (`Sections.ViewAll`) to inspect analyst test qualifications, expiry dates, and current effective SOP codes/revisions. QA cannot qualify or withdraw analyst qualifications (`Competency.Manage`), toggle the laboratory competency gate, or grant competency overrides (`Competency.Override`).
+**When:** You are starting a review of open quality work.
 
-## 2. What QA cannot do (and why)
+**Before you start:** Have the record ID or scope and
+period.
 
-- **No laboratory execution or laboratory approval:** QA cannot receive samples, enter or correct test results, prepare media or solutions, review or approve samples, release media/materials, or close OOS investigations.
-- **No system or master-data administration:** QA cannot create or edit users, change roles or permissions, manage system settings, or edit laboratory master data.
-- **No Section Head Document Control overrides:** QA can approve assigned revisions, but cannot use Section Head override actions in Document Control.
-- **Why (independence):** MicroLIMS enforces segregation of duties on the server so quality oversight stays independent of both laboratory testing/approval and system administration. Any write action that requires section membership or a forbidden permission is refused.
+1. Open **Quality Events**.
 
-## 3. How to review the audit trail and sign
+2. Filter by record type, status or owner.
 
-1. Open **Audit Trail Reviews** from the sidebar.
-2. Click **Start review**, enter a **Title**, **Period from** / **Period to** (not in the future), and **Scope** (**All**, **Record type**, or **Record**). MicroLIMS fixes the cut-off audit ID and entry count at start; entries written afterwards stay outside the review (`N newer entries exist after this review's cut-off`).
-3. Inspect entries in the paged table, click **Mark as finding** on any entry of concern, enter a note (1–2000 characters), and save. Open findings can later be closed with a comment.
-4. Only the user who started the review can sign it. Click **Sign review**, enter your **Conclusion** (1–2000 characters) and your account password (`Audit trail review` meaning), and submit. Once signed, the review cannot be edited or deleted; use **Export PDF** to download the signed report.
+3. Open the record and check the owner and current step.
 
-## 4. How to decide and sign an access review
+4. Read the evidence and earlier signatures before
+   selecting an action.
 
-1. Open **Access Review** from the sidebar and open a draft review (or generate one if needed).
-2. Filter the user snapshot (for example by active/inactive status or flagged accounts with dormant/never-logged-in/SoD conflict markers) and record findings for any user whose access needs correction. Note: changing a user's account or role is done by a System Administrator in **Users** or **Roles**, never inside **Access Review**.
-3. Click **Sign**, enter your conclusion and password, and submit. Once an active, unlocked QA user (`Access.Review.Sign`) exists, administrators cannot decide or sign access reviews. You cannot sign a review that concerns your own access (a finding about your account, or your account flagged in the report); another reviewer must sign it.
+**The system checks:** The register uses `Quality.View`.
+The action uses its own permission and workflow and
+independence checks.
 
-## 5. How to approve a controlled document
+**What happens next:** Opening the record leaves the
+status unchanged.
 
-1. Open **Document Control** -> **Document Library** (or click **Documents waiting for my approval** on the dashboard).
-2. Open the assigned document revision, review its metadata, content, and prior review records.
-3. Record your approval decision with your password as an electronic signature. You cannot approve a revision if you are its author or reviewer. For document types configured with **Requires a Quality Assurance approver**, at least one assigned QA approver must approve before the revision can become effective.
+**More detail:** [46. Quality events](reference/46-quality-events.md)
 
-## 6. Quality events *(Draft — pending approval)*
+### Review and sign an audit trail
+<!-- requirements: URS-AUD-009, URS-AUD-010 -->
 
-QA approves, verifies, closes and cancels quality records. QA does not investigate, and QA does not sign laboratory conclusions or laboratory reports. Each signed step asks for your password and states its meaning. The owner and the raiser of a record cannot approve, close or cancel it, and the server refuses such a request.
+**When:** A record or period needs formal audit review.
 
-### 6.1 Find and open a record
+**Before you start:** Have the approved scope and an
+independent reviewer.
+
+1. Open **Audit Trail** and select the record or period.
+
+2. Start an audit review.
+
+3. Inspect the selected entries and record findings.
+
+4. Write the conclusion.
+
+5. Sign from the same account that started the review.
+
+**The system checks:** `Audit.View` controls reading and
+`Audit.Review` controls review actions. The service can
+refuse with “Only the user who started the audit trail
+review may sign it.”
+
+**What happens next:** The signed review preserves the
+conclusion and findings.
+
+**More detail:** [35. Audit trail](reference/35-audit-trail.md)
+
+#### Check the audit review scope
+
+Start with the exact record identifier and period you
+plan to review. Check the filters and inspect an
+example entry before committing to that scope.
+
+Confirm the actor and timestamp on each event
+reviewed. Compare before and after values when
+present, and check the reason and underlying record
+where the workflow requires one.
+
+If the technical audit leads to a separate quality
+record, link the finding to the record through the
+site's procedure and preserve the signed review.
+
+Only the user who started the review can sign it. Plan
+this before starting a review another user will need
+to complete.
+
+### Decide and sign an access review
+<!-- requirements: URS-SEC-014 -->
+
+**When:** A draft access snapshot is ready for independent
+review.
+
+**Before you start:** Obtain the snapshot ID and approved
+access requirements.
+
+1. Open **Access Reviews** and select the draft.
+
+2. Compare users, grants and sections with approved
+   access.
+
+3. Record findings and a conclusion.
+
+4. Sign with your own password.
+
+5. Verify the Signed status.
+
+**The system checks:** The service checks
+`Access.Review.Sign` when an active, unlocked holder
+exists, plus checksum, draft status and independence from
+access under review.
+
+**What happens next:** The snapshot is signed. Route
+changes to the responsible administrator.
+
+**More detail:** [39. Users roles administration](reference/39-users-roles-administration.md)
+
+#### Reconcile access review findings
+
+Check the snapshot against approved access requests
+and approved laboratory assignments. Compare built-in
+defaults with the actual grants in the report.
+
+Record which account and permission require attention.
+Keep the reason with a requested change so the
+administrator can match the approved decision to the
+update.
+
+Check the conclusion text and the snapshot identity
+before signing. Once signed, use a subsequent review
+or quality process for new evidence.
+
+If the site has an access-review signer available, the
+grant is checked when findings are recorded and when
+the review is signed.
+
+### Approve a controlled document
+<!-- requirements: URS-ADM-012, URS-SIG-001 -->
+
+**When:** A controlled revision has been assigned to you
+for approval.
+
+**Before you start:** Confirm the revision, assignment and
+author.
+
+1. Open the approval task.
+
+2. Read the revision and resolved findings.
+
+3. Choose the available decision.
+
+4. Enter your password to sign.
+
+5. Check the recorded decision and revision status.
+
+**The system checks:** `Documents.Approve` and the
+approval assignment are checked. The author cannot approve
+their own revision.
+
+**What happens next:** The decision is recorded on the
+revision workflow. Effective activation follows its
+configured conditions.
+
+**More detail:** [38. Document control](reference/38-document-control.md)
+
+#### Verify the document revision and assignment
+
+Check the exact document number and draft revision
+before reading the approval evidence. If earlier
+revisions are visible, use the revision named on the
+approval task.
+
+Check the findings raised during technical review and
+the current approval assignment. The site may require
+a QA approver for the document type.
+
+Read the signature meaning before making the decision.
+The electronic signature belongs to the revision you
+opened.
+
+After signing, confirm the decision state. Use the
+current effective revision for operational work under
+the site's document-control process.
+
+### Decide a quality event
+<!-- requirements: URS-QLT-001 -->
+
+**When:** A deviation, CAPA, complaint or change control
+reaches a QA decision.
+
+**Before you start:** Review the evidence, ownership and
+open tasks.
+
+1. Open the record at the QA step.
+
+2. Read the impact and supporting decisions.
+
+3. Choose the applicable QA action.
+
+4. Supply the required conclusion, reason and signature.
+
+5. Verify the resulting state.
+
+**The system checks:** `Quality.Approve` gates the
+decision. The workflow checks the record type, stage and
+independence.
+
+**What happens next:** The signed decision becomes part of
+the quality record and may open the next step.
+
+**More detail:** [46. Quality events](reference/46-quality-events.md)
+
+### Approve a retained-sample disposal
+<!-- requirements: URS-RET-001, URS-RET-006 -->
+
+**When:** A signed disposal request awaits QA decision.
+
+**Before you start:** Check the request, samples and
+independent approver eligibility.
+
+1. Open the disposal request in Retained Samples.
+
+2. Check the samples and linked quality work.
+
+3. Select the approval action and sign if eligible.
+
+4. Check the request status before handing it back for
+   physical disposal.
+
+**The system checks:** `Retention.ApproveDisposal` is
+seeded. The service checks independence and open blocking
+records.
+
+**What happens next:** The approved request is ready for
+the separate scan-confirmed disposal step.
+
+**More detail:** [48. Retained samples](reference/48-retained-samples.md)
+
+#### Verify an independent disposal approval
+
+Match each selected retained sample with the request,
+including the original sample reference and custody
+history.
+
+Check open investigations, deviations or matching-lot
+complaints. Resolve blocking records through their
+approved workflow before the disposal proceeds.
+
+Use a different QA signer from the creator, item adder
+and requester. Verify the signed approval before
+handing the request back to the physical operator.
+
+The operator records the scan-confirmed disposal and
+method separately. Check that both the approval and
+execution evidence are available for later
+reconciliation.
+
+## Additional quality event reference
+
+> **Note for reviewers:** These earlier package instructions are retained
+> for context. Reconfirm their button labels and decisions during site review.
+
+#### 6.1 Find and open a record
 
 [Reference chapter](reference/46-quality-events.md).
 1. Open **Quality Events** from the **QUALITY & COMPLIANCE** group in the sidebar.
 2. Choose a tab (**All**, **Deviations**, **CAPAs**, **Change controls**, **Complaints**) and set filters if needed. Click **Open** on a row.
 3. The record page shows the path, the current step, the signed timeline and the other panels.
 
-### 6.2 Receive a complaint
+#### 6.2 Receive a complaint
 
 [Reference chapter](reference/46-quality-events.md).
 1. On **Quality Events**, click **Receive complaint**.
@@ -196,46 +1866,46 @@ QA approves, verifies, closes and cancels quality records. QA does not investiga
 3. On the complaint page, choose **Classification**, **Owner**, an optional **Due date** and **What to test**, then click **Request investigation** (not signed).
 4. After the owner's findings are signed by the laboratory, choose **Outcome** (**Justified**, **Not justified** or **Inconclusive**), choose a **Follow-up deviation or CAPA** (required when **Justified**), write the **Summary of the conclusion** and click **Conclude and sign**. Then click **Close and sign**.
 
-### 6.3 Assess and approve a deviation
+#### 6.3 Assess and approve a deviation
 
 [Reference chapter](reference/46-quality-events.md).
 1. When a deviation is **Raised**, open the **Assess the deviation** step. Choose **Classification** and **Owner**, optionally a **Due date**, then click **Accept and sign**. To reject it as not a deviation, click **Reject as not a deviation**, give a reason and sign.
 2. When the laboratory conclusion is signed, open the **QA approval** step. Click **Approve and sign** (tick **A CAPA is required** if one is needed) or **Return to investigation** with a comment.
 3. When the deviation is **Approved**, click **Close and sign**. If a CAPA is required, the closure waits until its plan is approved; use **Create CAPA** from the step to raise it.
 
-### 6.4 Approve, verify and check a CAPA
+#### 6.4 Approve, verify and check a CAPA
 
 [Reference chapter](reference/46-quality-events.md).
 1. In the **CAPA plan** step, read the plan. Click **Approve plan and sign**, or **Return plan to owner** with a comment.
 2. While responsible people complete the actions, watch the **Actions** panel. When every action is complete, click **Verify completion and sign** in the **Completion verification** step.
 3. On or after the planned date, open the **Effectiveness check** step. Choose **Effective** or **Not effective**, write the **Findings** and click **Sign effectiveness check**. For **Not effective**, first click **Create successor CAPA**; the signature then names it.
 
-### 6.5 Approve, reject and close a change control
+#### 6.5 Approve, reject and close a change control
 
 [Reference chapter](reference/46-quality-events.md).
 1. In the **Approval** step (after the Section Head has signed the impact assessment), click **Approve and sign** to approve the change for implementation, or **Reject** with a reason.
 2. When every task is complete, write the **Post-change review** in the **Closure** step. If a listed specification or test was not changed, give the reason in **Why affected specifications or tests were not changed**. Click **Close and sign**.
 
-### 6.6 Decide a due-date extension
+#### 6.6 Decide a due-date extension
 
 [Reference chapter](reference/46-quality-events.md).
 1. On the record page, the **Due-date extensions** panel lists requests. Click **Decide** on a pending request.
 2. Choose **Approve the extension** or **Refuse the extension**, add an optional comment, and click **Sign and decide**. Approval replaces the due date.
 
-### 6.7 Cancel a record
+#### 6.7 Cancel a record
 
 [Reference chapter](reference/46-quality-events.md).
 1. In the step panel of an open record, click **Cancel record**.
 2. Confirm, then enter the reason and your password. The record stays visible as cancelled.
 
-### 6.8 Change control gate and quality configuration
+#### 6.8 Change control gate and quality configuration
 
 [Reference chapter](reference/46-quality-events.md).
 1. Open **Quality Configuration** (sidebar, **QUALITY & COMPLIANCE**).
 2. To switch the change-control gate for a laboratory, open **Section settings**, choose the **Laboratory section**, switch **Require an approved change control for master-data changes (change-control gate)**, enter a **Reason for change**, click **Save gate setting** and sign.
 3. **Classifications** and **Due rules** are also changed here by QA only.
 
-### 6.9 What QA cannot do
+#### 6.9 What QA cannot do
 
 [Reference chapter](reference/46-quality-events.md).
 - Investigate a deviation or complaint, or sign the laboratory conclusion or the laboratory report.
@@ -247,39 +1917,307 @@ QA approves, verifies, closes and cancels quality records. QA does not investiga
 
 # R&D Manager Role Guide
 
-| Field | Value |
-|---|---|
-| Title | R&D Manager Role Guide |
-| Version | 0.1 |
-| Status | Draft pending approval |
-| Author | AI coding agent, draft from code |
-| Reviewer | |
-| Approver | |
-| Effective date | |
+**Status** Draft. Complete site decisions and obtain approval before controlled use.
 
-## 1. What you can see and do
+The default grants allow cross-section read and stability decisions. The laboratory records the execution of tests. Storage-condition maintenance is controlled separately from stability approval.
 
-- Open **Stability studies** to search studies by product, title or protocol number. The register shows the laboratory section, batches, conditions, next due pull and open and missed pulls.
-- Open **Stability dashboard** to start with protocols awaiting approval. Change the status filter to review the wider portfolio.
-- Use **Storage conditions** to maintain the condition catalog. A condition in use can be deactivated. Its approved definition is preserved for the study.
-- Review stability studies and linked sample records across laboratories, using the permissions granted to your role.
+### Find stability studies
+<!-- requirements: URS-STB-001, URS-STB-010 -->
 
-## 2. Approve a protocol or amendment
+**When:** You need to review the stability portfolio or an
+individual study.
 
-1. Open the study and review the batches, storage conditions, scheduled time points, tests, units and any prior signatures.
-2. Select **Approve protocol** or **Approve amendment**. Read the meaning in the electronic signature dialog and enter your password. A different signer must approve work you authored.
-3. If changes are needed, use **Return for changes** and enter the reason. The Section Head updates and signs the record again.
-4. Verify that later pulls use any approved amended limits. Completed pulls keep their recorded context.
+**Before you start:** Have the protocol number, product or
+status.
 
-## 3. Discontinue or issue a report
+1. Open **Stability Studies** or the **Stability
+   Dashboard**.
 
-1. To discontinue, open the study and choose **Discontinue**. Select a batch, a condition, or the whole study. Enter a reason and sign.
-2. Open **Summary report** and review the signed conclusion, results, inventory, deviations, investigations and attachments. Resolve open pulls through the laboratory workflow before issuing.
-3. Select **Approve report**, verify the meaning and enter your password. Check the printed signer name, UTC timestamp and signature meaning in the issued report and PDF.
+2. Filter the list by the relevant search criteria.
 
-## 4. Independence of the role
+3. Open the protocol and check batches, conditions and due
+   pulls.
 
-R&D Managers decide stability protocols, amendments, discontinuations and summary reports. Laboratory staff receive and test samples, investigate results, and perform laboratory review and approval. User and permission administration belongs to the System Administrator. The application refuses incompatible permissions and self-approval.
+**The system checks:** The register uses `Stability.View`
+. The default role also has `Sections.ViewAll` for
+cross-section reading.
+
+**What happens next:** Viewing a study leaves the protocol
+and pulls unchanged.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Follow a study to its source records
+
+Use the protocol identifier to distinguish revisions and
+similarly named studies.
+
+Check the batch rows and conditions before interpreting
+study-wide totals.
+
+Use pull details to distinguish scheduled work from missed
+and completed work.
+
+Follow the linked sample to its stored results and
+laboratory decision where the record is available to your
+account.
+
+Record the protocol and pull identifiers when asking the
+laboratory to investigate a discrepancy.
+
+#### Keep the approval and the laboratory decision traceable
+
+Use the linked sample identifier when reviewing a
+stability pull that has been collected. Compare the
+schedule, collection data and the sample decision
+before interpreting the study outcome.
+
+Stability approval changes the study or report.
+Laboratory review and approval remain on the linked
+laboratory record, with the laboratory signers and
+their section scope.
+
+If a study needs follow-up, give the laboratory the
+protocol, pull and sample references. Keep the
+investigation or deviation reference with the
+applicable study evidence.
+
+### Approve or return a protocol
+<!-- requirements: URS-STB-001, URS-STB-003 -->
+
+**When:** A Section Head has signed a protocol as
+authored.
+
+**Before you start:** Have the protocol, specifications
+and prior signature.
+
+1. Open the authored protocol.
+
+2. Check batches, storage conditions, time points and
+   limits.
+
+3. Choose **Approve protocol** or **Return for changes**
+   as the evidence warrants.
+
+4. Sign approval or enter the return reason in the
+   corresponding action.
+
+5. Verify the recorded status.
+
+**The system checks:** `Stability.Approve` is required.
+The service refuses self-approval with “A stability record
+requires approval by a different signer from its author.”
+
+**What happens next:** Approval changes Authored to
+Approved. A return changes it to Draft.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Inspect what will become effective
+
+Confirm that the status is Authored and check the signer
+who submitted it.
+
+Check the intended time-zero reference, scheduled time
+points and testing scope against the proposal.
+
+Read the proposed limit set in the context of this study.
+Routine samples use their own configuration.
+
+If evidence is missing, give the author a specific reason
+for return and verify the protocol opens as Draft.
+
+After approval, reopen the approved study and inspect the
+schedule and signed decision.
+
+### Approve or return an amendment
+<!-- requirements: URS-STB-001, URS-STB-003, URS-STB-004 -->
+
+**When:** An amendment to an approved protocol is
+Authored.
+
+**Before you start:** Have the current protocol and
+proposed schedule or limit changes.
+
+1. Open the amendment.
+
+2. Compare it with approved limits and executed pulls.
+
+3. Approve and sign if independent, or return it with the
+   reason.
+
+4. Verify the amendment state and changed future schedule.
+
+**The system checks:** `Stability.Approve` applies. A
+scheduled change that removes executed work can be refused
+with “A time point with an executed pull cannot be
+removed.”
+
+**What happens next:** Approval records the amendment.
+Completed pulls keep their original context.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Compare the change with executed work
+
+Check the approved study context and proposed changes side
+by side.
+
+Inspect the pull status of any time point that will be
+removed. A pull already executed or linked at time zero
+protects its time point.
+
+Inspect changed limits and test parameters against the
+approved justification.
+
+Check which planned pulls will be cancelled or changed
+before signing.
+
+After approval, verify future pulls reflect the approved
+change while recorded results remain associated with their
+original limit context.
+
+### Discontinue stability work
+<!-- requirements: URS-STB-001, URS-STB-005 -->
+
+**When:** An approved protocol, batch or condition needs a
+discontinuation decision.
+
+**Before you start:** Have the agreed scope and reason.
+
+1. Open the approved study.
+
+2. Choose **Discontinue**.
+
+3. Select the applicable protocol, batch or condition.
+
+4. Enter the reason and sign.
+
+5. Verify the affected pulls and protocol status.
+
+**The system checks:** `Stability.Approve` gates
+discontinuation and the service checks the protocol state
+and selected scope.
+
+**What happens next:** Affected scheduled pulls are
+cancelled. Whole-protocol discontinuation sets the
+protocol to Discontinued.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Confirm the requested scope
+
+Identify each batch and condition that the proposal
+affects.
+
+Use the smallest approved scope stated in the decision
+record. Check the selected object before entering your
+password.
+
+Review the outstanding scheduled pulls for that scope
+before confirming.
+
+Verify cancellations against the affected rows. Unaffected
+parts of the protocol require their own decision.
+
+Keep the reason and signed decision together with any
+quality record required by the site.
+
+### Approve a stability report
+<!-- requirements: URS-STB-001, URS-STB-009 -->
+
+**When:** A stability summary report is ready for
+independent approval.
+
+**Before you start:** Have the signed conclusion and the
+records used to build the report.
+
+1. Open **Summary report**.
+
+2. Review the draft and check the disposition of pulls.
+
+3. Choose **Approve report** and sign.
+
+4. Open the issued report and verify its decision and
+   signature.
+
+**The system checks:** `Stability.Approve` is required.
+The service blocks issue while it finds outstanding pulls,
+unlinked time-zero or unresolved missed pulls.
+
+**What happens next:** Issue captures the report snapshot
+and completes an Approved protocol.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Check open pulls before approval
+
+A scheduled pull blocks issue. A missed pull needs a
+linked deviation.
+
+A pulled sample needs a completed laboratory decision, and
+a linked time-zero pull needs its sample reference.
+
+Check the signed conclusion and independent signer before
+requesting approval.
+
+Compare the issued report with the referenced test and
+deviation records before using it outside the system.
+
+Use
+[SITE TO DEFINE: issued stability report distribution and retention]
+for handing over the report.
+
+#### Check the report after issue
+
+Open the issued report from the study and verify that
+you selected the intended protocol. Check that the
+approval is recorded against the report you reviewed.
+
+Inspect the signature information on the issued output
+and verify the recorded conclusion. Use the stored
+report for later reference under the site procedure.
+
+### Find controlled storage conditions
+<!-- requirements: URS-STB-002 -->
+
+**When:** You need to verify a study's storage condition.
+
+**Before you start:** Have the study and the current
+authorised condition details.
+
+1. Open the study's conditions.
+
+2. Compare each condition with the protocol.
+
+3. Refer any maintenance request to
+   [SITE TO DEFINE: stability configuration owner] .
+
+**The system checks:** The default R&D Manager receives
+`Stability.View` and `Stability.Approve`. Editing the
+catalogue requires `Stability.Manage`.
+
+**What happens next:** The approved protocol retains its
+captured condition context.
+
+**More detail:** [47. Stability studies](reference/47-stability-studies.md)
+
+#### Verify the condition in context
+
+Check the condition stored with the approved protocol
+before interpreting a result.
+
+Keep a note of the protocol and condition when requesting
+a catalogue change.
+
+Use the condition visible on the specific study when
+checking which pulls belong to it.
+
+Route material changes to an approved protocol through the
+applicable amendment workflow.
+
+Review and approve a proposed amendment only under the
+separate stability approval procedure.
 
 ---
 
@@ -323,6 +2261,7 @@ This guide covers the day-to-day operation of MicroLIMS. It is written for:
 - **Technical Reviewers**, who perform the secondary technical review of results and serve as technical reviewers of controlled documents.
 - **Section Heads**, who assign work, record sample release decisions, release media lots and cryovial batches, manage laboratory configuration, and act as Document Controller in Document Control.
 - **System Administrators**, who manage user accounts, laboratory memberships, roles and permissions, review the audit trail, and monitor technical errors.
+- **QC Managers**, **Quality Assurance**, and **R&D Managers**, whose default responsibilities are described in [chapter 4](reference/04-roles-permissions.md).
 - **Document Control and Quality personnel**, who follow the life of controlled documents (SOPs and similar), periodic review, and reading and training records.
 
 Roles are editable by administrators. This guide names the default roles for each permission, and a laboratory may have changed them.
@@ -338,27 +2277,25 @@ A user sees the laboratories and areas that an administrator has assigned to the
 
 ### 2.3 Records That Exist but Cannot Be Viewed on Screen
 Some information is recorded by the system, but MicroLIMS has no screen that displays it. This guide gives no procedures for it:
-- **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, disabled account) is recorded, but there is no screen to view it.
-- **Security events**: events about sign-in, sessions, passwords, and role changes are recorded without a viewer. The permission *Security Audit Viewing* has no effect on access.
 - **Electronic signature history**: there is no separate screen listing signatures. For samples, the signatures appear as steps in the traceability chain of the Audit Trail screen.
 - **Administrative reporting backfill, analyst availability settings, KPI section settings, document escalations, and a general results list**: these exist as system functions without a screen.
 - **Instrument report reading**: the system contains code to read some instrument reports, but no screen uses it. Results are entered by hand, and report files can be attached as evidence in the instrument workspaces.
 
-> **Note for reviewers:** Auditors may expect login history, security events, and the signature trail to be viewable. Whether any of them is meant to get a screen has not been confirmed. (GAP-030)
+The Audit Trail screen includes **Security Events** and **Login History** tabs for users with the audit trail and security audit permissions. See [chapter 35](reference/35-audit-trail.md).
 
 ### 2.4 Features Not Found in the Software
 The following were not found in MicroLIMS. This guide gives no procedures for them.
 - A separate **Final Release** step or permission. The Section Head's release decision on a sample (the *Submit Release Decision* card) is the release step in the application.
 - A **sterility test** or sterility result entry. Some screen text in the media area mentions sterility.
-- An **EM annual plan**, EM schedules, water sampling frequencies, or monitoring plans. Sampling is done on demand by receiving and preparing samples.
 - **Reference strain passage tracking**. Cryovials have storage moves, thaw counts, destruction, approval, and an expiry date.
 - **Equipment qualification records** (IQ, OQ, PQ). Equipment records show calibration due dates and calibration certificate documents.
-- A **laboratory incident, deviation, or CAPA module**. The Error Monitoring screen shows technical errors only and states that it is not part of the GxP record.
 - A separate **Titration Methods** master page. Titration settings are part of Test Master.
 - An integration with **SAP** or any other ERP system.
 - A **local AI assistant**.
 - A **live data feed from instruments**. Results are entered by hand and report files are attached as evidence.
-- Separate **Reception** or **QA** roles. Product, Raw Material and Packaging Material samples are received by users who hold a receiving permission. Environmental Monitoring, Water and After Cleaning samples can be received by any signed-in user (see §23–§25). QA staff need a custom role created by an administrator.
+- A separate built-in **Reception** role. Receiving is controlled by receiving permission and laboratory scope. The built-in **QA** role supports quality oversight.
+
+Use **Monitoring Plan** for annual monitoring plans. **Quality Events** handles deviations, CAPAs, complaints and change controls. **Error Monitoring** handles technical incidents.
 
 > **Note for reviewers:** Screen text in the media area mentions sterility, but no sterility test or result entry exists. (GAP-022)
 
@@ -8994,12 +10931,11 @@ Nine kinds of technical records are not written to the audit trail: the audit re
 #### Protection of audit records
 The Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
 
-#### Recorded but not visible on any screen
+#### Security trail and export
 - **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, inactive account) is recorded with the IP address.
 - **Security events**: sign-in, session, password and account events are recorded.
-- The Audit Trail screen has no export or print function.
-
-> **Note for reviewers:** Audit Trail shows 300 events at most, has no export, cannot filter on user/role actions, and does not show login history or security events. (GAP-030, GAP-101)
+- The **Login History** and **Security Events** tabs display those records when the user has `System.ViewSecurityAudit` in addition to Audit Trail access.
+- **Export CSV** exports the matching laboratory audit events, with a 50,000-row cap. An `AuditExported` event records the filter, row count and whether the export was truncated.
 
 ---
 
@@ -9010,7 +10946,7 @@ The Audit Trail screen is read-only. The system is also set up to refuse changes
 Search and review historical audit records using date ranges, action, entity category, or laboratory identifiers.
 
 #### Who can use it
-Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA).
+Requires the *View audit trail* permission (by default: Section Head, System Administrator, QA). The **Security Events** and **Login History** tabs additionally require `System.ViewSecurityAudit`.
 
 #### Before you start
 - Have the relevant record identifiers (such as a Sample Reference or Batch Number) ready if you are searching for a specific laboratory event.
@@ -9033,7 +10969,7 @@ The **Audit Trail** screen presents:
     - **User ID**
   - Buttons: **Reset** and **Search Audit Trail**
 - Results table:
-  - Header: **Audit Events (N)** (shows ", capped at 300 latest" when 300 or more records match)
+  - Paged audit results, with navigation below the table.
   - Columns: **Date / Time**, **User**, **Entity**, **Action**, **Changed Fields (Diff)**, **Record Ref**, and **Details**
   - Row button: **Inspect Event & Traceability Chain**
 
@@ -9049,13 +10985,13 @@ The **Audit Trail** screen presents:
 
 #### System behavior
 - Matching audit events are listed with the newest first.
-- Searches return up to 300 results. If 300 or more events match, the results header adds ", capped at 300 latest".
+- Use the page controls to continue through matching results.
 
 #### Status
 - The audit search screen is read-only.
 
 #### Important rules
-- The **Action** filter offers only **Create**, **Update** and **Delete**. Platform actions written by the system (such as a user role change, a user being disabled, a role permission update, or use of an administrator-assisted password recovery code) cannot be selected in the **Action** filter.
+- The **Action** filter lists **Create**, **Update** and **Delete**. To review named platform actions, leave **Action** on **All Actions** and narrow by time, actor, entity or the available detailed filters.
 
 #### Errors
 - If retrieving audit events fails: "Failed to fetch audit records from the server."
@@ -10339,7 +12275,7 @@ The **User Management** screen displays:
 **Reset Password via Email** (button **Send Reset Link**) starts the e-mail reset. The confirmation is shown even when the user has no e-mail on file, and the reset cannot be completed in the application (see the reviewer notes below).
 
 #### System behavior
-- Each of these actions is recorded in the audit trail with the administrator and, where entered, the reason. None of them is signed.
+- Each of these actions is recorded in the audit trail with the administrator and, where entered, the reason. Changing another user's role is also electronically signed: it needs the administrator's password and a reason. The other actions are not signed.
 - A role change to a different role type makes the user's open session refused at the next request. Other role or permission changes reach the user with their next access token (up to 15 minutes). Existing sessions are not ended.
 
 #### Validation
@@ -10348,7 +12284,7 @@ The **User Management** screen displays:
 - "Selected Role and a Reason are required for role change."
 - "A reason is required to change a user's role."
 - "A reason is required to disable a user account."
-- "A reason is required for admin-assisted password recovery."
+- "A reason is required for administrator-assisted password recovery."
 
 #### Status
 - Account status: **Active** or **Disabled**.
@@ -10370,9 +12306,9 @@ The **User Management** screen displays:
 #### What happens next
 The user table refreshes and shows the new status and role.
 
-> **Note for reviewers:** Role and user changes are audited but not signed and need no second person; account creation has no approval step. (GAP-009)
+> **Note for reviewers:** A user's role change is electronically signed, but no change needs a second person and account creation has no approval step. Other user changes are audited but not signed. (GAP-009)
 
-> **Note for reviewers:** "Forgot password?" cannot be completed in the application; ask an administrator for an admin-assisted recovery code. The on-screen text mentions a reset link, but none is sent. (GAP-100)
+> **Note for reviewers:** "Forgot password?" cannot be completed in the application: the e-mail carries a reset token, but no screen accepts it. Ask an administrator for an admin-assisted recovery code. (GAP-100)
 
 > **Note for reviewers:** The role-change audit entry shows the new role id as the previous value. (GAP-112)
 
@@ -10388,7 +12324,7 @@ Create custom roles, choose which permissions each role has, and edit existing r
 Requires the *Role & permission management* permission (`Roles.Manage`, by default: System Administrator).
 
 #### Before you start
-- Decide which of the four base role types (System Administrator, Section Head, Reviewer, Analyst) the new role should behave like.
+- Decide which of the seven base role types in [chapter 4](reference/04-roles-permissions.md) the new role should behave like.
 
 #### What you see
 ![SS-392: Role Detail & Permission Matrix](../Screenshots/ss-392-role-permission-matrix.png)
@@ -10412,7 +12348,7 @@ Clicking a role opens its detail screen:
 ##### 1. Creating a custom role
 1. On the **Roles** screen, click **Create Role**.
 2. **Name**: enter the **Role Name** (required) and optionally a **Description**. Click **Next**.
-3. **Base Type**: choose **SystemAdministrator**, **SectionHead**, **Reviewer** or **Analyst** (default **Analyst**). Click **Next**.
+3. **Base Type**: choose from System Administrator, Section Head, Reviewer, Analyst, QC Manager, QA or R&D Manager. The default is Analyst. Click **Next**.
 4. **Permissions**: optionally select a role under **Or clone permissions from any existing role:**, then tick or untick permissions. Click **Next**.
 5. **Review**: check the summary and click **Create Role**.
 
@@ -10897,7 +12833,7 @@ The person who performed the testing cannot review it: "You cannot review a samp
 The reviewer cannot also give the release decision: "You cannot approve a sample you reviewed." A different user with the *Sample Release Approval* permission must approve. A person who tested the sample cannot approve it either: "You cannot approve a sample you tested."
 
 #### 15. Can a System Administrator override these rules?
-No. The segregation-of-duties rules (§37.4) compare user accounts only and System Administrators are not exempt. A System Administrator who prepared or tested a record covered by those rules cannot review or approve it.
+The default System Administrator role lacks sample technical review and approval permissions. Users authorised for those actions are also subject to the independent-review and independent-approval checks described in §37.4.
 
 #### 16. Why can't I verify a Master Data Workbook that I loaded?
 The person who loaded the workbook cannot verify it: "The person who loaded the workbook cannot verify it. Ask a second person." A second authorised user must verify it (see §32).
@@ -10910,7 +12846,7 @@ The person who loaded the workbook cannot verify it: "The person who loaded the 
 No. MicroLIMS does not have a separate Final Release step or permission. The Section Head's signed release decision on a laboratory section is the last approval step and **Approved** is the final status (see §19).
 
 #### 18. Does MicroLIMS have separate Reception or QA roles?
-No. The four system roles are System Administrator, Section Head, Reviewer and Analyst. Product, Raw Material and Packaging Material samples are received by users who hold a receiving permission; Environmental Monitoring, Water and After Cleaning samples by any signed-in user, and release decisions by users who hold the *Sample Release Approval* permission, as set by the administrator.
+QA is a built-in role. Receiving uses permission and laboratory scope. For the seven roles and the central and own-laboratory receiving grants, see [chapter 4](reference/04-roles-permissions.md).
 
 #### 19. Does MicroLIMS take data directly from instruments or connect to an ERP system?
 No. There is no live instrument feed, no screen for importing instrument reports, no SAP or ERP connection and no AI assistant. Instrument results are entered in the testing workspaces (see §41).

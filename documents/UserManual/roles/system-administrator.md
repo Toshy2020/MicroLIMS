@@ -89,7 +89,7 @@ recovery is needed.
 **Before you start:** Confirm the environment and approved
 policy or identity verification.
 
-1. Open **System Settings** and review the Security
+1. Open **Settings** and review the Security
    settings.
 
 2. Enter the approved password or lock setting and record
@@ -134,7 +134,7 @@ the supporting record.
 **Before you start:** Have the approved period label and
 the responsible QA reviewer.
 
-1. Open **Access Reviews**.
+1. Open **Access Review**.
 
 2. Generate a snapshot for the review period.
 
@@ -166,7 +166,7 @@ setting update.
 **Before you start:** Have the setting key, approved value
 and reason.
 
-1. Open **System Settings**.
+1. Open **Settings**.
 
 2. Check the current value in the intended environment.
 

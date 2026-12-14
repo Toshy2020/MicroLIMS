@@ -2,7 +2,7 @@
 
 **Status** Draft. Complete site decisions and obtain approval before controlled use.
 
-The default grants allow cross-section read and stability decisions. The laboratory records the execution of tests. Storage-condition maintenance is controlled separately from stability approval.
+The default grants allow cross-section read and stability decisions. The laboratory records the execution of tests. The same `Stability.Approve` grant also maintains the storage-condition catalogue.
 
 ### Find stability studies
 <!-- requirements: URS-STB-001, URS-STB-010 -->
@@ -273,12 +273,12 @@ authorised condition details.
 
 2. Compare each condition with the protocol.
 
-3. Refer any maintenance request to
-   [SITE TO DEFINE: stability configuration owner] .
+3. To add, change or deactivate a condition, open
+   **Storage conditions** and make the change.
 
-**The system checks:** The default R&D Manager receives
-`Stability.View` and `Stability.Approve`. Editing the
-catalogue requires `Stability.Manage`.
+**The system checks:** Maintaining storage conditions
+requires `Stability.Approve`, which the default R&D Manager
+holds.
 
 **What happens next:** The approved protocol retains its
 captured condition context.

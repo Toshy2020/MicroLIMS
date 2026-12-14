@@ -35,7 +35,7 @@ An access snapshot records users and their access at capture time.
 3. Apply the approved role and section assignments. Use **Roles** only for approved grant changes. Verify the saved access against the request.
 4. In **User Management**, disable leavers and enter the reason. Check the saved status and record the change against the request.
 5. Use the authorised reset or recovery action after [SITE TO DEFINE: identity verification]. Use **Unlock** on a locked account with a reason when approved.
-6. Review the actual security values in **System Settings**. The server uses configured password and lock settings.
+6. Review the actual security values in **Settings**. The server uses configured password and lock settings.
 7. In **Access Review**, generate and export the snapshot at [SITE TO DEFINE: access review frequency]. QA records findings and signs the draft after checking independence. The service allows an administrator with `Access.Review` to decide and sign only when there is no active, unlocked holder of `Access.Review.Sign`. Document any use of that fallback under [SITE TO DEFINE: fallback approval and evidence]. Implement approved changes through User Management.
 
 security.password.minimumLength — current default 8 characters — confirm

@@ -38,9 +38,9 @@ status unchanged.
 **Before you start:** Have the approved scope and an
 independent reviewer.
 
-1. Open **Audit Trail** and select the record or period.
+1. Open **Audit Trail Reviews**.
 
-2. Start an audit review.
+2. Start a review for the record or period.
 
 3. Inspect the selected entries and record findings.
 
@@ -86,7 +86,7 @@ review.
 **Before you start:** Obtain the snapshot ID and approved
 access requirements.
 
-1. Open **Access Reviews** and select the draft.
+1. Open **Access Review** and select the draft.
 
 2. Compare users, grants and sections with approved
    access.
@@ -210,7 +210,7 @@ the quality record and may open the next step.
 **Before you start:** Check the request, samples and
 independent approver eligibility.
 
-1. Open the disposal request in Retained Samples.
+1. Open the disposal request in **Disposal**.
 
 2. Check the samples and linked quality work.
 

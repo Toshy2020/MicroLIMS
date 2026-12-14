@@ -26,7 +26,7 @@
 
 ## 3. Enrolment and grace period
 
-- **Policy and roles:** Configured in System Settings (`security.mfa.policy`: `Off`, `Optional`, `RequiredForRoles` default, `RequiredForAll`; `security.mfa.requiredRoles`: default `SystemAdministrator,SectionHead,QcManager,Qa`; `security.mfa.enrolmentGraceDays`: default `7` days, allowed `0..30`).
+- **Policy and roles:** Configured in **Settings** (`security.mfa.policy`: `Off`, `Optional`, `RequiredForRoles` default, `RequiredForAll`; `security.mfa.requiredRoles`: default `SystemAdministrator,SectionHead,QcManager,Qa`; `security.mfa.enrolmentGraceDays`: default `7` days, allowed `0..30`).
 - **Site policy decision (2026-12-11):** Set `security.mfa.policy` to `Optional` in each environment. Record the environment and its setting change in `[SITE TO COMPLETE: setting verification record and approver]`.
 - **Two-administrator guard:** Switching `security.mfa.policy` from non-required to required is blocked unless at least `2` active System Administrators already have an active second factor.
 - **Authenticator app enrolment:** Scan the QR code (or enter the Base32 key manually) in an approved authenticator app (`MicroLIMS` issuer, `30`-second step, `6` digits) and confirm with a live code. Record or print the `10` single-use recovery codes (`XXXXX-XXXXX`) shown once at completion and store them securely offline (never on the same phone/computer).

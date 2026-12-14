@@ -196,8 +196,8 @@ step.
 **Before you start:** Confirm the sample, point,
 monitoring date and observation source.
 
-1. Open the sample in **Environmental Monitoring** or
-   **Water Monitoring**.
+1. Open the sample's test in your laboratory's
+   **Workspace**.
 
 2. Check the point and order against the source record.
 

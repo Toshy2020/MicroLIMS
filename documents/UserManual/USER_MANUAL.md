@@ -206,8 +206,8 @@ step.
 **Before you start:** Confirm the sample, point,
 monitoring date and observation source.
 
-1. Open the sample in **Environmental Monitoring** or
-   **Water Monitoring**.
+1. Open the sample's test in your laboratory's
+   **Workspace**.
 
 2. Check the point and order against the source record.
 
@@ -1375,7 +1375,7 @@ recovery is needed.
 **Before you start:** Confirm the environment and approved
 policy or identity verification.
 
-1. Open **System Settings** and review the Security
+1. Open **Settings** and review the Security
    settings.
 
 2. Enter the approved password or lock setting and record
@@ -1420,7 +1420,7 @@ the supporting record.
 **Before you start:** Have the approved period label and
 the responsible QA reviewer.
 
-1. Open **Access Reviews**.
+1. Open **Access Review**.
 
 2. Generate a snapshot for the review period.
 
@@ -1452,7 +1452,7 @@ setting update.
 **Before you start:** Have the setting key, approved value
 and reason.
 
-1. Open **System Settings**.
+1. Open **Settings**.
 
 2. Check the current value in the intended environment.
 
@@ -1637,9 +1637,9 @@ status unchanged.
 **Before you start:** Have the approved scope and an
 independent reviewer.
 
-1. Open **Audit Trail** and select the record or period.
+1. Open **Audit Trail Reviews**.
 
-2. Start an audit review.
+2. Start a review for the record or period.
 
 3. Inspect the selected entries and record findings.
 
@@ -1685,7 +1685,7 @@ review.
 **Before you start:** Obtain the snapshot ID and approved
 access requirements.
 
-1. Open **Access Reviews** and select the draft.
+1. Open **Access Review** and select the draft.
 
 2. Compare users, grants and sections with approved
    access.
@@ -1809,7 +1809,7 @@ the quality record and may open the next step.
 **Before you start:** Check the request, samples and
 independent approver eligibility.
 
-1. Open the disposal request in Retained Samples.
+1. Open the disposal request in **Disposal**.
 
 2. Check the samples and linked quality work.
 
@@ -1919,7 +1919,7 @@ reconciliation.
 
 **Status** Draft. Complete site decisions and obtain approval before controlled use.
 
-The default grants allow cross-section read and stability decisions. The laboratory records the execution of tests. Storage-condition maintenance is controlled separately from stability approval.
+The default grants allow cross-section read and stability decisions. The laboratory records the execution of tests. The same `Stability.Approve` grant also maintains the storage-condition catalogue.
 
 ### Find stability studies
 <!-- requirements: URS-STB-001, URS-STB-010 -->
@@ -2190,12 +2190,12 @@ authorised condition details.
 
 2. Compare each condition with the protocol.
 
-3. Refer any maintenance request to
-   [SITE TO DEFINE: stability configuration owner] .
+3. To add, change or deactivate a condition, open
+   **Storage conditions** and make the change.
 
-**The system checks:** The default R&D Manager receives
-`Stability.View` and `Stability.Approve`. Editing the
-catalogue requires `Stability.Manage`.
+**The system checks:** Maintaining storage conditions
+requires `Stability.Approve`, which the default R&D Manager
+holds.
 
 **What happens next:** The approved protocol retains its
 captured condition context.

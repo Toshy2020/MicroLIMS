@@ -33,7 +33,7 @@ The laboratory audit trail records data changes. The security audit trail and si
 1. At [SITE TO DEFINE: audit review frequency and triggers], set the record or period and select [SITE TO DEFINE: systems, event classes and sampling approach].
 2. In **Audit Trail**, filter by record, user, time or action as appropriate. Inspect identity, timestamps, reason and before/after values when present.
 3. Use the audit CSV export when approved. Preserve its filters and check whether the export was truncated. The export function records an `AuditExported` event.
-4. Use **Audit Trail Review** to start the formal review of the scope. Record findings against the evidence and route them to [SITE TO DEFINE: findings and escalation owner].
+4. Use **Audit Trail Reviews** to start the formal review of the scope. Record findings against the evidence and route them to [SITE TO DEFINE: findings and escalation owner].
 5. Enter the conclusion and sign from the account that started the review. Follow the approved process for resolving findings.
 
 ## 6. Records

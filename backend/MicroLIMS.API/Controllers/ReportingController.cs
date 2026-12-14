@@ -408,7 +408,7 @@ public class ReportingController : ControllerBase
             {
                 r.LotNumber,
                 r.MediaType,
-                r.PreparedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ReportDocumentMapper.Dt(r.PreparedAt, labZone, "yyyy-MM-dd", ""),
                 r.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 r.ApprovalStatus,
                 r.IsReleasedForUse ? "Yes" : "No",
@@ -465,7 +465,7 @@ public class ReportingController : ControllerBase
                 r.SourceMaterialName,
                 r.SourceMaterialBatchNumber,
                 r.ReceiptDate > DateTime.MinValue ? r.ReceiptDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
-                r.PreparedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ReportDocumentMapper.Dt(r.PreparedAt, labZone, "yyyy-MM-dd", ""),
                 r.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 r.NumberOfVialsPrepared.ToString(CultureInfo.InvariantCulture),
                 r.VialsRemaining.ToString(CultureInfo.InvariantCulture),

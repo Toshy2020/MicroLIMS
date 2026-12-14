@@ -42,16 +42,18 @@ public class ReportOutputZoneTests
         Assert.Equal("2026-12-12 01:10 +02:00", cells["Approved At"]);
         Assert.Equal("2026-12-12 01:11 +02:00", cells["Evaluation Completed At"]);
         Assert.Equal("2026-12-12 01:12 +02:00", cells["Read At"]);
-        Assert.Equal("2026-12-11", cells["Prepared Date"]);
+        // PreparedAt is an instant: the lab calendar day, as on the PDF report.
+        Assert.Equal("2026-12-12", cells["Prepared Date"]);
     }
 
     [Fact, Trait("Requirement", "FS-RPT-003")]
-    public void Reference_strain_export_converts_approval_time()
+    public void Reference_strain_export_converts_approval_and_preparation_times()
     {
         var row = new ReferenceStrainExportRowDto("", null, "", "", "", "", Instant, Instant, Instant,
             1, 1, "", "", false, "", null, Instant, 0, 0, 0, 0);
         var cells = Fields(ReportingController.BuildReferenceStrainCsv([row], Zone));
         Assert.Equal("2026-12-12 01:10 +02:00", cells["Approved At"]);
+        Assert.Equal("2026-12-12", cells["Prepared Date"]);
     }
 
     [Fact, Trait("Requirement", "FS-MED-005")]

@@ -11,3 +11,11 @@ it.each<[string, string | null]>([
 ])("FS-REV-016 resolves %s evidence", (kind, expected) => {
   expect(evidenceRoute(kind, "17")).toBe(expected);
 });
+
+it.each(["", "0", "017", "-1", "1.5", "../admin", "17&x=1", " 17"])(
+  "FS-REV-016 refuses the malformed id %j",
+  (id) => {
+    expect(evidenceRoute("material", id)).toBeNull();
+    expect(evidenceRoute("oosInvestigation", id)).toBeNull();
+  }
+);

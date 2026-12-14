@@ -31,7 +31,7 @@ public sealed class ReviewSettingsService(
     public async Task<List<ConfigurableReviewSectionDto>> GetSectionsAsync(int actingUserId, CancellationToken cancellationToken = default)
     {
         var ids = await ConfigurableSectionsAsync(actingUserId, cancellationToken);
-        var sections = db.DocumentSections.AsNoTracking();
+        var sections = db.DocumentSections.AsNoTracking().Where(section => section.IsActive);
         if (ids is not null) sections = sections.Where(section => ids.Contains(section.Id));
         return await sections.OrderBy(section => section.Name).ThenBy(section => section.Id)
             .Select(section => new ConfigurableReviewSectionDto(section.Id, section.Name)).ToListAsync(cancellationToken);

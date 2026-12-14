@@ -341,6 +341,13 @@ public class ReviewSettingsPostgresTests(PostgresTestFixture fixture)
         var restricted = await UserOfRoleAsync(RoleType.SectionHead, scenario.SectionId, "restricted");
         var unrestricted = await UserOfRoleAsync(RoleType.SectionHead, null, "all", await HeadWithConfigureAllRoleAsync());
         var refused = await UserOfRoleAsync(RoleType.SystemAdministrator, null, "admin");
+        var retired = await ReviewExceptionScenario.CreateAsync(fixture);
+        await using (var arrangeDb = fixture.CreateDbContext())
+        {
+            var section = await arrangeDb.DocumentSections.SingleAsync(s => s.Id == retired.SectionId);
+            section.IsActive = false;
+            await arrangeDb.SaveChangesAsync();
+        }
 
         await using var actDb = fixture.CreateDbContext();
         var service = Settings(actDb);
@@ -350,9 +357,10 @@ public class ReviewSettingsPostgresTests(PostgresTestFixture fixture)
         await Assert.ThrowsAsync<CodedAccessDeniedException>(() => service.GetSectionsAsync(refused));
 
         await using var assertDb = fixture.CreateDbContext();
-        var expected = await assertDb.DocumentSections.AsNoTracking().OrderBy(s => s.Name).ThenBy(s => s.Id)
+        var expected = await assertDb.DocumentSections.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Name).ThenBy(s => s.Id)
             .Select(s => new ConfigurableReviewSectionDto(s.Id, s.Name)).ToListAsync();
         Assert.Equal(expected, all);
+        Assert.DoesNotContain(all, s => s.SectionId == retired.SectionId);
     }
 
     [PostgresFact]

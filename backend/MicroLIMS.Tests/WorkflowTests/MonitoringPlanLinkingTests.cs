@@ -86,6 +86,7 @@ public class MonitoringPlanLinkingTests
         await w.Engine.ReceiveAsync(new EMReceiveRequest(w.Dept.Id, 0, "Analyst", "CTRL-1", 1));
 
     [Fact]
+    [Trait("Requirement", "FS-MON-004")]
     public async Task Prepare_WithATickedOccurrence_LinksTheLocationAndRecordsAnEvent()
     {
         var w = await BuildAsync();
@@ -138,6 +139,7 @@ public class MonitoringPlanLinkingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-004")]
     public async Task Prepare_RefusesAnOccurrenceOfAnotherDepartment()
     {
         var w = await BuildAsync();
@@ -151,6 +153,7 @@ public class MonitoringPlanLinkingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-004")]
     public async Task Prepare_RefusesASkippedOrDraftOccurrence()
     {
         var w = await BuildAsync();
@@ -176,6 +179,7 @@ public class MonitoringPlanLinkingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-004")]
     public async Task Prepare_RefusesATestThatIsAlreadyFulfilled_UntilItsSampleIsVoided()
     {
         var w = await BuildAsync();
@@ -232,6 +236,7 @@ public class MonitoringPlanLinkingTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-004")]
     public async Task Checklist_LeavesOutFulfilledSkippedRetiredAndOtherDepartments()
     {
         var w = await BuildAsync();

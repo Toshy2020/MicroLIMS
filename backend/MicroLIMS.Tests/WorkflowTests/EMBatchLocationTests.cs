@@ -169,6 +169,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task PrepareAsync_RoomFromWrongDepartment_Throws()
     {
         await using var db = NewDb();
@@ -226,6 +227,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task HappyPath_ThreeRooms_AllLocationsGetResults_TestOrderReady()
     {
         await using var db = NewDb();
@@ -285,6 +287,7 @@ public class EMBatchLocationTests
     // categories), never free-typed for the whole batch.
     [Fact]
     [Trait("Requirement", "FS-MIC-008")]
+    [Trait("Requirement", "FS-ENV-003")]
     public async Task RecordBatchResultsAsync_MultipleReadingsPerLocation_AveragesWithDilutionFactorOne()
     {
         await using var db = NewDb();
@@ -407,6 +410,7 @@ public class EMBatchLocationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ENV-002")]
     public async Task BothTestCodesReady_SampleFlipsToUnderReview()
     {
         await using var db = NewDb();

@@ -83,6 +83,7 @@ public class PerLabReceivingWaterAndACTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task A6_Test1_MicroPrepare_AtPointAssignedTamcAndRmChemistry_CreatesOnlyTamcOrder()
     {
         await using var db = NewDb();
@@ -186,6 +187,7 @@ public class PerLabReceivingWaterAndACTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-001")]
     public async Task A6_Test3_FpAreaOnlyUser_ReceivingWater_Refused_And_RmAreaUser_ReceivingAC_Refused()
     {
         await using var db = NewDb();
@@ -225,6 +227,7 @@ public class PerLabReceivingWaterAndACTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-002")]
     public async Task A6_Test4_ACPrepare_WithConfigOfOtherLab_Refused()
     {
         await using var db = NewDb();
@@ -354,6 +357,7 @@ public class PerLabReceivingWaterAndACTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-003")]
     public async Task WaterPrepare_WhenNoPointHasTestsForLab_ThrowsDescriptiveException()
     {
         await using var db = NewDb();

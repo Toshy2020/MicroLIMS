@@ -21,6 +21,7 @@ public class WeightVariationResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-009")]
     public async Task WeightVariation_PostgresEndToEnd_Stage1NextStageRequired_Stage2CompliesAndFinalized()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

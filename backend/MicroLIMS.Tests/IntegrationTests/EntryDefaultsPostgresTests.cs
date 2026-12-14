@@ -775,6 +775,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-014")]
     public async Task Receiving_ReturnsSampledByAndCause_ForSameCategoryOnly()
     {
         int userId, causeId;
@@ -822,6 +823,7 @@ public class EntryDefaultsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-014")]
     public async Task InactiveCause_NotOffered()
     {
         int userId;

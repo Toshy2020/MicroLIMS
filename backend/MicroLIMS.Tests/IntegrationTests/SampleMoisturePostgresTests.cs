@@ -96,6 +96,7 @@ public class SampleMoisturePostgresTests
     // ---- titration recording ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-014")]
     public async Task DriedBasis_UsesRecordedLod_AndSnapshotsTheSource()
     {
         await using var db = _fixture.CreateDbContext();
@@ -118,6 +119,7 @@ public class SampleMoisturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-014")]
     public async Task AnhydrousBasis_ReadsTheWaterTest_NotTheLodTest()
     {
         await using var db = _fixture.CreateDbContext();
@@ -152,6 +154,7 @@ public class SampleMoisturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task TypedMoistureValue_IsRefused_OnAnyBasis()
     {
         foreach (var basis in new[] { ResultBasis.PercentDriedBasis, ResultBasis.PercentAsIs })
@@ -251,6 +254,7 @@ public class SampleMoisturePostgresTests
     // ---- fix round 1 ----
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-014")]
     public async Task Resolver_IgnoresCancelledVoidedAndSupersededMoistureOrders()
     {
         await using var db = _fixture.CreateDbContext();
@@ -298,6 +302,7 @@ public class SampleMoisturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-014")]
     public async Task RecordingWaitsForAReturnInFlight_ThenSeesTheReturnedResult()
     {
         await using var db = _fixture.CreateDbContext();
@@ -394,6 +399,7 @@ public class SampleMoisturePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-014")]
     public async Task MoistureLookup_ChecksAccessToTheMoistureOrdersSection()
     {
         await using var db = _fixture.CreateDbContext();

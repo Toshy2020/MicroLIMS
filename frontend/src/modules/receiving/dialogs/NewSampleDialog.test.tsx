@@ -686,7 +686,7 @@ describe("NewSampleDialog — batch receive, cell errors, CoA retry, draft", () 
     });
   });
 
-  it("pre-fills sampled by and cause on row 1 from the server's last choice, labelled and editable", async () => {
+  it("pre-fills sampled by and cause on row 1 from the server's last choice, labelled and editable [FS-RCV-014]", async () => {
     const user = userEvent.setup();
     vi.mocked(entryDefaultsService.get).mockResolvedValue({
       defaults: [
@@ -714,7 +714,7 @@ describe("NewSampleDialog — batch receive, cell errors, CoA retry, draft", () 
     expect(screen.getAllByText(LAST_CHOICE_CAPTION)).toHaveLength(1);
   });
 
-  it("never overwrites a value the user typed before the server's last choice arrives", async () => {
+  it("never overwrites a value the user typed before the server's last choice arrives [FS-RCV-014]", async () => {
     const user = userEvent.setup();
     let resolveDefaults: (value: Awaited<ReturnType<typeof entryDefaultsService.get>>) => void = () => {};
     vi.mocked(entryDefaultsService.get).mockReturnValue(

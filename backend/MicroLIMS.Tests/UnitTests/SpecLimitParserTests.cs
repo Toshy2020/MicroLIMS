@@ -288,6 +288,7 @@ public class SpecLimitParserTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-004")]
     public void WaterWorkflowEngine_And_PathogenSessionService_DelegateComparison()
     {
         // WaterWorkflowEngine.Compare

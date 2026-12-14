@@ -61,6 +61,7 @@ public class LabTargetedReceiptTests
     // ---- ProductWorkflowEngine.ReceiveAsync respects TargetSectionIds ----
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-004")]
     public async Task Receive_OnlyPhysicochemical_CreatesOnlyItsOrders_AndSampleIsReady()
     {
         var (db, item, micro, fp) = await SeedAsync();
@@ -73,6 +74,7 @@ public class LabTargetedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-004")]
     public async Task Receive_BothLabs_CreatesAllOrders()
     {
         var (db, item, micro, fp) = await SeedAsync();
@@ -85,6 +87,7 @@ public class LabTargetedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-004")]
     public async Task Receive_TargetLabWithNoTestsForItem_IsRefused()
     {
         var db = NewDb();
@@ -120,6 +123,7 @@ public class LabTargetedReceiptTests
     // ---- ReceiptLabGuard ----
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-002")]
     public async Task Guard_EmptyTargets_IsRefused()
     {
         var (db, _, _, _) = await SeedAsync();
@@ -131,6 +135,7 @@ public class LabTargetedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-002")]
     public async Task Receive_LabUserTargetsOtherLab_IsForbidden()
     {
         var (db, _, micro, fp) = await SeedAsync();
@@ -152,6 +157,7 @@ public class LabTargetedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-002")]
     public async Task Guard_ReceiverWithPrivilege_MayTargetAnyLab()
     {
         var (db, _, micro, fp) = await SeedAsync();
@@ -173,6 +179,7 @@ public class LabTargetedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-002")]
     public async Task ReceiptLabs_OwnLabUser_SeesOnlyOwnLab_ButReceiverSeesAll()
     {
         var (db, item, micro, fp) = await SeedAsync();

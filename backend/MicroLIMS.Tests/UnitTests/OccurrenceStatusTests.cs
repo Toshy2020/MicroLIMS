@@ -24,6 +24,7 @@ public class OccurrenceStatusTests
     [InlineData(2026, 10, 23, OccurrenceStatus.Overdue)]
     [InlineData(2026, 10, 29, OccurrenceStatus.Overdue)]
     [InlineData(2026, 10, 30, OccurrenceStatus.Missed)]
+    [Trait("Requirement", "FS-MON-006")]
     public void NothingLinked_FollowsTheWindowAndGrace(int y, int m, int d, OccurrenceStatus expected) =>
         Assert.Equal(expected, Run(new DateOnly(y, m, d), ItemProgress.None, ItemProgress.None).Status);
 
@@ -36,6 +37,7 @@ public class OccurrenceStatusTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-006")]
     public void SomeItemsLinked_AfterTheWindow_StaysOverdueThenMissed()
     {
         Assert.Equal(OccurrenceStatus.Overdue, Run(new DateOnly(2026, 10, 25), ItemProgress.Performed, ItemProgress.None).Status);
@@ -43,6 +45,7 @@ public class OccurrenceStatusTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-006")]
     public void AllLinked_ReportsTheSlowestItem()
     {
         Assert.Equal(OccurrenceStatus.InTesting, Run(Target, ItemProgress.InTesting, ItemProgress.Performed).Status);
@@ -51,6 +54,7 @@ public class OccurrenceStatusTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-006")]
     public void AllPerformed_IsPerformed_OrPerformedExcursionWhenAnyExceeded()
     {
         Assert.Equal(OccurrenceStatus.Performed, Run(Target, ItemProgress.Performed, ItemProgress.Performed).Status);
@@ -58,6 +62,7 @@ public class OccurrenceStatusTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MON-006")]
     public void ExceptionStates_WinOverEverythingElse()
     {
         Assert.Equal(OccurrenceStatus.Skipped, Run(Target, OccurrenceExceptionState.Skipped, null, ItemProgress.Performed).Status);
@@ -87,6 +92,7 @@ public class OccurrenceStatusTests
     [InlineData(ApprovalStatus.Rejected, WorkflowStep.Reviewed, false, null, ItemProgress.PerformedExcursion)]
     [InlineData(ApprovalStatus.RetestRequested, WorkflowStep.Reviewed, false, null, ItemProgress.PerformedExcursion)]
     [InlineData(ApprovalStatus.Pending, WorkflowStep.Waiting, true, null, ItemProgress.PerformedExcursion)]
+    [Trait("Requirement", "FS-MON-006")]
     public void ProgressRules_FollowTheTestOrder(
         ApprovalStatus status, WorkflowStep step, bool superseded, ResultStatus? result, ItemProgress expected) =>
         Assert.Equal(expected, OccurrenceProgressRules.For(status, step, superseded, result));

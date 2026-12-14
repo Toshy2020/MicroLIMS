@@ -245,6 +245,7 @@ public class OutsourcedRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-013")]
     public async Task Record_WithoutReport_IsRefused()
     {
         using var db = NewDb();
@@ -267,6 +268,7 @@ public class OutsourcedRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-013")]
     public async Task Record_WithVoidedReport_IsRefused()
     {
         using var db = NewDb();
@@ -291,6 +293,7 @@ public class OutsourcedRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-013")]
     public async Task Record_WithAnotherOrdersReport_IsRefused()
     {
         using var db = NewDb();
@@ -638,6 +641,7 @@ public class OutsourcedRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-013")]
     public async Task Outsourced_Test_RefusesTheOrdinaryRecorders()
     {
         using var db = NewDb();
@@ -668,6 +672,7 @@ public class OutsourcedRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-013")]
     public async Task Outsource_WithWrongPassword_ChangesNothing()
     {
         using var db = NewDb();

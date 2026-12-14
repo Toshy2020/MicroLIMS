@@ -19,6 +19,8 @@ public class MeasurementResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-002")]
+    [Trait("Requirement", "FS-PHY-003")]
     public async Task RecordMeasurementResult_PostgresEndToEnd_CreatesSignedAnalysisAndResults()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

@@ -207,6 +207,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task AllValid_CreatesAllSamples_ConsecutiveNumbers_InRowOrder_WithAuditRows()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -268,6 +269,8 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
+    [Trait("Requirement", "FS-WAT-002")]
     public async Task AllValid_Water_CreatesAllSamples_ConsecutiveNumbers_WithAuditRows()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -318,6 +321,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task OneInvalidRow_NothingCreated_ReturnsRowAndField()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -347,6 +351,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task ThreeInvalidRows_AllThreeReported()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -517,6 +522,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task DuplicateAndOtherInvalidRow_AllReportedTogether()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -555,6 +561,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task LastRowFailsInsideTheEngine_EverythingRolledBack_NoSamples_NoAuditRows_NumbersNotConsumed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -627,6 +634,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task Rows101_Rejected()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -643,6 +651,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task EmptyList_Rejected()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -672,6 +681,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task CategoryMismatch_Rejected()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -689,6 +699,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task RowForSectionICannotWriteTo_WholeBatchRejected_WithThatRow()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -827,6 +838,7 @@ public class SampleBatchReceivePostgresTests
         new(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db)), new ReceiveSampleValidator());
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-001")]
     public async Task SingleReceive_DuplicateOfActiveSample_Refused_NothingPersisted()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -865,6 +877,7 @@ public class SampleBatchReceivePostgresTests
     // [PostgresFact] looping the cases, not a multi-row [PostgresTheory]: skipped without a database a
     // theory counts as one test, and CI's verify_test_results.py then sees different totals for its two runs.
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-001")]
     public async Task SingleReceive_ExistingCancelledOrVoided_Allowed_WritesSampleAndAudit()
     {
         var cases = new[] { SampleStatus.Cancelled, SampleStatus.Voided };
@@ -921,6 +934,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task SingleReceive_DifferingOnlyByCaseOrWhitespace_Refused()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -979,6 +993,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
     public async Task BatchReceive_RowDuplicatingExistingSample_WholeBatchRefused_WithRowIndex_NothingPersisted()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];

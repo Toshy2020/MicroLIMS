@@ -25,6 +25,7 @@ public class WaterAndEMEngineTests
     // file used to exercise here.
 
     [Fact]
+    [Trait("Requirement", "FS-WAT-001")]
     public async Task Water_ReceiveAsync_StartsAsNeedsPreparation()
     {
         await using var db = NewDb();

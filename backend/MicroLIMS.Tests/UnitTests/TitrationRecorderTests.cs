@@ -88,6 +88,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-002")]
     public async Task WrongPassword_LeavesNothingBehind()
     {
         using var db = NewDb();
@@ -159,6 +160,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task TemperatureCorrection_UsesStandardizationTemperature_AndStoresCorrectedVolume()
     {
         using var db = NewDb();
@@ -356,6 +358,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-010")]
     public async Task Relative_Due_IsUsableWithWarning()
     {
         using var db = NewDb();
@@ -402,6 +405,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task Relative_Due_Acknowledged_RecordsTwoSignaturesAndSnapshot()
     {
         var (db, s) = await DueRelativeAsync();
@@ -423,6 +427,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task Relative_Due_ShortJustification_Refused()
     {
         var (db, s) = await DueRelativeAsync();
@@ -518,6 +523,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-011")]
     public async Task Equipment_MustBeATitrator()
     {
         using var db = NewDb();
@@ -528,6 +534,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-002")]
     public async Task SecondRecord_ForSameOrder_IsRefused()
     {
         using var db = NewDb();
@@ -537,6 +544,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-010")]
     public async Task Context_ListsPreparationsSpecsAndConfiguration()
     {
         using var db = NewDb();
@@ -560,6 +568,7 @@ public class TitrationRecorderTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-PHY-010")]
     public async Task Context_OnlyListsPreparedUnexpiredPreparationsOfTheMaster()
     {
         using var db = NewDb();

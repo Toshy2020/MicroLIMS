@@ -96,6 +96,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task PhyschemReceive_RequiresPreviousProductItemId()
     {
         await using var db = NewDb();
@@ -121,6 +122,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task PhyschemReceive_RequiresTechniques()
     {
         await using var db = NewDb();
@@ -197,6 +199,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task PhyschemReceive_RejectsInactiveItem()
     {
         await using var db = NewDb();
@@ -221,6 +224,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task PhyschemReceive_CopiesItemName_NormalizesTechniques_MapsToDto()
     {
         await using var db = NewDb();
@@ -254,6 +258,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-001")]
     public async Task MicroReceive_LeavesMicroUnchanged_TechniquesIgnored_FreeTextAllowed()
     {
         await using var db = NewDb();
@@ -305,6 +310,7 @@ public class AfterCleaningPhase4aTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-ACL-003")]
     public async Task PhyschemPrepare_FiltersByTechnique_RefusesUnchosenTechnique()
     {
         await using var db = NewDb();

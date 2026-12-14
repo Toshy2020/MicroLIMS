@@ -58,6 +58,7 @@ public class GradedReceiptTests
     private static ProductWorkflowEngine Engine(MicroLimsDbContext db) => new(db, new ReferenceNumberGenerator(db));
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-005")]
     public async Task Receive_Bp_CreatesOnlyTestsThatApplyToBp()
     {
         await using var db = NewDb();
@@ -70,6 +71,7 @@ public class GradedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-005")]
     public async Task Receive_LowerCaseUsp_StoresUpperCaseAndCreatesEveryApplicableTest()
     {
         await using var db = NewDb();
@@ -82,6 +84,7 @@ public class GradedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-005")]
     public async Task Receive_GradedItemWithoutGrade_IsRefused()
     {
         await using var db = NewDb();
@@ -92,6 +95,7 @@ public class GradedReceiptTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-005")]
     public async Task Receive_GradeTheItemHasNoSpecificationFor_IsRefused()
     {
         await using var db = NewDb();

@@ -21,6 +21,7 @@ public class DisintegrationResultPostgresIntegrationTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-008")]
     public async Task Disintegration_PostgresEndToEnd_Stage1NextStageRequired_Stage2CompliesAndFinalized()
     {
         var uid = Guid.NewGuid().ToString("N")[..6];

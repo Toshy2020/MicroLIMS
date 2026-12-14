@@ -91,6 +91,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task AssignAnalystAsync_AllowsUnassigningSample()
     {
         await using var db = NewDb();
@@ -122,6 +123,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task AssignTestsAsync_GivesEachTestItsOwnAnalyst_IncludingReviewers_AndAuditsEachTest()
     {
         await using var db = NewDb();
@@ -145,6 +147,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task AssignTestsAsync_ReassignOneTest_LeavesTheOthersAndAuditsThePreviousAnalyst()
     {
         await using var db = NewDb();
@@ -196,6 +199,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task AssignTestsAsync_AssigneeNotInTheTestsSection_Throws()
     {
         await using var db = NewDb();
@@ -208,6 +212,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-011")]
     public async Task AssignTestsAsync_SystemAdministratorCannotBeAssigned()
     {
         await using var db = NewDb();
@@ -261,6 +266,7 @@ public class SampleAssignmentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-RCV-012")]
     public async Task GetAssignmentOptionsAsync_SectionHead_SeesOnlyThemselvesAmongSectionHeads_AndOnlyTheirSectionsTests()
     {
         await using var db = NewDb();

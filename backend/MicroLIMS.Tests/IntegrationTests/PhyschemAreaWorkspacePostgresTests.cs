@@ -61,6 +61,7 @@ public class PhyschemAreaWorkspacePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-015")]
     public async Task FpOnlyUser_IsRefusedTheRmPmArea_OnSampleListAndCounts()
     {
         await using var db = _fixture.CreateDbContext();
@@ -77,6 +78,7 @@ public class PhyschemAreaWorkspacePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-015")]
     public async Task BothUser_AreaFiltersSamplesByCategory_AndCountsAddUp()
     {
         await using var db = _fixture.CreateDbContext();
@@ -99,6 +101,7 @@ public class PhyschemAreaWorkspacePostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-015")]
     public async Task AreaIsRequiredForFp_ButNotForOtherLabs()
     {
         await using var db = _fixture.CreateDbContext();

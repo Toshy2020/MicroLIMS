@@ -26,6 +26,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
 
     [PostgresFact]
     [Trait("Requirement", "FS-MIC-015")]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Per_test_assignment_refuses_unqualified_analyst()
     {
         var setup = await ArrangeAsync();
@@ -60,6 +61,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Bulk_assignment_reports_refused_sample_without_saving_assignments()
     {
         var setup = await ArrangeAsync(qualified: true);
@@ -115,6 +117,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
 
     [PostgresFact]
     [Trait("Requirement", "FS-MIC-015")]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Take_check_and_action_refuse_unqualified_user()
     {
         var setup = await ArrangeAsync();
@@ -620,6 +623,7 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-PHY-017")]
     public async Task Oos_draft_refuses_unqualified_analyst_without_creating_plan()
     {
         var setup = await ArrangeOosAsync(gate: true);

@@ -266,6 +266,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-008")]
     public async Task SaveReplicates_NoPeaksAtAll_PreviewsNotDetected()
     {
         await using var db = NewDb();
@@ -283,6 +284,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-006")]
     public async Task SaveReplicates_RefusesNegativeArea_AndForeignImpurity()
     {
         await using var db = NewDb();
@@ -383,6 +385,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-008")]
     public async Task Submit_WhenRowAboveLimit_WritesOutOfSpecificationResult()
     {
         await using var db = NewDb();

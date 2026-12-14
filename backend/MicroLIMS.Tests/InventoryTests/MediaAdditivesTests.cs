@@ -166,6 +166,7 @@ public class MediaAdditivesTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-003")]
     public async Task StockLotAdditive_DeductsStock_AndIsRecordedInLotsOwnUnit()
     {
         var f = await SetUpAsync();
@@ -211,6 +212,7 @@ public class MediaAdditivesTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-003")]
     public async Task PendingReleaseRejectedExpiredOrOtherSectionPreparation_IsRefused_AndNothingIsSaved()
     {
         var f = await SetUpAsync();
@@ -245,6 +247,7 @@ public class MediaAdditivesTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-003")]
     public async Task StockLot_WrongSectionOrMediaTypeOrExpiredOrInsufficient_IsRefused()
     {
         var f = await SetUpAsync();

@@ -269,6 +269,7 @@ public class ActiveEquipmentTraceabilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-011")]
     public async Task ActivityCompletion_ItemLeavesCurrentActivities_RemainsInHistory()
     {
         using var db = NewDb();
@@ -325,6 +326,7 @@ public class ActiveEquipmentTraceabilityTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-011")]
     public async Task WhereIsIt_SearchByItemCodeAndHistory()
     {
         using var db = NewDb();
@@ -509,6 +511,7 @@ public class ActiveEquipmentTraceabilityTests
     // =========================================================================
 
     [Fact]
+    [Trait("Requirement", "FS-INV-011")]
     public async Task EquipmentResolution_DistinctInventoryAndMasterIds_NoCrossContamination()
     {
         // Mirrors exact production database:

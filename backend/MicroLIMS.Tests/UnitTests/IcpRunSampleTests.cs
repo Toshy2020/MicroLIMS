@@ -108,6 +108,7 @@ public class IcpRunSampleTests
             results.Select(r => new IcpConcentrationInput(r.ElementId, r.Ppm)).ToList()), f.S.UserId);
 
     [Fact]
+    [Trait("Requirement", "FS-INS-012")]
     public async Task Assign_BeforeCalibration_Throws()
     {
         var s = await SeedAsync();
@@ -119,6 +120,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-012")]
     public async Task Assign_SignsOnce_ForEverySampleOfTheAction_AndTheSignatureNamesTheUser()
     {
         var s = await SeedAsync();
@@ -204,6 +206,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-012")]
     public async Task CompleteRun_WithUnsubmittedSample_Throws_ThenRemovedCompletes()
     {
         var (f, run, rsId) = await AssignedAsync();
@@ -256,6 +259,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-012")]
     public async Task SaveEntry_CalibrationExpired_Throws()
     {
         var (f, _, rsId) = await AssignedAsync();
@@ -267,6 +271,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-013")]
     public async Task Preview_AssaySolid_HandChecked()
     {
         var (f, _, rsId) = await AssignedAsync();
@@ -299,6 +304,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-013")]
     public async Task Preview_AssayLiquid_UsesVolumeAndSpecificGravity()
     {
         var (f, _, rsId) = await AssignedAsync(form: IcpSampleForm.Liquid);
@@ -325,6 +331,7 @@ public class IcpRunSampleTests
     [InlineData(3.5, ResultStatus.WithinLimits, "3.5 ppm")]
     [InlineData(5, ResultStatus.WithinLimits, "5 ppm")]
     [InlineData(7.25, ResultStatus.OutOfSpecification, "7.25 ppm")]
+    [Trait("Requirement", "FS-INS-013")]
     public async Task Preview_Impurity_JudgedByNotMoreThan(double ppm, ResultStatus status, string display)
     {
         var (f, _, rsId) = await AssignedAsync(IcpTestMode.Impurity);
@@ -359,6 +366,7 @@ public class IcpRunSampleTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-013")]
     public async Task Preview_ElementFailedCalibration_IsBlocked()
     {
         var s = await SeedAsync();

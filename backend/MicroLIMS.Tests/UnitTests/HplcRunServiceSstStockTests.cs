@@ -48,6 +48,7 @@ public partial class HplcRunServiceTests
         svc.ConfirmSstAsync(runId, new ConfirmSstRequest("ValidPassword123!", null), userId, null);
 
     [Fact]
+    [Trait("Requirement", "FS-INS-004")]
     public async Task Passed_DeductsWeightFromLot()
     {
         await using var db = NewDb();
@@ -76,6 +77,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-004")]
     public async Task InsufficientStock_RefusesAndLeavesEverythingUnchanged()
     {
         await using var db = NewDb();

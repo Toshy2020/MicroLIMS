@@ -130,6 +130,8 @@ public class MediaCryovialSectionScopeTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-CRY-001")]
+    [Trait("Requirement", "FS-MED-012")]
     public async Task Lists_ShowOnlyTheUsersSections()
     {
         await using var db = NewDb();

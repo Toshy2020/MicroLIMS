@@ -85,6 +85,7 @@ public class EquipmentStatusAndDocumentTests
     // =========================================================================
 
     [Fact]
+    [Trait("Requirement", "FS-INV-010")]
     public async Task StatusChange_InServiceToOutOfService_WithComment_RecordsHistory()
     {
         await using var db = NewDb();
@@ -131,6 +132,7 @@ public class EquipmentStatusAndDocumentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-010")]
     public async Task StatusChange_WithoutComment_ThrowsInvalidOperationException()
     {
         await using var db = NewDb();
@@ -386,6 +388,7 @@ public class EquipmentStatusAndDocumentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-009")]
     public async Task CreateAsync_Refuses_Duplicate_SerialNumber_From_Same_Manufacturer()
     {
         await using var db = NewDb();
@@ -437,6 +440,7 @@ public class EquipmentStatusAndDocumentTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-009")]
     public async Task CreateAsync_Allows_Duplicate_SerialNumber_If_Other_Is_Retired()
     {
         await using var db = NewDb();

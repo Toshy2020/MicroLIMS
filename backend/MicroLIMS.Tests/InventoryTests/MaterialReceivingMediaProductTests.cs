@@ -40,6 +40,7 @@ public class MaterialReceivingMediaProductTests
         MediaProductId: mediaProductId);
 
     [Fact]
+    [Trait("Requirement", "FS-INV-003")]
     public async Task Create_DehydratedWithoutProduct_Throws()
     {
         await using var db = NewDb();
@@ -127,6 +128,7 @@ public class MaterialReceivingMediaProductTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INV-004")]
     public async Task Update_ChangingLinkedBatchProduct_WithExistingLots_Throws()
     {
         await using var db = NewDb();

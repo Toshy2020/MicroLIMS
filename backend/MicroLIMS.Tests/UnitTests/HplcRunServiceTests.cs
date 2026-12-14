@@ -317,6 +317,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Instruments_LinkedInventoryOutOfService_ReportsUnavailable()
     {
         await using var db = NewDb();
@@ -375,6 +376,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_EquipmentWithOpenRun_Throws()
     {
         await using var db = NewDb();
@@ -389,6 +391,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_EquipmentUnavailable_Throws()
     {
         await using var db = NewDb();
@@ -405,6 +408,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_InactiveMethod_Throws()
     {
         await using var db = NewDb();
@@ -435,6 +439,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_IncompatibleColumn_Throws()
     {
         await using var db = NewDb();
@@ -510,6 +515,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_MobilePhaseExpired_Throws()
     {
         await using var db = NewDb();
@@ -524,6 +530,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-002")]
     public async Task Start_Success_SnapshotsMethodAndCreatesPendingSstWithAnalyteRows()
     {
         await using var db = NewDb();
@@ -571,6 +578,7 @@ public partial class HplcRunServiceTests
     // ---- SaveSstAsync ----
 
     [Fact]
+    [Trait("Requirement", "FS-INS-003")]
     public async Task SaveSst_ExpiredStandardLot_Throws()
     {
         await using var db = NewDb();
@@ -625,6 +633,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-003")]
     public async Task SaveSst_SnapshotsPurityAndMoistureFromLot_AndStaysPending()
     {
         await using var db = NewDb();
@@ -673,6 +682,7 @@ public partial class HplcRunServiceTests
     private static byte[] PdfBytes() => new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34 }; // "%PDF-1.4"
 
     [Fact]
+    [Trait("Requirement", "FS-INS-010")]
     public async Task UploadEvidence_DisallowedContentType_Throws()
     {
         await using var db = NewDb();
@@ -688,6 +698,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-010")]
     public async Task UploadEvidence_TooLarge_Throws()
     {
         await using var db = NewDb();
@@ -723,6 +734,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-010")]
     public async Task SupersedeEvidence_MarksOldNotCurrent_NewIsCurrent()
     {
         await using var db = NewDb();
@@ -813,6 +825,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-004")]
     public async Task ConfirmSst_AllCriteriaMet_PassesAndSigns()
     {
         await using var db = NewDb();
@@ -837,6 +850,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-004")]
     public async Task ConfirmSst_CriterionNotMet_Fails()
     {
         await using var db = NewDb();
@@ -860,6 +874,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-004")]
     public async Task ConfirmSst_WrongPassword_LeavesPendingAndUnmutated()
     {
         await using var db = NewDb();
@@ -884,6 +899,7 @@ public partial class HplcRunServiceTests
     // ---- AbandonRunAsync ----
 
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Abandon_RequiresReason_ThenClosesRun()
     {
         await using var db = NewDb();
@@ -901,6 +917,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-005")]
     public async Task Abandon_AlreadyClosed_Throws()
     {
         await using var db = NewDb();

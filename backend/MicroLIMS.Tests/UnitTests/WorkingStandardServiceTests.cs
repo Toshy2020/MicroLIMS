@@ -159,6 +159,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-002")]
     public async Task CreateInitial_SampleWithoutApprovedAssay_Throws()
     {
         await using var db = NewDb();
@@ -173,6 +174,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-002")]
     public async Task CreateInitial_SampleWithApprovedAssay_CopiesNameAndBatch()
     {
         await using var db = NewDb();
@@ -191,6 +193,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-002")]
     public async Task CreateRequalification_LotWithOpenQualification_Throws()
     {
         await using var db = NewDb();
@@ -239,6 +242,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-003")]
     public async Task UploadDocument_SameKindTwice_SupersedesFirst()
     {
         await using var db = NewDb();
@@ -258,6 +262,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-003")]
     public async Task AssignProblem_ManualWithoutReport_ReportsMissingReport()
     {
         await using var db = NewDb();
@@ -276,6 +281,7 @@ public class WorkingStandardServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-001")]
     public async Task GetLots_StatusDueSoonAndExpired()
     {
         await using var db = NewDb();

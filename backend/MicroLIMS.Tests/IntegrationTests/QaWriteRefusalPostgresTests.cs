@@ -62,6 +62,13 @@ public sealed class QaWriteRefusalPostgresTests
 
     [PostgresFact]
     [Trait("Requirement", "FS-RET-001")]
+    [Trait("Requirement", "FS-CRY-001")]
+    [Trait("Requirement", "FS-INS-001")]
+    [Trait("Requirement", "FS-INV-007")]
+    [Trait("Requirement", "FS-MED-001")]
+    [Trait("Requirement", "FS-SOL-001")]
+    [Trait("Requirement", "FS-SOL-006")]
+    [Trait("Requirement", "FS-WST-001")]
     public async Task Qa_is_refused_every_write_endpoint_group()
     {
         var w = await QaScopeTestSeed.SeedWorldAsync(_fixture);

@@ -32,7 +32,7 @@ describe("IcpReportAutofill", () => {
     expect(screen.getByRole("button", { name: /read values/i })).toHaveProperty("disabled", true);
   });
 
-  it("shows the proposal and only hands values over when the analyst accepts", async () => {
+  it("shows the proposal and only hands values over when the analyst accepts [FS-INS-015]", async () => {
     vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(dto());
     const onUse = vi.fn();
     render(<IcpReportAutofill runSampleId={5} hasReport onUse={onUse} />);
@@ -44,7 +44,7 @@ describe("IcpReportAutofill", () => {
     expect(onUse).toHaveBeenCalledWith(dto().elements);
   });
 
-  it("marks elements with InstrumentOcr provenance when autofilling from an OCR report", async () => {
+  it("marks elements with InstrumentOcr provenance when autofilling from an OCR report [FS-INS-015] [FS-INS-020]", async () => {
     const ocrDto = dto({ source: "Ocr", isOcr: true, resultSource: "InstrumentOcr", requiresVerification: true });
     vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(ocrDto);
     const onUse = vi.fn();
@@ -56,7 +56,7 @@ describe("IcpReportAutofill", () => {
     );
   });
 
-  it("asks the analyst to choose when no solution is selected, and warns when verification is needed", async () => {
+  it("asks the analyst to choose when no solution is selected, and warns when verification is needed [FS-INS-015]", async () => {
     vi.mocked(IcpWorkspaceService.getReportValues).mockResolvedValue(
       dto({ selectedIndex: null, requiresVerification: true, problems: ["2 solutions in the report match sample FP-7777 - choose the one to use."] })
     );

@@ -309,6 +309,7 @@ public class AgentKeyAuthenticationTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-017")]
     public async Task RateLimit_IsPerAgent_NotPerAddress()
     {
         var dbName = Guid.NewGuid().ToString();

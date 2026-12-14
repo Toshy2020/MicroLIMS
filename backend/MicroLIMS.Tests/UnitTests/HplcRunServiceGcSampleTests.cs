@@ -67,6 +67,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-008")]
     public async Task RsEntry_PreviewShowsMeanPpmAgainstLimit()
     {
         await using var db = NewDb();
@@ -155,6 +156,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-INS-008")]
     public async Task RsEntry_AllZeroResponses_PreviewsNotDetected()
     {
         await using var db = NewDb();

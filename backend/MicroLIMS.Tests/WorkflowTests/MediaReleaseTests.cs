@@ -118,6 +118,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-008")]
     public async Task ConformEvaluation_DoesNotReleaseOnItsOwn_AndAppearsInApprovalQueue()
     {
         await using var db = NewDb();
@@ -133,6 +134,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-009")]
     public async Task DecideAsync_Approve_ReleasesLotAndRecordsApprover()
     {
         await using var db = NewDb();
@@ -157,6 +159,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-009")]
     public async Task DecideAsync_PreparerCannotApproveTheirOwnLot()
     {
         await using var db = NewDb();
@@ -173,6 +176,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-009")]
     public async Task DecideAsync_NonConformEvaluation_CannotBeReleased()
     {
         await using var db = NewDb();
@@ -218,6 +222,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-009")]
     public async Task DecideAsync_WrongPassword_LeavesLotUnreleased()
     {
         await using var db = NewDb();
@@ -233,6 +238,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-010")]
     public async Task MarkOutOfStockAsync_ReleasedLot_SetsStatusOutOfStockAndExcludesFromGetReleased()
     {
         await using var db = NewDb();
@@ -256,6 +262,7 @@ public class MediaReleaseTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-MED-010")]
     public async Task MarkOutOfStockAsync_UnreleasedLot_Throws()
     {
         await using var db = NewDb();

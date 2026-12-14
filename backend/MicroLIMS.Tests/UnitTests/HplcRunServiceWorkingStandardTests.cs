@@ -63,6 +63,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-004")]
     public async Task WsAssign_SstUsedWorkingStandard_Throws()
     {
         await using var db = NewDb();
@@ -143,6 +144,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-004")]
     public async Task WsSubmit_WithoutSampleReport_Throws()
     {
         await using var db = NewDb();
@@ -158,6 +160,7 @@ public partial class HplcRunServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "FS-WST-004")]
     public async Task WsSubmit_ComputesAndMovesToAssayed()
     {
         await using var db = NewDb();

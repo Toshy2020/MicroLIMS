@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import { i18n } from "../../../i18n";
 import { lightTheme } from "../../../theme";
 import { resetUiStateCache } from "../../../hooks/useUiState";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { uiStateService } from "../../../services/uiStateService";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -17,6 +19,10 @@ import { CryovialService } from "./services/CryovialService";
 import { CryovialsPage } from "./CryovialsPage";
 import type { CryovialItem } from "./types/cryovialTypes";
 import type { MaterialItem } from "../../inventory/materials/types/materialTypes";
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 
 vi.mock("../../../services/uiStateService", () => ({
   uiStateService: { getAll: vi.fn(), set: vi.fn(), remove: vi.fn() }
@@ -170,6 +176,11 @@ async function prepareCryovialBatch(user: ReturnType<typeof userEvent.setup>) {
 // The remembered-tab store is answered for every test in this file.
 beforeEach(() => {
   resetUiStateCache();
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    Approved: "I approve the release of this record for its intended use.",
+    Rejected: "I reject this record; it does not conform to specification."
+  } as SignatureMeaningCatalogue);
   vi.mocked(uiStateService.getAll).mockResolvedValue({});
   vi.mocked(uiStateService.set).mockResolvedValue(undefined);
 });
@@ -331,5 +342,47 @@ describe("CryovialsPage tabs", () => {
     } finally {
       await i18n.changeLanguage("en");
     }
+  });
+});
+
+describe("CryovialsPage approval signatures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    resetUiStateCache();
+    startNewLabsSession();
+    seedPermissions([PERMISSIONS.CRYOVIALS_APPROVE]);
+    vi.mocked(uiStateService.getAll).mockResolvedValue({});
+    vi.mocked(uiStateService.set).mockResolvedValue(undefined);
+    vi.mocked(CryovialService.getAll).mockResolvedValue([preparedCryovial]);
+    vi.mocked(CryovialService.approve).mockResolvedValue(preparedCryovial);
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      Approved: "I approve the release of this record for its intended use.",
+      Rejected: "I reject this record; it does not conform to specification."
+    } as SignatureMeaningCatalogue);
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetUiStateCache();
+    localStorage.clear();
+  });
+
+  it("shows recorded meaning and context for approve and reject decisions", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText("CRY-2026-0042")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /Row actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Approve batch" }));
+    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am approving Cryovial Batch CRY-2026-0042 for laboratory testing and media evaluation.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: /Row actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Reject batch" }));
+    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am rejecting and decommissioning Cryovial Batch CRY-2026-0042.")).toBeTruthy();
   });
 });

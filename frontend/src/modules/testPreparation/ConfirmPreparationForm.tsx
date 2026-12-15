@@ -5,8 +5,9 @@ import { SamplePreparationService, type PreparationLotOptions } from "./services
 import { PreparationLotPicker } from "./components/PreparationLotPicker";
 import { PreparationStepsSummary } from "./PreparationStepsSummary";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { useAuth } from "../../contexts/AuthContext";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { serverMessage } from "../../utils/errorMessage";
 import type { ItemPreparationConfiguration } from "./services/ItemPreparationConfigurationService";
 
@@ -28,6 +29,7 @@ export function ConfirmPreparationForm({ sample, config, onSaved }: Props) {
   const { t } = useTranslation("testPreparation");
   const { userId } = useAuth();
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "PreparationConfirmed" : null);
   const [lots, setLots] = useState<PreparationLotOptions | null>(null);
   const [lotsError, setLotsError] = useState<string | null>(null);
   const [diluentLotId, setDiluentLotId] = useState<number | null>(null);
@@ -140,8 +142,8 @@ export function ConfirmPreparationForm({ sample, config, onSaved }: Props) {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "testPreparation")("confirm.signatureMeaning")}
-        meaningStatementTranslation={t("confirm.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("confirm.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={confirm}
       />

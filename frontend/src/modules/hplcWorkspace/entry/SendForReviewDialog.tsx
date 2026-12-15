@@ -21,8 +21,9 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import DrawIcon from "@mui/icons-material/Draw";
 import { toast } from "sonner";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { HplcWorkspaceService } from "../services/HplcWorkspaceService";
 import type { HplcSampleEntryDto, HplcQualificationEntryDto } from "../types";
 
@@ -43,6 +44,7 @@ export function SendForReviewDialog({
 }: SendForReviewDialogProps) {
   const { t } = useTranslation("hplcWorkspace");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(signatureOpen ? "ResultRecorded" : null);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -97,8 +99,7 @@ export function SendForReviewDialog({
   const meaningValues = qualificationEntry
     ? { code: qualificationEntry.qualificationCode, materialName: qualificationEntry.materialName }
     : { sampleNumber: sampleEntry?.sampleNumber ?? "", testCode: sampleEntry?.testCode ?? "" };
-  const meaningStatement = i18n.getFixedT("en", "hplcWorkspace")(meaningKey, meaningValues);
-  const meaningStatementTranslation = t(meaningKey, meaningValues);
+  const signatureContext = t(meaningKey, meaningValues);
 
   return (
     <>
@@ -260,8 +261,8 @@ export function SendForReviewDialog({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={signatureContext}
         showComment={true}
         comment={comment}
         onCommentChange={setComment}

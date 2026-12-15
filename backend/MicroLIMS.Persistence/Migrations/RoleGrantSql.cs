@@ -69,10 +69,11 @@ namespace MicroLIMS.Persistence.Migrations
             """;
 
         // Revokes codes from every role holding any of them.
-        public static string Revoke(string[] codes, string process, string reason) => Loop(
+        public static string Revoke(string[] codes, string process, string reason, string roleFilter = "TRUE") => Loop(
             $"""
             SELECT DISTINCT rp."RoleId" AS "Id" FROM "RolePermissions" rp JOIN "Permissions" p ON p."Id" = rp."PermissionId"
-            WHERE p."Code" IN ({InList(codes)})
+            JOIN "Roles" ro ON ro."Id" = rp."RoleId"
+            WHERE p."Code" IN ({InList(codes)}) AND ({roleFilter})
             """,
             $"""
             DELETE FROM "RolePermissions"

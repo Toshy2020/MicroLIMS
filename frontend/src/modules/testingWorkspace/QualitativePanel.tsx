@@ -17,6 +17,7 @@ import {
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import HighlightOffIcon from "@mui/icons-material/HighlightOff";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { BenchDialog } from "../../components/bench/BenchDialog";
 import { DraftRestoreNotice } from "../../components/bench/DraftRestoreNotice";
 import { NumericEntryField } from "../../components/bench/NumericEntryField";
@@ -136,6 +137,7 @@ export function QualitativePanel({
   const [rows, setRows] = useState<QualitativeRowState[]>([]);
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
 
   const isPerContainer = Boolean(current.perContainer);
   const [containerCountInput, setContainerCountInput] = useState<string>("");
@@ -979,8 +981,8 @@ export function QualitativePanel({
 
       <SignatureDialog
         open={signing}
-        meaningStatement="I entered these qualitative observations and am recording this test result."
-        meaningStatementTranslation={t("qualitative.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("qualitative.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

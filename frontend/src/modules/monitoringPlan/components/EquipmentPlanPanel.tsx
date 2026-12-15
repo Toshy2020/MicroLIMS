@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/ma
 import { Trans } from "react-i18next";
 import { DateField } from "../../../components/DateField";
 import { Ltr } from "../../../components/Ltr";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useAuth, useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
@@ -28,6 +29,7 @@ export function EquipmentPlanPanel({ year, onApproved }: { year: number; onAppro
   const [showNoInterval, setShowNoInterval] = useState(false);
   const [showPossibleDuplicates, setShowPossibleDuplicates] = useState(true);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(preview?.revision && signing ? "EquipmentPlanApproved" : null);
   const [reason, setReason] = useState("");
   const [goLive, setGoLive] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -301,8 +303,8 @@ export function EquipmentPlanPanel({ year, onApproved }: { year: number; onAppro
       {draft && (
         <SignatureDialog
           open={signing}
-          meaningStatement={`I am approving the ${year} equipment calibration and maintenance plan (revision ${draft.revisionNumber}), which starts on ${draft.effectiveFrom} with ${draft.taskCount} planned task(s).${trimmedReason ? ` Reason: ${trimmedReason}` : ""}`}
-          meaningStatementTranslation={t("equipmentPlan.signatureMeaning", {
+          meaningStatement={meaning.text ?? ""}
+          context={t("equipmentPlan.signatureMeaning", {
             year,
             rev: draft.revisionNumber,
             date: draft.effectiveFrom,

@@ -1,5 +1,7 @@
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { UvPanel } from "./UvPanel";
@@ -157,6 +159,10 @@ const {
   };
 });
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ResultRecorded: "Recorded ResultRecorded" })
+}));
+
 vi.mock("./services/TestWorkflowService", () => ({
   TestWorkflowService: {
     recordUvResult: (...a: unknown[]) => mockRecordUvResult(...a),
@@ -198,23 +204,6 @@ vi.mock("../laboratoryConfiguration/specifications/services/SpecificationService
   }
 }));
 
-vi.mock("../../components/SignatureDialog", () => ({
-  SignatureDialog: ({
-    open,
-    meaningStatement,
-    onConfirm
-  }: {
-    open: boolean;
-    meaningStatement?: string;
-    onConfirm: (pw: string) => Promise<void>;
-  }) =>
-    open ? (
-      <div data-testid="signature-dialog">
-        <span>{meaningStatement}</span>
-        <button onClick={() => void onConfirm("password123")}>confirm-signature</button>
-      </div>
-    ) : null
-}));
 
 const renderUvPanel = (props: {
   testOrderId?: number;
@@ -224,7 +213,7 @@ const renderUvPanel = (props: {
 }) => {
   const onRecorded = props.onRecorded ?? vi.fn();
   render(
-    <PinnedLightTheme>
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
       <UvPanel
         testOrderId={props.testOrderId ?? 100}
         displayName={props.displayName ?? "UV Test"}
@@ -232,7 +221,7 @@ const renderUvPanel = (props: {
         current={{ workflowType: "UvSpectrophotometry", testName: props.testCode ?? "UV-RIB" }}
         onRecorded={onRecorded}
       />
-    </PinnedLightTheme>
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   return { onRecorded };
 };
@@ -387,7 +376,10 @@ describe("UvPanel", () => {
     await user.click(signBtn);
 
     // Confirm signature
-    const confirmBtn = await screen.findByText("confirm-signature");
+    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I entered these spectrophotometric measurements and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    await user.type(await screen.findByLabelText(/Password/), "password123");
+    const confirmBtn = screen.getByRole("button", { name: "Sign" });
     await user.click(confirmBtn);
 
     // Verify payload sent
@@ -496,7 +488,7 @@ describe("UvPanel", () => {
     });
 
     const equipSelect = screen.getByRole("combobox", { name: /Equipment/i });
-    fireEvent.mouseDown(equipSelect);
+    await userEvent.click(equipSelect);
 
     expect(await screen.findByRole("option", { name: /UV Spectrophotometer 01/i })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /HPLC Agilent 1260/i })).toBeNull();
@@ -586,7 +578,8 @@ describe("UvPanel", () => {
     expect(signBtn).toHaveProperty("disabled", false);
     await user.click(signBtn);
 
-    const confirmBtn = await screen.findByText("confirm-signature");
+    await user.type(await screen.findByLabelText(/Password/), "password123");
+    const confirmBtn = screen.getByRole("button", { name: "Sign" });
     await user.click(confirmBtn);
 
     await waitFor(() => {
@@ -651,7 +644,8 @@ describe("UvPanel", () => {
     const signBtn = screen.getByRole("button", { name: /Sign and record result/i });
     await user.click(signBtn);
 
-    const confirmBtn = await screen.findByText("confirm-signature");
+    await user.type(await screen.findByLabelText(/Password/), "password123");
+    const confirmBtn = screen.getByRole("button", { name: "Sign" });
     await user.click(confirmBtn);
 
     await waitFor(() => {

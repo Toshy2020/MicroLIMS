@@ -9,6 +9,10 @@ import { QualityConfigPage } from "./QualityConfigPage";
 import { qualityConfigService } from "../../services/qualityConfigService";
 import { getMySections } from "../../services/laboratorySectionService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ChangeControlGateChanged: "Recorded ChangeControlGateChanged" })
+}));
+
 vi.mock("../../services/qualityConfigService", () => ({
   qualityConfigService: {
     getTemplate: vi.fn(),
@@ -191,6 +195,8 @@ describe("QualityConfigPage", () => {
     await user.type(screen.getByLabelText(/reason/i), "Enforce change control for Microbiology");
     await user.click(screen.getByRole("button", { name: /save gate setting/i }));
 
+    expect((await screen.findByText("Recorded ChangeControlGateChanged")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am changing the change-control gate setting for this laboratory section.").closest('[role="alert"]')).toBeNull();
     // SignatureDialog opens with meaning statement
     expect(
       await screen.findByText("I am changing the change-control gate setting for this laboratory section.")

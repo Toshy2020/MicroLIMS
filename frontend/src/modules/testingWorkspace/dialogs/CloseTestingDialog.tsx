@@ -3,6 +3,7 @@ import { Button, Typography, Box, TextField, useTheme } from "@mui/material";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { useTranslation } from "../../../i18n";
 import { SampleSummaryService } from "../services/SampleSummaryService";
 
@@ -32,6 +33,7 @@ export function CloseTestingDialog({ open, sampleId, sectionId, sectionName, rej
   const theme = useTheme();
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(open && signing ? "TestingClosed" : null);
 
   // Re-seed the default reason text each time the dialog is opened for a
   // (possibly different) sample/rejecting lab, but never overwrite what
@@ -133,8 +135,8 @@ export function CloseTestingDialog({ open, sampleId, sectionId, sectionName, rej
 
       <SignatureDialog
         open={open && signing}
-        meaningStatement="I am closing this laboratory's testing; it will not be resumed on this sample."
-        meaningStatementTranslation={t("closeTesting.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("closeTesting.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

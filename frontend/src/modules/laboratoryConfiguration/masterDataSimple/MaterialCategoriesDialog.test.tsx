@@ -7,6 +7,11 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { MaterialCategoriesDialog } from "./MaterialCategoriesDialog";
 import { MaterialCategoryService, MaterialCategory } from "./services/MaterialCategoryService";
 
+// Signature dialogs show the server-recorded meaning; answer every code.
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue(new Proxy({}, { get: (_target, code) => `Recorded ${String(code)}` })),
+}));
+
 // The real AuthProvider reads the signed-in user from localStorage; only the HTTP service is mocked.
 let canManage = true;
 function seedSignedInUser() {

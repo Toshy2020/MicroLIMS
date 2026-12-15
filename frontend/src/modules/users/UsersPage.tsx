@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { tableHeadSx } from "../../theme";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { Ltr } from "../../components/Ltr";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import EditIcon from "@mui/icons-material/Edit";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
@@ -29,7 +30,7 @@ import { RelinkDirectoryDialog } from "./dialogs/RelinkDirectoryDialog";
 import LinkIcon from "@mui/icons-material/Link";
 import { RoleService, RoleRecord } from "../roles/services/RoleService";
 import { useAuth } from "../../contexts/AuthContext";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { serverMessage } from "../../utils/errorMessage";
 import { useLoadFailures } from "../../hooks/useLoadFailures";
 import { UserSectionsDialog } from "./dialogs/UserSectionsDialog";
@@ -48,7 +49,6 @@ export function UsersPage() {
   const theme = useTheme();
   const { t } = useTranslation("users");
   const { t: tc } = useTranslation("common");
-  const tEn = i18n.getFixedT("en", "users");
   const linkStateLabels = getLinkStateLabels(t);
   const { userId: currentUserId } = useAuth();
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -102,6 +102,7 @@ export function UsersPage() {
 
   // Role change is electronically signed (password re-entry).
   const [signing, setSigning] = useState<"role" | null>(null);
+  const roleMeaning = useSignatureMeaning(signing === "role" ? "UserRoleChanged" : null);
   // Inactive users are listed apart and only here, for reactivation.
   const [view, setView] = useState<"active" | "inactive">("active");
 
@@ -915,12 +916,8 @@ export function UsersPage() {
       {/* Electronic signature for the role change */}
       <SignatureDialog
         open={signing === "role"}
-        meaningStatement={tEn("roleChange.signatureMeaning", {
-          username: roleDialogUser?.username ?? tEn("roleChange.thisUser"),
-          roleName: roles.find((r) => r.id === newRoleId)?.name ?? tEn("roleChange.theSelectedRole"),
-          reason: roleReason.trim()
-        })}
-        meaningStatementTranslation={t("roleChange.signatureMeaning", {
+        meaningStatement={roleMeaning.text ?? ""}
+        context={t("roleChange.signatureMeaning", {
           username: roleDialogUser?.username ?? t("roleChange.thisUser"),
           roleName: roles.find((r) => r.id === newRoleId)?.name ?? t("roleChange.theSelectedRole"),
           reason: roleReason.trim()

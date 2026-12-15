@@ -13,6 +13,11 @@ import { CryovialService } from "./services/CryovialService";
 import { CryovialsPage } from "./CryovialsPage";
 import type { CryovialItem } from "./types/cryovialTypes";
 
+// Signature dialogs show the server-recorded meaning; answer every code.
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue(new Proxy({}, { get: (_target, code) => `Recorded ${String(code)}` })),
+}));
+
 // Pins the Cryovials register on CryovialsPage: KPIs, columns, search, all dropdowns,
 // row actions, permission gating, tabs and the exact service calls.
 

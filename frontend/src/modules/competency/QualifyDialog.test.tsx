@@ -6,9 +6,14 @@ import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { QualifyDialog } from "./QualifyDialog";
 import { competencyService } from "../../services/competencyService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../../services/competencyService", () => ({
   competencyService: {
     qualify: vi.fn()
@@ -37,9 +42,13 @@ function renderDialog(onQualified = vi.fn(), onClose = vi.fn()) {
 
 describe("QualifyDialog", () => {
   beforeEach(() => {
+    startNewLabsSession();
     localStorage.clear();
     localStorage.setItem("microlims_full_name", "Hana Head");
     localStorage.setItem("microlims_role", "SectionHead");
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      AnalystQualified: "Analyst qualified"
+    } as SignatureMeaningCatalogue);
     vi.mocked(competencyService.qualify).mockResolvedValue({
       id: 55,
       version: 1,
@@ -86,7 +95,9 @@ describe("QualifyDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const passwordInput = await screen.findByLabelText(/Password/i);
+    expect((await screen.findByText("Analyst qualified")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am certifying that this analyst is qualified to perform this test.")).toBeTruthy();
+    const passwordInput = screen.getByLabelText(/Password/i);
     await user.type(passwordInput, "Secret123!");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 

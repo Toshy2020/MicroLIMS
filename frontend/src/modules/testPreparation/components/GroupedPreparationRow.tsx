@@ -16,8 +16,9 @@ import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../../components/Ltr";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { useAuth } from "../../../contexts/AuthContext";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { PreparationStepsSummary } from "../PreparationStepsSummary";
 import { PreparationLotPicker } from "./PreparationLotPicker";
@@ -44,6 +45,7 @@ export function GroupedPreparationRow({ group, onComplete }: Props) {
   const canPrepare = useAuth().permissions.includes(PERMISSIONS.SAMPLES_PREPARE);
   const [expanded, setExpanded] = useState(false);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "PreparationConfirmed" : null);
   const [error, setError] = useState<string | null>(null);
   const { lots, error: lotsError } = useGroupLotOptions(group.configurationId, expanded);
   const [diluentLotId, setDiluentLotId] = useState<number | null>(null);
@@ -57,7 +59,6 @@ export function GroupedPreparationRow({ group, onComplete }: Props) {
     (!needsNeutralizerLot || neutralizerLotId != null);
 
   const techniqueLabel = t(`techniques.${group.technique}`, { defaultValue: group.technique });
-  const tEn = i18n.getFixedT("en", "testPreparation");
 
   // Errors propagate to SignatureDialog, which surfaces the server message
   // and keeps itself open with the password cleared.
@@ -263,12 +264,8 @@ export function GroupedPreparationRow({ group, onComplete }: Props) {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={tEn("grouped.signatureMeaning", {
-          count: group.sampleCount,
-          itemName: group.itemName,
-          references: group.samples.map((s) => s.sampleReference).join(", ")
-        })}
-        meaningStatementTranslation={t("grouped.signatureMeaning", {
+        meaningStatement={meaning.text ?? ""}
+        context={t("grouped.signatureMeaning", {
           count: group.sampleCount,
           itemName: group.itemName,
           references: group.samples.map((s) => s.sampleReference).join(t("common:listSeparator"))

@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button, TextField, Stack } from "@mui/material";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { masterDataOptions, MediaProductOption } from "../../../../services/masterDataOptions";
-import { i18n, useTranslation } from "../../../../i18n";
+import { useTranslation } from "../../../../i18n";
 
 interface ChangeMediaProductCodeDialogProps {
   open: boolean;
@@ -14,10 +15,10 @@ interface ChangeMediaProductCodeDialogProps {
 
 export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess }: ChangeMediaProductCodeDialogProps) {
   const { t } = useTranslation("labConfig");
-  const enT = i18n.getFixedT("en", "labConfig");
   const [newCode, setNewCode] = useState("");
   const [reason, setReason] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen && product ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (open) {
@@ -33,14 +34,7 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
   const trimmedNewCode = newCode.trim();
   const trimmedReason = reason.trim();
 
-  const meaningStatement = enT("media.changeCodeDialog.meaningStatement", {
-    name: product.name,
-    oldCode: product.code,
-    newCode: trimmedNewCode,
-    yy,
-    reason: trimmedReason
-  });
-  const meaningStatementTranslation = t("media.changeCodeDialog.meaningStatement", {
+  const context = t("media.changeCodeDialog.meaningStatement", {
     name: product.name,
     oldCode: product.code,
     newCode: trimmedNewCode,
@@ -112,8 +106,8 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

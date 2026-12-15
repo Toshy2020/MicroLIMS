@@ -1457,18 +1457,18 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-251
 - **Area:** Electronic signature meaning (G2)
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** Signature dialogs show client-composed meaning statements that differ from the recorded `ReportVocabulary` meaning on 54 screen files (56 usages; inventory: G2). Sample review and decision dialogs were fixed in W2 G2. Of 75 usages, 8 are Same, 56 Different, 11 Server-served already and 0 No signature record.
 - **What the other source says:** `CLAUDE.md` Rule 3.3.5 requires the backend to generate and bind signature content and the human-readable record to manifest its meaning.
 - **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
-- **Decision:** Open for user and Site QA review of the G2 inventory.
-- **Date:** 2026-12-12
+- **Decision:** All 56 differing dialogs now show the recorded `ReportVocabulary` meaning of the code their endpoint records, served by `GET api/signature-meanings`; the sentence each dialog composed before (record, values, reason) is shown as context, and signing is disabled while the meaning cannot be loaded. The due-titrant path shows both recorded meanings. User decision, 2026-12-15.
+- **Date:** 2026-12-15
 
 ### CONF-252
 - **Area:** RPT
-- **Status:** Open
-- **What the code does:** The seed grants `Reports.Build` to Analyst, Reviewer, Section Head, QC Manager and QA. It grants `Reports.Share` to Section Head, QC Manager and QA. The System Administrator and R&D Manager receive neither by default. `ReportsBuilderController` requires `Reports.Build` and additionally checks `Data.Export` on export. `SavedReportsController` requires `Reports.Build` and additionally checks `Reports.Share` on sharing. Locations: `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` (`SeedPermissionsAndGrants`) and `backend/MicroLIMS.API/Controllers/ReportsBuilderController.cs` and `SavedReportsController.cs`.
+- **Status:** Resolved
+- **What the code did:** The seed granted `Reports.Build` to Analyst, Reviewer, Section Head, QC Manager and QA. It granted `Reports.Share` to Section Head, QC Manager and QA. The System Administrator and R&D Manager received neither by default. `ReportsBuilderController` requires `Reports.Build` and additionally checks `Data.Export` on export. `SavedReportsController` requires `Reports.Build` and additionally checks `Reports.Share` on sharing. Locations: `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` (`SeedPermissionsAndGrants`) and `backend/MicroLIMS.API/Controllers/ReportsBuilderController.cs` and `SavedReportsController.cs`.
 - **What the other source says:** The self-service reports design, `docs/superpowers/specs/2026-11-11-self-service-reports-design.md` §5.6, assigns `Reports.Build` to “All laboratory roles, QA”. `documents/FunctionalSpecification/FS-RPT.md` (FS-RPT-017) names the five seeded roles explicitly. Both sources name Section Head, QC Manager and QA for `Reports.Share`. `documents/Validation/OQ/OQ-RPT.md` (OQ-RPT-05) flags the difference for review against the approved role matrix.
 - **Question:** Does “all laboratory roles” include the R&D Manager or any other role outside the five named by FS-RPT-017? Which built-in roles should receive `Reports.Build` by default?
-- **Decision:** Open for Site QA.
-- **Date:** 2026-12-12
+- **Decision:** Every built-in role receives Reports.Build by default; Reports.Share stays with Section Head, QC Manager and QA. User decision, 2026-12-15.
+- **Date:** 2026-12-15

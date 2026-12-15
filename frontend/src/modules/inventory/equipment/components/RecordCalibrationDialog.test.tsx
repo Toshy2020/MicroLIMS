@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { RecordCalibrationDialog } from "./RecordCalibrationDialog";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import { EquipmentInventoryService } from "../services/EquipmentInventoryService";
@@ -10,6 +12,10 @@ import { changeDateField } from "../../../../components/DateField.testUtils";
 vi.mock("../../../../contexts/AuthContext", () => ({
   useHasPermission: () => true,
   useAuth: () => ({ fullName: "Alice", username: "alice", role: "Analyst" })
+}));
+
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 
 vi.mock("../services/EquipmentPlanService", () => ({
@@ -45,6 +51,13 @@ const mockDoc: EquipmentDocument = {
   voidedByUserId: null,
   voidReason: null
 };
+
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    CalibrationRecorded: "Calibration recorded"
+  } as SignatureMeaningCatalogue);
+});
 
 afterEach(() => {
   cleanup();
@@ -139,6 +152,7 @@ describe("RecordCalibrationDialog", () => {
 
     // SignatureDialog is shown
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Calibration recorded")).closest('[role="alert"]')).toBeTruthy();
     expect(
       screen.getByText(
         "I confirm the calibration of EQ-001 on 2026-04-14 is recorded with certificate cert_2026.pdf."
@@ -146,11 +160,12 @@ describe("RecordCalibrationDialog", () => {
     ).toBeTruthy();
 
     // Fill password in SignatureDialog
+    const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
-    await userEvent.type(passwordInput, "ValidPassword123!");
+    await user.type(passwordInput, "ValidPassword123!");
 
     const signBtn = screen.getByRole("button", { name: "Sign" });
-    fireEvent.click(signBtn);
+    await user.click(signBtn);
 
     await waitFor(() => {
       expect(EquipmentPlanService.recordCalibration).toHaveBeenCalledWith(1, {
@@ -194,6 +209,7 @@ describe("RecordCalibrationDialog", () => {
     fireEvent.click(continueBtn);
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Calibration recorded")).closest('[role="alert"]')).toBeTruthy();
     expect(
       screen.getByText(
         "I confirm the calibration of EQ-001 on 2026-04-14 is recorded with certificate cert_2026.pdf, next due 2027-04-14."

@@ -11,6 +11,7 @@ import {
   Stack
 } from "@mui/material";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import type {
@@ -36,13 +37,14 @@ export function AddLogEntryDialog({
   onClose,
   onSuccess
 }: Props) {
-  const { t, i18n } = useTranslation("inventory");
+  const { t } = useTranslation("inventory");
   const [entryType, setEntryType] = useState<MaintenanceEntryType>("PreventiveMaintenance");
   const [performedOn, setPerformedOn] = useState<string>("");
   const [workDone, setWorkDone] = useState<string>("");
   const [partsReplaced, setPartsReplaced] = useState<string>("");
   const [findings, setFindings] = useState<string>("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(open && signing ? "MaintenanceEntryRecorded" : null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,15 +82,8 @@ export function AddLogEntryDialog({
     setSigning(true);
   };
 
-  const enT = i18n.getFixedT("en", "inventory");
-  const enTypeLabel = enT(`equipment.maintenance.entryTypes.${entryType}`);
-  const meaningStatement = enT("equipment.addLogDialog.meaningStatement", {
-    type: enTypeLabel.toLowerCase(),
-    code: equipmentCode,
-    date: performedOn
-  });
-  const meaningStatementTranslation = t("equipment.addLogDialog.meaningStatement", {
-    type: t(`equipment.maintenance.entryTypes.${entryType}`),
+  const context = t("equipment.addLogDialog.meaningStatement", {
+    type: t(`equipment.maintenance.entryTypes.${entryType}`).toLowerCase(),
     code: equipmentCode,
     date: performedOn
   });
@@ -208,8 +203,8 @@ export function AddLogEntryDialog({
 
       <SignatureDialog
         open={open && signing}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />

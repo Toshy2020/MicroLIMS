@@ -2404,7 +2404,7 @@ MicroLIMS controls access in three ways:
 
 #### System Administrator
 - **Base type**: System Administrator.
-- **Default permissions**: 32.
+- **Default permissions**: 33.
 - **Typical responsibilities**: manage users, laboratory assignments, roles, system settings, integrations and Document Control configuration. Review audit and error logs and manage laboratory master data and workflow profiles alongside the Section Head.
 - **Limits**: the default grants omit GxP test execution, sample review and release approval. The same record-level segregation rules apply to this base type. It cannot change a media product code or void a Document Master.
 
@@ -2439,7 +2439,7 @@ MicroLIMS controls access in three ways:
 
 #### R&D Manager
 - **Base type**: R&D Manager.
-- **Default permissions**: 8.
+- **Default permissions**: 9.
 - **Typical responsibilities**: view stability studies across sections, approve stability protocols, amendments and reports, and maintain storage conditions.
 
 There is no separate built-in Reception role. Product, Raw Material and Packaging Material sample receipt requires *Own-Lab Sample Receiving*. *Global Sample Receiving* extends receipt on the main Receiving page to any laboratory. Environmental Monitoring, Water and After Cleaning receipt also requires *Own-Lab Sample Receiving* (see §23–§25).
@@ -2547,7 +2547,7 @@ Default roles in the table: SA = System Administrator, SH = Section Head, REV = 
 | 89 | `Quality.LabConclude` | Quality Laboratory Conclusion | SH, QC | Enforced | Sign laboratory conclusions on deviations and laboratory reports on complaints. |
 | 90 | `Quality.Raise` | Quality Record Initiation | SH, REV, ANA, QC, QA | Enforced | Raise deviations, propose change controls, and add links and attachments to quality records when authorized. |
 | 91 | `Quality.View` | Quality Record Viewing | SH, REV, ANA, QC, QA | Enforced | View deviations, CAPAs, change controls and complaints within the applicable scope. |
-| 92 | `Reports.Build` | Report Building | SH, REV, ANA, QC, QA | Enforced | Discover datasets, preview and save scoped reports, and schedule reports for yourself. Export also requires `Data.Export`. |
+| 92 | `Reports.Build` | Report Building | SA, SH, REV, ANA, QC, QA, RD | Enforced | Discover datasets, preview and save scoped reports, and schedule reports for yourself. Export also requires `Data.Export`. |
 | 93 | `Reports.Share` | Report Sharing | SH, QC, QA | Enforced | Share saved reports and schedule them for other recipients. These endpoints also require `Reports.Build`. |
 | 94 | `Retention.ApproveDisposal` | Retained Sample Disposal Approval | QA | Enforced | Approve retained sample disposal requests. |
 | 95 | `Retention.Manage` | Retained Sample Management | SH | Enforced | Manage retained sample storage locations and retention rules, and correct retained sample records. |
@@ -13774,7 +13774,7 @@ If the server refuses a queued upload, the entry stays in the strip with an **Up
 
 ### Build a report
 
-Use the **Builder** tab on the **Reports** page to build your own report from one dataset. Building needs the **Reports.Build** permission (by default: Analyst, Reviewer, Section Head, QC Manager, and QA).
+Use the **Builder** tab on the **Reports** page to build your own report from one dataset. Building needs the **Reports.Build** permission (granted by default to all seven built-in roles).
 
 > **Note for reviewers:** The permission is named here as it is stored (**Reports.Build** and **Reports.Share**). Confirm the label that administrators see on the permission screens before approval. (GAP-RPT-01)
 

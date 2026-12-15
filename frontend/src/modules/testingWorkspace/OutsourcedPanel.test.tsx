@@ -1,17 +1,22 @@
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { OutsourcedPanel, OutsourceTestAction } from "./OutsourcedPanel";
 import { PERMISSIONS } from "../../routes/routes";
 import { AnalysisCard } from "./TestResultCards";
 
-const { mockOutsource, mockUpload, mockRecord, mockGetSpecs, authState } = vi.hoisted(() => ({
+const { mockOutsource, mockUpload, mockRecord, mockGetSpecs } = vi.hoisted(() => ({
   mockOutsource: vi.fn(),
   mockUpload: vi.fn(),
   mockRecord: vi.fn(),
-  mockGetSpecs: vi.fn(),
-  authState: { permissions: [] as string[] }
+  mockGetSpecs: vi.fn()
+}));
+
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ TestOutsourced: "Recorded TestOutsourced", ResultRecorded: "Recorded ResultRecorded" })
 }));
 
 vi.mock("./services/TestWorkflowService", () => ({
@@ -26,32 +31,7 @@ vi.mock("../laboratoryConfiguration/specifications/services/SpecificationService
   SpecificationService: { getForTestOrder: (...a: unknown[]) => mockGetSpecs(...a) }
 }));
 
-vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => ({ permissions: authState.permissions })
-}));
 
-// Mirrors the real SignatureDialog contract: a rejected onConfirm leaves it open with the server's message.
-vi.mock("../../components/SignatureDialog", async () => {
-  const { useState } = await import("react");
-  return {
-    SignatureDialog: ({ open, onConfirm }: { open: boolean; onConfirm: (pw: string) => Promise<void> }) => {
-      const [error, setError] = useState<string | null>(null);
-      if (!open) return null;
-      return (
-        <div data-testid="signature-dialog">
-          {error && <div role="alert">{error}</div>}
-          <button
-            onClick={() =>
-              void onConfirm("pw-123").catch((e: { response?: { data?: { message?: string } } }) => setError(e?.response?.data?.message ?? "Signature failed."))
-            }
-          >
-            confirm-signature
-          </button>
-        </div>
-      );
-    }
-  };
-});
 
 const specs = [
   { id: 11, testCode: "ASSAY", parameterName: "Assay", limitType: "Range", lowerLimit: 98, upperLimit: 102, displayOrder: 1, unit: "%" },
@@ -61,9 +41,9 @@ const specs = [
 
 const renderPanel = (onRecorded = vi.fn(), status?: string) => {
   render(
-    <PinnedLightTheme>
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
       <OutsourcedPanel testOrderId={55} testCode="ASSAY" displayName="Assay" outsourcedToLab="Acme Labs" status={status} onRecorded={onRecorded} />
-    </PinnedLightTheme>
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   return { onRecorded };
 };
@@ -75,11 +55,11 @@ const uploadReport = async () => {
 };
 
 const fillRows = async () => {
-  fireEvent.change(await screen.findByLabelText("External report number"), { target: { value: "AC-2026-17" } });
-  fireEvent.change(screen.getByLabelText("Report date"), { target: { value: "2026-11-02" } });
-  fireEvent.change(screen.getByLabelText("Value for Assay"), { target: { value: "99.5" } });
+  await userEvent.type(await screen.findByLabelText("External report number"), "AC-2026-17");
+  await userEvent.type(screen.getByLabelText("Report date"), "2026-11-02");
+  await userEvent.type(screen.getByLabelText("Value for Assay"), "99.5");
   const row = screen.getByText("Appearance").closest("tr") as HTMLElement;
-  fireEvent.click(within(row).getByText("Conforms"));
+  await userEvent.click(within(row).getByText("Conforms"));
 };
 
 describe("OutsourcedPanel", () => {
@@ -107,9 +87,9 @@ describe("OutsourcedPanel", () => {
     await fillRows();
     const sign = screen.getByText("Sign and record result").closest("button") as HTMLButtonElement;
     const row = screen.getByText("Appearance").closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByText("Does not conform"));
+    await userEvent.click(within(row).getByText("Does not conform"));
     expect(sign.disabled).toBe(true);
-    fireEvent.change(within(row).getByLabelText("Observation"), { target: { value: "Yellow" } });
+    await userEvent.type(within(row).getByLabelText("Observation"), "Yellow");
     expect(sign.disabled).toBe(false);
   });
 
@@ -118,8 +98,11 @@ describe("OutsourcedPanel", () => {
     const { onRecorded } = renderPanel();
     await uploadReport();
     await fillRows();
-    fireEvent.click(screen.getByText("Sign and record result"));
-    fireEvent.click(await screen.findByText("confirm-signature"));
+    await userEvent.click(screen.getByText("Sign and record result"));
+    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I transcribed these results from the external laboratory's report and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(mockRecord).toHaveBeenCalled());
     const [orderId, payload] = mockRecord.mock.calls[0];
@@ -141,10 +124,11 @@ describe("OutsourcedPanel", () => {
     await uploadReport();
     await fillRows();
     const row = screen.getByText("Appearance").closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByText("Does not conform"));
-    fireEvent.change(within(row).getByLabelText("Observation"), { target: { value: "Yellow" } });
-    fireEvent.click(screen.getByText("Sign and record result"));
-    fireEvent.click(await screen.findByText("confirm-signature"));
+    await userEvent.click(within(row).getByText("Does not conform"));
+    await userEvent.type(within(row).getByLabelText("Observation"), "Yellow");
+    await userEvent.click(screen.getByText("Sign and record result"));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(mockRecord).toHaveBeenCalled());
     expect(mockRecord.mock.calls[0][1].parameters[1]).toEqual({ specificationId: 12, conforms: false, observation: "Yellow" });
   });
@@ -163,10 +147,11 @@ describe("OutsourcedPanel refusals and reopening", () => {
     renderPanel();
     await uploadReport();
     await fillRows();
-    fireEvent.click(screen.getByText("Sign and record result"));
-    fireEvent.click(await screen.findByText("confirm-signature"));
+    await userEvent.click(screen.getByText("Sign and record result"));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     expect(await screen.findByText("Every specification for this test must be supplied exactly once.")).toBeTruthy();
-    expect(screen.getByTestId("signature-dialog")).toBeTruthy(); // still open: retry without re-entering the form
+    expect(screen.getByRole("dialog")).toBeTruthy(); // still open: retry without re-entering the form
     expect((screen.getByLabelText("External report number") as HTMLInputElement).value).toBe("AC-2026-17");
   });
 
@@ -189,47 +174,51 @@ describe("OutsourceTestAction", () => {
 
   const renderAction = (status = "Pending", onOutsourced = vi.fn()) => {
     render(
-      <PinnedLightTheme>
+      <MemoryRouter><AuthProvider><PinnedLightTheme>
         <OutsourceTestAction testOrderId={55} status={status} onOutsourced={onOutsourced} />
-      </PinnedLightTheme>
+      </PinnedLightTheme></AuthProvider></MemoryRouter>
     );
     return { onOutsourced };
   };
 
   it("is hidden from a user without the permission", () => {
-    authState.permissions = [];
+    localStorage.setItem("microlims_permissions", JSON.stringify([]));
     renderAction();
     expect(screen.queryByText("Outsource test")).toBeNull();
   });
 
   it("is hidden once the test has a result", () => {
-    authState.permissions = [PERMISSIONS.TESTS_OUTSOURCE];
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.TESTS_OUTSOURCE]));
     renderAction("ResultRecorded");
     expect(screen.queryByText("Outsource test")).toBeNull();
   });
 
   it("shows the server's message in the signature dialog when outsourcing is refused", async () => {
-    authState.permissions = [PERMISSIONS.TESTS_OUTSOURCE];
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.TESTS_OUTSOURCE]));
     mockOutsource.mockRejectedValue({ response: { data: { message: "Only physicochemical tests can be outsourced." } } });
     const { onOutsourced } = renderAction();
-    fireEvent.click(screen.getByText("Outsource test"));
-    fireEvent.change(await screen.findByLabelText("External laboratory"), { target: { value: "Acme Labs" } });
-    fireEvent.change(screen.getByLabelText("Reason for outsourcing"), { target: { value: "No ICP-MS in house" } });
-    fireEvent.click(screen.getByText("Continue to signature"));
-    fireEvent.click(await screen.findByText("confirm-signature"));
+    await userEvent.click(screen.getByText("Outsource test"));
+    await userEvent.type(await screen.findByLabelText("External laboratory"), "Acme Labs");
+    await userEvent.type(screen.getByLabelText("Reason for outsourcing"), "No ICP-MS in house");
+    await userEvent.click(screen.getByText("Continue to signature"));
+    expect((await screen.findByText("Recorded TestOutsourced")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am sending this test to Acme Labs and take responsibility for this decision.").closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     expect(await screen.findByText("Only physicochemical tests can be outsourced.")).toBeTruthy();
     expect(onOutsourced).not.toHaveBeenCalled();
   });
 
   it("collects lab and reason, signs, and reports the lab", async () => {
-    authState.permissions = [PERMISSIONS.TESTS_OUTSOURCE];
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.TESTS_OUTSOURCE]));
     mockOutsource.mockResolvedValue(true);
     const { onOutsourced } = renderAction("InProgress");
-    fireEvent.click(screen.getByText("Outsource test"));
-    fireEvent.change(await screen.findByLabelText("External laboratory"), { target: { value: "Acme Labs" } });
-    fireEvent.change(screen.getByLabelText("Reason for outsourcing"), { target: { value: "No ICP-MS in house" } });
-    fireEvent.click(screen.getByText("Continue to signature"));
-    fireEvent.click(await screen.findByText("confirm-signature"));
+    await userEvent.click(screen.getByText("Outsource test"));
+    await userEvent.type(await screen.findByLabelText("External laboratory"), "Acme Labs");
+    await userEvent.type(screen.getByLabelText("Reason for outsourcing"), "No ICP-MS in house");
+    await userEvent.click(screen.getByText("Continue to signature"));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(onOutsourced).toHaveBeenCalledWith("Acme Labs"));
     expect(mockOutsource).toHaveBeenCalledWith(55, { externalLab: "Acme Labs", reason: "No ICP-MS in house", password: "pw-123" });
   });

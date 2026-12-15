@@ -17,12 +17,14 @@ namespace MicroLIMS.Tests.UnitTests;
 // the same way against the EF InMemory provider.
 public class RolePermissionSeedDataTests
 {
-    private static MicroLimsDbContext CreateSeededDbContext()
+    private static MicroLimsDbContext CreateSeededDbContext() => CreateSeededDbContext(out _);
+
+    private static MicroLimsDbContext CreateSeededDbContext(out DbContextOptions<MicroLimsDbContext> options)
     {
-        var options = new DbContextOptionsBuilder<MicroLimsDbContext>()
+        options = new DbContextOptionsBuilder<MicroLimsDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
-        var db = new MicroLimsDbContext(options);
+        using var db = new MicroLimsDbContext(options);
 
         db.Roles.AddRange(
             new Role { Type = RoleType.SystemAdministrator, Name = "System Administrator", IsSystemRole = true, IsActive = true },
@@ -35,8 +37,9 @@ public class RolePermissionSeedDataTests
         );
         db.SaveChanges();
 
-        DbSeeder.SeedPermissionsAndGrants(db);
-        return db;
+        using var seed = new MicroLimsDbContext(options);
+        DbSeeder.SeedPermissionsAndGrants(seed);
+        return new MicroLimsDbContext(options);
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public class RolePermissionSeedDataTests
     private static async Task<List<string>> CodesForRole(MicroLimsDbContext db, RoleType type)
     {
         var permissionService = new PermissionService(db);
-        var roleId = await db.Roles.Where(r => r.Type == type).Select(r => r.Id).FirstAsync();
+        var roleId = await db.Roles.AsNoTracking().Where(r => r.Type == type).Select(r => r.Id).FirstAsync();
         return await permissionService.GetPermissionCodesForRoleAsync(roleId);
     }
 
@@ -103,8 +106,8 @@ public class RolePermissionSeedDataTests
     {
         var db = CreateSeededDbContext();
         var codes = await CodesForRole(db, RoleType.SystemAdministrator);
-        Assert.Equal(PermissionConstants.SystemAdministratorGrants.Count, codes.Count);
-        Assert.Equal(PermissionConstants.SystemAdministratorGrants.OrderBy(c => c), codes.OrderBy(c => c));
+        Assert.Equal(PermissionConstants.SystemAdministratorGrants.Count + 1, codes.Count);
+        Assert.Equal(PermissionConstants.SystemAdministratorGrants.Append(PermissionConstants.ReportsBuild).OrderBy(c => c), codes.OrderBy(c => c));
 
         Assert.Contains(PermissionConstants.CustomersManage, codes);
 
@@ -309,23 +312,24 @@ public class RolePermissionSeedDataTests
     [Fact]
     public async Task TotalGrantCount_MatchesTheCatalog()
     {
-        // The System Administrator holds only PermissionConstants.SystemAdministratorGrants
-        // (32 system codes). The total includes the 8 R&D Manager grants and
-        // 8 stability grants across the other laboratory roles.
-        // Update this only when a per-role set above changes.
+        // Includes 33 System Administrator grants and 9 R&D Manager grants.
         var db = CreateSeededDbContext();
-        var total = await db.RolePermissions.CountAsync();
-        Assert.Equal(242, total);
+        var total = await db.RolePermissions.AsNoTracking().CountAsync();
+        var rd = await CodesForRole(db, RoleType.RdManager);
+        Assert.Equal(PermissionConstants.RdManagerGrants.Append(PermissionConstants.ReportsBuild).Order(), rd.Order());
+        Assert.Equal(244, total);
     }
 
     [Fact]
     public async Task SeedingIsIdempotent_RunningTwiceDoesNotDuplicateRows()
     {
-        var db = CreateSeededDbContext();
-        DbSeeder.SeedPermissionsAndGrants(db); // second call
-
-        Assert.Equal(PermissionConstants.All.Count, await db.Permissions.CountAsync());
-        Assert.Equal(242, await db.RolePermissions.CountAsync()); // see TotalGrantCount_MatchesTheCatalog
+        using (var repeat = CreateSeededDbContext(out var optionsForRepeat))
+        {
+            DbSeeder.SeedPermissionsAndGrants(repeat);
+            using var check = new MicroLimsDbContext(optionsForRepeat);
+            Assert.Equal(PermissionConstants.All.Count, await check.Permissions.AsNoTracking().CountAsync());
+            Assert.Equal(244, await check.RolePermissions.AsNoTracking().CountAsync());
+        }
     }
 
     // Review by exception: the per-section review settings are laboratory configuration for the Section Head.

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Alert, Tabs, Tab } from "@mui/material";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { usePersistedTab } from "../../../hooks/usePersistedTab";
 import AddIcon from "@mui/icons-material/Add";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { LabPage } from "../../../components/lab";
 import { useTableState } from "../../../components/lab/table/useTableState";
@@ -131,6 +132,7 @@ function CryovialsRegisterContent({
   const [destroyItem, setDestroyItem] = useState<CryovialItem | null>(null);
   const [moveItem, setMoveItem] = useState<CryovialItem | null>(null);
   const [pendingDecision, setPendingDecision] = useState<{ cryovial: CryovialItem; approved: boolean } | null>(null);
+  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected") : null);
   const [decisionComment, setDecisionComment] = useState("");
   const postCreatePrint = usePostCreateLabelPrint();
 
@@ -350,11 +352,8 @@ function CryovialsRegisterContent({
       {pendingDecision && (
         <SignatureDialog
           open={true}
-          meaningStatement={i18n.getFixedT("en", "labConfig")(
-            pendingDecision.approved ? "cryovials.page.approveStatement" : "cryovials.page.rejectStatement",
-            { code: pendingDecision.cryovial.code }
-          )}
-          meaningStatementTranslation={t(
+          meaningStatement={meaning.text ?? ""}
+          context={t(
             pendingDecision.approved ? "cryovials.page.approveStatement" : "cryovials.page.rejectStatement",
             { code: pendingDecision.cryovial.code }
           )}

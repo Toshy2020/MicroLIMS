@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { AddLogEntryDialog } from "./AddLogEntryDialog";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import { changeDateField } from "../../../../components/DateField.testUtils";
@@ -9,11 +12,22 @@ vi.mock("../../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Alice", username: "alice", role: "Analyst" })
 }));
 
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
+
 vi.mock("../services/EquipmentPlanService", () => ({
   EquipmentPlanService: {
     addLogEntry: vi.fn()
   }
 }));
+
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    MaintenanceEntryRecorded: "Maintenance entry recorded"
+  } as SignatureMeaningCatalogue);
+});
 
 afterEach(() => {
   cleanup();
@@ -89,17 +103,19 @@ describe("AddLogEntryDialog", () => {
     fireEvent.click(continueBtn);
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Maintenance entry recorded")).closest('[role="alert"]')).toBeTruthy();
     expect(
       screen.getByText(
         "I confirm this preventive maintenance entry for EQ-001, performed on 2026-04-14, is accurate."
       )
     ).toBeTruthy();
 
+    const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
-    fireEvent.change(passwordInput, { target: { value: "ValidPassword123!" } });
+    await user.type(passwordInput, "ValidPassword123!");
 
     const signBtn = screen.getByRole("button", { name: "Sign" });
-    fireEvent.click(signBtn);
+    await user.click(signBtn);
 
     await waitFor(() => {
       expect(EquipmentPlanService.addLogEntry).toHaveBeenCalledWith(
@@ -146,12 +162,14 @@ describe("AddLogEntryDialog", () => {
     fireEvent.click(continueBtn);
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Maintenance entry recorded")).closest('[role="alert"]')).toBeTruthy();
 
+    const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
-    fireEvent.change(passwordInput, { target: { value: "ValidPassword123!" } });
+    await user.type(passwordInput, "ValidPassword123!");
 
     const signBtn = screen.getByRole("button", { name: "Sign" });
-    fireEvent.click(signBtn);
+    await user.click(signBtn);
 
     expect(
       await screen.findByText(

@@ -4,11 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { CreateRolePage } from "./CreateRolePage";
 import { RoleService, type PermissionRecord, type RoleDetail, type RoleRecord } from "./services/RoleService";
 
 // Only the service layer is mocked; the real wizard, PermissionMatrix,
 // SignatureDialog and AuthProvider run (CLAUDE.md Rule 4.5).
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("./services/RoleService", () => ({
   RoleService: {
     getAll: vi.fn(),
@@ -83,10 +88,14 @@ async function advanceToBaseTypeStep(user: ReturnType<typeof userEvent.setup>, r
 describe("CreateRolePage QA base type", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    startNewLabsSession();
     localStorage.clear();
     localStorage.setItem("microlims_full_name", "Ada Admin");
     localStorage.setItem("microlims_username", "ada");
     localStorage.setItem("microlims_role", "SystemAdministrator");
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      RolePermissionsChanged: "Role permissions changed"
+    } as SignatureMeaningCatalogue);
 
     vi.mocked(RoleService.getAll).mockResolvedValue(existingRoles);
     vi.mocked(RoleService.getAllPermissions).mockResolvedValue(permissions);
@@ -163,7 +172,9 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    await user.type(await screen.findByLabelText(/^Password/), "admin-pw");
+    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText('I am creating the role "QA Reviewer" and granting it 2 permission(s). Reason: Add QA delegate')).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalled());
@@ -199,7 +210,8 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    await user.type(await screen.findByLabelText(/^Password/), "admin-pw");
+    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     expect(await screen.findByText("A Quality Assurance role cannot hold: Samples.Approve.")).toBeTruthy();

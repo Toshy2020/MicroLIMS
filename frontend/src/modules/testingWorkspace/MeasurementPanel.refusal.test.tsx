@@ -13,6 +13,10 @@ import { masterDataOptions } from "../../services/masterDataOptions";
 import { EquipmentConfigurationService } from "../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigurationService";
 import { getSections } from "../../services/laboratorySectionService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ResultRecorded: "Recorded ResultRecorded" })
+}));
+
 vi.mock("./services/TestWorkflowService", () => ({
   TestWorkflowService: {
     recordMeasurementResult: vi.fn()
@@ -91,6 +95,8 @@ describe("MeasurementPanel recording refusal", () => {
     await user.type(input, "7.0");
     await user.click(screen.getByRole("button", { name: "Sign and record result" }));
 
+    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I entered these measurement readings and am recording this test result.").closest('[role="alert"]')).toBeNull();
     const passwordInput = await screen.findByLabelText(/Password/i);
     await user.type(passwordInput, "Secret123!");
     await user.click(screen.getByRole("button", { name: "Sign" }));

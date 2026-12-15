@@ -3,6 +3,8 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { i18n } from "../../../i18n";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { ReferenceOrganismDialog } from "./ReferenceOrganismDialog";
 import { ChangeReferenceOrganismCodeDialog } from "./ChangeReferenceOrganismCodeDialog";
 import { ReferenceOrganismService, ReferenceOrganism } from "./services/ReferenceOrganismService";
@@ -14,6 +16,9 @@ vi.mock("../../../contexts/AuthContext", () => ({
 vi.mock("./services/ReferenceOrganismService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./services/ReferenceOrganismService")>()),
   ReferenceOrganismService: { create: vi.fn(), update: vi.fn(), changeCode: vi.fn() }
+}));
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 vi.mock("../../../services/laboratorySectionService", () => ({
   getMySections: () => Promise.resolve([{ sectionId: 1, sectionCode: "MICRO", sectionName: "Microbiology" }])
@@ -32,6 +37,8 @@ const strain = (over: Partial<ReferenceOrganism> = {}): ReferenceOrganism => ({
 });
 
 beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({ MasterDataChanged: "Master data changed" } as SignatureMeaningCatalogue);
   vi.mocked(ReferenceOrganismService.create).mockResolvedValue(strain());
   vi.mocked(ReferenceOrganismService.update).mockResolvedValue(strain());
   vi.mocked(ReferenceOrganismService.changeCode).mockResolvedValue(strain());
@@ -119,8 +126,10 @@ describe("ChangeReferenceOrganismCodeDialog", () => {
     await userEvent.type(screen.getByLabelText(/Reason/), "Renumbered after audit");
     await userEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
 
+    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText(/I am changing the code of "Escherichia coli ATCC 8739" from ORG-001 to ORG-010.*Reason: Renumbered after audit/)).toBeTruthy();
     expect(ReferenceOrganismService.changeCode).not.toHaveBeenCalled();
-    await userEvent.type(await screen.findByLabelText(/Password/), "secret");
+    await userEvent.type(screen.getByLabelText(/Password/), "secret");
     await userEvent.click(screen.getByRole("button", { name: /Sign/ }));
 
     await waitFor(() => expect(ReferenceOrganismService.changeCode).toHaveBeenCalledWith(11, "ORG-010", "Renumbered after audit", "secret"));

@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Alert, Button, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { AnnouncementAlert, MaintenanceNotice } from "../../components/SystemStatusBanner";
 import { useSystemStatus } from "../../contexts/SystemStatusContext";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 
 export const MAINTENANCE_KEYS = {
   mode: "System.MaintenanceMode",
@@ -26,7 +27,6 @@ const errorText = (e: unknown, fallback: string) =>
 export function MaintenanceSection({ settings, onChanged }: { settings: SystemSetting[]; onChanged: () => void }) {
   const { t } = useTranslation("admin");
   const { t: tc } = useTranslation("common");
-  const tEn = i18n.getFixedT("en", "admin");
   const { refresh } = useSystemStatus();
   const maintenanceOn = valueOf(settings, MAINTENANCE_KEYS.mode) === "true";
   const storedMessage = valueOf(settings, MAINTENANCE_KEYS.message);
@@ -38,6 +38,7 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
   const [toggleReason, setToggleReason] = useState("");
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "SystemSettingChanged" : null);
 
   // Message and banner editors.
   const [message, setMessage] = useState<string | null>(null);
@@ -183,8 +184,8 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
 
       <SignatureDialog
         open={signing}
-        meaningStatement={tEn("maintenance.meaning", { state: maintenanceOn ? tEn("maintenance.stateOff") : tEn("maintenance.stateOn"), reason: toggleReason.trim() })}
-        meaningStatementTranslation={t("maintenance.meaning", { state: maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn"), reason: toggleReason.trim() })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("maintenance.meaning", { state: maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn"), reason: toggleReason.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={confirmToggle}
       />

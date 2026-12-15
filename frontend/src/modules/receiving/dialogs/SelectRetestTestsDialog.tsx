@@ -15,6 +15,7 @@ import { RetestEligibleTest, SampleRecord } from "../types/receivingTypes";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 
@@ -28,15 +29,13 @@ interface Props {
   onSuccess: () => void;
 }
 
-// The statement the backend records for SignatureMeaning.TestsSelected.
-const MEANING_STATEMENT = "I choose these tests for this periodic retest.";
-
 export function SelectRetestTestsDialog({ open, sample, canSelect, onClose, onSuccess }: Props) {
   const { t } = useTranslation("receiving");
   const [tests, setTests] = useState<RetestEligibleTest[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "TestsSelected" : null);
   const sampleId = sample?.sampleId;
 
   useEffect(() => {
@@ -155,8 +154,8 @@ export function SelectRetestTestsDialog({ open, sample, canSelect, onClose, onSu
 
       <SignatureDialog
         open={signing}
-        meaningStatement={MEANING_STATEMENT}
-        meaningStatementTranslation={t("selectRetest.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("selectRetest.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

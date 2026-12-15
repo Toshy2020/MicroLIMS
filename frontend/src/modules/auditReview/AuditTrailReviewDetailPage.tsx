@@ -13,6 +13,7 @@ import { EmptyState, FormDialog, LabPage, RegisterTable, type RegisterColumn } f
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { StatusBadge } from "../../components/StatusBadge";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { useAuth } from "../../contexts/AuthContext";
@@ -40,7 +41,6 @@ const MAX_COMMENT_LENGTH = 2000;
 
 export function AuditTrailReviewDetailPage() {
   const { t } = useTranslation("auditReview");
-  const tEn = i18n.getFixedT("en", "auditReview");
   const { id } = useParams<{ id: string }>();
   const reviewId = Number(id);
   const theme = useTheme();
@@ -74,6 +74,7 @@ export function AuditTrailReviewDetailPage() {
   const [closingSubmitting, setClosingSubmitting] = useState(false);
 
   const [signingOpen, setSigningOpen] = useState(false);
+  const meaning = useSignatureMeaning(signingOpen ? "AuditTrailReviewed" : null);
   const [conclusion, setConclusion] = useState("");
   const [exportingPdf, setExportingPdf] = useState(false);
 
@@ -680,8 +681,8 @@ export function AuditTrailReviewDetailPage() {
 
       <SignatureDialog
         open={signingOpen}
-        meaningStatement={tEn("detail.signatureMeaning")}
-        meaningStatementTranslation={t("detail.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("detail.signatureMeaning")}
         showComment
         commentLabel={t("common.conclusion")}
         commentRequired

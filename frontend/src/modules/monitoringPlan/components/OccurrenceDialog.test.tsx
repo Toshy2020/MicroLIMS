@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { OccurrenceDialog } from "./OccurrenceDialog";
 import { MonitoringPlanService } from "../services/MonitoringPlanService";
 import type { OccurrenceDetail } from "../types";
@@ -10,6 +13,9 @@ import { dateFieldValue } from "../../../components/DateField.testUtils";
 vi.mock("../../../contexts/AuthContext", () => ({
   useHasPermission: () => true,
   useAuth: () => ({ fullName: "Head One", username: "head", role: "SectionHead" })
+}));
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 vi.mock("../services/MonitoringPlanService", () => ({
   MonitoringPlanService: { getDetail: vi.fn(), skip: vi.fn(), changeWindow: vi.fn() }
@@ -29,7 +35,14 @@ const renderDialog = (onChanged = vi.fn()) =>
   render(<ThemeProvider theme={lightTheme}><OccurrenceDialog occurrenceId={5} onClose={() => {}} onChanged={onChanged} /></ThemeProvider>);
 
 describe("OccurrenceDialog", () => {
-  beforeEach(() => { vi.mocked(MonitoringPlanService.getDetail).mockResolvedValue(detail); });
+  beforeEach(() => {
+    startNewLabsSession();
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      MonitoringOccurrenceSkipped: "Monitoring occurrence skipped",
+      MonitoringOccurrenceWindowChanged: "Monitoring occurrence window changed"
+    } as SignatureMeaningCatalogue);
+    vi.mocked(MonitoringPlanService.getDetail).mockResolvedValue(detail);
+  });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it("skips an occurrence through the shared signature dialog with one signature", async () => {
@@ -40,15 +53,17 @@ describe("OccurrenceDialog", () => {
     const matchTitle = (_c: string, el: Element | null) =>
       el?.classList.contains("MuiDialogTitle-root") === true && el.textContent === "SP 206 – Week 43, 2026";
     expect(await screen.findByText(matchTitle)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Room closed for validation" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Room closed for validation");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Monitoring occurrence skipped")).closest('[role="alert"]')).toBeTruthy();
     expect(screen.getByText(/I am skipping SP 206 \(Week 43, 2026\)/)).toBeTruthy();
     expect(screen.queryByLabelText(/^Second signer username/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(MonitoringPlanService.skip).toHaveBeenCalledWith(5, 3, {
       reason: "Room closed for validation", password: "pw-1"
@@ -66,6 +81,21 @@ describe("OccurrenceDialog", () => {
 
     expect(dateFieldValue(/^New window end/)).toBe("2026-10-29");
     expect((screen.getByRole("button", { name: "Continue to sign" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows recorded meaning and context when changing the occurrence window", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await screen.findByText(
+      (_c, el) => el?.classList.contains("MuiDialogTitle-root") === true && el.textContent === "SP 206 – Week 43, 2026"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Change window" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Shift window for maintenance");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+
+    expect((await screen.findByText("Monitoring occurrence window changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText(/I am changing the window of SP 206 \(Week 43, 2026\)/)).toBeTruthy();
   });
 
   it("renders a lab chip for water occurrence with labSectionCode", async () => {

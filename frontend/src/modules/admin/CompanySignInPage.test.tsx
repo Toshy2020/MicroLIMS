@@ -3,6 +3,8 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { CompanySignInPage } from "./CompanySignInPage";
 import { SsoAdminService, type SsoAdminOverview } from "./services/SsoAdminService";
 import { SettingsService, type SystemSetting, type SystemSettingsOverview } from "./services/SettingsService";
@@ -14,6 +16,7 @@ vi.mock("./services/SsoAdminService", () => ({
 vi.mock("./services/SettingsService", () => ({
   SettingsService: { getAll: vi.fn(), update: vi.fn(), history: vi.fn() }
 }));
+vi.mock("../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const TESTED_AT = "2026-11-12T08:30:00Z";
@@ -37,10 +40,12 @@ const modeSetting = (over: Partial<SystemSetting> = {}): SystemSetting => ({
 const settings = (s: SystemSetting = modeSetting()): SystemSettingsOverview => ({ settings: [s], fixedItems: [] });
 
 beforeEach(() => {
+  startNewLabsSession();
   localStorage.setItem("microlims_username", "admin");
   localStorage.setItem("microlims_full_name", "Ada Admin");
   vi.mocked(SsoAdminService.getOverview).mockResolvedValue(overview());
   vi.mocked(SettingsService.getAll).mockResolvedValue(settings());
+  vi.mocked(getSignatureMeanings).mockResolvedValue({ SystemSettingChanged: "System setting changed" } as SignatureMeaningCatalogue);
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
@@ -112,6 +117,24 @@ describe("CompanySignInPage", () => {
     await user.click(confirm);
 
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("security.sso.mode", "OpenIdConnect", "Go live", undefined));
+  });
+
+  it("shows the recorded meaning statement and context when switching on requires a signature", async () => {
+    const user = userEvent.setup();
+    vi.mocked(SettingsService.getAll).mockResolvedValue(settings(modeSetting({ requiresSignature: true })));
+    vi.mocked(SettingsService.update).mockResolvedValue(modeSetting({ value: "OpenIdConnect", requiresSignature: true }));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Switch on company sign-in" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Reason for change/), "Go live");
+    await user.click(within(dialog).getByRole("button", { name: "Continue to sign" }));
+
+    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am changing the system setting security.sso.mode from Off to OpenIdConnect. Reason: Go live")).toBeTruthy();
+    await user.type(screen.getByLabelText(/Password/), "Secret#1");
+    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("security.sso.mode", "OpenIdConnect", "Go live", "Secret#1"));
   });
 
   it("unlinked users report lists users and is replaced by an empty state when none", async () => {

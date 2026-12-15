@@ -21,6 +21,7 @@ import { FloatingDialog } from "../../../components/FloatingDialog";
 import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
 import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage } from "../../../utils/errorMessage";
@@ -31,9 +32,6 @@ interface Props {
   onClose: () => void;
   onSuccess: () => void;
 }
-
-// The statement the backend records for this signed action (design 3.3).
-const MEANING_STATEMENT = "I add this laboratory to the sample; it creates that lab's test orders.";
 
 // Signed action: adds a second laboratory's tests to a sample already
 // received, without re-entering the sample's details (design 3.3). The
@@ -49,7 +47,9 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "LaboratoryAdded" : null);
   const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
+  const qaMeaning = useSignatureMeaning(open && qaSubmit ? "ErpCorrectionApproved" : null);
 
   useEffect(() => {
     if (!open || !sample) {
@@ -259,12 +259,12 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={qaMeaning.text ?? ""} context={t("admin:erp.correctionMeaning")}
         onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
-        meaningStatement={MEANING_STATEMENT}
-        meaningStatementTranslation={t("addLab.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("addLab.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

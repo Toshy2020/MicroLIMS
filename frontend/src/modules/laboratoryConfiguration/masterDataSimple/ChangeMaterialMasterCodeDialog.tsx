@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Button, TextField, Stack } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { MaterialMasterService, MaterialMasterEntry, MATERIAL_MASTER_CODE_PREFIX } from "./services/MaterialMasterService";
 
 interface ChangeMaterialMasterCodeDialogProps {
@@ -19,6 +20,7 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
   const [newCode, setNewCode] = useState("");
   const [reason, setReason] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen && entry ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (open) {
@@ -40,8 +42,7 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
     newCode: trimmedNewCode,
     reason: trimmedReason
   };
-  const meaningStatement = i18n.getFixedT("en", "masterData")("changeMaterialCode.meaningStatement", meaningParams);
-  const meaningStatementTranslation = t("changeMaterialCode.meaningStatement", meaningParams);
+  const context = t("changeMaterialCode.meaningStatement", meaningParams);
 
   const handleConfirmSignature = async (password: string) => {
     await MaterialMasterService.changeCode(entry.id, trimmedNewCode, trimmedReason, password);
@@ -97,8 +98,8 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

@@ -16,6 +16,11 @@ import type { MediaLot } from "../mediaEvaluation/types/mediaEvaluationTypes";
 import { MediaPreparationService } from "./services/MediaPreparationService";
 import { MediaPage } from "./MediaPage";
 
+// Signature dialogs show the server-recorded meaning; answer every code.
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue(new Proxy({}, { get: (_target, code) => `Recorded ${String(code)}` })),
+}));
+
 // Pins the Media Lots register on the Media page: columns, search, both dropdowns, the
 // KPI shortcut, row actions, the split-pane compact list and the exact service calls.
 // The same assertions hold before and after the move onto the shared table state.

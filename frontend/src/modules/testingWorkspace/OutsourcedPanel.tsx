@@ -5,6 +5,7 @@ import {
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { VerdictBanner } from "../../components/lab";
@@ -41,6 +42,7 @@ export function OutsourceTestAction({ testOrderId, status, onOutsourced }: {
   const { permissions } = useAuth();
   const [open, setOpen] = useState(false);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "TestOutsourced" : null);
   const [lab, setLab] = useState("");
   const [reason, setReason] = useState("");
 
@@ -79,8 +81,8 @@ export function OutsourceTestAction({ testOrderId, status, onOutsourced }: {
       </Dialog>
       <SignatureDialog
         open={signing}
-        meaningStatement={`I am sending this test to ${lab.trim()} and take responsibility for this decision.`}
-        meaningStatementTranslation={t("outsourced.outsourceSignatureMeaning", { lab: lab.trim() })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("outsourced.outsourceSignatureMeaning", { lab: lab.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={confirm}
       />
@@ -123,6 +125,7 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
   const [reportDate, setReportDate] = useState("");
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
   const [outcome, setOutcome] = useState<{ outcomeSummary?: string; status?: string | null } | null>(null);
 
   useEffect(() => {
@@ -327,8 +330,8 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
 
       <SignatureDialog
         open={signing}
-        meaningStatement="I transcribed these results from the external laboratory's report and am recording this test result."
-        meaningStatementTranslation={t("outsourced.recordSignatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("outsourced.recordSignatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

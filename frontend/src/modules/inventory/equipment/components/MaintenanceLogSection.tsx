@@ -21,6 +21,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import BlockIcon from "@mui/icons-material/Block";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import { AddLogEntryDialog } from "./AddLogEntryDialog";
@@ -44,7 +45,7 @@ const TYPE_COLORS: Record<MaintenanceEntryType, "primary" | "warning" | "default
 };
 
 export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogChanged }: Props) {
-  const { t, i18n } = useTranslation("inventory");
+  const { t } = useTranslation("inventory");
   const [entries, setEntries] = useState<MaintenanceLogEntryResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
   const [voidTarget, setVoidTarget] = useState<MaintenanceLogEntryResponse | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidSigning, setVoidSigning] = useState(false);
+  const voidMeaning = useSignatureMeaning(voidTarget && voidSigning ? "MaintenanceEntryVoided" : null);
   const [voidError, setVoidError] = useState<string | null>(null);
 
   const loadEntries = async () => {
@@ -327,12 +329,8 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
       {voidTarget && (
         <SignatureDialog
           open={voidSigning}
-          meaningStatement={i18n.getFixedT("en", "inventory")("equipment.maintenance.voidMeaningStatement", {
-            id: voidTarget.id,
-            code: equipmentCode,
-            reason: voidReason.trim()
-          })}
-          meaningStatementTranslation={t("equipment.maintenance.voidMeaningStatement", {
+          meaningStatement={voidMeaning.text ?? ""}
+          context={t("equipment.maintenance.voidMeaningStatement", {
             id: voidTarget.id,
             code: equipmentCode,
             reason: voidReason.trim()

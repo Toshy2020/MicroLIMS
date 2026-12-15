@@ -4,7 +4,7 @@
 
 ### Build a report
 
-Use the **Builder** tab on the **Reports** page to build your own report from one dataset. Building needs the **Reports.Build** permission (by default: Analyst, Reviewer, Section Head, QC Manager, and QA).
+Use the **Builder** tab on the **Reports** page to build your own report from one dataset. Building needs the **Reports.Build** permission (granted by default to all seven built-in roles).
 
 > **Note for reviewers:** The permission is named here as it is stored (**Reports.Build** and **Reports.Share**). Confirm the label that administrators see on the permission screens before approval. (GAP-RPT-01)
 

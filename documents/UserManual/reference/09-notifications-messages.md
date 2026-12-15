@@ -33,13 +33,10 @@ Every signed-in user. You only receive the notifications that apply to you:
 4. To mark everything as read at once, click **Mark all as read**.
 
 #### System behavior
-- The system works out the notifications from the current data: media lots that expire within 7 days or are already expired, completed incubations ready to read, samples waiting for review or approval, preparation configurations waiting for approval, and tests returned to the analyst in the last 12 hours.
-- A new condition can take up to 5 minutes to show up in the list.
-- If the same text was already stored for you within the last 12 hours, it is not stored again. Because a waiting count is part of the text, a changed count creates a new notification.
-- An expired media lot also produces an e-mail alert when the system is set up to send e-mail.
+- The dashboard notification list reads your 30 newest stored notifications; event-driven notifications are created when the underlying action is saved, and scheduled reminders (such as expiring media, ready incubations, calibration due, and overdue items) are generated in the background every 5 minutes.
+- Duplicate open notifications for the same condition and recipient are suppressed, and a scheduled notification is marked done when its condition no longer holds.
+- E-mailable notification types are delivered through the e-mail outbox to the user's configured e-mail address according to the user's notification preferences and any mandatory section rules.
 - A read notification cannot be marked unread again.
-
-> **Note for reviewers:** Alert e-mails are sent to an address built from the username, not to the e-mail address on the user profile, and the alert is marked as sent even when no mail server is set up. (GAP-104)
 
 > **Note for reviewers:** The review-waiting and approval-waiting notifications are based on the review and approval status of each section, which differs from the statuses described in the specification. (GAP-103)
 

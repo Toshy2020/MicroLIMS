@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-OOS |
 | Title | Out-of-specification tracking functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft — pending approval |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-25 | AI coding agent, draft from code | Added structured OOS investigation, retest plan, Phase II, conclusion, reopening, QA deviation, excursion, register, report, trending, and template functions (FS-OOS-003..011; Draft — pending approval). |
+| 0.3 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-OOS-002, FS-OOS-006, FS-OOS-008, FS-OOS-009. |
 
 ## Scope and reading notes
 
@@ -35,7 +36,7 @@
 
 ### FS-OOS-002
 **Satisfies:** URS-OOS-001, URS-OOS-002
-**Function:** Grouping rule, as coded. Every sample with an OOS group code is a candidate. With a scope list, a group is shown only when at least one of its retest samples (a sample with an origin sample) has a test order in the viewer's sections; the group's samples are then limited to the samples that have at least one test order in those sections. Per group: the root sample is the sample without an origin sample, else the one with the lowest ID among the samples loaded. Every other sample in the group is a retest entry, ordered by received date: new sample ID, reference, status, origin sample ID, reference and status (taken from the origin sample, else from the root), display name (item name; for after-cleaning the machine; for water the sampling point code; for environmental monitoring the department), category, batch number, retest type, distinct test codes, distinct assigned-analyst names ("User #id" when the name is not found) and the received date as the opening date. The retest type is the approval decision of the origin sample as text, or empty. The group header carries the root's ID, reference, status, name, category, batch, received date as opening date, and a flag that is true when an investigation document with a status other than Voided exists for the group code (compared without regard to case). Groups are ordered by opening date, newest first. Because the scope filter removes samples with no test in the viewer's sections, a viewer who has no test on the real root sample sees the lowest-ID remaining sample as the root. The method loads sample entities with their related entities without `AsNoTracking`.
+**Function:** Grouping rule, as coded. Every sample with an OOS group code that does not match any structured `OosInvestigations.Number` is a candidate; structured investigation chains are excluded from legacy groups. With a scope list, a group is shown only when at least one of its retest samples (a sample with an origin sample) has a test order in the viewer's sections; the group's samples are then limited to the samples that have at least one test order in those sections. Per group: the root sample is the sample without an origin sample, else the one with the lowest ID among the samples loaded. Every other sample in the group is a retest entry, ordered by received date: new sample ID, reference, status, origin sample ID, reference and status (taken from the origin sample, else from the root), display name (item name; for after-cleaning the machine; for water the sampling point code; for environmental monitoring the department), category, batch number, retest type, distinct test codes, distinct assigned-analyst names ("User #id" when the name is not found) and the received date as the opening date. The retest type is the approval decision of the origin sample as text, or empty. The group header carries the root's ID, reference, status, name, category, batch, received date as opening date, and a flag that is true when an investigation document with a status other than Voided exists for the group code (compared without regard to case). Groups are ordered by opening date, newest first. Because the scope filter removes samples with no test in the viewer's sections, a viewer who has no test on the real root sample sees the lowest-ID remaining sample as the root. The method loads sample entities with `AsNoTracking`.
 **Code:** `backend/MicroLIMS.Application/Services/OosTrackingService.cs` — `GetOosGroupsAsync`, `ResolveDisplayName`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-162
@@ -67,8 +68,8 @@
 ### FS-OOS-006
 *(Draft — pending approval)*
 **Satisfies:** URS-OOS-006
-**Function:** Phase II entries and signed conclusion. `POST api/oos-investigations/{id}/entries` (`Oos.Contribute` or `Oos.Manage`) appends `OutsideReview`, `Hypothesis`, `HypothesisOutcome` (linked to a `Hypothesis` in the same investigation), or `Note` entries. `POST api/oos-investigations/{id}/conclude` (`Oos.Manage`, `If-Match`) requires an independent signer who performed no investigated or retest test, all active Phase II items answered (when in `PhaseTwo`), all signed-plan retest samples reviewed, and signs `OosInvestigationConcluded`. `Invalidated` requires a signed plan with created samples and an active non-`IsNoCauseFound` category, and sets `IsInvalidated = true` and `TestOrder.IsSuperseded = true` on the origin sample's investigated orders. `Confirmed` reverses any remaining origin invalidation and supersession flags.
-**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Conclusion.cs` — `AddEntryAsync`, `ConcludeAsync`
+**Function:** Phase II entries and signed conclusion. `POST api/oos-investigations/{id}/entries` (`Oos.Contribute` or `Oos.Manage`) appends `OutsideReview`, `Hypothesis`, `HypothesisOutcome` (linked to a `Hypothesis` in the same investigation), or `Note` entries. `POST api/oos-investigations/{id}/conclude` (`Oos.Manage`, `If-Match`) requires an independent signer who performed no investigated or retest test, a conclusion summary of 1 to 4000 characters, all active Phase II items answered (when in `PhaseTwo`), all signed-plan retest samples reviewed, and signs `OosInvestigationConcluded`. Both `Confirmed` and `Invalidated` require a cause category and a cause description of 1 to 4000 characters (`EnsureConclusionCauseAsync`). When concluding from `AwaitingRetest`, only `Invalidated` is allowed and the signed Phase I cause category and cause description (`PhaseOneCauseCategoryId`, `PhaseOneCauseDescription`) are reused rather than taken from the request (the category need not still be active). When concluding from `PhaseTwo`, the request supplies an active cause category and description. `Invalidated` additionally requires a non-`IsNoCauseFound` cause category and a signed plan with created samples, and sets `IsInvalidated = true` and `TestOrder.IsSuperseded = true` on the origin sample's investigated orders. `Confirmed` allows `IsNoCauseFound` (still with a described cause) and reverses any remaining origin invalidation and supersession flags.
+**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Conclusion.cs` — `AddEntryAsync`, `ConcludeAsync`, `EnsureConclusionCauseAsync`, `EnsureRetestsReviewedAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-219
 
@@ -83,15 +84,15 @@
 ### FS-OOS-008
 *(Draft — pending approval)*
 **Satisfies:** URS-OOS-008
-**Function:** QA deviation requests. `POST api/oos-investigations/{id}/deviation-requests` (`Oos.RequestDeviation`) creates an `OosDeviationRequest` (`Status = Open`) on an investigation in any status. `POST api/oos-investigations/deviation-requests/{requestId}/address` (`Oos.Manage`, `If-Match`) marks the request `Addressed` with a comment, actor, and timestamp. Open deviation requests do not block investigation conclusion.
-**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Deviation.cs` — `RequestDeviationAsync`, `AddressDeviationRequestAsync`
+**Function:** QA deviation requests. `POST api/oos-investigations/{id}/deviation-requests` (`Oos.RequestDeviation`) checks read section scope on the investigation's laboratory section (`LockForDeviationAsync(..., SectionAccess.Read)`), checks the investigation version against `db.ExpectedVersion` (`If-Match` via `CheckVersion`), requires a reason of 1 to 4000 characters, and creates an `OosDeviationRequest` (`Status = Open`) on an investigation in any status. `POST api/oos-investigations/deviation-requests/{requestId}/address` (`Oos.Manage`, `If-Match`) checks write section scope on the investigation's section, checks the deviation request version, and marks the open request `Addressed` with a comment (1 to 4000 characters), actor, and timestamp. Open deviation requests do not block investigation conclusion.
+**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Deviation.cs` — `RequestDeviationAsync`, `AddressDeviationRequestAsync`, `LockForDeviationAsync`
 **Verified by:** reading (not run)
 
 ### FS-OOS-009
 *(Draft — pending approval)*
 **Satisfies:** URS-OOS-009
-**Function:** Excursion reviews. `ApplyReviewedExcursionsAsync` opens or joins an `Excursion`-kind investigation at review for `ActionLimitExceeded` (and `AlertLimitExceeded` when `AlertOpensExcursionReview` is enabled on the section's Excursion template), skipping samples linked to a `MonitoringOccurrence`. `POST api/oos-investigations/excursions/open` (`Oos.Contribute` or `Oos.Manage`) opens a manual excursion review for a non-superseded, non-closed test order that does not fail. `POST api/oos-investigations/{id}/excursion/close` (`Oos.Manage`, `If-Match`) requires all active Excursion checklist items answered, an independent signer, and signs `ExcursionReviewClosed` (`Conclusion = ExcursionClosed`). `OosGate` ignores `Kind = Excursion`.
-**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Excursion.cs` — `OpenManualExcursionAsync`, `CloseExcursionAsync`
+**Function:** Excursion reviews. `ApplyReviewedExcursionsAsync` opens or joins an `Excursion`-kind investigation at review for `ActionLimitExceeded` (and `AlertLimitExceeded` when `AlertOpensExcursionReview` is enabled on the section's Excursion template), skipping samples linked to a `MonitoringOccurrence`. `POST api/oos-investigations/excursions/open` (`Oos.Contribute` or `Oos.Manage`) opens a manual excursion review for a non-superseded, non-closed test order that does not fail. `POST api/oos-investigations/{id}/excursion/close` (`Oos.Manage`, `If-Match`) requires a non-empty Excursion checklist with all active items answered, an active cause category (`CauseCategoryId`), a cause description and action taken (each 1 to 4000 characters), and an independent signer; it signs `ExcursionReviewClosed` (using the action taken as the signature reason) and stores `RootCauseCategoryId`, `RootCauseDescription`, `ConclusionSummary` (action taken), and `Conclusion = ExcursionClosed`. `OosGate` ignores `Kind = Excursion`.
+**Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Excursion.cs` — `OpenManualExcursionAsync`, `CloseExcursionAsync`, `ApplyReviewedExcursionsAsync`, `EnsureExcursionChecklistAnsweredAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-209
 

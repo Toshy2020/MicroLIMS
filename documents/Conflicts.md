@@ -361,9 +361,10 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 ### CONF-060
 - **Area:** RCV
 - **Status:** Open
-- **What the code does:** The reference number sequence is the count of samples of the same category received in the laboratory month, plus 1. The count and the save are separate and no lock is taken. A unique index on the reference number makes the second of two simultaneous receipts fail at save; nothing retries in the item-based receipt. The water receipt does retry once with a new number, then refuses with nothing saved. Location: `backend/MicroLIMS.Application/Services/ReferenceNumberGenerator.cs` — `GenerateAsync`; used by `backend/MicroLIMS.Application/Workflows/ProductWorkflowEngine.cs` — `ReceiveAsync`; retry in `backend/MicroLIMS.Application/Workflows/WaterWorkflowEngine.cs` — `ReceiveAsync`. Index: `backend/MicroLIMS.Persistence/Configurations/SampleConfiguration.cs`. This is the code location for CONF-004.
+- **What the code does:** The reference number sequence is the count of samples of the same category received in the laboratory month, plus 1, including voided samples. On a relational database, `ReferenceNumberGenerator.GenerateAsync` requires an open database transaction and takes a transaction-scoped advisory lock per category and month (`pg_advisory_xact_lock` via `LockAsync`), and `ProductWorkflowEngine.ReceiveAsync` runs inside `UnitOfWork.RunAsync` and retries once on a unique-index collision (`TrySaveChangesAsync`, throwing `MessageCodes.ReceivingReferenceNumberClash` on a second collision). Location: `backend/MicroLIMS.Application/Services/ReferenceNumberGenerator.cs` — `GenerateAsync`, `LockAsync`; `backend/MicroLIMS.Application/Workflows/ProductWorkflowEngine.cs` — `ReceiveAsync`, `ReceiveCoreAsync`. Index: `backend/MicroLIMS.Persistence/Configurations/SampleConfiguration.cs`. This is the code location for CONF-004.
 - **What the other source says:** `documents/Conflicts.md` CONF-004 asks how numbers are to stay unique under concurrent receipt. The XML comment on the class says the sequence "resets monthly". No approved line in `documents/` giving the number format was searched for beyond `BusinessRules.md` lines 33 to 51, which do not mention it.
 - **Question:** Is a failed second receipt (database error, user must retry) acceptable, or must the number be allocated safely? Should voided samples keep their number in the count (they do now)?
+- **Note (2026-12-15):** The concurrency part of this question is answered by the code (`ReferenceNumberGenerator.GenerateAsync` now locks per category/month inside a transaction and `ProductWorkflowEngine.ReceiveAsync` runs in `UnitOfWork.RunAsync` with one collision retry). Left Open for the second question: whether voided samples should continue to be counted in the monthly sequence.
 - **Decision:** Not decided.
 - **Date:** Not applicable
 
@@ -1424,9 +1425,10 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-247
 - **Area:** ERP
-- **Status:** Pending merge (E2 T6)
-- **Note:** Inbox monitoring and reprocessing: `ErpInboxService.ReprocessAsync` exists in the code read for Task 7; controller route added by E2 T6 (pending merge) alongside the ERP messages monitoring UI (not a design conflict).
-- **Date:** 2026-12-02
+- **Status:** Resolved
+- **Note:** Inbox monitoring and reprocessing: `ErpInboxService.ReprocessAsync` exists in the code read for Task 7; controller route added by E2 T6 alongside the ERP messages monitoring UI (not a design conflict).
+- **Decision:** Resolved by the code: `ErpMonitorController` now exposes `GET api/erp/inbox`, `GET api/erp/inbox/{id}/payload` (`Erp.Monitor`) and `POST api/erp/inbox/{id}/reprocess` (`Erp.Configure`, checking `ErpMonitorService.RequireInboxAccessAsync` before calling `ErpInboxService.ReprocessAsync`), 2026-12-15
+- **Date:** 2026-12-15
 
 ### CONF-248
 - **Area:** Evidence photos (F2)

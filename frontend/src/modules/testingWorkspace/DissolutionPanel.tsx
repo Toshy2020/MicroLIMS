@@ -21,6 +21,7 @@ import {
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { StatusBadge } from "../../components/StatusBadge";
 import { CriteriaCard, NumericCell, ResultSection, VerdictBanner } from "../../components/lab";
 import type { CriteriaRow, Verdict } from "../../components/lab";
@@ -108,6 +109,7 @@ export function DissolutionPanel({
 
   // Signature & submission
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
   const [signingStage, setSigningStage] = useState<1 | 2 | 3>(1);
   const [comment, setComment] = useState("");
 
@@ -789,10 +791,8 @@ export function DissolutionPanel({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signing}
-        meaningStatement={signingStage === 1
-          ? "I entered these stage 1 dissolution vessel results and am recording this test result."
-          : `I entered these stage ${signingStage} dissolution vessel results and am recording them.`}
-        meaningStatementTranslation={signingStage === 1
+        meaningStatement={meaning.text ?? ""}
+        context={signingStage === 1
           ? t("dissolution.signatureMeaningStage1")
           : t("dissolution.signatureMeaningOtherStage", { stage: signingStage })}
         showComment

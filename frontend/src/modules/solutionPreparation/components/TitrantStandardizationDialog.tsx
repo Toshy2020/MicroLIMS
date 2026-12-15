@@ -12,7 +12,8 @@ import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { Ltr } from "../../../components/Ltr";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
+import { useTranslation } from "../../../i18n";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { StandardizationResultView } from "./StandardizationResultView";
 import { ReplicateRowInputCard, ReplicateRowState, isSelectableLot } from "./ReplicateRowInputCard";
@@ -40,7 +41,6 @@ export function TitrantStandardizationDialog({
   onSuccess
 }: Props) {
   const { t } = useTranslation("solutionPreparation");
-  const tEn = i18n.getFixedT("en", "solutionPreparation");
   const recipe = useMemo<RecipeSnapshot | null>(() => {
     if (!preparation.recipeSnapshotJson) return null;
     try {
@@ -65,6 +65,7 @@ export function TitrantStandardizationDialog({
   const [temperatureC, setTemperatureC] = useState("");
 
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen ? "TitrantStandardized" : null);
   const [signatureComment, setSignatureComment] = useState("");
   const [result, setResult] = useState<TitrantStandardizationResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -329,8 +330,8 @@ export function TitrantStandardizationDialog({
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={tEn("standardizationDialog.signatureMeaning")}
-        meaningStatementTranslation={t("standardizationDialog.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("standardizationDialog.signatureMeaning")}
         showComment
         comment={signatureComment}
         onCommentChange={setSignatureComment}

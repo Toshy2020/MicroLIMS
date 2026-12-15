@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,25 +9,14 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import type { WorkflowProfileVersion } from "../types/workflowProfileTypes";
 import { dateFieldValue } from "../../../components/DateField.testUtils";
 
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ MasterDataChanged: "Recorded MasterDataChanged" })
+}));
+
 vi.mock("../services/workflowProfileService", () => ({
   workflowProfileService: { create: vi.fn(), signDraft: vi.fn() }
 }));
 
-// The real dialog is covered by its own tests; here only the confirm hand-off matters.
-vi.mock("../../../components/SignatureDialog", async () => {
-  const React = await import("react");
-  return {
-    SignatureDialog: (props: { open: boolean; meaningStatement: string; onConfirm: (password: string) => Promise<void> }) =>
-      props.open
-        ? React.createElement(
-            "div",
-            null,
-            React.createElement("p", null, props.meaningStatement),
-            React.createElement("button", { onClick: () => void props.onConfirm("pw-123") }, "confirm-sign")
-          )
-        : null
-  };
-});
 
 const draft = (overrides: Partial<WorkflowProfileVersion> = {}): WorkflowProfileVersion => ({
   id: 7,
@@ -50,9 +41,9 @@ function renderDialog(props: Partial<React.ComponentProps<typeof AddProfileVersi
   const onClose = vi.fn();
   const onDone = vi.fn();
   render(
-    <PinnedLightTheme>
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
       <AddProfileVersionDialog open onClose={onClose} onDone={onDone} workflowType="CountTest" testCode={null} {...props} />
-    </PinnedLightTheme>
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   return { onClose, onDone };
 }
@@ -105,8 +96,10 @@ describe("AddProfileVersionDialog", () => {
     await userEvent.type(screen.getByLabelText(/Target analyst days/i), "10");
     await userEvent.type(screen.getByLabelText(/Reason for change/i), "SOP time study");
     await userEvent.click(continueButton());
-    expect(await screen.findByText(/Count Test type default/)).toBeTruthy();
-    await userEvent.click(await screen.findByText("confirm-sign"));
+    expect((await screen.findByText("Recorded MasterDataChanged")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText(/Count Test type default.*SOP time study/).closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(workflowProfileService.create).toHaveBeenCalledWith({
@@ -127,7 +120,8 @@ describe("AddProfileVersionDialog", () => {
 
     await userEvent.type(await screen.findByLabelText(/Reason for change/i), "Reviewed against the SOP");
     await userEvent.click(continueButton());
-    await userEvent.click(await screen.findByText("confirm-sign"));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(workflowProfileService.signDraft).toHaveBeenCalledWith(7, 4, {

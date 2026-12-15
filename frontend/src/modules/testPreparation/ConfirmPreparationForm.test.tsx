@@ -1,23 +1,20 @@
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { ConfirmPreparationForm } from "./ConfirmPreparationForm";
 import type { ItemPreparationConfiguration } from "./services/ItemPreparationConfigurationService";
 
-const auth = vi.hoisted(() => ({
-  current: { userId: 1, username: "head", fullName: "Section Head", role: "SectionHead" as string, permissions: [] as string[] }
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ PreparationConfirmed: "Recorded PreparationConfirmed" })
 }));
 
-vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => auth.current
-}));
+
 
 const svc = vi.hoisted(() => ({ confirm: vi.fn(), getLotOptions: vi.fn() }));
 vi.mock("./services/SamplePreparationService", () => ({ SamplePreparationService: svc }));
-vi.mock("../../components/SignatureDialog", () => ({
-  SignatureDialog: ({ open, onConfirm }: any) =>
-    open ? <button onClick={() => onConfirm("pw")}>sign</button> : null
-}));
 
 const noLots = {
   configurationId: 1, needsMaterialMapping: false,
@@ -40,6 +37,7 @@ const withLots = {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   svc.confirm.mockReset().mockResolvedValue({});
   svc.getLotOptions.mockReset().mockResolvedValue(noLots);
 });
@@ -71,9 +69,9 @@ const sample = {
 
 function renderForm() {
   return render(
-    <PinnedLightTheme>
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
       <ConfirmPreparationForm sample={sample} config={config} onSaved={vi.fn()} />
-    </PinnedLightTheme>
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
 }
 
@@ -83,7 +81,8 @@ const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled;
 
 describe("ConfirmPreparationForm assignment lock", () => {
   it("locks confirmation for a SectionHead who is not an assigned analyst", async () => {
-    auth.current = { ...auth.current, userId: 1, role: "SectionHead" };
+    localStorage.setItem("microlims_user_id", "1");
+    localStorage.setItem("microlims_role", "SectionHead");
     renderForm();
 
     expect(screen.queryByText("Sample Assignment Rule:")).not.toBeNull();
@@ -91,7 +90,8 @@ describe("ConfirmPreparationForm assignment lock", () => {
   });
 
   it("does not lock confirmation for the assigned analyst", async () => {
-    auth.current = { ...auth.current, userId: 2, role: "Analyst" };
+    localStorage.setItem("microlims_user_id", "2");
+    localStorage.setItem("microlims_role", "Analyst");
     renderForm();
     await waitFor(() => expect(isDisabled(screen.getByRole("button", { name: "Confirm & Start Testing" }))).toBe(false));
 
@@ -102,12 +102,13 @@ describe("ConfirmPreparationForm assignment lock", () => {
 
 describe("ConfirmPreparationForm lots", () => {
   const pickLot = async (label: RegExp, option: RegExp) => {
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
-    fireEvent.click(await screen.findByRole("option", { name: option }));
+    await userEvent.click(screen.getByRole("combobox", { name: label }));
+    await userEvent.click(await screen.findByRole("option", { name: option }));
   };
 
   it("needs a lot per role, disables unusable lots with the reason, and sends both lot ids", async () => {
-    auth.current = { ...auth.current, userId: 2, role: "Analyst" };
+    localStorage.setItem("microlims_user_id", "2");
+    localStorage.setItem("microlims_role", "Analyst");
     svc.getLotOptions.mockResolvedValue(withLots);
     renderForm();
     expect(svc.getLotOptions).toHaveBeenCalledWith({ sampleId: 42 });
@@ -116,24 +117,28 @@ describe("ConfirmPreparationForm lots", () => {
     await screen.findByRole("combobox", { name: /Diluent lot/ });
     expect(isDisabled(confirmBtn)).toBe(true);
 
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Diluent lot/ }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Diluent lot/ }));
     const expired = await screen.findByRole("option", { name: /SP-102.*Expired/ });
     expect(expired.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByRole("option", { name: /SP-101/ }));
+    await userEvent.click(screen.getByRole("option", { name: /SP-101/ }));
     expect(isDisabled(confirmBtn)).toBe(true);
 
     await pickLot(/Neutralizer lot/, /RM-201/);
     expect(isDisabled(confirmBtn)).toBe(false);
 
-    fireEvent.click(confirmBtn);
-    fireEvent.click(await screen.findByText("sign"));
+    await userEvent.click(confirmBtn);
+    expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I confirm the preparation steps shown above are the steps performed for this sample.").closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(svc.confirm).toHaveBeenCalledWith({
       sampleId: 42, password: "pw", diluentLotId: 101, neutralizerLotId: 201
     }));
   });
 
   it("shows a warning and no picker for a legacy configuration, and sends no lots", async () => {
-    auth.current = { ...auth.current, userId: 2, role: "Analyst" };
+    localStorage.setItem("microlims_user_id", "2");
+    localStorage.setItem("microlims_role", "Analyst");
     svc.getLotOptions.mockResolvedValue({
       ...noLots, needsMaterialMapping: true,
       diluent: { source: null, name: "Peptone water", lotRequired: false, options: [] },
@@ -143,8 +148,9 @@ describe("ConfirmPreparationForm lots", () => {
     expect(await screen.findByText(/not linked to master data/)).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: /lot/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm & Start Testing" }));
-    fireEvent.click(await screen.findByText("sign"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm & Start Testing" }));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(svc.confirm).toHaveBeenCalledWith({
       sampleId: 42, password: "pw", diluentLotId: null, neutralizerLotId: null
     }));

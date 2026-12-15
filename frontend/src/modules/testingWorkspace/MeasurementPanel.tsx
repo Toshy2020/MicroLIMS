@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeField24";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { hasServerErrorCodePrefix } from "../../i18n/serverMessages";
@@ -78,6 +79,7 @@ export function MeasurementPanel({
   const [values, setValues] = useState<Record<string, string>[]>([]);
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
 
   // Outcome / completion view
   const [outcome, setOutcome] = useState<{ outcomeSummary?: string; status?: string } | null>(null);
@@ -390,8 +392,8 @@ export function MeasurementPanel({
 
       <SignatureDialog
         open={signing}
-        meaningStatement="I entered these measurement readings and am recording this test result."
-        meaningStatementTranslation={t("measurement.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("measurement.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

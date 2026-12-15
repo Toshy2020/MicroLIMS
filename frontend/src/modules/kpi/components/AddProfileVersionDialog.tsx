@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Button, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { workflowProfileService } from "../services/workflowProfileService";
 import { workflowTypeLabel, type LiveWorkflowType, type WorkflowProfileVersion } from "../types/workflowProfileTypes";
 import { DateField } from "../../../components/DateField";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 
 interface AddProfileVersionDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
   const [effectiveFrom, setEffectiveFrom] = useState(todayUtc());
   const [reason, setReason] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (!open) return;
@@ -50,8 +52,6 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
     (targetValue === null || (Number.isFinite(targetValue) && targetValue > 0));
   const canContinue = valuesOk && reason.trim() !== "" && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom);
 
-  // The recorded statement is the English text; the Arabic one is shown beside it when the user works in Arabic.
-  const englishT = i18n.getFixedT("en", "kpi");
   const meaningValues = (tf: (key: string, options?: Record<string, string | number>) => string) => ({
     action: tf(draft ? "signature.signing" : "signature.adding"),
     scope: testCode ? tf("signature.scopeTest", { code: testCode }) : tf("signature.scopeType", { type: workflowTypeLabel(workflowType) }),
@@ -60,8 +60,7 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
     from: effectiveFrom,
     reason: reason.trim()
   });
-  const meaningStatement = englishT("signature.meaning", meaningValues(englishT));
-  const meaningStatementTranslation = t("signature.meaning", meaningValues(t));
+  const signatureContext = t("signature.meaning", meaningValues(t));
 
   const handleConfirm = async (password: string) => {
     if (draft) {
@@ -150,8 +149,8 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={signatureContext}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirm}
       />

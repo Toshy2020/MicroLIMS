@@ -17,6 +17,10 @@ import type { SolutionPreparationResponse } from "./types";
 import { PreparationWizardPage } from "./PreparationWizardPage";
 import { PreparationRecordPage } from "./PreparationRecordPage";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ PreparationConfirmed: "Recorded PreparationConfirmed" })
+}));
+
 vi.mock("../../services/masterDataOptions", () => ({
   masterDataOptions: {
     getEquipment: vi.fn()
@@ -146,6 +150,8 @@ async function completeWizard(user: ReturnType<typeof userEvent.setup>) {
   const signStepBtn = await screen.findByRole("button", { name: "Sign & Complete Preparation" });
   await user.click(signStepBtn);
 
+  expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
+  expect(screen.getByText("I confirm that this solution was prepared according to the approved recipe and that all listed lot quantities were consumed.").closest('[role="alert"]')).toBeNull();
   const passwordInput = await screen.findByLabelText(/Password/i);
   await user.type(passwordInput, "secret123");
   await user.click(screen.getByRole("button", { name: "Sign" }));

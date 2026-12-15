@@ -22,6 +22,7 @@ import {
   useTheme
 } from "@mui/material";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { CriteriaCard, ResultSection, VerdictBanner } from "../../components/lab";
@@ -112,6 +113,7 @@ export function UvPanel({
   const [analysedAt, setAnalysedAt] = useState(() => getLocalIsoString());
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
 
   // Standard comparison fields
   const [standardLots, setStandardLots] = useState<StandardMaterialOption[]>([]);
@@ -923,8 +925,8 @@ export function UvPanel({
 
       <SignatureDialog
         open={signing}
-        meaningStatement="I entered these spectrophotometric measurements and am recording this test result."
-        meaningStatementTranslation={t("uv.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("uv.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

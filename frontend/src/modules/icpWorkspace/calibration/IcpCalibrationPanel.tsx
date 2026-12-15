@@ -23,9 +23,10 @@ import { IcpCalibrationElementTable } from "./IcpCalibrationElementTable";
 import { buildSaveCalibrationPayload, type CalibrationRowInput } from "./calibrationPayload";
 import { IcpReportUploadPanel } from "../evidence/IcpReportUploadPanel";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { Ltr } from "../../../components/Ltr";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import type { IcpRunDto } from "../types";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 
@@ -63,6 +64,7 @@ export function IcpCalibrationPanel({
 
   // E-Signature dialog state
   const [signOpen, setSignOpen] = useState(false);
+  const meaning = useSignatureMeaning(signOpen ? "SuitabilityRunPerformed" : null);
   const [signComment, setSignComment] = useState("");
 
   // Sync state when run updates
@@ -326,8 +328,8 @@ export function IcpCalibrationPanel({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signOpen}
-        meaningStatement={i18n.getFixedT("en", "icpWorkspace")("calibration.panel.signatureMeaning")}
-        meaningStatementTranslation={t("calibration.panel.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("calibration.panel.signatureMeaning")}
         showComment={true}
         comment={signComment}
         onCommentChange={setSignComment}

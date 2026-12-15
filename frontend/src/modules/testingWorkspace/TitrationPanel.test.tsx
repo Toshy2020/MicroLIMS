@@ -1,5 +1,7 @@
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { TitrationPanel } from "./TitrationPanel";
@@ -9,6 +11,10 @@ import type { TitrationContext } from "./types/testWorkflowTypes";
 const getTitrationContext = vi.fn();
 const recordTitrationResult = vi.fn();
 const getMoisture = vi.fn();
+
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ResultRecorded: "Recorded ResultRecorded", TitrantDueAcknowledged: "Recorded TitrantDueAcknowledged" })
+}));
 
 vi.mock("./services/TestWorkflowService", () => ({
   TestWorkflowService: {
@@ -22,16 +28,6 @@ vi.mock("../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigura
   EquipmentConfigurationService: { getConfiguredSummary: vi.fn().mockResolvedValue([]) }
 }));
 vi.mock("../../services/laboratorySectionService", () => ({ getSections: vi.fn().mockResolvedValue([]) }));
-// The real dialog needs auth context; this stand-in signs with a fixed password and exposes meaningStatement.
-vi.mock("../../components/SignatureDialog", () => ({
-  SignatureDialog: ({ open, meaningStatement, onConfirm }: { open: boolean; meaningStatement?: string; onConfirm: (p: string) => Promise<void> }) =>
-    open ? (
-      <div>
-        <span>{meaningStatement}</span>
-        <button onClick={() => void onConfirm("pw")}>confirm-signature</button>
-      </div>
-    ) : null
-}));
 
 const prep = (over: Record<string, unknown>) => ({
   preparationId: 1,
@@ -82,9 +78,9 @@ const renderPanel = async (ctx: TitrationContext) => {
   getTitrationContext.mockResolvedValue(ctx);
   const onRecorded = vi.fn();
   render(
-    <PinnedLightTheme>
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
       <TitrationPanel testOrderId={7} displayName="Ascorbic acid assay" current={{ workflowType: "Titration" }} onRecorded={onRecorded} />
-    </PinnedLightTheme>
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   await screen.findByText("Method");
   return onRecorded;
@@ -177,17 +173,20 @@ describe("TitrationPanel", () => {
 
     await userEvent.click(screen.getByRole("combobox", { name: /Titrant preparation/ }));
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
-    fireEvent.change(screen.getByLabelText(/Blank volume/), { target: { value: "0.1" } });
-    fireEvent.change(screen.getByLabelText(/Average unit weight/), { target: { value: "600" } });
-    fireEvent.change(screen.getByLabelText(/Standard weight \(mg\)/), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText("Titre (mL)"), { target: { value: "10.5" } });
-    fireEvent.change(screen.getByLabelText("Rep 1 Sample weight (mg)"), { target: { value: "120" } });
-    fireEvent.change(screen.getByLabelText("Rep 1 Titrant volume (mL)"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Rep 2 Sample weight (mg)"), { target: { value: "121" } });
-    fireEvent.change(screen.getByLabelText("Rep 2 Titrant volume (mL)"), { target: { value: "10.1" } });
+    await userEvent.type(screen.getByLabelText(/Blank volume/), "0.1");
+    await userEvent.type(screen.getByLabelText(/Average unit weight/), "600");
+    await userEvent.type(screen.getByLabelText(/Standard weight \(mg\)/), "100");
+    await userEvent.type(screen.getByLabelText("Titre (mL)"), "10.5");
+    await userEvent.type(screen.getByLabelText("Rep 1 Sample weight (mg)"), "120");
+    await userEvent.type(screen.getByLabelText("Rep 1 Titrant volume (mL)"), "10");
+    await userEvent.type(screen.getByLabelText("Rep 2 Sample weight (mg)"), "121");
+    await userEvent.type(screen.getByLabelText("Rep 2 Titrant volume (mL)"), "10.1");
 
     await userEvent.click(screen.getByRole("button", { name: /Sign and record result/ }));
-    await userEvent.click(screen.getByRole("button", { name: "confirm-signature" }));
+    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I entered these titration measurements and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [orderId, payload] = recordTitrationResult.mock.calls[0];
@@ -222,11 +221,12 @@ describe("TitrationPanel", () => {
     await userEvent.click(screen.getByRole("combobox", { name: /Titrant preparation/ }));
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
     await userEvent.click(screen.getByRole("button", { name: /Sign and record result/ }));
-    await userEvent.click(screen.getByRole("button", { name: "confirm-signature" }));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     expect(await screen.findByText("Titrant factor is Due.")).toBeTruthy();
   });
 
@@ -251,8 +251,8 @@ describe("TitrationPanel", () => {
 
     // Fill the required replicate measurements
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });
@@ -265,12 +265,13 @@ describe("TitrationPanel", () => {
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
 
     // Type 9 characters - still disabled (minimum 10 chars required)
-    fireEvent.change(justificationInput, { target: { value: "123456789" } });
+    await userEvent.type(justificationInput, "123456789");
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
 
     // Type 10+ characters - now enabled
     const validJustification = "Approved by QC Manager for emergency analysis";
-    fireEvent.change(justificationInput, { target: { value: validJustification } });
+    await userEvent.clear(justificationInput);
+    await userEvent.type(justificationInput, validJustification);
     expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
 
     // Click submit and verify signature statement
@@ -280,7 +281,9 @@ describe("TitrationPanel", () => {
     ).toBeTruthy();
 
     // Confirm signature
-    await userEvent.click(screen.getByRole("button", { name: "confirm-signature" }));
+    expect((await screen.findByText("Recorded ResultRecorded Recorded TitrantDueAcknowledged")).closest('[role="alert"]')).toBeTruthy();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [orderId, payload] = recordTitrationResult.mock.calls[0];
@@ -310,8 +313,8 @@ describe("TitrationPanel", () => {
     expect(screen.getByText("Excess titrant standardization is due")).toBeTruthy();
 
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });
@@ -323,7 +326,7 @@ describe("TitrationPanel", () => {
     await userEvent.click(ackCheckbox);
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(justificationInput, { target: { value: "Excess standardized earlier today" } });
+    await userEvent.type(justificationInput, "Excess standardized earlier today");
     expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
 
     await userEvent.click(submitBtn);
@@ -331,7 +334,8 @@ describe("TitrationPanel", () => {
       screen.getByText("Your signature records the result and your acknowledgement of the due titrant.")
     ).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "confirm-signature" }));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [, payload] = recordTitrationResult.mock.calls[0];
@@ -382,8 +386,8 @@ describe("TitrationPanel", () => {
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
 
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });
@@ -447,8 +451,8 @@ describe("TitrationPanel", () => {
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
 
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });
@@ -481,8 +485,8 @@ describe("TitrationPanel", () => {
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
 
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });
@@ -505,8 +509,8 @@ describe("TitrationPanel", () => {
     await userEvent.click(screen.getByRole("option", { name: /TP-1/ }));
 
     for (const r of [1, 2]) {
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), { target: { value: "120" } });
-      fireEvent.change(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), { target: { value: "10" } });
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Sample weight (mg)`), "120");
+      await userEvent.type(screen.getByLabelText(`Rep ${r} Titrant volume (mL)`), "10");
     }
 
     const submitBtn = screen.getByRole("button", { name: /Sign and record result/i });

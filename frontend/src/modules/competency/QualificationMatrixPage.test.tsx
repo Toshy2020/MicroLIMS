@@ -9,6 +9,11 @@ import { QualificationMatrixPage } from "./QualificationMatrixPage";
 import { competencyService, type CompetencyMatrixDto } from "../../services/competencyService";
 import { laboratorySectionService } from "../../services/laboratorySectionService";
 
+// Signature dialogs show the server-recorded meaning; answer every code.
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue(new Proxy({}, { get: (_target, code) => `Recorded ${String(code)}` })),
+}));
+
 vi.mock("../../services/competencyService", () => ({
   competencyService: {
     getMatrix: vi.fn(),

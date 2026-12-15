@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { RecordDestructionDialog } from "./RecordDestructionDialog";
 import { BiologicalWasteService } from "../services/BiologicalWasteService";
 import { i18n } from "../../../../i18n";
@@ -7,6 +10,9 @@ import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 
 vi.mock("../../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Ana Lyst", username: "analyst", role: "Analyst", permissions: [] })
+}));
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 vi.mock("../services/BiologicalWasteService", () => ({
   BiologicalWasteService: { getEligible: vi.fn(), record: vi.fn() }
@@ -37,6 +43,10 @@ async function choose(label: string, option: RegExp) {
 describe("RecordDestructionDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    startNewLabsSession();
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      BiologicalWasteDestroyed: "Biological waste destroyed"
+    } as SignatureMeaningCatalogue);
     service.getEligible.mockResolvedValue({ thawedVials: [vial(21, "ECO/01/26"), vial(22, "SAU/02/26")], withdrawnBatches: [] });
   });
   afterEach(cleanup);
@@ -55,9 +65,12 @@ describe("RecordDestructionDialog", () => {
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "plates" } });
 
-    fireEvent.click(screen.getByRole("button", { name: /Sign & record \(3 items\)/ }));
-    fireEvent.change(await screen.findByLabelText(/password/i), { target: { value: "Secret1!" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Sign & record \(3 items\)/ }));
+    expect((await screen.findByText("Biological waste destroyed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I confirm that the 3 selected item(s) were destroyed as biological waste in autoclave cycle 118.")).toBeTruthy();
+    await user.type(screen.getByLabelText(/password/i), "Secret1!");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(service.record).toHaveBeenCalled());
     expect(service.record.mock.calls[0][0]).toMatchObject({

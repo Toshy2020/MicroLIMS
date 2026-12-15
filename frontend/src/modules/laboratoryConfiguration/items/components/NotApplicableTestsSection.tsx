@@ -21,7 +21,7 @@ import {
   CircularProgress,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { i18n, useTranslation } from "../../../../i18n";
+import { useTranslation } from "../../../../i18n";
 import {
   NotApplicableTestService,
   NotApplicableTestDto,
@@ -29,6 +29,8 @@ import {
 } from "../services/NotApplicableTestService";
 import { useHasPermission } from "../../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../../routes/routes";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
+import type { SignatureMeaningCode } from "../../../../services/signatureMeaningService";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 
@@ -40,13 +42,18 @@ export interface NotApplicableTestsSectionProps {
 
 type ActionType = "headApprove" | "finalApprove" | "withdraw";
 
+const ACTION_MEANING_CODE: Record<ActionType, SignatureMeaningCode> = {
+  headApprove: "NotApplicableHeadApproved",
+  finalApprove: "NotApplicableFinalApproved",
+  withdraw: "NotApplicableWithdrawn"
+};
+
 export function NotApplicableTestsSection({
   itemId,
   assignedTests,
   grades,
 }: NotApplicableTestsSectionProps) {
   const { t } = useTranslation("labConfig");
-  const enT = i18n.getFixedT("en", "labConfig");
   const [records, setRecords] = useState<NotApplicableTestDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +77,7 @@ export function NotApplicableTestsSection({
   // Signature dialog state
   const [signingOpen, setSigningOpen] = useState(false);
   const [signingAction, setSigningAction] = useState<ActionType | null>(null);
+  const meaning = useSignatureMeaning(signingOpen && signingAction ? ACTION_MEANING_CODE[signingAction] : null);
   const [signingRow, setSigningRow] = useState<NotApplicableTestDto | null>(null);
   const [signingComment, setSigningComment] = useState("");
 
@@ -201,16 +209,16 @@ export function NotApplicableTestsSection({
     }
   };
 
-  const getMeaningStatement = (translate: typeof t = enT) => {
+  const getContext = () => {
     if (!signingRow) return "";
     const test = signingRow.testDisplayName || signingRow.testCode;
     switch (signingAction) {
       case "headApprove":
-        return translate("items.notApplicable.signature.headApproveMeaning", { test });
+        return t("items.notApplicable.signature.headApproveMeaning", { test });
       case "finalApprove":
-        return translate("items.notApplicable.signature.finalApproveMeaning", { test });
+        return t("items.notApplicable.signature.finalApproveMeaning", { test });
       case "withdraw":
-        return translate("items.notApplicable.signature.withdrawMeaning", { test });
+        return t("items.notApplicable.signature.withdrawMeaning", { test });
       default:
         return "";
     }
@@ -444,8 +452,8 @@ export function NotApplicableTestsSection({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signingOpen}
-        meaningStatement={getMeaningStatement(enT)}
-        meaningStatementTranslation={getMeaningStatement(t)}
+        meaningStatement={meaning.text ?? ""}
+        context={getContext()}
         showComment={true}
         commentLabel={signingAction === "withdraw" ? t("items.notApplicable.signature.reasonRequiredLabel") : undefined}
         commentRequired={signingAction === "withdraw"}

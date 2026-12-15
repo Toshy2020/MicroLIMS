@@ -1,13 +1,21 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
 
 vi.mock("./services/SettingsService", () => ({ SettingsService: { getAll: vi.fn(), update: vi.fn(), history: vi.fn() } }));
+vi.mock("../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Ada Admin", username: "ada", role: "SystemAdministrator" }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({ SystemSettingChanged: "System setting changed" } as SignatureMeaningCatalogue);
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const setting = (key: string, value: string, over: Partial<SystemSetting> = {}): SystemSetting => ({
@@ -28,19 +36,22 @@ const renderSection = (on = false, onChanged = vi.fn()) =>
 
 describe("MaintenanceSection", () => {
   it("turns maintenance on only with a reason and an electronic signature", async () => {
+    const user = userEvent.setup();
     vi.mocked(SettingsService.update).mockResolvedValue(setting("System.MaintenanceMode", "true"));
     const onChanged = vi.fn();
     renderSection(false, onChanged);
 
-    fireEvent.click(screen.getByRole("button", { name: "Turn maintenance mode on" }));
+    await user.click(screen.getByRole("button", { name: "Turn maintenance mode on" }));
     const next = screen.getByRole("button", { name: "Continue to sign" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
-    fireEvent.change(screen.getAllByLabelText(/Reason for change/).slice(-1)[0], { target: { value: "Database upgrade" } });
-    fireEvent.click(next);
+    await user.type(screen.getAllByLabelText(/Reason for change/).slice(-1)[0], "Database upgrade");
+    await user.click(next);
 
-    fireEvent.change(await screen.findByLabelText(/^Password/), { target: { value: "AdminP@ss1" } });
+    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am turning maintenance mode on. Reason: Database upgrade")).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "AdminP@ss1");
     expect(SettingsService.update).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("System.MaintenanceMode", "true", "Database upgrade", "AdminP@ss1"));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());

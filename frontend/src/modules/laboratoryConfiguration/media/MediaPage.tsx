@@ -6,6 +6,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { LabPage } from "../../../components/lab";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { SectionTitle } from "../../../components/SectionTitle";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { MediaLotKpiCards, MediaKpiFilterKey, lifecycleOf } from "./components/MediaLotKpiCards";
@@ -22,7 +23,7 @@ import { masterDataOptions } from "../../../services/masterDataOptions";
 import { ApprovedMediaListPage } from "../../inventory/approvedLists/ApprovedMediaListPage";
 import { PrintLabelsDialog } from "../../../components/labels/PrintLabelsDialog";
 import { usePostCreateLabelPrint } from "../../../components/labels/usePostCreateLabelPrint";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 
 const TABLE_KEY = "labConfig.mediaLots";
 const KPI_STATUSES: readonly MediaKpiFilterKey[] = [
@@ -138,7 +139,6 @@ function MediaLotsContent({
   onReload
 }: MediaLotsContentProps) {
   const { t } = useTranslation("labConfig");
-  const enT = i18n.getFixedT("en", "labConfig");
   // Selected Media Lot for Split-Pane Workspace
   const [selectedLotId, setSelectedLotId] = useState<number | null>(null);
 
@@ -148,6 +148,7 @@ function MediaLotsContent({
   const [activeEvaluationId, setActiveEvaluationId] = useState<number | null>(null);
   const [auditLotId, setAuditLotId] = useState<number | null>(null);
   const [pendingDecision, setPendingDecision] = useState<{ lot: MediaLot; approved: boolean } | null>(null);
+  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected") : null);
   const [outOfStockLot, setOutOfStockLot] = useState<MediaLot | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
 
@@ -445,12 +446,8 @@ function MediaLotsContent({
       {pendingDecision && (
         <SignatureDialog
           open
-          meaningStatement={
-            pendingDecision.approved
-              ? enT("media.page.signature.releaseMeaning", { lotNumber: pendingDecision.lot.lotNumber })
-              : enT("media.page.signature.rejectMeaning", { lotNumber: pendingDecision.lot.lotNumber })
-          }
-          meaningStatementTranslation={
+          meaningStatement={meaning.text ?? ""}
+          context={
             pendingDecision.approved
               ? t("media.page.signature.releaseMeaning", { lotNumber: pendingDecision.lot.lotNumber })
               : t("media.page.signature.rejectMeaning", { lotNumber: pendingDecision.lot.lotNumber })

@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { DeviationsPanel } from "./DeviationsPanel";
 import { MonitoringDeviationApi } from "../services/MonitoringPlanService";
 import type { Deviation, DeviationList } from "../types";
@@ -10,6 +13,9 @@ vi.mock("../../../contexts/AuthContext", () => ({
   useHasPermission: () => true,
   useAuth: () => ({ fullName: "Head One", username: "head", role: "SectionHead" }),
   useOptionalAuth: () => ({ fullName: "Head One", username: "head", role: "SectionHead", permissions: [] })
+}));
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 vi.mock("../services/MonitoringPlanService", () => ({
   MonitoringDeviationApi: { list: vi.fn(), scan: vi.fn(), close: vi.fn() }
@@ -38,7 +44,13 @@ const renderPanel = (onPick = vi.fn()) =>
 const matchP = (text: string) => (_c: string, el: Element | null) => el?.tagName === "P" && el.textContent === text;
 
 describe("DeviationsPanel", () => {
-  beforeEach(() => { vi.mocked(MonitoringDeviationApi.list).mockResolvedValue(list); });
+  beforeEach(() => {
+    startNewLabsSession();
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      MonitoringDeviationClosed: "Monitoring deviation closed"
+    } as SignatureMeaningCatalogue);
+    vi.mocked(MonitoringDeviationApi.list).mockResolvedValue(list);
+  });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it("lists missed occurrences once per sampling point, with their dates, apart from excursions", async () => {
@@ -70,12 +82,14 @@ describe("DeviationsPanel", () => {
 
     // The shared signature dialog: who signs, what it means, then the passwords.
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Monitoring deviation closed")).closest('[role="alert"]')).toBeTruthy();
     expect(screen.getByText(/I am closing 2 monitoring deviation\(s\)/)).toBeTruthy();
     expect(screen.getByText(/Reason: The plan went live in October/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
-    fireEvent.change(screen.getByLabelText(/^Second signer username/), { target: { value: "approver" } });
-    fireEvent.change(screen.getByLabelText(/^Second signer password/), { target: { value: "pw-2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.type(screen.getByLabelText(/^Second signer username/), "approver");
+    await user.type(screen.getByLabelText(/^Second signer password/), "pw-2");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenCalledTimes(1));
     expect(MonitoringDeviationApi.close).toHaveBeenCalledWith([1, 2], "NotApplicableBeforeGoLive", {

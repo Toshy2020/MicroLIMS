@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge } from "../../components/StatusBadge";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useTranslation } from "../../i18n";
 import {
@@ -38,6 +39,7 @@ export function GateSettingsCard({ sectionId, onChanged, onLoadError }: GateSett
   const [error, setError] = useState<string | null>(null);
   const [impactError, setImpactError] = useState<string | null>(null);
   const [signingOpen, setSigningOpen] = useState(false);
+  const meaning = useSignatureMeaning(signingOpen ? "CompetencyGateChanged" : null);
   const [reason, setReason] = useState("");
   const [reminderInput, setReminderInput] = useState("");
   const [reminderSaving, setReminderSaving] = useState(false);
@@ -305,8 +307,8 @@ export function GateSettingsCard({ sectionId, onChanged, onLoadError }: GateSett
         commentLabel={t("gate.reasonLabel")}
         comment={reason}
         onCommentChange={setReason}
-        meaningStatement={nextEnabled ? t("gate.enableMeaning", { lng: "en" }) : t("gate.disableMeaning", { lng: "en" })}
-        meaningStatementTranslation={nextEnabled ? t("gate.enableMeaningAr") : t("gate.disableMeaningAr")}
+        meaningStatement={meaning.text ?? ""}
+        context={nextEnabled ? t("gate.enableMeaning") : t("gate.disableMeaning")}
         onCancel={() => {
           setReason("");
           setSigningOpen(false);

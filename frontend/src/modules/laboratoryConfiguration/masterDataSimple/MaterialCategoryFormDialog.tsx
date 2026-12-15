@@ -16,8 +16,9 @@ import {
   Typography
 } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { MATERIAL_UNITS } from "../../inventory/materials/types/materialTypes";
 import type { MaterialUnit } from "../../inventory/materials/types/materialTypes";
 import type { LaboratorySection } from "../../../services/laboratorySectionService";
@@ -49,6 +50,7 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Partial<Record<"name" | "prefix", string>>>({});
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (!open) return;
@@ -80,11 +82,7 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
     if (Object.keys(next).length === 0) setSignatureOpen(true);
   };
 
-  const enT = i18n.getFixedT("en", "masterData");
-  const meaningStatement = category
-    ? enT("materialCategoryForm.meaningStatement_update", { name: category.name, reason: trimmedReason })
-    : enT("materialCategoryForm.meaningStatement_create", { name: trimmedName, prefix: trimmedPrefix, reason: trimmedReason });
-  const meaningStatementTranslation = category
+  const context = category
     ? t("materialCategoryForm.meaningStatement_update", { name: category.name, reason: trimmedReason })
     : t("materialCategoryForm.meaningStatement_create", { name: trimmedName, prefix: trimmedPrefix, reason: trimmedReason });
 
@@ -236,8 +234,8 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

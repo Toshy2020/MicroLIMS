@@ -10,6 +10,7 @@ import { SectionTitle } from "../../components/SectionTitle";
 import { EmptyState } from "../../components/lab/EmptyState";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { ToneBadge } from "../../components/StatusBadge";
 import { tableHeadSx } from "../../theme";
@@ -37,7 +38,6 @@ export function CompanySignInPage() {
   const { t } = useTranslation("admin");
   const { t: tc } = useTranslation("common");
   useTranslation(SERVER_MESSAGES_NAMESPACE, { useSuspense: false });
-  const tEn = i18n.getFixedT("en", "admin");
   const theme = useTheme();
   const [overview, setOverview] = useState<SsoAdminOverview | null>(null);
   const [setting, setSetting] = useState<SystemSetting | null>(null);
@@ -49,6 +49,7 @@ export function CompanySignInPage() {
   const [targetMode, setTargetMode] = useState("");
   const [switchOpen, setSwitchOpen] = useState(false);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "SystemSettingChanged" : null);
   const [switchReason, setSwitchReason] = useState("");
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -287,8 +288,8 @@ export function CompanySignInPage() {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={tEn("companySignIn.meaning", { key: SSO_MODE_SETTING_KEY, oldValue: overview.mode, newValue: selectedMode, reason: switchReason.trim() })}
-        meaningStatementTranslation={t("companySignIn.meaning", { key: SSO_MODE_SETTING_KEY, oldValue: overview.mode, newValue: selectedMode, reason: switchReason.trim() })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("companySignIn.meaning", { key: SSO_MODE_SETTING_KEY, oldValue: overview.mode, newValue: selectedMode, reason: switchReason.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

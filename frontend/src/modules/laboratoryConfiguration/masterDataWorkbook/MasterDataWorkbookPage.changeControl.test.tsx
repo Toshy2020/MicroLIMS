@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import { MasterDataWorkbookPage } from "./MasterDataWorkbookPage";
 import type { WorkbookReport } from "./types";
 
@@ -59,14 +60,23 @@ async function chooseFileAndCheck(user: ReturnType<typeof userEvent.setup>) {
 async function signAndLoad(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /Load and sign/ }));
   const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByText("Master data changed");
   await user.type(within(dialog).getByLabelText(/^Password/), "pw-1");
   await user.click(within(dialog).getByRole("button", { name: "Sign" }));
 }
 
 beforeEach(() => {
+  startNewLabsSession();
   localStorage.clear();
   seedAuth(["Quality.View", "MasterData.Manage"]);
-  http.get.mockImplementation(() => ok([]));
+  http.get.mockImplementation((url: string) =>
+    url === "/signature-meanings"
+      ? ok({
+          MasterDataChanged: "Master data changed",
+          Reviewed: "I have reviewed the test data and confirm it is complete and accurate."
+        })
+      : ok([])
+  );
   lookup.listApproved.mockResolvedValue([
     { id: 1, number: "CC-2026-0004", type: "ChangeControl", title: "Load the new specifications", status: "ApprovedForImplementation", sectionId: 1, sectionName: "FP", version: 1 }
   ]);
@@ -155,5 +165,41 @@ describe("MasterDataWorkbookPage change control number", () => {
     expect(await screen.findByText("This laboratory requires an approved change control for this change.")).toBeTruthy();
     expect(screen.getByText(/enter its number in the change control field/)).toBeTruthy();
     expect(http.post.mock.calls.filter(([url]) => String(url).endsWith("/import"))).toHaveLength(1);
+  });
+
+  it("shows recorded meaning and context for both load and verify signatures", async () => {
+    const user = userEvent.setup();
+    http.get.mockImplementation((url: string) => {
+      if (url === "/signature-meanings") {
+        return ok({
+          MasterDataChanged: "Master data changed",
+          Reviewed: "I have reviewed the test data and confirm it is complete and accurate."
+        });
+      }
+      return ok([
+        {
+          id: 9,
+          importedAt: "2026-11-10T10:00:00Z",
+          importedBy: "Head One",
+          fileName: "specs.xlsx",
+          status: "Loaded",
+          verifiedBy: null,
+          sheets: [{ sheet: "Specifications", created: 2, unchanged: 0, errors: 0 }],
+          itemsWithoutSpecifications: []
+        }
+      ]);
+    });
+    http.post.mockImplementation(() => ok(clean));
+    mount();
+
+    await chooseFileAndCheck(user);
+    await user.click(screen.getByRole("button", { name: /Load and sign/ }));
+    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am loading this master data workbook into MicroLIMS.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Verify" }));
+    expect((await screen.findByText("I have reviewed the test data and confirm it is complete and accurate.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I verified this load against the approved source documents.")).toBeTruthy();
   });
 });

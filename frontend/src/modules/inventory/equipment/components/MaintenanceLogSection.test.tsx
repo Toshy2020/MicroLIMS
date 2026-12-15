@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { MaintenanceLogSection } from "./MaintenanceLogSection";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import type { MaintenanceLogEntryResponse } from "../types/equipmentTypes";
@@ -9,6 +12,10 @@ vi.mock("../../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Alice", username: "alice", role: "Analyst" })
 }));
 
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
+
 vi.mock("../services/EquipmentPlanService", () => ({
   EquipmentPlanService: {
     getMaintenanceLog: vi.fn(),
@@ -16,6 +23,13 @@ vi.mock("../services/EquipmentPlanService", () => ({
     addLogEntry: vi.fn()
   }
 }));
+
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    MaintenanceEntryVoided: "Maintenance entry voided"
+  } as SignatureMeaningCatalogue);
+});
 
 afterEach(() => {
   cleanup();
@@ -100,15 +114,17 @@ describe("MaintenanceLogSection", () => {
     fireEvent.click(continueBtn);
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Maintenance entry voided")).closest('[role="alert"]')).toBeTruthy();
     expect(
       screen.getByText("I am voiding logbook entry #1 for EQ-001. Reason: Logged on wrong instrument.")
     ).toBeTruthy();
 
+    const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
-    fireEvent.change(passwordInput, { target: { value: "ValidPassword123!" } });
+    await user.type(passwordInput, "ValidPassword123!");
 
     const signBtn = screen.getByRole("button", { name: "Sign" });
-    fireEvent.click(signBtn);
+    await user.click(signBtn);
 
     await waitFor(() => {
       expect(EquipmentPlanService.voidLogEntry).toHaveBeenCalledWith(1, {

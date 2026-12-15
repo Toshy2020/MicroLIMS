@@ -4,6 +4,7 @@ import { Trans } from "react-i18next";
 import { DateField } from "../../../components/DateField";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { Ltr } from "../../../components/Ltr";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useAuth, useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
@@ -41,6 +42,11 @@ export function OccurrenceDialog({
   const [newTarget, setNewTarget] = useState("");
   const [newEnd, setNewEnd] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(
+    signing && mode !== "view"
+      ? (mode === "skip" ? "MonitoringOccurrenceSkipped" : "MonitoringOccurrenceWindowChanged")
+      : null
+  );
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (id: number) => {
@@ -67,14 +73,7 @@ export function OccurrenceDialog({
   const trimmedReason = reason.trim();
   const formComplete = trimmedReason.length >= MIN_REASON && (mode !== "window" || !!newEnd);
 
-  // Recorded statement stays English; Arabic translation is shown alongside it in SignatureDialog.
-  const meaning = summary
-    ? mode === "skip"
-      ? `I am skipping ${summary.target} (${periodLabel(summary.periodKey)}). It will be removed from the work due and cannot be undone. Reason: ${trimmedReason}`
-      : `I am changing the window of ${summary.target} (${periodLabel(summary.periodKey)})${newTarget ? ` so that it is due on ${newTarget}` : ""} and ends on ${newEnd}. Reason: ${trimmedReason}`
-    : "";
-
-  const meaningTranslation = summary
+  const context = summary
     ? mode === "skip"
       ? t("occurrence.skipSignatureMeaning", {
           target: summary.target,
@@ -231,8 +230,8 @@ export function OccurrenceDialog({
 
       <SignatureDialog
         open={signing}
-        meaningStatement={meaning}
-        meaningStatementTranslation={meaningTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         requireSecondSigner={mode === "window"}
         secondSignerHint={t("commonFields.secondSignerHint")}
         onCancel={() => setSigning(false)}

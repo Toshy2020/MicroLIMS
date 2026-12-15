@@ -3,8 +3,9 @@ import {
   Alert, Box, Button, Chip, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography
 } from "@mui/material";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../../i18n";
+import { useTranslation } from "../../../../i18n";
 import { AppliedLimit, ApplyLimitItem, LimitTarget } from "../../types/controlChartTypes";
 import { fmt } from "./SpcCharts";
 
@@ -42,6 +43,7 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(open && signing ? "MasterDataChanged" : null);
 
   const key = (c: ApplyCandidate) => `${c.target.kind}:${c.target.configurationId}`;
 
@@ -157,8 +159,8 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
 
       <SignatureDialog
         open={open && signing}
-        meaningStatement={i18n.getFixedT("en", "reports")("controlChart.applyLimits.signatureMeaning", { count: items.length })}
-        meaningStatementTranslation={t("controlChart.applyLimits.signatureMeaning", { count: items.length })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("controlChart.applyLimits.signatureMeaning", { count: items.length })}
         onCancel={() => setSigning(false)}
         onConfirm={async (password) => {
           const applied = await onSubmit(items, reason.trim(), password);

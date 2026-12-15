@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import { toast } from "sonner";
 import { FormDialog } from "../../components/lab";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useTranslation } from "../../i18n";
 import {
@@ -62,6 +63,7 @@ export function QualifyDialog({
   const [attachments, setAttachments] = useState<File[]>([]);
   const [fieldErrors, setFieldErrors] = useState<{ evidence?: string; qualifiedOn?: string }>({});
   const [signingOpen, setSigningOpen] = useState(false);
+  const meaning = useSignatureMeaning(signingOpen ? "AnalystQualified" : null);
 
   const resetAndClose = () => {
     setBasis("ObservedPractice");
@@ -218,8 +220,8 @@ export function QualifyDialog({
 
       <SignatureDialog
         open={signingOpen}
-        meaningStatement={t("qualify.meaningStatement", { lng: "en" })}
-        meaningStatementTranslation={t("qualify.meaningStatementAr")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("qualify.meaningStatement")}
         onCancel={() => setSigningOpen(false)}
         onConfirm={handleSignConfirm}
       />

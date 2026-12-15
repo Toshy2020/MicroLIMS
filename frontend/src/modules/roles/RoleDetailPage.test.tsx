@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { RoleDetailPage } from "./RoleDetailPage";
 import { RoleService, RoleDetail } from "./services/RoleService";
 import { UserService } from "../users/services/UserService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("./services/RoleService", () => ({
   RoleService: {
     getById: vi.fn(), getAllPermissions: vi.fn(), getSodRules: vi.fn(),
@@ -39,6 +45,11 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    RolePermissionsChanged: "Role permissions changed",
+    RoleDeleted: "Role deleted"
+  } as SignatureMeaningCatalogue);
   vi.mocked(RoleService.getById).mockResolvedValue(role);
   vi.mocked(RoleService.getAllPermissions).mockResolvedValue([]);
   vi.mocked(RoleService.getSodRules).mockResolvedValue({ administrationCodes: [], gxpExecutionAndApprovalCodes: [] });
@@ -61,15 +72,18 @@ describe("RoleDetailPage reasons and signatures", () => {
   });
 
   it("signs a permission edit with the reason and password", async () => {
+    const user = userEvent.setup();
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Grant audit view" }));
-    fireEvent.change(screen.getByLabelText(/Reason for Change/), { target: { value: "Training access" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(await screen.findByRole("button", { name: "Grant audit view" }));
+    await user.type(screen.getByLabelText(/Reason for Change/), "Training access");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(RoleService.updatePermissions).not.toHaveBeenCalled();
     await screen.findByText("Electronic Signature");
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "my-password" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText('I am changing the permissions of the role "QC Trainee". Reason: Training access')).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "my-password");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalledWith(9, ["Audit.View"], "Training access", "my-password"));
   });
@@ -87,19 +101,22 @@ describe("RoleDetailPage reasons and signatures", () => {
   });
 
   it("deletes a role only with a reason and a signature", async () => {
+    const user = userEvent.setup();
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Role" }));
+    await user.click(await screen.findByRole("button", { name: "Delete Role" }));
     const dialog = await screen.findByRole("dialog");
     const next = within(dialog).getByRole("button", { name: "Continue to Sign" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
 
-    fireEvent.change(within(dialog).getByLabelText(/Reason for Deletion/), { target: { value: "Role retired" } });
-    fireEvent.click(next);
+    await user.type(within(dialog).getByLabelText(/Reason for Deletion/), "Role retired");
+    await user.click(next);
 
     expect(RoleService.remove).not.toHaveBeenCalled();
     await screen.findByText("Electronic Signature");
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "my-password" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    expect((await screen.findByText("Role deleted")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText('I am deleting the role "QC Trainee". Reason: Role retired')).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "my-password");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(RoleService.remove).toHaveBeenCalledWith(9, "Role retired", "my-password"));
   });

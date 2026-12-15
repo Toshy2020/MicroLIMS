@@ -1,11 +1,23 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { ApplyCandidate, ApplyLimitsDialog } from "./ApplyLimitsDialog";
 
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Head One", username: "head", role: "SectionHead" })
 }));
 
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    MasterDataChanged: "Master data changed"
+  } as SignatureMeaningCatalogue);
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const candidate: ApplyCandidate = {
@@ -48,10 +60,15 @@ describe("ApplyLimitsDialog", () => {
     fireEvent.change(screen.getByLabelText("New action limit for Filling Room"), { target: { value: "12" } });
     expect(screen.getByText("Override")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Annual review" } });
-    fireEvent.click(screen.getByRole("button", { name: /Sign & apply/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Sign & apply/ }));
 
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(
+      screen.getByText("I approve replacing the alert and action limits of 1 configuration(s) with the values shown, derived from the trend analysis.")
+    ).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(
       [{ kind: "RoomTestConfiguration", configurationId: 7, version: 3, subjectName: "Filling Room", alertLimit: 6, actionLimit: 12 }],

@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PageHeader } from "../../components/PageHeader";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { RoleService, RoleRecord, PermissionRecord, SodRules } from "./services/RoleService";
 import { PermissionMatrix } from "./components/PermissionMatrix";
@@ -16,7 +17,7 @@ import { formatRoleName } from "../../utils/userDisplay";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 
 const BASE_TYPES: RoleType[] = ["SystemAdministrator", "SectionHead", "Reviewer", "Analyst", "QcManager", "Qa", "RdManager"];
 const STEP_KEYS = ["name", "baseType", "permissions", "review"] as const;
@@ -42,6 +43,7 @@ export function CreateRolePage() {
   const [submitting, setSubmitting] = useState(false);
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "RolePermissionsChanged" : null);
   // Kept so a refused password can be retried without creating the role twice.
   const [createdId, setCreatedId] = useState<number | null>(null);
 
@@ -275,8 +277,8 @@ export function CreateRolePage() {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "roles")("create.signatureMeaning", { name, count: checkedCodes.size, reason: reason.trim() })}
-        meaningStatementTranslation={t("create.signatureMeaning", { name, count: checkedCodes.size, reason: reason.trim() })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("create.signatureMeaning", { name, count: checkedCodes.size, reason: reason.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={confirmSignature}
       />

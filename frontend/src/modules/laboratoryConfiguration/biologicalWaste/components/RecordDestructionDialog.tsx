@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { i18n, useTranslation } from "../../../../i18n";
+import { useTranslation } from "../../../../i18n";
 import {
   Alert, Box, Button, Checkbox, IconButton, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography
@@ -8,6 +8,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { DateTimeField24 } from "../../../../components/DateTimeField24";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { masterDataOptions } from "../../../../services/masterDataOptions";
 import { EquipmentConfigurationService, type AutoclaveProgram } from "../../masterDataSimple/services/EquipmentConfigurationService";
@@ -56,6 +57,7 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "BiologicalWasteDestroyed" : null);
 
   useEffect(() => {
     if (!open) return;
@@ -268,11 +270,8 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "labConfig")("biologicalWaste.dialog.signatureMeaning", {
-          count: itemCount,
-          cycle: cycleNumber.trim()
-        })}
-        meaningStatementTranslation={t("biologicalWaste.dialog.signatureMeaning", {
+        meaningStatement={meaning.text ?? ""}
+        context={t("biologicalWaste.dialog.signatureMeaning", {
           count: itemCount,
           cycle: cycleNumber.trim()
         })}

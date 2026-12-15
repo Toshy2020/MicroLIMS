@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AccessReviewPage } from "./AccessReviewPage";
 import { AccessReviewDetail, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry } from "./services/AccessReviewService";
@@ -12,9 +14,14 @@ vi.mock("./services/AccessReviewService", async (importOriginal) => {
     AccessReviewService: { list: vi.fn(), get: vi.fn(), generate: vi.fn(), addFinding: vi.fn(), updateFinding: vi.fn(), sign: vi.fn(), exportCsv: vi.fn() }
   };
 });
+vi.mock("../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Quinn QA", username: "qa", role: "Reviewer" }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({ AccessReviewSigned: "Access review signed" } as SignatureMeaningCatalogue);
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const summary = { totalUsers: 3, activeUsers: 2, inactiveUsers: 1, dormantUsers: 1, neverLoggedInUsers: 0, sodConflictUsers: 1 };
@@ -126,12 +133,15 @@ describe("AccessReviewPage", () => {
   });
 
   it("signs with the conclusion and password", async () => {
+    const u = userEvent.setup();
     await openReview();
     vi.mocked(AccessReviewService.sign).mockResolvedValue(detail({ status: "Signed", reviewerName: "Quinn QA", signedAt: "2026-10-28T11:00:00Z", conclusion: "Appropriate" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sign review" }));
-    fireEvent.change(await screen.findByLabelText("Conclusion"), { target: { value: "Appropriate" } });
-    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "Secret#1" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await u.click(screen.getByRole("button", { name: "Sign review" }));
+    expect((await screen.findByText("Access review signed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I have reviewed this access review report and its findings and attest to the conclusion below.")).toBeTruthy();
+    await u.type(screen.getByLabelText("Conclusion"), "Appropriate");
+    await u.type(screen.getByLabelText(/Password/), "Secret#1");
+    await u.click(screen.getByRole("button", { name: /^Sign$/ }));
     await waitFor(() => expect(AccessReviewService.sign).toHaveBeenCalledWith(7, "Secret#1", "Appropriate"));
     expect(await screen.findByText(/Signed by Quinn QA/)).toBeTruthy();
     // A signed review offers neither signing nor findings.

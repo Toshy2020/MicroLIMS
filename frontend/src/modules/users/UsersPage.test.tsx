@@ -5,10 +5,15 @@ import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { UsersPage } from "./UsersPage";
 import { UserService, UserRecord } from "./services/UserService";
 import { RoleService } from "../roles/services/RoleService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("./services/UserService", () => ({
   UserService: {
     getAll: vi.fn(), create: vi.fn(), updateProfile: vi.fn(), changeRole: vi.fn(), setStatus: vi.fn(),
@@ -26,6 +31,10 @@ const target: UserRecord = {
 };
 
 beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    UserRoleChanged: "User role changed"
+  } as SignatureMeaningCatalogue);
   vi.mocked(UserService.getAll).mockResolvedValue([target]);
   vi.mocked(RoleService.getAll).mockResolvedValue([
     { id: 3, name: "Reviewer", description: null, type: "Reviewer", isSystemRole: true, isActive: true },
@@ -55,6 +64,7 @@ async function sign(password: string) {
   const user = userEvent.setup();
   const dialogs = screen.getAllByRole("dialog");
   const top = dialogs[dialogs.length - 1];
+  await within(top).findByText("User role changed");
   await user.type(within(top).getByLabelText(/^Password/), password);
   await user.click(within(top).getByRole("button", { name: "Sign" }));
 }
@@ -138,6 +148,8 @@ describe("UsersPage reasons and signatures", () => {
     expect(UserService.changeRole).not.toHaveBeenCalled();
     const signature = await screen.findByText("Electronic Signature");
     expect(signature).toBeTruthy();
+    expect((await screen.findByText("User role changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am changing the role of janalyst to Analyst. Reason: Promotion")).toBeTruthy();
     await sign("my-password");
 
     await waitFor(() => expect(UserService.changeRole).toHaveBeenCalledWith(2, 4, "Promotion", "my-password"));

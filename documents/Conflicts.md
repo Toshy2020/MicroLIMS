@@ -1457,12 +1457,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-251
 - **Area:** Electronic signature meaning (G2)
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** Signature dialogs show client-composed meaning statements that differ from the recorded `ReportVocabulary` meaning on 54 screen files (56 usages; inventory: G2). Sample review and decision dialogs were fixed in W2 G2. Of 75 usages, 8 are Same, 56 Different, 11 Server-served already and 0 No signature record.
 - **What the other source says:** `CLAUDE.md` Rule 3.3.5 requires the backend to generate and bind signature content and the human-readable record to manifest its meaning.
 - **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
-- **Decision:** Open for user and Site QA review of the G2 inventory.
-- **Date:** 2026-12-12
+- **Decision:** All 56 differing dialogs now show the recorded `ReportVocabulary` meaning of the code their endpoint records, served by `GET api/signature-meanings`; the sentence each dialog composed before (record, values, reason) is shown as context, and signing is disabled while the meaning cannot be loaded. The due-titrant path shows both recorded meanings. User decision, 2026-12-15.
+- **Date:** 2026-12-15
 
 ### CONF-252
 - **Area:** RPT

@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { EquipmentPlanPanel } from "./EquipmentPlanPanel";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import type { EquipmentPlanPreview, EquipmentPlanRevision } from "../types";
@@ -9,6 +12,10 @@ let currentUserId = 5;
 vi.mock("../../../contexts/AuthContext", () => ({
   useHasPermission: () => true,
   useAuth: () => ({ fullName: "Test User", username: "testuser", role: "SectionHead", userId: currentUserId })
+}));
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 
 vi.mock("../services/EquipmentPlanService", () => ({
@@ -45,7 +52,11 @@ const preview: EquipmentPlanPreview = {
 
 describe("EquipmentPlanPanel", () => {
   beforeEach(() => {
+    startNewLabsSession();
     currentUserId = 5;
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      EquipmentPlanApproved: "Equipment plan approved"
+    } as SignatureMeaningCatalogue);
     vi.mocked(EquipmentPlanService.getRevisions).mockResolvedValue([draft]);
     vi.mocked(EquipmentPlanService.getPreview).mockResolvedValue(preview);
     vi.mocked(EquipmentPlanService.approve).mockResolvedValue(draft);
@@ -73,13 +84,15 @@ describe("EquipmentPlanPanel", () => {
     const signBtn = (await screen.findByRole("button", { name: "Continue to sign" })) as HTMLButtonElement;
     expect(signBtn.disabled).toBe(false);
 
-    fireEvent.click(signBtn);
+    const user = userEvent.setup();
+    await user.click(signBtn);
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Equipment plan approved")).closest('[role="alert"]')).toBeTruthy();
     expect(screen.getByText(/I am approving the 2026 equipment calibration and maintenance plan/)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "secret123" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/), "secret123");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => {
       expect(EquipmentPlanService.approve).toHaveBeenCalledWith(12, "secret123", undefined);

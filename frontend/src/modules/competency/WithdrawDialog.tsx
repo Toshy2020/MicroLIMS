@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useTranslation } from "../../i18n";
 import {
@@ -27,6 +28,7 @@ export function WithdrawDialog({
   onWithdrawn
 }: WithdrawDialogProps) {
   const { t } = useTranslation("competency");
+  const meaning = useSignatureMeaning(open ? "AnalystQualificationWithdrawn" : null);
   const [reason, setReason] = useState("");
 
   const handleCancel = () => {
@@ -54,12 +56,8 @@ export function WithdrawDialog({
       commentLabel={t("withdraw.reasonLabel")}
       comment={reason}
       onCommentChange={setReason}
-      meaningStatement={t("withdraw.meaningStatement", {
-        lng: "en",
-        analyst: analystName,
-        test: testLabel
-      })}
-      meaningStatementTranslation={t("withdraw.meaningStatementAr", {
+      meaningStatement={meaning.text ?? ""}
+      context={t("withdraw.meaningStatement", {
         analyst: analystName,
         test: testLabel
       })}

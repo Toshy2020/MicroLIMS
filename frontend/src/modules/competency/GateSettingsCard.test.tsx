@@ -6,9 +6,14 @@ import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { GateSettingsCard } from "./GateSettingsCard";
 import { competencyService } from "../../services/competencyService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../../services/competencyService", () => ({
   competencyService: {
     getSettings: vi.fn(),
@@ -32,9 +37,13 @@ function renderCard() {
 
 describe("GateSettingsCard", () => {
   beforeEach(() => {
+    startNewLabsSession();
     localStorage.clear();
     localStorage.setItem("microlims_full_name", "Hana Head");
     localStorage.setItem("microlims_role", "SectionHead");
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      CompetencyGateChanged: "Competency gate changed"
+    } as SignatureMeaningCatalogue);
     vi.mocked(competencyService.getSettings).mockResolvedValue({
       sectionId: 1,
       gateEnabled: false,
@@ -97,6 +106,8 @@ describe("GateSettingsCard", () => {
     await user.click(screen.getByRole("button", { name: "Turn Gate On" }));
 
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Competency gate changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am enabling the competency gate for this laboratory section.")).toBeTruthy();
     await user.type(screen.getByLabelText(/Reason for changing gate/i), "All analysts qualified");
     await user.type(screen.getByLabelText(/Password/i), "Secret123!");
     await user.click(screen.getByRole("button", { name: "Sign" }));

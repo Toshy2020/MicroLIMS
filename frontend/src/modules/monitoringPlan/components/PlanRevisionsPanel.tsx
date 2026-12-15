@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/ma
 import { Trans } from "react-i18next";
 import { DateField } from "../../../components/DateField";
 import { Ltr } from "../../../components/Ltr";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
@@ -22,6 +23,7 @@ export function PlanRevisionsPanel({ year, onApproved }: { year: number; onAppro
   const [revisions, setRevisions] = useState<PlanRevision[]>([]);
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(preview?.revision && signing ? "MonitoringPlanApproved" : null);
   const [reason, setReason] = useState("");
   const [goLive, setGoLive] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -202,8 +204,8 @@ export function PlanRevisionsPanel({ year, onApproved }: { year: number; onAppro
       {draft && (
         <SignatureDialog
           open={signing}
-          meaningStatement={`I am approving the ${year} monitoring plan (revision ${draft.revisionNumber}), which starts on ${draft.effectiveFrom} with ${draft.occurrenceCount} new occurrence(s).${trimmedReason ? ` Reason: ${trimmedReason}` : ""}`}
-          meaningStatementTranslation={t("plan.signatureMeaning", {
+          meaningStatement={meaning.text ?? ""}
+          context={t("plan.signatureMeaning", {
             year,
             rev: draft.revisionNumber,
             date: draft.effectiveFrom,

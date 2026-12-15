@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import {
   AccessReviewDetail, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry, FINDING_KINDS, FindingAction
@@ -53,6 +54,7 @@ export function AccessReviewPage() {
   const [findingError, setFindingError] = useState<string | null>(null);
 
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "AccessReviewSigned" : null);
   const [conclusion, setConclusion] = useState("");
 
   const loadList = useCallback(() => {
@@ -375,8 +377,8 @@ export function AccessReviewPage() {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "admin")("accessReview.signatureMeaning")}
-        meaningStatementTranslation={t("accessReview.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("accessReview.signatureMeaning")}
         showComment
         commentLabel={t("accessReview.conclusion")}
         comment={conclusion}

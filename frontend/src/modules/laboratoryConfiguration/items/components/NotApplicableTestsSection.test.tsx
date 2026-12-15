@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../../theme";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { NotApplicableTestsSection } from "./NotApplicableTestsSection";
 import { NotApplicableTestService, NotApplicableTestDto } from "../services/NotApplicableTestService";
 import { PERMISSIONS } from "../../../../routes/routes";
@@ -21,6 +24,10 @@ vi.mock("../../../../contexts/AuthContext", () => ({
   },
 }));
 
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(),
+}));
+
 vi.mock("../services/NotApplicableTestService", () => ({
   NotApplicableTestService: {
     listForItem: vi.fn(),
@@ -34,7 +41,13 @@ vi.mock("../services/NotApplicableTestService", () => ({
 describe("NotApplicableTestsSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    startNewLabsSession();
     mockPermissions = [];
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      NotApplicableHeadApproved: "Not applicable head approved",
+      NotApplicableFinalApproved: "Not applicable final approved",
+      NotApplicableWithdrawn: "Not applicable withdrawn",
+    } as SignatureMeaningCatalogue);
   });
 
   afterEach(() => {
@@ -237,23 +250,26 @@ describe("NotApplicableTestsSection", () => {
     });
 
     // Click Withdraw
-    fireEvent.click(screen.getByText("Withdraw"));
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Withdraw"));
 
     // SignatureDialog is shown
     expect(screen.getByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("Not applicable withdrawn")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am withdrawing the not-applicable test declaration for 'Assay by HPLC'.")).toBeTruthy();
 
     // The reason is required: with a password but no reason, Sign stays disabled
     const passwordInput = screen.getByLabelText(/^Password/i);
-    fireEvent.change(passwordInput, { target: { value: "ValidPassword123!" } });
+    await user.type(passwordInput, "ValidPassword123!");
     const signBtn = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
     expect(signBtn.disabled).toBe(true);
 
     const commentInput = screen.getByLabelText(/Reason \(required\)/i);
-    fireEvent.change(commentInput, { target: { value: "Wrong specification declared" } });
+    await user.type(commentInput, "Wrong specification declared");
     expect(signBtn.disabled).toBe(false);
 
     // Click Sign
-    fireEvent.click(signBtn);
+    await user.click(signBtn);
 
     await waitFor(() => {
       expect(NotApplicableTestService.withdraw).toHaveBeenCalledWith(
@@ -262,5 +278,50 @@ describe("NotApplicableTestsSection", () => {
         "Wrong specification declared"
       );
     });
+  });
+
+  it("shows recorded meaning and context for head approval and final approval", async () => {
+    const user = userEvent.setup();
+    mockPermissions = [PERMISSIONS.NOT_APPLICABLE_TESTS_MANAGE, PERMISSIONS.NOT_APPLICABLE_TESTS_FINAL_APPROVE];
+    const base: NotApplicableTestDto = {
+      id: 105,
+      itemId: 1,
+      grade: null,
+      testCode: "TEST-01",
+      testDisplayName: "Assay by HPLC",
+      justification: "Justification",
+      criticality: "Non-critical",
+      immediateAction: "None",
+      longTermAction: "None",
+      reference: null,
+      status: "Draft",
+      headSignatureId: null,
+      finalSignatureId: null,
+      createdByUserId: 1,
+      createdAt: "2026-11-01T10:00:00Z",
+      headSignedBy: null,
+      headSignedAt: null,
+      finalSignedBy: null,
+      finalSignedAt: null,
+    };
+    vi.mocked(NotApplicableTestService.listForItem).mockResolvedValue([
+      base,
+      { ...base, id: 106, testCode: "TEST-02", testDisplayName: "Related Substances", status: "HeadApproved" },
+    ]);
+
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <NotApplicableTestsSection itemId={1} assignedTests={dummyAssignedTests} grades={dummyGrades} />
+      </ThemeProvider>
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Approve (Section Head)" }));
+    expect((await screen.findByText("Not applicable head approved")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I approve the test 'Assay by HPLC' as not applicable (Section Head).")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Approve (QC Manager)" }));
+    expect((await screen.findByText("Not applicable final approved")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I grant final approval for the test 'Related Substances' as not applicable (QC Manager).")).toBeTruthy();
   });
 });

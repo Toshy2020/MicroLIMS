@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import { lightTheme } from "../../../theme";
 import { i18n } from "../../../i18n";
 import { resetUiStateCache } from "../../../hooks/useUiState";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import { uiStateService } from "../../../services/uiStateService";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -33,6 +35,10 @@ vi.mock("../../../services/apiClient", () => ({
     delete: vi.fn()
   },
   ifMatch: vi.fn((version: number) => ({ headers: { "If-Match": String(version) } }))
+}));
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
 }));
 
 vi.mock("../../../services/uiStateService", () => ({
@@ -190,6 +196,11 @@ async function prepareMediaLot(user: ReturnType<typeof userEvent.setup>) {
 // The remembered-tab store is answered for every test in this file.
 beforeEach(() => {
   resetUiStateCache();
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    Approved: "I approve the release of this record for its intended use.",
+    Rejected: "I reject this record; it does not conform to specification."
+  } as SignatureMeaningCatalogue);
   vi.mocked(uiStateService.getAll).mockResolvedValue({});
   vi.mocked(uiStateService.set).mockResolvedValue(undefined);
 });
@@ -354,5 +365,50 @@ describe("MediaPage tabs", () => {
     } finally {
       await i18n.changeLanguage("en");
     }
+  });
+});
+
+describe("MediaPage release signatures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    resetUiStateCache();
+    startNewLabsSession();
+    seedPermissions([PERMISSIONS.MEDIA_RELEASE]);
+    vi.mocked(uiStateService.getAll).mockResolvedValue({});
+    vi.mocked(uiStateService.set).mockResolvedValue(undefined);
+    vi.mocked(MediaPreparationService.getAll).mockResolvedValue([preparedLot]);
+    vi.mocked(MediaPreparationService.getAwaitingApproval).mockResolvedValue([preparedLot]);
+    vi.mocked(MediaEvaluationService.getAll).mockResolvedValue([]);
+    vi.mocked(masterDataOptions.getMaterials).mockResolvedValue([]);
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: null } });
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      Approved: "I approve the release of this record for its intended use.",
+      Rejected: "I reject this record; it does not conform to specification."
+    } as SignatureMeaningCatalogue);
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetUiStateCache();
+    localStorage.clear();
+  });
+
+  it("shows recorded meaning and context for release and reject decisions", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText("ML-2026-0099")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /Row actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /Release/i }));
+    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am releasing media lot ML-2026-0099 for use in routine testing.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: /Row actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /Reject/i }));
+    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am rejecting media lot ML-2026-0099.")).toBeTruthy();
   });
 });

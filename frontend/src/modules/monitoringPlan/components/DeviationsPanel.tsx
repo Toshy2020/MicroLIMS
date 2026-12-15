@@ -6,6 +6,7 @@ import {
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { Ltr } from "../../../components/Ltr";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
@@ -42,12 +43,6 @@ const CLOSURE_KEY: Record<DeviationClosure, string> = {
   Investigated: "deviations.closure.Investigated"
 };
 
-const CLOSURE_ENGLISH: Record<DeviationClosure, string> = {
-  NotApplicableBeforeGoLive: "Not applicable: it was before the plan went live",
-  Justified: "Explained and accepted",
-  Investigated: "Investigated: follow-up done or not needed"
-};
-
 // Missed occurrences and results over the action limit, with the closing of
 // them. The plan opens them by itself; a person closes them with a reason and
 // two signatures.
@@ -66,6 +61,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   const [closure, setClosure] = useState<DeviationClosure>("Justified");
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "MonitoringDeviationClosed" : null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -116,9 +112,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   }, t("errors.scanFailed"));
 
   const trimmedReason = reason.trim();
-  // Recorded statement stays English; Arabic translation is shown alongside it in SignatureDialog.
-  const closureMeaning = `I am closing ${chosen.length} monitoring deviation(s) as "${CLOSURE_ENGLISH[closure]}". Reason: ${trimmedReason}`;
-  const closureMeaningTranslation = t("deviations.signatureMeaning", {
+  const closureContext = t("deviations.signatureMeaning", {
     count: chosen.length,
     closure: t(CLOSURE_KEY[closure]),
     reason: trimmedReason
@@ -344,8 +338,8 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
 
       <SignatureDialog
         open={signing}
-        meaningStatement={closureMeaning}
-        meaningStatementTranslation={closureMeaningTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={closureContext}
         requireSecondSigner
         secondSignerHint={t("commonFields.secondSignerHint")}
         onCancel={() => setSigning(false)}

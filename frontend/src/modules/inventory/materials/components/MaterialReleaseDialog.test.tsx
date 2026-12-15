@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { MaterialReleaseDialog } from "./MaterialReleaseDialog";
 import { MaterialService } from "../services/MaterialService";
@@ -9,9 +11,20 @@ import type { MaterialItem } from "../types/materialTypes";
 vi.mock("../../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Head One", username: "head", role: "SectionHead" })
 }));
+vi.mock("../../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../services/MaterialService", () => ({
   MaterialService: { release: vi.fn() }
 }));
+
+beforeEach(() => {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    Approved: "I approve the release of this record for its intended use.",
+    Rejected: "I reject this record; it does not conform to specification."
+  } as SignatureMeaningCatalogue);
+});
 
 afterEach(() => {
   cleanup();
@@ -51,6 +64,7 @@ describe("MaterialReleaseDialog", () => {
 
     await userEvent.click(continueButton());
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
     expect(screen.getByText(/I am releasing Egg Yolk Tellurite Emulsion \(lot L-77\) for use/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText(/Password/), "secret");
     await userEvent.click(screen.getByRole("button", { name: "Sign" }));
@@ -70,7 +84,9 @@ describe("MaterialReleaseDialog", () => {
     await userEvent.click(screen.getByLabelText("Reject"));
     await userEvent.type(screen.getByLabelText(/^Comment/), "Seal was broken");
     await userEvent.click(continueButton());
-    await userEvent.type(await screen.findByLabelText(/Password/), "secret");
+    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText(/I am rejecting Egg Yolk Tellurite Emulsion \(lot L-77\); it can't be used\. Comment: Seal was broken/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(/Password/), "secret");
     await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     expect(await screen.findByText("The person who received this lot can't release it.")).toBeTruthy();

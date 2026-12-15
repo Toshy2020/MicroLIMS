@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, TextField, Typography } from "@mui/material";
 import type { TFunction } from "i18next";
-import { i18n, useTranslation } from "../../../../i18n";
+import { useTranslation } from "../../../../i18n";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { MaterialService } from "../services/MaterialService";
 import type { MaterialItem } from "../types/materialTypes";
@@ -16,8 +17,6 @@ interface MaterialReleaseDialogProps {
 
 // Release gate for a lot in a category that needs approval before use. The server refuses the
 // person who received the lot and shows its message in the signature dialog.
-// The recorded meaning of the signature is always the English text; the screen language only adds a translation.
-const tEn = i18n.getFixedT("en", "inventory");
 
 function buildLabel(tf: TFunction, material: MaterialItem): string {
   return tf("materials.release.lotLabel", { name: material.materialName, lot: material.batchNumber });
@@ -33,6 +32,8 @@ export function MaterialReleaseDialog({ open, material, onClose, onSuccess }: Ma
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [comment, setComment] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const approved = decision === "approve";
+  const meaning = useSignatureMeaning(open && signatureOpen && material ? (approved ? "Approved" : "Rejected") : null);
 
   useEffect(() => {
     if (open) {
@@ -44,11 +45,9 @@ export function MaterialReleaseDialog({ open, material, onClose, onSuccess }: Ma
 
   if (!material) return null;
 
-  const approved = decision === "approve";
   const trimmedComment = comment.trim();
   const label = buildLabel(t, material);
-  const meaningStatement = buildMeaning(tEn, buildLabel(tEn, material), approved, trimmedComment);
-  const meaningStatementTranslation = buildMeaning(t, label, approved, trimmedComment);
+  const context = buildMeaning(t, label, approved, trimmedComment);
 
   const handleConfirmSignature = async (password: string) => {
     await MaterialService.release(material.id, { password, approved, comment: trimmedComment || null });
@@ -111,8 +110,8 @@ export function MaterialReleaseDialog({ open, material, onClose, onSuccess }: Ma
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

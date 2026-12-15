@@ -6,9 +6,14 @@ import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { WithdrawDialog } from "./WithdrawDialog";
 import { competencyService } from "../../services/competencyService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../../services/competencyService", () => ({
   competencyService: {
     withdraw: vi.fn()
@@ -36,9 +41,13 @@ function renderDialog(onWithdrawn = vi.fn(), onClose = vi.fn()) {
 
 describe("WithdrawDialog", () => {
   beforeEach(() => {
+    startNewLabsSession();
     localStorage.clear();
     localStorage.setItem("microlims_full_name", "Hana Head");
     localStorage.setItem("microlims_role", "SectionHead");
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      AnalystQualificationWithdrawn: "Analyst qualification withdrawn"
+    } as SignatureMeaningCatalogue);
     vi.mocked(competencyService.withdraw).mockResolvedValue({
       id: 55,
       version: 2,
@@ -81,6 +90,9 @@ describe("WithdrawDialog", () => {
     const user = userEvent.setup();
     const onWithdrawn = vi.fn();
     renderDialog(onWithdrawn);
+
+    expect((await screen.findByText("Analyst qualification withdrawn")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am withdrawing this analyst's qualification for TAMC.")).toBeTruthy();
 
     const signButton = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
     expect(signButton.disabled).toBe(true);

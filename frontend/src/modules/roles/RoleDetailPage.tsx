@@ -9,6 +9,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { PageHeader } from "../../components/PageHeader";
 import { SectionTitle } from "../../components/SectionTitle";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { RoleService, RoleDetail, PermissionRecord, SodRules } from "./services/RoleService";
 import { UserService, UserRecord } from "../users/services/UserService";
@@ -19,12 +20,11 @@ import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
 import { serverMessage } from "../../utils/errorMessage";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 
 export function RoleDetailPage() {
   const { t } = useTranslation("roles");
   const { t: tc } = useTranslation("common");
-  const tEn = i18n.getFixedT("en", "roles");
   const { id } = useParams();
   const navigate = useNavigate();
   const roleId = Number(id);
@@ -45,6 +45,8 @@ export function RoleDetailPage() {
   const [deleteReason, setDeleteReason] = useState("");
   // Permission edits and role deletion are electronically signed (password re-entry).
   const [signing, setSigning] = useState<"permissions" | "delete" | null>(null);
+  const permissionsMeaning = useSignatureMeaning(signing === "permissions" ? "RolePermissionsChanged" : null);
+  const deleteMeaning = useSignatureMeaning(signing === "delete" ? "RoleDeleted" : null);
 
   const { failed: failedLists, fail, reset: resetFailures } = useLoadFailures();
 
@@ -304,15 +306,15 @@ export function RoleDetailPage() {
 
       <SignatureDialog
         open={signing === "permissions"}
-        meaningStatement={tEn("detail.permissionsMeaning", { name: role.name, reason: reason.trim() })}
-        meaningStatementTranslation={t("detail.permissionsMeaning", { name: role.name, reason: reason.trim() })}
+        meaningStatement={permissionsMeaning.text ?? ""}
+        context={t("detail.permissionsMeaning", { name: role.name, reason: reason.trim() })}
         onCancel={() => setSigning(null)}
         onConfirm={confirmPermissionsSignature}
       />
       <SignatureDialog
         open={signing === "delete"}
-        meaningStatement={tEn("detail.deleteMeaning", { name: role.name, reason: deleteReason.trim() })}
-        meaningStatementTranslation={t("detail.deleteMeaning", { name: role.name, reason: deleteReason.trim() })}
+        meaningStatement={deleteMeaning.text ?? ""}
+        context={t("detail.deleteMeaning", { name: role.name, reason: deleteReason.trim() })}
         onCancel={() => setSigning(null)}
         onConfirm={confirmDeleteSignature}
       />

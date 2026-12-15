@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { EquipmentInventoryService } from "../services/EquipmentInventoryService";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
@@ -40,13 +41,14 @@ export function RecordCalibrationDialog({
   onClose,
   onSuccess
 }: Props) {
-  const { t, i18n } = useTranslation("inventory");
+  const { t } = useTranslation("inventory");
   const [documents, setDocuments] = useState<EquipmentDocument[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [selectedDocId, setSelectedDocId] = useState<string>("");
   const [calibratedOn, setCalibratedOn] = useState<string>("");
   const [certificateNextDue, setCertificateNextDue] = useState<string>("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(open && signing ? "CalibrationRecorded" : null);
   const [error, setError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
 
@@ -108,7 +110,6 @@ export function RecordCalibrationDialog({
 
   const selectedDoc = documents.find((d) => d.id.toString() === selectedDocId);
   const fileName = selectedDoc?.originalFileName ?? "";
-  const enT = i18n.getFixedT("en", "inventory");
   const meaningKey = certificateNextDue
     ? "equipment.recordCalibrationDialog.meaningStatementWithNextDue"
     : "equipment.recordCalibrationDialog.meaningStatement";
@@ -118,8 +119,7 @@ export function RecordCalibrationDialog({
     fileName,
     nextDue: certificateNextDue
   };
-  const meaningStatement = enT(meaningKey, meaningParams);
-  const meaningStatementTranslation = t(meaningKey, meaningParams);
+  const context = t(meaningKey, meaningParams);
 
   const handleSignConfirm = async (password: string) => {
     const payload: RecordCalibrationRequest = {
@@ -234,8 +234,8 @@ export function RecordCalibrationDialog({
 
       <SignatureDialog
         open={open && signing}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Button, TextField, Stack } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { ReferenceOrganismService, ReferenceOrganism, REFERENCE_ORGANISM_CODE_PREFIX } from "./services/ReferenceOrganismService";
 
 interface ChangeReferenceOrganismCodeDialogProps {
@@ -17,6 +18,7 @@ export function ChangeReferenceOrganismCodeDialog({ open, strain, onClose, onSuc
   const [newCode, setNewCode] = useState("");
   const [reason, setReason] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signatureOpen && strain ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (open) {
@@ -37,8 +39,7 @@ export function ChangeReferenceOrganismCodeDialog({ open, strain, onClose, onSuc
     newCode: trimmedNewCode,
     reason: trimmedReason
   };
-  const meaningStatement = i18n.getFixedT("en", "masterData")("changeOrganismCode.meaningStatement", meaningParams);
-  const meaningStatementTranslation = t("changeOrganismCode.meaningStatement", meaningParams);
+  const context = t("changeOrganismCode.meaningStatement", meaningParams);
 
   const handleConfirmSignature = async (password: string) => {
     await ReferenceOrganismService.changeCode(strain.id, trimmedNewCode, trimmedReason, password);
@@ -94,8 +95,8 @@ export function ChangeReferenceOrganismCodeDialog({ open, strain, onClose, onSuc
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { Alert, Button, Paper, Stack, Typography } from "@mui/material";
 import { LabPage, RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
 import { SectionTitle } from "../../../components/SectionTitle";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { ChangeControlNumberField, normaliseChangeControlNumber } from "../../../components/ChangeControlNumberField";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -27,6 +28,7 @@ export function MasterDataWorkbookPage() {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [imports, setImports] = useState<MasterDataImport[]>([]);
   const [signing, setSigning] = useState<"load" | MasterDataImport | null>(null);
+  const meaning = useSignatureMeaning(signing === "load" ? "MasterDataChanged" : signing !== null ? "Reviewed" : null);
   const [comment, setComment] = useState("");
   // Optional approved change control for a laboratory whose gate is on (CONF-227); sent with the import only.
   const [changeControlInput, setChangeControlInput] = useState("");
@@ -76,12 +78,10 @@ export function MasterDataWorkbookPage() {
     },
   ];
 
-  // The signed meaning is recorded in English; the page language only adds a translation beside it.
-  const verifyStatement = (i: MasterDataImport, tr: typeof t) =>
+  const verifyStatement = (i: MasterDataImport) =>
     i.itemsWithoutSpecifications.length > 0
-      ? tr("masterDataWorkbook.verifyStatementNote", { items: i.itemsWithoutSpecifications.join(", ") })
-      : tr("masterDataWorkbook.verifyStatement");
-  const enT = i18n.getFixedT("en", "labConfig");
+      ? t("masterDataWorkbook.verifyStatementNote", { items: i.itemsWithoutSpecifications.join(", ") })
+      : t("masterDataWorkbook.verifyStatement");
 
   return (
     <LabPage
@@ -125,12 +125,10 @@ export function MasterDataWorkbookPage() {
 
       <SignatureDialog
         open={signing !== null}
-        meaningStatement={signing === "load" || signing === null
-          ? enT("masterDataWorkbook.loadStatement")
-          : verifyStatement(signing, enT)}
-        meaningStatementTranslation={signing === "load" || signing === null
+        meaningStatement={meaning.text ?? ""}
+        context={signing === "load" || signing === null
           ? t("masterDataWorkbook.loadStatement")
-          : verifyStatement(signing, t)}
+          : verifyStatement(signing)}
         showComment
         comment={comment}
         onCommentChange={setComment}

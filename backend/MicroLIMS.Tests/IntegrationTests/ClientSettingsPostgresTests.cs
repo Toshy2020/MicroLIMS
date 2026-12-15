@@ -124,6 +124,7 @@ public class ClientSettingsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-030")]
     public async Task ClientSettings_ReturnsTheDefault_WhenNothingIsStored()
     {
         await SetStoredRetentionAsync(null);
@@ -141,6 +142,7 @@ public class ClientSettingsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-030")]
     public async Task ClientSettings_ReturnsTheStoredValue_WhenChanged()
     {
         var username = await SeedAnalystAsync();
@@ -161,6 +163,7 @@ public class ClientSettingsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-030")]
     public async Task ClientSettings_FallsBackToTheDefault_WhenTheStoredValueIsOutOfRange()
     {
         var username = await SeedAnalystAsync();
@@ -181,6 +184,7 @@ public class ClientSettingsPostgresTests
     }
 
     [PostgresFact]
+    [Trait("Requirement", "FS-NTF-030")]
     public async Task ClientSettings_WithoutToken_Returns401()
     {
         var (app, client) = await StartHostAsync();

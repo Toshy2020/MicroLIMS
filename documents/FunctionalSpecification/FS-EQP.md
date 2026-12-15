@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-EQP |
 | Title | Equipment configuration and calibration plan functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-EQP-002, FS-EQP-005. |
 
 ## Scope and reading notes
 
@@ -36,8 +37,8 @@
 
 ### FS-EQP-002
 **Satisfies:** URS-EQP-001, URS-EQP-002
-**Function:** Create and edit a configuration item. Inputs: name, code, type, location, set point, calibration due date, vendor, CDS software, connection settings, section. Rules: name and code are required and trimmed; the code must be unique (exact text match); vendor at most 100 characters; for chromatography (HPLC) and ICP-OES types a CDS software value is required, and for every other type it is refused. Create resolves the section with `ResolveSectionForCreateAsync`. Update needs write access, calls `RecordVersion.EnsureCurrent`, and may move the item to another section only through `ResolveSectionForCreateAsync` for the section sent. The set point and calibration due date are overwritten with the values sent. No reason is asked, no password is asked, no calibration evidence is required, and no range is checked on the set point. A set point or due date changed through this method is not written to the set-point history (FS-EQP-003). Changes are audited by the automatic capture.
-**Code:** `backend/MicroLIMS.Application/Services/MasterData/EquipmentMasterDataService.cs` — `CreateEquipmentAsync`, `UpdateEquipmentAsync`
+**Function:** Create and edit a configuration item. Inputs: name, code, type, location, set point, calibration due date, vendor, CDS software, connection settings, section, optional explicit inventory asset link (`EquipmentInventoryId`). Rules: name and code are required and trimmed; the code must be unique (exact text match); vendor at most 100 characters; for chromatography (HPLC) and ICP-OES types a CDS software value is required, and for every other type it is refused. When `EquipmentInventoryId` is supplied, `ValidateEquipmentInventoryLinkAsync` verifies read access to the asset (`EnsureEquipmentInventoryAccessAsync`), checks that the asset exists in `EquipmentInventories`, and refuses if another `Equipment` row is already linked to that asset (`MessageCodes.EquipmentConfigAssetAlreadyLinked`). Create resolves the section with `ResolveSectionForCreateAsync`. Update needs write access, calls `RecordVersion.EnsureCurrent`, and enforces `ChangeReasonGuard.EnsureAsync` (change reason from the `X-Change-Reason` header via `ChangeReasonHeader.Read`): when open work exists for the equipment across any section (`MasterDataUsageService.GetUnscopedOpenWorkCountAsync`), a reason of 10 to 500 characters is required (otherwise optional, but if supplied must be 10 to 500 characters) and is recorded on `AuditLog`. Update may move the item to another section only through `ResolveSectionForCreateAsync` for the section sent. The set point, calibration due date and `EquipmentInventoryId` are overwritten with the values sent. No password is asked, no calibration evidence is required, and no range is checked on the set point. A set point or due date changed through this method is not written to the set-point history (FS-EQP-003). Changes are audited by the automatic capture.
+**Code:** `backend/MicroLIMS.Application/Services/MasterData/EquipmentMasterDataService.cs` — `CreateEquipmentAsync`, `UpdateEquipmentAsync`, `ValidateEquipmentInventoryLinkAsync`; `backend/MicroLIMS.Application/Services/MasterData/ChangeReasonGuard.cs` — `EnsureAsync`; `backend/MicroLIMS.API/Controllers/EquipmentMasterDataController.cs` — `CreateEquipment`, `UpdateEquipment`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-126
 
@@ -55,8 +56,8 @@
 
 ### FS-EQP-005
 **Satisfies:** URS-EQP-005
-**Function:** Link an inventory item to the configuration list. Needs `MasterData.Manage`; no section check. If a configuration item with the same code (ignoring letter case) exists, it is returned unchanged. Otherwise a configuration item is created from the register row: name is the instrument type text, location and calibration due date are copied, and the type is guessed from the instrument type text (contains the text for incubator, autoclave or cabinet; anything else becomes Other). A new incubator is given a set point of 32.5, a value written in the code. The new item is placed in the section whose code is `MICRO`; the method refuses if that section does not exist. No set-point history row is written. The user ID is not stored.
-**Code:** `backend/MicroLIMS.Application/Services/EquipmentConfigurationService.cs` — `LinkInventoryEquipmentToMasterAsync`
+**Function:** Link an inventory item to the configuration list. In the UI, "Configure for Lab" (`EquipmentPage.handleConfigureInventoryEquipment`) opens `EquipmentWizard` in create mode prefilled from the inventory asset (`name` from `instrumentType`, `code`, `type` guessed from `instrumentType` as Incubator, Autoclave, LafCabinet or Other, `location`, `vendor` from `manufacturerName`, `calibrationDueDate`, and `equipmentInventoryId`) so the user reviews or chooses the type, laboratory section and any set point and saves through `POST api/masterdata/equipment` (`EquipmentMasterDataService.CreateEquipmentAsync`, FS-EQP-002), which validates section access and the explicit `EquipmentInventoryId` link. The legacy API endpoint `POST api/masterdata/equipment/link-inventory/{inventoryId}` (`EquipmentConfigurationService.LinkInventoryEquipmentToMasterAsync`) still exists (needs `MasterData.Manage`, no section check): if a configuration item with the same code (ignoring letter case) exists it returns it unchanged; otherwise it creates a configuration item in section `MICRO` (refusing if missing) with name from `InstrumentType`, guessed type, set point 32.5 for incubators, no set-point history row, and no `EquipmentInventoryId` set.
+**Code:** `frontend/src/modules/laboratoryConfiguration/masterDataSimple/EquipmentPage.tsx` — `handleConfigureInventoryEquipment`; `frontend/src/modules/laboratoryConfiguration/masterDataSimple/equipmentWizard/EquipmentWizard.tsx`; `backend/MicroLIMS.Application/Services/MasterData/EquipmentMasterDataService.cs` — `CreateEquipmentAsync`, `ValidateEquipmentInventoryLinkAsync`; legacy endpoint: `backend/MicroLIMS.Application/Services/EquipmentConfigurationService.cs` — `LinkInventoryEquipmentToMasterAsync`, `backend/MicroLIMS.API/Controllers/EquipmentMasterDataController.cs` — `LinkInventory`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-125
 

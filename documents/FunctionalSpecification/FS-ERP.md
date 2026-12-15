@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ERP |
 | Title | SAP QM integration functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
+| 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-ERP-002. |
 
 ## Functions
 
@@ -27,8 +28,8 @@
 
 ### FS-ERP-002
 **Satisfies:** URS-ERP-002
-**Function:** The inbox persists an inbound message before processing, replays the stored receipt using client and external message ID, and reclaims stale work atomically.
-**Code:** `backend/MicroLIMS.Application/Services/Erp/ErpInboxService.cs`
+**Function:** The inbox persists an inbound message before processing, replays the stored receipt using client and external message ID, and reclaims stale work atomically. `ErpMonitorController` exposes inbox monitoring (`GET api/erp/inbox`, `GET api/erp/inbox/{id}/payload`, policy `Erp.Monitor`) and inbox reprocessing (`POST api/erp/inbox/{id}/reprocess`, policy `Erp.Configure`), verifying section access via `ErpMonitorService.RequireInboxAccessAsync` before calling `ErpInboxService.ReprocessAsync`.
+**Code:** `backend/MicroLIMS.Application/Services/Erp/ErpInboxService.cs`; `backend/MicroLIMS.API/Controllers/Erp/ErpMonitorController.cs` — `ListInbox`, `InboxPayload`, `Reprocess`; `backend/MicroLIMS.Application/Services/Erp/ErpMonitorService.cs` — `ListInboxAsync`, `GetPayloadAsync`, `RequireInboxAccessAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-245, CONF-247
 

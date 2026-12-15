@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-RCV |
 | Title | Sample receiving functional specification |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-11-14 | AI coding agent, draft from code | Added all-or-nothing batch sample receiving and multi-sample entry grid navigation, paste preview, defaults, and error navigation (FS-RCV-013, FS-RCV-014). |
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added bulk analyst assignment specification (FS-RCV-015). |
 | 0.4 | 2026-11-18 | AI coding agent, draft from code | Defined open test for analyst assignment so tests whose result is submitted (`ResultEntered`/beyond or `Ready`/beyond) cannot be assigned, reassigned or unassigned, while in-progress tests with intermediate readings remain assignable (FS-RCV-011, FS-RCV-012, FS-RCV-015). |
+| 0.5 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-RCV-003. |
 
 ## Scope and reading notes
 
@@ -44,8 +45,8 @@
 
 ### FS-RCV-003
 **Satisfies:** URS-RCV-002
-**Function:** Reference number. Format as coded: category code, two-digit month, two-digit year, three-digit sequence. The category codes in the code are FP, RM, PM, WT, EM and AC; any other category gets "SM". The month and year are taken from the laboratory clock (`ILabClock`, default zone "Africa/Cairo" when none is injected), so the month changes at laboratory midnight. The sequence is the count of samples of the same category whose `ReceivedAt` lies inside the laboratory month, plus 1, padded to three digits. Voided and rejected samples are counted. The count and the later save are not in one transaction and no lock is taken. The database has a unique index on the reference number (`SampleConfiguration`), so two receipts that read the same count cannot both be saved; the second save fails with a database error. Nothing in `ProductWorkflowEngine.ReceiveAsync` retries. The column is limited to 20 characters. A second method, `GenerateOosCodeAsync`, builds "OOS", month, year (UTC month, not laboratory month) and a three-digit sequence from the count of distinct OOS group codes with that prefix; it is described here only because it shares the class. A month with more than 999 samples of one category would produce a four-digit sequence; the code has no limit check.
-**Code:** `backend/MicroLIMS.Application/Services/ReferenceNumberGenerator.cs` — `GenerateAsync`
+**Function:** Reference number. Format as coded: category code, two-digit month, two-digit year, three-digit sequence. The category codes in the code are FP, RM, PM, WT, EM and AC; any other category gets "SM". The month and year are taken from the laboratory clock (`ILabClock`, default zone "Africa/Cairo" when none is injected), so the month changes at laboratory midnight. The sequence is the count of samples of the same category whose `ReceivedAt` lies inside the laboratory month, plus 1, padded to three digits. Voided and rejected samples are counted. On a relational database, `ReferenceNumberGenerator.GenerateAsync` requires an open database transaction (otherwise it throws `InvalidOperationException`) and takes a transaction-scoped advisory lock per category and month (`pg_advisory_xact_lock` via `LockAsync`, released at commit or rollback) so concurrent receipts of the same category and month are serialized; non-relational providers take no lock. `ProductWorkflowEngine.ReceiveAsync` runs receipt inside `UnitOfWork.RunAsync`, generates the reference number just before save, and saves via `TrySaveChangesAsync` against the unique index on the reference number (`SampleConfiguration`); if a collision still occurs, it generates a new number and retries once, and a second collision in a row fails with `BusinessRuleException` (`MessageCodes.ReceivingReferenceNumberClash`) and saves nothing. The column is limited to 20 characters. A second method, `GenerateOosCodeAsync`, also requires a transaction on a relational database (`AcquireOosNumberLockAsync` takes `pg_advisory_xact_lock`), builds "OOS", month, year from the laboratory clock, and a three-digit sequence equal to one more than the highest existing numeric suffix across legacy `Samples.OosGroupCode` and `OosInvestigations.Number` with that prefix; it is described here only because it shares the class. A month with more than 999 samples of one category would produce a four-digit sequence; the code has no limit check.
+**Code:** `backend/MicroLIMS.Application/Services/ReferenceNumberGenerator.cs` — `GenerateAsync`, `LockAsync`, `GenerateOosCodeAsync`; `backend/MicroLIMS.Application/Workflows/ProductWorkflowEngine.cs` — `ReceiveAsync`, `ReceiveCoreAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-060
 

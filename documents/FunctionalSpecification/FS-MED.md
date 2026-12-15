@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MED |
 | Title | Media preparation, evaluation and release functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-MED-002. |
 
 ## Scope and reading notes
 
@@ -35,7 +36,7 @@
 
 ### FS-MED-002
 **Satisfies:** URS-MED-002, URS-MED-003, URS-MED-004
-**Function:** Prepare a media lot. Inputs: stock lot (material) ID, total weight, total volume text, autoclave equipment ID, autoclave programme text, load type text, temperature, cycle time, cycle number, pH, expiry date, optional additives. The method runs in one database transaction. Rules in order: (1) the equipment must exist and be of type Autoclave, otherwise the method refuses; (2) `MaterialService.ConsumeAsync` (FS-INV-005) checks the stock lot and takes the total weight off its remaining quantity; (3) the stock lot must be linked to a media product; (4) additives are built (FS-MED-003); (5) the media product must exist and a media configuration must exist for it (one per product); (6) a lot number is built (FS-MED-004); (7) the lot is saved with status Prepared, approval status PendingReview, not released for use, the stock lot's manufacturer name and batch number, the preparing user and the preparation time. An evaluation of the configured evaluation type is added with status Assigned and one challenge per configured challenge (organism, role, expected description, initial inoculum). A product with no configured challenges still gets an evaluation with no challenges; the code comment says this is allowed. Autoclave programme text, load type, temperature, cycle time, cycle number and pH are stored as sent. They are not compared with the configured autoclave programmes (`AutoclaveProgram`) and no range check is made on them. No check is made that the autoclave has a calibration due date in the future or is in service. No check is made that the expiry date is after the preparation date, and the total weight is not checked for being above zero in this method. The lot is audited by the automatic capture.
+**Function:** Prepare a media lot. Inputs: stock lot (material) ID, total weight, total volume text, autoclave equipment ID, autoclave programme text, load type text, temperature, cycle time, cycle number, pH, expiry date, optional additives. The method runs in one database transaction. Rules in order: (0) before checking the autoclave or deducting stock, `PrepareCoreAsync` checks that the expiry date's date part is not before the preparation date (UTC date from the injected clock), refusing with `BusinessRuleException` (`MessageCodes.MediaExpiryBeforePreparation`) if it is; (1) the equipment must exist and be of type Autoclave, otherwise the method refuses; (2) `MaterialService.ConsumeAsync` (FS-INV-005) checks the stock lot and takes the total weight off its remaining quantity; (3) the stock lot must be linked to a media product; (4) additives are built (FS-MED-003); (5) the media product must exist and a media configuration must exist for it (one per product); (6) a lot number is built (FS-MED-004); (7) the lot is saved with status Prepared, approval status PendingReview, not released for use, the stock lot's manufacturer name and batch number, the preparing user and the preparation time. An evaluation of the configured evaluation type is added with status Assigned and one challenge per configured challenge (organism, role, expected description, initial inoculum). A product with no configured challenges still gets an evaluation with no challenges; the code comment says this is allowed. Autoclave programme text, load type, temperature, cycle time, cycle number and pH are stored as sent. They are not compared with the configured autoclave programmes (`AutoclaveProgram`) and no range check is made on them. No check is made that the autoclave has a calibration due date in the future or is in service. The total weight is not checked for being above zero in this method. The lot is audited by the automatic capture.
 **Code:** `backend/MicroLIMS.Application/Services/MediaPreparationService.cs` — `PrepareAsync`, `PrepareCoreAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-123

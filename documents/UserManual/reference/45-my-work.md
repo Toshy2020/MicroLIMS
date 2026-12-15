@@ -25,7 +25,7 @@ Any signed-in user. Each group on the page is limited to your own assignments, y
   - When the page cannot be loaded at all: an error alert with a **Retry** button.
 
 #### System behavior
-- **My Work** refreshes automatically when you open the page, when you return focus to the browser window, and every 60 seconds while the tab is visible.
+- **My Work** refreshes automatically when you open the page, when you return focus to the browser window, when a live update arrives for your work, and every 60 seconds while the tab is visible if live updates are unavailable.
 - Background refreshes preserve your scroll position and keep keyboard focus on the row or button you were using.
 
 ---

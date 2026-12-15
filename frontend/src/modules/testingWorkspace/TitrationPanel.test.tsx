@@ -281,7 +281,7 @@ describe("TitrationPanel", () => {
     ).toBeTruthy();
 
     // Confirm signature
-    expect((await screen.findByText("Recorded ResultRecorded Recorded TitrantDueAcknowledged")).closest('[role="alert"]')).toBeTruthy();
+    expect((await screen.findByText("Recorded ResultRecorded; Recorded TitrantDueAcknowledged")).closest('[role="alert"]')).toBeTruthy();
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
     await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 

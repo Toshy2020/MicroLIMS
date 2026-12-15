@@ -303,7 +303,7 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
   const hasDueWarning = warningMessages.length > 0;
   const acknowledgement = useSignatureMeaning(signing && hasDueWarning ? "TitrantDueAcknowledged" : null);
   const statement = hasDueWarning && meaning.text?.trim() && acknowledgement.text?.trim()
-    ? [meaning.text, acknowledgement.text].join(" ")
+    ? [meaning.text, acknowledgement.text].join("; ")
     : hasDueWarning ? "" : meaning.text ?? "";
 
   const standards = useMemo(

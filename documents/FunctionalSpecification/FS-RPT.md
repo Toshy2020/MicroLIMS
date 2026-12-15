@@ -152,7 +152,7 @@
 ### FS-RPT-017
 *(Draft pending approval)*
 **Satisfies:** URS-RPT-018
-**Function:** Reports.Build permits dataset discovery and preview and is granted to Analyst, Reviewer, Section Head, QC Manager and QA. Builder export requires both Reports.Build and Data.Export. Reports.Share is granted to Section Head, QC Manager and QA and is enforced on report sharing (see FS-RPT-019; report scheduling arrives later).
+**Function:** Reports.Build permits dataset discovery and preview and is granted to all seven built-in roles (System Administrator, Section Head, Reviewer, Analyst, QC Manager, QA and R&D Manager). Builder export requires both Reports.Build and Data.Export. Reports.Share is granted to Section Head, QC Manager and QA and is enforced on report sharing (see FS-RPT-019; report scheduling arrives later).
 **Code:** `backend/MicroLIMS.Shared/Constants/PermissionConstants.cs`, `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs`
 **Verification:** Verify built-in grants, deny builder export when Data.Export is absent, and deny sharing when Reports.Share is absent.
 

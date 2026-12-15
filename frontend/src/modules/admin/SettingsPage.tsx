@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { TestActionDialog } from "./TestActionDialog";
@@ -43,6 +44,7 @@ export function SettingsPage() {
   const [reason, setReason] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "SystemSettingChanged" : null);
   const [testAlertOpen, setTestAlertOpen] = useState(false);
 
   const [historyFor, setHistoryFor] = useState<SystemSetting | null>(null);
@@ -242,8 +244,8 @@ export function SettingsPage() {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "admin")("settings.signatureMeaning", { key: editing?.key ?? "", oldValue: editing?.value ?? "", newValue: draft, reason: reason.trim() })}
-        meaningStatementTranslation={t("settings.signatureMeaning", { key: editing?.key ?? "", oldValue: editing?.value ?? "", newValue: draft, reason: reason.trim() })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("settings.signatureMeaning", { key: editing?.key ?? "", oldValue: editing?.value ?? "", newValue: draft, reason: reason.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

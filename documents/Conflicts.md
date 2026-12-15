@@ -1466,9 +1466,9 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-252
 - **Area:** RPT
-- **Status:** Open
-- **What the code does:** The seed grants `Reports.Build` to Analyst, Reviewer, Section Head, QC Manager and QA. It grants `Reports.Share` to Section Head, QC Manager and QA. The System Administrator and R&D Manager receive neither by default. `ReportsBuilderController` requires `Reports.Build` and additionally checks `Data.Export` on export. `SavedReportsController` requires `Reports.Build` and additionally checks `Reports.Share` on sharing. Locations: `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` (`SeedPermissionsAndGrants`) and `backend/MicroLIMS.API/Controllers/ReportsBuilderController.cs` and `SavedReportsController.cs`.
+- **Status:** Resolved
+- **What the code did:** The seed granted `Reports.Build` to Analyst, Reviewer, Section Head, QC Manager and QA. It granted `Reports.Share` to Section Head, QC Manager and QA. The System Administrator and R&D Manager received neither by default. `ReportsBuilderController` requires `Reports.Build` and additionally checks `Data.Export` on export. `SavedReportsController` requires `Reports.Build` and additionally checks `Reports.Share` on sharing. Locations: `backend/MicroLIMS.Persistence/Seed/DbSeeder.cs` (`SeedPermissionsAndGrants`) and `backend/MicroLIMS.API/Controllers/ReportsBuilderController.cs` and `SavedReportsController.cs`.
 - **What the other source says:** The self-service reports design, `docs/superpowers/specs/2026-11-11-self-service-reports-design.md` §5.6, assigns `Reports.Build` to “All laboratory roles, QA”. `documents/FunctionalSpecification/FS-RPT.md` (FS-RPT-017) names the five seeded roles explicitly. Both sources name Section Head, QC Manager and QA for `Reports.Share`. `documents/Validation/OQ/OQ-RPT.md` (OQ-RPT-05) flags the difference for review against the approved role matrix.
 - **Question:** Does “all laboratory roles” include the R&D Manager or any other role outside the five named by FS-RPT-017? Which built-in roles should receive `Reports.Build` by default?
-- **Decision:** Open for Site QA.
-- **Date:** 2026-12-12
+- **Decision:** Every built-in role receives Reports.Build by default; Reports.Share stays with Section Head, QC Manager and QA. User decision, 2026-12-15.
+- **Date:** 2026-12-15

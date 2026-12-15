@@ -740,7 +740,7 @@ public static class DbSeeder
             {
                 RoleType.SectionHead or RoleType.QcManager or RoleType.Qa =>
                     grant.Codes.Append(PermissionConstants.ReportsBuild).Append(PermissionConstants.ReportsShare).ToArray(),
-                RoleType.Analyst or RoleType.Reviewer =>
+                RoleType.Analyst or RoleType.Reviewer or RoleType.SystemAdministrator or RoleType.RdManager =>
                     grant.Codes.Append(PermissionConstants.ReportsBuild).ToArray(),
                 _ => grant.Codes
             })).ToArray();

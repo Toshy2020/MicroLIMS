@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
+import { apiClient } from "../../services/apiClient";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { SettingsPage } from "./SettingsPage";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
@@ -7,10 +12,14 @@ import { IntegrationsService } from "./services/IntegrationsService";
 
 vi.mock("./services/SettingsService", () => ({ SettingsService: { getAll: vi.fn(), update: vi.fn(), history: vi.fn() } }));
 vi.mock("./services/IntegrationsService", () => ({ IntegrationsService: { sendTestAlert: vi.fn() } }));
-vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Ada Admin", username: "ada", role: "SystemAdministrator" }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { startNewLabsSession(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+
+function renderPage() {
+  return render(<MemoryRouter><AuthProvider><PinnedLightTheme><SettingsPage /></PinnedLightTheme></AuthProvider></MemoryRouter>);
+}
 
 const base: SystemSetting = {
   key: "security.lockout.maxFailedAttempts", category: "Security", description: "Failed sign-ins before the account is locked.",
@@ -32,7 +41,7 @@ function mockOverview() {
 describe("SettingsPage", () => {
   it("lists settings with value, source and the masked secrets row", async () => {
     mockOverview();
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
+    renderPage();
     expect(await screen.findByText("security.lockout.maxFailedAttempts")).toBeTruthy();
     expect(screen.getByText(/5 attempts/)).toBeTruthy();
     expect(screen.getByText("********")).toBeTruthy();
@@ -40,46 +49,73 @@ describe("SettingsPage", () => {
   });
 
   it("requires a reason and saves a non-GxP key without a password", async () => {
+    const user = userEvent.setup();
     mockOverview();
     vi.mocked(SettingsService.update).mockResolvedValue({ ...plain, value: "60", version: 1 });
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
-    fireEvent.click(await screen.findByLabelText("Edit retention.sessionTokens.retentionDays"));
+    renderPage();
+    await user.click(await screen.findByLabelText("Edit retention.sessionTokens.retentionDays"));
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Value/), { target: { value: "60" } });
-    fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Align with policy" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const value = screen.getByLabelText(/^Value/);
+    await user.clear(value);
+    await user.type(value, "60");
+    await user.type(screen.getByLabelText(/Reason for change/), "Align with policy");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("retention.sessionTokens.retentionDays", "60", "Align with policy", undefined));
   });
 
   it("asks for the signature on a GxP-relevant key and sends the password", async () => {
+    const user = userEvent.setup();
     mockOverview();
+    vi.spyOn(apiClient, "get").mockResolvedValue({ data: { data: { SystemSettingChanged: "System setting changed" } } });
     vi.mocked(SettingsService.update).mockResolvedValue({ ...base, value: "6", version: 1 });
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
-    fireEvent.click(await screen.findByLabelText("Edit security.lockout.maxFailedAttempts"));
-    fireEvent.change(screen.getByLabelText(/^Value/), { target: { value: "6" } });
-    fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Tighten lockout" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
+    renderPage();
+    await user.click(await screen.findByLabelText("Edit security.lockout.maxFailedAttempts"));
+    const value = screen.getByLabelText(/^Value/);
+    await user.clear(value);
+    await user.type(value, "6");
+    await user.type(screen.getByLabelText(/Reason for change/), "Tighten lockout");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I am changing the system setting security.lockout.maxFailedAttempts from 5 to 6. Reason: Tighten lockout")).toBeTruthy();
     expect(SettingsService.update).not.toHaveBeenCalled();
-    fireEvent.change(await screen.findByLabelText(/Password/), { target: { value: "Secret#1" } });
-    fireEvent.click(screen.getByRole("button", { name: /Sign/ }));
+    await user.type(await screen.findByLabelText(/Password/), "Secret#1");
+    await user.click(screen.getByRole("button", { name: /Sign/ }));
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("security.lockout.maxFailedAttempts", "6", "Tighten lockout", "Secret#1"));
   });
 
+  it("blocks signing when the catalogue fails, including submitting with Enter", async () => {
+    const user = userEvent.setup();
+    mockOverview();
+    vi.spyOn(apiClient, "get").mockRejectedValue(new Error("Unavailable"));
+    renderPage();
+    await user.click(await screen.findByLabelText("Edit security.lockout.maxFailedAttempts"));
+    const value = screen.getByLabelText(/^Value/);
+    await user.clear(value);
+    await user.type(value, "6");
+    await user.type(screen.getByLabelText(/Reason for change/), "Tighten lockout");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    expect(await screen.findByText(/recorded signature statement is unavailable/i)).toBeTruthy();
+    await user.type(screen.getByLabelText(/Password/), "Secret#1{Enter}");
+    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(SettingsService.update).not.toHaveBeenCalled();
+  });
+
   it("shows the history of a setting", async () => {
+    const user = userEvent.setup();
     mockOverview();
     vi.mocked(SettingsService.history).mockResolvedValue([
       { version: 1, value: "6", previousValue: "5", changedByUserId: 1, changedByName: "Ada Admin", changedAt: "2026-10-27T10:00:00Z", reason: "Tighten lockout", electronicSignatureId: 9 }
     ]);
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
-    fireEvent.click(await screen.findByLabelText("History of security.lockout.maxFailedAttempts"));
+    renderPage();
+    await user.click(await screen.findByLabelText("History of security.lockout.maxFailedAttempts"));
     expect(await screen.findByText("Reason: Tighten lockout")).toBeTruthy();
     expect(screen.getByText(/\(e-signed\)/)).toBeTruthy();
   });
 
   it("says so when the settings cannot be loaded", async () => {
     vi.mocked(SettingsService.getAll).mockRejectedValue(new Error("403"));
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
+    renderPage();
     expect(await screen.findByText(/Could not load the settings/)).toBeTruthy();
   });
 
@@ -89,31 +125,33 @@ describe("SettingsPage", () => {
   };
 
   it("edits the recipient list one per line, allows clearing it, and sends the text as typed", async () => {
+    const user = userEvent.setup();
     vi.mocked(SettingsService.getAll).mockResolvedValue({ settings: [recipients], fixedItems: [] });
     vi.mocked(SettingsService.update).mockResolvedValue({ ...recipients, value: "" });
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
+    renderPage();
     expect(await screen.findByText("a@example.test, b@example.test")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Edit Alerts.CriticalRecipients"));
+    await user.click(screen.getByLabelText("Edit Alerts.CriticalRecipients"));
     const value = screen.getByLabelText(/^Value/) as HTMLTextAreaElement;
     expect(value.value).toBe("a@example.test\nb@example.test");
-    fireEvent.change(value, { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Stand down" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await user.clear(value);
+    await user.type(screen.getByLabelText(/Reason for change/), "Stand down");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("Alerts.CriticalRecipients", "", "Stand down", undefined));
   });
 
   it("sends a test alert with a reason and shows each recipient's outcome", async () => {
+    const user = userEvent.setup();
     vi.mocked(SettingsService.getAll).mockResolvedValue({ settings: [recipients], fixedItems: [] });
     vi.mocked(IntegrationsService.sendTestAlert).mockResolvedValue({
       recipientCount: 2, sent: 1,
       outcomes: [{ recipient: "a@example.test", outcome: "Sent", error: null }, { recipient: "b@example.test", outcome: "Failed", error: "mailbox unavailable" }]
     });
-    render(<PinnedLightTheme><SettingsPage /></PinnedLightTheme>);
-    fireEvent.click(await screen.findByRole("button", { name: "Send test alert" }));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Send test alert" }));
     const send = screen.getAllByRole("button", { name: "Send test alert" }).slice(-1)[0] as HTMLButtonElement;
     expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Drill" } });
-    fireEvent.click(send);
+    await user.type(screen.getByLabelText(/Reason/), "Drill");
+    await user.click(send);
     await waitFor(() => expect(IntegrationsService.sendTestAlert).toHaveBeenCalledWith("Drill"));
     expect(await screen.findByText("b@example.test: Failed - mailbox unavailable")).toBeTruthy();
   });

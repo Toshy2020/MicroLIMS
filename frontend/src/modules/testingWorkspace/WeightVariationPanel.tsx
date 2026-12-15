@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { StatusBadge } from "../../components/StatusBadge";
 import { CriteriaCard, NumericCell, ResultSection, VerdictBanner } from "../../components/lab";
 import type { CriteriaRow, Verdict } from "../../components/lab";
@@ -122,6 +123,7 @@ export function WeightVariationPanel({
 
   // Signature & submission
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
   const [signingStage, setSigningStage] = useState<1 | 2>(1);
   const [comment, setComment] = useState("");
 
@@ -1076,12 +1078,8 @@ export function WeightVariationPanel({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signing}
-        meaningStatement={
-          signingStage === 1
-            ? "I entered these stage 1 weight variation unit weights and am recording this test result."
-            : "I entered these stage 2 weight variation unit weights and am recording them."
-        }
-        meaningStatementTranslation={
+        meaningStatement={meaning.text ?? ""}
+        context={
           signingStage === 1 ? t("weightVariation.signatureMeaningStage1") : t("weightVariation.signatureMeaningStage2")
         }
         showComment

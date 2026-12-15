@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Stack, TextField } from "@mui/material";
+import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useTranslation } from "../../i18n";
 import type { QaApproval } from "../../services/erpService";
@@ -11,14 +11,14 @@ export function isQaApprovalRequired(error: unknown) {
   return details?.some(detail => detail.code === "Erp.CorrectionApprovalRequired") === true;
 }
 
-export function QaApprovalDialog({ title, meaning, onCancel, onConfirm }: {
+export function QaApprovalDialog({ title, meaning, context, onCancel, onConfirm }: {
   title: string;
   meaning: string;
+  context?: string;
   onCancel: () => void;
   onConfirm: (approval: QaApproval) => Promise<void>;
 }) {
-  const { t } = useTranslation("admin");
-  const { t: common } = useTranslation("common");
+  const { t } = useTranslation(["admin", "common"]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
@@ -27,7 +27,7 @@ export function QaApprovalDialog({ title, meaning, onCancel, onConfirm }: {
 
   async function sign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !username.trim() || !password || !reason.trim()) return;
+    if (busy || !meaning.trim() || !username.trim() || !password || !reason.trim()) return;
     const submittedPassword = password;
     setPassword("");
     setBusy(true);
@@ -42,13 +42,14 @@ export function QaApprovalDialog({ title, meaning, onCancel, onConfirm }: {
   }
 
   return <FloatingDialog open title={title} onClose={() => { if (!busy) onCancel(); }} actions={<>
-    <Button autoFocus disabled={busy} onClick={onCancel}>{common("actions.cancel")}</Button>
-    <Button form="qa-approval-form" type="submit" loading={busy} variant="contained" disabled={!username.trim() || !password || !reason.trim()}>
-      {common("actions.sign")}
+    <Button autoFocus disabled={busy} onClick={onCancel}>{t("common:actions.cancel")}</Button>
+    <Button form="qa-approval-form" type="submit" loading={busy} variant="contained" disabled={!meaning.trim() || !username.trim() || !password || !reason.trim()}>
+      {t("common:actions.sign")}
     </Button>
   </>}>
     <Stack component="form" id="qa-approval-form" spacing={2} onSubmit={sign}>
-      <Alert severity="info">{meaning}</Alert>
+      {context && <Typography variant="body2">{context}</Typography>}
+      <Alert severity={meaning.trim() ? "info" : "error"}>{meaning.trim() ? meaning : t("common:signature.meaningUnavailable")}</Alert>
       {error && <Alert severity="error">{error}</Alert>}
       <TextField required label={t("erp.qaUsername")} autoComplete="off" value={username} onChange={e => setUsername(e.target.value)} />
       <TextField required label={t("erp.qaPassword")} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />

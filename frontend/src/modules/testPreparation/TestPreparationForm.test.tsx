@@ -1,15 +1,17 @@
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { TestPreparationForm } from "./TestPreparationForm";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ PreparationConfirmed: "Recorded PreparationConfirmed" })
+}));
+
 const svc = vi.hoisted(() => ({ prepare: vi.fn(), getLotOptionsForMaster: vi.fn() }));
 vi.mock("./services/SamplePreparationService", () => ({ SamplePreparationService: svc }));
-vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ userId: 1 }) }));
-vi.mock("../../components/SignatureDialog", () => ({
-  SignatureDialog: ({ open, onConfirm }: any) =>
-    open ? <button onClick={() => onConfirm("pw")}>sign</button> : null
-}));
 vi.mock("../../services/masterDataOptions", () => ({
   masterDataOptions: { getMediaProducts: vi.fn().mockResolvedValue([{ id: 5, name: "TSB", code: "TSB", isActive: true }]) }
 }));
@@ -26,6 +28,7 @@ const lotGroup = (source: string, id: number, code: string) => ({
 });
 
 beforeEach(() => {
+  localStorage.clear();
   svc.prepare.mockReset().mockResolvedValue({});
   svc.getLotOptionsForMaster.mockReset().mockImplementation((source: string, id: number) =>
     Promise.resolve(source === "MediaProduct" ? lotGroup(source, 301, "MD-301") : lotGroup(source, 302, `SP-${id}`)));
@@ -34,14 +37,14 @@ afterEach(cleanup);
 
 async function pick(name: RegExp, option: RegExp) {
   await waitFor(() => expect(screen.getByRole("combobox", { name }).getAttribute("aria-disabled")).not.toBe("true"));
-  fireEvent.mouseDown(screen.getByRole("combobox", { name }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  await userEvent.click(screen.getByRole("combobox", { name }));
+  await userEvent.click(await screen.findByRole("option", { name: option }));
 }
 
 describe("TestPreparationForm manual first entry", () => {
   it("picks source, master and lot for the diluent; the neutralizer contained in the medium needs no lot", async () => {
-    render(<PinnedLightTheme><TestPreparationForm sample={{ sampleId: 42, category: "RawMaterial" }} onSaved={vi.fn()} /></PinnedLightTheme>);
-    fireEvent.change(screen.getByLabelText(/Sample Amount/), { target: { value: "10" } });
+    render(<MemoryRouter><AuthProvider><PinnedLightTheme><TestPreparationForm sample={{ sampleId: 42, category: "RawMaterial" }} onSaved={vi.fn()} /></PinnedLightTheme></AuthProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText(/Sample Amount/), "10");
 
     await pick(/Diluent source/, /Solution recipe/);
     await pick(/^Diluent$/, /Saline/);
@@ -53,8 +56,11 @@ describe("TestPreparationForm manual first entry", () => {
     await pick(/Diluent lot/, /SP-11/);
     expect((start as HTMLButtonElement).disabled).toBe(false);
 
-    fireEvent.click(start);
-    fireEvent.click(await screen.findByText("sign"));
+    await userEvent.click(start);
+    expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I confirm the preparation steps entered above are the steps performed for this sample, and are correct for this item.").closest('[role="alert"]')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(svc.prepare).toHaveBeenCalled());
     const payload = svc.prepare.mock.calls[0][0];
     expect(payload).toMatchObject({
@@ -68,14 +74,15 @@ describe("TestPreparationForm manual first entry", () => {
   });
 
   it("sends a media product diluent with its lot", async () => {
-    render(<PinnedLightTheme><TestPreparationForm sample={{ sampleId: 42, category: "RawMaterial" }} onSaved={vi.fn()} /></PinnedLightTheme>);
-    fireEvent.change(screen.getByLabelText(/Sample Amount/), { target: { value: "5" } });
+    render(<MemoryRouter><AuthProvider><PinnedLightTheme><TestPreparationForm sample={{ sampleId: 42, category: "RawMaterial" }} onSaved={vi.fn()} /></PinnedLightTheme></AuthProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText(/Sample Amount/), "5");
     await pick(/Diluent source/, /Media product/);
     await pick(/^Diluent$/, /TSB/);
     await pick(/Diluent lot/, /MD-301/);
     await pick(/Neutralizer source/, /Contained in the medium/);
-    fireEvent.click(screen.getByRole("button", { name: "Start Testing" }));
-    fireEvent.click(await screen.findByText("sign"));
+    await userEvent.click(screen.getByRole("button", { name: "Start Testing" }));
+    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await waitFor(() => expect(svc.prepare).toHaveBeenCalled());
     expect(svc.prepare.mock.calls[0][0]).toMatchObject({
       diluentSource: "MediaProduct", diluentMediaProductId: 5, diluentSolutionMasterId: null, diluentLotId: 301

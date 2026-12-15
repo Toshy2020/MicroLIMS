@@ -19,6 +19,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { Trans } from "react-i18next";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { CriteriaCard, NumericCell, RegisterTable, ResultSection, VerdictBanner } from "../../components/lab";
 import type { CriteriaRow, RegisterColumn, Verdict } from "../../components/lab";
 import { UnitEntryGrid, UnitEntryGridColumn } from "../../components/UnitEntryGrid";
@@ -169,6 +170,7 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
   const [repCaptures, setRepCaptures] = useState<(CapturedValueInput | null)[]>([]);
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
   const [outcome, setOutcome] = useState<{ outcomeSummary?: string; status?: string } | null>(null);
   const [recorded, setRecorded] = useState<ParameterResultDetail[]>([]);
 
@@ -299,6 +301,10 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
   }, [titrant, isResidual, excess]);
 
   const hasDueWarning = warningMessages.length > 0;
+  const acknowledgement = useSignatureMeaning(signing && hasDueWarning ? "TitrantDueAcknowledged" : null);
+  const statement = hasDueWarning && meaning.text?.trim() && acknowledgement.text?.trim()
+    ? [meaning.text, acknowledgement.text].join(" ")
+    : hasDueWarning ? "" : meaning.text ?? "";
 
   const standards = useMemo(
     () =>
@@ -875,12 +881,8 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
 
       <SignatureDialog
         open={signing}
-        meaningStatement={
-          hasDueWarning
-            ? "Your signature records the result and your acknowledgement of the due titrant."
-            : "I entered these titration measurements and am recording this test result."
-        }
-        meaningStatementTranslation={
+        meaningStatement={statement}
+        context={
           hasDueWarning ? t("titration.signatureMeaningDue") : t("titration.signatureMeaning")
         }
         onCancel={() => setSigning(false)}

@@ -15,6 +15,10 @@ import { TestWorkflowService } from "./services/TestWorkflowService";
 import { draftStore } from "../../services/drafts/draftStore";
 import { rawStoredDrafts, resetDraftDb, signInForTest } from "../../services/drafts/draftTestUtils";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ResultRecorded: "Recorded ResultRecorded" })
+}));
+
 vi.mock("sonner", async (importOriginal) => ({
   ...(await importOriginal<typeof import("sonner")>()),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() })
@@ -81,6 +85,8 @@ function renderPanel(perContainer: boolean, onRecorded = vi.fn(), bench = false)
 
 async function signWith(user: ReturnType<typeof userEvent.setup>, password: string) {
   await user.click(screen.getByRole("button", { name: /Sign and record result/i }));
+  expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+  expect(screen.getByText("I entered these qualitative observations and am recording this test result.").closest('[role="alert"]')).toBeNull();
   await user.type(await screen.findByLabelText(/Password/), password);
   await user.click(screen.getByRole("button", { name: "Sign" }));
 }

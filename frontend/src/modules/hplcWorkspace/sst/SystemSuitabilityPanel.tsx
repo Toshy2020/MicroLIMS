@@ -12,8 +12,9 @@ import { StandardEntryForm, StandardMaterialOption } from "./StandardEntryForm";
 import { findMissingSstFields } from "./sstValidation";
 import { ReportUploadPanel } from "../evidence/ReportUploadPanel";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { ReasonDialog } from "../../laboratoryConfiguration/masterDataSimple/solutionMaster/ReasonDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { useTechnique } from "../useTechnique";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 import type { InstrumentEquipmentOption } from "../../../services/instrumentService";
@@ -62,6 +63,7 @@ export function SystemSuitabilityPanel({
 
   // E-Signature dialog state for confirm
   const [signOpen, setSignOpen] = useState(false);
+  const meaning = useSignatureMeaning(signOpen ? "SuitabilityRunPerformed" : null);
   const [signComment, setSignComment] = useState("");
 
   // Abandon run dialog state
@@ -395,8 +397,8 @@ export function SystemSuitabilityPanel({
       {/* E-Signature Dialog for SST Confirmation */}
       <SignatureDialog
         open={signOpen}
-        meaningStatement={i18n.getFixedT("en", "hplcWorkspace")("sst.panel.signatureMeaning")}
-        meaningStatementTranslation={t("sst.panel.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("sst.panel.signatureMeaning")}
         showComment
         comment={signComment}
         onCommentChange={setSignComment}

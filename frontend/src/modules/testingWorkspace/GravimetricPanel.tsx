@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeField24";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { CriteriaCard, NumericCell, RegisterTable, ResultSection, VerdictBanner } from "../../components/lab";
@@ -75,6 +76,7 @@ export function GravimetricPanel({
   const [replicatesBySpecId, setReplicatesBySpecId] = useState<Record<number, Record<string, string>[]>>({});
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "ResultRecorded" : null);
 
   // Outcome / completion view
   const [outcome, setOutcome] = useState<{ outcomeSummary?: string; status?: string } | null>(null);
@@ -571,8 +573,8 @@ export function GravimetricPanel({
 
       <SignatureDialog
         open={signing}
-        meaningStatement="I entered these gravimetric measurements and am recording this test result."
-        meaningStatementTranslation={t("gravimetric.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("gravimetric.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

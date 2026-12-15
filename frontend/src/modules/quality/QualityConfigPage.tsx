@@ -21,6 +21,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { useHasPermission } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
 import { PERMISSIONS } from "../../routes/routes";
@@ -83,6 +84,7 @@ export function QualityConfigPage() {
   const [gateLoading, setGateLoading] = useState(false);
   const [gateError, setGateError] = useState<string | null>(null);
   const [gateSigOpen, setGateSigOpen] = useState(false);
+  const meaning = useSignatureMeaning(gateSigOpen ? "ChangeControlGateChanged" : null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -743,8 +745,8 @@ export function QualityConfigPage() {
 
       <SignatureDialog
         open={gateSigOpen}
-        meaningStatement={t("config.sectionSettings.meaningStatement", { lng: "en" })}
-        meaningStatementTranslation={t("config.sectionSettings.meaningTranslation")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("config.sectionSettings.meaningStatement")}
         onCancel={() => setGateSigOpen(false)}
         onConfirm={handleConfirmSectionGate}
       />

@@ -9,8 +9,9 @@ import {
   type PreparationMaterialSelection
 } from "./preparationMaterial";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { useAuth } from "../../contexts/AuthContext";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { serverMessage } from "../../utils/errorMessage";
 
 interface Props {
@@ -73,6 +74,7 @@ export function TestPreparationForm({ sample, onSaved }: Props) {
   const [form, setForm] = useState<TestPreparationFormState>({ technique: "PourPlate" });
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "PreparationConfirmed" : null);
 
   const assignedIds = sample.assignedAnalystIds ?? [];
   const isAssignedToOther =
@@ -183,8 +185,8 @@ export function TestPreparationForm({ sample, onSaved }: Props) {
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "testPreparation")("manual.signatureMeaning")}
-        meaningStatementTranslation={t("manual.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("manual.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

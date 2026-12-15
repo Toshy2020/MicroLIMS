@@ -9,9 +9,10 @@ import {
   CircularProgress
 } from "@mui/material";
 import { PageHeader } from "../../components/PageHeader";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { DraftRestoreNotice } from "../../components/bench/DraftRestoreNotice";
 import { RegistryBenchKeypad } from "../../components/bench/BenchKeypad";
 import { useBenchDraft } from "../../hooks/useBenchDraft";
@@ -88,7 +89,6 @@ export function PreparationWizardPage() {
   const navigate = useNavigate();
   const { benchMode } = useBenchMode();
   const { t } = useTranslation("solutionPreparation");
-  const tEn = i18n.getFixedT("en", "solutionPreparation");
   const steps = [t("wizard.steps.select"), t("wizard.steps.lots"), t("wizard.steps.review")];
 
   // Wizard state
@@ -106,6 +106,7 @@ export function PreparationWizardPage() {
 
   // Signature state
   const [signOpen, setSignOpen] = useState(false);
+  const meaning = useSignatureMeaning(signOpen ? "PreparationConfirmed" : null);
   const [signComment, setSignComment] = useState("");
 
   const draftValues = useMemo<SolutionDraftValues>(
@@ -352,8 +353,8 @@ export function PreparationWizardPage() {
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signOpen}
-        meaningStatement={tEn("wizard.signatureMeaning")}
-        meaningStatementTranslation={t("wizard.signatureMeaning")}
+        meaningStatement={meaning.text ?? ""}
+        context={t("wizard.signatureMeaning")}
         showComment
         comment={signComment}
         onCommentChange={setSignComment}

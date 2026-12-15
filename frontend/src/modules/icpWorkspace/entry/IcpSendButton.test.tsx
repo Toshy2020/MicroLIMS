@@ -1,3 +1,6 @@
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { Button, Tooltip } from "@mui/material";
@@ -5,14 +8,9 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { IcpSendForReviewDialog } from "./IcpSendForReviewDialog";
 import type { IcpSampleEntryDto } from "../types";
 
-vi.mock("../../../contexts/AuthContext", () => ({
-  useAuth: () => ({
-    userId: 1,
-    username: "analyst1",
-    fullName: "Analyst One",
-    role: "Analyst",
-    permissions: ["Hplc.Operate"]
-  })
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ResultRecorded: "Recorded ResultRecorded" })
 }));
 
 afterEach(cleanup);
@@ -83,14 +81,14 @@ describe("Icp Send for Review - button and dialog states", () => {
     };
 
     render(
-      <PinnedLightTheme>
+      <MemoryRouter><AuthProvider><PinnedLightTheme>
         <IcpSendForReviewDialog
           open={true}
           entry={blockedEntry}
           onClose={vi.fn()}
           onSuccess={vi.fn()}
         />
-      </PinnedLightTheme>
+      </PinnedLightTheme></AuthProvider></MemoryRouter>
     );
 
     // Verify reason message is displayed to the user
@@ -103,21 +101,24 @@ describe("Icp Send for Review - button and dialog states", () => {
     expect((signBtn as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("enables Proceed to Sign when canSubmit is true", () => {
+  it("enables Proceed to Sign when canSubmit is true", async () => {
     render(
-      <PinnedLightTheme>
+      <MemoryRouter><AuthProvider><PinnedLightTheme>
         <IcpSendForReviewDialog
           open={true}
           entry={baseMockEntry}
           onClose={vi.fn()}
           onSuccess={vi.fn()}
         />
-      </PinnedLightTheme>
+      </PinnedLightTheme></AuthProvider></MemoryRouter>
     );
 
     const signBtn = screen.getByRole("button", { name: /proceed to sign/i });
     expect(signBtn).toBeDefined();
     expect((signBtn as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(signBtn);
+    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I confirm that the ICP element results and evidence for sample SMP-2026-0012 (ICP-MINERALS) are complete, accurate, and ready for review.").closest('[role="alert"]')).toBeNull();
   });
 
   it("Send for Review button is disabled with reason tooltip in header when canSubmit is false", () => {
@@ -125,7 +126,7 @@ describe("Icp Send for Review - button and dialog states", () => {
     const canSubmitReason = "Calibration expired at 2026-10-05 06:00.";
 
     render(
-      <PinnedLightTheme>
+      <MemoryRouter><AuthProvider><PinnedLightTheme>
         <Tooltip title={!canSubmit ? canSubmitReason : ""}>
           <span>
             <Button
@@ -137,7 +138,7 @@ describe("Icp Send for Review - button and dialog states", () => {
             </Button>
           </span>
         </Tooltip>
-      </PinnedLightTheme>
+      </PinnedLightTheme></AuthProvider></MemoryRouter>
     );
 
     const btn = screen.getByRole("button", { name: /send for review/i });

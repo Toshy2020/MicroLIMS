@@ -13,6 +13,10 @@ import {
 import { qualityEntryService, type DeviationDto } from "../../services/qualityEntryService";
 import type { AuditLogItem } from "../auditSearch/types/auditTypes";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ AuditTrailReviewed: "Recorded AuditTrailReviewed" })
+}));
+
 vi.mock("../../services/auditTrailReviewService", () => ({
   auditTrailReviewService: {
     list: vi.fn(),
@@ -204,6 +208,8 @@ describe("AuditTrailReviewDetailPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
     await user.type(screen.getByLabelText(/Conclusion/i), "All entries verified.");
+    expect((await screen.findByText("Recorded AuditTrailReviewed")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("I have reviewed the audit trail entries in scope and attest to the conclusion below.").closest('[role="alert"]')).toBeNull();
     await user.type(screen.getByLabelText(/^Password/i), "Secret#123");
     await user.click(screen.getByRole("button", { name: /^Sign$/ }));
 

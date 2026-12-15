@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import {
   Dialog,
   DialogTitle,
@@ -26,7 +27,7 @@ import { toast } from "sonner";
 import { IcpWorkspaceService } from "../services/IcpWorkspaceService";
 import { tableHeadSx } from "../../../theme";
 import { Ltr } from "../../../components/Ltr";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
 import type { EligibleTestDto } from "../types";
 
@@ -47,6 +48,7 @@ export function IcpEligibleSampleDialog({
   const theme = useTheme();
   const [searchTerm, setSearchTerm] = useState("");
   const [signOpen, setSignOpen] = useState(false);
+  const meaning = useSignatureMeaning(signOpen ? "SampleAssignedToRun" : null);
   const [signComment, setSignComment] = useState("");
   const [loading, setLoading] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -269,8 +271,8 @@ export function IcpEligibleSampleDialog({
 
       <SignatureDialog
         open={signOpen}
-        meaningStatement={i18n.getFixedT("en", "icpWorkspace")("samples.eligible.signatureMeaning", { count: selectedIds.length })}
-        meaningStatementTranslation={t("samples.eligible.signatureMeaning", { count: selectedIds.length })}
+        meaningStatement={meaning.text ?? ""}
+        context={t("samples.eligible.signatureMeaning", { count: selectedIds.length })}
         showComment={true}
         comment={signComment}
         onCommentChange={setSignComment}

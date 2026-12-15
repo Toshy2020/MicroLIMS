@@ -21,8 +21,9 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import DrawIcon from "@mui/icons-material/Draw";
 import { toast } from "sonner";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { IcpWorkspaceService } from "../services/IcpWorkspaceService";
 import type { IcpSampleEntryDto } from "../types";
 
@@ -41,6 +42,7 @@ export function IcpSendForReviewDialog({
 }: IcpSendForReviewDialogProps) {
   const { t } = useTranslation("icpWorkspace");
   const [signatureOpen, setSignatureOpen] = useState(false);
+  const meaning = useSignatureMeaning(signatureOpen ? "ResultRecorded" : null);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -83,8 +85,7 @@ export function IcpSendForReviewDialog({
   };
 
   const meaningValues = { sampleNumber: entry.sampleNumber, testCode: entry.testCode };
-  const meaningStatement = i18n.getFixedT("en", "icpWorkspace")("entry.sendDialog.meaning", meaningValues);
-  const meaningStatementTranslation = t("entry.sendDialog.meaning", meaningValues);
+  const signatureContext = t("entry.sendDialog.meaning", meaningValues);
 
   return (
     <>
@@ -290,8 +291,8 @@ export function IcpSendForReviewDialog({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={signatureContext}
         showComment={true}
         comment={comment}
         onCommentChange={setComment}

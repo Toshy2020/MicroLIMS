@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { i18n, useTranslation } from "../../../i18n";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
+import { useTranslation } from "../../../i18n";
 import { SolutionPreparationService } from "../services/SolutionPreparationService";
 
 interface Props {
@@ -19,7 +20,6 @@ interface Props {
 // person who prepared it, wrong password) is shown in the signature dialog.
 export function ReleasePreparationDialog({ open, preparationId, code, solutionName, onClose, onSuccess }: Props) {
   const { t } = useTranslation("solutionPreparation");
-  const tEn = i18n.getFixedT("en", "solutionPreparation");
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [comment, setComment] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
@@ -33,14 +33,14 @@ export function ReleasePreparationDialog({ open, preparationId, code, solutionNa
   }, [open, preparationId]);
 
   const approved = decision === "approve";
+  const meaning = useSignatureMeaning(open && signatureOpen ? (approved ? "Approved" : "Rejected") : null);
   const trimmedComment = comment.trim();
   const label = `${solutionName}${code ? ` (${code})` : ""}`;
   const meaningKey = approved
     ? (trimmedComment ? "releaseDialog.meaningApproveWithComment" : "releaseDialog.meaningApprove")
     : (trimmedComment ? "releaseDialog.meaningRejectWithComment" : "releaseDialog.meaningReject");
   const meaningParams = { label, comment: trimmedComment };
-  const meaningStatement = tEn(meaningKey, meaningParams);
-  const meaningStatementTranslation = t(meaningKey, meaningParams);
+  const signatureContext = t(meaningKey, meaningParams);
 
   const handleConfirmSignature = async (password: string) => {
     await SolutionPreparationService.release(preparationId, {
@@ -102,8 +102,8 @@ export function ReleasePreparationDialog({ open, preparationId, code, solutionNa
 
       <SignatureDialog
         open={open && signatureOpen}
-        meaningStatement={meaningStatement}
-        meaningStatementTranslation={meaningStatementTranslation}
+        meaningStatement={meaning.text ?? ""}
+        context={signatureContext}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => path.join(here, "fixtures", name);
 const tagged = [{ test: "Fixture.Tests.ProvesRequirement", kind: "postgres", ids: ["FS-MIC-001"] }];
 
-function setup(t, { risk = "Medium", outcome = "Passed", tags = tagged, oq = false, frontend = false } = {}) {
+function setup(t, { risk = "Medium", outcome = "Passed", tags = tagged, oq = false, frontend = false, browserOnly = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rtm-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const documents = path.join(dir, "documents");
@@ -29,7 +29,10 @@ function setup(t, { risk = "Medium", outcome = "Passed", tags = tagged, oq = fal
   const frontendSrc = path.join(dir, "src");
   fs.mkdirSync(frontendSrc);
   if (frontend) {
-    const fsDoc = fs.readFileSync(path.join(documents, "FunctionalSpecification/FS-MIC.md"), "utf8");
+    let fsDoc = fs.readFileSync(path.join(documents, "FunctionalSpecification/FS-MIC.md"), "utf8");
+    if (browserOnly) {
+      fsDoc = fsDoc.replace(/^\*\*Code:\*\*.*$/m, "**Code:** `frontend/package.json`\n**Layer:** Browser only");
+    }
     const second = fsDoc.slice(fsDoc.indexOf("### FS-MIC-001")).replaceAll("-001", "-002");
     write("documents/FunctionalSpecification/FS-MIC.md", fsDoc + "\n" + second);
     write("src/fixture.test.ts",
@@ -97,6 +100,37 @@ test("high_risk_needs_backend_test_and_oq", (t) => {
   const [covered] = rows(setup(t, { risk: "High", oq: true }).input);
   assert.equal(covered.status, "Covered");
   assert.deepEqual(covered.oqIds, ["OQ-MIC-01"]);
+});
+
+test("browser_only_high_with_oq_counts_passing_frontend", (t) => {
+  const { input } = setup(t, { risk: "High", tags: [], frontend: true, browserOnly: true, oq: true });
+  assert.equal(rows(input)[0].status, "Covered");
+});
+
+test("browser_only_high_with_oq_needs_passing_frontend_for_automated_coverage", (t) => {
+  for (const [element, outcome] of [["skipped", "Skipped"], ["failure", "Failed"]]) {
+    const { input, write } = setup(t, { risk: "High", tags: [], frontend: true, browserOnly: true, oq: true });
+    input.junit = write("frontend.xml", fs.readFileSync(input.junit, "utf8")
+      .replace(' [FS-MIC-001]" />', ` [FS-MIC-001]"><${element} /></testcase>`));
+    const [row] = rows(input);
+    assert.equal(row.tests[0].outcome, outcome);
+    assert.equal(row.status, "Covered — manual only");
+  }
+});
+
+test("browser_only_high_without_oq_is_gap", (t) => {
+  const { input } = setup(t, { risk: "High", tags: [], frontend: true, browserOnly: true });
+  assert.equal(rows(input)[0].status, "Gap");
+});
+
+test("mixed_high_with_oq_and_passing_frontend_is_gap", (t) => {
+  const { input, documents, write } = setup(t, { risk: "High", tags: [], frontend: true, browserOnly: true, oq: true });
+  const file = "FunctionalSpecification/FS-MIC.md";
+  const server = fs.readFileSync(path.join(fixture("valid"), file), "utf8").split("### FS-MIC-001")[1];
+  write(`documents/${file}`, fs.readFileSync(path.join(documents, file), "utf8") + "\n### FS-MIC-003" + server);
+  const [row] = rows(input);
+  assert.deepEqual(row.fsIds, ["FS-MIC-001", "FS-MIC-003"]);
+  assert.equal(row.status, "Gap");
 });
 
 test("oq_only_is_manual_only", (t) => {

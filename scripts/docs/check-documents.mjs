@@ -41,6 +41,7 @@ const idRegex = /\b(?:URS|FS|CALC|CONF)-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
 
 export const classifyRisk = (rpn) => rpn >= 12 ? "High" : rpn >= 6 ? "Medium" : "Low";
 export const isNonGxp = (entry) => /^No\b/i.test(entry.fields.GxP?.value ?? "");
+export const isBrowserOnly = (entry) => entry.fields.Layer?.value === "Browser only";
 export const isWithdrawn = (entry) => /^Withdrawn\b/.test(entry.fields.Status?.value ?? "");
 
 function validationFiles(rootDir, folder, prefix) {
@@ -311,10 +312,22 @@ export function readDocuments(rootDir, repoRoot) {
         }
       }
     }
+    const layer = field("Layer");
+    if (layer && !isBrowserOnly(e)) err(e.file, layer.line, `${e.id} Layer must be "Browser only", found "${layer.value}"`);
     const code = field("Code");
     if (!code) err(e.file, e.line, `${e.id} has no **Code:** location`);
     else {
       const m = /^`([^`]+)`/.exec(code.value);
+      if (isBrowserOnly(e)) {
+        for (const match of code.value.matchAll(/`([^`]+)`/g)) {
+          const location = match[1];
+          // Later backticks may name methods alongside the repository paths.
+          const isPath = match.index === 0 || /[/\\]/.test(location) || fs.existsSync(path.resolve(repoRoot, location));
+          if (isPath && !location.startsWith("frontend/")) {
+            err(e.file, code.line, `${e.id} is Browser only but Code path ${location} is not under frontend/`);
+          }
+        }
+      }
       if (!m) err(e.file, code.line, `${e.id} Code must start with a backticked repo-relative path`);
       else {
         const target = path.resolve(repoRoot, m[1]);

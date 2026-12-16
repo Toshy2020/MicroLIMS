@@ -92,6 +92,32 @@ test("fs_code_location_must_exist", () => {
   );
 });
 
+function checkLayer(t, layer, code) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "layerdocs-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(fixture("valid"), dir, { recursive: true });
+  const file = path.join(dir, "FunctionalSpecification/FS-MIC.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^\*\*Code:\*\*.*$/m,
+    `**Code:** ${code}\n**Layer:** ${layer}`));
+  return checkDocuments(dir, repoRoot).errors;
+}
+
+test("invalid_layer_fails", (t) => {
+  assertError(checkLayer(t, "Browser", "`frontend/package.json`"),
+    'FS-MIC-001 Layer must be "Browser only", found "Browser"');
+});
+
+test("browser_only_rejects_backend_path_in_any_position", (t) => {
+  const backend = "backend/MicroLIMS.Application/Helpers/TitrationEngine.cs";
+  for (const code of [`\`${backend}\`; \`frontend/package.json\``, `\`frontend/package.json\`; \`${backend}\``]) {
+    assertError(checkLayer(t, "Browser only", code), `FS-MIC-001 is Browser only but Code path ${backend} is not under frontend/`);
+  }
+});
+
+test("browser_only_accepts_frontend_paths", (t) => {
+  assert.deepEqual(checkLayer(t, "Browser only", "`frontend/package.json`; `frontend/package-lock.json`"), []);
+});
+
 test("withdrawn_urs_needs_no_fs", () => {
   assert.deepEqual(run("withdrawn"), []);
 });

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Workspace · MicroLIMS prototype</title>
+<style>
+:root{--bg:#f5f6fa;--paper:white;--ink:#202037;--muted:#586377;--line:#dfe3ea;--edge:#788491;--brand:#782985;--tint:#f6ecfa;--blue:#1556a6;--gold:#8a4800;--green:#006948;--target:38px}
+.dark{color-scheme:dark;--bg:#12161c;--paper:#1a1f27;--ink:#f2f4fb;--muted:#b6bfd0;--line:#394455;--edge:#8696ae;--brand:#e5a8ef;--tint:#382642;--blue:#90caff;--gold:#ffc87a;--green:#68ddb2}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;background:var(--paper);color:inherit;border:1px solid var(--edge);border-radius:8px;min-height:var(--target);padding:6px 12px;min-width:0}
+button,select{cursor:pointer}button,.flex,header,.tools,.logo,.badge{display:flex;align-items:center;gap:9px}
+button{justify-content:center;font-weight:600}button:hover,button[aria-pressed=true],tbody tr:hover{background:var(--tint);color:var(--brand)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+svg{width:19px;height:19px;flex:none;vertical-align:middle}
+header{padding:13px 4%;background:var(--paper);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-size:21px;letter-spacing:-.6px;font-weight:700}.logo span{color:var(--brand)}.logo svg{width:34px;height:34px;background:var(--brand);color:var(--paper);border-radius:10px;padding:5px}
+small,.muted,th,dt{color:var(--muted)}small{font-size:13px;display:block}
+.push{margin-inline-start:auto}.crumb{border-inline-start:1px solid var(--line);margin-inline-start:14px;padding-inline-start:22px}
+main{width:min(92%,1420px);margin:30px auto}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.8px}h2{font-size:22px}h3{font-size:16px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 8px #19273b06}
+#counts{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0}
+#counts button{justify-content:start;text-align:start;padding:16px;gap:14px;line-height:1.25}
+#counts button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--brand)}
+#counts strong{display:block;font-size:25px;margin-top:4px}
+.tile{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,currentColor 9%,var(--paper))}
+.tile svg{width:23px;height:23px}
+.tools{padding:17px 20px;flex-wrap:wrap}.search{flex:1;position:relative;max-width:440px}.search input{width:100%;padding-inline-start:40px}.search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+table{width:100%;border-collapse:collapse;text-align:start}th,td{padding:13px 18px;text-align:start;border-block-start:1px solid var(--line)}
+th{background:var(--bg);font-size:13px;font-weight:600}th button{border:none;background:transparent;min-height:var(--target);padding:0}th{padding-block:5px}
+code{font:600 14px Consolas,monospace;direction:ltr;unicode-bidi:isolate}td:first-child code{color:var(--brand)}
+.badge{border-radius:6px;background:color-mix(in srgb,currentColor 9%,var(--paper));width:fit-content;padding:4px 9px;font-size:13px;font-weight:600;white-space:nowrap;gap:6px}.badge svg{width:16px;height:16px}
+.open{color:var(--brand);border:none;background:transparent}.open svg{width:16px}
+footer{padding:14px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+dialog{width:min(590px,100%);height:100dvh;max-height:none;max-width:none;margin:0;margin-inline-start:auto;border:0;padding:0;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#13152966}body:has(dialog[open]){overflow:hidden}
+.head{position:sticky;top:0;background:var(--paper);padding:18px 24px;border-bottom:1px solid var(--line)}
+#detail{padding:24px}dl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
+.tabs{border-block:1px solid var(--line);padding-block:8px;flex-wrap:wrap}.tabs button{border:0;padding-inline:10px}
+#pane{padding-block:20px}.note{background:var(--bg);padding:16px;border-radius:10px;border-inline-start:4px solid var(--brand);margin-top:16px}
+.entry{padding:14px 0;border-bottom:1px solid var(--line)}.bench{--target:48px;font-size:16px}.bench td{padding-block:18px}
+@media(max-width:1100px){.tile{display:none}th,td{padding-inline:9px}main{width:96%}#counts{gap:6px}#counts button{padding:12px}}
+@media(max-width:940px){.crumb,.assigned{display:none}.tools{padding:12px}.search{min-width:100%}.due{display:none}#counts button{padding:10px}main{margin-top:18px}.heading{flex-wrap:wrap}}
+@media(max-width:720px){header{padding:10px;gap:6px}.logo{font-size:17px}.logo svg{width:28px;height:28px}.mode{font-size:0;gap:0}header button{padding:6px 9px}main{width:94%}h1{font-size:25px}#counts{grid-template-columns:1fr 1fr;margin:14px 0}#counts button:first-child{grid-column:1/-1}#counts button span:last-child{display:flex;justify-content:space-between;align-items:center;width:100%}#counts strong{font-size:18px;margin:0}.tools>*{flex:auto}.tools select{width:100%}table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px;border-top:1px solid var(--line);gap:6px}td,.bench td{padding:0;border:0}td:first-child{grid-column:1/-1}.section{grid-column:1/-1;grid-row:2}.status{grid-column:1/-1}.batch{grid-column:1}.last{grid-column:2;grid-row:3}.open{padding-inline:5px}.head,#detail{padding:14px}dl{gap:12px;grid-template-columns:1fr}.tabs{gap:2px}.tabs button{padding-inline:6px}footer{flex-wrap:wrap}}
+
+a{color:var(--brand);font-weight:600}
+#views{gap:3px;flex-wrap:wrap}#views button{border:0;padding-inline:12px}
+#views button[aria-pressed=true]{box-shadow:inset 0 -2px var(--brand)}
+#work{display:grid;grid-template-columns:minmax(325px,32%) minmax(0,1fr);gap:18px;align-items:start;margin-top:16px}
+#queue{max-height:650px;overflow:auto;padding:6px}
+.pick{border:1px solid transparent;width:100%;text-align:start;display:block;padding:14px}
+.pick+.pick{border-top-color:var(--line)}.pick[aria-pressed=true]{border-color:var(--brand);box-shadow:inset 4px 0 var(--brand)}
+.pick .flex,.recordTop,.orderLine,.tabs,.tools{flex-wrap:wrap}
+.pick strong{display:block;margin:6px 0 2px;font-size:16px}
+#record{padding:24px;scroll-margin:12px}
+.recordTop{display:flex;gap:10px;align-items:center}
+#record h2{font-size:25px;margin:4px 0}
+#record dl{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));padding-block:14px;border-block:1px solid var(--line);margin:18px 0}
+.orderLine{display:flex;align-items:center;gap:12px;padding:14px 0}
+.orderLine button{font-size:14px;color:var(--brand)}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;min-height:var(--target);padding:12px 0;color:var(--brand);font-weight:600}
+details p{padding-bottom:14px}
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px}
+#board section{padding:10px}
+#board h3{padding:8px}
+#results{margin-top:14px}
+#total{padding:0 18px 12px}
+#back{display:none}
+#record:focus{outline-offset:3px}
+@media(max-width:940px){#work{display:block}#queue{max-height:385px}#record{margin-top:14px;padding:16px}#back{display:flex}#views{margin:0}}
+@media(max-width:720px){.tools #views{width:100%}.tools #views button{flex:1;padding-inline:6px}.pick{padding:10px}#record dl{grid-template-columns:repeat(auto-fit,minmax(114px,1fr))}#record .push{margin:0}#record h2{font-size:20px}#record .tabs button{padding-inline:8px}.pick .badge{white-space:normal}#work{margin-top:10px}}
+
+#counts{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#counts button{padding:12px;gap:7px}
+#counts .tile{display:none}
+#counts small{font-size:14px}
+#groupbar{margin-top:12px;padding:14px;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:8px;min-height:var(--target)}
+.check input{width:20px;height:20px;min-height:20px;accent-color:var(--brand)}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:12px}
+#cards .pick{border:1px solid var(--line)}
+@media(max-width:1100px){#counts{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:720px){#counts{grid-template-columns:1fr 1fr}#counts button{padding:7px}#counts small{font-size:13px}#counts button span:last-child{gap:4px}#results td{grid-column:1/-1}#results td:last-child{grid-row:1;grid-column:2}#results td:first-child{grid-column:1}#results td:not(:first-child):not(:last-child){display:flex;gap:10px;flex-wrap:wrap}#results td[data-label]::before{content:attr(data-label);color:var(--muted)}}
+</style>
+<header><div class="logo"><i data-icon="flask"></i><div>Micro<span>LIMS</span></div></div><span class="crumb muted"><a href="receiving.html">Receiving</a> &nbsp; / &nbsp; Workspace</span>
+<button id="bench" class="push mode" aria-label="Bench mode" aria-pressed="false"><i data-icon="hand"></i>Bench mode</button>
+<button id="theme" aria-label="Dark mode" aria-pressed="false"><i data-icon="moon"></i></button>
+<button id="rtl" aria-label="Preview right-to-left layout" aria-pressed="false">RTL</button></header>
+<main><div class="flex heading"><div><h1>Testing workspace</h1><p class="muted">12 Dec 2026 · Synthetic records · Read-only prototype</p></div>
+<select class="push" id="lab" aria-label="Laboratory section"><option value="Microbiology">Microbiology</option><option>Physicochemical · FP</option><option>Physicochemical · RM &amp; PM</option></select></div>
+<div id="counts" role="group" aria-label="Work queues"></div>
+
+<div class="panel">
+<div class="tools"><label class="search"><i data-icon="search"></i><input id="query" type="search" aria-label="Search samples" placeholder="Search ID, item, batch or control"></label>
+<select id="owner" aria-label="Assigned analyst"><option value="">All analysts</option><option>Maya Chen</option><option>Leo Grant</option><option>Noor Ali</option><option>Unassigned</option></select>
+<button id="reset"><i data-icon="reset"></i>Reset</button>
+<div class="flex push" id="views" role="group" aria-label="Workspace view"><button>Table</button><button>Cards</button><button>Kanban</button></div></div>
+<small role="status" id="total"></small></div>
+<div id="groupbar" class="panel flex" hidden><strong id="checkedCount" role="status"></strong><button id="only">Show selected</button><button id="deselect">Deselect all</button></div>
+<section id="results" aria-label="Sample queue"></section>
+<div id="work"><div class="panel" id="queue" role="group" aria-label="Choose a sample"></div>
+<section id="record" tabindex="-1" class="panel" aria-label="Selected sample"></section></div>
+</main><dialog id="summary" aria-labelledby="title"><div class="head flex"><div><small>Sample summary · Read only</small><h2 id="title"></h2></div><button id="close" class="push" aria-label="Close sample summary" autofocus><i data-icon="close"></i></button></div><div id="detail"></div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const paths={
+ flask:'M8 3h8M10 3v7L4 20q0 1 1 1h14q1 0 1-1l-6-10V3M8 14h8',
+ hand:'M7 13V6a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v10q0 6-7 6-4 0-6-4l-4-6q0-4 5 1',
+ moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11',
+ search:'M17 17l4 4M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+ reset:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
+ all:'M4 3h16v18H4zM8 8h8M8 12h8M8 16h5',
+ receive:'M3 14h5l2 3h4l2-3h5v7H3zM12 2v10m-4-4 4 4 4-4',
+ time:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7',
+ open:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18 18 6'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(i=>i.replaceWith(document.createRange().createContextualFragment(icon(i.dataset.icon))))
+const names=['All samples','Received','Under testing','Pending review','Approved']
+const glyph=['all','receive','flask','time','check'],tone=['brand','blue','brand','gold','green']
+const records=[
+[1284,'Product Q','L-0017',0,3,'Maya Chen','13 Dec 12:00'],
+[1283,'Product Q','L-0016',0,2,'Maya Chen','13 Dec 08:00'],
+[1282,'Amber glass vial','GV-284',1,1,'Unassigned','14 Dec 11:30'],
+[1281,'Product C','C-0422',1,3,'Leo Grant','12 Dec 17:00'],
+[1280,'Product B','B-0321',0,1,'Unassigned','13 Dec 14:00'],
+[1279,'Carton insert','PK-450',1,2,'Noor Ali','13 Dec 15:00'],
+[1278,'Product A','A-1208',1,4,'Noor Ali','12 Dec 14:30'],
+[1277,'Product C','C-0421',0,3,'Leo Grant','12 Dec 16:30'],
+[1276,'Product B','B-0320',0,4,'Maya Chen','12 Dec 13:00']
+].map(([n,item,batch,l,s,owner,due],i)=>({id:'S-26-'+n,item,batch,lab:['Microbiology','Physicochemical'][l],s,owner,due,control:'CN-'+n,time:'09:'+String(54-6*i).padStart(2,'0')}))
+let filter=0
+const badge=s=>'<span class="badge" style="color:var(--'+tone[s]+')">'+icon(glyph[s])+names[s]+'</span>'
+const counts=$('counts')
+// Synthetic snapshots of overlapping workload membership. No readiness rules run here.
+const workloads=['All samples','Needs preparation','Ready to read','Awaiting review','Overdue','Assigned to me','Unassigned']
+const membership=[[],[1280,1282],[1283],[1284,1281,1277],[],[1284,1283],[1280,1282]]
+const inQueue=(r,i)=>!i||membership[i].includes(Number(r.id.slice(-4)))
+for(const r of records)if(r.lab==='Physicochemical')r.lab+=['S-26-1282','S-26-1279'].includes(r.id)?' · RM & PM':' · FP'
+counts.innerHTML=workloads.map((name,i)=>'<button class="panel"><span><small>'+name+'</small><strong></strong></span></button>').join('')
+function show(r){
+ $('title').innerHTML='<code>'+r.id+'</code> · '+r.item
+ const fields=[['Batch',r.batch],['Control',r.control],['Section',r.lab],['Sample status',badge(r.s)],['Assigned to',r.owner],['Due',r.due+' UTC']]
+ $('detail').innerHTML='<dl>'+fields.map(([k,v],i)=>'<div><dt>'+k+'</dt><dd>'+(i<2?'<code>'+v+'</code>':v)+'</dd></div>').join('')+'</dl><div class="flex tabs" role="group" aria-label="Summary views"><button>Overview</button><button>History</button><button>Signatures</button></div><div id="pane" aria-live="polite"></div>'
+ const entry=(label,text)=>'<div class="entry"><b>'+label+'</b><small>'+text+'</small></div>'
+ const history=entry('Sample received','Dana Reed · 12 Dec 2026, '+r.time+' UTC')
+ const signed=entry('Technical review · Eva Stone','Reviewer · 12 Dec 2026, 10:10 UTC')+entry('Approval · Omar Hale','Section Head · 12 Dec 2026, 11:15 UTC')
+ const views=['<h3>Receiving details</h3>'+history+entry('Control number',r.control)+'<div class="note"><b>Read-only preview</b><p>Review, approval and changes are unavailable in this prototype. No live permissions were checked.</p></div>',
+ '<h3>History excerpt</h3>'+history+(r.s===4?signed:'')+'<p class="note">Selected synthetic events only. This is not an audit export.</p>',
+ '<h3>Signature examples</h3>'+(r.s===4?signed:'<p class="note">No signatures in this example.</p>')]
+ const buttons=document.querySelectorAll('.tabs button')
+ buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));$('pane').innerHTML=views[i]})
+ buttons[0].click()
+ $('summary').showModal()
+ $('summary').scrollTop=0
+}
+$('close').onclick=()=>$('summary').close()
+
+const assignments={
+ 'S-26-1284':[['Order 401','Pending review'],['Order 402','Pending review']],
+ 'S-26-1283':[['Order 398','Under testing'],['Order 399','Pending review']],
+ 'S-26-1281':[['Order 392','Pending review']],
+ 'S-26-1279':[['Order 388','Under testing']],
+ 'S-26-1278':[['Order 384','Approved']],
+ 'S-26-1277':[['Order 382','Pending review']],
+ 'S-26-1276':[['Order 380','Approved']]
+}
+let view=0,selected=null,list=[],only=false
+const checked=new Set()
+const buttons=Array.from($('views').children)
+function pickLabel(r){
+ return '<span class="flex"><code>'+r.id+'</code><span class="push">'+badge(r.s)+'</span></span><strong>'+r.item+' · <code>'+r.batch+'</code></strong><small>'+r.owner+' · Due '+r.due+' UTC</small>'
+}
+function choice(r){
+ return '<button class="pick" data-id="'+r.id+'">'+pickLabel(r)+'</button>'
+}
+function inspect(move){
+ const r=selected
+ const panel=$('record')
+ for(const b of $('queue').children)b.setAttribute('aria-pressed',b.dataset.id===r?.id)
+ if(!r){panel.innerHTML='<h2>Choose a sample</h2><p class="muted">Select a record to inspect its assigned tests.</p>';return}
+ const tests=assignments[r.id]||[]
+ const fields=[['Batch',r.batch],['Control',r.control],['Assigned to',r.owner],['Due · UTC',r.due]]
+ panel.innerHTML='<div class="recordTop"><div><small>'+r.lab+' / <code>'+r.id+'</code></small><h2>'+r.item+'</h2>'+badge(r.s)+'</div><button class="push" id="summaryBtn">'+icon('all')+' Sample summary</button></div><dl>'+fields.map(([k,v],i)=>'<div><dt>'+k+'</dt><dd>'+(i<2?'<code>'+v+'</code>':v)+'</dd></div>').join('')+'</dl><h3>Assigned tests ('+tests.length+')</h3>'+
+ (tests.length?tests.map(([id,state])=>'<details><summary>'+id+' · '+state+'</summary><p><code>'+r.id+'</code> · '+r.lab+' · '+r.owner+'</p><p>Read-only order preview. Method, results and eligibility require a live record.</p></details>').join(''):'<p class="entry">No assigned orders in this example.</p>')+
+ '<details><summary>Item documents and quality records</summary><p>Linked records are unavailable offline. No live history has been loaded.</p></details><div class="orderLine"><button id="audit">History excerpt</button></div>'
+ +'<div class="note"><b>Read-only workspace</b><p>Entry, review and approval are unavailable here. No live permissions were checked.</p></div><div class="orderLine"><button id="back">Back to queue</button><button id="clear" class="push">Clear selection</button></div>'
+ $('audit').onclick=()=>{show(r);document.querySelectorAll('.tabs button')[1].click()}
+ $('summaryBtn').onclick=()=>show(r)
+ $('back').onclick=()=>$('queue').querySelector('[aria-pressed=true]').focus()
+ $('clear').onclick=()=>{selected=null;render();$('results').querySelector('[data-id="'+r.id+'"]')?.focus()}
+ if(move){panel.focus({preventScroll:true});if(innerWidth<=940)panel.scrollIntoView()}
+}
+function check(r){
+ return '<label class="check"><input type="checkbox" aria-label="Select '+r.id+'" value="'+r.id+'" '+(checked.has(r.id)?'checked':'')+'><code>'+r.id+'</code></label>'
+}
+function render(){
+ const q=$('query').value.toLowerCase().trim()
+ const base=records.filter(r=>r.lab===$('lab').value&&(!$('owner').value||r.owner===$('owner').value)&&[r.id,r.item,r.batch,r.control].some(v=>v.toLowerCase().includes(q)))
+ Array.from(counts.children).forEach((b,i)=>{
+ b.setAttribute('aria-pressed',i===filter)
+ b.querySelector('strong').textContent=base.filter(r=>inQueue(r,i)).length})
+ const matches=base.filter(r=>inQueue(r,filter))
+ list=only?records.filter(r=>checked.has(r.id)):matches
+ const grouped=checked.size>=2
+ const hidden=[...checked].filter(id=>!matches.some(r=>r.id===id)).length
+ $('groupbar').hidden=!checked.size
+ $('checkedCount').textContent=checked.size+' selected · '+hidden+' outside filters'
+ $('only').textContent=only?'Show filtered list':'Show selected'
+ if(!list.includes(selected)||grouped)selected=null
+ const split=grouped||!!selected
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===view))
+ $('total').textContent=list.length+(list.length===1?' sample · ':' samples · ')+$('lab').value+' · All times UTC'
+ $('work').hidden=!split
+ $('results').hidden=split
+ $('queue').innerHTML=grouped?(list.map(r=>'<div class="entry">'+check(r)+r.item+' · '+r.batch+'</div>').join('')||'<p>No matches. Use Show selected to see checked records.</p>'):list.map(choice).join('')
+ const results=$('results')
+ if(!list.length)results.innerHTML='<div class="panel tools">No matching samples. Change your filters or use Reset.</div>'
+ else if(view===0)results.innerHTML='<div class="panel"><table aria-label="Samples"><thead><tr><th>Sample / Item</th><th>Batch</th><th>Analyst</th><th>Sample status</th><th>Due · UTC</th><th>Details</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+check(r)+'<small>'+r.item+'</small></td><td data-label="Batch"><code>'+r.batch+'</code><small>'+r.control+'</small></td><td data-label="Analyst">'+r.owner+'</td><td>'+badge(r.s)+'</td><td data-label="Due UTC">'+r.due+'</td><td><button data-id="'+r.id+'" aria-label="Inspect '+r.id+'">Inspect</button></td></tr>').join('')+'</tbody></table></div>'
+ else if(view===1)results.innerHTML='<div id="cards">'+list.map(choice).join('')+'</div>'
+ else if(view===2)results.innerHTML='<div id="board">'+names.map((name,i)=>{const group=list.filter(r=>r.s===i);return group.length?'<section class="panel"><h3>'+name+' ('+group.length+')</h3>'+group.map(choice).join('')+'</section>':''}).join('')+'</div>'
+ else results.innerHTML=''
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+ selected=list.find(r=>r.id===b.dataset.id)
+ render()
+ inspect(true)
+ })
+ if(grouped){
+ $('record').innerHTML='<h2>Grouped actions</h2><p class="muted">Selected samples · '+$('lab').value+'</p>'+records.filter(r=>checked.has(r.id)).map(r=>'<div class="entry"><code>'+r.id+' · '+r.batch+'</code> · '+r.item+'</div>').join('')+'<div class="note">Selection preview only. Group eligibility, assignment and audited export require the live service.</div>'
+ }else inspect(false)
+ document.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{
+ if(c.checked)checked.add(c.value);else checked.delete(c.value)
+ if(!checked.size)only=false
+ render()
+ const target=document.querySelector(($('work').hidden?'#results':'#queue')+' input[value="'+c.value+'"]')
+ if(target)target.focus()
+ else if(checked.size)$('only').focus()
+ else buttons[view].focus()
+ })
+}
+$('only').onclick=()=>{only=!only;render()}
+$('deselect').onclick=()=>{checked.clear();only=false;render();buttons[view].focus()}
+buttons.forEach((b,i)=>b.onclick=()=>{view=i;selected=null;render()})
+Array.from(counts.children).forEach((b,i)=>b.onclick=()=>{filter=filter===i?0:i;only=false;render()})
+$('query').oninput=$('owner').onchange=render
+$('reset').onclick=()=>{filter=0;only=false;$('owner').selectedIndex=0;$('query').value='';render()}
+$('lab').onchange=()=>{selected=null;checked.clear();only=false;$('reset').click()}
+for(const [id,cls] of [['theme','dark'],['bench','bench'],['rtl','rtl']]){
+ $(id).onclick=()=>{const on=document.body.classList.toggle(cls);$(id).setAttribute('aria-pressed',on);if(id==='rtl')document.documentElement.dir=on?'rtl':'ltr'}
+}
+render()
+</script></html>

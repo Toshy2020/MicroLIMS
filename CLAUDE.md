@@ -48,7 +48,9 @@ Before asking the user about a scientific or workflow rule (Rule 3.2, Rule 7.2),
 
 ## 2. Build, Lint & Test Commands
 
-Always run verification commands from the repository root before claiming a task is finished:
+Always run verification commands from the repository root before claiming a task is finished.
+
+**One command for all of it (Rule 7.6):** `pwsh scripts/gate/gate.ps1` runs every CI step below for the parts your change touches, records the result for the exact commit, and is what the pre-push hook checks. Add `-Postgres` (full) or `-PostgresFilter "<filter>"` (targeted) for the PostgreSQL run. The individual commands:
 
 ### Backend (.NET 10)
 ```bash
@@ -165,6 +167,13 @@ Before reporting that a test is finished, ask yourself:
 > *"If I comment out `await _db.SaveChangesAsync()` or invert the core `if` condition in the production method I just wrote, will my test fail?"*
 If the answer is **No**, your test is tautological and must be rewritten before finishing.
 
+### Rule 4.8 — Unique Test Data in the Shared PostgreSQL Database
+Every class in `PostgresDatabaseCollection` writes into **one** database per run, and codes, names, user names, e-mails, lot and batch numbers are usually unique columns. A fixed literal (`Code = "LAB1"`) collides as soon as another test uses it, and the test then fails or passes depending on order.
+* Create such values with `TestData.Unique("PREFIX")` (`backend/MicroLIMS.Tests/Fixtures/TestData.cs`) or an interpolated value with a per-test suffix.
+* Never assert on a substring that a growing ID can match (e.g. `,4,` in a CSV export); assert on the real value.
+* Never depend on rows another class left behind, and never assume a table is empty: filter by the IDs your test created.
+* `FixedTestDataRatchetTests` enforces this: existing literals are counted per file in `fixed-test-data-baseline.txt`, and a file's count may only go down.
+
 ## 5. .NET 10 Backend, Security & Concurrency Standards (`backend/`)
 
 1. **SDK & Compiler Strictness:**
@@ -221,6 +230,14 @@ If the answer is **No**, your test is tautological and must be rewritten before 
    - Commands and tests you **actually executed** and their exact pass/fail/skip counts
    - Checks that could **not** be executed in the current environment (e.g., if a PostgreSQL daemon was unavailable)
    Never claim tests passed if they were skipped or unexecuted.
+6. **Definition of Done is the Gate:** Work is done only when `pwsh scripts/gate/gate.ps1` reports `Pushable: yes` on the committed change: every CI step for every part the change touches, including the **full** Vitest suite (never only the changed test files), the debt and hard-coded-text ratchets, and the backend run without a database. Regulated changes (persistence, migrations, audit trail, e-signatures, concurrency, workflow state) also need `-Postgres` or a `-PostgresFilter` run covering them; otherwise CI's PostgreSQL run is the full gate. The pre-push hook (`.githooks/pre-push`; activate once per clone with `git config core.hooksPath .githooks`) refuses a push without a passing gate on that exact commit. Never bypass it with `--no-verify` unless the user asks.
+7. **Learn From Every Fix:** Read `docs/process/lessons-learned.md` before planning a change.
+   - Every `fix` commit ends with an `Escaped-because:` trailer naming why the defect got past the checks (e.g. `Escaped-because: glossary test not run after a locale change`).
+   - When a reason appears a **second** time, add or extend an automated check (test, lint rule, ratchet or gate step) in the same or the next PR, and record it in `lessons-learned.md`. A rule written only in prose, memory or a brief does not count as fixed.
+   - At every handoff or close-out, run `python scripts/ai/session-corrections.py` and account for each correction the user made in the session: fixed, recorded in `lessons-learned.md`, or turned into a check.
+8. **Delegation Briefs:** Every brief to another agent (Codex, agy, a subagent) starts from `docs/process/builder-brief-template.md`: spec references and acceptance criteria written **before** the build, numbered steps recorded one by one (so a usage limit loses one step, not a lane), the CLAUDE.md rules that apply, and the gate summary block as the definition of done. A report without the gate summary is returned before review. The lead still reviews the diff and runs the gate on the commit; a builder's report is a claim, not evidence.
+9. **Check Before Claiming:** Before stating a fact about an external system (a deployment, a hosting service, CI, an account), check that system itself (its CLI, MCP tool or dashboard), not only the repository. Before reporting a PR, a fix or a test as done, check its actual state (CI run, test counts), not the last message about it.
+10. **Status File:** `STATUS.md` answers "what is still there". Update it in the same PR whenever an item starts, merges or waits on a decision. Read it before answering a status question.
 
 ## 8. Accessibility Requirements (WCAG 2.2 AA — Non-Negotiable)
 

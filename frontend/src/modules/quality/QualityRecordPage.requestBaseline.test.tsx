@@ -117,11 +117,11 @@ const steps = {
 
 const initialStatus = { Deviation: "Lab Concluded", Capa: "Plan", ChangeControl: "Assessed", Complaint: "Concluded" };
 
-const outcomes = [
+const outcomes: readonly { code: number; errorCode?: string; message: string; outcome: string }[] = [
   { code: 200, message: "", outcome: "success" },
-  { code: 400, message: lockMessage, outcome: "server refusal" },
-  { code: 409, message: "The quality record changed. Reload and try again.", outcome: "conflict" }
-] as const;
+  { code: 400, errorCode: "Quality.RaiserOrOwner", message: lockMessage, outcome: "server refusal" },
+  { code: 409, errorCode: "Quality.Stale", message: "The quality record changed. Reload it and try again.", outcome: "conflict" }
+];
 
 it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(destructive => ({
   ...entry, ...outcome, destructive, action: destructive ? "Cancel" : entry.step
@@ -180,7 +180,12 @@ it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(des
     expect(within(screen.getByRole("region", { name: "Record summary" })).getByText(nextStatus.display).textContent).toBe(nextStatus.display);
     expect(network.detailReads()).toBe(2);
   } else {
-    replies[0](entry.code, { message: entry.message });
+    replies[0](
+      entry.code,
+      entry.errorCode
+        ? { message: entry.message, errorDetails: [{ code: entry.errorCode, message: entry.message }] }
+        : { message: entry.message }
+    );
     expect(isInaccessible(await signature().findByText(entry.message))).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(isInaccessible(signature().getByText(entry.message))).toBe(false);
@@ -188,6 +193,7 @@ it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(des
     if (entry.destructive) {
       expect(signature().getByRole("textbox", { name: "Reason for cancelling" })).toHaveProperty("value", "  Duplicate record ");
     }
+    expect(within(screen.getByRole("region", { name: "Record summary", hidden: true })).getByText(initialStatus[entry.type]).textContent).toBe(initialStatus[entry.type]);
     expect(screen.queryByText("Updated quality record")).toBeNull();
     expect(network.detailReads()).toBe(1);
   }

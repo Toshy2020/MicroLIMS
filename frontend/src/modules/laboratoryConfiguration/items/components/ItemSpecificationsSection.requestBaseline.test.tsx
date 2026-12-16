@@ -86,7 +86,7 @@ function mount(required: boolean) {
 }
 
 it.each(["up-front", "retry succeeds", "retry refused", "cancel", "unrelated refusal"] as const)(
-  "specification deletion pins the %s gate flow", async outcome => {
+  "GMP RISK (pinned): specification deletion sends no If-Match despite loaded version 2 (%s gate flow)", async outcome => {
     vi.useFakeTimers();
     // Testing Library detects fake timers through Jest's timer API.
     vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime });

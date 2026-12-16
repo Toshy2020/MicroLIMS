@@ -172,6 +172,9 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G20 media release refusal (W5-0.3d) | User + Sol | On a refused release the signature dialog stays open with no error; the refusal shows on the page behind the modal (`MediaPage.tsx` `confirmDecision`). Reject ignores the availability answer |
 | G21 working-standard sign-off (W5-0.3d) | User + site QA | Signed actions show meanings written in the frontend (with G14); no `If-Match` on any sign-off despite the record version (with G6); drawer gates are client-only; signer shown as the raw role name |
 | G22 stale-delete and OOS visibility (W5-0.2b, 0.3c) | User | Specification delete sends no `If-Match`; with approval allowed, an open OOS on another section is not shown above Sample Identity |
+| G23 document signer attribution (W5-0.3e) | User + site QA | The document signature dialog shows the task's assigned approver while the server signs as the acting user (a Document Controller acting on another's task); the dialog keeps the password after a refusal; void and cancel draft are unsigned |
+| G24 CoA signature manifestation (W5-0.3f) | User + site QA | The CoA omits signer usernames, keeps only the last signature per meaning, prints no reviewer in the combined view, prints an Approver block with the Approve statement on propagated outcomes, and uses client-written Closed/Rejected statements (`SampleCoaPage.tsx`); CLAUDE.md 3.3.5 |
+| G25 user and role administration (W5-0.3f) | User + Sol | Administrator password-recovery reason is not trimmed on the client (server rejects blanks); a double click on Generate Recovery Code sends two requests and replaces the first code; the role detail page omits the QA-forbidden permission check that role creation applies |
 
 ## 7. Risks specific to this split
 

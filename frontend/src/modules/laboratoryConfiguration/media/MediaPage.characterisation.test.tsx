@@ -188,20 +188,38 @@ describe("MediaPage lots register", () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
-    const search = screen.getByRole("textbox", { name: SEARCH });
+    const search = screen.getByRole("textbox", { name: SEARCH }) as HTMLInputElement;
     await user.type(search, "sabouraud");
-    await waitFor(() => expect(registerRows()).toHaveLength(2), { timeout: 3000 });
-    expect(hasLot("ML-2")).toBe(true);
-    expect(hasLot("ML-5")).toBe(true);
+    await waitFor(() => {
+      expect(search.value).toBe("sabouraud");
+      expect(registerRows()).toHaveLength(2);
+      expect(hasLot("ML-2")).toBe(true);
+      expect(hasLot("ML-5")).toBe(true);
+    }, { timeout: 3000 });
     await user.clear(search);
+    await waitFor(() => expect(search.value).toBe(""));
     await user.type(search, "ml-3");
-    await waitFor(() => expect(registerRows()).toHaveLength(1), { timeout: 3000 });
-    expect(hasLot("ML-3")).toBe(true);
+    await waitFor(() => {
+      expect(search.value).toBe("ml-3");
+      expect(registerRows()).toHaveLength(1);
+      expect(hasLot("ML-3")).toBe(true);
+    }, { timeout: 3000 });
     await user.clear(search);
+    await waitFor(() => expect(search.value).toBe(""));
     await user.type(search, "ox-2601");
-    await waitFor(() => expect(registerRows()).toHaveLength(3), { timeout: 3000 });
+    await waitFor(() => {
+      expect(search.value).toBe("ox-2601");
+      expect(registerRows()).toHaveLength(3);
+      expect(hasLot("ML-1")).toBe(true);
+      expect(hasLot("ML-3")).toBe(true);
+      expect(hasLot("ML-4")).toBe(true);
+    }, { timeout: 3000 });
     await user.click(screen.getByRole("button", { name: "Reset Filters" }));
-    await waitFor(() => expect(registerRows()).toHaveLength(5), { timeout: 3000 });
+    await waitFor(() => {
+      expect(registerRows()).toHaveLength(5);
+      expect(hasLot("ML-1")).toBe(true);
+      expect(hasLot("ML-5")).toBe(true);
+    }, { timeout: 3000 });
     expect(screen.queryByRole("button", { name: "Reset Filters" })).toBeNull();
     // Types three searches; give it room when the suite runs on a loaded machine.
   }, 15000);

@@ -121,6 +121,8 @@ The ERP area adds seven URS entries and seven FS entries. These are outside the 
 
 A High-risk URS requires an OQ ID and a passing unit or PostgreSQL test for Covered status. If every FS entry linked to the URS is marked Browser only, a passing linked frontend test can satisfy the test requirement instead.
 
+CI enforces the baseline in `scripts/docs/rtm-baseline.json`: the build fails if a URS listed there is no longer Covered, or if any High-risk URS is a Gap. When new requirements become Covered, add them with `build-rtm.mjs --update-baseline`, using the results of a full CI run.
+
 ## Templates and checks
 
 - `_templates/URS-template.md` and `_templates/FS-template.md` hold the header table and the entry format.

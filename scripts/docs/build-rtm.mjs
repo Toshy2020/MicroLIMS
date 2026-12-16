@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { isNonGxp, isWithdrawn, readDocuments } from "./check-documents.mjs";
+import { isBrowserOnly, isNonGxp, isWithdrawn, readDocuments } from "./check-documents.mjs";
 
 // Ordinal comparison: localeCompare depends on the host locale, so output would differ between Windows and Linux CI.
 const ordinal = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -160,7 +160,7 @@ export function buildRtm({ documents, tags, trx, junit, frontendSrc }) {
   const knownIds = legacyIds(documents);
   for (const entry of entries.filter(({ kind }) => kind === "FS")) {
     knownIds.add(entry.id);
-    for (const id of entry.fields.Satisfies.value.split(/[,;\s]+/).filter(Boolean)) indexById(fsByUrs, id, entry.id);
+    for (const id of entry.fields.Satisfies.value.split(/[,;\s]+/).filter(Boolean)) indexById(fsByUrs, id, entry);
   }
   const testsByFs = new Map();
   tests.sort((a, b) => ordinal(a.name, b.name) || ordinal(a.kind, b.kind));
@@ -179,14 +179,16 @@ export function buildRtm({ documents, tags, trx, junit, frontendSrc }) {
     .sort((a, b) => ordinal(a.id, b.id)).map((entry) => {
       const ursId = entry.id;
       const riskClass = isNonGxp(entry) ? "NotGxP" : riskRows.get(ursId)?.riskClass ?? "Unassessed";
-      const fsIds = [...new Set(fsByUrs.get(ursId))].sort();
+      const specs = fsByUrs.get(ursId) ?? [];
+      const fsIds = [...new Set(specs.map((spec) => spec.id))].sort();
       const linked = [...new Set(fsIds.flatMap((id) => testsByFs.get(id) ?? []))]
         .sort((a, b) => ordinal(a.name, b.name) || ordinal(a.kind, b.kind));
       const oqIds = (oqByUrs.get(ursId) ?? []).sort();
       const passing = linked.filter((test) => test.outcome === "Passed");
       let status = "Gap";
       if (riskClass === "NotGxP") status = "Not GxP";
-      else if (riskClass === "High" && oqIds.length && passing.some((test) => test.kind !== "frontend")) status = "Covered";
+      else if (riskClass === "High" && oqIds.length &&
+          passing.some((test) => test.kind !== "frontend" || specs.every(isBrowserOnly))) status = "Covered";
       else if (["Medium", "Low"].includes(riskClass) && passing.length) status = "Covered";
       else if (oqIds.length && !passing.length) status = "Covered — manual only";
       return { ursId, riskClass, fsIds, tests: linked, oqIds, status };

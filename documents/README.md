@@ -117,6 +117,10 @@ The ERP area adds seven URS entries and seven FS entries. These are outside the 
 2. The document numbering your site uses (for example `ML-URS-001`), if it must follow an existing scheme.
 3. The editions of USP, Ph. Eur. and BP in force at your site.
 
+## Traceability coverage rule
+
+A High-risk URS requires an OQ ID and a passing unit or PostgreSQL test for Covered status. If every FS entry linked to the URS is marked Browser only, a passing linked frontend test can satisfy the test requirement instead.
+
 ## Templates and checks
 
 - `_templates/URS-template.md` and `_templates/FS-template.md` hold the header table and the entry format.

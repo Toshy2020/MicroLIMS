@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-NTF |
 | Title | Dashboards, notifications and messaging functional specification |
-| Version | 0.7 |
+| Version | 0.8 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -22,6 +22,7 @@
 | 0.5 | 2026-11-17 | AI coding agent, draft from code | Added favourites, recently opened records, remembered laboratory and tab, breadcrumbs and action availability specifications (FS-NTF-022 to FS-NTF-026). |
 | 0.6 | 2026-11-17 | AI coding agent, draft from code | Added bench mode, drafts, refused-save handling, connection status, installable shell, help panel, field hints, tour, release notes, interface settings, table state, saved views and virtual scrolling specifications (FS-NTF-027 to FS-NTF-042). |
 | 0.7 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-NTF-002, FS-NTF-010, FS-NTF-022. |
+| 0.8 | 2026-12-16 | AI coding agent | Marked FS-NTF-029 and FS-NTF-031 as Browser only (frontend tests count toward High-risk coverage, user decision 2026-12-16). |
 
 ## Scope and reading notes
 
@@ -220,6 +221,7 @@
 **Satisfies:** URS-NTF-025
 **Function:** Local draft store and hook. `draftStore` (`frontend/src/services/drafts/draftStore.ts`) keeps drafts in the IndexedDB database `microlims-drafts`, store `drafts`, with the id `${userId}:${formKey}:${recordKey}`. `useBenchDraft` is called by each bench form with `formKey`, `recordKey`, the record version, a title and an explicit `pick` allow-list. The first value after the form opens is the baseline. The hook writes only the picked fields, 400 ms after a change, and writes at once when the page is hidden or closed. A stored draft is offered (`restored`, `restoredStartedAt`) and is applied only when the form calls `acceptRestore()`; `discard()` removes it after the user confirms; `onSubmitted()` removes it after a successful save. If IndexedDB is unavailable the hook does nothing and reports `storageAvailable` as false. There are fourteen call sites: the configuration wizard hook (`useWizard`), media preparation, the new sample dialog, the solution preparation wizard, the count reading dialog, the qualitative panel, the pathogen observation matrix, the broth, selective plating, confirmatory and biochemical panels, and the EM, water and pathogen location grids. The qualitative form's `pickQualitativeDraft` leaves out `comment` (the signature comment); the password is kept only in `SignatureDialog`.
 **Code:** `frontend/src/services/drafts/draftStore.ts`; `frontend/src/hooks/useBenchDraft.ts`; `frontend/src/modules/testingWorkspace/QualitativePanel.tsx`; `frontend/src/modules/testingWorkspace/TestWorkflowDialog.tsx`; `frontend/src/components/config/useWizard.ts`; `frontend/src/modules/receiving/dialogs/NewSampleDialog.tsx`
+**Layer:** Browser only
 **Verified by:** reading (not run); tests present: `useBenchDraft.test.tsx`, `draftStore.test.ts`, `DraftRestoreNotice.test.tsx`
 **Not verified:** the allow-list of each of the fourteen forms (only the qualitative pick and the hook were read); the planned test that the password field is empty after a restore (not read).
 
@@ -234,6 +236,7 @@
 **Satisfies:** URS-NTF-027
 **Function:** Refused save. A draft keeps the record version the form opened with (`recordVersion`); the hook returns it as `draftRecordVersion` for the form to use. The hook never sends a save and never changes a version. When a form reports a refused save through `onRejected(reason)`, the draft stays and its state becomes "rejected" with the server's sentence; the drafts menu shows "Not saved: {reason}". The forms that report it are the configuration wizard hook (`useWizard`, with the text "Record was modified by another user."), media preparation and the solution preparation wizard (with the server's message). The count reading dialog, the qualitative panel, the pathogen step panels and the location grids call `onRejected` with the server's sentence when a save is refused (`TestWorkflowDialog.tsx`, `QualitativePanel.tsx`, `pathogenSteps/*Panel.tsx`, `*LocationResultGridDialog.tsx`), as do the configuration wizard, media preparation and the solution wizard.
 **Code:** `frontend/src/hooks/useBenchDraft.ts`; `frontend/src/services/apiClient.ts` (`ifMatch`); `frontend/src/components/config/useWizard.ts`; `frontend/src/modules/laboratoryConfiguration/media/dialogs/MediaPreparationDialog.tsx`; `frontend/src/modules/solutionPreparation/PreparationWizardPage.tsx`; `frontend/src/components/bench/DraftsMenu.tsx`
+**Layer:** Browser only
 **Verified by:** reading (not run); tests present: `useBenchDraft.test.tsx`, `DraftsMenu.test.tsx`
 **Not verified:** which record version each form sends on Save (that is in each form, not in the hook); the 409 path in each form (not run).
 

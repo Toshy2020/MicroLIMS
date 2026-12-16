@@ -21,6 +21,8 @@
 
 Use one entry per endpoint group or rule. Name the service and method that the code uses. Each entry is a level-3 heading with the ID, then these fields in this order.
 
+Optionally, add the line `**Layer:** Browser only` after **Code:**. Use it only when every Code path is under `frontend/` and the behaviour has no server part, with any server behaviour described in its own FS entry.
+
 ### FS-MIC-001
 **Satisfies:** URS-MIC-001, URS-MIC-004
 **Function:** inputs → rule → result; who may do it; what is audited.

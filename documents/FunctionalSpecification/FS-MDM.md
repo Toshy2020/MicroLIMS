@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MDM |
 | Title | Master data functional specification |
-| Version | 0.7 |
+| Version | 0.8 |
 | Status | Draft — pending approval |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -22,6 +22,7 @@
 | 0.5 | 2026-11-17 | AI coding agent, draft from code | Added items-using-a-test and open-SOP specifications (FS-MDM-046, FS-MDM-047). |
 | 0.6 | 2026-11-25 | AI coding agent, draft from code | Added test-order SOP revision capture and workflow/review display (FS-MDM-048; Draft — pending approval). |
 | 0.7 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-MDM-002, FS-MDM-003, FS-MDM-005–015, FS-MDM-026, FS-MDM-033. |
+| 0.8 | 2026-12-16 | AI coding agent | Marked FS-MDM-034 as Browser only (frontend tests count toward High-risk coverage, user decision 2026-12-16). |
 
 ## Scope and reading notes
 
@@ -255,6 +256,7 @@
 **Satisfies:** URS-MDM-023
 **Function:** Scan-to-open navigation in `GlobalSearchDialog` and scan-to-select validation in `ScanField` across the five workflow pickers. In `GlobalSearchDialog`, pressing Enter on a query of at least 2 characters (or receiving a camera detection) calls `useScanResolve`: a `Found` outcome navigates directly to `match.navigationTarget` (and shows a conversion toast if `layoutCorrected`), `Ambiguous` displays the candidate list, and `NotFound` or network error falls back to global text search. `ScanField` clears the input immediately on submit, aborts superseded resolve calls via `useScanResolve`, and calls `onSelect` only when `outcome === "Found"`, `match.entityType === expectedType`, `match.usable === true`, `match.linkedEquipmentId !== null` (when `expectedType === "EquipmentAsset"`), and the target ID is in `offeredIds`; otherwise it keeps selection unchanged and renders an error alert. `ScanField` is wired into `StepLayout` (media lot and incubator), `WizardMobilePhasesStep` (mobile-phase solution preparations), `ComponentLotPicker` (usable stock lots only), `MediaPreparationDialog` (usable dehydrated media stock lots and autoclaves), and `ChallengeOrganismSourcePicker` (lyophilized disks and thawable cryovial batches).
 **Code:** `frontend/src/components/labels/ScanField.tsx`; `frontend/src/components/labels/useScanResolve.ts`; `frontend/src/components/search/GlobalSearchDialog.tsx` — `handleScanEnter`, `handleCameraDetected`; `frontend/src/modules/testingWorkspace/pathogenSteps/StepLayout.tsx`; `frontend/src/modules/hplcWorkspace/run/WizardMobilePhasesStep.tsx`; `frontend/src/modules/solutionPreparation/components/ComponentLotPicker.tsx`; `frontend/src/modules/laboratoryConfiguration/media/dialogs/MediaPreparationDialog.tsx`; `frontend/src/modules/laboratoryConfiguration/mediaEvaluation/components/ChallengeOrganismSourcePicker.tsx`
+**Layer:** Browser only
 **Verified by:** reading (not run)
 
 ### FS-MDM-035

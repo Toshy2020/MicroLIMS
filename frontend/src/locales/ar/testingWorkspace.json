@@ -83,6 +83,15 @@
     }
   },
   "sampleSummary": {
+    "signatureMeanings": {
+      "Reviewed": "لقد راجعتُ بيانات الاختبار وأؤكد أنها كاملة ودقيقة.",
+      "Approved": "أوافق على إصدار هذا السجل للاستخدام المقصود منه.",
+      "Rejected": "أرفض هذا السجل؛ فهو غير مطابق للمواصفات.",
+      "NewSampleRequested": "طُلبت عينة جديدة",
+      "RetestRequested": "أطلب إعادة الاختبار على العينة المحتفظ بها."
+    },
+    "reviewContext": "القسم: {{section}}",
+    "decisionContext": "القسم: {{section}}. القرار: {{decision}}",
     "identity": {
       "title": "هوية العينة",
       "referenceNumber": "الرقم المرجعي",

@@ -317,7 +317,7 @@ it("sends Stage 1 and Stage 2 disintegration unitMinutes with nulls for not-disi
   expect(onRecorded).toHaveBeenCalledTimes(2);
 });
 
-it("displays server OutOfSpecification verdict even when every local live hint shows Pass", async () => {
+it('GMP RISK (pinned): shows six local "Pass" hints, then displays server OutOfSpecification verdict', async () => {
   const { user, onRecorded, requests, responders, setSummaryState } = mountDisintegration(352, 812);
 
   await user.type(await screen.findByRole("textbox", { name: /^Medium/ }), "Water");

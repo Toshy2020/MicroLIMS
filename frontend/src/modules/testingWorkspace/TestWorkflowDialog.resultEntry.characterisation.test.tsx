@@ -219,7 +219,7 @@ function mountCountDialog(
   };
 }
 
-it("GMP RISK (pinned): sends rawPlateReadings literally without rounding or empty rows and shows distinct server preview and final responses", async () => {
+it("GMP RISK (pinned): Calculate stays enabled while record POST is pending — sends rawPlateReadings literally without rounding or empty rows and shows distinct server preview and final responses", async () => {
   const {
     user,
     onClose,
@@ -293,7 +293,7 @@ it("GMP RISK (pinned): sends rawPlateReadings literally without rounding or empt
   ]);
 
   // Pending state: no final outcome, no close, no reload.
-  // GMP RISK (pinned): in non-bench mode, Calculate stays enabled while saving.
+  // GMP RISK (pinned): Calculate stays enabled while the record POST is pending (non-bench mode).
   expect(screen.getByRole("button", { name: "Calculate" })).toHaveProperty("disabled", false);
   expect(screen.queryByText(/888 CFU\/g/)).toBeNull();
   expect(screen.queryByText(/Final result:/)).toBeNull();
@@ -319,7 +319,7 @@ it("GMP RISK (pinned): sends rawPlateReadings literally without rounding or empt
   expect(screen.queryByText("777 CFU/g")).toBeNull();
 });
 
-it("displays server average, calculated, and status on non-final step-complete from record-result response", async () => {
+it("GMP RISK (pinned): Calculate stays enabled while record POST is pending — displays server average, calculated, and status on non-final step-complete from record-result response", async () => {
   const {
     user,
     onClose,
@@ -382,6 +382,7 @@ it("displays server average, calculated, and status on non-final step-complete f
     }
   ]);
 
+  // GMP RISK (pinned): Calculate stays enabled while the record POST is pending.
   expect(screen.getByRole("button", { name: "Calculate" })).toHaveProperty("disabled", false);
   expect(screen.queryByText(/Step recorded:/)).toBeNull();
   expect(screen.queryByText(/912 CFU\/g server final/)).toBeNull();
@@ -434,7 +435,7 @@ it.each([
 it.each([
   { flag: "TNTC" },
   { flag: "uncountable" }
-])("accepts $flag alone and sends literal rawPlateReadings on preview and record", async ({ flag }) => {
+])("GMP RISK (pinned): Calculate stays enabled while record POST is pending — accepts $flag alone and sends one-element rawPlateReadings on preview and record", async ({ flag }) => {
   const id = flag === "TNTC" ? 904 : 905;
   const {
     user,
@@ -450,7 +451,6 @@ it.each([
 
   await user.click(await screen.findByRole("button", { name: "Record Result" }));
   await user.type(screen.getByRole("textbox", { name: "Plate 1" }), flag);
-  await user.type(screen.getByRole("textbox", { name: "Plate 2" }), "08");
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(450);
@@ -463,7 +463,7 @@ it.each([
       headers: authHeaders,
       body: {
         stepName: "TAMC",
-        rawPlateReadings: [flag, "08"],
+        rawPlateReadings: [flag],
         dilutionFactor: 10
       }
     }
@@ -490,12 +490,13 @@ it.each([
       headers: authHeaders,
       body: {
         stepName: "TAMC",
-        rawPlateReadings: [flag, "08"],
+        rawPlateReadings: [flag],
         dilutionFactor: 10
       }
     }
   ]);
 
+  // GMP RISK (pinned): Calculate stays enabled while the record POST is pending.
   expect(screen.getByRole("button", { name: "Calculate" })).toHaveProperty("disabled", false);
   expect(screen.queryByText(`Recorded ${flag}`)).toBeNull();
   expect(screen.queryByText(/Final result:/)).toBeNull();
@@ -515,7 +516,7 @@ it.each([
   expect(await screen.findByText(`Recorded ${flag}`)).toBeTruthy();
 });
 
-it("requires a non-blank trimmed justification note when overriding the configured dilution factor", async () => {
+it("GMP RISK (pinned): Calculate stays enabled while record POST is pending — requires a non-blank trimmed justification note when overriding the configured dilution factor", async () => {
   const {
     user,
     onClose,
@@ -606,6 +607,7 @@ it("requires a non-blank trimmed justification note when overriding the configur
     }
   ]);
 
+  // GMP RISK (pinned): Calculate stays enabled while the record POST is pending.
   expect(screen.getByRole("button", { name: "Calculate" })).toHaveProperty("disabled", false);
   expect(screen.queryByText("1400 CFU/g")).toBeNull();
   expect(screen.queryByText(/Final result:/)).toBeNull();

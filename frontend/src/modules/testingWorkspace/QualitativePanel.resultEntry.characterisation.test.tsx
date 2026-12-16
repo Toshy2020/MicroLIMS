@@ -311,7 +311,24 @@ it("starts per-container rows unanswered, requires non-complying container obser
   expect(signBtn()).toHaveProperty("disabled", true);
   expect(screen.getByText("Describe what each container that does not comply shows.")).toBeTruthy();
 
-  await user.type(screen.getByPlaceholderText("Describe what container 2 shows."), "  Cloudy solution  ");
+  const c2Obs = () => screen.getByPlaceholderText("Describe what container 2 shows.") as HTMLInputElement;
+  await user.type(c2Obs(), "   ");
+  expect(signBtn()).toHaveProperty("disabled", true);
+  expect(screen.getByText("Describe what each container that does not comply shows.")).toBeTruthy();
+
+  // 500 characters pass; maxLength=500 prevents entering a 501st character.
+  await user.clear(c2Obs());
+  await user.click(c2Obs());
+  await user.paste("a".repeat(500));
+  expect(c2Obs().value).toHaveLength(500);
+  expect(c2Obs().maxLength).toBe(500);
+  expect(screen.getByText("500/500 chars")).toBeTruthy();
+  expect(signBtn()).toHaveProperty("disabled", false);
+  await user.type(c2Obs(), "b");
+  expect(c2Obs().value).toHaveLength(500);
+
+  await user.clear(c2Obs());
+  await user.type(c2Obs(), "  Cloudy solution  ");
   expect(signBtn()).toHaveProperty("disabled", false);
 
   await user.click(signBtn());

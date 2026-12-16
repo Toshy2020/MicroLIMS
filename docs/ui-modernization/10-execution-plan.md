@@ -168,7 +168,10 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G16 route guards (W5-0.1) | User | Menu-gated pages without a route guard (`/document-control/audit`, HPLC/GC/ICP workspaces, Working standards) and the Stability dashboard menu looser than its route; see `11-effective-access.md`. Fix in W5-1.3/1.5 per its rules |
 | G17 no refetch on reconnect (W5-0.2b) | User + Sol | OOS investigation detail and the sample summary do not refetch after the live connection returns; My Work does |
 | G18 void entries (W5-0.3a) | User + Astra | The selected-sample panel opens Void with no availability check; the workspace register opens Void without `Samples.Correct` while availability is unknown; arrow keys skip a refused Void (its reason is not reachable by keyboard) |
-| G19 result panels (W5-0.3b) | User + Sol | Signed result panels close the signature dialog on a server refusal (error shown on the panel); non-bench count Calculate stays enabled while saving |
+| G19 result panels (W5-0.3b) | User + Sol | Signed result panels close the signature dialog on a server refusal (error shown on the panel); non-bench count Calculate stays enabled while saving; disintegration shows six local "Pass" hints before the server's OOS verdict |
+| G20 media release refusal (W5-0.3d) | User + Sol | On a refused release the signature dialog stays open with no error; the refusal shows on the page behind the modal (`MediaPage.tsx` `confirmDecision`). Reject ignores the availability answer |
+| G21 working-standard sign-off (W5-0.3d) | User + site QA | Signed actions show meanings written in the frontend (with G14); no `If-Match` on any sign-off despite the record version (with G6); drawer gates are client-only; signer shown as the raw role name |
+| G22 stale-delete and OOS visibility (W5-0.2b, 0.3c) | User | Specification delete sends no `If-Match`; with approval allowed, an open OOS on another section is not shown above Sample Identity |
 
 ## 7. Risks specific to this split
 

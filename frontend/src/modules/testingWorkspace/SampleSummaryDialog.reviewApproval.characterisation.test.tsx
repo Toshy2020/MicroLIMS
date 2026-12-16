@@ -327,15 +327,19 @@ it("gates both decisions and links the open OOS investigation with the server bl
   useRefusalClock();
   const approveReason = "Investigation OOS-619 is still open; release is blocked.";
   const rejectReason = "Investigation OOS-619 must be concluded before rejection.";
-  const { user, reads, writes, unexpected } = mount(approvalSummary(416), {
+  const { user, reads, writes, pendingAvailability, refreshAvailability, unexpected } = mount(approvalSummary(416), {
     permissions: ["Samples.Approve", "Oos.Manage"],
     investigations: [investigation, { ...investigation, id: 620, number: "OOS-620", status: "PhaseTwo" }],
-    availability: [
+    holdAvailability: true
+  });
+  await waitFor(() => expect(pendingAvailability).toHaveLength(1));
+  await act(async () => {
+    pendingAvailability[0]([
       { action: "approval.approve", allowed: false, reason: approveReason },
       { action: "approval.reject", allowed: false, reason: rejectReason },
       { action: "approval.retestRetainedSample", allowed: false, reasonCode: "Oos.RetestNeedsApprovedPlan" },
       { action: "approval.newSampleRequest", allowed: false, reasonCode: "Oos.RetestNeedsApprovedPlan" }
-    ]
+    ]);
   });
   await screen.findByRole("link", { name: "OOS-619" });
   const banner = () => within(screen.getByRole("link", { name: "OOS-619" }).closest('[role="alert"]') as HTMLElement);
@@ -361,8 +365,34 @@ it("gates both decisions and links the open OOS investigation with the server bl
   expect(banner().queryByText(approveReason)).toBeNull();
   expectGate("Submit Decision", rejectReason);
   expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+
+  await refreshAvailability();
+  await waitFor(() => expect(pendingAvailability).toHaveLength(2));
+  await act(async () => {
+    pendingAvailability[1]([
+      { action: "approval.approve", allowed: false, reason: approveReason },
+      { action: "approval.reject", allowed: true },
+      { action: "approval.retestRetainedSample", allowed: false, reasonCode: "Oos.RetestNeedsApprovedPlan" },
+      { action: "approval.newSampleRequest", allowed: false, reasonCode: "Oos.RetestNeedsApprovedPlan" }
+    ]);
+  });
+  expect(isInaccessible(banner().getByRole("link", { name: "OOS-619" }))).toBe(false);
+  expect(isInaccessible(banner().getByRole("link", { name: "OOS-620" }))).toBe(false);
+  expect(banner().queryByText(rejectReason)).toBeNull();
+  expect(button("Submit Decision").getAttribute("aria-disabled")).toBeNull();
+  expect(button("Submit Decision").getAttribute("aria-describedby")).toBeNull();
+  await user.click(screen.getByRole("radio", { name: approve }));
+  expect(isInaccessible(banner().getByText(approveReason))).toBe(false);
+  expectGate("Submit Decision", approveReason);
+  await user.click(screen.getByRole("radio", { name: reject }));
+  expect(banner().queryByText(approveReason)).toBeNull();
+  expect(button("Submit Decision").getAttribute("aria-disabled")).toBeNull();
+  await user.click(button("Submit Decision"));
+  expect(isInaccessible(screen.getByRole("dialog", { name: "Electronic Signature" }))).toBe(false);
+
   expect(reads.filter(request => request.url.startsWith("/actions/") || request.url.startsWith("/oos-investigations/"))).toStrictEqual([
     { method: "get", url: "/oos-investigations/for-sample/416", headers },
+    { method: "get", url: "/actions/sample/416?sectionId=10", headers },
     { method: "get", url: "/actions/sample/416?sectionId=10", headers }
   ]);
   expect(writes).toStrictEqual([]);
@@ -425,8 +455,8 @@ it.each([
     expectedReason: "This sample has an out-of-specification result without an investigation."
   },
   {
-    caseName: "a refusal without the matching server code", sampleId: 420, manage: true,
-    reasonCode: undefined, canOpen: false,
+    caseName: "a refusal with a different untranslated server code", sampleId: 420, manage: true,
+    reasonCode: "Approval.OtherServerRefusal", canOpen: false,
     expectedReason: undefined
   }
 ])("limits Open investigation to the required reason and permission: $caseName", async ({

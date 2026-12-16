@@ -164,6 +164,11 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G13 rationale rules (W5-0.2a) | User + site QA | Reject and retained-sample retest succeed without a comment; return to analyst is unsigned with an optional reason. Confirm against the effective URS/FS (with G5) |
 | G14 client-owned meanings (W5-0.2a) | User + site QA | Correction, void and the void/customer QA signatures show meanings written in the frontend; reconcile with the recorded signature wording (with G2/CONF-251) |
 | G6 evidence (W5-0.2a) | — | Pinned today: no version precondition on void, add laboratory, approval decisions, and technical review without a loaded retention version |
+| G15 redirect loop (W5-0.1) | User + Sol | With both `mustChangePassword` and `signingPasswordRequired` set, `MainLayout.tsx` ~344-349 bounces between `/change-password` and `/set-signing-password` |
+| G16 route guards (W5-0.1) | User | Menu-gated pages without a route guard (`/document-control/audit`, HPLC/GC/ICP workspaces, Working standards) and the Stability dashboard menu looser than its route; see `11-effective-access.md`. Fix in W5-1.3/1.5 per its rules |
+| G17 no refetch on reconnect (W5-0.2b) | User + Sol | OOS investigation detail and the sample summary do not refetch after the live connection returns; My Work does |
+| G18 void entries (W5-0.3a) | User + Astra | The selected-sample panel opens Void with no availability check; the workspace register opens Void without `Samples.Correct` while availability is unknown; arrow keys skip a refused Void (its reason is not reachable by keyboard) |
+| G19 result panels (W5-0.3b) | User + Sol | Signed result panels close the signature dialog on a server refusal (error shown on the panel); non-bench count Calculate stays enabled while saving |
 
 ## 7. Risks specific to this split
 

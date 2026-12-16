@@ -159,6 +159,11 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G7 three signature dialogs | Sol | Visual alignment in W5-2.1b |
 | G8 media reject eligibility | Astra (read-only) → Sol | Verify server eligibility and refusal first; gate only if the server rule exists |
 | G9 controller scope | Astra (read-only) | Service-level scope evidence for add-lab, test selection, bulk assign; disposition of the hard-coded reason in `UserController.cs:115` |
+| G11 own-save notice (W5-0.2a) | User + Sol | The actor's own pending save briefly shows "changed by someone else" until the save is acknowledged (`useRecordChanged.ts`); pinned in `SampleSummaryDialog.requestBaseline.test.tsx` |
+| G12 409 without server message (W5-0.2a) | User + Sol | A correction refused with 409 and no server text shows only "Signature failed."; the reload guidance is lost (`SignatureDialog.tsx` ~81); password cleared, edits kept |
+| G13 rationale rules (W5-0.2a) | User + site QA | Reject and retained-sample retest succeed without a comment; return to analyst is unsigned with an optional reason. Confirm against the effective URS/FS (with G5) |
+| G14 client-owned meanings (W5-0.2a) | User + site QA | Correction, void and the void/customer QA signatures show meanings written in the frontend; reconcile with the recorded signature wording (with G2/CONF-251) |
+| G6 evidence (W5-0.2a) | — | Pinned today: no version precondition on void, add laboratory, approval decisions, and technical review without a loaded retention version |
 
 ## 7. Risks specific to this split
 

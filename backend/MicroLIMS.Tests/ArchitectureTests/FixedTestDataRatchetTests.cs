@@ -23,8 +23,10 @@ public class FixedTestDataRatchetTests
         @"\b(?:Code|Name|Username|UserName|Email|LotNumber|BatchNumber)\s*=\s*""",
         RegexOptions.Compiled);
 
+    // The fixture type (constructor or collection fixture) or the shared collection attribute,
+    // on a line that is not a using directive or a comment.
     private static readonly Regex UsesDatabaseFixture = new(
-        @"^(?!\s*(using\b|//))[^""\r\n]*(PostgresTestFixture|PostgresDatabaseCollection)",
+        @"^(?!\s*(using\b|//))[^\r\n]*(PostgresTestFixture|\[Collection\(\s*""PostgresDatabaseCollection"")",
         RegexOptions.Compiled | RegexOptions.Multiline);
 
     private static string ArchitectureDirectory([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "") =>

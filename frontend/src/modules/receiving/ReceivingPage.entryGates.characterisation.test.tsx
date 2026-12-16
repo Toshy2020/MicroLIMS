@@ -365,7 +365,7 @@ it("selected sample disables Correct and hides Void when the record is Voided", 
   driver.expectNoWriteOrUnexpectedRead();
 });
 
-it("selected sample disables Correct when canEditDetails is false on a Received sample while Void still opens the dialog", async () => {
+it("GMP RISK (pinned): selected sample disables Correct when canEditDetails is false on a Received sample while Void still opens the dialog without an availability check", async () => {
   const driver = mount({ surface: "selected", id: 9122, status: "Received", canEditDetails: false });
   await driver.openSelectedMenu();
   expect(currentMenu().getByRole("menuitem", { name: "Edit Details Locked under review" }).getAttribute("aria-disabled")).toBe("true");

@@ -1,0 +1,172 @@
+# W5 — UI modernization execution plan (v2, approved 2026-12-16)
+
+**Date:** 2026-12-16 · **Base:** origin/main `3114884f` · **Source:** the audit in this folder (01-09, code baseline `030ffa7a`).
+**Status:** approved by the user on 2026-12-16; decisions in §2.
+**v2:** revised after advisor review by Codex Astra (GMP, 10 findings) and agy Neon (UI/tests, 10 findings), all accepted; each change is tagged [A#] or [N#].
+
+Binding: `CLAUDE.md` → skill `microlims-ui-modernization` → `microlims-gmp-ui-guardrails` / `microlims-frontend-architecture`. Hard limits in every batch: no API contract change, no database change, no removed or simplified GMP control, no mock data, no new dependency without approval, every existing URL keeps working, **one module or one primitive per PR** [N9].
+
+## 1. What changed since the audit (re-baseline) [A10]
+
+| Audit item | State on main 3114884f (precise wording, also in `04` §4) |
+|---|---|
+| G1 PDF signature time | Fixed (#203): the mapper prints an explicit numeric UTC offset (`ReportDocumentMapper.cs:41,71`) |
+| G2 meaning text | Fixed (#204/#207): review/decision read the server meaning (`SampleSummaryDialog.tsx:1028,1040`); CONF-251 corrected 56 of the 75 inventoried signature usages, the other 19 already matched |
+| G3 autocomplete | Fixed (#203): `current-password` for the ordinary signer, `off` for independent/second-signer credentials (`SignatureDialog.tsx:153,177`) — tests must keep this distinction |
+| G10 admin lab grants | Kept by decision (CONF-040); effective access still to verify before admin navigation changes [A3] |
+| G4 optimistic incubation | **Open** (`AssignedTestCard.tsx:84-89,148,161,193,412-445`) |
+| G5-G9 | **Open**, owners in §6 [A7] |
+| Menu ≠ route guards | New finding [A2]: Stability dashboard menu checks only `STABILITY_APPROVE`, route needs VIEW + APPROVE; Document audit menu has a predicate, route `/document-control/audit` has no `PermissionRoute` |
+| Counts | Re-measured 2026-12-16 (`08` §1): lint 0 errors / 204 warnings; debt 365/88/93/18; i18n 765; CI Vitest 625 files / 3,592 tests, 0 failures |
+
+## 2. Decisions (user, 2026-12-16)
+
+Answered: plan v2 approved; **D1** audit + plan onto main as a docs-only PR (W5-0); **D2** pilot gates navigation and Phase 3; **D3-Q3** Document Control configuration → **Administration** (QA/IT own it), other IA answers as recommended; **D4** add `playwright-core` + `axe-core` as dev dependencies. D5 (system font), D6 (G4 in Phase 1) and D7 (visual-only signature work until site QA confirms URS-SIG/FS-SIG) taken as recommended, no objection.
+
+Original options as presented (recommended first):
+
+- **D1 Audit on main.** Bring `docs/ui-modernization/` (01-09, prototypes, curated screenshots, the 3 project skills) onto main as a docs-only PR, with the 2026-12-12 edits, §1 above, and this plan as `10-execution-plan.md`. / Keep local.
+- **D2 Pilot gate** [N1][A9] (`09` §1, §4). Build the Receiving register + read-only sample summary as a pilot behind a route flag (old layout kept for rollback), run the `09` §4 user comparison, and only then start navigation consolidation (W5-1.5/1.6) and Phase 3. / Waive the pilot gate and run UAT after the Receiving module.
+- **D3 IA answers** (`05` §5): Q1 keep all URLs (yes) · Q2 review/approval queues as a Phase 4 pilot after count reconciliation · **Q3 who owns Document Control configuration (document types): Section Heads → Laboratory configuration; QA/IT → Administration** · Q4 show scope globally, switch on lists only · Q5 sample record page in Phase 4 · N20 `?tab=` URL convention for tabs (yes) · N5 permission-based home/tour in Phase 4 (not Phase 1).
+- **D4 Tooling** [N7]: add `playwright-core` + `axe-core` as **dev** dependencies so the screenshot harness and automated WCAG 2.2 AA checks run in the repo and per batch. / Keep the harness outside the repo, manual a11y checks.
+- **D5 Font:** drop the unloaded Inter font for the system stack. / Load Inter.
+- **D6 G4:** fix in Phase 1 with the design in W5-1.7. / Later.
+- **D7 Signature specs** [N10]: URS-SIG/FS-SIG are Draft. Proceed with visual-only signature work (W5-2.1) against the current code and characterization tests, and ask site QA to confirm effective versions before any signature behaviour change. / Wait for QA first.
+
+## 3. Team and roles
+
+| Role | Who | Does |
+|---|---|---|
+| Builder A | **Codex Sol** | Implements its lanes from a brief. No git, no PostgreSQL, **no Arabic** (en keys only) [N5]. One Codex job at a time. |
+| Builder B | **agy Hydrogen** | Implements its lanes; may run in parallel with Codex only on a **disjoint file set** in its own worktree. |
+| Advisor (GMP) | **Codex Astra** | Read-only. Reviews the brief **before** and the diff **after** every batch that touches a GMP matrix row **or a shared primitive with regulated consumers** [A5][A8]. Never runs at the same time as Sol. |
+| Advisor (UI/tests) | **agy Neon** | Read-only. Reviews every diff: WCAG 2.2 AA, 9 states, RTL, bench, token discipline, anti-fake tests, lost behaviour. |
+| Lead | Claude | Briefs; file sets; **sole editor** of barrels (`components/lab/index.ts`), debt/i18n baselines, `locales/*/common.json`, all `ar` strings, `02-screen-inventory.md` [N6]; every gate, screenshot set and PostgreSQL check; commits; PRs. |
+| Owner | User | Approves plan and decisions, merges PRs, runs the pilot, takes G5/G6 decisions with site QA. |
+
+## 4. Batches
+
+S ≈ 1 PR, M ≈ 2-3 PRs, L ≈ 4+ PRs (L batches are cut into sub-PRs in their brief). "Adv": A = Astra, N = Neon.
+
+### Phase 0 — safety net (nothing visual changes)
+
+| # | Batch | Builder | Adv | Size |
+|---|---|---|---|---|
+| W5-0 | Audit + plan onto main; re-baseline; §1 into `04` §4 (`07` kept as the original proposal); align `08` §4 to `--maxWorkers=2` [N4] | Lead | N | S |
+| W5-0.1 | **Effective-access table** [A2]: every route × its effective guard (nested `PermissionRoute`s, `StabilityRoute`-style wrappers, role predicates) vs its menu predicate; tests for menu visibility **and direct URL access** per permission combination, custom role, lab/area membership, aliases; forced-password, signing-password and MFA redirects pinned | Hydrogen | A + N | M |
+| W5-0.2 | **Request/outcome baseline** [A6]: for every shared-dialog/regulated consumer, capture URL, payload and headers at the `apiClient` boundary (L3) plus visible outcome: correction `If-Match`, conditional retention version on review, OOS/quality versions, reasons, `X-Change-Control` retry, ERP QA second-signature retry (void/add-lab/change-customer), 409 + reload, own-save echo suppression, disconnected live updates | Sol | A + N | M |
+| W5-0.3a | Characterization rows 2-4 (correct/void/add lab) | Sol | A + N | S |
+| W5-0.3b | Rows 13-15 (count, qualitative, physchem entry: values as typed, no preselected answer, Sign disabled until complete) | Hydrogen | A + N | M |
+| W5-0.3c | Rows 21-24 (return, review, approval, close testing: server SoD refusal text, meaning, decision with signature) | Sol | A + N | M |
+| W5-0.3d | Rows 34, 46 (media release/reject, working-standard sign-off reject/return) | Hydrogen | A + N | S |
+| W5-0.3e | Rows 47, 49 (document approve/reject/return at 9 and 10 characters, void) | Sol | A + N | S |
+| W5-0.3f | Rows 25, 51-53, 57-59 (CoA/print surfaces, users/roles, audit search/export, signing-password and MFA redirects) [A8] | Hydrogen | A + N | M |
+| W5-0.3g | Row 60 split by module and action, then characterized [A8] | Sol | A + N | M |
+| W5-0.4 | **Signature inventory** [A4]: the three implementations, each pinned: exact English meaning + source, missing-meaning block, signer, independent second signer, directory signing password (`current-password`; `off` only for an independent or second signer), cancel, wrong-password recovery, action reason rules; pre-sign meaning vs reopened signed version vs PDF (name, zoned time) | Sol | A + N | M |
+| W5-0.5 | Screenshot harness: route × role × theme × width (1440, 768, 320 reflow, 200% zoom) × `ar` RTL × bench density [N7]; disposable fake-data database on the local test cluster; axe checks (D4) | Hydrogen | N | S |
+| W5-0.6 | Contrast script on **rendered/composited** colours incl. `brandColors` and MUI alpha states; wired into CI [N7] | Sol | N | S |
+
+Every 0.x test: written against current code, passes before any UI change, fresh render per scenario, assertions at the `apiClient` boundary **and** on what the user sees, **Rule 4.7 mutation evidence in the report** [N3]. Hydrogen and Sol lanes in the same row group touch different test files and may run in parallel (Sol and Astra never at the same time).
+
+### Phase 1 — foundation (after D2 for 1.5/1.6)
+
+| # | Batch | Builder | Adv | Size |
+|---|---|---|---|---|
+| W5-1.1 | Token layer (`surface.*`, `border.*`, focus; dark table header; print tokens file — print/CoA must render identically; h1-h3; font per D5); contrast script must pass | Sol | A (print, row 25) + N | S |
+| W5-1.2 | AppShell a11y: focus to `<h1>`/`<main>` after route change, labelled mobile nav, scroll-padding in `MainLayout.tsx` only (not `palette.ts`) [N6]; skip link check | Hydrogen | N | S |
+| W5-1.3 | "Access not available" page **at the requested URL**, without mounting the protected page or fetching its data; redirects for password/MFA unchanged [A2] | Hydrogen | A + N | S |
+| W5-1.4 | Credential verification (tests only, `07` 1.4): local, directory signing and independent second-signer fields, per §1 G3 [N10] | Sol | A + N | S |
+| W5-P | **Pilot** (D2, `09` §1 and §4): Receiving register + read-only sample summary on the existing shared components, behind a route flag with the old layout kept for rollback; then the user comparison with analysts, reviewers and section heads, with the `09` §4 stop criteria | Sol | A + N | M |
+| W5-1.6 | Visible section/area + `09` §2 scope release gates: invalid explicit scope, revoked/no assignment, custom roles, two tabs; open forms bound to server record identity, dirty guard, stale reads cancelled, selections cleared, refetch before actions [A3][N2] | Hydrogen | A + N | M |
+| W5-1.5 | Menu restructure to `05` (after 1.3 and 1.6) [N2][N6]: URLs unchanged, menu predicate = effective route guard from 0.1 (fix the two mismatches only where 0.1 shows the menu is wrong, never by loosening a route); missing entries; audit entries renamed and each still reachable with its controls; en labels (Lead adds ar) | Sol | A + N | M |
+| W5-1.7 | G4 (D6) [A1]: failing test first for both start paths (`useTestStepQuickAction.ts:257` and the card); pending = progress + no duplicate submit; success = server state and server end time only; refusal = last confirmed state and selections kept, server reason visible; timeout/ambiguous = refetch before retry; no end time never implies completion | Sol | A + N | S |
+
+Order: 1.1 → (1.2 ∥ 1.4) → 1.3 → W5-P → pilot result (go / change / stop) → 1.6 → 1.5; 1.7 any time after 0.3 (incubation row 12 test is part of it).
+
+### Phase 2 — shared primitives (create, then adopt, separate PRs) [N9]
+
+| # | Batch | Builder | Adv | Size |
+|---|---|---|---|---|
+| W5-2.1a | `AppDialog` base (new component only) | Sol | A + N | S |
+| W5-2.1b | Form/Confirmation/Floating dialogs and the **three signature dialogs** on it, visual only (G7) [A7]; 0.2 and 0.4 must still pass unchanged | Sol | A + N | M |
+| W5-2.2a/b | `StatusBadge` create / adopt: unchanged server text, unknown values show original text neutral, tone + icon | Hydrogen | A + N | M |
+| W5-2.3a/b | `KpiStrip` create / migrate 7 KPI families: overlapping queues and inspected-vs-checked records unchanged [A5] | Sol | A + N | M |
+| W5-2.4a | `DetailTable` | Hydrogen | A + N | S |
+| W5-2.4b | `FilterBar` | Hydrogen | N | S |
+| W5-2.5 | `RecordHeader`: gate kind/ID/key exact, focusable refusal, server fallback when availability fails, History and Signatures reachable [A5] | Sol | A + N | S |
+| W5-2.7 | Split `RegisterTable.tsx` internally, no prop change | Sol | A + N | M |
+| W5-2.6 | Dev-only state gallery (9 states × themes × densities × RTL) — after 2.5 and 2.7 [N6] | Hydrogen | N | S |
+
+Parallel pairs only on disjoint files: 2.2 ∥ 2.1, 2.4 ∥ 2.3 (Lead edits the barrel). Primitives meet 24 px targets (48 px bench) [N8].
+
+### Phase 3 — modules, low → high risk, one module per PR [N9]
+
+Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; Astra brief review if it has GMP rows. Restored audit items in brackets [N10].
+
+| Order | Module | Builder | Adv |
+|---|---|---|---|
+| 1a | admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
+| 1b | users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
+| 1c | publicApi · 1d customers · 1e errorMonitoring | Hydrogen | N (A for customers ERP retry) |
+| 2a-f | notifications (header unread badge N9) · messages · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
+| 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
+| 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |
+| 5 | inventory (remove 3-level dialog nesting) | Hydrogen | A + N |
+| 6 | laboratoryConfiguration (L; sub-PRs per area in the brief; keep `useChangeControlGate`) | Sol | A + N |
+| 7 | documentControl (L; sub-PRs) | Hydrogen | A + N |
+| 8a-e | quality · oosTracking · competency · monitoringPlan · emAnalytics | Sol | A + N |
+| 9a-d | hplcWorkspace · icpWorkspace (+GC) · workingStandards · solutionPreparation (one shared instrument-run layout; bench check) | Hydrogen | A + N |
+| 10 | receiving (pilot result applied; bench check) | Sol | A + N |
+| 11a-c | receivingTesting · testingWorkspace · testPreparation (last; presentational splits; typed inputs, no preselected answer, grouped signatures, server-confirmed transitions; bench on a touch device) | Sol + Hydrogen, disjoint files | A + N |
+
+Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens inside each module's PR [N10].
+
+### Phase 4 — queues and record pages
+
+| # | Batch | Builder | Adv | Size |
+|---|---|---|---|---|
+| W5-4.1 | Review and approval queues as pilot: distinct IDs, filters, counts, pagination reconciled separately; performer/reviewer/override-granter refusals; open-OOS blocking; direct record access [A3] | Sol | A + N | M |
+| W5-4.2 | Home and first-login tour by permission (N5) | Hydrogen | A + N | S |
+| W5-4.3 | Sample record page `/samples/:id` (L; sub-PRs); dialog kept as quick view | Sol | A + N | L |
+
+### Phase 5 — validation and documentation
+
+| # | Batch | Builder | Adv | Size |
+|---|---|---|---|---|
+| W5-5.1 | Final a11y pass both themes + RTL (per-batch checks already ran) | Hydrogen | N | M |
+| W5-5.2 | 123-shot user-manual screenshot plan and manual | Hydrogen (Lead captures) | N | M |
+| W5-5.3 | CSV impact: UI change records, FS screen descriptions, UAT scripts | Lead (+Sol for FS) | A | M |
+
+## 5. Per-batch gate (every batch, not only shared ones) [N3][N4][N8]
+
+1. Brief (allowed files, GMP rows, tests first); Astra reviews it where §3 says so.
+2. Builder report includes Rule 4.7 mutation evidence for each new test.
+3. Lead: stop builder processes; review diff; add `ar` strings and barrel/baseline edits.
+4. `npm run lint` · `npx tsc -b` · `npm run debt:check` · `npm run i18n:check` · **full** `npx vitest run --maxWorkers=2` · `npm run build` · services diff 0 lines · L3 boundary assertions unchanged.
+5. Screenshots before/after (1440, 768, 320, 200% zoom, light/dark, Arabic, bench where relevant) + axe + 9-state check with justified exclusions + focus return to the initiating row + bidi-isolated IDs.
+6. Protection checklist `04` §5 for every row touched, with the `09` §3 evidence fields (row, action, controlled requirement and revision, role/scope, record version, positive/negative result, test ID, evidence, reviewer disposition).
+7. Astra (GMP) and Neon diff reviews → fixes → re-gate.
+8. Commit, push (ask), draft PR; CI both runs green, PostgreSQL run with 0 skipped; user merges.
+9. Phase end: L6 role walkthrough on the disposable DB (`08` §2) [N3].
+
+## 6. GMP-fix track (outside the visual PRs) [A7]
+
+| Gap | Owner | Next step |
+|---|---|---|
+| G4 | Sol + Astra | W5-1.7 |
+| G5 missing signature/optional reason | User + site QA | Disposition per action against the effective URS/FS; Lead lists the actions |
+| G6 mandatory `If-Match` | User | Decision per endpoint (review, approval, release, SST, void, add lab); each is a backend PR |
+| G7 three signature dialogs | Sol | Visual alignment in W5-2.1b |
+| G8 media reject eligibility | Astra (read-only) → Sol | Verify server eligibility and refusal first; gate only if the server rule exists |
+| G9 controller scope | Astra (read-only) | Service-level scope evidence for add-lab, test selection, bulk assign; disposition of the hard-coded reason in `UserController.cs:115` |
+
+## 7. Risks specific to this split
+
+| Risk | Mitigation |
+|---|---|
+| Two builders edit the same file | Explicit file lists; Lead owns barrels, baselines, `common.json`, `ar`, `02`; shared primitives create/adopt separately |
+| Shared change breaks an untested consumer | Phase 0 baseline (0.2, 0.4) must pass unchanged after every Phase 2 batch; full vitest every batch |
+| Builder-created files block git cleanup | Commit, continue in a fresh worktree; cleanup only with user OK |
+| Advisors disagree | Lead decides on evidence; GMP disagreement goes to the user |
+| Machine load | No gate while a builder runs; vitest `--maxWorkers=2` |
+| Usage limits | The other builder takes over from the report |

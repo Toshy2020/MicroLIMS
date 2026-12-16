@@ -50,8 +50,10 @@ frontend/navigation_audit.txt
 .claude/worktrees/
 .superpowers/
 
-# Locally installed Claude Code skills - per-developer tooling, not project source
-.claude/skills/
+# Locally installed Claude Code skills - per-developer tooling, not project source.
+# Exception: the MicroLIMS-specific skills are project source and are committed.
+.claude/skills/*
+!.claude/skills/microlims-*/
 
 # wrangler files
 .wrangler

@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "debt:check": "node scripts/test-debt.mjs",
     "debt:update": "node scripts/test-debt.mjs --update",
+    "contrast:check": "node scripts/contrast.mjs check",
+    "contrast:update": "node scripts/contrast.mjs update",
     "i18n:check": "node scripts/i18n-debt.mjs",
     "i18n:update": "node scripts/i18n-debt.mjs --update",
     "test": "vitest run",

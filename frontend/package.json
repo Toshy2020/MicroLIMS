@@ -12,7 +12,13 @@
     "debt:update": "node scripts/test-debt.mjs --update",
     "i18n:check": "node scripts/i18n-debt.mjs",
     "i18n:update": "node scripts/i18n-debt.mjs --update",
-    "test": "vitest run"
+    "test": "vitest run",
+    "shots:env": "node scripts/screens/env.mjs up",
+    "shots:seed": "node scripts/screens/seed.mjs",
+    "shots:capture": "node scripts/screens/capture.mjs",
+    "shots:compare": "node scripts/screens/compare.mjs",
+    "shots:teardown": "node scripts/screens/env.mjs teardown",
+    "shots:smoke": "node scripts/screens/smoke.mjs"
   },
   "dependencies": {
     "@emotion/cache": "11.14.0",

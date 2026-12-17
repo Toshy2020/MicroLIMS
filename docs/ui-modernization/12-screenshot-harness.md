@@ -1,0 +1,124 @@
+# 12 — Screenshot + axe-core regression harness
+
+**Batch:** W5-0.5 · **Runtime:** Node 22 ESM (`frontend/scripts/screens/*.mjs`, no build step) · **Dependencies:** `playwright-core`, `axe-core` (already installed dev dependencies).
+
+This harness automates L4 (visual regression) and L5 (automated WCAG 2.2 AA `axe-core` checks) from [08-regression-test-strategy.md](08-regression-test-strategy.md) against a **disposable** PostgreSQL database populated strictly through the application's own REST API.
+
+---
+
+## 1. Safety checks (hard guards)
+
+All guards are enforced in `frontend/scripts/screens/guards.mjs` and covered by `guards.test.mjs`:
+
+1. **Disposable database only (`assertDisposableDatabaseTarget`):**
+   - Host must be `localhost`, port `54329`, username `microlims_test` (trust auth).
+   - Database name must match `^microlims_shots_[a-zA-Z0-9_]+$` (generated as `microlims_shots_<yyyymmddHHmm>`).
+   - Any other host, port, username, or database name (such as `LIMSV2` or `postgres`) is refused before `CREATE DATABASE` or `DROP DATABASE`.
+2. **Output strictly outside the repository (`assertOutDirOutsideRepo`):**
+   - `--out <dir>` defaults to `%TEMP%/microlims-shots/<run-id>`.
+   - Any path equal to or inside the git worktree is refused.
+3. **Ephemeral per-run secrets:**
+   - `env.mjs` generates a fresh `Seed__InitialAdminPassword`, `Jwt__Key`, and `Mfa__EncryptionKeys__shots-k1` per run and writes them only to `<outDir>/credentials.json` (outside the repository). Nothing is committed or written into the repo.
+
+---
+
+## 2. Commands (from `frontend/`)
+
+| Script | Underlying command | Purpose |
+|---|---|---|
+| `npm run shots:smoke` | `node scripts/screens/smoke.mjs` | Runs `env` → `seed` → `capture --preset smoke` → `teardown` (teardown also runs in `finally` on failure) |
+| `npm run shots:env` | `node scripts/screens/env.mjs up` | Creates `microlims_shots_*`, starts MicroLIMS API (migrates & seeds) + Vite on free ports |
+| `npm run shots:seed` | `node scripts/screens/seed.mjs` | Seeds fake users, section memberships, items/specs, and samples via the REST API |
+| `npm run shots:capture -- <flags>` | `node scripts/screens/capture.mjs` | Captures full-page PNGs + runs `axe-core` per shot |
+| `npm run shots:compare -- <before> <after>` | `node scripts/screens/compare.mjs` | Reports added/missing shots, PNG pixel-diff ratio, file-size deltas, and axe deltas |
+| `npm run shots:teardown` | `node scripts/screens/env.mjs teardown` | Stops Vite + API process trees and drops the `microlims_shots_*` database |
+
+### Browser lookup order
+
+1. `--browser <path>`
+2. `MICROLIMS_SHOTS_BROWSER` environment variable
+3. Brave (`%LOCALAPPDATA%/BraveSoftware/Brave-Browser/Application/brave.exe`)
+4. Microsoft Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`)
+5. Google Chrome
+
+The browser always launches headless with an isolated throwaway profile.
+
+---
+
+## 3. Capture matrix and flags
+
+`capture.mjs` reads `frontend/scripts/screens/routes.json` (path, slug, module, allowed roles, optional setup actions, states, and smoke flag).
+
+Supported flags:
+- `--preset smoke|module:<name>|full` (default `smoke`)
+- `--roles analyst,reviewer,sectionhead,qa,admin,anon`
+- `--routes /my-work,/receiving,...`
+- `--themes light,dark`
+- `--widths 1440,768,320`
+- `--zoom 100|200`
+- `--lang en,ar`
+- `--bench on,off`
+- `--states default,...`
+- `--out <dir>` (must be outside the git worktree)
+- `--browser <path>`
+
+### Presets & special viewport methods
+
+- **`smoke` preset:** 5 roles (`analyst`, `reviewer`, `sectionhead`, `qa`, `admin`) × their home route (`/my-work`) plus `/receiving` (for roles permitted to receive: `analyst`, `reviewer`, `sectionhead`) across `light` + `dark` at `1440` and `768` (`en`), plus one `ar` RTL shot, one `320` px reflow shot, and one `200%` zoom shot.
+- **320 px reflow:** viewport `320 × 720`, `deviceScaleFactor: 1`.
+- **200% zoom (`--z200`):** simulates a `1280 × 900` CSS window zoomed to 200% using Playwright `viewport: { width: 640, height: 450 }` and `deviceScaleFactor: 2`.
+- **Theme, bench density, and language:** applied through the application's own persistence (`localStorage` keys `microlims-theme-mode` and `microlims_bench_mode`, plus `PUT /api/me/ui-state/language` / seeded Arabic user for `LanguageProvider`), never by injecting CSS.
+- **Readiness before capture:** waits for `networkidle` (bounded), visible `<h1>` (logged in `run-summary.json` when absent on legacy pages), `dir="rtl"` when `lang === "ar"`, and settled progress spinners before capturing a full-page PNG.
+
+---
+
+## 4. File naming and outputs
+
+Inside `<outDir>`:
+
+- **Screenshot:** `<role>--<route-slug>[--<state>]--<theme>--<width>[--z200][--ar][--bench].png`
+  - Example: `analyst--my-work--light--1440.png`
+  - Example: `analyst--my-work--light--1440--z200.png`
+  - Example: `analyst--my-work--light--1440--ar.png`
+- **axe-core JSON:** `axe/<same-name>.json` (run with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`).
+- **`axe-summary.csv`:** aggregated `id,impact,count,pages` sorted by count descending.
+- **`run-summary.json`:** shot count, zoom method, `notSeeded` list, top 10 axe violations, and per-shot `consoleErrors`, `pageErrors`, `failedRequests`, `hasH1`, and `dir`.
+
+---
+
+## 5. Seeded fake data and what is not seeded
+
+`seed.mjs` creates all data through the API (real audit logs and e-signatures):
+- **Users:** `test_analyst1` (`Analyst`), `test_analyst_ar` (`Analyst`, Arabic UI preference), `test_reviewer1` (`Reviewer`), `test_sectionhead1` (`SectionHead`), `test_qa1` (`Qa`), plus seeded `admin` (`SystemAdministrator`).
+- **Sections:** `MICRO` and `FP` (`Both` areas) assigned to Analyst, Reviewer, and Section Head.
+- **Master data & samples:** `FAKE-QUAL-01` qualitative test definition, `FAKE-ITEM-001` (`Fake Tablet Product 001`) with specification, and 3 samples in **Registered**, **InTesting** (assigned), and **AwaitingReview** (qualitative result recorded and signed).
+
+**Not seeded** (listed in `seed-summary.json` and `run-summary.json`):
+- Microbiology count-entry and pathogen confirmatory chains (require 18–120 h incubation elapsed)
+- Media GPT evaluation release (requires 72 h minimum reading window)
+- Water, Environmental Monitoring, and After-Cleaning scheduled samples
+- HPLC / GC / ICP instrument runs, titration, dissolution, and stability pulls
+- Completed MFA TOTP enrolment
+
+---
+
+## 6. Attaching before/after evidence to a batch PR
+
+Per [08-regression-test-strategy.md](08-regression-test-strategy.md) §4 item 7:
+
+1. **Before** starting edits on a module, capture the baseline on `main`:
+   ```bash
+   cd frontend
+   npm run shots:env -- --out %TEMP%\microlims-shots\before-mod
+   npm run shots:seed -- --out %TEMP%\microlims-shots\before-mod
+   npm run shots:capture -- --preset module:<name> --widths 1440,768,320 --out %TEMP%\microlims-shots\before-mod
+   npm run shots:capture -- --preset module:<name> --widths 1440 --zoom 200 --out %TEMP%\microlims-shots\before-mod
+   npm run shots:capture -- --preset module:<name> --widths 1440 --lang ar --out %TEMP%\microlims-shots\before-mod
+   npm run shots:teardown -- --out %TEMP%\microlims-shots\before-mod
+   ```
+   (Add `--bench on` where bench density applies.)
+2. **After** implementing the batch changes, run the same captures to `%TEMP%\microlims-shots\after-mod`, then compare:
+   ```bash
+   npm run shots:compare -- %TEMP%\microlims-shots\before-mod %TEMP%\microlims-shots\after-mod --out %TEMP%\microlims-shots\diff-mod.json
+   ```
+3. Attach the `compare` summary, `axe-summary.csv` before/after delta, and the reviewed screenshots (kept outside the git repo unless curated) to the batch PR/report.

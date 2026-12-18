@@ -108,3 +108,31 @@ export function axeFilenameForShot(shotFilename) {
   }
   return `axe/${shotFilename.slice(0, -4)}.json`;
 }
+
+/**
+ * Returns the PDF filename for a given screenshot filename.
+ * @param {string} shotFilename
+ * @returns {string}
+ */
+export function pdfFilenameForShot(shotFilename) {
+  if (typeof shotFilename !== "string" || !shotFilename.endsWith(".png")) {
+    throw new Error(`Expected a .png filename, got "${shotFilename}".`);
+  }
+  return `${shotFilename.slice(0, -4)}.pdf`;
+}
+
+/**
+ * Returns the relative rasterised PDF page PNG path for a given screenshot filename and 1-based page number.
+ * @param {string} shotFilename
+ * @param {number} pageNumber
+ * @returns {string}
+ */
+export function pdfPageFilenameForShot(shotFilename, pageNumber) {
+  if (typeof shotFilename !== "string" || !shotFilename.endsWith(".png")) {
+    throw new Error(`Expected a .png filename, got "${shotFilename}".`);
+  }
+  if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+    throw new Error(`Expected a positive integer pageNumber, got "${pageNumber}".`);
+  }
+  return `pdf-pages/${shotFilename.slice(0, -4)}--page-${pageNumber}.png`;
+}

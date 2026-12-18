@@ -1,6 +1,7 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import {
   AXE_WCAG_TAGS,
@@ -8,9 +9,14 @@ import {
   formatAxeSummaryCsv,
   topAxeViolations
 } from "./axeSummary.mjs";
-import { readEnvState, resolveEnvOutDir } from "./env.mjs";
+import { assertOutDirOutsideWorktrees, readEnvState, resolveEnvOutDir } from "./env.mjs";
 import { assertOutDirOutsideRepo, defaultOutDir, resolveWorktreeRoot } from "./guards.mjs";
-import { expandMatrix, parseMatrixArgs } from "./matrix.mjs";
+import { expandMatrixWithMeta, parseMatrixArgs } from "./matrix.mjs";
+import { pdfPageFilenameForShot } from "./naming.mjs";
+import { inspectPdfBuffer } from "./pdfMeta.mjs";
+import { isPngUniform } from "./pngDiff.mjs";
+
+const FIXED_PRINT_CLOCK_ISO = "2026-06-01T12:00:00.000Z";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(HERE, "..", "..");
@@ -226,11 +232,26 @@ export async function runCapture(options = {}) {
   const axeDir = path.join(outDir, "axe");
   fs.mkdirSync(axeDir, { recursive: true });
 
+  let envDir = options.envDir ? assertOutDirOutsideRepo(options.envDir, REPO_ROOT) : outDir;
   let envState;
-  try {
-    envState = readEnvState(outDir);
-  } catch {
-    envState = null;
+  if (options.envDir) {
+    envState = readEnvState(envDir);
+  } else {
+    try {
+      envState = readEnvState(outDir);
+      envDir = outDir;
+    } catch {
+      try {
+        envDir = resolveEnvOutDir(null);
+        envState = readEnvState(envDir);
+      } catch {
+        envState = null;
+      }
+    }
+  }
+
+  if (envState?.frontendRepoRoot) {
+    assertOutDirOutsideWorktrees(outDir, [REPO_ROOT, envState.frontendRepoRoot]);
   }
 
   const viteUrl = (options.url || envState?.viteUrl || "").replace(/\/+$/, "");
@@ -243,13 +264,27 @@ export async function runCapture(options = {}) {
     ? JSON.parse(fs.readFileSync(envState.credentialsPath, "utf8"))
     : { users: {} };
 
+  const resolveInputFile = (filename) => {
+    const inOut = path.join(outDir, filename);
+    if (fs.existsSync(inOut)) return inOut;
+    const inEnv = path.join(envDir, filename);
+    if (fs.existsSync(inEnv)) return inEnv;
+    return null;
+  };
+
   let seedSummary = null;
-  const seedSummaryPath = path.join(outDir, "seed-summary.json");
-  if (fs.existsSync(seedSummaryPath)) {
+  const seedSummaryPath = resolveInputFile("seed-summary.json");
+  if (seedSummaryPath) {
     seedSummary = JSON.parse(fs.readFileSync(seedSummaryPath, "utf8"));
   }
 
-  const shots = expandMatrix(routes, {
+  let seedIds = null;
+  const seedIdsPath = resolveInputFile("seed-ids.json");
+  if (seedIdsPath) {
+    seedIds = JSON.parse(fs.readFileSync(seedIdsPath, "utf8"));
+  }
+
+  const matrixResult = expandMatrixWithMeta(routes, {
     preset: options.preset || "smoke",
     roles: options.roles,
     routes: options.routes,
@@ -258,11 +293,19 @@ export async function runCapture(options = {}) {
     zoom: options.zoom,
     lang: options.lang,
     bench: options.bench,
-    states: options.states
+    states: options.states,
+    media: options.media,
+    seedIds
   });
+  const shots = matrixResult.shots;
+  const mediaMode = matrixResult.media;
 
   if (shots.length === 0) {
-    throw new Error("Matrix expansion produced 0 shots. Check --preset / --roles / --routes filters.");
+    throw new Error("Matrix expansion produced 0 shots. Check --preset / --roles / --routes / seed-ids.json.");
+  }
+
+  if (mediaMode === "print") {
+    fs.mkdirSync(path.join(outDir, "pdf-pages"), { recursive: true });
   }
 
   const axeSource = fs.readFileSync(AXE_SOURCE_PATH, "utf8");
@@ -272,6 +315,18 @@ export async function runCapture(options = {}) {
     headless: true,
     args: ["--no-first-run", "--disable-extensions", "--disable-background-networking"]
   });
+
+  const activeTempDirs = new Set();
+  const cleanupActiveTempDirs = () => {
+    for (const dir of activeTempDirs) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // Ignore temp dir cleanup errors during signal/exit teardown.
+      }
+      activeTempDirs.delete(dir);
+    }
+  };
 
   let browserClosed = false;
   const closeBrowserOnce = async () => {
@@ -284,7 +339,9 @@ export async function runCapture(options = {}) {
   const onSignal = (signal) => {
     if (signalHandled) return;
     signalHandled = true;
+    cleanupActiveTempDirs();
     void closeBrowserOnce().finally(() => {
+      cleanupActiveTempDirs();
       process.exit(signal === "SIGINT" ? 130 : 143);
     });
   };
@@ -294,6 +351,95 @@ export async function runCapture(options = {}) {
   const loginCache = new Map();
   const activeUserLang = new Map();
   const shotRecords = [];
+
+  const rasterisePdfPages = async (sourcePage, fullPdfBuffer, shotFilename, pdfMeta) => {
+    const renderedPages = [];
+    const pageViewport = pdfMeta.orientation === "landscape"
+      ? { width: 1123, height: 794 }
+      : { width: 794, height: 1123 };
+
+    const viewerContext = await browser.newContext({
+      viewport: pageViewport,
+      deviceScaleFactor: 1,
+      locale: "en-GB",
+      timezoneId: "UTC",
+      colorScheme: "light"
+    });
+
+    let tempDir = null;
+    try {
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "microlims-pdf-pages-"));
+      activeTempDirs.add(tempDir);
+
+      for (let pageNum = 1; pageNum <= pdfMeta.pageCount; pageNum++) {
+        const singlePagePath = path.join(tempDir, `page-${pageNum}.pdf`);
+        if (pdfMeta.pageCount > 1) {
+          const singlePdfBuf = await sourcePage.pdf({
+            format: "A4",
+            printBackground: true,
+            pageRanges: String(pageNum)
+          });
+          fs.writeFileSync(singlePagePath, singlePdfBuf);
+        } else {
+          fs.writeFileSync(singlePagePath, fullPdfBuffer);
+        }
+
+        const relPagePng = pdfPageFilenameForShot(shotFilename, pageNum);
+        const absPagePng = path.join(outDir, relPagePng);
+
+        const viewerPage = await viewerContext.newPage();
+        try {
+          const fileUrl = `${pathToFileURL(singlePagePath).href}#toolbar=0&navpanes=0&scrollbar=0&view=Fit`;
+          await viewerPage.goto(fileUrl, { waitUntil: "networkidle", timeout: 20_000 });
+          const embedDeadline = Date.now() + 5_000;
+          while (Date.now() < embedDeadline) {
+            const hasEmbedOrFrame =
+              viewerPage.frames().length > 1 ||
+              (await viewerPage
+                .evaluate(() => Boolean(globalThis.document.querySelector("embed")))
+                .catch(() => false));
+            if (hasEmbedOrFrame) break;
+            await viewerPage.waitForTimeout(50);
+          }
+          await viewerPage.evaluate(
+            () =>
+              new Promise((resolve) =>
+                globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))
+              )
+          );
+
+          let shotBuffer = null;
+          const renderDeadline = Date.now() + 10_000;
+          while (Date.now() < renderDeadline) {
+            const candidate = await viewerPage.screenshot();
+            if (!isPngUniform(candidate)) {
+              shotBuffer = candidate;
+              break;
+            }
+            await viewerPage.waitForTimeout(100);
+          }
+          if (!shotBuffer || isPngUniform(shotBuffer)) {
+            throw new Error(`Rasterised PDF page ${pageNum} for "${shotFilename}" rendered uniform/blank.`);
+          }
+
+          renderedPages.push({ relPath: relPagePng, absPath: absPagePng, buffer: shotBuffer });
+        } finally {
+          await viewerPage.close();
+        }
+      }
+    } finally {
+      await viewerContext.close().catch(() => {});
+      if (tempDir) {
+        try {
+          fs.rmSync(tempDir, { recursive: true, force: true });
+        } catch {
+          // Ignore temp dir cleanup errors.
+        }
+        activeTempDirs.delete(tempDir);
+      }
+    }
+    return renderedPages;
+  };
 
   try {
     for (const shot of shots) {
@@ -328,7 +474,8 @@ export async function runCapture(options = {}) {
       const context = await browser.newContext({
         viewport: { width: shot.viewport.width, height: shot.viewport.height },
         deviceScaleFactor: shot.viewport.deviceScaleFactor,
-        locale: shot.lang === "ar" ? "ar" : "en-US",
+        locale: shot.lang === "ar" ? "ar" : mediaMode === "print" ? "en-GB" : "en-US",
+        ...(mediaMode === "print" ? { timezoneId: "UTC" } : {}),
         colorScheme: shot.theme
       });
 
@@ -365,6 +512,10 @@ export async function runCapture(options = {}) {
 
         const page = await context.newPage();
 
+        if (mediaMode === "print") {
+          await page.clock.setFixedTime(new Date(FIXED_PRINT_CLOCK_ISO));
+        }
+
         page.on("console", (msg) => {
           if (msg.type() === "error") {
             consoleErrors.push(msg.text());
@@ -393,10 +544,22 @@ export async function runCapture(options = {}) {
         const targetUrl = `${viteUrl}${shot.path}`;
         await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 25_000 });
 
-        const h1Handle = await page
-          .waitForSelector("h1", { state: "visible", timeout: 8_000 })
-          .catch(() => null);
-        const hasH1 = Boolean(h1Handle);
+        let hasH1 = false;
+        if (shot.print) {
+          const printRoot = await page
+            .waitForSelector(".coa-page, .report-wrapper", { state: "visible", timeout: 15_000 })
+            .catch(() => null);
+          if (!printRoot) {
+            throw new Error(
+              `Print shot "${shot.filename}" (${shot.path}) did not render ".coa-page, .report-wrapper".`
+            );
+          }
+        } else {
+          const h1Handle = await page
+            .waitForSelector("h1", { state: "visible", timeout: 8_000 })
+            .catch(() => null);
+          hasH1 = Boolean(h1Handle);
+        }
 
         await settlePage(page, shot.lang);
 
@@ -406,9 +569,17 @@ export async function runCapture(options = {}) {
         }
 
         await page.waitForTimeout(200);
+        if (shot.print) {
+          hasH1 = (await page.locator("h1").count()) > 0;
+          if (pageErrors.length > 0 || failedRequests.length > 0) {
+            throw new Error(
+              `Print shot "${shot.filename}" (${shot.path}) recorded errors (pageErrors=${JSON.stringify(pageErrors)}, failedRequests=${JSON.stringify(failedRequests)}).`
+            );
+          }
+        }
 
         const shotPath = path.join(outDir, shot.filename);
-        await page.screenshot({ path: shotPath, fullPage: true });
+        const screenPngBuffer = await page.screenshot({ fullPage: true });
 
         await page.addScriptTag({ content: axeSource });
         const axeRaw = await page.evaluate(async (tags) => {
@@ -427,11 +598,48 @@ export async function runCapture(options = {}) {
           passesCount: axeRaw.passes?.length ?? 0,
           inapplicableCount: axeRaw.inapplicable?.length ?? 0
         };
+
+        let pdfPageCount = null;
+        let pdfOrientation = null;
+        let pdfPages = [];
+        let pdfBuffer = null;
+        let rasterisedPages = [];
+        if (mediaMode === "print" && shot.pdfPath) {
+          await page.emulateMedia({ media: "print" });
+          await page.evaluate(() => globalThis.document.fonts?.ready).catch(() => null);
+          await page.waitForTimeout(100);
+
+          pdfBuffer = await page.pdf({
+            format: "A4",
+            printBackground: true
+          });
+
+          const pdfMeta = inspectPdfBuffer(pdfBuffer);
+          pdfPageCount = pdfMeta.pageCount;
+          pdfOrientation = pdfMeta.orientation;
+          rasterisedPages = await rasterisePdfPages(page, pdfBuffer, shot.filename, pdfMeta);
+          pdfPages = rasterisedPages.map((pg) => pg.relPath);
+        }
+
+        if (shot.print && (pageErrors.length > 0 || failedRequests.length > 0)) {
+          throw new Error(
+            `Print shot "${shot.filename}" (${shot.path}) recorded errors (pageErrors=${JSON.stringify(pageErrors)}, failedRequests=${JSON.stringify(failedRequests)}).`
+          );
+        }
+
+        fs.writeFileSync(shotPath, screenPngBuffer);
         fs.writeFileSync(
           path.join(outDir, shot.axePath),
           JSON.stringify(axeReport, null, 2) + "\n",
           "utf8"
         );
+        if (pdfBuffer && shot.pdfPath) {
+          fs.writeFileSync(path.join(outDir, shot.pdfPath), pdfBuffer);
+          for (const pg of rasterisedPages) {
+            fs.mkdirSync(path.dirname(pg.absPath), { recursive: true });
+            fs.writeFileSync(pg.absPath, pg.buffer);
+          }
+        }
 
         const h1Text = hasH1
           ? await page.locator("h1").first().innerText().catch(() => "")
@@ -441,6 +649,11 @@ export async function runCapture(options = {}) {
         shotRecords.push({
           filename: shot.filename,
           axePath: shot.axePath,
+          media: mediaMode,
+          pdfPath: shot.pdfPath,
+          pdfPageCount,
+          pdfOrientation,
+          pdfPages,
           role: shot.role,
           path: shot.path,
           finalUrl: page.url(),
@@ -468,6 +681,7 @@ export async function runCapture(options = {}) {
   } finally {
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
+    cleanupActiveTempDirs();
     await closeBrowserOnce();
   }
 
@@ -484,6 +698,11 @@ export async function runCapture(options = {}) {
 
   const runSummary = {
     preset: options.preset || "smoke",
+    media: mediaMode,
+    fixedPrintClock: mediaMode === "print" ? FIXED_PRINT_CLOCK_ISO : null,
+    fixedTimezone: mediaMode === "print" ? "UTC" : null,
+    fixedLocale: mediaMode === "print" ? "en-GB" : null,
+    maskedRegions: [],
     outDir,
     viteUrl,
     apiUrl: apiUrl || null,
@@ -498,6 +717,7 @@ export async function runCapture(options = {}) {
     axeTotalViolations: axeSummaryRows.reduce((acc, r) => acc + r.count, 0),
     axeTop10: topAxeViolations(axeSummaryRows, 10),
     notSeeded: seedSummary?.notSeeded ?? existingSummary?.notSeeded ?? [],
+    skippedPrintViews: matrixResult.skippedRoutes,
     shots: mergedShots
   };
 
@@ -522,7 +742,9 @@ async function main() {
     lang: args.lang,
     bench: args.bench,
     states: args.states,
+    media: args.media,
     outDir: args.out,
+    envDir: args.envDir,
     browser: args.browser,
     url: args.url
   });
@@ -530,11 +752,13 @@ async function main() {
     JSON.stringify(
       {
         outDir: summary.outDir,
+        media: summary.media,
         shotCount: summary.shotCount,
         durationMs: summary.durationMs,
         consoleErrorCount: summary.consoleErrorCount,
         failedRequestCount: summary.failedRequestCount,
         axeTotalViolations: summary.axeTotalViolations,
+        skippedPrintViews: summary.skippedPrintViews,
         axeTop10: summary.axeTop10
       },
       null,

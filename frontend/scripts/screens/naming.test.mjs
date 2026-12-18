@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { axeFilenameForShot, buildShotFilename, routeSlugFromPath } from "./naming.mjs";
+import {
+  axeFilenameForShot,
+  buildShotFilename,
+  pdfFilenameForShot,
+  pdfPageFilenameForShot,
+  routeSlugFromPath
+} from "./naming.mjs";
 
 describe("naming", () => {
   it("converts route paths and queries into stable single-hyphen slugs", () => {
@@ -57,5 +63,21 @@ describe("naming", () => {
 
   it("maps shot filenames to axe JSON paths", () => {
     expect(axeFilenameForShot("analyst--my-work--light--1440.png")).toBe("axe/analyst--my-work--light--1440.json");
+  });
+
+  it("maps shot filenames to PDF and per-page PNG paths", () => {
+    expect(pdfFilenameForShot("qa--samples-id-coa--light--1440.png")).toBe(
+      "qa--samples-id-coa--light--1440.pdf"
+    );
+    expect(pdfPageFilenameForShot("qa--samples-id-coa--light--1440.png", 1)).toBe(
+      "pdf-pages/qa--samples-id-coa--light--1440--page-1.png"
+    );
+    expect(pdfPageFilenameForShot("qa--samples-id-report--dark--1440.png", 2)).toBe(
+      "pdf-pages/qa--samples-id-report--dark--1440--page-2.png"
+    );
+
+    expect(() => pdfFilenameForShot("qa--samples-id-coa--light--1440.pdf")).toThrow(/\.png/);
+    expect(() => pdfPageFilenameForShot("qa--samples-id-coa--light--1440.png", 0)).toThrow(/positive integer/);
+    expect(() => pdfPageFilenameForShot("qa--samples-id-coa--light--1440.png", 1.5)).toThrow(/positive integer/);
   });
 });

@@ -573,6 +573,42 @@
       "module": "profile",
       "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
       "states": ["default"]
+    },
+    {
+      "path": "/samples/:id/coa",
+      "slug": "samples-id-coa",
+      "module": "print",
+      "roles": ["qa"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "sampleId"
+    },
+    {
+      "path": "/samples/:id/report",
+      "slug": "samples-id-report",
+      "module": "print",
+      "roles": ["qa"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "sampleId"
+    },
+    {
+      "path": "/media/:id/report",
+      "slug": "media-id-report",
+      "module": "print",
+      "roles": ["analyst"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "mediaId"
+    },
+    {
+      "path": "/cryovials/:id/report",
+      "slug": "cryovials-id-report",
+      "module": "print",
+      "roles": ["analyst"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "cryovialId"
     }
   ]
 }

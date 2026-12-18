@@ -23,7 +23,14 @@ const REPO_ROOT = resolveWorktreeRoot(FRONTEND_DIR);
 const LATEST_POINTER_PATH = path.join(os.tmpdir(), "microlims-shots", "latest-env.json");
 
 function parseCliArgs(argv) {
-  const result = { command: null, out: null, db: null, apiDll: null };
+  const result = {
+    command: null,
+    out: null,
+    db: null,
+    apiDll: null,
+    frontendRoot: null,
+    restartVite: false
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith("--") && !result.command) {
@@ -31,6 +38,10 @@ function parseCliArgs(argv) {
       continue;
     }
     if (!arg.startsWith("--")) continue;
+    if (arg === "--restart-vite" || arg === "--restartVite") {
+      result.restartVite = true;
+      continue;
+    }
     const eq = arg.indexOf("=");
     const key = eq >= 0 ? arg.slice(2, eq) : arg.slice(2);
     const val = eq >= 0 ? arg.slice(eq + 1) : argv[i + 1];
@@ -38,8 +49,72 @@ function parseCliArgs(argv) {
     if (key === "out") result.out = val;
     else if (key === "db") result.db = val;
     else if (key === "api-dll" || key === "apiDll") result.apiDll = val;
+    else if (key === "frontend-root" || key === "frontendRoot") result.frontendRoot = val;
+    else if (key === "restart-vite" || key === "restartVite") {
+      result.restartVite = val === "" || val === "true" || val === "1";
+    }
   }
   return result;
+}
+
+/**
+ * Validates that `--frontend-root` is an absolute path to a MicroLIMS `frontend/`
+ * directory (verified via package.json `name === "microlims-frontend"`).
+ * @param {string} frontendRootPath
+ * @returns {{ frontendRoot: string, frontendRepoRoot: string }}
+ */
+export function validateFrontendRoot(frontendRootPath) {
+  if (typeof frontendRootPath !== "string" || !frontendRootPath.trim()) {
+    throw new Error("--frontend-root must be a non-empty absolute path to a MicroLIMS frontend/ directory.");
+  }
+  if (!path.isAbsolute(frontendRootPath)) {
+    throw new Error(`--frontend-root must be an absolute path, got "${frontendRootPath}".`);
+  }
+  const resolved = path.resolve(frontendRootPath);
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    throw new Error(`--frontend-root directory does not exist: "${resolved}".`);
+  }
+  const pkgPath = path.join(resolved, "package.json");
+  if (!fs.existsSync(pkgPath)) {
+    throw new Error(`--frontend-root "${resolved}" is missing package.json.`);
+  }
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  } catch (err) {
+    throw new Error(
+      `--frontend-root "${resolved}" has unreadable package.json: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err }
+    );
+  }
+  if (pkg?.name !== "microlims-frontend") {
+    throw new Error(
+      `--frontend-root "${resolved}" package.json name is "${pkg?.name ?? "<missing>"}", expected "microlims-frontend".`
+    );
+  }
+  return {
+    frontendRoot: resolved,
+    frontendRepoRoot: resolveWorktreeRoot(resolved)
+  };
+}
+
+/**
+ * Ensures `outDir` is outside every provided worktree/repo root.
+ * @param {string} outDir
+ * @param {Array<string | null | undefined>} repoRoots
+ * @returns {string}
+ */
+export function assertOutDirOutsideWorktrees(outDir, repoRoots) {
+  let resolvedOut = null;
+  const seen = new Set();
+  for (const root of repoRoots) {
+    if (!root) continue;
+    const norm = path.resolve(root);
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    resolvedOut = assertOutDirOutsideRepo(outDir, norm);
+  }
+  return resolvedOut ?? assertOutDirOutsideRepo(outDir, REPO_ROOT);
 }
 
 export function findPsqlExecutable() {
@@ -89,6 +164,34 @@ function runPsql(psqlPath, database, sql) {
     ],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
   ).trim();
+}
+
+function canBindPort(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.once("error", () => resolve(false));
+    srv.listen(port, "127.0.0.1", () => {
+      srv.close(() => resolve(true));
+    });
+  });
+}
+
+async function waitForPortFree(port, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await canBindPort(port)) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error(`Port ${port} did not become free within ${timeoutMs}ms.`);
+}
+
+function resolveViteBin(frontendRoot) {
+  const targetViteBin = path.join(frontendRoot, "node_modules", "vite", "bin", "vite.js");
+  if (fs.existsSync(targetViteBin)) return targetViteBin;
+  const hostViteBin = path.join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.js");
+  if (fs.existsSync(hostViteBin)) return hostViteBin;
+  throw new Error(`Could not locate vite CLI under "${frontendRoot}" or "${FRONTEND_DIR}".`);
 }
 
 function getFreePort() {
@@ -198,10 +301,11 @@ export function readEnvState(outDir) {
  * and Vite dev server, writes credentials + state outside the repo, and returns state.
  */
 export async function startEnv(options = {}) {
+  const { frontendRoot, frontendRepoRoot } = validateFrontendRoot(options.frontendRoot || FRONTEND_DIR);
   const runId = options.runId || new Date().toISOString().replace(/[:.]/g, "-");
-  const outDir = assertOutDirOutsideRepo(
+  const outDir = assertOutDirOutsideWorktrees(
     options.outDir || defaultOutDir(runId),
-    REPO_ROOT
+    [REPO_ROOT, frontendRepoRoot]
   );
   fs.mkdirSync(outDir, { recursive: true });
   const logsDir = path.join(outDir, "logs");
@@ -321,12 +425,12 @@ export async function startEnv(options = {}) {
 
     await waitForHttp(`${apiUrl}/health/ready`, 180_000, apiProc, apiLogPath, "MicroLIMS API");
 
-    const viteBin = path.join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.js");
+    const viteBin = resolveViteBin(frontendRoot);
     viteProc = spawn(
       process.execPath,
       [viteBin, "--host", "127.0.0.1", "--port", String(vitePort), "--strictPort"],
       {
-        cwd: FRONTEND_DIR,
+        cwd: frontendRoot,
         detached: true,
         stdio: ["ignore", viteLogFd, viteLogFd],
         env: {
@@ -362,6 +466,10 @@ export async function startEnv(options = {}) {
       pgUsername: safeTarget.username,
       apiUrl,
       viteUrl,
+      apiPort,
+      vitePort,
+      frontendRoot,
+      frontendRepoRoot,
       apiPid: apiProc.pid ?? null,
       vitePid: viteProc.pid ?? null,
       credentialsPath,
@@ -390,6 +498,75 @@ export async function startEnv(options = {}) {
 }
 
 /**
+ * Restarts only the Vite dev server for an existing environment (keeping the API
+ * and seeded database running) so before/after captures can run against two worktrees.
+ */
+export async function restartVite(options = {}) {
+  const { frontendRoot, frontendRepoRoot } = validateFrontendRoot(options.frontendRoot);
+  const outDir = assertOutDirOutsideWorktrees(resolveEnvOutDir(options.outDir), [REPO_ROOT, frontendRepoRoot]);
+  const statePath = path.join(outDir, "env-state.json");
+  if (!fs.existsSync(statePath)) {
+    throw new Error(`No env-state.json found at ${statePath}.`);
+  }
+
+  const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+  if (state.dbDropped) {
+    throw new Error(`Environment at "${outDir}" has already been torn down.`);
+  }
+  if (state.frontendRepoRoot) {
+    assertOutDirOutsideRepo(outDir, state.frontendRepoRoot);
+  }
+
+  const vitePort = state.vitePort || Number(new URL(state.viteUrl).port);
+  if (!Number.isInteger(vitePort) || vitePort <= 0) {
+    throw new Error(`Invalid vitePort in env-state.json: "${state.viteUrl}".`);
+  }
+
+  killProcessTree(state.vitePid);
+  await waitForPortFree(vitePort, 8000);
+
+  const viteLogPath = state.viteLogPath || path.join(outDir, "logs", "vite.log");
+  fs.mkdirSync(path.dirname(viteLogPath), { recursive: true });
+  let viteLogFd = fs.openSync(viteLogPath, "a");
+  let viteProc = null;
+
+  try {
+    const viteBin = resolveViteBin(frontendRoot);
+    viteProc = spawn(
+      process.execPath,
+      [viteBin, "--host", "127.0.0.1", "--port", String(vitePort), "--strictPort"],
+      {
+        cwd: frontendRoot,
+        detached: true,
+        stdio: ["ignore", viteLogFd, viteLogFd],
+        env: {
+          ...process.env,
+          PORT: String(vitePort),
+          VITE_API_BASE_URL: `${state.apiUrl}/api`
+        }
+      }
+    );
+    viteProc.unref();
+
+    await waitForHttp(`${state.viteUrl}/`, 60_000, viteProc, viteLogPath, "Vite dev server");
+
+    state.vitePid = viteProc.pid ?? null;
+    state.frontendRoot = frontendRoot;
+    state.frontendRepoRoot = frontendRepoRoot;
+    state.viteRestartedAt = new Date().toISOString();
+    fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+    return state;
+  } catch (err) {
+    killProcessTree(viteProc?.pid);
+    throw err;
+  } finally {
+    if (viteLogFd !== null) {
+      try { fs.closeSync(viteLogFd); } catch { /* ignore */ }
+    }
+  }
+}
+
+/**
  * Stops Vite and API processes and drops the disposable microlims_shots_* database.
  */
 export async function teardownEnv(options = {}) {
@@ -400,6 +577,7 @@ export async function teardownEnv(options = {}) {
   }
 
   const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+  assertOutDirOutsideWorktrees(outDir, [REPO_ROOT, state.frontendRepoRoot]);
   const safeTarget = assertDisposableDatabaseTarget({
     host: state.pgHost,
     port: state.pgPort,
@@ -454,12 +632,22 @@ async function main() {
     console.log(JSON.stringify({ action: "teardown", dbName: state.dbName, dbDropped: state.dbDropped, outDir: state.outDir }));
     return;
   }
-  if (cmd === "up" || cmd === "start") {
-    const state = await startEnv({ outDir: args.out, dbName: args.db, apiDll: args.apiDll });
+  if (args.restartVite || cmd === "restart-vite" || cmd === "restartVite") {
+    const state = await restartVite({ outDir: args.out, frontendRoot: args.frontendRoot });
     console.log(JSON.stringify(state, null, 2));
     return;
   }
-  throw new Error(`Unknown env command "${cmd}". Use "up" or "teardown".`);
+  if (cmd === "up" || cmd === "start") {
+    const state = await startEnv({
+      outDir: args.out,
+      dbName: args.db,
+      apiDll: args.apiDll,
+      frontendRoot: args.frontendRoot
+    });
+    console.log(JSON.stringify(state, null, 2));
+    return;
+  }
+  throw new Error(`Unknown env command "${cmd}". Use "up", "restart-vite", or "teardown".`);
 }
 
 if (process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1])) {

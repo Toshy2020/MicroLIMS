@@ -244,3 +244,28 @@ export function diffPngBuffers(beforeBuf, afterBuf) {
     reason: null
   };
 }
+
+/**
+ * Returns true when every pixel in an 8-bit non-interlaced PNG has identical RGBA values.
+ * Throws if the buffer is not a supported PNG.
+ * @param {Buffer} buffer
+ * @returns {boolean}
+ */
+export function isPngUniform(buffer) {
+  const decoded = decodePng(buffer);
+  if (!decoded.supported) {
+    throw new Error(`Cannot inspect PNG uniformity: ${decoded.reason}`);
+  }
+  const { rgba } = decoded;
+  if (rgba.length < 4) return true;
+  const r0 = rgba[0];
+  const g0 = rgba[1];
+  const b0 = rgba[2];
+  const a0 = rgba[3];
+  for (let i = 4; i < rgba.length; i += 4) {
+    if (rgba[i] !== r0 || rgba[i + 1] !== g0 || rgba[i + 2] !== b0 || rgba[i + 3] !== a0) {
+      return false;
+    }
+  }
+  return true;
+}

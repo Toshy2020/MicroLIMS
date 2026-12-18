@@ -1,8 +1,14 @@
-import { axeFilenameForShot, buildShotFilename, routeSlugFromPath } from "./naming.mjs";
+import {
+  axeFilenameForShot,
+  buildShotFilename,
+  pdfFilenameForShot,
+  routeSlugFromPath
+} from "./naming.mjs";
 
 export const VALID_ROLES = ["analyst", "reviewer", "sectionhead", "qa", "admin", "anon"];
 export const VALID_THEMES = ["light", "dark"];
 export const VALID_LANGS = ["en", "ar"];
+export const VALID_MEDIA = ["screen", "print"];
 
 export function parseCsvArg(raw) {
   if (raw === undefined || raw === null || raw === "") return [];
@@ -57,6 +63,7 @@ export function parseMatrixArgs(argv) {
     lang: null,
     bench: null,
     states: null,
+    media: null,
     out: null,
     browser: null,
     url: null,
@@ -72,8 +79,9 @@ export function parseMatrixArgs(argv) {
     if (eqIdx < 0 && val !== undefined && !val.startsWith("--")) {
       i++;
     }
-    if (key in opts) {
-      opts[key] = val ?? "";
+    const normalizedKey = key === "env-dir" ? "envDir" : key;
+    if (normalizedKey in opts) {
+      opts[normalizedKey] = val ?? "";
     }
   }
   return opts;
@@ -116,17 +124,73 @@ function normalizeWidths(rawWidths, fallback) {
   });
 }
 
-function buildShotEntry(route, role, state, theme, width, zoom, lang, bench) {
+function inferSeedIdKey(routePath) {
+  if (typeof routePath !== "string") return null;
+  if (routePath.startsWith("/samples/")) return "sampleId";
+  if (routePath.startsWith("/media/")) return "mediaId";
+  if (routePath.startsWith("/cryovials/")) return "cryovialId";
+  return null;
+}
+
+/**
+ * Resolves a parameterized route path (containing `:id`) from seed-ids.json data.
+ * Returns `{ resolved: false, path: null, reason }` if `:id` cannot be resolved.
+ * @param {{ path: string, seedIdKey?: string }} route
+ * @param {Record<string, unknown> | null | undefined} seedIds
+ */
+export function resolveSeededRoutePath(route, seedIds) {
+  const rawPath = route?.path || "";
+  if (!rawPath.includes(":id")) {
+    return { resolved: true, path: rawPath, seedIdKey: null, reason: null };
+  }
+
+  const key = route.seedIdKey || inferSeedIdKey(rawPath);
+  if (!key) {
+    return {
+      resolved: false,
+      path: null,
+      seedIdKey: null,
+      reason: `Route "${rawPath}" has :id parameter without seedIdKey.`
+    };
+  }
+
+  const idValue = seedIds && typeof seedIds === "object" ? seedIds[key] : undefined;
+  if (idValue === undefined || idValue === null || idValue === "") {
+    const skippedReason =
+      seedIds && typeof seedIds === "object" && seedIds.skipped && typeof seedIds.skipped === "object"
+        ? seedIds.skipped[key]
+        : null;
+    return {
+      resolved: false,
+      path: null,
+      seedIdKey: key,
+      reason: skippedReason || `No "${key}" found in seed-ids.json.`
+    };
+  }
+
+  return {
+    resolved: true,
+    path: rawPath.replace(":id", String(idValue)),
+    seedIdKey: key,
+    reason: null
+  };
+}
+
+function buildShotEntry(route, resolvedPath, role, state, theme, width, zoom, lang, bench, media) {
   const routeSlug = route.slug || routeSlugFromPath(route.path);
   const filename = buildShotFilename({ role, routeSlug, state, theme, width, zoom, lang, bench });
   const stateActions = Array.isArray(route.actions?.[state]) ? route.actions[state] : [];
   return {
     filename,
     axePath: axeFilenameForShot(filename),
+    pdfPath: media === "print" ? pdfFilenameForShot(filename) : null,
     role,
-    path: route.path,
+    path: resolvedPath,
+    routeTemplate: route.path,
     routeSlug,
     module: route.module,
+    print: Boolean(route.print),
+    media,
     state,
     actions: stateActions,
     theme,
@@ -139,26 +203,20 @@ function buildShotEntry(route, role, state, theme, width, zoom, lang, bench) {
 }
 
 /**
- * Expands a route manifest + CLI matrix options into an ordered, deduplicated list of shot specs.
- * @param {Array<{ path: string, slug?: string, module: string, roles: string[], states?: string[], actions?: Record<string, unknown[]>, smoke?: boolean }>} manifestRoutes
- * @param {{
- *   preset?: string,
- *   roles?: string | string[] | null,
- *   routes?: string | string[] | null,
- *   themes?: string | string[] | null,
- *   widths?: string | number[] | null,
- *   zoom?: string | number[] | null,
- *   lang?: string | string[] | null,
- *   bench?: string | boolean[] | null,
- *   states?: string | string[] | null
- * }} [options]
+ * Expands a route manifest + CLI matrix options into ordered, deduplicated shot specs
+ * plus any skipped parameterized routes.
  */
-export function expandMatrix(manifestRoutes, options = {}) {
+export function expandMatrixWithMeta(manifestRoutes, options = {}) {
   if (!Array.isArray(manifestRoutes) || manifestRoutes.length === 0) {
     throw new Error("Route manifest must be a non-empty array.");
   }
 
   const preset = (options.preset || "smoke").trim();
+  const media = (options.media || "screen").trim().toLowerCase();
+  if (!VALID_MEDIA.includes(media)) {
+    throw new Error(`Invalid --media value "${options.media}": expected screen or print.`);
+  }
+
   const explicitRoles = Array.isArray(options.roles) ? options.roles : parseCsvArg(options.roles);
   const explicitRoutes = Array.isArray(options.routes) ? options.routes : parseCsvArg(options.routes);
   const explicitThemes = Array.isArray(options.themes) ? options.themes : parseCsvArg(options.themes);
@@ -173,12 +231,14 @@ export function expandMatrix(manifestRoutes, options = {}) {
     );
   } else if (preset === "smoke") {
     selectedRoutes = manifestRoutes.filter((r) => Boolean(r.smoke));
+  } else if (preset === "print") {
+    selectedRoutes = manifestRoutes.filter((r) => Boolean(r.print));
   } else if (preset.startsWith("module:")) {
     const mod = preset.slice("module:".length).trim().toLowerCase();
     if (!mod) throw new Error('Invalid preset "module:": module name is required.');
     selectedRoutes = manifestRoutes.filter((r) => String(r.module).toLowerCase() === mod);
   } else if (preset !== "full") {
-    throw new Error(`Unknown preset "${preset}": expected smoke, full, or module:<name>.`);
+    throw new Error(`Unknown preset "${preset}": expected smoke, print, full, or module:<name>.`);
   }
 
   const themes = explicitThemes.length > 0 ? explicitThemes : ["light", "dark"];
@@ -186,9 +246,10 @@ export function expandMatrix(manifestRoutes, options = {}) {
     if (!VALID_THEMES.includes(t)) throw new Error(`Invalid theme "${t}".`);
   }
 
+  const defaultWidths = preset === "full" ? [1440, 768, 320] : preset === "print" ? [1440] : [1440, 768];
   const widths = Array.isArray(options.widths)
     ? options.widths.map(Number)
-    : normalizeWidths(options.widths, preset === "full" ? [1440, 768, 320] : [1440, 768]);
+    : normalizeWidths(options.widths, defaultWidths);
 
   const zooms = Array.isArray(options.zoom)
     ? options.zoom.map((item) => {
@@ -211,6 +272,7 @@ export function expandMatrix(manifestRoutes, options = {}) {
 
   const seen = new Set();
   const shots = [];
+  const skippedRoutes = [];
   const pushUnique = (shot) => {
     if (seen.has(shot.filename)) return;
     seen.add(shot.filename);
@@ -218,6 +280,17 @@ export function expandMatrix(manifestRoutes, options = {}) {
   };
 
   for (const route of selectedRoutes) {
+    const resolved = resolveSeededRoutePath(route, options.seedIds);
+    if (!resolved.resolved) {
+      skippedRoutes.push({
+        path: route.path,
+        slug: route.slug || routeSlugFromPath(route.path),
+        seedIdKey: resolved.seedIdKey,
+        reason: resolved.reason
+      });
+      continue;
+    }
+
     const allowedRoles = Array.isArray(route.roles) ? route.roles : [];
     const rolesForRoute = explicitRoles.length > 0
       ? allowedRoles.filter((r) => explicitRoles.includes(r))
@@ -237,7 +310,9 @@ export function expandMatrix(manifestRoutes, options = {}) {
             for (const zoom of zooms) {
               for (const lang of langs) {
                 for (const bench of benches) {
-                  pushUnique(buildShotEntry(route, role, state, theme, width, zoom, lang, bench));
+                  pushUnique(
+                    buildShotEntry(route, resolved.path, role, state, theme, width, zoom, lang, bench, media)
+                  );
                 }
               }
             }
@@ -262,11 +337,18 @@ export function expandMatrix(manifestRoutes, options = {}) {
     const anchorRoute = selectedRoutes.find((r) => r.path === "/my-work") ?? selectedRoutes[0];
     const anchorRole = anchorRoute.roles.includes("analyst") ? "analyst" : anchorRoute.roles[0];
     if (anchorRole) {
-      pushUnique(buildShotEntry(anchorRoute, anchorRole, "default", "light", 1440, 100, "ar", false));
-      pushUnique(buildShotEntry(anchorRoute, anchorRole, "default", "light", 320, 100, "en", false));
-      pushUnique(buildShotEntry(anchorRoute, anchorRole, "default", "light", 1440, 200, "en", false));
+      pushUnique(buildShotEntry(anchorRoute, anchorRoute.path, anchorRole, "default", "light", 1440, 100, "ar", false, media));
+      pushUnique(buildShotEntry(anchorRoute, anchorRoute.path, anchorRole, "default", "light", 320, 100, "en", false, media));
+      pushUnique(buildShotEntry(anchorRoute, anchorRoute.path, anchorRole, "default", "light", 1440, 200, "en", false, media));
     }
   }
 
-  return shots;
+  return { shots, skippedRoutes, media };
+}
+
+/**
+ * Expands a route manifest + CLI matrix options into an ordered, deduplicated list of shot specs.
+ */
+export function expandMatrix(manifestRoutes, options = {}) {
+  return expandMatrixWithMeta(manifestRoutes, options).shots;
 }

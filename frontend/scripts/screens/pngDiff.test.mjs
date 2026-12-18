@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
-import { decodePng, diffPngBuffers } from "./pngDiff.mjs";
+import { decodePng, diffPngBuffers, isPngUniform } from "./pngDiff.mjs";
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -156,5 +156,12 @@ describe("pngDiff", () => {
     expect(diff.comparable).toBe(false);
     expect(diff.pixelDiffRatio).toBeNull();
     expect(diff.reason).toMatch(/Dimensions changed/);
+  });
+
+  it("detects uniform vs non-uniform PNGs", () => {
+    const black = [0, 0, 0, 255];
+    const white = [255, 255, 255, 255];
+    expect(isPngUniform(makeRgbaPng(2, 2, [black, black, black, black]))).toBe(true);
+    expect(isPngUniform(makeRgbaPng(2, 2, [black, black, black, white]))).toBe(false);
   });
 });

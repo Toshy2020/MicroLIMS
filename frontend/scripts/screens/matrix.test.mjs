@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { computeViewport, expandMatrix, parseMatrixArgs } from "./matrix.mjs";
+import {
+  computeViewport,
+  expandMatrix,
+  expandMatrixWithMeta,
+  parseMatrixArgs,
+  resolveSeededRoutePath
+} from "./matrix.mjs";
 
 const SAMPLE_MANIFEST = [
   {
@@ -97,5 +103,162 @@ describe("matrix", () => {
     expect(() => expandMatrix(SAMPLE_MANIFEST, { preset: "full", themes: "neon" })).toThrow(/Invalid theme/);
     expect(() => expandMatrix(SAMPLE_MANIFEST, { preset: "full", zoom: "150" })).toThrow(/Invalid --zoom.*100 or 200/);
     expect(() => expandMatrix(SAMPLE_MANIFEST, { preset: "full", zoom: [300] })).toThrow(/Invalid --zoom.*100 or 200/);
+    expect(() => expandMatrix(SAMPLE_MANIFEST, { preset: "smoke", media: "audio" })).toThrow(/Invalid --media/);
+  });
+
+  it("parses --media print and --env-dir and resolves :id routes from seedIds", () => {
+    expect(parseMatrixArgs(["--preset", "print", "--media", "print", "--env-dir", "C:/Temp/env"])).toMatchObject({
+      preset: "print",
+      media: "print",
+      envDir: "C:/Temp/env"
+    });
+
+    expect(
+      resolveSeededRoutePath(
+        { path: "/samples/:id/coa", seedIdKey: "sampleId" },
+        { sampleId: 42 }
+      )
+    ).toEqual({
+      resolved: true,
+      path: "/samples/42/coa",
+      seedIdKey: "sampleId",
+      reason: null
+    });
+
+    expect(
+      resolveSeededRoutePath(
+        { path: "/media/:id/report", seedIdKey: "mediaId" },
+        {
+          sampleId: 42,
+          mediaId: null,
+          skipped: { mediaId: "72h incubation required" }
+        }
+      )
+    ).toEqual({
+      resolved: false,
+      path: null,
+      seedIdKey: "mediaId",
+      reason: "72h incubation required"
+    });
+  });
+
+  it("expands the print preset at width 1440, light+dark, en, skipping unseeded :id routes", () => {
+    const printManifest = [
+      ...SAMPLE_MANIFEST,
+      {
+        path: "/samples/:id/coa",
+        slug: "samples-id-coa",
+        module: "print",
+        roles: ["qa"],
+        states: ["default"],
+        print: true,
+        seedIdKey: "sampleId"
+      },
+      {
+        path: "/samples/:id/report",
+        slug: "samples-id-report",
+        module: "print",
+        roles: ["qa"],
+        states: ["default"],
+        print: true,
+        seedIdKey: "sampleId"
+      },
+      {
+        path: "/media/:id/report",
+        slug: "media-id-report",
+        module: "print",
+        roles: ["analyst"],
+        states: ["default"],
+        print: true,
+        seedIdKey: "mediaId"
+      },
+      {
+        path: "/cryovials/:id/report",
+        slug: "cryovials-id-report",
+        module: "print",
+        roles: ["analyst"],
+        states: ["default"],
+        print: true,
+        seedIdKey: "cryovialId"
+      }
+    ];
+
+    const result = expandMatrixWithMeta(printManifest, {
+      preset: "print",
+      media: "print",
+      seedIds: {
+        sampleId: 17,
+        mediaId: null,
+        cryovialId: 9,
+        skipped: { mediaId: "Incubation gate blocks instant release" }
+      }
+    });
+
+    expect(result.skippedRoutes).toEqual([
+      {
+        path: "/media/:id/report",
+        slug: "media-id-report",
+        seedIdKey: "mediaId",
+        reason: "Incubation gate blocks instant release"
+      }
+    ]);
+
+    expect(result.shots.map((s) => ({
+      filename: s.filename,
+      pdfPath: s.pdfPath,
+      path: s.path,
+      role: s.role,
+      theme: s.theme,
+      width: s.width
+    }))).toEqual([
+      {
+        filename: "qa--samples-id-coa--light--1440.png",
+        pdfPath: "qa--samples-id-coa--light--1440.pdf",
+        path: "/samples/17/coa",
+        role: "qa",
+        theme: "light",
+        width: 1440
+      },
+      {
+        filename: "qa--samples-id-coa--dark--1440.png",
+        pdfPath: "qa--samples-id-coa--dark--1440.pdf",
+        path: "/samples/17/coa",
+        role: "qa",
+        theme: "dark",
+        width: 1440
+      },
+      {
+        filename: "qa--samples-id-report--light--1440.png",
+        pdfPath: "qa--samples-id-report--light--1440.pdf",
+        path: "/samples/17/report",
+        role: "qa",
+        theme: "light",
+        width: 1440
+      },
+      {
+        filename: "qa--samples-id-report--dark--1440.png",
+        pdfPath: "qa--samples-id-report--dark--1440.pdf",
+        path: "/samples/17/report",
+        role: "qa",
+        theme: "dark",
+        width: 1440
+      },
+      {
+        filename: "analyst--cryovials-id-report--light--1440.png",
+        pdfPath: "analyst--cryovials-id-report--light--1440.pdf",
+        path: "/cryovials/9/report",
+        role: "analyst",
+        theme: "light",
+        width: 1440
+      },
+      {
+        filename: "analyst--cryovials-id-report--dark--1440.png",
+        pdfPath: "analyst--cryovials-id-report--dark--1440.pdf",
+        path: "/cryovials/9/report",
+        role: "analyst",
+        theme: "dark",
+        width: 1440
+      }
+    ]);
   });
 });

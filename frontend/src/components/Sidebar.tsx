@@ -532,6 +532,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
           open={mobileOpen}
           onClose={onMobileClose}
           ModalProps={{ keepMounted: true }}
+          slotProps={{ paper: { "data-nav-drawer": "true" } as React.HTMLAttributes<HTMLDivElement> }}
           sx={{
             display: { xs: "block", md: "none" },
             "& .MuiDrawer-paper": {
@@ -542,7 +543,9 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
             }
           }}
         >
-          {drawerContent}
+          <Box component="nav" aria-label={t("sidebar.mainNavigation")} sx={{ height: "100%" }}>
+            {drawerContent}
+          </Box>
         </Drawer>
       ) : (
         <Box

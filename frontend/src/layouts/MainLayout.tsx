@@ -36,6 +36,7 @@ import { useUiState } from "../hooks/useUiState";
 import { toast } from "sonner";
 import { accountPageTrail, findNavTrail } from "../routes/navigation";
 import { useTranslation } from "../i18n";
+import { useRouteFocus } from "./useRouteFocus";
 
 const MAIN_CONTENT_ID = "main-content";
 
@@ -270,6 +271,7 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const mainRef = useRef<HTMLElement | null>(null);
 
   // One menu, one lab lookup and one "where am I" answer for the sidebar,
   // the breadcrumb and the tab title.
@@ -338,6 +340,7 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
   };
 
   const { showWarning, secondsRemaining, stayLoggedIn } = useIdleTimeout(handleIdleTimeout);
+  useRouteFocus(mainRef, location.pathname);
 
   // A seeded/admin-set password can't be kept forever - block navigation
   // anywhere else until the forced change is done.
@@ -374,6 +377,10 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
         component="a"
         href={`#${MAIN_CONTENT_ID}`}
         className="no-print"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
         sx={{
           position: "absolute",
           insetInlineStart: 8,
@@ -381,6 +388,9 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
           zIndex: 2000,
           px: 2,
           py: 1,
+          minHeight: theme.spacing(3),
+          display: "inline-flex",
+          alignItems: "center",
           borderRadius: 1,
           bgcolor: "background.paper",
           color: "primary.main",
@@ -424,6 +434,7 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
 
         <Box
           component="main"
+          ref={mainRef}
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
           sx={{
@@ -433,6 +444,8 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
             overflowY: "auto",
             overflowX: "hidden",
             p: { xs: 2, sm: 3 },
+            scrollPaddingTop: theme.spacing(9),
+            scrollPaddingBottom: theme.spacing(9),
             width: "100%",
             minWidth: 0,
             bgcolor: "background.default"

@@ -126,7 +126,9 @@ export function ComplianceDashboardPage() {
                   <Typography
                     variant="h3"
                     sx={{
+                      fontSize: "3rem",
                       fontWeight: "bold",
+                      lineHeight: 1.167,
                       color: "primary.main",
                       my: 0.5
                     }}>
@@ -166,7 +168,9 @@ export function ComplianceDashboardPage() {
                   <Typography
                     variant="h3"
                     sx={{
+                      fontSize: "3rem",
                       fontWeight: "bold",
+                      lineHeight: 1.167,
                       color: "success.main",
                       my: 0.5
                     }}>
@@ -209,7 +213,9 @@ export function ComplianceDashboardPage() {
                   <Typography
                     variant="h3"
                     sx={{
+                      fontSize: "3rem",
                       fontWeight: "bold",
+                      lineHeight: 1.167,
                       color: "error.main",
                       my: 0.5
                     }}>
@@ -249,7 +255,9 @@ export function ComplianceDashboardPage() {
                   <Typography
                     variant="h3"
                     sx={{
+                      fontSize: "3rem",
                       fontWeight: "bold",
+                      lineHeight: 1.167,
                       color: (t) => t.palette.mode === "dark" ? "warning.light" : "warning.dark",
                       my: 0.5
                     }}>

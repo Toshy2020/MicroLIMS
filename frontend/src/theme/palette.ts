@@ -1,6 +1,98 @@
 import { ThemeOptions } from "@mui/material/styles";
 import { statusTonesByMode, countdownTokensByMode } from "./statusTokens";
 import { chromeTokensByMode } from "./chromeTokens";
+import type { FocusTokens } from "./theme";
+
+// Reference ramps. Use the semantic palette and custom tokens in components.
+const ref = {
+  purple: {
+    100: "#e9d5ff",
+    200: "#d69ae4",
+    250: "#c79ad6",
+    300: "#c084c8",
+    350: "#c17dd2",
+    400: "#b070c5",
+    450: "#a660b8",
+    500: "#9b3fa8",
+    550: "#8a4a9c",
+    600: "#7b2d8e",
+    700: "#631f74",
+    750: "#5c2069",
+    800: "#4a1a55"
+  },
+  neutral: {
+    25: "#F4F6F8",
+    50: "#EEF1F4",
+    100: "#E7EBF0",
+    125: "#E3E7EB",
+    300: "#99A3B0",
+    400: "#788491",
+    450: "#77869A",
+    600: "#5A6472",
+    750: "#2C333E",
+    800: "#212733",
+    850: "#1A2027",
+    875: "#1A1F27",
+    900: "#12161C",
+    950: "#0F1217",
+    white: "#FFFFFF"
+  },
+  green: {
+    300: "#4ade80",
+    400: "#1baf7a",
+    450: "#199e70",
+    600: "#15803d",
+    650: "#008300"
+  },
+  red: {
+    200: "#f0a8a8",
+    350: "#e87ba4",
+    400: "#eb6834",
+    450: "#d55181",
+    500: "#d95926",
+    600: "#dc2626"
+  },
+  amber: {
+    400: "#eda100",
+    600: "#c98500"
+  },
+  blue: {
+    300: "#9085e9",
+    400: "#3987e5",
+    500: "#2a78d6",
+    700: "#4a3aa7"
+  }
+} as const;
+
+const surfaces = {
+  light: { sunken: ref.neutral[50], raised: ref.neutral.white },
+  dark: { sunken: ref.neutral[950], raised: ref.neutral[800] }
+};
+
+const borders = {
+  light: { subtle: ref.neutral[125], strong: ref.neutral[400] },
+  dark: { subtle: ref.neutral[750], strong: ref.neutral[450] }
+};
+
+const primary = {
+  light: { main: ref.purple[600], dark: ref.purple[700], light: ref.purple[500] },
+  dark: { main: ref.purple[300], dark: ref.purple[500], light: ref.purple[100] }
+};
+
+const focusDimensions = { width: 2, offset: 2 };
+const focus = {
+  light: { color: primary.light.main, ...focusDimensions },
+  dark: { color: primary.dark.main, ...focusDimensions }
+};
+
+function focusVisibleStyles(ring: FocusTokens) {
+  return {
+    "*:focus-visible": {
+      outline: `${ring.width}px solid ${ring.color}`,
+      outlineOffset: `${ring.offset}px`
+    }
+  };
+}
 
 // Single-hue purple ramp for charts - kept per-mode so the darkest steps
 // (which read fine on the light #f4f6f8 background) don't disappear
@@ -21,8 +113,8 @@ import { chromeTokensByMode } from "./chromeTokens";
 // Seven slots covers the widest consumer (the Reports location donut, capped
 // at seven server-side) so nothing has to wrap around.
 const chartPaletteByMode = {
-  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7"],
-  dark:  ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9"]
+  light: [ref.blue[500], ref.red[400], ref.green[400], ref.amber[400], ref.red[350], ref.green[650], ref.blue[700]],
+  dark:  [ref.blue[400], ref.red[500], ref.green[450], ref.amber[600], ref.red[450], ref.green[650], ref.blue[300]]
 };
 
 // SEQUENTIAL - for genuinely ordered data (pipeline stages, ranked bands),
@@ -33,8 +125,8 @@ const chartPaletteByMode = {
 // Both validated as ordinal ramps: monotone lightness, >=0.06 L between
 // steps, shallow end 2.33:1 (light) / 2.79:1 (dark) against the surface.
 const chartSequentialByMode = {
-  light: ["#c79ad6", "#b070c5", "#9b3fa8", "#7b2d8e", "#5c2069"],
-  dark:  ["#e9d5ff", "#d69ae4", "#c17dd2", "#a660b8", "#8a4a9c"]
+  light: [ref.purple[250], ref.purple[400], ref.purple[500], ref.purple[600], ref.purple[750]],
+  dark:  [ref.purple[100], ref.purple[200], ref.purple[350], ref.purple[450], ref.purple[550]]
 };
 // Shared across both modes - typography/shape/spacing/component shape
 // don't change with theme, only color does.
@@ -58,8 +150,11 @@ export const monospaceFontFamily =
 // reserved for the page title and numeric KPI values.
 // Optical scaling: tighter tracking on display/headings (-0.02em to -0.01em),
 // positive tracking on small captions/overlines (+0.01em to +0.08em).
-const typography: ThemeOptions["typography"] = {
-  fontFamily: "'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+export const appFontFamily = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const printFontFamily = "'Inter', " + appFontFamily;
+
+export const printTypographyOptions = {
+  fontFamily: printFontFamily,
   h4: { fontSize: "1.5rem", fontWeight: 600, lineHeight: 1.25, letterSpacing: "-0.02em" },
   h5: { fontSize: "1.375rem", fontWeight: 700, lineHeight: 1.28, letterSpacing: "-0.015em" },
   h6: { fontSize: "1.0625rem", fontWeight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
@@ -72,7 +167,13 @@ const typography: ThemeOptions["typography"] = {
 };
 
 export const baseThemeOptions: ThemeOptions = {
-  typography,
+  typography: {
+    ...printTypographyOptions,
+    fontFamily: appFontFamily,
+    h1: { fontSize: "1.5rem", fontWeight: 600 },
+    h2: { fontSize: "1.125rem", fontWeight: 600 },
+    h3: { fontSize: "1rem", fontWeight: 600 }
+  },
   shape: { borderRadius: 8 },
   components: {
     MuiCssBaseline: {
@@ -167,15 +268,15 @@ export const baseThemeOptions: ThemeOptions = {
 export const lightThemeOptions: ThemeOptions = {
   palette: {
     mode: "light",
-    primary: { main: "#7b2d8e", dark: "#631f74", light: "#9b3fa8" },
-    secondary: { main: "#15803d" },
-    error: { main: "#dc2626" },
-    background: { default: "#F4F6F8", paper: "#FFFFFF" },
-    text: { primary: "#1A2027", secondary: "#5A6472" },
-    divider: "#E3E7EB"
+    primary: primary.light,
+    secondary: { main: ref.green[600] },
+    error: { main: ref.red[600] },
+    background: { default: ref.neutral[25], paper: ref.neutral.white },
+    text: { primary: ref.neutral[850], secondary: ref.neutral[600] },
+    divider: borders.light.subtle
   },
   typography: {
-    h5: { color: "#4a1a55", fontWeight: 700 }
+    h5: { color: ref.purple[800], fontWeight: 700 }
   },
   components: {
     // Without this, native form controls (the date-picker calendar icon
@@ -186,17 +287,14 @@ export const lightThemeOptions: ThemeOptions = {
     MuiCssBaseline: {
       styleOverrides: {
         html: { colorScheme: "light" },
-        "*:focus-visible": {
-          outline: "2px solid #7b2d8e",
-          outlineOffset: "2px"
-        }
+        ...focusVisibleStyles(focus.light)
       }
     },
     MuiButton: {
       styleOverrides: {
         // MUI v9 removed the containedPrimary style slot; the same element is
         // targeted through its variant + color classes instead.
-        root: { "&.MuiButton-contained.MuiButton-colorPrimary:hover": { backgroundColor: "#631f74" } }
+        root: { "&.MuiButton-contained.MuiButton-colorPrimary:hover": { backgroundColor: ref.purple[700] } }
       }
     },
     MuiPaper: {
@@ -232,7 +330,10 @@ export const lightThemeOptions: ThemeOptions = {
     countdown: countdownTokensByMode.light,
     chartPalette: chartPaletteByMode.light,
     chartSequential: chartSequentialByMode.light,
-    chrome: chromeTokensByMode.light
+    surface: surfaces.light,
+    border: borders.light,
+    focus: focus.light,
+    chrome: { ...chromeTokensByMode.light, tableHeaderBg: ref.neutral[25] }
   }
 };
 
@@ -242,31 +343,28 @@ export const darkThemeOptions: ThemeOptions = {
     // Purple brand hue preserved (not swapped for a different accent) -
     // lightened for legibility against a near-black background rather
     // than reusing the light-mode shade as-is.
-    primary: { main: "#c084c8", dark: "#9b3fa8", light: "#e9d5ff" },
-    secondary: { main: "#4ade80" },
-    error: { main: "#f0a8a8" },
-    background: { default: "#12161C", paper: "#1A1F27" },
-    text: { primary: "#E7EBF0", secondary: "#99A3B0" },
-    divider: "#2C333E"
+    primary: primary.dark,
+    secondary: { main: ref.green[300] },
+    error: { main: ref.red[200] },
+    background: { default: ref.neutral[900], paper: ref.neutral[875] },
+    text: { primary: ref.neutral[100], secondary: ref.neutral[300] },
+    divider: borders.dark.subtle
   },
   typography: {
-    h5: { color: "#e9d5ff", fontWeight: 700 }
+    h5: { color: ref.purple[100], fontWeight: 700 }
   },
   components: {
     MuiCssBaseline: {
       styleOverrides: {
         html: { colorScheme: "dark" },
-        "*:focus-visible": {
-          outline: "2px solid #c084c8",
-          outlineOffset: "2px"
-        }
+        ...focusVisibleStyles(focus.dark)
       }
     },
     MuiButton: {
       styleOverrides: {
         // See the light theme: v9 removed containedPrimary, so target the
         // variant + color classes.
-        root: { "&.MuiButton-contained.MuiButton-colorPrimary:hover": { backgroundColor: "#9b3fa8" } }
+        root: { "&.MuiButton-contained.MuiButton-colorPrimary:hover": { backgroundColor: ref.purple[500] } }
       }
     },
     MuiPaper: {
@@ -292,6 +390,9 @@ export const darkThemeOptions: ThemeOptions = {
     countdown: countdownTokensByMode.dark,
     chartPalette: chartPaletteByMode.dark,
     chartSequential: chartSequentialByMode.dark,
-    chrome: chromeTokensByMode.dark
+    surface: surfaces.dark,
+    border: borders.dark,
+    focus: focus.dark,
+    chrome: { ...chromeTokensByMode.dark, tableHeaderBg: surfaces.dark.sunken }
   }
 };

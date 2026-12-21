@@ -1,3 +1,6 @@
+import { printFontFamily } from "../theme/palette";
+import { PrintTypography } from "../theme/PrintTypography";
+import { printTokens } from "../theme/printTokens";
 import React from "react";
 import { Box, Typography } from "@mui/material";
 import { EnglishScope } from "../i18n/EnglishOnly";
@@ -25,35 +28,36 @@ interface PrintableTableProps<T> {
 // even while the screen shows a paginated/scrollable view.
 export function PrintableTable<T>({ title, subtitle, columns, rows, getRowId }: PrintableTableProps<T>) {
   return (
-    <EnglishScope className="print-only">
+    <PrintTypography>
+    <Box component={EnglishScope} className="print-only" sx={{ fontFamily: printFontFamily }}>
     <Box
       sx={{
         p: 0,
         m: 0,
         width: "100%",
         fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-        color: "#111827"
+        color: printTokens.tableInk
       }}
     >
       {/* Report Header */}
-      <Box sx={{ mb: 2, pb: 1.5, borderBottom: "2px solid #374151" }}>
+      <Box sx={{ mb: 2, pb: 1.5, borderBottom: `2px solid ${printTokens.tableRule}` }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 0.5 }}>
-          <Typography sx={{ fontSize: "16pt", fontWeight: 800, color: "#111827", letterSpacing: "-0.5px" }}>
+          <Typography sx={{ fontSize: "16pt", fontWeight: 800, color: printTokens.tableInk, letterSpacing: "-0.5px" }}>
             MicroLIMS
           </Typography>
-          <Typography sx={{ fontSize: "9pt", color: "#6b7280" }}>
+          <Typography sx={{ fontSize: "9pt", color: printTokens.tableMutedInk }}>
             Printed: {formatDateTimeWithTimeZone(new Date(), { english: true })}
           </Typography>
         </Box>
-        <Typography sx={{ fontSize: "13pt", fontWeight: 700, color: "#1f2937", mb: 0.25 }}>
+        <Typography sx={{ fontSize: "13pt", fontWeight: 700, color: printTokens.tableBodyInk, mb: 0.25 }}>
           {title}
         </Typography>
         {subtitle && (
-          <Typography sx={{ fontSize: "9.5pt", color: "#4b5563" }}>
+          <Typography sx={{ fontSize: "9.5pt", color: printTokens.tableSecondaryInk }}>
             {subtitle}
           </Typography>
         )}
-        <Typography sx={{ fontSize: "8.5pt", color: "#6b7280", mt: 0.5 }}>
+        <Typography sx={{ fontSize: "8.5pt", color: printTokens.tableMutedInk, mt: 0.5 }}>
           Total Records: {rows.length}
         </Typography>
       </Box>
@@ -68,15 +72,15 @@ export function PrintableTable<T>({ title, subtitle, columns, rows, getRowId }: 
         }}
       >
         <thead>
-          <tr style={{ backgroundColor: "#f3f4f6" }}>
+          <tr style={{ backgroundColor: printTokens.tableHeaderFill }}>
             {columns.map((c) => (
               <th
                 key={c.label}
                 style={{
-                  border: "1px solid #d1d5db",
+                  border: `1px solid ${printTokens.tableHeaderBorder}`,
                   padding: "5px 7px",
                   fontWeight: 700,
-                  color: "#111827",
+                  color: printTokens.tableInk,
                   whiteSpace: "nowrap"
                 }}
               >
@@ -92,9 +96,9 @@ export function PrintableTable<T>({ title, subtitle, columns, rows, getRowId }: 
                 <td
                   key={c.label}
                   style={{
-                    border: "1px solid #e5e7eb",
+                    border: `1px solid ${printTokens.tableCellBorder}`,
                     padding: "4px 7px",
-                    color: "#1f2937",
+                    color: printTokens.tableBodyInk,
                     verticalAlign: "top"
                   }}
                 >
@@ -108,10 +112,10 @@ export function PrintableTable<T>({ title, subtitle, columns, rows, getRowId }: 
               <td
                 colSpan={columns.length}
                 style={{
-                  border: "1px solid #e5e7eb",
+                  border: `1px solid ${printTokens.tableCellBorder}`,
                   padding: "16px",
                   textAlign: "center",
-                  color: "#6b7280"
+                  color: printTokens.tableMutedInk
                 }}
               >
                 No records available for print.
@@ -121,6 +125,7 @@ export function PrintableTable<T>({ title, subtitle, columns, rows, getRowId }: 
         </tbody>
       </table>
     </Box>
-    </EnglishScope>
+    </Box>
+    </PrintTypography>
   );
 }

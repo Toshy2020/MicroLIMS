@@ -94,6 +94,21 @@ describe("theme pair ratchet", () => {
     expect(() => compareBaseline([existing, existing], {})).toThrow("Duplicate contrast pair");
   });
 
+  it("allows decorative border.subtle/* pairs outside the baseline and rejects others", () => {
+    const subtle = measurePair({ id: "light:border.subtle/paper", fg: "#E3E7EB", bg: "#FFFFFF", threshold: "decorative" });
+    expect(subtle.pass).toBe(true);
+    expect(subtle.ratio).toBeCloseTo(1.24, 2);
+    expect(compareBaseline([subtle], {})).toEqual({ failures: {}, regressions: [] });
+    expect(() => compareBaseline([subtle], { "light:border.subtle/paper": 1.24 }))
+      .toThrow("Decorative threshold is reserved");
+
+    const nonSubtle = measurePair({ id: "light:divider/paper", fg: "#E3E7EB", bg: "#FFFFFF", threshold: "decorative" });
+    expect(() => compareBaseline([nonSubtle], {})).toThrow("Decorative threshold is reserved");
+
+    const missingScope = measurePair({ id: "border.subtle/paper", fg: "#E3E7EB", bg: "#FFFFFF", threshold: "decorative" });
+    expect(() => compareBaseline([missingScope], {})).toThrow("Decorative threshold is reserved");
+  });
+
   it("rejects malformed baseline values", () => {
     expect(readBaseline('{"dark:divider/paper":1.2}')).toEqual({ "dark:divider/paper": 1.2 });
     expect(() => readBaseline('{"dark:divider/paper":"1.2"}')).toThrow("Invalid contrast baseline entry");

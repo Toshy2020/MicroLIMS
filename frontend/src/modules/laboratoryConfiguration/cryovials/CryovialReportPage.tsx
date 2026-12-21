@@ -9,6 +9,7 @@ import {
 import { ArchivedRecordsService, ArchivedRecordSummary } from "../../testingWorkspace/services/ArchivedRecordsService";
 import { CryovialSummary } from "./types/cryovialSummaryTypes";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { PrintTypography } from "../../../theme/PrintTypography";
 import { lightTheme } from "../../../theme";
 import { PrintLabelButton } from "../../../components/labels/PrintLabelButton";
 
@@ -67,17 +68,21 @@ export function CryovialReportPage() {
 
       <div className="report-wrapper">
         <div className="report-header">
+          <PrintTypography>
           <div className="report-header-left">
             <div className="label">cryovial batch record</div>
             <div className="sample-id">{s.code}</div>
             <div className="subtitle">{s.organismName} · {s.materialName}</div>
           </div>
+          </PrintTypography>
           <div className="report-header-right">
+            <PrintTypography>
             <div className={`status-badge ${tone}`}>
               {s.approvalStatus === "Approved" && !s.isDestroyed ? <CheckIcon /> : tone === "is-danger" ? <CrossIcon /> : <DotIcon />}
               {approvalLabel(s)}
             </div>
             <div className="header-date">Prepared {dt(s.preparedAt)}</div>
+            </PrintTypography>
             <div className="no-print" style={{ marginTop: 8 }}>
               <PrintLabelButton
                 target={{
@@ -91,6 +96,7 @@ export function CryovialReportPage() {
           </div>
         </div>
 
+        <PrintTypography>
         <div className="two-col-grid">
           <div className="section-card">
             <div className="section-label">batch identity</div>
@@ -219,6 +225,7 @@ export function CryovialReportPage() {
           onDownload={(archiveId, fileName) => ArchivedRecordsService.download(archiveId, fileName)}
         />
         <ReportFooter documentId={s.code} />
+        </PrintTypography>
       </div>
 
       <PrintButton />

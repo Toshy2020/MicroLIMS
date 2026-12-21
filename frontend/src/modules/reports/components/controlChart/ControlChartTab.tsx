@@ -1,3 +1,4 @@
+import { printTokens } from "../../../../theme/printTokens";
 import { useReportDownload } from "../../services/useReportDownload";
 import { saveServerDownload } from "../../services/serverDownload";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { RecordDetailDialog } from "../RecordDetailDialog";
 import { CompareDialog } from "../CompareDialog";
 import { captureChartsAsPng } from "../../utils/chartExport";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
+import { printFontFamily } from "../../../../theme/palette";
 import { serverMessage } from "../../../../utils/errorMessage";
 import { toDateInputValue } from "../../utils/dateRange";
 import { QualitativeEventItem, ResultRecordItem, SampleCategory, TestCodeOption } from "../../types/reportingTypes";
@@ -920,7 +922,7 @@ export function ControlChartTab() {
         onChange={setReportItems} onGenerate={generateReport} />
       {offscreen && (
         <Box ref={offscreenRef} key={offscreen.key} aria-hidden
-          sx={{ position: "fixed", left: -20000, top: 0, width: CAPTURE_WIDTH, bgcolor: "#fff", pointerEvents: "none" }}>
+          sx={{ position: "fixed", left: -20000, top: 0, width: CAPTURE_WIDTH, bgcolor: printTokens.white, fontFamily: printFontFamily, pointerEvents: "none" }}>
           <PinnedLightTheme>
             <ChartBody kind={offscreen.kind} result={offscreen.result} options={options} width={CAPTURE_WIDTH} />
           </PinnedLightTheme>

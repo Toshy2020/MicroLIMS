@@ -9,6 +9,7 @@ import {
 import { ArchivedRecordsService, ArchivedRecordSummary } from "../../testingWorkspace/services/ArchivedRecordsService";
 import { MediaSummary, MediaChallengeSummary } from "./types/mediaSummaryTypes";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { PrintTypography } from "../../../theme/PrintTypography";
 import { SourceBadge } from "../../../components/instruments";
 import { lightTheme } from "../../../theme";
 
@@ -61,6 +62,7 @@ export function MediaReportPage() {
     <div className="report-root">
       <style>{reportStyles}</style>
 
+      <PrintTypography>
       <div className="report-wrapper">
         <div className="report-header">
           <div className="report-header-left">
@@ -213,6 +215,7 @@ export function MediaReportPage() {
         />
         <ReportFooter documentId={s.lotNumber} />
       </div>
+      </PrintTypography>
 
       <PrintButton />
     </div>

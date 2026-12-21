@@ -44,7 +44,7 @@ export interface ChromeTokens {
 // light / 7.34:1 dark; topbarMutedText on topbarBg 6.00:1 / 6.48:1, and on
 // topbarControlBg (search box) 5.48:1 in both; brandAccent wordmark 8.05:1 /
 // 5.81:1; the active-nav border clears 3:1 against the sidebar (5.14 / 6.59).
-export const chromeTokensByMode: Record<"light" | "dark", ChromeTokens> = {
+export const chromeTokensByMode: Record<"light" | "dark", Omit<ChromeTokens, "tableHeaderBg">> = {
   light: {
     topbarBg: "#FFFFFF",
     topbarText: "#1A2027",
@@ -70,9 +70,6 @@ export const chromeTokensByMode: Record<"light" | "dark", ChromeTokens> = {
     sidebarActiveBg: "rgba(255,255,255,0.08)",
     sidebarActiveText: "#ffffff",
     sidebarActiveBorder: "#c084c8",
-    // Light mode is unchanged from what the tables already did
-    // (background.default over a white card, secondary ink).
-    tableHeaderBg: "#F4F6F8",
     tableHeaderText: "#5A6472"
   },
   dark: {
@@ -100,16 +97,6 @@ export const chromeTokensByMode: Record<"light" | "dark", ChromeTokens> = {
     sidebarActiveBg: "#232A35",
     sidebarActiveText: "#ffffff",
     sidebarActiveBorder: "#c084c8",
-    // Dark mode is the correction. Table heads used to take
-    // background.default (#12161C), which is DARKER than the card they sit
-    // on (#1A1F27) - so the header sank into the surface and separated from
-    // it by only 1.1:1. This band sits above the card instead, at 1.65:1,
-    // which is what makes it read as a header at a glance.
-    //
-    // The text has to travel with it: the secondary ink most tables used for
-    // header cells lands at 3.93:1 on this band, under the 4.5:1 it needs, so
-    // the token pairs the band with primary ink at 8.39:1.
-    tableHeaderBg: "#424242",
     tableHeaderText: "#E7EBF0"
   }
 };

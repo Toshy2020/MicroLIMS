@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 import { useState, useEffect, useRef } from "react";
 import { withLot } from "../testPreparation/preparationMaterial";
 import { useParams } from "react-router-dom";
@@ -10,9 +11,11 @@ import { TestResultCard } from "./TestResultCards";
 import { SampleSummary } from "./types/sampleSummaryTypes";
 import { reportStyles } from "./reportStyles";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { PrintTypography } from "../../theme/PrintTypography";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
 import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
 import { Ltr } from "../../components/Ltr";
+import { PhotoViewer } from "../../components/photos/PhotoViewer";
 import { useTranslation } from "../../i18n";
 
 export const CheckIcon = ({ strokeWidth = 2.5 }: { strokeWidth?: number }) => (
@@ -62,13 +65,13 @@ function statusTone(status: string): "" | "is-danger" | "is-warning" | "is-neutr
 // status chip - both the CFU/count severity ladder and the pathogen
 // Detected/Absent call.
 export const LOCATION_STATUS_COLOR: Record<string, string> = {
-  WithinLimits: "#16a34a",
-  LimitsNotConfigured: "#f59e0b",
-  AlertLimitExceeded: "#f59e0b",
-  ActionLimitExceeded: "#ea580c",
-  OutOfSpecification: "#dc2626",
-  Detected: "#dc2626",
-  Absent: "#16a34a"
+  WithinLimits: printTokens.positiveInk,
+  LimitsNotConfigured: printTokens.alertInk,
+  AlertLimitExceeded: printTokens.alertInk,
+  ActionLimitExceeded: printTokens.actionInk,
+  OutOfSpecification: printTokens.dangerInk,
+  Detected: printTokens.dangerInk,
+  Absent: printTokens.positiveInk
 };
 
 // The sample-level lifecycle track. Per-TestOrder step history stays
@@ -181,6 +184,7 @@ function SampleReport({ id }: { id: string | undefined }) {
   const [readyImages, setReadyImages] = useState<ReadonlySet<number>>(new Set());
   const [samplePhotos, setSamplePhotos] = useState<EvidencePhotoItem[]>([]);
   const [includePhotos, setIncludePhotos] = useState(false);
+  const [viewingPhoto, setViewingPhoto] = useState<EvidencePhotoItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [archivedCopies, setArchivedCopies] = useState<ArchivedRecordSummary[]>([]);
   const [archivedCopiesError, setArchivedCopiesError] = useState<string | null>(null);
@@ -223,18 +227,20 @@ function SampleReport({ id }: { id: string | undefined }) {
     if (summary) document.title = `Sample Summary - ${summary.referenceNumber}`;
   }, [summary]);
 
-  if (error) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#dc2626" }}>{error}</div></PinnedLightTheme>;
-  if (!summary) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#666" }}>Loading report…</div></PinnedLightTheme>;
+  if (error) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.dangerInk }}>{error}</div></PinnedLightTheme>;
+  if (!summary) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.tertiaryInk }}>Loading report…</div></PinnedLightTheme>;
 
   const s = summary;
   const steps = buildTimeline(s);
   const generatedAt = dt(new Date().toISOString());
 
   return (
+    <>
     <PinnedLightTheme>
     <div className="report-root">
       <style>{reportStyles}</style>
 
+      <PrintTypography>
       <div className="report-wrapper">
         <div className="report-header">
           <div className="report-header-left">
@@ -339,9 +345,9 @@ function SampleReport({ id }: { id: string | undefined }) {
           </div>
           {s.testOrders.map((t) => <TestResultCard key={t.testOrderId} test={t}
             showSop={s.itemId != null} labTimeZoneId={s.labTimeZoneId} sopCaptureStartDateUtc={s.sopCaptureStartDateUtc}
-            photos={includePhotos ? samplePhotos : undefined} />)}
+            photos={includePhotos ? samplePhotos : undefined} onViewPhoto={setViewingPhoto} />)}
           {s.testOrders.length === 0 && (
-            <div className="section-card"><span style={{ fontSize: 13, color: "#888" }}>No tests recorded.</span></div>
+            <div className="section-card"><span style={{ fontSize: 13, color: printTokens.mutedInk }}>No tests recorded.</span></div>
           )}
         </div>
 
@@ -444,6 +450,7 @@ function SampleReport({ id }: { id: string | undefined }) {
           <div>Document ID: {s.referenceNumber} · Generated: {generatedAt}</div>
         </div>
       </div>
+      </PrintTypography>
 
       <div
         className="no-print"
@@ -454,11 +461,11 @@ function SampleReport({ id }: { id: string | undefined }) {
           display: "flex",
           alignItems: "center",
           gap: 12,
-          background: "#fff",
+          background: printTokens.white,
           padding: "8px 12px",
           borderRadius: 10,
           boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
-          border: "1px solid #ddd"
+          border: `1px solid ${printTokens.border}`
         }}
       >
         {includePhotos && (photoListStatus === "failed" || imageFailed) && (
@@ -501,6 +508,8 @@ function SampleReport({ id }: { id: string | undefined }) {
       </div>
     </div>
     </PinnedLightTheme>
+    <PhotoViewer open={viewingPhoto !== null} photo={viewingPhoto} onClose={() => setViewingPhoto(null)} timeZone={s.labTimeZoneId} />
+    </>
   );
 }
 

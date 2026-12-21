@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 // Shared building blocks for every printable record (sample, media lot,
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
 // cryovial batch) so the three reports stay one visual language rather
@@ -110,7 +111,7 @@ export function EventTimelineSection({ events }: { events: TimelineEventLike[] }
       </div>
       <div className="timeline-wrap">
         {events.length === 0 ? (
-          <span style={{ fontSize: 13, color: "#888" }}>No lifecycle events recorded.</span>
+          <span style={{ fontSize: 13, color: printTokens.mutedInk }}>No lifecycle events recorded.</span>
         ) : (
           events.map((e, i) => (
             <div className="observation-item" key={i}>
@@ -160,7 +161,7 @@ export function ArchivedCopiesSection({
 }) {
   if (error) {
     return (
-      <div className="no-print" role="alert" style={{ marginBottom: 24, padding: "10px 14px", border: "1px solid #E8B9B9", background: "#FCEAEA", color: "#A21C1C", borderRadius: 6, fontSize: 13 }}>
+      <div className="no-print" role="alert" style={{ marginBottom: 24, padding: "10px 14px", border: `1px solid ${printTokens.archiveErrorBorder}`, background: printTokens.archiveErrorFill, color: printTokens.archiveErrorInk, borderRadius: 6, fontSize: 13 }}>
         {error}
       </div>
     );
@@ -173,7 +174,7 @@ export function ArchivedCopiesSection({
         <div className="line" />
       </div>
       <div className="timeline-wrap">
-        <div style={{ fontSize: 11, color: "#888", marginBottom: 8 }}>
+        <div style={{ fontSize: 11, color: printTokens.mutedInk, marginBottom: 8 }}>
           Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view.
         </div>
         {copies.map((c) => (
@@ -184,7 +185,7 @@ export function ArchivedCopiesSection({
             </span>
             <button
               type="button"
-              style={{ cursor: "pointer", color: "#2563eb", fontWeight: 600, background: "none", border: "none", padding: 0, font: "inherit" }}
+              style={{ cursor: "pointer", color: printTokens.linkInk, fontWeight: 600, background: "none", border: "none", padding: 0, font: "inherit" }}
               onClick={() => onDownload(c.id, c.fileName)}
               aria-label={`Download ${c.fileName}`}
             >

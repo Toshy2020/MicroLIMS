@@ -5,7 +5,7 @@ export interface ContrastPair {
   fg: string;
   bg: string;
   under?: string;
-  threshold: 3 | 4.5;
+  threshold: 3 | 4.5 | "decorative";
 }
 
 export function measurePair(pair: ContrastPair) {
@@ -13,7 +13,7 @@ export function measurePair(pair: ContrastPair) {
   const background = pair.under ? composite(surface, parseColor(pair.under)) : surface;
   const foreground = composite(parseColor(pair.fg), background);
   const ratio = contrastRatio(foreground, background);
-  return { ...pair, foreground, background, ratio, pass: ratio >= pair.threshold };
+  return { ...pair, foreground, background, ratio, pass: pair.threshold === "decorative" || ratio >= pair.threshold };
 }
 
 export type ContrastBaseline = Record<string, number>;
@@ -29,11 +29,17 @@ export function compareBaseline(
   const failures: ContrastBaseline = {};
   const regressions: string[] = [];
   const ids = new Set<string>();
-  for (const { id, ratio, pass } of measurements) {
+  for (const { id, ratio, pass, threshold } of measurements) {
     if (ids.has(id)) throw new Error(`Duplicate contrast pair: ${id}`);
     ids.add(id);
-    if (pass) continue;
     const floor = Object.prototype.hasOwnProperty.call(baseline, id) ? baseline[id] : undefined;
+    if (threshold === "decorative") {
+      if (floor !== undefined || !/^[^:]+:border\.subtle\/.+$/.test(id)) {
+        throw new Error(`Decorative threshold is reserved for border.subtle/* pairs not in baseline: ${id}`);
+      }
+      continue;
+    }
+    if (pass) continue;
     if (floor === undefined) {
       regressions.push(`${id}: new failure (${ratio})`);
       continue;

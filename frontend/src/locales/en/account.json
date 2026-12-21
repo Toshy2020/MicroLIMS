@@ -152,6 +152,12 @@
     "description": "\"{{pathname}}\" does not match any MicroLIMS page. The link may be outdated, or the page may have moved. Use the navigation menu or return to your dashboard.",
     "goToDashboard": "Go to Dashboard"
   },
+  "accessNotAvailable": {
+    "title": "Access not available",
+    "heading": "You do not have access to this page",
+    "description": "Your role or permissions do not include this page. Ask a System Administrator or Section Head if you need access.",
+    "goToMyWork": "Go to My work"
+  },
   "ssoComplete": {
     "documentTitle": "Company sign-in · MicroLIMS",
     "genericError": "Company sign-in did not complete. Try again or contact your administrator.",

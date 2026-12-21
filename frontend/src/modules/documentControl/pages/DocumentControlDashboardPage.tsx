@@ -42,6 +42,7 @@ import { RegisterDocumentDialog } from "../components/RegisterDocumentDialog";
 import { ReassignmentsButton } from "../components/ReassignmentsButton";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
+import { canQueryDocumentAudit } from "../../../routes/documentAuditAccess";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import type {
   DocumentMasterSummaryDto,
@@ -53,10 +54,11 @@ export function DocumentControlDashboardPage() {
   const { t } = useTranslation("documentControl");
   const theme = useTheme();
   const navigate = useNavigate();
-  const { permissions } = useAuth();
+  const { role, permissions } = useAuth();
   // Mirrors CanRegisterDocumentMasterAsync; the server check is the control.
   // Registration is permission-based on the server (CanRegisterDocumentMasterAsync).
   const canRegister = permissions.includes(PERMISSIONS.DOCUMENTS_REGISTER);
+  const canViewAudit = canQueryDocumentAudit(role, permissions);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -405,13 +407,15 @@ export function DocumentControlDashboardPage() {
                 {t("dashboard.recentAudit.title")}
               </Typography>
             </Box>
-            <Button
-              size="small"
-              endIcon={<ArrowForwardIcon />}
-              onClick={() => navigate("/document-control/audit")}
-            >
-              {t("dashboard.recentAudit.allEvents")}
-            </Button>
+            {canViewAudit && (
+              <Button
+                size="small"
+                endIcon={<ArrowForwardIcon />}
+                onClick={() => navigate("/document-control/audit")}
+              >
+                {t("dashboard.recentAudit.allEvents")}
+              </Button>
+            )}
           </Box>
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>

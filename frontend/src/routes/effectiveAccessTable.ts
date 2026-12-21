@@ -464,7 +464,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "Workspace", path: "/microbiology/workspace", group: "LABORATORIES", labRequired: "MICRO" }],
     parity: "same",
     finding: null,
-    notes: "Non-members see in-place NotAMember alert with URL unchanged; Sections.ViewAll grants membership."
+    notes: "Non-members see generic Access not available page at the requested URL; Sections.ViewAll grants membership."
   },
   {
     path: "/physicochemical/workspace",
@@ -479,7 +479,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "FP Workspace", path: "/physicochemical/workspace", group: "LABORATORIES", labRequired: "FP", physchemArea: "fp" }],
     parity: "same",
     finding: null,
-    notes: "Non-members or missing fp area see in-place NotAMember alert with URL unchanged."
+    notes: "Non-members or missing fp area see generic Access not available page at the requested URL."
   },
   {
     path: "/physicochemical/rm-pm-workspace",
@@ -494,7 +494,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "RM & PM Workspace", path: "/physicochemical/rm-pm-workspace", group: "LABORATORIES", labRequired: "FP", physchemArea: "rmpm" }],
     parity: "same",
     finding: null,
-    notes: "Non-members or missing rmpm area see in-place NotAMember alert with URL unchanged."
+    notes: "Non-members or missing rmpm area see generic Access not available page at the requested URL."
   },
   {
     path: "/receiving-testing",
@@ -510,7 +510,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [],
     parity: "no menu entry",
     finding: null,
-    notes: "Redirects to first lab workspace (MICRO first, else FP); renders NotAMember if user has no lab."
+    notes: "Redirects to first lab workspace (MICRO first, else FP); renders generic Access not available page if user has no lab."
   },
   {
     path: "/receiving",
@@ -698,7 +698,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "HPLC Workspace", path: "/hplc-workspace", group: "LABORATORIES", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
-    notes: "Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute."
+    notes: "Intentionally authenticated-only: GET /hplc-workspace/instruments filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes and + WorkingStandards.Qualify gates qualification writes. Menu FP gate is tracked for W5-1.5."
   },
   { path: "/hplc-workspace/:instrumentId", samplePath: "/hplc-workspace/1", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "tab", name: /^Run History$/i }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
   { path: "/hplc-workspace/:instrumentId/new-run", samplePath: "/hplc-workspace/1/new-run", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "heading", name: /^Start HPLC Run:/i, level: 1 }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
@@ -725,7 +725,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "GC Workspace", path: "/gc-workspace", group: "LABORATORIES", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
-    notes: "Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute."
+    notes: "Intentionally authenticated-only: GET /hplc-workspace/instruments?technique=Gc filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes and + WorkingStandards.Qualify gates qualification writes. Menu FP gate is tracked for W5-1.5."
   },
   { path: "/gc-workspace/:instrumentId", samplePath: "/gc-workspace/1", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "tab", name: /^Run History$/i }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
   { path: "/gc-workspace/:instrumentId/new-run", samplePath: "/gc-workspace/1/new-run", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "heading", name: /^Start GC Run:/i, level: 1 }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
@@ -752,7 +752,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "ICP Workspace", path: "/icp-workspace", group: "LABORATORIES", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
-    notes: "Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute."
+    notes: "Intentionally authenticated-only: GET /icp-workspace/instruments filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes. Menu FP gate is tracked for W5-1.5."
   },
   { path: "/icp-workspace/:instrumentId", samplePath: "/icp-workspace/1", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "tab", name: /^Run History$/i }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
   { path: "/icp-workspace/:instrumentId/run/:runId", samplePath: "/icp-workspace/1/run/1", kind: "page", auth: "authenticated", layout: "main-layout", permissionClauses: [], routeLabGuard: { type: "none" }, wrapper: "AuthenticatedRoutes > MainLayout", expectedOutcome: { kind: "heading", name: /ICP System 1/i }, menuEntries: [], parity: "no menu entry", finding: null, notes: "" },
@@ -776,7 +776,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     menuEntries: [{ label: "Working Standards", path: "/working-standards", group: "LABORATORIES", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
-    notes: "Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute."
+    notes: "Intentionally authenticated-only: GET /working-standards/lots and /qualifications filter by readable section IDs; WorkingStandards.Qualify, Samples.Review and Samples.Approve govern separate actions. Menu FP gate is tracked for W5-1.5."
   },
 
   // --- Public API / Customers / ERP ---
@@ -1742,12 +1742,12 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     layout: "main-layout",
     permissionClauses: [],
     routeLabGuard: { type: "none" },
-    wrapper: "AuthenticatedRoutes > MainLayout",
+    wrapper: "AuthenticatedRoutes > MainLayout > DocumentAuditRoute(Reviewer | SectionHead | Audit.View)",
     expectedOutcome: { kind: "heading", name: /^Document Control Audit Trail$/i, level: 1 },
     menuEntries: [{ label: "Audit Trail", path: "/document-control/audit", group: "QUALITY & COMPLIANCE", roleAnyOf: ["Reviewer", "SectionHead"], permissionAnyOf: [P.AUDIT_VIEW] }],
-    parity: "route unguarded",
-    finding: "KNOWN MISMATCH (04 §4)",
-    notes: "Menu requires Reviewer OR SectionHead OR Audit.View; route has no PermissionRoute, mounts page and server refuses data."
+    parity: "same",
+    finding: null,
+    notes: "W5-1.3: Guarded in-place by DocumentAuditRoute matching DocumentAuthorizationService.CanQueryGlobalAuditAsync (resolved role, Reviewer OR SectionHead OR Audit.View)."
   },
   {
     path: "/document-control/configuration",

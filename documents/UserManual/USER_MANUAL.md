@@ -4367,15 +4367,13 @@ Users who are members of the relevant laboratory section. The system blocks the 
 6. To save the current list, click **Export**.
 
 #### System behavior
-- If you are not a member of the laboratory, the workspace is blocked with the messages below.
+- If you do not have access to the laboratory or physicochemical area, the page stays at the requested address and shows **Access not available** / **"You do not have access to this page"** with a **Go to My work** link and a note to ask a System Administrator or Section Head for access.
 - Categories shown: the Microbiology workspace shows all six categories (Product, Raw Material, Packaging Material, Water, Environmental Monitoring, After Cleaning); the FP Workspace shows Product only; the RM & PM Workspace shows Raw Material and Packaging Material only.
 - **Assigned to Me** lists samples that have a test assigned to you.
 - Clicking a sample opens its panel without leaving the workspace.
 
 #### Validation
-- "You are not a member of the {lab name}."
-- "You do not have access to the FP workspace."
-- "You do not have access to the RM & PM workspace."
+- "Access not available" — "You do not have access to this page" (with a **Go to My work** link; shown at the requested address without revealing missing permissions, required roles, or laboratory membership).
 - "Sample #{id} could not be opened. It may not belong to this laboratory, or the server could not be reached."
 
 #### Status
@@ -11313,7 +11311,7 @@ The **Document Control Dashboard** presents:
 - **Recent Audit Trail Events** panel:
   - Lists up to 5 recent audit entries displaying action code, event time, actor identification ("By: {user or System}"), category chip, and reason description.
   - Empty state displays: "No recent audit events."
-  - Header button: **All Events** (navigates to the Document Control Audit Trail).
+  - Header button: **All Events** (navigates to the Document Control Audit Trail; shown only to Reviewers, Section Heads, and users holding the `Audit.View` permission).
 
 > **Note for reviewers:** The six counts cover only the first 100 documents in the catalog. The page also asks for recent audit trail events in the same request, so users whose role type cannot query the audit trail (for example Analysts) may see an error message instead of the figures; this was read from the code and has not been observed in the running application. (GAP-811, GAP-812)
 
@@ -12577,9 +12575,9 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 > **Note for reviewers:** Idle sign-out happens in the browser only; the server does not time out inactive sessions. (GAP-053)
 
-#### Page opens the Dashboard instead of the page you asked for
-- **What it means:** You opened a page (for example Users, Roles or Error Monitoring) that your role does not have permission for. The application sends you to the Dashboard without a message.
-- **What to do:** Ask a System Administrator to check your role. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
+#### "Access not available" / "You do not have access to this page"
+- **What it means:** You opened a page (for example Users, Roles, Document Control Audit Trail, or a laboratory workspace) that your role, permissions, or laboratory assignment does not include. The application keeps the requested address and shows **Access not available** with a **Go to My work** link instead of redirecting you or loading the page. It intentionally does not list missing permission codes, required roles, or laboratory memberships.
+- **What to do:** Click **Go to My work** to return to your queue, or ask a System Administrator or Section Head for access. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
 
 ---
 

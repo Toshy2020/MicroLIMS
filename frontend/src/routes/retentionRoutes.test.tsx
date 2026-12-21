@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Routes, useLocation } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
 import { ItemService } from "../modules/laboratoryConfiguration/items/services/ItemService";
@@ -30,8 +30,8 @@ function renderRealRetentionRoutes(path: string, permissions: string[]) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             {retentionRoutes()}
-            <Route path="/my-work" element={<Where />} />
           </Routes>
+          <Where />
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -69,7 +69,8 @@ describe("retention route guards match menu permissions", () => {
     cleanup();
 
     renderRealRetentionRoutes("/retention/samples", [PERMISSIONS.RETENTION_MANAGE]);
-    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.getByTestId("where").textContent).toBe("/retention/samples");
     cleanup();
 
     // Retention.View without Retention.Manage reaches View pages and is denied /retention/rules
@@ -86,6 +87,7 @@ describe("retention route guards match menu permissions", () => {
     cleanup();
 
     renderRealRetentionRoutes("/retention/rules", [PERMISSIONS.RETENTION_VIEW]);
-    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.getByTestId("where").textContent).toBe("/retention/rules");
   });
 });

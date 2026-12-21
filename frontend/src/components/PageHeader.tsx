@@ -28,12 +28,15 @@ function PageHeaderStar() {
 export function PageHeader({
   title,
   subtitle,
-  children
+  children,
+  hideStar = false
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   // Primary/secondary page actions.
   children?: ReactNode;
+  // Suppress the favourite star on generic fallback pages such as Access not available.
+  hideStar?: boolean;
 }) {
   const theme = useTheme();
   const inRouter = useInRouterContext();
@@ -58,7 +61,7 @@ export function PageHeader({
           >
             {title}
           </Typography>
-          {inRouter && <PageHeaderStar />}
+          {inRouter && !hideStar && <PageHeaderStar />}
         </Box>
         {subtitle && (
           <Typography

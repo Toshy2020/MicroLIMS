@@ -396,7 +396,7 @@ describe("MainLayout password and signing-password redirects", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Choose your signing password" })).toBeTruthy();
   });
 
-  it("NEW FINDING: with BOTH mustChangePassword and signingPasswordRequired set, MainLayout checks mustChangePassword first and bounces between /change-password and /set-signing-password", async () => {
+  it("W5-1.3 (G15): with BOTH mustChangePassword and signingPasswordRequired set, MainLayout lands on /change-password and stays there", async () => {
     let captured: string[] = [];
     seedSession("Analyst", [], { mustChangePassword: true, signingPasswordRequired: true, signInMethod: "Directory" });
 
@@ -420,15 +420,8 @@ describe("MainLayout password and signing-password redirects", () => {
       </AppErrorBoundary>
     );
 
-    await waitFor(() => expect(captured.length).toBe(6), { timeout: 2000 });
-    expect(captured).toEqual([
-      "/dashboard",
-      "/change-password",
-      "/set-signing-password",
-      "/change-password",
-      "/set-signing-password",
-      "/change-password"
-    ]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Change Signing Password" })).toBeTruthy();
+    expect(captured).toEqual(["/dashboard", "/change-password"]);
   });
 });
 
@@ -519,7 +512,7 @@ describe("print routes sit outside MainLayout", () => {
 });
 
 describe("internal dashboard, admin index, and alias redirects", () => {
-  it("DashboardPage redirects RdManager to /stability/dashboard when permitted (or bounces to /my-work without grants)", async () => {
+  it("DashboardPage redirects RdManager to /stability/dashboard when permitted (or renders Access not available without grants)", async () => {
     seedSession("RdManager", [PERMISSIONS.STABILITY_VIEW, PERMISSIONS.STABILITY_APPROVE]);
     renderApp("/dashboard");
     await waitFor(() => expect(currentLocation()).toBe("/stability/dashboard"), { timeout: 2000 });
@@ -528,7 +521,8 @@ describe("internal dashboard, admin index, and alias redirects", () => {
     resetTestState();
     seedSession("RdManager", []);
     renderApp("/dashboard");
-    await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(currentLocation()).toBe("/stability/dashboard");
   });
 
   it("DashboardPage redirects NOT_APPLICABLE_TESTS_FINAL_APPROVE without dashboard permissions to /laboratory-configuration/items", async () => {

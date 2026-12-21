@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Box, Alert } from "@mui/material";
 import { WorkspaceSkeleton } from "../../components/WorkspaceSkeleton";
 import { useMyLabs } from "../../hooks/useMyLabs";
 import { laboratorySectionService, LaboratorySection } from "../../services/laboratorySectionService";
-import { ReceivingTestingWorkspacePage, WorkspaceLab } from "./ReceivingTestingWorkspacePage";
+import type { WorkspaceLab } from "./ReceivingTestingWorkspacePage";
+import { AccessNotAvailable } from "../../pages/AccessNotAvailable";
 import { FP_WORKSPACE_PATH, RMPM_WORKSPACE_PATH, firstWorkspacePath } from "../../routes/physchemWorkspacePath";
 import { ReceiveService } from "../receiving/services/ReceiveService";
 import { useTranslation } from "../../i18n";
@@ -13,16 +14,16 @@ import { useTranslation } from "../../i18n";
 // belongs to" matters (design.md §4 lists Microbiology first).
 const LAB_CODES: WorkspaceLab["code"][] = ["MICRO", "FP"];
 
-function NotAMember({ message }: { message: string }) {
-  const { t } = useTranslation("receiving");
-  return (
-    <Box sx={{ p: 4, maxWidth: 800, mx: "auto" }}>
-      <Alert severity="error">
-        <strong>{t("workspace.notAMemberPrefix")}</strong> {message}
-      </Alert>
-    </Box>
-  );
-}
+// Split out of the guard module so denied lab routes and the no-lab branch of
+// FirstLabWorkspaceRedirect never invoke the workspace page loader.
+export const labWorkspaceLazyLoaders = {
+  page: () =>
+    import("./ReceivingTestingWorkspacePage").then((m) => ({
+      default: m.ReceivingTestingWorkspacePage
+    }))
+};
+
+const ReceivingTestingWorkspacePage = lazy(() => labWorkspaceLazyLoaders.page());
 
 interface LabWorkspaceRouteProps {
   code: WorkspaceLab["code"];
@@ -61,19 +62,11 @@ export function LabWorkspaceRoute({ code, area }: LabWorkspaceRouteProps) {
   }
 
   if (!codes.includes(code)) {
-    return <NotAMember message={t("workspace.notMemberOfLab", { lab: t(`tracking.labOptions.${code}`) })} />;
+    return <AccessNotAvailable />;
   }
 
   if (code === "FP" && area && !physchemAreas.includes(area)) {
-    return (
-      <NotAMember
-        message={
-          area === "rmpm"
-            ? t("workspace.noRmPmAccess")
-            : t("workspace.noFpAccess")
-        }
-      />
-    );
+    return <AccessNotAvailable />;
   }
 
   const section = sections?.find((s) => s.sectionCode === code);
@@ -90,7 +83,11 @@ export function LabWorkspaceRoute({ code, area }: LabWorkspaceRouteProps) {
   if (code === "FP" && area && physchemAreas.includes(other)) {
     return <OtherAreaSampleGuard key={area} lab={lab} otherPath={other === "rmpm" ? RMPM_WORKSPACE_PATH : FP_WORKSPACE_PATH} />;
   }
-  return <ReceivingTestingWorkspacePage lab={lab} />;
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <ReceivingTestingWorkspacePage lab={lab} />
+    </Suspense>
+  );
 }
 
 // A per-sample deep link (notification, dashboard row) cannot tell which area its sample is in.
@@ -116,7 +113,11 @@ function OtherAreaSampleGuard({ lab, otherPath }: { lab: WorkspaceLab; otherPath
 
   if (state === "checking") return <WorkspaceSkeleton />;
   if (state === "redirect") return <Navigate to={`${otherPath}${location.search}`} replace state={{ areaRedirected: true }} />;
-  return <ReceivingTestingWorkspacePage lab={lab} />;
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <ReceivingTestingWorkspacePage lab={lab} />
+    </Suspense>
+  );
 }
 
 // /receiving-testing has no lab of its own any more - it lands on the
@@ -124,7 +125,6 @@ function OtherAreaSampleGuard({ lab, otherPath }: { lab: WorkspaceLab; otherPath
 // preserving the query string so deep links from notifications and
 // dashboards still land on the right sample/filter.
 export function FirstLabWorkspaceRedirect() {
-  const { t } = useTranslation("receiving");
   const { codes, physchemAreas, loading } = useMyLabs();
   const location = useLocation();
 
@@ -132,7 +132,7 @@ export function FirstLabWorkspaceRedirect() {
 
   const target = LAB_CODES.find((c) => codes.includes(c));
   if (!target) {
-    return <NotAMember message={t("workspace.noWorkspaceAccess")} />;
+    return <AccessNotAvailable />;
   }
 
   const path = target === "MICRO" ? "/microbiology/workspace" : firstWorkspacePath(physchemAreas);

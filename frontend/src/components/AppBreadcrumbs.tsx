@@ -6,7 +6,7 @@ import { Ltr } from "./Ltr";
 import { Link as RouterLink } from "react-router-dom";
 import { groupLabel, groupPath, NavTrail } from "../routes/navigation";
 import type { MenuGroup } from "../routes/menuConfig";
-import { usePageBreadcrumb } from "./breadcrumbContext";
+import { useBreadcrumbStandalone, usePageBreadcrumb } from "./breadcrumbContext";
 import { useTranslation } from "../i18n";
 import { useMenuText } from "../routes/menuText";
 
@@ -31,17 +31,19 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
   const { t } = useTranslation();
   const menu = useMenuText();
   const pageLabel = usePageBreadcrumb();
+  const standalone = useBreadcrumbStandalone();
+  const effectiveTrail = standalone ? null : trail;
   // Same parts as the trail, most specific first; a label still loading is left out.
   const loadedLabel = typeof pageLabel === "string" ? pageLabel : null;
-  const trailLabel = trail ? menu.label(trail.item.label) : undefined;
-  const parentLabel = trail?.parent ? menu.label(trail.parent.label) : undefined;
+  const trailLabel = effectiveTrail ? menu.label(effectiveTrail.item.label) : undefined;
+  const parentLabel = effectiveTrail?.parent ? menu.label(effectiveTrail.parent.label) : undefined;
   const title = [loadedLabel, trailLabel, parentLabel, APP_NAME].filter(Boolean).join(" · ");
 
   useEffect(() => {
     document.title = title;
   }, [title]);
 
-  if (!trail && pageLabel === undefined) return null;
+  if (!effectiveTrail && pageLabel === undefined) return null;
 
   const crumbSx = { fontSize: 13, lineHeight: 1.5 };
   const pageCrumb = pageLabel === undefined ? null : (
@@ -68,7 +70,7 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
     </Typography>
   );
 
-  if (!trail) {
+  if (!effectiveTrail) {
     return (
       <Breadcrumbs aria-label={t("breadcrumb.label")} className="no-print" sx={{ mb: 1.5, color: "text.secondary" }}>
         {pageCrumb}
@@ -78,19 +80,19 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
 
   // A group crumb opens the group's page of cards when it holds more than
   // one entry ("Overview > Dashboard" would lead to a single card).
-  const groupLinked = (groups.find((g) => g.groupName === trail.group)?.items.length ?? 0) > 1;
-  const parentShown = !!trail.parent && trail.parent.label.toLowerCase() !== trail.group.toLowerCase();
+  const groupLinked = (groups.find((g) => g.groupName === effectiveTrail.group)?.items.length ?? 0) > 1;
+  const parentShown = !!effectiveTrail.parent && effectiveTrail.parent.label.toLowerCase() !== effectiveTrail.group.toLowerCase();
   const groupCrumb = groupLinked ? (
-    <MuiLink component={RouterLink} to={groupPath(trail.group)} underline="hover" color="inherit" sx={crumbSx}>
-      {groupLabel(menu.group(trail.group))}
+    <MuiLink component={RouterLink} to={groupPath(effectiveTrail.group)} underline="hover" color="inherit" sx={crumbSx}>
+      {groupLabel(menu.group(effectiveTrail.group))}
     </MuiLink>
   ) : (
-    <Typography component="span" sx={crumbSx}>{groupLabel(menu.group(trail.group))}</Typography>
+    <Typography component="span" sx={crumbSx}>{groupLabel(menu.group(effectiveTrail.group))}</Typography>
   );
   // A section crumb opens the section's landing page of cards.
   const sectionCrumb = (label: string) =>
-    trail.parent?.path ? (
-      <MuiLink component={RouterLink} to={trail.parent.path} underline="hover" color="inherit" sx={crumbSx}>
+    effectiveTrail.parent?.path ? (
+      <MuiLink component={RouterLink} to={effectiveTrail.parent.path} underline="hover" color="inherit" sx={crumbSx}>
         {label}
       </MuiLink>
     ) : (
@@ -106,14 +108,14 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
     >
       {/* "Document Control > Document Control" says nothing twice: the
           group crumb then stands in for the section and links to it. */}
-      {!parentShown && trail.parent?.path ? sectionCrumb(groupLabel(menu.group(trail.group))) : groupCrumb}
-      {parentShown && sectionCrumb(menu.label(trail.parent!.label))}
-      {(trail.exact && pageLabel === undefined) || !trail.item.path ? (
+      {!parentShown && effectiveTrail.parent?.path ? sectionCrumb(groupLabel(menu.group(effectiveTrail.group))) : groupCrumb}
+      {parentShown && sectionCrumb(menu.label(effectiveTrail.parent!.label))}
+      {(effectiveTrail.exact && pageLabel === undefined) || !effectiveTrail.item.path ? (
         <Typography component="span" aria-current={pageLabel === undefined ? "page" : undefined} sx={{ ...crumbSx, color: "text.primary", fontWeight: 600 }}>
           {trailLabel}
         </Typography>
       ) : (
-        <MuiLink component={RouterLink} to={trail.item.path} underline="hover" sx={{ ...crumbSx, fontWeight: 600 }}>
+        <MuiLink component={RouterLink} to={effectiveTrail.item.path} underline="hover" sx={{ ...crumbSx, fontWeight: 600 }}>
           {trailLabel}
         </MuiLink>
       )}

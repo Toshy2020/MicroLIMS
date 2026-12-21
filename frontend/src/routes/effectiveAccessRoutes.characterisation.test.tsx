@@ -868,7 +868,7 @@ const GUARDED_ROWS = EFFECTIVE_ACCESS_TABLE.filter((r) => r.permissionClauses.le
 
 describe("direct-URL PermissionRoute denial (every guarded route)", () => {
   it.each(GUARDED_ROWS)(
-    "$path redirects to /my-work when missing any required permission clause",
+    "$path renders Access not available at the requested URL when missing any required permission clause",
     async (row) => {
       for (let clauseIndex = 0; clauseIndex < row.permissionClauses.length; clauseIndex++) {
         if (clauseIndex > 0) {
@@ -879,7 +879,12 @@ describe("direct-URL PermissionRoute denial (every guarded route)", () => {
         seedSession("Analyst", partialPermissions);
 
         renderApp(row.samplePath);
-        await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+        expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+        const expectedDeniedUrl =
+          row.kind === "redirect" && clauseIndex > 0 && row.redirect
+            ? row.redirect.expectedTarget
+            : row.samplePath;
+        expect(currentLocation()).toBe(expectedDeniedUrl);
       }
     }
   );
@@ -937,20 +942,23 @@ describe("OR / AND permission guards", () => {
 
     seedSession("Analyst", []);
     renderApp(path);
-    await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(currentLocation()).toBe(path);
   });
 
   it("nested AND guard on /stability/dashboard requires BOTH Stability.View AND Stability.Approve", async () => {
     // Missing inner STABILITY_APPROVE
     seedSession("Analyst", [PERMISSIONS.STABILITY_VIEW]);
     renderApp("/stability/dashboard");
-    await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(currentLocation()).toBe("/stability/dashboard");
     resetTestState();
 
     // Missing outer STABILITY_VIEW
     seedSession("Analyst", [PERMISSIONS.STABILITY_APPROVE]);
     renderApp("/stability/dashboard");
-    await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(currentLocation()).toBe("/stability/dashboard");
     resetTestState();
 
     // Both present
@@ -962,48 +970,53 @@ describe("OR / AND permission guards", () => {
 });
 
 describe("lab & FP-area membership in-place denial and permitted access", () => {
-  it("non-MICRO member on /microbiology/workspace sees in-place denial with URL unchanged", async () => {
+  it("non-MICRO member on /microbiology/workspace sees generic Access not available with URL unchanged", async () => {
     configureDefaultMocks([fpSection(["fp"])]);
     seedSession("Analyst", []);
     renderApp("/microbiology/workspace");
 
-    expect(await screen.findByText(/You are not a member of the Microbiology laboratory/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.queryByText(/Microbiology laboratory/i)).toBeNull();
     expect(currentLocation()).toBe("/microbiology/workspace");
   });
 
-  it("non-FP member on /physicochemical/workspace sees in-place denial with URL unchanged", async () => {
+  it("non-FP member on /physicochemical/workspace sees generic Access not available with URL unchanged", async () => {
     configureDefaultMocks([MICRO_SECTION]);
     seedSession("Analyst", []);
     renderApp("/physicochemical/workspace");
 
-    expect(await screen.findByText(/You are not a member of the Physicochemical laboratory/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.queryByText(/Physicochemical laboratory/i)).toBeNull();
     expect(currentLocation()).toBe("/physicochemical/workspace");
   });
 
-  it("FP member with rmpm-only on /physicochemical/workspace sees in-place area denial with URL unchanged", async () => {
+  it("FP member with rmpm-only on /physicochemical/workspace sees generic Access not available with URL unchanged", async () => {
     configureDefaultMocks([fpSection(["rmpm"])]);
     seedSession("Analyst", []);
     renderApp("/physicochemical/workspace");
 
-    expect(await screen.findByText(/You do not have access to the FP workspace/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.queryByText(/FP workspace/i)).toBeNull();
     expect(currentLocation()).toBe("/physicochemical/workspace");
   });
 
-  it("FP member with fp-only on /physicochemical/rm-pm-workspace sees in-place area denial with URL unchanged", async () => {
+  it("FP member with fp-only on /physicochemical/rm-pm-workspace sees generic Access not available with URL unchanged", async () => {
     configureDefaultMocks([fpSection(["fp"])]);
     seedSession("Analyst", []);
     renderApp("/physicochemical/rm-pm-workspace");
 
-    expect(await screen.findByText(/You do not have access to the RM & PM workspace/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.queryByText(/RM & PM workspace/i)).toBeNull();
     expect(currentLocation()).toBe("/physicochemical/rm-pm-workspace");
   });
 
-  it("no-lab user on /receiving-testing sees in-place denial with URL unchanged", async () => {
+  it("no-lab user on /receiving-testing sees generic Access not available with URL unchanged", async () => {
     configureDefaultMocks([]);
     seedSession("Analyst", []);
     renderApp("/receiving-testing");
 
-    expect(await screen.findByText(/You are not a member of any laboratory workspace/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.queryByText(/laboratory workspace/i)).toBeNull();
     expect(currentLocation()).toBe("/receiving-testing");
   });
 
@@ -1013,7 +1026,7 @@ describe("lab & FP-area membership in-place denial and permitted access", () => 
     renderApp("/microbiology/workspace");
 
     expect(await screen.findByRole("heading", { level: 1, name: /^Microbiology Workspace$/i })).toBeTruthy();
-    expect(screen.queryByText(/Not a member:/i)).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Access not available" })).toBeNull();
     expect(currentLocation()).toBe("/microbiology/workspace");
   });
 
@@ -1023,7 +1036,7 @@ describe("lab & FP-area membership in-place denial and permitted access", () => 
     renderApp("/physicochemical/workspace");
 
     expect(await screen.findByRole("heading", { level: 1, name: /^FP Workspace$/i })).toBeTruthy();
-    expect(screen.queryByText(/Not a member:/i)).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Access not available" })).toBeNull();
     expect(currentLocation()).toBe("/physicochemical/workspace");
   });
 
@@ -1033,7 +1046,7 @@ describe("lab & FP-area membership in-place denial and permitted access", () => 
     renderApp("/physicochemical/rm-pm-workspace");
 
     expect(await screen.findByRole("heading", { level: 1, name: /^RM & PM Workspace$/i })).toBeTruthy();
-    expect(screen.queryByText(/Not a member:/i)).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Access not available" })).toBeNull();
     expect(currentLocation()).toBe("/physicochemical/rm-pm-workspace");
   });
 
@@ -1048,7 +1061,7 @@ describe("lab & FP-area membership in-place denial and permitted access", () => 
       seedSession("SystemAdministrator", [PERMISSIONS.SECTIONS_VIEW_ALL]);
       renderApp(path);
       expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeTruthy();
-      expect(screen.queryByText(/Not a member:/i)).toBeNull();
+      expect(screen.queryByRole("heading", { level: 1, name: "Access not available" })).toBeNull();
       expect(currentLocation()).toBe(path);
       resetTestState();
     }
@@ -1056,23 +1069,19 @@ describe("lab & FP-area membership in-place denial and permitted access", () => 
 });
 
 describe("KNOWN MISMATCH (04 §4) and NEW FINDING direct-URL pins", () => {
-  it("KNOWN MISMATCH (04 §4): user with Stability.Approve only is redirected to /my-work on /stability/dashboard", async () => {
+  it("KNOWN MISMATCH (04 §4): user with Stability.Approve only sees Access not available at /stability/dashboard", async () => {
     seedSession("Analyst", [PERMISSIONS.STABILITY_APPROVE]);
     renderApp("/stability/dashboard");
-    await waitFor(() => expect(currentLocation()).toBe("/my-work"), { timeout: 2000 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(currentLocation()).toBe("/stability/dashboard");
   });
 
-  it("KNOWN MISMATCH (04 §4): authenticated Analyst without Reviewer/SectionHead/Audit.View still mounts /document-control/audit", async () => {
+  it("W5-1.3: authenticated Analyst without Reviewer/SectionHead/Audit.View sees Access not available on /document-control/audit and no audit request is sent", async () => {
     seedSession("Analyst", []);
     renderApp("/document-control/audit");
-    expect(await screen.findByRole("heading", { level: 1, name: /^Document Control Audit Trail$/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
     expect(currentLocation()).toBe("/document-control/audit");
-    await waitFor(() => {
-      expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-        expect.stringContaining("/document-control/audit"),
-        expect.anything()
-      );
-    });
+    expect(vi.mocked(apiClient.get).mock.calls.filter(([url]) => String(url).includes("/document-control/audit"))).toHaveLength(0);
   });
 
   it("NEW FINDING: user with Media.Prepare and no MICRO lab membership still mounts /laboratory-configuration/media", async () => {

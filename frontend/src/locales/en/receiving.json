@@ -621,12 +621,7 @@
     "signatureMeaning": "I void this sample record; it is struck from the register."
   },
   "workspace": {
-    "notAMemberPrefix": "Not a member:",
-    "notMemberOfLab": "You are not a member of the {{lab}}.",
-    "noRmPmAccess": "You do not have access to the RM & PM workspace.",
-    "noFpAccess": "You do not have access to the FP workspace.",
     "labLoadFailed": "Unable to load laboratory details. Please refresh the page.",
-    "noWorkspaceAccess": "You are not a member of any laboratory workspace.",
     "titleRmPm": "RM & PM Workspace",
     "titleFp": "FP Workspace",
     "titleLab": "{{labName}} Workspace",

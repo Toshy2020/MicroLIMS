@@ -343,11 +343,12 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
   useRouteFocus(mainRef, location.pathname);
 
   // A seeded/admin-set password can't be kept forever - block navigation
-  // anywhere else until the forced change is done.
+  // anywhere else until the forced change is done. Signing-password setup
+  // waits until mustChangePassword is cleared so the two rules never bounce.
   if (mustChangePassword && location.pathname !== CHANGE_PASSWORD_PATH) {
     return <Navigate to={CHANGE_PASSWORD_PATH} replace />;
   }
-  if (signingPasswordRequired && location.pathname !== SET_SIGNING_PASSWORD_PATH) {
+  if (!mustChangePassword && signingPasswordRequired && location.pathname !== SET_SIGNING_PASSWORD_PATH) {
     return <Navigate to={SET_SIGNING_PASSWORD_PATH} replace />;
   }
 

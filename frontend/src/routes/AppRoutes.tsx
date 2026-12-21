@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { PublicRoutes } from "./PublicRoutes";
 import { AuthenticatedRoutes } from "./AuthenticatedRoutes";
 import { PermissionRoute } from "./PermissionRoute";
+import { DocumentAuditRoute } from "./DocumentAuditRoute";
 import { PERMISSIONS } from "./routes";
 import { MainLayout } from "../layouts/MainLayout";
 import { LoadingSpinner } from "../components/LoadingSpinner";
@@ -33,9 +34,9 @@ const ReportsPage = lazy(() => import("../pages/Reports").then((m) => ({ default
 const DiscussionsFeedPage = lazy(() => import("../modules/discussions/DiscussionsFeedPage").then((m) => ({ default: m.DiscussionsFeedPage })));
 const DiscussionDetailPage = lazy(() => import("../modules/discussions/DiscussionDetailPage").then((m) => ({ default: m.DiscussionDetailPage })));
 const MessagesPage = lazy(() => import("../modules/messages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
-// ReceivingTestingWorkspacePage itself is only ever rendered from inside
-// LabWorkspaceRoute now (it requires a resolved `lab` prop) - that module
-// is the lazy chunk boundary, not the page component directly.
+// ReceivingTestingWorkspacePage is lazy-loaded inside LabWorkspaceRoute so
+// denied lab routes and the no-lab branch of FirstLabWorkspaceRedirect never
+// invoke the workspace page loader.
 const LabWorkspaceRoute = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.LabWorkspaceRoute })));
 const FirstLabWorkspaceRedirect = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.FirstLabWorkspaceRedirect })));
 const ReceivingPage = lazy(() => import("../modules/receiving/ReceivingPage").then((m) => ({ default: m.ReceivingPage })));
@@ -427,7 +428,9 @@ export function AppRoutes() {
             <Route path="/document-control/compliance-dashboard" element={<ComplianceDashboardPage />} />
             <Route path="/document-control/library" element={<DocumentLibraryPage />} />
             <Route path="/document-control/documents/:id" element={<DocumentDetailPage />} />
-            <Route path="/document-control/audit" element={<DocumentAuditPage />} />
+            <Route element={<DocumentAuditRoute />}>
+              <Route path="/document-control/audit" element={<DocumentAuditPage />} />
+            </Route>
 
             <Route element={<PermissionRoute code={PERMISSIONS.MATERIALS_MANAGE} />}>
               <Route path="/inventory/materials" element={<MaterialsPage />} />

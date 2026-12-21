@@ -49,6 +49,7 @@ import WorkspacePremiumOutlinedIcon from "@mui/icons-material/WorkspacePremiumOu
 import QrCode2OutlinedIcon from "@mui/icons-material/QrCode2Outlined";
 import { Role } from "../modules/authentication/types/authTypes";
 import { PERMISSIONS } from "./routes";
+import { canQueryDocumentAudit } from "./documentAuditAccess";
 import type { CounterSource } from "../services/sectionCountersService";
 
 export interface MenuItem {
@@ -145,13 +146,6 @@ const adminItems: MenuItem[] = [
   { label: "Jobs", path: "/admin/jobs", description: "Background job status, run history and housekeeping runs.", icon: ScheduleOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.SYSTEM_MANAGE_JOBS },
   { label: "Access Review", path: "/admin/access-review", description: "Periodic review of who holds which access, with findings and a signed conclusion.", icon: FactCheckOutlinedIcon, group: ADMIN_GROUP, permission: PERMISSIONS.ACCESS_REVIEW }
 ];
-
-// The document audit trail is open server-side to Reviewers and Section Heads
-// by role, and to anyone else only by holding Audit.View
-// (DocumentAuthorizationService.CanQueryGlobalAuditAsync), so its link mirrors that pair.
-function canQueryDocumentAudit(role: Role | null, permissions: string[]): boolean {
-  return role === "Reviewer" || role === "SectionHead" || permissions.includes(PERMISSIONS.AUDIT_VIEW);
-}
 
 function documentControlItem(role: Role | null, permissions: string[]): MenuItem {
   return {

@@ -10,11 +10,11 @@ This document records today's effective access rules for every route declared in
 | Metric | Count | Notes |
 |---|---|---|
 | Total routes in table | 166 | Matches `AppRoutes.tsx` two ways (`effectiveAccess.characterisation.test.tsx`) |
-| `same` | 54 | Route guard and menu predicate match |
+| `same` | 55 | Route guard and menu predicate match (includes `/document-control/audit` after W5-1.3) |
 | `no menu entry` | 89 | Public, print, detail/sub-routes, redirects, `/admin` tabs without direct sidebar link, `*` |
 | `menu stricter` | 17 | All 17 are **NEW FINDING** (route checks `PermissionRoute(...)`, menu adds `lab=MICRO` or `lab=FP`) |
 | `menu looser` | 1 | **KNOWN MISMATCH (04 §4)**: `/stability/dashboard` |
-| `route unguarded` | 5 | 1 **KNOWN MISMATCH (04 §4)** (`/document-control/audit`) + 4 **NEW FINDING** (`/hplc-workspace`, `/gc-workspace`, `/icp-workspace`, `/working-standards` — auth-only route, menu gated) |
+| `route unguarded` | 4 | 4 **NEW FINDING** (`/hplc-workspace`, `/gc-workspace`, `/icp-workspace`, `/working-standards` — intentionally auth-only because server filters reads by readable section; menu FP gate tracked for W5-1.5) |
 
 ---
 
@@ -47,10 +47,10 @@ This document records today's effective access rules for every route declared in
 | `/reports/saved/:id` | page | Auth (MainLayout); Reports.Build | — | no menu entry | Saved report builder route. |
 | `/sections/:slug` | page | Auth (MainLayout); SectionPage (useMenuGroups) | Document Control (`/sections/document-control`)<br>Microbiology Laboratory (`/sections/microbiology-laboratory`) [lab=MICRO]<br>Microbiology Configuration (`/sections/microbiology-configuration`) [child: (MasterData.Manage OR Labels.Configure) AND lab=MICRO]<br>Physicochemical Laboratory (`/sections/physicochemical-laboratory`) [lab=FP]<br>Physicochemical Configuration (`/sections/physicochemical-configuration`) [child: (MasterData.Manage OR Labels.Configure) AND lab=FP] | same | SectionPage renders 'Section not available' in-place when section is absent from useMenuGroups(). |
 | `/groups/:slug` | page | Auth (MainLayout); SectionPage (useMenuGroups) | — | no menu entry | Group landing page. |
-| `/microbiology/workspace` | page | Auth (MainLayout); Lab: MICRO (in-place) | Workspace (`/microbiology/workspace`) [lab=MICRO] | same | Non-members see in-place NotAMember alert with URL unchanged; Sections.ViewAll grants membership. |
-| `/physicochemical/workspace` | page | Auth (MainLayout); Lab: FP/fp (in-place) | FP Workspace (`/physicochemical/workspace`) [lab=FP/fp] | same | Non-members or missing fp area see in-place NotAMember alert with URL unchanged. |
-| `/physicochemical/rm-pm-workspace` | page | Auth (MainLayout); Lab: FP/rmpm (in-place) | RM & PM Workspace (`/physicochemical/rm-pm-workspace`) [lab=FP/rmpm] | same | Non-members or missing rmpm area see in-place NotAMember alert with URL unchanged. |
-| `/receiving-testing` | redirect | Auth (MainLayout); Lab: first-lab or in-place | — | no menu entry | Target: `first-lab`. Redirects to first lab workspace (MICRO first, else FP); renders NotAMember if user has no lab. |
+| `/microbiology/workspace` | page | Auth (MainLayout); Lab: MICRO (in-place) | Workspace (`/microbiology/workspace`) [lab=MICRO] | same | Non-members see generic Access not available page at the requested URL; Sections.ViewAll grants membership. |
+| `/physicochemical/workspace` | page | Auth (MainLayout); Lab: FP/fp (in-place) | FP Workspace (`/physicochemical/workspace`) [lab=FP/fp] | same | Non-members or missing fp area see generic Access not available page at the requested URL. |
+| `/physicochemical/rm-pm-workspace` | page | Auth (MainLayout); Lab: FP/rmpm (in-place) | RM & PM Workspace (`/physicochemical/rm-pm-workspace`) [lab=FP/rmpm] | same | Non-members or missing rmpm area see generic Access not available page at the requested URL. |
+| `/receiving-testing` | redirect | Auth (MainLayout); Lab: first-lab or in-place | — | no menu entry | Target: `first-lab`. Redirects to first lab workspace (MICRO first, else FP); renders generic Access not available page if user has no lab. |
 | `/receiving` | page | Auth (MainLayout); (Samples.Receive OR Samples.ReceiveOwnLab) | Receive Sample (`/receiving`) [Samples.Receive OR Samples.ReceiveOwnLab] | same | Any-of permission guard. |
 | `/receiving/tracking` | page | Auth (MainLayout); Samples.TrackAll | Tracking Board (`/receiving/tracking`) [Samples.TrackAll] | same | — |
 | `/testing-workspace` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/receiving-testing`. Preserves query string across chain through FirstLabWorkspaceRedirect. |
@@ -62,7 +62,7 @@ This document records today's effective access rules for every route declared in
 | `/preparation/new` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
 | `/preparation/:id/edit` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
 | `/preparation/:id` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
-| `/hplc-workspace` | page | Auth (MainLayout) | HPLC Workspace (`/hplc-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute. |
+| `/hplc-workspace` | page | Auth (MainLayout) | HPLC Workspace (`/hplc-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Intentionally authenticated-only: `GET /hplc-workspace/instruments` filters by readable section IDs (`Sections.ViewAll` reads all, else membership). `Hplc.Operate` gates writes; `+ WorkingStandards.Qualify` gates qualification writes. Menu FP gate tracked for W5-1.5. |
 | `/hplc-workspace/:instrumentId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/hplc-workspace/:instrumentId/new-run` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/hplc-workspace/:instrumentId/run/:runId` | page | Auth (MainLayout) | — | no menu entry | — |
@@ -73,7 +73,7 @@ This document records today's effective access rules for every route declared in
 | `/hplc-workspace/:instrumentId/run/:runId/sample/:runSampleId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/hplc-workspace/:instrumentId/run/:runId/qualification/:runSampleId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/hplc-workspace/:instrumentId/history` | page | Auth (MainLayout) | — | no menu entry | — |
-| `/gc-workspace` | page | Auth (MainLayout) | GC Workspace (`/gc-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute. |
+| `/gc-workspace` | page | Auth (MainLayout) | GC Workspace (`/gc-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Intentionally authenticated-only: `GET /hplc-workspace/instruments?technique=Gc` filters by readable section IDs (`Sections.ViewAll` reads all, else membership). `Hplc.Operate` gates writes; `+ WorkingStandards.Qualify` gates qualification writes. Menu FP gate tracked for W5-1.5. |
 | `/gc-workspace/:instrumentId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/gc-workspace/:instrumentId/new-run` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/gc-workspace/:instrumentId/run/:runId` | page | Auth (MainLayout) | — | no menu entry | — |
@@ -84,7 +84,7 @@ This document records today's effective access rules for every route declared in
 | `/gc-workspace/:instrumentId/run/:runId/sample/:runSampleId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/gc-workspace/:instrumentId/run/:runId/qualification/:runSampleId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/gc-workspace/:instrumentId/history` | page | Auth (MainLayout) | — | no menu entry | — |
-| `/icp-workspace` | page | Auth (MainLayout) | ICP Workspace (`/icp-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute. |
+| `/icp-workspace` | page | Auth (MainLayout) | ICP Workspace (`/icp-workspace`) [lab=FP] | route unguarded **NEW FINDING** | Intentionally authenticated-only: `GET /icp-workspace/instruments` filters by readable section IDs (`Sections.ViewAll` reads all, else membership). `Hplc.Operate` gates writes. Menu FP gate tracked for W5-1.5. |
 | `/icp-workspace/:instrumentId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/icp-workspace/:instrumentId/run/:runId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/icp-workspace/:instrumentId/run/:runId/calibration` | page | Auth (MainLayout) | — | no menu entry | — |
@@ -93,7 +93,7 @@ This document records today's effective access rules for every route declared in
 | `/icp-workspace/:instrumentId/run/:runId/history` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/icp-workspace/:instrumentId/run/:runId/sample/:runSampleId` | page | Auth (MainLayout) | — | no menu entry | — |
 | `/icp-workspace/:instrumentId/history` | page | Auth (MainLayout) | — | no menu entry | — |
-| `/working-standards` | page | Auth (MainLayout) | Working Standards (`/working-standards`) [lab=FP] | route unguarded **NEW FINDING** | Menu requires FP lab membership; auth-only route has no PermissionRoute or LabWorkspaceRoute. |
+| `/working-standards` | page | Auth (MainLayout) | Working Standards (`/working-standards`) [lab=FP] | route unguarded **NEW FINDING** | Intentionally authenticated-only: `GET /working-standards/lots` and `/qualifications` filter by readable section IDs. `WorkingStandards.Qualify`, `Samples.Review` and `Samples.Approve` govern separate actions. Menu FP gate tracked for W5-1.5. |
 | `/public-api/accounts` | page | Auth (MainLayout); Api.Manage | Service Accounts (`/public-api/accounts`) [Api.Manage] | same | Relative path in AppRoutes. |
 | `/public-api/webhooks` | page | Auth (MainLayout); Api.Manage | Webhooks (`/public-api/webhooks`) [Api.Manage] | same | Relative path in AppRoutes. |
 | `/public-api/access-log` | page | Auth (MainLayout); Api.ViewAccessLog | API Access Log (`/public-api/access-log`) [Api.ViewAccessLog] | same | Relative path in AppRoutes. |
@@ -156,7 +156,7 @@ This document records today's effective access rules for every route declared in
 | `/document-control/compliance-dashboard` | page | Auth (MainLayout) | Compliance Dashboard (`/document-control/compliance-dashboard`) | same | — |
 | `/document-control/library` | page | Auth (MainLayout) | Document Library (`/document-control/library`) | same | — |
 | `/document-control/documents/:id` | page | Auth (MainLayout) | — | no menu entry | — |
-| `/document-control/audit` | page | Auth (MainLayout) | Audit Trail (`/document-control/audit`) [role in {Reviewer, SectionHead} OR Audit.View] | route unguarded **KNOWN MISMATCH (04 §4)** | Menu requires Reviewer OR SectionHead OR Audit.View; route has no PermissionRoute, mounts page and server refuses data. |
+| `/document-control/audit` | page | Auth (MainLayout); DocumentAuditRoute (Reviewer OR SectionHead OR Audit.View) | Audit Trail (`/document-control/audit`) [role in {Reviewer, SectionHead} OR Audit.View] | same | W5-1.3: Guarded in-place by `DocumentAuditRoute` matching `DocumentAuthorizationService.CanQueryGlobalAuditAsync`. Denied users see generic Access not available page at the requested URL. |
 | `/document-control/configuration` | page | Auth (MainLayout); Documents.ConfigManage | Configuration (`/document-control/configuration`) [Documents.ConfigManage] | same | Page also guards internally on Documents.ConfigManage. |
 | `/document-control/reassignments` | page | Auth (MainLayout); (Documents.ConfigManage OR Documents.Reassign) | Needs Reassignment (`/document-control/reassignments`) [Documents.ConfigManage OR Documents.Reassign] | same | Any-of permission guard. |
 | `/inventory/materials` | page | Auth (MainLayout); Materials.Manage | Materials Stock (`/inventory/materials?lab=MICRO`) [Materials.Manage AND lab=MICRO]<br>Materials Stock (`/inventory/materials?lab=FP`) [Materials.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + Materials.Manage; route only checks Materials.Manage. |
@@ -193,19 +193,19 @@ This document records today's effective access rules for every route declared in
 
 ## KNOWN MISMATCH (04 §4)
 
-1. **`/stability/dashboard` (`menu looser`)** — `frontend/src/routes/menuConfig.ts:102` gates the `"Stability dashboard"` item on `PERMISSIONS.STABILITY_APPROVE` only, whereas `frontend/src/routes/AppRoutes.tsx:344-356` nests `<PermissionRoute code={PERMISSIONS.STABILITY_APPROVE} />` inside `<PermissionRoute code={PERMISSIONS.STABILITY_VIEW} />`. A user holding `Stability.Approve` without `Stability.View` sees the menu link, but direct navigation redirects to `/my-work`.
-2. **`/document-control/audit` (`route unguarded`)** — `frontend/src/routes/menuConfig.ts:152-154,170` gates `"Audit Trail"` under Document Control on `role === "Reviewer" || role === "SectionHead" || permissions.includes(PERMISSIONS.AUDIT_VIEW)`, whereas `frontend/src/routes/AppRoutes.tsx:430` renders `<DocumentAuditPage />` directly inside `MainLayout` without a `PermissionRoute` or role guard. An authenticated user outside all three (e.g., an `Analyst` with no `Audit.View`) sees no menu link, yet can mount `/document-control/audit` via direct URL and trigger the server call (which the backend refuses).
+1. **`/stability/dashboard` (`menu looser`)** — `frontend/src/routes/menuConfig.ts:102` gates the `"Stability dashboard"` item on `PERMISSIONS.STABILITY_APPROVE` only, whereas `frontend/src/routes/AppRoutes.tsx:344-356` nests `<PermissionRoute code={PERMISSIONS.STABILITY_APPROVE} />` inside `<PermissionRoute code={PERMISSIONS.STABILITY_VIEW} />`. A user holding `Stability.Approve` without `Stability.View` sees the menu link, but direct navigation shows `Access not available` at `/stability/dashboard`.
+2. **`/document-control/audit` (fixed in W5-1.3 — now `same`)** — Previously unguarded; now wrapped in `DocumentAuditRoute` matching `DocumentAuthorizationService.CanQueryGlobalAuditAsync` (authenticated active user with a resolved role AND `Reviewer` OR `SectionHead` OR `Audit.View`). Denied users see `Access not available` at `/document-control/audit`.
 
 ---
 
 ## NEW FINDING
 
-1. **Two-flag redirect bounce in `MainLayout` (`frontend/src/layouts/MainLayout.tsx:344-349`)**:
-   - `mustChangePassword` (`MainLayout.tsx:344`) is evaluated before `signingPasswordRequired` (`MainLayout.tsx:347`), each exempting only its own target path (`!== CHANGE_PASSWORD_PATH` and `!== SET_SIGNING_PASSWORD_PATH`).
-   - When both flags are `true` simultaneously, navigating to any `MainLayout` URL (e.g. `/dashboard`) redirects `/dashboard -> /change-password -> /set-signing-password -> /change-password -> ...`, bouncing indefinitely between the two exempt paths.
-2. **21 lab-scoped routes have menu-only lab membership checks (17 `menu stricter`, 4 `route unguarded`)**:
+1. **Two-flag redirect bounce in `MainLayout` (fixed in W5-1.3 — `frontend/src/layouts/MainLayout.tsx:347-352`)**:
+   - Previously, `mustChangePassword` and `signingPasswordRequired` each exempted only their own target path, bouncing indefinitely when both were `true`.
+   - W5-1.3 makes the `signingPasswordRequired` redirect conditional on `!mustChangePassword`: with both flags set, the user goes to `/change-password` first and stays there; `/set-signing-password` is enforced only when `mustChangePassword` is `false` and `signingPasswordRequired` is `true`.
+2. **21 lab-scoped routes have menu-only lab membership checks (17 `menu stricter`, 4 `route unguarded` — menu work deferred to W5-1.5)**:
    - **17 `menu stricter` routes** (`PermissionRoute(...)` on route, menu adds `MICRO` or `FP` lab membership): `Microbiology Laboratory` / `Microbiology Configuration` (`menuConfig.ts:181-220`) require `labCodes.includes("MICRO")` (or `Sections.ViewAll`) for `/laboratory-configuration/media`, `/laboratory-configuration/cryovials`, `/laboratory-configuration/biological-waste`, `/laboratory-configuration/test-master`, `/laboratory-configuration/environmental-monitoring`, `/laboratory-configuration/equipment`, plus `/preparation`, `/laboratory-configuration/solution-master`, `/laboratory-configuration/label-formats`, `/inventory/materials`, and `/inventory/equipment` (also offered under `FP`); `Physicochemical Configuration` (`menuConfig.ts:251-267`) requires `labCodes.includes("FP")` for `/laboratory-configuration/fp-test-master`, `/laboratory-configuration/rm-pm-test-master`, `/laboratory-configuration/equation-types`, `/laboratory-configuration/fp-instruments`, `/laboratory-configuration/columns`, and `/laboratory-configuration/hplc-methods`.
-   - **4 `route unguarded` routes** (auth-only route with no `PermissionRoute` and no `LabWorkspaceRoute`, menu requires `labCodes.includes("FP")`): `/working-standards`, `/hplc-workspace`, `/gc-workspace`, `/icp-workspace` (`menuConfig.ts:232-235`).
+   - **4 `route unguarded` menu-discrepancy routes** (intentionally authenticated-only; server filters reads by readable section IDs, empty scope returns empty lists; menu requires `labCodes.includes("FP")` in `menuConfig.ts:232-235`): `/working-standards`, `/hplc-workspace`, `/gc-workspace`, `/icp-workspace`. Deep-link actions enforce separate permissions server-side (`WorkingStandards.Qualify`, `Samples.Review`, `Samples.Approve`, `Hplc.Operate`, and `Hplc.Operate` + `WorkingStandards.Qualify` for qualification writes).
 
 ---
 

@@ -314,7 +314,7 @@ describe("menu visibility per predicate", () => {
     expect(findMenuItemByExactPath(items, "/stability/studies")).toBeUndefined();
   });
 
-  it("KNOWN MISMATCH (04 §4): Document Control Audit Trail menu checks Reviewer OR SectionHead OR Audit.View", () => {
+  it("Document Control Audit Trail menu checks Reviewer OR SectionHead OR Audit.View (matches DocumentAuditRoute)", () => {
     expect(findMenuItemByExactPath(buildMenuItems("Reviewer", [], []), "/document-control/audit")).toBeDefined();
     expect(findMenuItemByExactPath(buildMenuItems("SectionHead", [], []), "/document-control/audit")).toBeDefined();
     expect(findMenuItemByExactPath(buildMenuItems("Analyst", [PERMISSIONS.AUDIT_VIEW], []), "/document-control/audit")).toBeDefined();

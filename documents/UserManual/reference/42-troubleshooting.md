@@ -75,9 +75,9 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 > **Note for reviewers:** Idle sign-out happens in the browser only; the server does not time out inactive sessions. (GAP-053)
 
-#### Page opens the Dashboard instead of the page you asked for
-- **What it means:** You opened a page (for example Users, Roles or Error Monitoring) that your role does not have permission for. The application sends you to the Dashboard without a message.
-- **What to do:** Ask a System Administrator to check your role. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
+#### "Access not available" / "You do not have access to this page"
+- **What it means:** You opened a page (for example Users, Roles, Document Control Audit Trail, or a laboratory workspace) that your role, permissions, or laboratory assignment does not include. The application keeps the requested address and shows **Access not available** with a **Go to My work** link instead of redirecting you or loading the page. It intentionally does not list missing permission codes, required roles, or laboratory memberships.
+- **What to do:** Click **Go to My work** to return to your queue, or ask a System Administrator or Section Head for access. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
 
 ---
 

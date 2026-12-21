@@ -27,7 +27,7 @@ The **Document Control Dashboard** presents:
 - **Recent Audit Trail Events** panel:
   - Lists up to 5 recent audit entries displaying action code, event time, actor identification ("By: {user or System}"), category chip, and reason description.
   - Empty state displays: "No recent audit events."
-  - Header button: **All Events** (navigates to the Document Control Audit Trail).
+  - Header button: **All Events** (navigates to the Document Control Audit Trail; shown only to Reviewers, Section Heads, and users holding the `Audit.View` permission).
 
 > **Note for reviewers:** The six counts cover only the first 100 documents in the catalog. The page also asks for recent audit trail events in the same request, so users whose role type cannot query the audit trail (for example Analysts) may see an error message instead of the figures; this was read from the code and has not been observed in the running application. (GAP-811, GAP-812)
 

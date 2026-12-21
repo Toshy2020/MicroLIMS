@@ -53,15 +53,13 @@ Users who are members of the relevant laboratory section. The system blocks the 
 6. To save the current list, click **Export**.
 
 #### System behavior
-- If you are not a member of the laboratory, the workspace is blocked with the messages below.
+- If you do not have access to the laboratory or physicochemical area, the page stays at the requested address and shows **Access not available** / **"You do not have access to this page"** with a **Go to My work** link and a note to ask a System Administrator or Section Head for access.
 - Categories shown: the Microbiology workspace shows all six categories (Product, Raw Material, Packaging Material, Water, Environmental Monitoring, After Cleaning); the FP Workspace shows Product only; the RM & PM Workspace shows Raw Material and Packaging Material only.
 - **Assigned to Me** lists samples that have a test assigned to you.
 - Clicking a sample opens its panel without leaving the workspace.
 
 #### Validation
-- "You are not a member of the {lab name}."
-- "You do not have access to the FP workspace."
-- "You do not have access to the RM & PM workspace."
+- "Access not available" — "You do not have access to this page" (with a **Go to My work** link; shown at the requested address without revealing missing permissions, required roles, or laboratory membership).
 - "Sample #{id} could not be opened. It may not belong to this laboratory, or the server could not be reached."
 
 #### Status

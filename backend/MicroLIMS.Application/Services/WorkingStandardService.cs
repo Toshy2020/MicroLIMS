@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Abstractions.Storage;
+using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
@@ -445,6 +446,16 @@ public partial class WorkingStandardService
         List<decimal>? replicates = string.IsNullOrWhiteSpace(q.ReplicateAssaysJson)
             ? null : JsonSerializer.Deserialize<List<decimal>>(q.ReplicateAssaysJson);
 
+        var signatureIds = new[] { q.PreparedSignatureId, q.ReviewedSignatureId, q.ApprovedSignatureId, q.RejectedSignatureId }
+            .Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        var signatures = signatureIds.Count == 0
+            ? new List<SignatureDto>()
+            : await _db.ElectronicSignatures.AsNoTracking()
+                .Where(s => signatureIds.Contains(s.Id) && s.EntityType == EntityType && s.EntityId == q.Id)
+                .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
+                .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
+                .ToListAsync(ct);
+
         return new WorkingStandardQualificationDto(
             q.Id, q.Version, q.Code, q.Kind, q.Status, q.SectionId,
             q.WorkingStandardMaterialId, q.WorkingStandardMaterial?.Code,
@@ -459,6 +470,7 @@ public partial class WorkingStandardService
             q.RejectReason, q.ReturnReason,
             run,
             q.Documents.OrderBy(d => d.Id).Select(d => ToDocDto(d, NameOf(d.UploadedByUserId))).ToList(),
-            evidenceIds);
+            evidenceIds,
+            signatures);
     }
 }

@@ -198,11 +198,18 @@ describe("non-passing print colours match the pre-token values", () => {
   });
 
   it("prints a failing per-laboratory CoA with the original failing colours", async () => {
+    const signature = (meaning: string, printedName: string, username: string, role: string, signedAt: string) => ({
+      printedName, username, role, meaning, meaningText: `${meaning} by ${printedName}`, signedAt, comment: null
+    });
     const section = (sectionId: number, sectionName: string) => ({
       sectionId, sectionCode: sectionName.slice(0, 3).toUpperCase(), sectionName, status: "Approved" as const, canView: true,
       reviewedByName: "Alex Morgan", reviewedAt: "2026-11-02T10:30:00Z", approvedByName: "Alex Morgan",
       approvedAt: "2026-11-03T14:45:00Z", approvalDecision: "Approve", certificateRemarks: null, coaAvailable: true,
-      closedByName: null, closedAt: null, closeReason: null
+      closedByName: null, closedAt: null, closeReason: null,
+      signatures: [
+        signature("Reviewed", "Alex Morgan", `alex.rev.${sectionId}`, "Reviewer", "2026-11-02T10:30:00Z"),
+        signature("Approved", "Dana Head", `dana.head.${sectionId}`, "SectionHead", "2026-11-03T14:45:00Z")
+      ]
     });
     const scope = (row: NonNullable<SampleSummary["certificate"]["sample"]["simple"]>["rows"][number], complies: boolean) => ({
       matrix: null, simple: { overallComplies: complies, rows: [row] }, supportingRows: [], complies,
@@ -224,7 +231,12 @@ describe("non-passing print colours match the pre-token values", () => {
     const { container } = renderAt("/samples/251/coa", "/samples/:id/coa", <SampleCoaPage />);
     await screen.findByText("Physicochemical Test Results");
     expect(screen.getByText("Microbiology Test Results")).toBeTruthy();
-    expect(screen.getByText("Approver: Physicochemical")).toBeTruthy();
+    // The signed blocks, from the recorded signatures (no legacy fallback, no Not signed).
+    expect(screen.getByText("@dana.head.10 · Section head · Physicochemical")).toBeTruthy();
+    expect(screen.getByText("@alex.rev.20 · Reviewer · Microbiology")).toBeTruthy();
+    expect(container.textContent).toContain("Approved by Dana Head");
+    expect(container.textContent).not.toContain("Not signed");
+    expect(container.textContent).not.toContain("Signature record unavailable");
     expect(container.querySelector("td.r-fail")).not.toBeNull();
     expect(container.querySelector("td.r-pass")).not.toBeNull();
     expect(container.querySelector(".coa-overall.is-fail")).not.toBeNull();

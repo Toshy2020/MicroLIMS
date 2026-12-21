@@ -133,8 +133,10 @@ function mount(id: number, options: { role?: Role; userId?: number } = {}) {
   const userId = options.userId ?? 33;
   signInForTest(userId);
   localStorage.setItem("microlims_role", options.role ?? "SectionHead");
-  localStorage.setItem("microlims_username", "acting.controller");
+  // The authenticated actor: the person the server signs as. Different from the task's assigned approver (user 32).
   localStorage.setItem("microlims_full_name", "Acting Controller");
+  localStorage.setItem("microlims_username", "acting.controller");
+  localStorage.setItem("microlims_role_name", "Document Controller");
   localStorage.setItem("microlims_permissions", JSON.stringify(["Documents.Approve"]));
 
   function renderPage(persistedDossier = false) {
@@ -194,17 +196,19 @@ it.each([
     availabilityUrl: "/actions/document-revision/911", result: "FutureEffective", step: "Future Effective",
     notes: " short ", target: "2091-03-04T18:00:00Z",
     body: { password: fixturePassword, decisionNotes: "short", effectiveDate: "2091-03-04T00:00:00.000Z" } }
-] as const)("GMP DEFECT (pinned): the assigned approver is displayed before signing; the acting signer is displayed in the reloaded $result dossier", async row => {
+] as const)("the signature dialog names the acting signer and the assigned approver separately before signing, and the reloaded $result dossier shows the recorded signer", async row => {
   const { network, user, reads, writes, pendingWrites, refetches, renderPage } = mount(row.id);
   network.task.targetEffectiveDate = row.target;
   const page = renderPage();
   await openControls(user);
   await openSignature(user, row.notes);
-  expect(signature().getByText("Signer Name:").parentElement?.textContent).toBe("Signer Name:Assigned Approver");
-  expect(signature().getByText("Username:").parentElement?.textContent).toBe("Username:assigned.approver");
-  expect(signature().getByText("Signer Role:").parentElement?.textContent).toBe("Signer Role:Designated Approver");
+  expect(signature().getByText("Signer Name:").parentElement?.textContent).toBe("Signer Name:Acting Controller");
+  expect(signature().getByText("Username:").parentElement?.textContent).toBe("Username:acting.controller");
+  expect(signature().getByText("Signer Role:").parentElement?.textContent).toBe("Signer Role:Document Controller");
   expect(signature().getByText("Signature Meaning:").parentElement?.textContent).toBe("Signature Meaning:Approved");
-  expect(signature().queryByText("Acting Controller")).toBeNull();
+  expect(signature().getByRole("note").textContent).toBe(
+    "Assigned to Assigned Approver (assigned.approver); you are signing as Acting Controller (acting.controller)."
+  );
   expect(signature().getAllByLabelText(/password to authenticate/i)).toHaveLength(1);
   expect(password().getAttribute("autocomplete")).toBe("current-password");
   const sign = () => signature().getByRole("button", { name: "Sign & Approve" });

@@ -32,6 +32,8 @@ interface ElectronicSignatureDialogProps {
   signerFullName: string;
   signerUsername: string;
   signerRole?: string;
+  // Set only when the task was assigned to someone other than the person signing.
+  assignedApprover?: { fullName: string; username: string };
   meaning?: string;
   meaningTranslation?: string;
 }
@@ -46,6 +48,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   signerFullName,
   signerUsername,
   signerRole,
+  assignedApprover,
   meaning = "Approved",
   meaningTranslation
 }) => {
@@ -156,6 +159,16 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
               </Box>
             </Box>
             <Divider sx={{ my: 1.5 }} />
+            {assignedApprover && (
+              <Typography variant="body2" role="note" sx={{ mb: 1, fontWeight: 600 }}>
+                {t("signatureDialog.assignedNotice", {
+                  assignedName: assignedApprover.fullName,
+                  assignedUsername: assignedApprover.username,
+                  signerName: signerFullName,
+                  signerUsername
+                })}
+              </Typography>
+            )}
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
               <Box>
                 <Typography variant="caption" sx={{

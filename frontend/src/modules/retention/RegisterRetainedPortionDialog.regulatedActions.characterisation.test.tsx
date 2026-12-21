@@ -44,7 +44,7 @@ const sectionSummary: SampleSectionSummaryDetail = {
   coaAvailable: false,
   closedByName: null,
   closedAt: null,
-  closeReason: null
+  closeReason: null, signatures: []
 };
 
 const sampleSummary: SampleSummary = {

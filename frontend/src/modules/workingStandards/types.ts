@@ -101,6 +101,20 @@ export interface WorkingStandardQualificationDto {
   run?: WorkingStandardRunLinkDto | null;
   documents: WorkingStandardDocumentDto[];
   runEvidenceIds: number[];
+  // The signatures this qualification carries (prepared, reviewed, approved, rejected) exactly as
+  // recorded at signing, in signing order: snapshot printed name, username, role, UTC instant and
+  // the server's meaning sentence. Never resolved from the user's current name.
+  signatures: WorkingStandardSignature[];
+}
+
+export interface WorkingStandardSignature {
+  printedName: string;
+  username: string;
+  role: string;
+  meaning: string;
+  meaningText: string;
+  signedAt: string;
+  comment: string | null;
 }
 
 export interface WorkingStandardLotDto {

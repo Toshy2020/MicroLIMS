@@ -401,6 +401,7 @@ Clicking **Open approval workspace** launches the **Approval Workspace** dialog:
   - **Return for Correction**: requires mandatory return notes (minimum 10 characters).
   - **Decline / Cancel**: requires mandatory decline justification (minimum 10 characters).
 - Clicking **Approve** opens the **Electronic Signature** dialog:
+  - The dialog names you (full name, username and role) as the signer, because the signature is recorded for the account that signs. If the task was assigned to another approver, a note reads "Assigned to {name} ({username}); you are signing as {name} ({username})." and no note appears when you are the assigned approver.
   - The signature meaning (Approved) and the signature statement text shown on screen (see the note below)
   - Password input field: "Re-enter Your Password to Authenticate"
   - Button: **Sign & Approve**

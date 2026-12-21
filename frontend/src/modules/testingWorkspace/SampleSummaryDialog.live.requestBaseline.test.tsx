@@ -24,7 +24,7 @@ const section: SampleSectionSummaryDetail = {
   sectionId: 10, sectionCode: "FP", sectionName: "Physicochemical", status: "UnderReview",
   canView: true, reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null,
   approvalDecision: null, certificateRemarks: null, coaAvailable: false, closedByName: null,
-  closedAt: null, closeReason: null
+  closedAt: null, closeReason: null, signatures: []
 };
 const sample: SampleSummary = {
   sampleId: 87, version: 41, referenceNumber: "RM-87", category: "FinishedProduct",

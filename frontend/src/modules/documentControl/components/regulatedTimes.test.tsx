@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { actionAvailabilityService } from "../../../services/actionAvailabilityService";
 import { documentApprovalService } from "../services/documentApprovalService";
@@ -91,7 +92,9 @@ describe("document control regulated times", () => {
   it("shows the zone beside a reviewer's decision time", async () => {
     render(
       <PinnedLightTheme>
-        <ApprovalWorkspaceDialog open approvalTaskId={5} currentUserId={9} onClose={vi.fn()} onDecisionExecuted={vi.fn()} />
+        <AuthProvider>
+          <ApprovalWorkspaceDialog open approvalTaskId={5} currentUserId={9} onClose={vi.fn()} onDecisionExecuted={vi.fn()} />
+        </AuthProvider>
       </PinnedLightTheme>
     );
     const decision = await screen.findByText(/Decision: Approved on /);

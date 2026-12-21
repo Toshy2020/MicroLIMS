@@ -15,6 +15,7 @@ import { Trans } from "react-i18next";
 import { Ltr } from "../../../../components/Ltr";
 import { useTranslation } from "../../../../i18n";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+import { formatRoleName } from "../../../../utils/userDisplay";
 import type { WorkingStandardQualificationDto } from "../../types";
 import type { SignOffActionType } from "../SignOffDialog";
 
@@ -32,22 +33,23 @@ export const QualificationSignOffSection: React.FC<QualificationSignOffSectionPr
   onInitiateSignOff
 }) => {
   const { t } = useTranslation("workingStandards");
-  const { status, preparedByUserName, preparedAt, reviewedByUserName, reviewedAt, approvedByUserName, approvedAt, rejectedByUserName, rejectedAt } = qualification;
+  const { status, signatures } = qualification;
 
   const showReviewActions = status === "Assayed" && canReview;
   const showApproveActions = status === "Reviewed" && canApprove;
 
-  const renderUserDate = (user: string, date?: string | null) =>
-    date ? (
-      <Trans
-        i18nKey="signOffSection.userAtDate"
-        ns="workingStandards"
-        values={{ user, date: formatDateTimeWithTimeZone(date) }}
-        components={{ ltr: <Ltr>{null}</Ltr> }}
-      />
-    ) : (
-      user
-    );
+  // A workflow step the record shows as done but whose signature row is missing (an older record) is
+  // reported as unavailable, with the workflow record kept apart. The current user name and the
+  // viewer's local time never stand in for the recorded signature.
+  const steps = [
+    { meaning: "ResultRecorded", label: t("signOffSection.preparedBy"), user: qualification.preparedByUserName, at: qualification.preparedAt },
+    { meaning: "Reviewed", label: t("signOffSection.reviewedBy"), user: qualification.reviewedByUserName, at: qualification.reviewedAt },
+    { meaning: "Approved", label: t("signOffSection.approvedBy"), user: qualification.approvedByUserName, at: qualification.approvedAt },
+    { meaning: "Rejected", label: t("signOffSection.rejectedBy"), user: qualification.rejectedByUserName, at: qualification.rejectedAt }
+  ];
+  const unavailableSteps = steps.filter(
+    (step) => step.user && !signatures.some((sig) => sig.meaning === step.meaning)
+  );
 
   return (
     <Card variant="outlined" sx={{ borderRadius: 2 }}>
@@ -56,44 +58,53 @@ export const QualificationSignOffSection: React.FC<QualificationSignOffSectionPr
           {t("signOffSection.heading")}
         </Typography>
 
-        {/* Trail history */}
-        <Stack spacing={1} sx={{ mb: 2 }}>
-          {preparedByUserName && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">{t("signOffSection.preparedBy")}</Typography>
+        {/* Recorded signatures, as stored at signing, in signing order */}
+        {signatures.length === 0 && unavailableSteps.length === 0 && (
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 2 }}>{t("signOffSection.notSigned")}</Typography>
+        )}
+        {(signatures.length > 0 || unavailableSteps.length > 0) && (
+        <Stack spacing={1} component="ul" role="list" aria-label={t("signOffSection.signaturesAria")}
+          sx={{ listStyle: "none", p: 0, m: 0, mb: 2 }}>
+          {signatures.map((sig, index) => (
+            <Box component="li" key={`${sig.meaning}-${sig.username}-${sig.signedAt}-${index}`}>
+              <Typography variant="caption" color="text.secondary">{t("signOffSection.signedBy")}</Typography>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {renderUserDate(preparedByUserName, preparedAt)}
+                {sig.printedName}{" "}
+                <Ltr>{t("signOffSection.signerIdentity", { username: sig.username, role: formatRoleName(sig.role, sig.role, t) })}</Ltr>
+              </Typography>
+              <Typography variant="body2">
+                <Trans
+                  i18nKey="signOffSection.signedAtUtc"
+                  ns="workingStandards"
+                  values={{ date: formatDateTimeWithTimeZone(sig.signedAt, { timeZone: "UTC" }) }}
+                  components={{ ltr: <Ltr>{null}</Ltr> }}
+                />
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t("signOffSection.meaning", { text: sig.meaningText })}
               </Typography>
             </Box>
-          )}
-
-          {reviewedByUserName && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">{t("signOffSection.reviewedBy")}</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {renderUserDate(reviewedByUserName, reviewedAt)}
+          ))}
+          {unavailableSteps.map((step) => (
+            <Box component="li" key={step.meaning}>
+              <Typography variant="caption" color="text.secondary">{step.label}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("signOffSection.signatureUnavailable")}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {step.at ? (
+                  <Trans
+                    i18nKey="signOffSection.workflowRecord"
+                    ns="workingStandards"
+                    values={{ user: step.user, date: formatDateTimeWithTimeZone(step.at, { timeZone: "UTC" }) }}
+                    components={{ ltr: <Ltr>{null}</Ltr> }}
+                  />
+                ) : (
+                  t("signOffSection.workflowRecordNoDate", { user: step.user })
+                )}
               </Typography>
             </Box>
-          )}
-
-          {approvedByUserName && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">{t("signOffSection.approvedBy")}</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600, color: "success.main" }}>
-                {renderUserDate(approvedByUserName, approvedAt)}
-              </Typography>
-            </Box>
-          )}
-
-          {rejectedByUserName && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">{t("signOffSection.rejectedBy")}</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600, color: "error.main" }}>
-                {renderUserDate(rejectedByUserName, rejectedAt)}
-              </Typography>
-            </Box>
-          )}
+          ))}
         </Stack>
+        )}
 
         {/* Action Buttons */}
         {showReviewActions && (

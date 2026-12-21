@@ -206,6 +206,11 @@ export interface SampleSectionSummaryDetail {
   closedByName: string | null;
   closedAt: string | null;
   closeReason: string | null;
+  // The signatures given for this laboratory only, in signing order, as the
+  // server bound them to the section sign-off (every review, the decision,
+  // the testing closure). Empty when the viewer cannot see the section.
+  // Never match a signature to a section by name, role, position or time.
+  signatures: SignatureTrailItem[];
 }
 
 export interface SamplePreparationSummary {

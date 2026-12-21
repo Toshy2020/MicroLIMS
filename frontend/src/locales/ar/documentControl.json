@@ -1089,6 +1089,7 @@
     "signerName": "اسم الموقّع:",
     "username": "اسم المستخدم:",
     "signerRole": "دور الموقّع:",
+    "assignedNotice": "مُسنَدة إلى {{assignedName}} ({{assignedUsername}})؛ أنت توقّع بصفتك {{signerName}} ({{signerUsername}}).",
     "signatureMeaning": "معنى التوقيع:",
     "passwordLabel": "أعد إدخال كلمة المرور للمصادقة",
     "passwordPlaceholder": "كلمة مرور الحساب",

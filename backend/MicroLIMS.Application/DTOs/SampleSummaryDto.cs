@@ -129,6 +129,13 @@ public class SampleSectionSummaryDto
     public string? ClosedByName { get; set; }
     public DateTime? ClosedAt { get; set; }
     public string? CloseReason { get; set; }
+
+    // The signatures given for THIS laboratory only, in signing order: every
+    // review (a repeated review included), the approval/rejection/retest
+    // decision and the testing closure. Bound on the server through the
+    // section sign-off and the signed review record; empty when the caller
+    // cannot view the section. Another laboratory's signature never appears.
+    public List<SignatureDto> Signatures { get; set; } = new();
 }
 
 public class SamplePreparationSummaryDto

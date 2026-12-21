@@ -97,7 +97,7 @@ describe("ApprovalSignaturesCard retention requirement at review", () => {
     coaAvailable: false,
     closedByName: null,
     closedAt: null,
-    closeReason: null
+    closeReason: null, signatures: []
   };
 
   const microSection: SampleSectionSummaryDetail = {
@@ -115,7 +115,7 @@ describe("ApprovalSignaturesCard retention requirement at review", () => {
     coaAvailable: false,
     closedByName: null,
     closedAt: null,
-    closeReason: null
+    closeReason: null, signatures: []
   };
 
   it("shows retention quantity and unit fields for RawMaterial with FP review section", () => {
@@ -274,7 +274,7 @@ describe("ApprovalSignaturesCard review hold and tests with no specification", (
   const section: SampleSectionSummaryDetail = {
     sectionId: 1, sectionCode: "FP", sectionName: "Physicochemical", status: "UnderApproval", canView: true,
     reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
-    certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null
+    certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null, signatures: []
   };
   const row = (testOrderId: number, testCode: string, over: Record<string, unknown> = {}) => ({
     kind: "Tested", sectionId: 1, testOrderId, testCode, testDisplayName: `${testCode} name`, specification: null,

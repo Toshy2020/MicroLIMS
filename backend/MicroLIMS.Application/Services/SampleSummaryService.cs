@@ -228,11 +228,17 @@ public class SampleSummaryService
                 .GroupBy(sp => sp.TestCode)
                 .ToDictionary(g => g.Key, g => SpecificationLookup.SelectForStage(g, sampleStageRole, sample.Grade));
 
-        var signatures = await _db.ElectronicSignatures
+        var signatureRows = await _db.ElectronicSignatures.AsNoTracking()
             .Where(s => s.EntityType == "Sample" && s.EntityId == sampleId)
-            .OrderBy(s => s.SignedAt)
-            .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
+            .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
+            .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment) })
             .ToListAsync(ct);
+        var signatures = signatureRows.Select(r => r.Dto).ToList();
+        var sectionSignatureRows = signatureRows.Select(r => (r.Id, r.Dto)).ToList();
+        var reviewLinks = (await _db.ReviewExceptionLists.AsNoTracking()
+            .Where(l => l.SampleId == sampleId)
+            .Select(l => new { l.SectionId, l.ReviewSignatureId })
+            .ToListAsync(ct)).Select(l => (l.SectionId, l.ReviewSignatureId)).ToList();
 
         var isolateFacts = await (
             from isolate in _db.Set<Isolate>().AsNoTracking()
@@ -444,7 +450,7 @@ public class SampleSummaryService
             }
         }
 
-        dto.Sections = SampleSummarySectionsBuilder.Build(sample, sectionIds, sectionRows, NameOf);
+        dto.Sections = SampleSummarySectionsBuilder.Build(sample, sectionIds, sectionRows, NameOf, sectionSignatureRows, reviewLinks);
         dto.AllSectionsVisible = dto.Sections.All(x => x.CanView);
         dto.OverallStatus = SampleSectionRollup.Overall(sample).ToString();
         dto.CombinedCoaAvailable = sample.Status is SampleStatus.Approved or SampleStatus.Rejected;

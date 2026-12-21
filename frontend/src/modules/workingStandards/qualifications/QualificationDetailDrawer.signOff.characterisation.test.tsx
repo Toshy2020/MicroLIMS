@@ -40,6 +40,17 @@ function makeQualification(
   status: WorkingStandardQualificationStatus,
   over: Partial<WorkingStandardQualificationDto> = {}
 ): WorkingStandardQualificationDto {
+  // Recorded signatures, as the server returns them: one per workflow step the status has passed.
+  const preparedSignature = {
+    printedName: "Analyst One", username: "analyst.one", role: "Analyst", meaning: "ResultRecorded",
+    meaningText: "Result recorded", signedAt: "2026-12-02T09:00:00Z", comment: null
+  };
+  const reviewedSignature = {
+    printedName: over.reviewedByUserName ?? "Reviewer One", username: "reviewer.one", role: "Reviewer", meaning: "Reviewed",
+    meaningText: "I have reviewed the test data and confirm it is complete and accurate.",
+    signedAt: "2026-12-03T10:00:00Z", comment: null
+  };
+  const recorded = status === "Draft" ? [] : status === "Reviewed" ? [preparedSignature, reviewedSignature] : [preparedSignature];
   return {
     id,
     version: 19,
@@ -80,6 +91,8 @@ function makeQualification(
     run: null,
     documents: [],
     runEvidenceIds: [],
+    signatures: recorded,
+    ...(status === "Draft" ? { preparedByUserName: null, preparedAt: null } : {}),
     ...over
   };
 }
@@ -430,6 +443,20 @@ describe("QualificationDetailDrawer working-standard sign-off (row 46)", () => {
       for (const name of expectedHidden) {
         expect(screen.queryByRole("button", { name })).toBeNull();
       }
+      // The recorded signatures, not the legacy fallback, show the signer.
+      if (status === "Draft") {
+        expect(screen.getByText("Not signed")).toBeTruthy();
+        expect(screen.queryByRole("list", { name: "Recorded signatures" })).toBeNull();
+      } else {
+        const list = within(screen.getByRole("list", { name: "Recorded signatures" }));
+        expect(list.getAllByText("Signed by:")).toHaveLength(status === "Reviewed" ? 2 : 1);
+        const first = list.getAllByText("Signed by:")[0].closest("li") as HTMLElement;
+        expect(first.textContent).toBe(
+          "Signed by:Analyst One (@analyst.one, Analyst)Signed 02 Dec 2026, 09:00 UTCMeaning: Result recorded"
+        );
+        expect(screen.queryByText("Not signed")).toBeNull();
+      }
+      expect(screen.queryByText("Signature record unavailable")).toBeNull();
       expect(getUrls).toEqual([`/working-standards/qualifications/${id}`]);
     }
   );

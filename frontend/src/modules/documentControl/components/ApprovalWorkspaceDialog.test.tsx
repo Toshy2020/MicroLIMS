@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { actionAvailabilityService } from "../../../services/actionAvailabilityService";
 import { documentApprovalService } from "../services/documentApprovalService";
 import type { ApprovalDossierDto } from "../types/documentControlTypes";
 import { i18n } from "../../../i18n";
+import { signInForTest } from "../../../services/drafts/draftTestUtils";
 import { ApprovalWorkspaceDialog } from "./ApprovalWorkspaceDialog";
 
 // Network boundaries only.
@@ -61,7 +63,9 @@ async function openDecisionTab(user: ReturnType<typeof userEvent.setup>) {
 function mount() {
   return render(
     <PinnedLightTheme>
-      <ApprovalWorkspaceDialog open approvalTaskId={5} currentUserId={9} onClose={vi.fn()} onDecisionExecuted={vi.fn()} />
+      <AuthProvider>
+        <ApprovalWorkspaceDialog open approvalTaskId={5} currentUserId={9} onClose={vi.fn()} onDecisionExecuted={vi.fn()} />
+      </AuthProvider>
     </PinnedLightTheme>
   );
 }
@@ -121,6 +125,36 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
       decisionNotes: "Section 3 is unclear.",
       effectiveDate: undefined
     }));
+  });
+
+  it("names the assigned approver in a note only when the signing user is someone else", async () => {
+    const actorId = 12;
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "document.approve", allowed: true, reason: null }]);
+    const withAssigned = (assignedApproverUserId: number) => {
+      const d = dossier();
+      return { ...d, task: { ...d.task, assignedApproverUserId } } as ApprovalDossierDto;
+    };
+    const openSignature = async () => {
+      const user = userEvent.setup();
+      mount();
+      await openDecisionTab(user);
+      await user.click(await screen.findByRole("button", { name: "Approve Revision" }));
+      await user.click(await screen.findByRole("button", { name: /Sign & Approve/ }));
+      await screen.findByRole("dialog", { name: /Electronic Signature/i });
+    };
+
+    // The authenticated actor (12) is the assigned approver: no note, even though the prop id differs (9).
+    signInForTest(actorId);
+    vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue(withAssigned(actorId));
+    await openSignature();
+    expect(screen.queryByRole("note")).toBeNull();
+    cleanup();
+
+    // Someone else is assigned (the prop user 9): the note names them.
+    vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue(withAssigned(9));
+    await openSignature();
+    const note = screen.getByRole("note");
+    expect(note.textContent).toContain("Section Head (sh)");
   });
 
   it("renders workspace title and tabs in Arabic when Arabic is active", async () => {

@@ -1073,6 +1073,7 @@
     "signerName": "Signer Name:",
     "username": "Username:",
     "signerRole": "Signer Role:",
+    "assignedNotice": "Assigned to {{assignedName}} ({{assignedUsername}}); you are signing as {{signerName}} ({{signerUsername}}).",
     "signatureMeaning": "Signature Meaning:",
     "passwordLabel": "Re-enter Your Password to Authenticate",
     "passwordPlaceholder": "Account password",

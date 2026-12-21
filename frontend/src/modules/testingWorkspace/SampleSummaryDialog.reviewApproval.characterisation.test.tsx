@@ -50,7 +50,7 @@ const chemistry: SampleSectionSummaryDetail = {
   sectionId: 10, sectionCode: "CHEM", sectionName: "Chemistry", status: "InTesting",
   canView: true, reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null,
   approvalDecision: null, certificateRemarks: null, coaAvailable: false, closedByName: null,
-  closedAt: null, closeReason: null
+  closedAt: null, closeReason: null, signatures: []
 };
 const biology: SampleSectionSummaryDetail = {
   ...chemistry, sectionId: 20, sectionCode: "BIO", sectionName: "Biology"
@@ -599,7 +599,7 @@ it("signs the selected laboratory closure, keeps a refusal, and shows the closur
     pendingSummaries[0]({
       ...summary, sections: [chemistry, {
         ...biology, status: "Closed", closedByName: "Server Closer", closedAt: "2026-11-03T09:00:00Z",
-        closeReason: "Recorded reason from the server."
+        closeReason: "Recorded reason from the server.", signatures: []
       }, rejectingLab]
     });
   });

@@ -452,8 +452,10 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
     expect(printSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("GMP DEFECT (pinned): single-section CoA omits @username, drops repeated/extra signatures via lastSignatureByMeaning, and leaves same-named reviewer/approver indistinguishable", async () => {
-    vi.stubEnv("TZ", "UTC");
+  it("prints every recorded Reviewed and Approved signature with @username, role, server meaning and UTC time under a Tokyo viewer, and leaves other meanings off", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    // Proves the viewer zone for this test: 23:30 UTC on 1 Nov is already 2 Nov in Tokyo.
+    expect(new Date("2026-11-01T23:30:00Z").toLocaleString("en-GB", { timeZoneName: "short" })).toContain("GMT+9");
     const repeatedSummary: SampleSummary = {
       ...baseSummary,
       sampleId: 252,
@@ -463,8 +465,8 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
           username: "rev.one",
           role: "Reviewer",
           meaning: "Reviewed",
-          meaningText: "Earlier review statement that gets dropped.",
-          signedAt: "2026-11-01T11:00:00Z",
+          meaningText: "Earlier review statement from the server.",
+          signedAt: "2026-11-01T23:30:00Z",
           comment: null
         },
         ...baseSummary.signatures
@@ -491,30 +493,33 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
 
     expect(blocks).toStrictEqual([
       {
+        name: "First Reviewer",
+        role: "@rev.one · Reviewer",
+        meaning: '"Earlier review statement from the server."',
+        time: "01 Nov 2026, 23:30 UTC"
+      },
+      {
         name: "Alex Morgan",
-        role: "Reviewer",
+        role: "@alex.rev · Reviewer",
         meaning: '"I reviewed the analytical data and confirm completeness."',
         time: "02 Nov 2026, 10:30 UTC"
       },
       {
         name: "Alex Morgan",
-        role: "Section head",
+        role: "@alex.app · Section head",
         meaning: '"I approve release of this batch to specification."',
         time: "03 Nov 2026, 14:45 UTC"
       }
     ]);
-    for (const block of blocks) {
-      expect(block.time).toMatch(ZONED_TIME_REGEX);
-    }
-    // Omitted: @alex.rev / @alex.app, earlier Reviewer ("First Reviewer"), and Responsibility signer ("Samira Haddad")
-    expect(container.textContent).not.toContain("alex.rev");
-    expect(container.textContent).not.toContain("alex.app");
-    expect(container.textContent).not.toContain("First Reviewer");
+    // A Responsibility signature is not a certificate decision.
     expect(container.textContent).not.toContain("Samira Haddad");
+    expect(container.textContent).not.toContain("Signature record unavailable");
+    expect(container.textContent).not.toContain("Not signed");
   });
 
-  it("GMP DEFECT (pinned): propagated outcome prints the Approver block with the Approve statement (SampleCoaPage.tsx:524-527)", async () => {
-    vi.stubEnv("TZ", "UTC");
+  it("prints no Approver block or Approve statement for a propagated outcome unless an Approve signature exists, and prints a recorded retest decision as signed", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(new Date("2026-11-03T14:45:00Z").toLocaleString("en-GB", { timeZoneName: "short" })).toContain("GMT+9");
     const propagatedSummary: SampleSummary = {
       ...baseSummary,
       sampleId: 253,
@@ -524,7 +529,7 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
     installPrintAdapter(propagatedSummary);
     signInForTest(11);
 
-    const { container } = render(
+    const first = render(
       <MemoryRouter initialEntries={["/samples/253/coa"]}>
         <Routes>
           <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
@@ -533,126 +538,119 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
     );
 
     await screen.findByText("Certificate of Analysis");
-    const blocks = Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
+    const read = (container: HTMLElement) => Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
       name: el.querySelector(".sn")?.textContent,
       role: el.querySelector(".sr")?.textContent,
       meaning: el.querySelector(".sm")?.textContent,
       time: el.querySelector(".st")?.textContent ?? ""
     }));
+    expect(read(first.container)).toStrictEqual([
+      {
+        name: "Alex Morgan",
+        role: "@alex.rev · Reviewer",
+        meaning: '"I reviewed the analytical data and confirm completeness."',
+        time: "02 Nov 2026, 10:30 UTC"
+      }
+    ]);
+    expect(first.container.textContent).not.toContain("Default server approve statement.");
+    expect(first.container.textContent).not.toContain("Approver");
+    first.unmount();
 
-    expect(blocks[1]).toStrictEqual({
-      name: "Alex Morgan",
-      role: "Approver",
-      meaning: '"Default server approve statement."',
-      time: "03 Nov 2026, 14:45 UTC"
-    });
-    expect(container.textContent).not.toContain("Default server retest statement.");
+    const decided: SampleSummary = {
+      ...propagatedSummary,
+      sampleId: 258,
+      signatures: [
+        baseSummary.signatures[0],
+        {
+          printedName: "Dana Head",
+          username: "dana.head",
+          role: "SectionHead",
+          meaning: "RetestRequested",
+          meaningText: "I am ordering a retest of the retained sample.",
+          // 15:30 UTC on 3 Nov is already 00:30 on 4 Nov in Tokyo: the print must keep the UTC date.
+          signedAt: "2026-11-03T15:30:00Z",
+          comment: null
+        }
+      ]
+    };
+    installPrintAdapter(decided);
+    const second = render(
+      <MemoryRouter initialEntries={["/samples/258/coa"]}>
+        <Routes>
+          <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await screen.findByText("Certificate of Analysis");
+    expect(read(second.container)).toStrictEqual([
+      {
+        name: "Alex Morgan",
+        role: "@alex.rev · Reviewer",
+        meaning: '"I reviewed the analytical data and confirm completeness."',
+        time: "02 Nov 2026, 10:30 UTC"
+      },
+      {
+        name: "Dana Head",
+        role: "@dana.head · Section head",
+        meaning: '"I am ordering a retest of the retained sample."',
+        time: "03 Nov 2026, 15:30 UTC"
+      }
+    ]);
+    expect(second.container.textContent).not.toContain("Default server approve statement.");
   });
 
-  it("GMP DEFECT (pinned): multi-section CoA combined and per-section variants omit @username and per-signer meaningText, omit reviewers in combined view, hard-code Closed meaning, and force PinnedLightTheme", async () => {
-    vi.stubEnv("TZ", "UTC");
+  it("prints each laboratory's own bound signatures on the multi-section CoA (combined and per-section), with the recorded closure wording and no cross-laboratory signature", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(new Date("2026-11-02T23:30:00Z").toLocaleString("en-GB", { timeZoneName: "short" })).toContain("GMT+9");
+    const chemReview = {
+      printedName: "Jordan Lee", username: "jordan.chem", role: "Reviewer", meaning: "Reviewed",
+      meaningText: "Chem-specific review attestation.", signedAt: "2026-11-02T23:30:00Z", comment: null
+    };
+    const chemReviewAgain = {
+      printedName: "Jordan Lee", username: "jordan.chem", role: "Reviewer", meaning: "Reviewed",
+      meaningText: "Chem-specific repeat review attestation.", signedAt: "2026-11-03T08:00:00Z", comment: null
+    };
+    const chemApproval = {
+      printedName: "Taylor Brooks", username: "taylor.chem", role: "SectionHead", meaning: "Approved",
+      meaningText: "Chem-specific approval attestation.", signedAt: "2026-11-03T10:00:00Z", comment: null
+    };
+    const microReview = {
+      printedName: "Jordan Lee", username: "jordan.micro", role: "Reviewer", meaning: "Reviewed",
+      meaningText: "Micro-specific review attestation.", signedAt: "2026-11-02T11:00:00Z", comment: null
+    };
+    const microReject = {
+      printedName: "App Micro", username: "app.micro", role: "SectionHead", meaning: "Rejected",
+      meaningText: "Micro-specific rejection attestation.", signedAt: "2026-11-03T12:00:00Z", comment: null
+    };
+    const packClosed = {
+      printedName: "Closer Pack", username: "closer.pack", role: "SectionHead", meaning: "TestingClosed",
+      meaningText: "Testing closed", signedAt: "2026-11-03T13:00:00Z", comment: null
+    };
     const multiSummary: SampleSummary = {
       ...baseSummary,
       sampleId: 254,
       status: "Rejected",
-      signatures: [
-        {
-          printedName: "Jordan Lee",
-          username: "jordan.chem",
-          role: "Reviewer",
-          meaning: "Reviewed",
-          meaningText: "Chem-specific review attestation.",
-          signedAt: "2026-11-02T09:00:00Z",
-          comment: null
-        },
-        {
-          printedName: "Jordan Lee",
-          username: "jordan.micro",
-          role: "Reviewer",
-          meaning: "Reviewed",
-          meaningText: "Micro-specific review attestation.",
-          signedAt: "2026-11-02T11:00:00Z",
-          comment: null
-        },
-        {
-          printedName: "Taylor Brooks",
-          username: "taylor.chem",
-          role: "SectionHead",
-          meaning: "Approved",
-          meaningText: "Chem-specific approval attestation.",
-          signedAt: "2026-11-03T10:00:00Z",
-          comment: null
-        },
-        {
-          printedName: "App Micro",
-          username: "app.micro",
-          role: "SectionHead",
-          meaning: "Rejected",
-          meaningText: "Micro-specific rejection attestation.",
-          signedAt: "2026-11-03T12:00:00Z",
-          comment: null
-        },
-        {
-          printedName: "Closer Pack",
-          username: "closer.pack",
-          role: "SectionHead",
-          meaning: "Closed",
-          meaningText: "Server closing statement for packaging.",
-          signedAt: "2026-11-03T13:00:00Z",
-          comment: null
-        }
-      ],
+      signatures: [chemReview, microReview, chemReviewAgain, microReject, chemApproval, packClosed],
       sections: [
         {
-          sectionId: 10,
-          sectionCode: "FP",
-          sectionName: "Physicochemical",
-          status: "Approved",
-          canView: true,
-          reviewedByName: "Jordan Lee",
-          reviewedAt: "2026-11-02T09:00:00Z",
-          approvedByName: "Taylor Brooks",
-          approvedAt: "2026-11-03T10:00:00Z",
-          approvalDecision: "Approve",
-          certificateRemarks: "Chem remarks",
-          coaAvailable: true,
-          closedByName: null,
-          closedAt: null,
-          closeReason: null
+          sectionId: 10, sectionCode: "FP", sectionName: "Physicochemical", status: "Approved", canView: true,
+          reviewedByName: "Jordan Lee", reviewedAt: "2026-11-03T08:00:00Z",
+          approvedByName: "Taylor Brooks", approvedAt: "2026-11-03T10:00:00Z", approvalDecision: "Approve",
+          certificateRemarks: "Chem remarks", coaAvailable: true, closedByName: null, closedAt: null, closeReason: null,
+          signatures: [chemReview, chemReviewAgain, chemApproval]
         },
         {
-          sectionId: 20,
-          sectionCode: "MICRO",
-          sectionName: "Microbiology",
-          status: "Rejected",
-          canView: true,
-          reviewedByName: "Jordan Lee",
-          reviewedAt: "2026-11-02T11:00:00Z",
-          approvedByName: "App Micro",
-          approvedAt: "2026-11-03T12:00:00Z",
-          approvalDecision: "Reject",
-          certificateRemarks: null,
-          coaAvailable: false,
-          closedByName: null,
-          closedAt: null,
-          closeReason: null
+          sectionId: 20, sectionCode: "MICRO", sectionName: "Microbiology", status: "Rejected", canView: true,
+          reviewedByName: "Jordan Lee", reviewedAt: "2026-11-02T11:00:00Z",
+          approvedByName: "App Micro", approvedAt: "2026-11-03T12:00:00Z", approvalDecision: "Reject",
+          certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null,
+          signatures: [microReview, microReject]
         },
         {
-          sectionId: 30,
-          sectionCode: "PACK",
-          sectionName: "Packaging",
-          status: "Closed",
-          canView: true,
-          reviewedByName: null,
-          reviewedAt: null,
-          approvedByName: null,
-          approvedAt: null,
-          approvalDecision: null,
-          certificateRemarks: null,
-          coaAvailable: false,
-          closedByName: "Closer Pack",
-          closedAt: "2026-11-03T13:00:00Z",
-          closeReason: "Microbiology rejected batch"
+          sectionId: 30, sectionCode: "PACK", sectionName: "Packaging", status: "Closed", canView: true,
+          reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
+          certificateRemarks: null, coaAvailable: false, closedByName: "Closer Pack", closedAt: "2026-11-03T13:00:00Z",
+          closeReason: "Microbiology rejected batch", signatures: [packClosed]
         }
       ],
       testOrders: [
@@ -735,109 +733,252 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
     // Cancelled test order inside closed section is explicitly printed
     expect(container.textContent).toContain("Container Seal: Not completed, testing closed (Incubation, stage 1).");
 
-    const combinedBlocks = Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
+    const readBlocks = () => Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
       name: el.querySelector(".sn")?.textContent,
       role: el.querySelector(".sr")?.textContent,
       texts: Array.from(el.querySelectorAll(".sm")).map((m) => m.textContent),
       time: el.querySelector(".st")?.textContent ?? ""
     }));
-    expect(combinedBlocks).toStrictEqual([
+    expect(readBlocks()).toStrictEqual([
       {
-        name: "Taylor Brooks",
-        role: "Approver: Physicochemical",
-        texts: ['"Default server approve statement."'],
-        time: "03 Nov 2026, 10:00 UTC"
+        name: "Jordan Lee", role: "@jordan.chem · Reviewer · Physicochemical",
+        texts: ['"Chem-specific review attestation."'], time: "02 Nov 2026, 23:30 UTC"
       },
       {
-        name: "App Micro",
-        role: "Rejected by Microbiology",
-        texts: ['"Default server reject statement."'],
-        time: "03 Nov 2026, 12:00 UTC"
+        name: "Jordan Lee", role: "@jordan.chem · Reviewer · Physicochemical",
+        texts: ['"Chem-specific repeat review attestation."'], time: "03 Nov 2026, 08:00 UTC"
       },
       {
-        name: "Closer Pack",
-        role: "Testing closed by Packaging",
-        texts: [
-          '"I am closing this laboratory\'s testing; it will not be resumed on this sample."',
-          "Reason: Microbiology rejected batch"
-        ],
-        time: "03 Nov 2026, 13:00 UTC"
+        name: "Taylor Brooks", role: "@taylor.chem · Section head · Physicochemical",
+        texts: ['"Chem-specific approval attestation."'], time: "03 Nov 2026, 10:00 UTC"
+      },
+      {
+        name: "Jordan Lee", role: "@jordan.micro · Reviewer · Microbiology",
+        texts: ['"Micro-specific review attestation."'], time: "02 Nov 2026, 11:00 UTC"
+      },
+      {
+        name: "App Micro", role: "@app.micro · Section head · Microbiology",
+        texts: ['"Micro-specific rejection attestation."'], time: "03 Nov 2026, 12:00 UTC"
+      },
+      {
+        name: "Closer Pack", role: "@closer.pack · Section head · Packaging",
+        texts: ['"Testing closed"', "Reason: Microbiology rejected batch"], time: "03 Nov 2026, 13:00 UTC"
       }
     ]);
-    // Combined variant omits reviewers, all @usernames, and all per-signer meaningText statements (hard-coding Closed)
-    expect(container.textContent).not.toContain("Jordan Lee");
-    expect(container.textContent).not.toContain("jordan.chem");
-    expect(container.textContent).not.toContain("jordan.micro");
-    expect(container.textContent).not.toContain("taylor.chem");
-    expect(container.textContent).not.toContain("app.micro");
-    expect(container.textContent).not.toContain("closer.pack");
-    expect(container.textContent).not.toContain("Chem-specific approval attestation.");
-    expect(container.textContent).not.toContain("Micro-specific rejection attestation.");
-    expect(container.textContent).not.toContain("Server closing statement for packaging.");
+    // The client-written closure sentence and the default decision sentences are gone.
+    expect(container.textContent).not.toContain("I am closing this laboratory's testing");
+    expect(container.textContent).not.toContain("Default server");
 
-    // Switch to multi-section per-section variant (Physicochemical): passes sig={undefined}, omitting @username & per-signer meaningText
+    // Per-section variant: only the signatures the server bound to Physicochemical.
     await user.click(chemBtn);
     await screen.findByText("Certificate of Analysis - Physicochemical");
-    const sectionBlocks = Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
-      name: el.querySelector(".sn")?.textContent,
-      role: el.querySelector(".sr")?.textContent,
-      meaning: el.querySelector(".sm")?.textContent,
-      time: el.querySelector(".st")?.textContent ?? ""
-    }));
-    expect(sectionBlocks).toStrictEqual([
+    expect(readBlocks()).toStrictEqual([
       {
-        name: "Jordan Lee",
-        role: "Reviewer",
-        meaning: '"Default server review statement."',
-        time: "02 Nov 2026, 09:00 UTC"
+        name: "Jordan Lee", role: "@jordan.chem · Reviewer",
+        texts: ['"Chem-specific review attestation."'], time: "02 Nov 2026, 23:30 UTC"
       },
       {
-        name: "Taylor Brooks",
-        role: "Approver",
-        meaning: '"Default server approve statement."',
-        time: "03 Nov 2026, 10:00 UTC"
+        name: "Jordan Lee", role: "@jordan.chem · Reviewer",
+        texts: ['"Chem-specific repeat review attestation."'], time: "03 Nov 2026, 08:00 UTC"
+      },
+      {
+        name: "Taylor Brooks", role: "@taylor.chem · Section head",
+        texts: ['"Chem-specific approval attestation."'], time: "03 Nov 2026, 10:00 UTC"
       }
     ]);
-    expect(container.textContent).not.toContain("jordan.chem");
-    expect(container.textContent).not.toContain("taylor.chem");
-    expect(container.textContent).not.toContain("Chem-specific review attestation.");
-    expect(container.textContent).not.toContain("Chem-specific approval attestation.");
+    expect(container.textContent).not.toContain("jordan.micro");
+    expect(container.textContent).not.toContain("Micro-specific");
   });
 
-  it("renders missing signature data as em-dash fallback without crashing", async () => {
-    const missingSigSummary: SampleSummary = {
-      ...baseSummary,
-      sampleId: 255,
-      reviewedByName: null,
-      reviewedAt: null,
-      approvedByName: null,
-      approvedAt: null,
-      signatures: [],
-      reviewSignature: undefined,
-      decisionSignatures: undefined
-    };
-    installPrintAdapter(missingSigSummary);
-    signInForTest(11);
+  it("separates a legacy step with no signature record from a step known to be unsigned, and never invents a name or time", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(new Date("2026-11-02T10:30:00Z").toLocaleString("en-GB", { timeZoneName: "short" })).toContain("GMT+9");
+    const read = (container: HTMLElement) => Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
+      name: el.querySelector(".sn")?.textContent,
+      role: el.querySelector(".sr")?.textContent,
+      meaning: el.querySelector(".sm")?.textContent ?? null,
+      time: el.querySelector(".st")?.textContent ?? null
+    }));
 
-    const { container } = render(
+    // Reviewed and approved on the workflow, but the trail holds no signature rows (an older record).
+    const legacy: SampleSummary = {
+      ...baseSummary, sampleId: 255, signatures: [], reviewSignature: undefined, decisionSignatures: undefined
+    };
+    installPrintAdapter(legacy);
+    signInForTest(11);
+    const first = render(
       <MemoryRouter initialEntries={["/samples/255/coa"]}>
         <Routes>
           <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
         </Routes>
       </MemoryRouter>
     );
-
     await screen.findByText("Certificate of Analysis");
-    const blocks = Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
-      name: el.querySelector(".sn")?.textContent,
-      role: el.querySelector(".sr")?.textContent,
-      meaning: el.querySelector(".sm")?.textContent ?? null,
-      time: el.querySelector(".st")?.textContent
-    }));
-    expect(blocks).toStrictEqual([
-      { name: "—", role: "Reviewer", meaning: null, time: "—" },
-      { name: "—", role: "Approver", meaning: null, time: "—" }
+    expect(read(first.container)).toStrictEqual([
+      { name: "Signature record unavailable", role: "Reviewer", meaning: null, time: null },
+      { name: "Signature record unavailable", role: "Approver", meaning: null, time: null }
     ]);
+    expect(first.container.textContent).not.toContain("Alex Morgan");
+    first.unmount();
+
+    // Neither step happened and no signature exists: genuinely unsigned.
+    const unsigned: SampleSummary = {
+      ...baseSummary, sampleId: 259, signatures: [], reviewedByName: null, reviewedAt: null,
+      approvedByName: null, approvedAt: null, approvalDecision: null, reviewSignature: undefined, decisionSignatures: undefined
+    };
+    installPrintAdapter(unsigned);
+    const second = render(
+      <MemoryRouter initialEntries={["/samples/259/coa"]}>
+        <Routes>
+          <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await screen.findByText("Certificate of Analysis");
+    expect(read(second.container)).toStrictEqual([
+      { name: "Not signed", role: "Reviewer", meaning: null, time: null },
+      { name: "Not signed", role: "Approver", meaning: null, time: null }
+    ]);
+  });
+
+  it("prints Signature record unavailable (not Not signed) for a legacy rejected single-lab sample with no trail row", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const read = (container: HTMLElement) => Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
+      name: el.querySelector(".sn")?.textContent,
+      role: el.querySelector(".sr")?.textContent
+    }));
+    const renderCoa = (summary: SampleSummary) => {
+      installPrintAdapter(summary);
+      signInForTest(11);
+      return render(
+        <MemoryRouter initialEntries={[`/samples/${summary.sampleId}/coa`]}>
+          <Routes>
+            <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    };
+    const rejectedBase: SampleSummary = {
+      ...baseSummary, sampleId: 260, status: "Rejected", signatures: [], reviewSignature: undefined, decisionSignatures: undefined,
+      reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: "Reject"
+    };
+
+    // A rejection never sets the sample's approvedAt/approvedByName: the decision itself shows it happened.
+    const first = renderCoa(rejectedBase);
+    await screen.findByText("Certificate of Analysis");
+    expect(read(first.container)).toStrictEqual([
+      { name: "Not signed", role: "Reviewer" },
+      { name: "Signature record unavailable", role: "Approver" }
+    ]);
+    first.unmount();
+
+    // Or only the single section row records the decision time.
+    const second = renderCoa({
+      ...rejectedBase, sampleId: 262, approvalDecision: null,
+      sections: [{
+        sectionId: 10, sectionCode: "FP", sectionName: "Physicochemical", status: "Rejected", canView: true,
+        reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: "2026-11-03T12:00:00Z", approvalDecision: null,
+        certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null, signatures: []
+      }]
+    });
+    await screen.findByText("Certificate of Analysis");
+    expect(read(second.container)).toStrictEqual([
+      { name: "Not signed", role: "Reviewer" },
+      { name: "Signature record unavailable", role: "Approver" }
+    ]);
+  });
+
+  describe("multi-section signature gaps", () => {
+    const section = (over: Partial<SampleSummary["sections"] extends (infer T)[] | undefined ? T : never>) => ({
+      sectionId: 10, sectionCode: "FP", sectionName: "Physicochemical", status: "Approved" as const, canView: true,
+      reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
+      certificateRemarks: null, coaAvailable: true, closedByName: null, closedAt: null, closeReason: null, signatures: [],
+      ...over
+    });
+    const multi = (sampleId: number, over: Partial<SampleSummary>): SampleSummary => ({
+      ...baseSummary, sampleId, signatures: [], reviewSignature: undefined, decisionSignatures: undefined,
+      reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null,
+      certificate: {
+        sample: baseSummary.certificate.sample,
+        sections: [{
+          sectionId: 10, sectionName: "Physicochemical",
+          scope: {
+            matrix: null,
+            simple: { overallComplies: true, rows: [baseSummary.certificate.sample.simple!.rows[0]] },
+            supportingRows: [], complies: true, conclusionText: "Physicochemical conforms.",
+            resultDate: "2026-11-02T09:00:00Z", methodDocuments: []
+          }
+        }]
+      },
+      ...over
+    });
+    const read = (container: HTMLElement) => Array.from(container.querySelectorAll(".coa-sig-block")).map((el) => ({
+      name: el.querySelector(".sn")?.textContent,
+      role: el.querySelector(".sr")?.textContent
+    }));
+    const renderCoa = (summary: SampleSummary) => {
+      installPrintAdapter(summary);
+      signInForTest(11);
+      return render(
+        <MemoryRouter initialEntries={[`/samples/${summary.sampleId}/coa`]}>
+          <Routes>
+            <Route path="/samples/:id/coa" element={<SampleCoaPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    };
+
+    it("prints no Approver block for a multi-section propagated outcome without a decision signature", async () => {
+      const { container } = renderCoa(multi(263, {
+        approvalDecision: "RetestRetainedSample",
+        sections: [
+          section({ status: "RetestRequested", approvalDecision: "RetestRetainedSample" }),
+          section({ sectionId: 20, sectionCode: "MICRO", sectionName: "Microbiology", status: "RetestRequested", approvalDecision: "RetestRetainedSample" })
+        ]
+      }));
+      await screen.findByText("Certificate of Analysis");
+      expect(read(container)).toStrictEqual([]);
+      expect(container.textContent).not.toContain("Approver");
+      expect(container.textContent).not.toContain("Not signed");
+    });
+
+    it("prints a Voided section's status, not an Approver block", async () => {
+      const { container } = renderCoa(multi(264, {
+        sections: [
+          section({ approvedAt: "2026-11-03T10:00:00Z" }),
+          section({ sectionId: 20, sectionCode: "MICRO", sectionName: "Microbiology", status: "Voided", coaAvailable: false })
+        ]
+      }));
+      await screen.findByText("Certificate of Analysis");
+      expect(read(container)).toStrictEqual([
+        { name: "Signature record unavailable", role: "Approver: Physicochemical" },
+        { name: "Voided", role: "Microbiology" }
+      ]);
+      expect(container.textContent).not.toContain("Approver: Microbiology");
+    });
+
+    it("keeps the section prefix in the combined view and drops it in a single-section view", async () => {
+      const sections = [
+        section({ reviewedAt: "2026-11-02T11:00:00Z", reviewedByName: "Jordan Lee", approvedAt: "2026-11-03T10:00:00Z", approvedByName: "Taylor Brooks" }),
+        section({ sectionId: 20, sectionCode: "MICRO", sectionName: "Microbiology", status: "UnderApproval", coaAvailable: false })
+      ];
+      const combined = renderCoa(multi(265, { sections }));
+      await screen.findByText("Certificate of Analysis");
+      expect(read(combined.container)).toStrictEqual([
+        { name: "Signature record unavailable", role: "Reviewer: Physicochemical" },
+        { name: "Signature record unavailable", role: "Approver: Physicochemical" },
+        { name: "Not signed", role: "Approver: Microbiology" }
+      ]);
+      combined.unmount();
+
+      const single = renderCoa(multi(266, { sections, combinedCoaAvailable: false }));
+      await screen.findByText("Certificate of Analysis - Physicochemical");
+      expect(screen.getByRole("button", { name: "Physicochemical" })).toBeTruthy();
+      expect(read(single.container)).toStrictEqual([
+        { name: "Signature record unavailable", role: "Reviewer" },
+        { name: "Signature record unavailable", role: "Approver" }
+      ]);
+    });
   });
 
   it("shows CoA ineligibility details for single-section InTesting and multi-section pending labs", async () => {
@@ -868,12 +1009,12 @@ describe("Row 25 — SampleCoaPage print surface, variants, and signature manife
         {
           sectionId: 10, sectionCode: "FP", sectionName: "Physicochemical", status: "UnderReview",
           canView: true, reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null,
-          approvalDecision: null, certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null
+          approvalDecision: null, certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null, signatures: []
         },
         {
           sectionId: 20, sectionCode: "MICRO", sectionName: "Microbiology", status: "Rejected",
           canView: true, reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null,
-          approvalDecision: "Reject", certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null
+          approvalDecision: "Reject", certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null, signatures: []
         }
       ]
     };

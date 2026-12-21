@@ -83,7 +83,7 @@ const sample = (): SampleSummary => ({
   sections: [{
     sectionId: 10, sectionCode: "MICRO", sectionName: "Microbiology", status: "UnderReview", canView: true,
     reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
-    certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null
+    certificateRemarks: null, coaAvailable: false, closedByName: null, closedAt: null, closeReason: null, signatures: []
   }],
   overallStatus: "InProgress", combinedCoaAvailable: false, allSectionsVisible: true
 });

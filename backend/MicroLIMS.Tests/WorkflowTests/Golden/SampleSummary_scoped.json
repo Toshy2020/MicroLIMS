@@ -933,7 +933,8 @@
       "CoaAvailable": true,
       "ClosedByName": null,
       "ClosedAt": null,
-      "CloseReason": null
+      "CloseReason": null,
+      "Signatures": []
     },
     {
       "SectionId": 2,
@@ -950,7 +951,8 @@
       "CoaAvailable": false,
       "ClosedByName": null,
       "ClosedAt": null,
-      "CloseReason": null
+      "CloseReason": null,
+      "Signatures": []
     }
   ],
   "AllSectionsVisible": false,

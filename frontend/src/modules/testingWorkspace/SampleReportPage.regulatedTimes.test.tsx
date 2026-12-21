@@ -3,6 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SampleReportPage } from "./SampleReportPage";
 import { dt, d } from "./reportPrimitives";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 
 const mockGetSummary = vi.fn();
 const mockGetArchived = vi.fn();
@@ -48,11 +50,13 @@ const WITH_ZONE = /\d{2}:\d{2} [A-Za-z][A-Za-z0-9+:-]*$/;
 
 function renderReport() {
   render(
-    <MemoryRouter initialEntries={["/samples/1/report"]}>
-      <Routes>
-        <Route path="/samples/:id/report" element={<SampleReportPage />} />
-      </Routes>
-    </MemoryRouter>
+    <PinnedLightTheme>
+      <MemoryRouter initialEntries={["/samples/1/report"]}>
+        <Routes>
+          <Route path="/samples/:id/report" element={<SampleReportPage />} />
+        </Routes>
+      </MemoryRouter>
+    </PinnedLightTheme>
   );
 }
 
@@ -74,6 +78,17 @@ describe("printed sample report shows time zones on regulated times", () => {
     expect(document.querySelector(".header-date")?.textContent).toMatch(WITH_ZONE);
     const signed = document.querySelector(".sig-time");
     expect(signed?.textContent).toMatch(WITH_ZONE);
+  });
+
+  it("renders electronic signature times in UTC while leaving received time in the browser zone", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(formatDateTimeWithTimeZone("2026-11-17T09:41:07Z")).toBe("17 Nov 2026, 18:41 GMT+9");
+
+    renderReport();
+    await screen.findAllByText("FP1126005");
+
+    expect(document.querySelector(".sig-time")?.textContent).toBe("17 Nov 2026, 09:41 UTC");
+    expect(document.querySelector(".header-date")?.textContent).toBe("Received 26 Oct 2026, 19:00 GMT+9");
   });
 });
 

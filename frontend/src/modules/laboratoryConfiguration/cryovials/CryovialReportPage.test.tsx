@@ -9,6 +9,7 @@ import { PERMISSIONS } from "../../../routes/routes";
 import { labelService } from "../../../services/labelService";
 import { CryovialReportPage } from "./CryovialReportPage";
 import type { CryovialSummary } from "./types/cryovialSummaryTypes";
+import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("../../../services/apiClient", () => ({ apiClient: { get } }));
@@ -69,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 describe("CryovialReportPage reference strain", () => {
@@ -105,5 +107,33 @@ describe("CryovialReportPage reference strain", () => {
       [{ entityType: "Cryovial", entityId: 7 }],
       expect.any(AbortSignal)
     );
+  });
+
+  it("renders electronic signature times in UTC under Asia/Tokyo while leaving preparedAt local", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(formatDateTimeWithTimeZone("2026-11-17T09:41:07Z")).toBe("17 Nov 2026, 18:41 GMT+9");
+
+    get.mockResolvedValue({
+      data: {
+        data: summary({
+          signatures: [
+            {
+              role: "SectionHead",
+              printedName: "Sami Head",
+              username: "sami",
+              meaning: "Approved",
+              meaningText: "I approve this cryovial batch.",
+              signedAt: "2026-11-17T09:41:07Z",
+              comment: null
+            }
+          ]
+        })
+      }
+    });
+
+    renderReport();
+
+    expect(await screen.findByText("17 Nov 2026, 09:41 UTC")).toBeTruthy();
+    expect(document.querySelector(".header-date")?.textContent).toBe("Prepared 01 Oct 2026, 09:00 GMT+9");
   });
 });

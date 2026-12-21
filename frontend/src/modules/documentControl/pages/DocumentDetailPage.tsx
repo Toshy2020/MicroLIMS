@@ -86,7 +86,7 @@ import type {
   PeriodicReviewTaskDto
 } from "../types/documentControlTypes";
 import { useBreadcrumb } from "../../../components/breadcrumbContext";
-import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 
 export function DocumentDetailPage() {
   const { t } = useTranslation("documentControl");
@@ -1006,7 +1006,7 @@ export function DocumentDetailPage() {
                   {auditLogs.map((log) => (
                     <TableRow key={log.id} hover>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>
-                        {formatDateTimeWithTimeZone(log.timestamp)}
+                        {formatUtcDateTime(log.timestamp)}
                       </TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>
                         <Box sx={{ display: "flex", flexDirection: "column" }}>

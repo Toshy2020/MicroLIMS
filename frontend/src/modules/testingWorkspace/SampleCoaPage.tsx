@@ -23,7 +23,7 @@ import { SopMethodLine, SopRevisionNotice } from "./components/SopMethodDetails"
 import { reportStyles } from "./reportStyles";
 import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import { dt, d, humanize } from "./SampleReportPage";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { PrintTypography } from "../../theme/PrintTypography";
 import { OosBanner } from "../oosTracking/components/OosBanner";
@@ -135,9 +135,6 @@ function certificateSignatures(signatures: SignatureTrailItem[]): SignatureTrail
   return signatures.filter((sig) => sig.meaning === REVIEW_MEANING || DECISION_MEANINGS.has(sig.meaning));
 }
 
-// Signature time as recorded: UTC with the zone shown, whatever the viewer's zone.
-const signedAtUtc = (value: string) => formatDateTimeWithTimeZone(value, { timeZone: "UTC" });
-
 // One recorded signature, exactly as stored on the server: snapshot printed name, username, role, the
 // server's own meaning sentence and the UTC instant. Nothing here is composed by the client.
 function RecordedSignatureBlock({ sig, context, closeReason }: { sig: SignatureTrailItem; context?: string; closeReason?: string | null }) {
@@ -147,7 +144,7 @@ function RecordedSignatureBlock({ sig, context, closeReason }: { sig: SignatureT
       <div className="sr">{[`@${sig.username}`, humanize(sig.role), context].filter(Boolean).join(" · ")}</div>
       <div className="sm">"{sig.meaningText}"</div>
       {sig.meaning === "TestingClosed" && closeReason ? <div className="sm">Reason: {closeReason}</div> : null}
-      <div className="st">{signedAtUtc(sig.signedAt)}</div>
+      <div className="st">{formatUtcDateTime(sig.signedAt)}</div>
     </div>
   );
 }
@@ -340,7 +337,7 @@ function CoaSimpleTable({ simple, testOrders, supportingRows = [] }: { simple: C
                         planRevision: r.reportableRetest.planRevision,
                         meaningText: r.reportableRetest.meaningText,
                         signerFullName: r.reportableRetest.signerFullName,
-                        signedAt: formatDateTimeWithTimeZone(r.reportableRetest.signedAtUtc)
+                        signedAt: formatUtcDateTime(r.reportableRetest.signedAtUtc)
                       })}
                     </div>
                   ) : sourceRef && (

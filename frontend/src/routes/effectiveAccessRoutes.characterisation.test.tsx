@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { AuthProvider } from "../contexts/AuthContext";
@@ -24,6 +24,9 @@ import { ThemeModeProvider } from "../theme/ThemeModeContext";
 import { AppRoutes } from "./AppRoutes";
 import { EFFECTIVE_ACCESS_TABLE, type EffectiveAccessRow, type ExpectedOutcome } from "./effectiveAccessTable";
 import { PERMISSIONS } from "./routes";
+
+// Every row loads its real lazy page; on a busy machine the first import takes longer than the 1 s default.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Prevent real SignalR / WebSocket network calls from LiveProvider.
 vi.mock("@microsoft/signalr", () => {

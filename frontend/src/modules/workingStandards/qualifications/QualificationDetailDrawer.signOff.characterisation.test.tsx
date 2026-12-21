@@ -445,6 +445,41 @@ describe("QualificationDetailDrawer working-standard sign-off (row 46)", () => {
     await runSignOffCase(RETURN_SIGN_OFF_CASE);
   });
 
+  it("keeps the submitted assay and localized self-return refusal visible", async () => {
+    useRefusalClock();
+    const { user, requests, writes, onUpdated } = mountDrawer({
+      qualification: makeQualification(335, "Assayed", { preparedByUserName: "Nadia Head" }),
+      permissions: [PERMISSIONS.SAMPLES_REVIEW]
+    });
+    await user.click(await screen.findByRole("button", { name: "Return to Draft" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Return Qualification WSQ-335" }));
+    await user.type(dialog.getByLabelText(/^Reason \/ Justification/), "Repeat the assay");
+    await user.click(dialog.getByRole("button", { name: "Return to Draft" }));
+    await waitFor(() => expect(requests).toStrictEqual([{
+      method: "post",
+      url: "/working-standards/qualifications/335/return",
+      headers: STANDARD_HEADERS,
+      body: { reason: "Repeat the assay" }
+    }]));
+
+    const fallback = "The server refused the return.";
+    writes[0](400, {
+      success: false,
+      data: null,
+      errors: null,
+      message: fallback,
+      errorDetails: [{ code: "Standard.SubmitterCannotReturn", message: fallback }]
+    });
+    const expectedMessage = "The analyst who submitted the qualification cannot return it.";
+    expect((await dialog.findByText(expectedMessage)).textContent).toBe(expectedMessage);
+    await advancePastDismissal();
+    expect(dialog.getByText(expectedMessage).textContent).toBe(expectedMessage);
+    expect((dialog.getByLabelText(/^Reason \/ Justification/) as HTMLTextAreaElement | HTMLInputElement).value).toBe("Repeat the assay");
+    expect(screen.getByText("Assayed").textContent).toBe("Assayed");
+    expect(screen.getByText("99.95 %").textContent).toBe("99.95 %");
+    expect(onUpdated).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       action: "rejectReview",

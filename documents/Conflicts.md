@@ -479,10 +479,10 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 ### CONF-073
 - **Area:** MON
 - **Status:** Open
-- **What the code does:** No method of the monitoring plan or deviation services checks the laboratory section of the user. A holder of `MonitoringPlan.View`, `Manage` or `Approve` sees and changes the plan for every laboratory. The approver of a revision is not required to differ from the user who generated the draft. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
-- **What the other source says:** `CLAUDE.md` section 5, item 2 requires section scope checks; Principle 3 requires that a person who performs a step cannot approve their own work across the regulated record lifecycle (monitoring plan revisions are not named there).
-- **Question:** Is plan-wide access intended for these permissions, and must the approver differ from the generator?
-- **Decision:** Not decided.
+- **What the code does:** No method of the monitoring plan or deviation services checks the laboratory section of the user. A holder of `MonitoringPlan.View`, `Manage` or `Approve` sees and changes the plan for every laboratory. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
+- **What the other source says:** `CLAUDE.md` section 5, item 2 requires section scope checks.
+- **Question:** Is plan-wide access intended for these permissions? The generator/approver segregation part of this entry was split out and decided as CONF-253.
+- **Decision:** Not decided (section scope only).
 - **Date:** Not applicable
 
 ### CONF-090
@@ -1474,3 +1474,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Does “all laboratory roles” include the R&D Manager or any other role outside the five named by FS-RPT-017? Which built-in roles should receive `Reports.Build` by default?
 - **Decision:** Every built-in role receives Reports.Build by default; Reports.Share stays with Section Head, QC Manager and QA. User decision, 2026-12-15.
 - **Date:** 2026-12-15
+
+### CONF-253
+- **Area:** MON
+- **Status:** Decided
+- **What the code did:** `MonitoringPlanService.ApproveAsync` did not require the approver of a revision to differ from the user who generated the current draft. Split from CONF-073, whose section-scope question stays open. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
+- **What the other source says:** `CLAUDE.md` Principle 3 requires that a person who performs a step cannot approve their own work across the regulated record lifecycle (monitoring plan revisions are not named there).
+- **Question:** Must the approver of a revision differ from the user who generated the draft?
+- **Decision:** Yes. The approver must differ from the user who generated the current draft; regeneration records the regenerating user, so the original generator may approve a draft that someone else regenerated. The service refuses with `Monitoring.PlanApprovalRequiresDifferentUser`. User decision (G32/G33), 2026-12-18, `docs/ui-modernization/10-execution-plan.md` section 6.
+- **Date:** 2026-12-18

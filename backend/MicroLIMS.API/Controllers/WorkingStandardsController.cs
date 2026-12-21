@@ -86,8 +86,8 @@ public class WorkingStandardsController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.SamplesReview)]
     [HttpPost("qualifications/{id:int}/return")]
-    public async Task<IActionResult> Return(int id, [FromBody] WorkingStandardReturnRequest r) =>
-        Ok(ApiResponse<object>.Ok(await _service.ReturnAsync(id, r, CurrentUserId)));
+    public async Task<IActionResult> Return(int id, [FromBody] WorkingStandardReturnRequest r, CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.ReturnAsync(id, r, CurrentUserId, cancellationToken)));
 
     [Authorize(Policy = PermissionConstants.SamplesReview)]
     [HttpPost("qualifications/{id:int}/reject-review")]

@@ -354,7 +354,20 @@ function openDeviations(): DeviationList {
 }
 
 describe("Monitoring Plan regulated actions characterization", () => {
-  it("GMP QUESTION: same-generator approval; GMP RISK (pinned): monitoring plan later approval requires five characters in the UI while the server accepts nonblank reasons; no If-Match and persistent outdated refusal", async () => {
+  it.each([
+    {
+      refusalCase: "outdated draft with an independent approver",
+      approverId: 8,
+      code: "Monitoring.DraftOutdatedMasterDataChanged",
+      expectedMessage: "The master data has changed since this draft was generated. Generate the draft again before approving it."
+    },
+    {
+      refusalCase: "approval by the draft generator",
+      approverId: 7,
+      code: "Monitoring.PlanApprovalRequiresDifferentUser",
+      expectedMessage: "The plan must be approved by someone other than the person who generated it."
+    }
+  ])("keeps the draft unchanged after refusal for $refusalCase", async ({ approverId, code, expectedMessage }) => {
     useRefusalClock();
     const priorApproved = {
       id: 1,
@@ -398,8 +411,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
     const onApproved = vi.fn();
     const user = makeUser();
 
-    // Same actor (userId=7 === generatedByUserId=7) can open Sign and submit (GMP QUESTION vs EquipmentPlan)
-    mountTree(<PlanRevisionsPanel year={2026} onApproved={onApproved} />, 7);
+    mountTree(<PlanRevisionsPanel year={2026} onApproved={onApproved} />, approverId);
     const reasonField = await screen.findByRole("textbox", { name: /Reason for the revision/i });
     const continueBtn = () => screen.getByRole("button", { name: "Continue to sign" });
     expect(continueBtn()).toHaveProperty("disabled", true);
@@ -433,13 +445,14 @@ describe("Monitoring Plan regulated actions characterization", () => {
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onApproved).not.toHaveBeenCalled();
 
-    const outdatedMsg = "The master data has changed since this draft was generated. Generate the draft again before approving it.";
-    writes[0](400, refusal("Monitoring.DraftOutdatedMasterDataChanged", outdatedMsg));
+    writes[0](400, refusal(code, "The server refused plan approval."));
 
-    expect(await sigDialog.findByText(outdatedMsg)).toBeTruthy();
+    expect((await sigDialog.findByText(expectedMessage)).textContent).toBe(expectedMessage);
     expect(sigDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
     await advanceSixtySeconds();
-    expect(sigDialog.getByText(outdatedMsg)).toBeTruthy();
+    expect(sigDialog.getByText(expectedMessage).textContent).toBe(expectedMessage);
+    expect(screen.getByText(/Draft revision/).textContent).toContain("Draft revision 2: 12 occurrences from 2026-06-01");
+    expect(screen.getByText(/plan is approved/).textContent).toContain("The 2026 plan is approved (revision 1, 120 occurrences).");
     expect(requests).toHaveLength(1);
     expect(onApproved).not.toHaveBeenCalled();
   });

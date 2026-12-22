@@ -1062,10 +1062,14 @@ public partial class PathogenSessionService
         sample.Status = SampleStatus.UnderReview;
         sample.ReviewedAt = null;
 
-        await ReviewEventLog.LogAsync(
-            _db, ReviewEntityTypes.Sample, sampleId, userId,
-            ReviewWorkflowEventType.SubmittedForReview,
-            "Testing session completed - submitted for review");
+        foreach (var sectionId in eligibleOrders.Select(o => o.SectionId).Distinct().OrderBy(id => id))
+        {
+            await ReviewEventLog.LogAsync(
+                _db, ReviewEntityTypes.Sample, sampleId, userId,
+                ReviewWorkflowEventType.SubmittedForReview,
+                "Testing session completed - submitted for review",
+                sectionId: sectionId);
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
         return (await GetSessionAsync(sampleId))!;

@@ -372,4 +372,97 @@ describe("ApprovalSignaturesCard review hold and tests with no specification", (
     await user.click(screen.getByRole("button", { name: /Submit Review/i }));
     expect(onReviewClick).toHaveBeenCalledTimes(1);
   });
+
+  it("shows hidden signature count and section names with proper plurals when server withholds signatures", () => {
+    const { rerender } = render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          canReview={false}
+          summary={mockSummary({
+            status: "Rejected",
+            allSectionsVisible: false,
+            signatures: [],
+            hiddenSignatureCount: 3,
+            hiddenSignatureSections: ["Microbiology", "Chemistry"]
+          })}
+          reviewableSections={[]}
+          reviewSectionId=""
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    expect(screen.getByText("3 signatures not shown: you do not have access to Microbiology, Chemistry.")).toBeTruthy();
+    expect(screen.queryByText("No formal signatures recorded.")).toBeNull();
+
+    rerender(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          canReview={false}
+          summary={mockSummary({
+            status: "Rejected",
+            allSectionsVisible: false,
+            signatures: [],
+            hiddenSignatureCount: 1,
+            hiddenSignatureSections: ["Microbiology"]
+          })}
+          reviewableSections={[]}
+          reviewSectionId=""
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    expect(screen.getByText("1 signature not shown: you do not have access to Microbiology.")).toBeTruthy();
+  });
+
+  it("shows neutral unlinked wording separately from access-denied signatures", () => {
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          canReview={false}
+          summary={mockSummary({
+            status: "UnderReview",
+            allSectionsVisible: false,
+            signatures: [],
+            hiddenSignatureCount: 0,
+            hiddenUnlinkedSignatureCount: 2,
+            hiddenSignatureSections: null
+          } as never)}
+          reviewableSections={[]}
+          reviewSectionId=""
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    expect(screen.getByText("2 signatures not shown: not linked to a laboratory.")).toBeTruthy();
+    expect(screen.queryByText(/do not have access/i)).toBeNull();
+    expect(screen.queryByText("No formal signatures recorded.")).toBeNull();
+  });
+
+  it("shows neutral partial notice when flat names are empty and hidden counts are 0 or missing (item 13)", () => {
+    render(
+      <PinnedLightTheme>
+        <ApprovalSignaturesCard
+          {...defaultProps}
+          canReview={false}
+          summary={mockSummary({
+            status: "Approved",
+            allSectionsVisible: false,
+            reviewedByName: null,
+            approvedByName: null,
+            signatures: [],
+            hiddenSignatureCount: 0,
+            hiddenSignatureSections: null
+          })}
+          reviewableSections={[]}
+          reviewSectionId=""
+          onReviewSectionChange={vi.fn()}
+        />
+      </PinnedLightTheme>
+    );
+    expect(screen.getByText(/partial view/i)).toBeTruthy();
+    expect(screen.queryByText("No formal signatures recorded.")).toBeNull();
+  });
 });

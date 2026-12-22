@@ -6209,7 +6209,7 @@ MicroLIMS does not have a separate Final Release step. The Section Head's approv
 Show the record of a sample on one printable page: identity, dates and personnel, preparation, test results, timeline, electronic signatures and archived copies.
 
 #### Who can use it
-Any signed-in user who can reach the sample. The report page has no permission check of its own; for a sample that is not yet final, the data shown is limited to the user's laboratory sections.
+Any signed-in user who can reach the sample. The report page has no permission check of its own; for a sample that is not yet final, the data shown is limited to the user's laboratory sections. When you cannot view every laboratory section on a sample, another laboratory's status stays visible while its people, decisions, comments and signatures do not. The summary, web report, PDF, and Word export mark the report as partial, show out-of-scope lifecycle events as **Details hidden: you do not have access to this laboratory** and events without a recorded laboratory as **Details not shown: laboratory not recorded** (with event type, laboratory time with its UTC offset in PDF/Word exports, and section name when recorded — no actor, decision, or comment), keep whole-sample events (void, correction) and whole-sample signatures visible, print the visible sections' own review/decision/closure details in partial PDF/Word reports, and report separate counts for signatures you do not have access to (naming the laboratories) and signatures not linked to a laboratory (**not linked to a laboratory**).
 
 #### Before you start
 Open the **Sample Summary** dialog of the sample and click **Printable Report** (or **Open Printable Report**).

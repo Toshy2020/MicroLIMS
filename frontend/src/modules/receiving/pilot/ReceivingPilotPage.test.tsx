@@ -799,12 +799,122 @@ describe("ReceivingPilotPage (Fix round 1)", () => {
     expect(within(dialog2).queryByText("MUST NOT SHOW WHEN HIDDEN")).toBeNull();
     expect(within(dialog2).queryByText("HIDDEN SECTION SIG")).toBeNull();
     // Item 10: hidden actor/comment/decision in History
-    expect(within(dialog2).getByText("Details hidden: some laboratories are not visible to you")).toBeTruthy();
+    expect(within(dialog2).getByText("Details hidden: you do not have access to this laboratory")).toBeTruthy();
     expect(within(dialog2).queryByText("Hidden Approver")).toBeNull();
     expect(within(dialog2).queryByText("Secret approval comment")).toBeNull();
     expect(within(dialog2).queryByText("Rejected")).toBeNull();
     // Item 34: hidden section must NOT be queried in actionAvailabilityService
     expect(actionAvailabilityService.get).not.toHaveBeenCalledWith("sample", 101, 2, expect.anything());
+  });
+
+  it("prefers server detailsHidden (absent=visible) and hiddenSignatureCount flags over client guesses (G42/G44)", async () => {
+    vi.mocked(SampleSummaryService.getSummary).mockResolvedValue(
+      makeSummary({
+        allSectionsVisible: false,
+        hiddenSignatureCount: 2,
+        hiddenSignatureSections: ["Physicochemical"],
+        hiddenUnlinkedSignatureCount: 1,
+        timeline: [
+          {
+            eventType: "LaboratoryAdded",
+            performedByName: "",
+            timestamp: "2026-12-11T00:05:00Z",
+            comment: null,
+            decision: null,
+            sectionName: "Physicochemical",
+            detailsHidden: true
+          },
+          {
+            eventType: "ReviewCompleted",
+            performedByName: "",
+            timestamp: "2026-12-11T00:30:00Z",
+            comment: null,
+            decision: null,
+            detailsHidden: true
+          },
+          {
+            eventType: "ApprovalDecisionMade",
+            performedByName: "Visible Approver",
+            timestamp: "2026-12-11T01:05:00Z",
+            comment: "Visible approval note",
+            decision: "Approve",
+            sectionName: "Microbiology"
+            // detailsHidden intentionally omitted: real server payload omits false
+          }
+        ],
+        signatures: [
+          {
+            printedName: "Dana Reed",
+            username: "dana.reed",
+            role: "Analyst",
+            meaning: "PreparationConfirmed",
+            meaningText: "Whole-sample prep signature kept by server.",
+            signedAt: "2026-12-10T10:00:00Z",
+            comment: null
+          }
+        ],
+        sections: [
+          makeSection({ sectionId: 1, canView: true }),
+          makeSection({ sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", canView: false })
+        ]
+      } as never)
+    );
+    renderPilot(["/receiving/pilot?sample=101"]);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Whole-sample prep signature kept by server.")).toBeTruthy();
+
+    // Hidden-signature notices are their own item, NOT inside the Whole sample card
+    const wholeSampleCard = within(dialog).getByText("Whole sample").closest(".MuiPaper-root") as HTMLElement;
+    const outOfScopeNotice = within(dialog).getByText("2 signatures not shown: you do not have access to Physicochemical.");
+    const unlinkedNotice = within(dialog).getByText("1 signature not shown: not linked to a laboratory.");
+    expect(wholeSampleCard.contains(outOfScopeNotice)).toBe(false);
+    expect(wholeSampleCard.contains(unlinkedNotice)).toBe(false);
+
+    // Distinct wording for hidden timeline events
+    expect(within(dialog).getByText("Details hidden: you do not have access to this laboratory")).toBeTruthy();
+    expect(within(dialog).getByText("Details not shown: laboratory not recorded")).toBeTruthy();
+
+    // Absent detailsHidden MUST be treated as visible when hiddenSignatureCount is a number
+    expect(within(dialog).getByText("Visible Approver")).toBeTruthy();
+    expect(within(dialog).getByText("Visible approval note")).toBeTruthy();
+  });
+
+  it("old-server fallback hides LaboratoryAdded and non-whole-sample signatures when hiddenSignatureCount is missing", async () => {
+    vi.mocked(SampleSummaryService.getSummary).mockResolvedValue(
+      makeSummary({
+        allSectionsVisible: false,
+        timeline: [
+          {
+            eventType: "LaboratoryAdded",
+            performedByName: "Legacy AddLab",
+            timestamp: "2026-12-11T00:05:00Z",
+            comment: "Secret add comment",
+            decision: null
+          }
+        ],
+        signatures: [
+          {
+            printedName: "Tests Selecter",
+            username: "tests.sel",
+            role: "Analyst",
+            meaning: "TestsSelected",
+            meaningText: "Tests selected.",
+            signedAt: "2026-12-10T10:00:00Z",
+            comment: null
+          }
+        ],
+        sections: [
+          makeSection({ sectionId: 1, canView: true }),
+          makeSection({ sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", canView: false })
+        ]
+      })
+    );
+    renderPilot(["/receiving/pilot?sample=101"]);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Details hidden: you do not have access to this laboratory")).toBeTruthy();
+    expect(within(dialog).queryByText("Legacy AddLab")).toBeNull();
+    expect(within(dialog).queryByText("Secret add comment")).toBeNull();
+    expect(within(dialog).queryByText("Tests Selecter")).toBeNull();
   });
 
   // --- Overall status: the server's roll-up is recognised, and recorded findings are not hidden behind it ---

@@ -275,7 +275,26 @@
       "closeTestingAlert": "رفض مختبر آخر هذه العينة. يمكنك إغلاق الاختبارات المتبقية في مختبرك بدلاً من متابعتها.",
       "noSpecificationTitle": "اختبارات بدون مواصفات",
       "noSpecificationFlag": "بدون مواصفات",
-      "noSpecificationHint": "لا توجد حدود لتقييم هذه النتائج. راجعها قبل الاعتماد."
+      "noSpecificationHint": "لا توجد حدود لتقييم هذه النتائج. راجعها قبل الاعتماد.",
+      "signaturesHidden_zero": "لا توجد توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_one": "توقيع واحد غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_two": "توقيعان غير معروضين: هذا المختبر غير متاح لك.",
+      "signaturesHidden_few": "{{count}} توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_many": "{{count}} توقيعًا غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_other": "{{count}} توقيع غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHiddenWithSections_zero": "لا توجد توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_one": "توقيع واحد غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_two": "توقيعان غير معروضين: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_few": "{{count}} توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_many": "{{count}} توقيعًا غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_other": "{{count}} توقيع غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenUnlinked_zero": "لا توجد توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_one": "توقيع واحد غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_two": "توقيعان غير معروضين: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_few": "{{count}} توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_many": "{{count}} توقيعًا غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_other": "{{count}} توقيع غير معروض: غير مرتبط بأي مختبر.",
+      "partialNotice": "عرض جزئي: بعض المختبرات غير متاحة لك."
     },
     "decisions": {
       "Approve": "اعتماد: النتائج مطابقة للمواصفات",
@@ -312,7 +331,12 @@
       "noLifecycleEvents": "لا توجد أحداث دورة حياة بعد.",
       "openPrintableReport": "فتح التقرير القابل للطباعة",
       "viewCertificateOfAnalysis": "عرض شهادة التحليل",
-      "footer": "مرجع العينة: <strong><ltr>{{ref}}</ltr></strong> · حالة السجل: <strong><ltr>{{status}}</ltr></strong> · العرض التشغيلي لـ MicroLIMS"
+      "footer": "مرجع العينة: <strong><ltr>{{ref}}</ltr></strong> · حالة السجل: <strong><ltr>{{status}}</ltr></strong> · العرض التشغيلي لـ MicroLIMS",
+      "partialView": "عرض جزئي",
+      "detailsHidden": "التفاصيل مخفية: هذا المختبر غير متاح لك",
+      "detailsHiddenNoSection": "التفاصيل غير معروضة: لم يُسجَّل المختبر",
+      "partialReportNotice": "تقرير جزئي: بعض التفاصيل أو التوقيعات غير معروضة.",
+      "partialReportNoticeWithSections": "تقرير جزئي: غير متاح لك: {{sections}}. تفاصيل وتوقيعات المختبرات غير المتاحة لك مخفية."
     }
   },
   "pathogenSteps": {

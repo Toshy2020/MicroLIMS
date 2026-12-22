@@ -52,12 +52,12 @@
     "Alice Analyst",
     "Carol Approver"
   ],
-  "ReviewedByName": "Bob Reviewer",
-  "ReviewedAt": "2026-03-10T09:00:00Z",
-  "ApprovedByName": "Carol Approver",
-  "ApprovedAt": "2026-03-11T09:00:00Z",
-  "ApprovalDecision": "Approve",
-  "CertificateRemarks": "Released.",
+  "ReviewedByName": null,
+  "ReviewedAt": null,
+  "ApprovedByName": null,
+  "ApprovedAt": null,
+  "ApprovalDecision": null,
+  "CertificateRemarks": null,
   "PreviousProductName": null,
   "PreviousProductBatchNumber": null,
   "Preparation": {
@@ -877,46 +877,32 @@
   "Timeline": [
     {
       "EventType": "SubmittedForReview",
-      "PerformedByName": "Alice Analyst",
+      "PerformedByName": "",
       "Timestamp": "2026-03-09T08:00:00Z",
       "Comment": null,
-      "Decision": null
+      "Decision": null,
+      "DetailsHidden": true
     },
     {
       "EventType": "ReviewCompleted",
-      "PerformedByName": "Bob Reviewer",
+      "PerformedByName": "",
       "Timestamp": "2026-03-10T09:00:00Z",
-      "Comment": "Looks fine",
-      "Decision": null
+      "Comment": null,
+      "Decision": null,
+      "DetailsHidden": true
     },
     {
       "EventType": "ApprovalDecisionMade",
-      "PerformedByName": "Carol Approver",
+      "PerformedByName": "",
       "Timestamp": "2026-03-11T09:00:00Z",
       "Comment": null,
-      "Decision": "Approve"
+      "Decision": null,
+      "DetailsHidden": true
     }
   ],
-  "Signatures": [
-    {
-      "PrintedName": "Bob Reviewer",
-      "Username": "bob",
-      "Role": "Reviewer",
-      "Meaning": "Reviewed",
-      "SignedAt": "2026-03-10T09:00:00Z",
-      "Comment": "Looks fine",
-      "MeaningText": "I have reviewed the test data and confirm it is complete and accurate."
-    },
-    {
-      "PrintedName": "Carol Approver",
-      "Username": "carol",
-      "Role": "Approver",
-      "Meaning": "Approved",
-      "SignedAt": "2026-03-11T09:00:00Z",
-      "Comment": null,
-      "MeaningText": "I approve the release of this record for its intended use."
-    }
-  ],
+  "Signatures": [],
+  "HiddenSignatureCount": 0,
+  "HiddenUnlinkedSignatureCount": 2,
   "Sections": [
     {
       "SectionId": 1,

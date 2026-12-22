@@ -111,6 +111,57 @@ public static class ReportDocumentMapper
         _ => PreCaptureText(startDateUtc, labZone)
     };
 
+    internal static bool IsPartial(SampleSummaryDto s) =>
+        !s.AllSectionsVisible
+        || s.Timeline.Any(e => e.DetailsHidden)
+        || (s.HiddenSignatureCount ?? 0) > 0
+        || (s.HiddenUnlinkedSignatureCount ?? 0) > 0;
+
+    internal static string HiddenSignaturesText(int count, IReadOnlyList<string>? sections)
+    {
+        var noun = count == 1 ? "signature" : "signatures";
+        return sections is { Count: > 0 }
+            ? $"{count} {noun} not shown: you do not have access to {string.Join(", ", sections)}."
+            : $"{count} {noun} not shown: you do not have access to this laboratory.";
+    }
+
+    internal static string HiddenUnlinkedSignaturesText(int count)
+    {
+        var noun = count == 1 ? "signature" : "signatures";
+        return $"{count} {noun} not shown: not linked to a laboratory.";
+    }
+
+    // For partial reports (where flat sample-level fields are cleared), print
+    // each visible section's own review, decision, closure and times so
+    // propagated retest outcomes and legacy rows are still readable.
+    internal static List<(string Label, string Value)> VisibleSectionDecisionRows(SampleSummaryDto s, TimeZoneInfo? labZone)
+    {
+        var rows = new List<(string Label, string Value)>();
+        foreach (var sec in s.Sections.Where(x => x.CanView))
+        {
+            if (sec.ReviewedByName is not null || sec.ReviewedAt is not null)
+                rows.Add(($"Reviewed ({sec.SectionName})", $"{sec.ReviewedByName ?? "-"} · {Dt(sec.ReviewedAt, labZone)}"));
+            if (sec.ApprovedByName is not null || sec.ApprovedAt is not null || sec.ApprovalDecision is not null)
+            {
+                // A resolved retest sets the section's outcome, approver and time
+                // but keeps the earlier request as the decision. That approver
+                // did not make the request, so the two are never joined.
+                var resolvedRetest = sec.ApprovalDecision is nameof(ApprovalDecision.RetestRetainedSample) or nameof(ApprovalDecision.NewSampleRequest)
+                    && sec.Status is nameof(SectionSignoffStatus.Approved) or nameof(SectionSignoffStatus.Rejected);
+                if (resolvedRetest)
+                    rows.Add(($"Earlier request ({sec.SectionName})", Humanize(sec.ApprovalDecision!)));
+                var decision = resolvedRetest ? $"{sec.Status} after retest"
+                    : sec.ApprovalDecision is null ? null : Humanize(sec.ApprovalDecision);
+                var parts = new[] { decision, sec.ApprovedByName, sec.ApprovedAt is null ? null : Dt(sec.ApprovedAt, labZone) }
+                    .Where(p => !string.IsNullOrWhiteSpace(p));
+                rows.Add(($"Decision ({sec.SectionName})", string.Join(" · ", parts)));
+            }
+            if (sec.ClosedByName is not null || sec.ClosedAt is not null)
+                rows.Add(($"Closed ({sec.SectionName})", $"{sec.ClosedByName ?? "-"} · {Dt(sec.ClosedAt, labZone)}"));
+        }
+        return rows;
+    }
+
     public static ReportDocument ForSample(SampleSummaryDto s, TimeZoneInfo? labZone = null)
     {
         var tone = s.Status switch
@@ -171,11 +222,33 @@ public static class ReportDocumentMapper
         if (s.ApprovedByName is not null) dates.Add(("Approved by", s.ApprovedByName));
         if (s.ApprovalDecision is not null) dates.Add(("Decision", Humanize(s.ApprovalDecision)));
 
+        if (IsPartial(s))
+        {
+            var hiddenLabs = s.Sections.Where(sec => !sec.CanView).Select(sec => sec.SectionName).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+            var partialText = hiddenLabs.Count > 0
+                ? $"Partial report: You do not have access to some laboratory sections on this sample ({string.Join(", ", hiddenLabs)}). Details and signatures for inaccessible laboratories are hidden."
+                : "Partial report: Some details or signatures on this sample are not shown.";
+            doc.Blocks.Add(new ParagraphBlock { Text = partialText });
+        }
+
         doc.Blocks.Add(new TwoColumnBlock
         {
             LeftLabel = "sample identity", Left = identity,
             RightLabel = "dates & personnel", Right = dates
         });
+
+        if (IsPartial(s))
+        {
+            var visibleDecisions = VisibleSectionDecisionRows(s, labZone);
+            if (visibleDecisions.Count > 0)
+            {
+                doc.Blocks.Add(new ListBlock
+                {
+                    Label = "visible laboratory decisions",
+                    Rows = visibleDecisions
+                });
+            }
+        }
 
         if (s.Certificate.Sample.MethodDocuments.Count > 0)
         {
@@ -233,10 +306,15 @@ public static class ReportDocumentMapper
         doc.Blocks.Add(new HeadingBlock { Text = "lifecycle timeline" });
         doc.Blocks.Add(ToSampleTimelineBlock(s, labZone));
 
-        if (s.Signatures.Count > 0)
+        if (s.Signatures.Count > 0 || (s.HiddenSignatureCount ?? 0) > 0 || (s.HiddenUnlinkedSignatureCount ?? 0) > 0)
         {
             doc.Blocks.Add(new HeadingBlock { Text = "electronic signatures" });
-            doc.Blocks.Add(ToSignatureBlock(s.Signatures, labZone));
+            if (s.Signatures.Count > 0)
+                doc.Blocks.Add(ToSignatureBlock(s.Signatures, labZone));
+            if (s.HiddenSignatureCount is > 0)
+                doc.Blocks.Add(new ParagraphBlock { Text = HiddenSignaturesText(s.HiddenSignatureCount.Value, s.HiddenSignatureSections) });
+            if (s.HiddenUnlinkedSignatureCount is > 0)
+                doc.Blocks.Add(new ParagraphBlock { Text = HiddenUnlinkedSignaturesText(s.HiddenUnlinkedSignatureCount.Value) });
         }
 
         return doc;
@@ -258,9 +336,24 @@ public static class ReportDocumentMapper
                 (firstIncubation.StartedByName is null ? "" : $"{firstIncubation.StartedByName}  |  ") + Dt(firstIncubation.StartedAt, labZone)));
 
         foreach (var e in s.Timeline)
-            entries.Add((e.Timestamp,
-                Humanize(e.EventType) + (e.Decision is null ? "" : $" - {Humanize(e.Decision)}"),
-                $"{e.PerformedByName}  |  {Dt(e.Timestamp, labZone)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")));
+        {
+            if (e.DetailsHidden)
+            {
+                var sectionSuffix = string.IsNullOrWhiteSpace(e.SectionName) ? "" : $" ({e.SectionName})";
+                var reason = string.IsNullOrWhiteSpace(e.SectionName)
+                    ? "Details not shown: laboratory not recorded"
+                    : "Details hidden: you do not have access to this laboratory";
+                entries.Add((e.Timestamp,
+                    Humanize(e.EventType) + sectionSuffix,
+                    $"{reason}  |  {Dt(e.Timestamp, labZone)}"));
+            }
+            else
+            {
+                entries.Add((e.Timestamp,
+                    Humanize(e.EventType) + (e.Decision is null ? "" : $" - {Humanize(e.Decision)}"),
+                    $"{e.PerformedByName}  |  {Dt(e.Timestamp, labZone)}" + (string.IsNullOrWhiteSpace(e.Comment) ? "" : $"  |  \"{e.Comment}\"")));
+            }
+        }
 
         return new ListBlock
         {

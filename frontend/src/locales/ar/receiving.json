@@ -903,7 +903,7 @@
       },
       "historyTitle": "السجل الزمني",
       "historyEmpty": "لا توجد أحداث مسجلة في سير العمل.",
-      "historyDetailsHidden": "التفاصيل مخفية: بعض المختبرات غير متاحة لك",
+      "historyDetailsHidden": "التفاصيل مخفية: هذا المختبر غير متاح لك",
       "signaturesTitle": "التوقيعات",
       "signaturesEmpty": "لا يوجد توقيع مراجعة أو قرار أو إغلاق لهذا المختبر.",
       "signaturesNoSections": "لم يبلغ الخادم عن أقسام توقيع للمختبرات.",
@@ -917,7 +917,26 @@
       "signatureStepReview": "المراجعة الفنية",
       "signatureStepApproval": "قرار الاعتماد",
       "signatureStepClosure": "إغلاق الاختبار",
-      "signatureCommentLabel": "التعليق"
+      "signatureCommentLabel": "التعليق",
+      "signaturesHidden_zero": "لا توجد توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_one": "توقيع واحد غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_two": "توقيعان غير معروضين: هذا المختبر غير متاح لك.",
+      "signaturesHidden_few": "{{count}} توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_many": "{{count}} توقيعًا غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_other": "{{count}} توقيع غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHiddenWithSections_zero": "لا توجد توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_one": "توقيع واحد غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_two": "توقيعان غير معروضين: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_few": "{{count}} توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_many": "{{count}} توقيعًا غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_other": "{{count}} توقيع غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenUnlinked_zero": "لا توجد توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_one": "توقيع واحد غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_two": "توقيعان غير معروضين: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_few": "{{count}} توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_many": "{{count}} توقيعًا غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_other": "{{count}} توقيع غير معروض: غير مرتبط بأي مختبر.",
+      "historyDetailsHiddenNoSection": "التفاصيل غير معروضة: لم يُسجَّل المختبر"
     }
   }
 }

@@ -1123,3 +1123,61 @@ describe("SampleSummaryDialog retained sample lookup and registration", () => {
     });
   });
 });
+
+describe("SampleSummaryDialog laboratory scope redaction (G42/G44)", () => {
+  it("shows hidden notice for redacted timeline events and hidden signature count without leaking actor, decision, or comment", async () => {
+    mockGetSummary.mockResolvedValue(
+      createSample({
+        allSectionsVisible: false,
+        hiddenSignatureCount: 2,
+        hiddenSignatureSections: ["Microbiology"],
+        hiddenUnlinkedSignatureCount: 1,
+        timeline: [
+          {
+            eventType: "ApprovalDecisionMade",
+            performedByName: "Secret LabB Actor",
+            timestamp: "2026-12-10T12:00:00Z",
+            comment: "Secret LabB Comment",
+            decision: "Reject",
+            sectionName: "Microbiology",
+            detailsHidden: true
+          },
+          {
+            eventType: "ReviewCompleted",
+            performedByName: "Secret Unlinked Actor",
+            timestamp: "2026-12-10T12:30:00Z",
+            comment: "Secret Unlinked Comment",
+            decision: "Approve",
+            detailsHidden: true
+          }
+        ],
+        signatures: []
+      } as never)
+    );
+    mount();
+
+    // Short partial label in dialog header
+    expect(await screen.findByText(/Partial view/i)).toBeTruthy();
+
+    // Distinct wording for out-of-scope vs laboratory not recorded
+    expect(screen.getByText("Details hidden: you do not have access to this laboratory")).toBeTruthy();
+    expect(screen.getByText("Details not shown: laboratory not recorded")).toBeTruthy();
+    expect(screen.getByText("Microbiology")).toBeTruthy();
+
+    // Non-empty actor, decision and comment supplied on hidden events must NEVER be rendered
+    expect(screen.queryByText("Secret LabB Actor")).toBeNull();
+    expect(screen.queryByText(/Secret LabB Comment/)).toBeNull();
+    expect(screen.queryByText("Secret Unlinked Actor")).toBeNull();
+    expect(screen.queryByText(/Secret Unlinked Comment/)).toBeNull();
+    expect(screen.queryByText(/Rejected/)).toBeNull();
+
+    // Hidden timeline entries must get a neutral icon, not CheckCircleOutlineIcon
+    const hiddenIcons = document.querySelectorAll('[data-testid="VisibilityOffOutlinedIcon"]');
+    expect(hiddenIcons.length).toBeGreaterThanOrEqual(2);
+
+    // Separate hidden signature counts with pluralization and neutral wording for unlinked
+    expect(screen.getByText("2 signatures not shown: you do not have access to Microbiology.")).toBeTruthy();
+    expect(screen.getByText("1 signature not shown: not linked to a laboratory.")).toBeTruthy();
+    expect(screen.queryByText("No formal signatures recorded.")).toBeNull();
+  });
+});

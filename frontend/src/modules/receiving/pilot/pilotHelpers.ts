@@ -76,20 +76,19 @@ export const DECISION_SIGNATURE_MEANING: Readonly<Record<string, string>> = {
 export const WHOLE_SAMPLE_SIGNATURE_MEANINGS: ReadonlySet<string> = new Set([
   "PreparationConfirmed",
   "SampleCorrected",
-  "SampleVoided",
-  "LaboratoryAdded",
-  "TestsSelected"
+  "SampleVoided"
 ]);
 
 // Exact mirror of ReviewWorkflowEventType values whose actor/comment/decision
 // belong to a laboratory section lifecycle step and must be hidden when
-// summary.allSectionsVisible !== true.
+// summary.allSectionsVisible !== true (old-server fallback).
 export const SECTION_SCOPED_EVENT_TYPES: ReadonlySet<string> = new Set([
   "SubmittedForReview",
   "ReviewCompleted",
   "SubmittedForApproval",
   "ApprovalDecisionMade",
-  "SectionTestingClosed"
+  "SectionTestingClosed",
+  "LaboratoryAdded"
 ]);
 
 export const RETEST_APPROVAL_DECISIONS: ReadonlySet<string> = new Set([
@@ -292,11 +291,14 @@ function signatureIdentityKey(sig: SignatureTrailItem): string {
   return `${sig.username}\0${sig.meaning}\0${sig.signedAt}\0${sig.meaningText}`;
 }
 
-// Whole-sample signatures from summary.signatures, ONLY when allSectionsVisible === true.
-// Includes all entries with a whole-sample SignatureMeaning plus any entry not present
-// in any section.signatures list (never drops silently).
+// Whole-sample signatures from summary.signatures.
+// Uses the server's filtering flag (`hiddenSignatureCount` present as a number)
+// so a restricted viewer still sees safe whole-sample signatures returned by
+// the server; falls back to hiding them when the flag is missing and
+// allSectionsVisible !== true (older server safety net).
 export function collectWholeSampleSignatures(summary: SampleSummary): SignatureTrailItem[] {
-  if (summary.allSectionsVisible !== true) {
+  const serverFiltered = typeof summary.hiddenSignatureCount === "number";
+  if (!serverFiltered && summary.allSectionsVisible !== true) {
     return [];
   }
   const sectionSigKeys = new Set<string>();

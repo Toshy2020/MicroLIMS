@@ -331,7 +331,8 @@ public class SignerManifestationPostgresTests(PostgresTestFixture fixture)
             var otherRecordSignature = await arrange.ElectronicSignatures.AsNoTracking()
                 .Where(s => s.EntityType == nameof(WorkingStandardQualification) && s.EntityId == seed.OtherQualificationId)
                 .Select(s => s.Id).SingleAsync();
-            var otherTypeSignature = await SignAsync(arrange, T0.AddHours(3), seed.ReviewerId, SignatureMeaning.Approved, "Sample", seed.QualificationId);
+            // Not "Sample": the qualification id can later be a real sample id in the shared test database.
+            var otherTypeSignature = await SignAsync(arrange, T0.AddHours(3), seed.ReviewerId, SignatureMeaning.Approved, "OtherRecordType", seed.QualificationId);
             var q = await arrange.WorkingStandardQualifications.SingleAsync(x => x.Id == seed.QualificationId);
             q.ApprovedSignatureId = otherRecordSignature;
             q.RejectedSignatureId = otherTypeSignature;

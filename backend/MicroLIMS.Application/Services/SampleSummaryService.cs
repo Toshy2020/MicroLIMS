@@ -63,10 +63,15 @@ public class SampleSummaryService
         if (status is null) return null;
         await _oosGate.EnsureCertificateAllowedAsync(sampleId, ct);
         var final = status is SampleStatus.Approved or SampleStatus.Rejected;
-        return await GetSummaryAsync(sampleId, final ? null : sectionIds, ct);
+        return final
+            ? await GetSummaryCoreAsync(sampleId, sectionIds: null, viewerSectionIdsForCert: sectionIds, ct)
+            : await GetSummaryCoreAsync(sampleId, sectionIds, viewerSectionIdsForCert: null, ct);
     }
 
-    public async Task<SampleSummaryDto?> GetSummaryAsync(int sampleId, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default)
+    public Task<SampleSummaryDto?> GetSummaryAsync(int sampleId, IReadOnlyCollection<int>? sectionIds = null, CancellationToken ct = default) =>
+        GetSummaryCoreAsync(sampleId, sectionIds, viewerSectionIdsForCert: null, ct);
+
+    private async Task<SampleSummaryDto?> GetSummaryCoreAsync(int sampleId, IReadOnlyCollection<int>? sectionIds, IReadOnlyCollection<int>? viewerSectionIdsForCert, CancellationToken ct)
     {
         var sample = await _db.Samples
             .Include(s => s.SectionSignoffs)
@@ -233,7 +238,6 @@ public class SampleSummaryService
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment) })
             .ToListAsync(ct);
-        var signatures = signatureRows.Select(r => r.Dto).ToList();
         var sectionSignatureRows = signatureRows.Select(r => (r.Id, r.Dto)).ToList();
         var reviewLinks = (await _db.ReviewExceptionLists.AsNoTracking()
             .Where(l => l.SampleId == sampleId)
@@ -317,6 +321,14 @@ public class SampleSummaryService
             _ => sample.Item?.Name ?? string.Empty
         };
 
+        var sections = SampleSummarySectionsBuilder.Build(sample, sectionIds, sectionRows, NameOf, sectionSignatureRows, reviewLinks);
+        var allSectionsVisible = sections.All(x => x.CanView);
+        var hasHiddenSections = !allSectionsVisible;
+
+        var (signatures, hiddenSignatureCount, hiddenUnlinkedSignatureCount, hiddenSignatureSections) = FilterSignatures(
+            sectionSignatureRows, sample, reviewLinks, sections, sectionIds, hasHiddenSections);
+        var timelineDtos = FilterTimeline(timeline, sectionRows, sectionIds, hasHiddenSections);
+
         var stability = await Stability.StabilitySampleContext.ReadAsync(_db, [sample.StabilityPullId], ct);
         var dto = new SampleSummaryDto
         {
@@ -352,15 +364,18 @@ public class SampleSummaryService
             WaterSamplingPointLocation = sample.WaterSamplingPoint?.Location,
             StorageCondition = sample.StorageCondition,
             StorageTimeHours = sample.StorageTimeHours,
-            ReviewedByName = sample.ReviewedByUserId is not null ? NameOf(sample.ReviewedByUserId.Value) : null,
-            ReviewedAt = sample.ReviewedAt,
-            ApprovedByName = sample.ApprovedByUserId is not null ? NameOf(sample.ApprovedByUserId.Value) : null,
-            ApprovedAt = sample.ApprovedAt,
-            ApprovalDecision = sample.ApprovalDecision?.ToString(),
-            CertificateRemarks = sample.CertificateRemarks,
+            ReviewedByName = !hasHiddenSections && sample.ReviewedByUserId is not null ? NameOf(sample.ReviewedByUserId.Value) : null,
+            ReviewedAt = !hasHiddenSections ? sample.ReviewedAt : null,
+            ApprovedByName = !hasHiddenSections && sample.ApprovedByUserId is not null ? NameOf(sample.ApprovedByUserId.Value) : null,
+            ApprovedAt = !hasHiddenSections ? sample.ApprovedAt : null,
+            ApprovalDecision = !hasHiddenSections ? sample.ApprovalDecision?.ToString() : null,
+            CertificateRemarks = !hasHiddenSections || sample.Status == SampleStatus.Voided ? sample.CertificateRemarks : null,
             PreviousProductName = sample.Category == SampleCategory.AfterCleaning ? sample.PreviousProductName : null,
             PreviousProductBatchNumber = sample.Category == SampleCategory.AfterCleaning ? (sample.PreviousProductBatchNumber ?? sample.BatchNumber) : null,
             Signatures = signatures,
+            HiddenSignatureCount = hiddenSignatureCount,
+            HiddenUnlinkedSignatureCount = hiddenUnlinkedSignatureCount,
+            HiddenSignatureSections = hiddenSignatureSections,
             Preparation = preparation is null ? null : new SamplePreparationSummaryDto
             {
                 Amount = preparation.Amount,
@@ -376,15 +391,7 @@ public class SampleSummaryService
                 PreparedByName = NameOf(preparation.PreparedByUserId),
                 PreparedAt = preparation.PreparedAt
             },
-            Timeline = timeline
-                .Select(e => new SampleWorkflowEventDto
-                {
-                    EventType = e.EventType.ToString(),
-                    PerformedByName = e.PerformedByNameSnapshot,
-                    Timestamp = e.Timestamp,
-                    Comment = e.Comment,
-                    Decision = e.Decision?.ToString()
-                }).ToList(),
+            Timeline = timelineDtos,
             TestOrders = effectiveTestOrders.Select(order => SampleSummaryTestOrderBuilder.Build(order, data, NameOf)).ToList()
         };
 
@@ -450,8 +457,8 @@ public class SampleSummaryService
             }
         }
 
-        dto.Sections = SampleSummarySectionsBuilder.Build(sample, sectionIds, sectionRows, NameOf, sectionSignatureRows, reviewLinks);
-        dto.AllSectionsVisible = dto.Sections.All(x => x.CanView);
+        dto.Sections = sections;
+        dto.AllSectionsVisible = allSectionsVisible;
         dto.OverallStatus = SampleSectionRollup.Overall(sample).ToString();
         dto.CombinedCoaAvailable = sample.Status is SampleStatus.Approved or SampleStatus.Rejected;
         if (sample.CustomerId is int customerId && _settings is not null &&
@@ -462,6 +469,32 @@ public class SampleSummaryService
         }
 
         dto.Certificate = CertificateOfAnalysisBuilder.Build(dto, await SupportingRowsAsync(sample.ItemId, sample.Grade, ct), sectionIds);
+
+        // Final combined certificate path (forCertificate=true) keeps all labs'
+        // results and signer blocks per the recorded decision, but for a viewer
+        // who cannot see every laboratory section on this sample it strips
+        // fields SampleCoaPage and its children never read (timeline, workflow
+        // history, manual-entry detail, signature comments, and unlinked or
+        // other-laboratory top-level signatures).
+        if (viewerSectionIdsForCert is not null)
+        {
+            var viewerHasHiddenSections = sections.Any(sec => !viewerSectionIdsForCert.Contains(sec.SectionId));
+            if (viewerHasHiddenSections)
+            {
+                dto.Timeline = new();
+                dto.ManualEntryCount = null;
+                foreach (var order in dto.TestOrders)
+                {
+                    order.WorkflowHistory = new();
+                    order.ProvenanceSummary = null;
+                }
+                var (certTopSigs, _, _, _) = FilterSignatures(
+                    sectionSignatureRows, sample, reviewLinks, sections, viewerSectionIdsForCert, hasHiddenSections: true);
+                dto.Signatures = certTopSigs.Select(sig => sig with { Comment = null }).ToList();
+                foreach (var sec in dto.Sections)
+                    sec.Signatures = sec.Signatures.Select(sig => sig with { Comment = null }).ToList();
+            }
+        }
 
         return dto;
     }
@@ -621,13 +654,162 @@ public class SampleSummaryService
     private static string TitleFor(SampleSummaryDto s) => $"Sample Summary - {s.ReferenceNumber}";
     private static string FileStemFor(SampleSummaryDto s) => $"SampleSummary_{s.ReferenceNumber}";
 
+    private static readonly HashSet<ReviewWorkflowEventType> WholeSampleEventTypes =
+    [
+        ReviewWorkflowEventType.SampleVoided,
+        ReviewWorkflowEventType.SampleCorrected
+    ];
+
+    // TestsSelected is signed per laboratory (SampleTestSelectionService), not
+    // whole-sample; when sections are hidden it is withheld unless linked.
+    private static readonly HashSet<SignatureMeaning> WholeSampleSignatureMeanings =
+    [
+        SignatureMeaning.PreparationConfirmed,
+        SignatureMeaning.SampleCorrected,
+        SignatureMeaning.SampleVoided
+    ];
+
+    private static List<SampleWorkflowEventDto> FilterTimeline(
+        IReadOnlyList<ReviewWorkflowEvent> timeline,
+        Dictionary<int, SampleSectionRow> sectionRows,
+        IReadOnlyCollection<int>? sectionIds,
+        bool hasHiddenSections)
+    {
+        var result = new List<SampleWorkflowEventDto>(timeline.Count);
+        foreach (var e in timeline)
+        {
+            // Events carrying a SectionId outside the viewer's scope are hidden
+            // unconditionally (even if all current sections on the sample are
+            // visible). hasHiddenSections applies only to events without a SectionId.
+            var hide = e.SectionId is int evSectionId
+                ? sectionIds is not null && !sectionIds.Contains(evSectionId)
+                : hasHiddenSections && !WholeSampleEventTypes.Contains(e.EventType);
+
+            if (hide)
+            {
+                result.Add(new SampleWorkflowEventDto
+                {
+                    EventType = e.EventType.ToString(),
+                    PerformedByName = string.Empty,
+                    Timestamp = e.Timestamp,
+                    Comment = null,
+                    Decision = null,
+                    SectionName = e.SectionId is int sid && sectionRows.TryGetValue(sid, out var row) ? row.Name : null,
+                    DetailsHidden = true
+                });
+            }
+            else
+            {
+                result.Add(new SampleWorkflowEventDto
+                {
+                    EventType = e.EventType.ToString(),
+                    PerformedByName = e.PerformedByNameSnapshot,
+                    Timestamp = e.Timestamp,
+                    Comment = e.Comment,
+                    Decision = e.Decision?.ToString(),
+                    SectionId = hasHiddenSections ? e.SectionId : null,
+                    SectionName = hasHiddenSections && e.SectionId is int sid && sectionRows.TryGetValue(sid, out var row) ? row.Name : null
+                });
+            }
+        }
+        return result;
+    }
+
+    private static (List<SignatureDto> Visible, int? HiddenCount, int? HiddenUnlinkedCount, List<string>? HiddenSections) FilterSignatures(
+        IReadOnlyList<(int Id, SignatureDto Dto)> signatureRows,
+        Sample sample,
+        IReadOnlyList<(int SectionId, int SignatureId)> reviewLinks,
+        IReadOnlyList<SampleSectionSummaryDto> sections,
+        IReadOnlyCollection<int>? sectionIds,
+        bool hasHiddenSections)
+    {
+        if (!hasHiddenSections)
+            return (signatureRows.Select(r => r.Dto).ToList(), null, null, null);
+
+        var sectionsBySignatureId = new Dictionary<int, HashSet<int>>();
+        void Link(int sectionId, int signatureId)
+        {
+            if (!sectionsBySignatureId.TryGetValue(signatureId, out var set))
+                sectionsBySignatureId[signatureId] = set = new HashSet<int>();
+            set.Add(sectionId);
+        }
+
+        foreach (var (sectionId, signatureId) in reviewLinks)
+            Link(sectionId, signatureId);
+        foreach (var signoff in sample.SectionSignoffs)
+        {
+            if (signoff.ReviewSignatureId is int revId) Link(signoff.SectionId, revId);
+            if (signoff.ApprovalSignatureId is int appId) Link(signoff.SectionId, appId);
+            if (signoff.CloseSignatureId is int closeId) Link(signoff.SectionId, closeId);
+        }
+
+        var visible = new List<SignatureDto>();
+        var hiddenCount = 0;
+        var hiddenUnlinkedCount = 0;
+        var hiddenSectionIds = new HashSet<int>();
+
+        foreach (var (id, dto) in signatureRows)
+        {
+            if (Enum.TryParse<SignatureMeaning>(dto.Meaning, out var meaning) && WholeSampleSignatureMeanings.Contains(meaning))
+            {
+                visible.Add(dto);
+                continue;
+            }
+
+            if (sectionsBySignatureId.TryGetValue(id, out var linkedSections) && linkedSections.Count > 0)
+            {
+                if (sectionIds is null || linkedSections.All(sid => sectionIds.Contains(sid)))
+                {
+                    visible.Add(dto);
+                }
+                else
+                {
+                    hiddenCount++;
+                    foreach (var sid in linkedSections)
+                    {
+                        if (sectionIds is not null && !sectionIds.Contains(sid))
+                            hiddenSectionIds.Add(sid);
+                    }
+                }
+                continue;
+            }
+
+            // Unattributable signature while sections are hidden: fail closed and count separately.
+            hiddenUnlinkedCount++;
+        }
+
+        var hiddenNames = sections
+            .Where(s => hiddenSectionIds.Contains(s.SectionId))
+            .Select(s => s.SectionName)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct()
+            .ToList();
+
+        return (visible, hiddenCount, hiddenUnlinkedCount, hiddenNames.Count > 0 ? hiddenNames : null);
+    }
+
     // Flattens every section of the summary into the plain lines
     // SimpleDocxWriter expects - same shape as the 5
     // sections SampleSummaryDialog.tsx renders, so the export reads as
     // the same document, just on paper/in Word instead of a floating page.
     public static List<string> BuildReportLines(SampleSummaryDto s, TimeZoneInfo? labZone = null)
     {
-        var lines = new List<string>
+        var lines = new List<string>();
+        if (ReportDocumentMapper.IsPartial(s))
+        {
+            var hiddenLabs = s.Sections.Where(sec => !sec.CanView).Select(sec => sec.SectionName).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+            if (hiddenLabs.Count > 0)
+            {
+                lines.Add("PARTIAL REPORT: Some laboratory sections are hidden because you do not have access to them.");
+                lines.Add($"Hidden sections: {string.Join(", ", hiddenLabs)}");
+            }
+            else
+            {
+                lines.Add("PARTIAL REPORT: Some details or signatures on this sample are not shown.");
+            }
+            lines.Add("");
+        }
+        lines.AddRange(new[]
         {
             "SAMPLE IDENTITY",
             $"Reference Number: {s.ReferenceNumber}",
@@ -643,7 +825,7 @@ public class SampleSummaryService
             $"Sample Quantity: {s.SampleQuantity ?? "-"}",
             $"Mfg Date: {(s.MfgDate is null ? "-" : s.MfgDate.Value.ToString("dd-MMM-yyyy"))}",
             $"Exp Date: {(s.ExpDate is null ? "-" : s.ExpDate.Value.ToString("dd-MMM-yyyy"))}",
-        };
+        });
         if (s.CustomerName is not null)
             lines.Add($"Customer: {s.CustomerName}");
         if (s.WaterSamplingPointCode is not null)
@@ -651,6 +833,17 @@ public class SampleSummaryService
         if (s.StorageCondition is not null)
             lines.Add($"Storage Condition: {s.StorageCondition}" + (s.StorageCondition == "Refrigerator" ? $" ({s.StorageTimeHours ?? 0}h)" : ""));
         lines.Add($"Status: {s.Status}");
+        if (ReportDocumentMapper.IsPartial(s))
+        {
+            var visibleDecisionLines = ReportDocumentMapper.VisibleSectionDecisionRows(s, labZone);
+            if (visibleDecisionLines.Count > 0)
+            {
+                lines.Add("");
+                lines.Add("VISIBLE LABORATORY DECISIONS");
+                foreach (var (label, value) in visibleDecisionLines)
+                    lines.Add($"{label}: {value}");
+            }
+        }
         foreach (var method in s.Certificate.Sample.MethodDocuments)
             lines.Add($"Method: {(method.PreCaptureStartDateUtc is { } preCaptureUtc
                 ? ReportDocumentMapper.PreCaptureText(preCaptureUtc, labZone)
@@ -780,19 +973,36 @@ public class SampleSummaryService
         lines.Add("TIMELINE");
         foreach (var e in s.Timeline)
         {
+            if (e.DetailsHidden)
+            {
+                var sectionSuffix = string.IsNullOrWhiteSpace(e.SectionName) ? "" : $" ({e.SectionName})";
+                var reason = string.IsNullOrWhiteSpace(e.SectionName)
+                    ? "Details not shown: laboratory not recorded"
+                    : "Details hidden: you do not have access to this laboratory";
+                lines.Add($"{e.EventType}{sectionSuffix} - {reason} - {ReportDocumentMapper.Dt(e.Timestamp, labZone)}");
+                continue;
+            }
             var decisionSuffix = e.Decision is null ? "" : $" ({e.Decision})";
             var commentSuffix = string.IsNullOrWhiteSpace(e.Comment) ? "" : $" - \"{e.Comment}\"";
             lines.Add($"{e.EventType}{decisionSuffix} - {e.PerformedByName} - {ReportDocumentMapper.Dt(e.Timestamp, labZone)}{commentSuffix}");
         }
         lines.Add("");
 
-        if (s.Signatures.Count > 0)
+        if (s.Signatures.Count > 0 || (s.HiddenSignatureCount ?? 0) > 0 || (s.HiddenUnlinkedSignatureCount ?? 0) > 0)
         {
             lines.Add("SIGNATURES");
             foreach (var sig in s.Signatures)
             {
                 var commentSuffix = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
                 lines.Add($"{sig.PrintedName} ({sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{commentSuffix}");
+            }
+            if (s.HiddenSignatureCount is > 0)
+            {
+                lines.Add(ReportDocumentMapper.HiddenSignaturesText(s.HiddenSignatureCount.Value, s.HiddenSignatureSections));
+            }
+            if (s.HiddenUnlinkedSignatureCount is > 0)
+            {
+                lines.Add(ReportDocumentMapper.HiddenUnlinkedSignaturesText(s.HiddenUnlinkedSignatureCount.Value));
             }
         }
 

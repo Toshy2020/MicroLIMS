@@ -4,13 +4,13 @@
 |---|---|
 | Document number | RA-RPT |
 | Title | Self-Service Reports Risk Assessment |
-| Version | 0.2 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | AI coding agent, draft from F5 |
 | Reviewer | [SITE: QA reviewer] |
 | Approver | [SITE: QA approver] |
 | Effective date | [SITE: effective date] |
-| Requirement scope | URS-RPT-013, URS-RPT-014, URS-RPT-015, URS-RPT-016, URS-RPT-017, URS-RPT-018, URS-RPT-019, URS-RPT-020, URS-RPT-021, URS-RPT-022, URS-RPT-023, URS-RPT-024, URS-RPT-025, URS-RPT-026 |
+| Requirement scope | URS-RPT-001, URS-RPT-007, URS-RPT-013, URS-RPT-014, URS-RPT-015, URS-RPT-016, URS-RPT-017, URS-RPT-018, URS-RPT-019, URS-RPT-020, URS-RPT-021, URS-RPT-022, URS-RPT-023, URS-RPT-024, URS-RPT-025, URS-RPT-026 |
 
 ## Change history
 
@@ -18,6 +18,8 @@
 |---|---|---|---|
 | 0.1 | 2026-12-08 | AI coding agent | Initial draft from the F5 design, implementation plan, and R6 decisions. |
 | 0.2 | 2026-12-09 | AI coding agent | Added F5c scheduled report and snapshot risk rows (URS-RPT-024 to URS-RPT-026). |
+| 0.3 | 2026-12-22 | AI coding agent | Added sample summary and sample report laboratory-scope leak risk rows (URS-RPT-001, URS-RPT-007; G42, G44). |
+| 0.4 | 2026-12-22 | AI coding agent | Fix round 1: corrected laboratory-time-with-offset wording, separated unlinked and out-of-scope signature counts, noted `TestsSelected`, `forCertificate` final redaction, `SampleReportPage`, and unconditional out-of-scope timeline hiding (G42, G44). |
 
 ## Risk assessment
 
@@ -25,6 +27,8 @@ Site QA assigns risk scores and classifications and approves the acceptance crit
 
 | URS ID | Failure mode | S | P | D | RPN | Class | Existing controls | Verification |
 |---|---|---|---|---|---|---|---|---|
+| URS-RPT-001 | Out-of-scope laboratory review actors, decisions, comments, signatures, flat sample-level review/approval fields, or unread `forCertificate` fields leak in the sample summary JSON, web print, PDF, or Word export | [SITE: severity] | [SITE: probability] | [SITE: detectability] | [SITE: RPN] | Unassessed | FS-RPT-006, FS-RPT-010 unconditional out-of-scope timeline redaction (`DetailsHidden`, whole-sample events kept, sectionless non-whole-sample events hidden with neutral wording), recorded-link signature filtering (`TestsSelected` not whole-sample; separate `HiddenSignatureCount` with `HiddenSignatureSections` and neutral `HiddenUnlinkedSignatureCount`), unread-field stripping on final `forCertificate` for limited viewers, flat field clearing when `!AllSectionsVisible` (other laboratory's status stays visible), and partial web print/PDF/Word notices | Verify `SampleSummaryLabScopePostgresTests` (viewer A, viewer B, full viewers, single-lab, voided, null-`SectionId` events, unconditional out-of-scope event, `TestsSelected`, `ReviewExceptionLists`-only repeated review, close/retest/new-sample, same signer across labs, `forCertificate` final and non-final, zero-hidden markers), `SampleReportPage.labScope.test.tsx`, `SampleSummaryDialog.test.tsx`, `ApprovalSignaturesCard.test.tsx`, and `ReceivingPilotPage.test.tsx` |
+| URS-RPT-007 | Redacting out-of-scope history creates silent gaps, weakens §11.50 manifestation for visible signatures, hides visible sections' decisions, or alters the archived final-decision sample report | [SITE: severity] | [SITE: probability] | [SITE: detectability] | [SITE: RPN] | Unassessed | FS-RPT-006, FS-RPT-010 keep redacted timeline entries as placeholders with event type, laboratory time with UTC offset (in PDF/Word), section name (when recorded), and `DetailsHidden = true`; print visible sections' review/decision/closure and times on partial PDF/Word reports; keep full manifestation on shown signatures; keep `BuildReportDocumentAsync` and full-viewer outputs unchanged | Verify `SampleSummaryLabScopePostgresTests` (including propagated outcome and `BuildReportDocumentAsync`), `SignerManifestationPostgresTests`, `SampleSummaryGoldenTests`, and `EvidencePhotoReportPostgresTests.SummaryPdf_PrintsSignedRecordNameMeaningAndSigningTimeWithOffset` |
 | URS-RPT-013 | Other laboratories' data enters a report, or voided, invalidated or superseded results appear as current | [SITE: severity] | [SITE: probability] | [SITE: detectability] | [SITE: RPN] | Unassessed | FS-RPT-012 scoped datasets | Verify section scope before grouping, stored values, and history coverage and precedence |
 | URS-RPT-014 | Filters or aggregates give misleading results | [SITE: severity] | [SITE: probability] | [SITE: detectability] | [SITE: RPN] | Unassessed | FS-RPT-013 builder specification | Challenge invalid specs, SQL parameterization, mixed units and lab-local date boundaries |
 | URS-RPT-015 | Preview runs unbounded or shows entries beyond the cap | [SITE: severity] | [SITE: probability] | [SITE: detectability] | [SITE: RPN] | Unassessed | FS-RPT-014 preview | Challenge the row and group limits with scoped data |

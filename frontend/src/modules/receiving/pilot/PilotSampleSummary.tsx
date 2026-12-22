@@ -853,7 +853,7 @@ export function PilotSampleSummary({
             </Box>
           )}
 
-          {/* 5. History (timeline) — redact actor/comment/decision on section-scoped events when !allSectionsVisible */}
+          {/* 5. History (timeline) — prefer server detailsHidden flag; fall back when flag is missing */}
           <Box component="section" id="pilot-history" aria-label={t("pilot.summary.historyTitle")}>
             <Box ref={historyHeadingRef} sx={{ "& h2": { mt: 0 } }}>
               <SectionTitle>{t("pilot.summary.historyTitle")}</SectionTitle>
@@ -867,9 +867,17 @@ export function PilotSampleSummary({
             ) : (
               <Stack spacing={1.25}>
                 {summary.timeline.map((event, idx) => {
-                  const hideDetails =
-                    summary.allSectionsVisible !== true &&
-                    SECTION_SCOPED_EVENT_TYPES.has(event.eventType);
+                  const serverFiltered = typeof summary.hiddenSignatureCount === "number";
+                  const hideDetails = serverFiltered
+                    ? event.detailsHidden === true
+                    : typeof event.detailsHidden === "boolean"
+                      ? event.detailsHidden
+                      : summary.allSectionsVisible !== true &&
+                        SECTION_SCOPED_EVENT_TYPES.has(event.eventType);
+                  const hiddenReason =
+                    event.sectionName || !serverFiltered
+                      ? t("pilot.summary.historyDetailsHidden")
+                      : t("pilot.summary.historyDetailsHiddenNoSection");
                   return (
                     <Paper key={`${event.eventType}-${event.timestamp}-${idx}`} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
                       <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -885,9 +893,16 @@ export function PilotSampleSummary({
                         </Typography>
                       </Stack>
                       {hideDetails ? (
-                        <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
-                          {t("pilot.summary.historyDetailsHidden")}
-                        </Typography>
+                        <>
+                          {event.sectionName && (
+                            <Typography variant="body2" color="text.secondary">
+                              {event.sectionName}
+                            </Typography>
+                          )}
+                          <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
+                            {hiddenReason}
+                          </Typography>
+                        </>
                       ) : (
                         <>
                           <Typography variant="body2" color="text.secondary">
@@ -914,27 +929,55 @@ export function PilotSampleSummary({
             </Box>
 
             <Stack spacing={2}>
-              {/* Whole-sample signatures (only when allSectionsVisible === true) */}
+              {/* Whole-sample signatures (uses server hiddenSignatureCount flag when present; safe fallback otherwise) */}
               <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
                 <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                   {t("pilot.summary.wholeSampleTitle")}
                 </Typography>
-                {summary.allSectionsVisible !== true ? (
+                {typeof summary.hiddenSignatureCount !== "number" && summary.allSectionsVisible !== true ? (
                   <Alert severity="info" icon={<VisibilityOffOutlinedIcon fontSize="small" />}>
                     {t("pilot.summary.wholeSampleHidden")}
                   </Alert>
-                ) : wholeSampleSigs.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
-                    {t("pilot.summary.wholeSampleEmpty")}
-                  </Typography>
                 ) : (
-                  <Stack spacing={1.25}>
-                    {wholeSampleSigs.map((sig, idx) => (
-                      <SignatureRow key={`${sig.username}-${sig.meaning}-${sig.signedAt}-${idx}`} sig={sig} />
-                    ))}
-                  </Stack>
+                  <>
+                    {wholeSampleSigs.length === 0 ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {t("pilot.summary.wholeSampleEmpty")}
+                      </Typography>
+                    ) : (
+                      <Stack spacing={1.25}>
+                        {wholeSampleSigs.map((sig, idx) => (
+                          <SignatureRow key={`${sig.username}-${sig.meaning}-${sig.signedAt}-${idx}`} sig={sig} />
+                        ))}
+                      </Stack>
+                    )}
+                  </>
                 )}
               </Paper>
+
+              {((summary.hiddenSignatureCount ?? 0) > 0 || (summary.hiddenUnlinkedSignatureCount ?? 0) > 0) && (
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "background.default" }}>
+                  <Stack spacing={1}>
+                    {(summary.hiddenSignatureCount ?? 0) > 0 && (
+                      <Alert severity="info" icon={<VisibilityOffOutlinedIcon fontSize="small" />}>
+                        {summary.hiddenSignatureSections && summary.hiddenSignatureSections.length > 0
+                          ? t("pilot.summary.signaturesHiddenWithSections", {
+                              count: summary.hiddenSignatureCount,
+                              sections: summary.hiddenSignatureSections.join(listSeparator)
+                            })
+                          : t("pilot.summary.signaturesHidden", { count: summary.hiddenSignatureCount })}
+                      </Alert>
+                    )}
+                    {(summary.hiddenUnlinkedSignatureCount ?? 0) > 0 && (
+                      <Alert severity="info" icon={<VisibilityOffOutlinedIcon fontSize="small" />}>
+                        {t("pilot.summary.signaturesHiddenUnlinked", {
+                          count: summary.hiddenUnlinkedSignatureCount
+                        })}
+                      </Alert>
+                    )}
+                  </Stack>
+                </Paper>
+              )}
 
               {sections.length === 0 ? (
                 <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>

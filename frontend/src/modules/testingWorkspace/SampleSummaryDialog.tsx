@@ -5,6 +5,7 @@ import PrintIcon from "@mui/icons-material/Print";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import TimelineOutlinedIcon from "@mui/icons-material/TimelineOutlined";
 import { Link } from "react-router-dom";
@@ -106,26 +107,54 @@ function WorkflowHistoryStrip({ summary }: { summary: SampleSummary }) {
               <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: 160, textAlign: "center", px: 1 }}>
                 <Box
                   sx={{
-                    color: e.decision === "Reject" ? brandColors.err : brandColors.ok,
+                    color: e.detailsHidden
+                      ? "text.secondary"
+                      : e.decision === "Reject"
+                        ? brandColors.err
+                        : brandColors.ok,
                     display: "flex",
                     alignItems: "center"
                   }}
                 >
-                  <CheckCircleOutlineIcon sx={{ fontSize: 18 }} />
+                  {e.detailsHidden ? (
+                    <VisibilityOffOutlinedIcon sx={{ fontSize: 18 }} />
+                  ) : (
+                    <CheckCircleOutlineIcon sx={{ fontSize: 18 }} />
+                  )}
                 </Box>
                 <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.primary", mt: 0.5 }}>
-                  {workflowEventLabel(e.eventType, e.decision, t)}
+                  {workflowEventLabel(e.eventType, e.detailsHidden ? null : e.decision, t)}
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                  <Ltr>{e.performedByName}</Ltr>
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                  <Ltr>{formatDate(e.timestamp)}</Ltr>
-                </Typography>
-                {e.comment && (
-                  <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.25 }}>
-                    "{e.comment}"
-                  </Typography>
+                {e.detailsHidden ? (
+                  <>
+                    {e.sectionName && (
+                      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                        {e.sectionName}
+                      </Typography>
+                    )}
+                    <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic" }}>
+                      {e.sectionName
+                        ? t("sampleSummary.dialog.detailsHidden")
+                        : t("sampleSummary.dialog.detailsHiddenNoSection")}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{formatDate(e.timestamp)}</Ltr>
+                    </Typography>
+                  </>
+                ) : (
+                  <>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{e.performedByName}</Ltr>
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{formatDate(e.timestamp)}</Ltr>
+                    </Typography>
+                    {e.comment && (
+                      <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.25 }}>
+                        "{e.comment}"
+                      </Typography>
+                    )}
+                  </>
                 )}
               </Box>
             </Box>
@@ -644,6 +673,17 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
                     {t("sampleSummary.dialog.overallStatus")}
                   </Typography>
                   <StatusBadge status={summary.overallStatus} />
+                  {(summary.allSectionsVisible === false ||
+                    summary.timeline.some((e) => e.detailsHidden) ||
+                    (summary.hiddenSignatureCount ?? 0) > 0 ||
+                    (summary.hiddenUnlinkedSignatureCount ?? 0) > 0) && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      icon={<VisibilityOffOutlinedIcon sx={{ fontSize: "14px !important" }} />}
+                      label={t("sampleSummary.dialog.partialView")}
+                    />
+                  )}
                   {summary.manualEntryCount != null && summary.manualEntryCount > 0 && (
                     <Chip
                       size="small"

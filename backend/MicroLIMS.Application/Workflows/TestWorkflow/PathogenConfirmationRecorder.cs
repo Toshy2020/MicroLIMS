@@ -919,7 +919,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         {
             result.RequiresBiochemical = false;
             await _reviewGate.LogEventAsync(ReviewEntityTypes.Sample, order.SampleId, reviewerUserId,
-                ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Approve);
+                ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Approve, sectionId: order.SectionId);
             await _db.SaveChangesAsync();
 
             return new StepResultDto(result.IncubationId, result.StepType.ToString(), "Approved",
@@ -948,7 +948,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         await _resultProjection.UpsertFromPathogenResultAsync(result.TestOrderId);
 
         await _reviewGate.LogEventAsync(ReviewEntityTypes.Sample, order.SampleId, reviewerUserId,
-            ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Investigation);
+            ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Investigation, sectionId: order.SectionId);
 
         // Persisted as well as pushed, so the analyst still finds it in the
         // notification bell after the live push is gone - and staged here so

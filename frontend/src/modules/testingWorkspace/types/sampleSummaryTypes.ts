@@ -234,6 +234,9 @@ export interface SampleWorkflowEvent {
   timestamp: string;
   comment: string | null;
   decision: string | null;
+  sectionId?: number | null;
+  sectionName?: string | null;
+  detailsHidden?: boolean;
 }
 
 export interface SignatureTrailItem {
@@ -315,6 +318,9 @@ export interface SampleSummary {
   testOrders: TestOrderSummaryDetail[];
   timeline: SampleWorkflowEvent[];
   signatures: SignatureTrailItem[];
+  hiddenSignatureCount?: number | null;
+  hiddenUnlinkedSignatureCount?: number | null;
+  hiddenSignatureSections?: string[] | null;
   sections?: SampleSectionSummaryDetail[];
   allSectionsVisible?: boolean;
   // SampleSectionRollup.Overall(sample) from the backend - see

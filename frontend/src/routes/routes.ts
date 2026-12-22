@@ -269,6 +269,7 @@ export const PERMISSIONS = {
   SAMPLES_CORRECT: "Samples.Correct",
   SAMPLES_ASSIGN_ANALYST: "Samples.AssignAnalyst",
   SECTIONS_VIEW_ALL: "Sections.ViewAll",
+  SECTIONS_CONFIGURE_ALL: "Sections.ConfigureAll",
   TEST_WORKFLOW_EXECUTE: "TestWorkflow.Execute",
   IDENTIFICATION_CONFIGURE: "Identification.Configure",
   IDENTIFICATION_CONFIRM: "Identification.Confirm",

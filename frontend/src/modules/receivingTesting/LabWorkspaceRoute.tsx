@@ -1,8 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { Box, Alert } from "@mui/material";
+import { Box } from "@mui/material";
 import { WorkspaceSkeleton } from "../../components/WorkspaceSkeleton";
+import { LabScopeNotice } from "../../components/LabScopeNotice";
 import { useMyLabs } from "../../hooks/useMyLabs";
+import { useFocusPageHeading } from "../../hooks/useFocusHeading";
 import { laboratorySectionService, LaboratorySection } from "../../services/laboratorySectionService";
 import type { WorkspaceLab } from "./ReceivingTestingWorkspacePage";
 import { AccessNotAvailable } from "../../pages/AccessNotAvailable";
@@ -38,16 +40,26 @@ interface LabWorkspaceRouteProps {
 // doesn't always carry a real membership row for a lab they administer.
 export function LabWorkspaceRoute({ code, area }: LabWorkspaceRouteProps) {
   const { t } = useTranslation("receiving");
-  const { codes, physchemAreas, loading: labsLoading } = useMyLabs();
+  const { codes, physchemAreas, loading: labsLoading, error: labsError, reload: reloadLabs } = useMyLabs();
   const [sections, setSections] = useState<LaboratorySection[] | null>(null);
   const [sectionsFailed, setSectionsFailed] = useState(false);
+  const [sectionsAttempt, setSectionsAttempt] = useState(0);
+
+  const retrySections = useCallback(() => {
+    setSectionsFailed(false);
+    setSections(null);
+    setSectionsAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     laboratorySectionService
       .getSections()
       .then((data) => {
-        if (!cancelled) setSections(data ?? []);
+        if (!cancelled) {
+          setSections(data ?? []);
+          setSectionsFailed(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setSectionsFailed(true);
@@ -55,10 +67,52 @@ export function LabWorkspaceRoute({ code, area }: LabWorkspaceRouteProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sectionsAttempt]);
 
-  if (labsLoading || (sections === null && !sectionsFailed)) {
+  const isLoading = labsLoading || (sections === null && !sectionsFailed && !labsError);
+  const focusKey = isLoading
+    ? "loading"
+    : labsError
+      ? "error-labs"
+      : sectionsFailed
+        ? "error-sections"
+        : !codes.includes(code) || (code === "FP" && area && !physchemAreas.includes(area))
+          ? "denied"
+          : `ready:${code}:${area ?? ""}`;
+  const requestFocusHeading = useFocusPageHeading(focusKey);
+
+  // One Retry repeats every failed lookup so the user never has to click twice.
+  const retryFailed = useCallback(() => {
+    requestFocusHeading();
+    if (labsError) reloadLabs();
+    if (sectionsFailed || !sections?.some((s) => s.sectionCode === code)) {
+      retrySections();
+    }
+  }, [requestFocusHeading, labsError, reloadLabs, sectionsFailed, sections, code, retrySections]);
+
+  if (isLoading) {
     return <WorkspaceSkeleton />;
+  }
+
+  if (labsError) {
+    return (
+      <Box sx={{ p: 4, maxWidth: 800, mx: "auto" }}>
+        <LabScopeNotice kind="error" titleComponent="h1" onRetry={retryFailed} />
+      </Box>
+    );
+  }
+
+  if (sectionsFailed) {
+    return (
+      <Box sx={{ p: 4, maxWidth: 800, mx: "auto" }}>
+        <LabScopeNotice
+          kind="error"
+          titleComponent="h1"
+          description={t("workspace.labLoadFailed")}
+          onRetry={retryFailed}
+        />
+      </Box>
+    );
   }
 
   if (!codes.includes(code)) {
@@ -73,7 +127,12 @@ export function LabWorkspaceRoute({ code, area }: LabWorkspaceRouteProps) {
   if (!section) {
     return (
       <Box sx={{ p: 4, maxWidth: 800, mx: "auto" }}>
-        <Alert severity="error">{t("workspace.labLoadFailed")}</Alert>
+        <LabScopeNotice
+          kind="error"
+          titleComponent="h1"
+          description={t("workspace.labLoadFailed")}
+          onRetry={retryFailed}
+        />
       </Box>
     );
   }
@@ -125,10 +184,26 @@ function OtherAreaSampleGuard({ lab, otherPath }: { lab: WorkspaceLab; otherPath
 // preserving the query string so deep links from notifications and
 // dashboards still land on the right sample/filter.
 export function FirstLabWorkspaceRedirect() {
-  const { codes, physchemAreas, loading } = useMyLabs();
+  const { codes, physchemAreas, loading, error, reload } = useMyLabs();
   const location = useLocation();
+  const requestFocusHeading = useFocusPageHeading(loading ? "loading" : error ? "error" : "ready");
 
   if (loading) return <WorkspaceSkeleton />;
+
+  if (error) {
+    return (
+      <Box sx={{ p: 4, maxWidth: 800, mx: "auto" }}>
+        <LabScopeNotice
+          kind="error"
+          titleComponent="h1"
+          onRetry={() => {
+            requestFocusHeading();
+            reload();
+          }}
+        />
+      </Box>
+    );
+  }
 
   const target = LAB_CODES.find((c) => codes.includes(c));
   if (!target) {

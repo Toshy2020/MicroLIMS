@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Button, Alert, Tabs, Tab, useTheme } from "@mui/material";
+import { Box, Button, Alert, AlertTitle, Tabs, Tab, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { LabPage, RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
@@ -14,8 +14,15 @@ import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { useLaboratorySections } from "../../../hooks/useLaboratorySections";
+import { useMyLabs } from "../../../hooks/useMyLabs";
+import { useLabSwitchGuard } from "../../../hooks/useLabSwitchGuard";
+import { useFocusPageHeading } from "../../../hooks/useFocusHeading";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
+import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
+import { LabScopeNotice } from "../../../components/LabScopeNotice";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { serverMessage } from "../../../utils/errorMessage";
 import { useTranslation } from "../../../i18n";
 import { EquipmentInventoryService } from "./services/EquipmentInventoryService";
 import {
@@ -47,13 +54,77 @@ export function EquipmentInventoryPage() {
   const { t } = useTranslation("inventory");
   const { permissions } = useAuth();
   const canSeeHistory = permissions.includes(PERMISSIONS.AUDIT_VIEW);
+  const viewsEverySection = permissions.includes(PERMISSIONS.SECTIONS_VIEW_ALL);
 
-  // Menu links from each lab workspace (Task 11) append ?lab=MICRO|FP - a
-  // client-side filter on top of the already section-scoped list, same as
-  // the equipment/materials rows below.
-  const [searchParams] = useSearchParams();
-  const labParam = searchParams.get("lab");
-  const { sections } = useLaboratorySections();
+  // Menu links from each lab workspace (Task 11) append ?lab=MICRO|FP.
+  // An explicit ?lab= must be in the caller's authorised sections; otherwise we
+  // never fall back silently and never fetch rows for another scope.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawLabParam = searchParams.get("lab")?.trim() ?? "";
+  const urlRequestedLab = rawLabParam.length > 0 ? rawLabParam.toUpperCase() : null;
+  const myLabs = useMyLabs();
+  const { sections, loading: sectionsLoading, error: sectionsError, refreshError: sectionsRefreshError, reload: reloadSections } = useLaboratorySections();
+
+  // Dialog states
+  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
+  const [registerDirty, setRegisterDirty] = useState(false);
+  const [detailsItem, setDetailsItem] = useState<EquipmentItem | null>(null);
+  const [detailsDirty, setDetailsDirty] = useState(false);
+  const [historyFor, setHistoryFor] = useState<number | null>(null);
+
+  const closeRegisterDialog = useCallback(() => {
+    setIsRegisterOpen(false);
+    setEditingItem(null);
+    setRegisterDirty(false);
+  }, []);
+
+  const closeDetailsDialog = useCallback(() => {
+    setDetailsItem(null);
+    setDetailsDirty(false);
+  }, []);
+
+  const closeAllDialogs = useCallback(() => {
+    closeRegisterDialog();
+    closeDetailsDialog();
+    setHistoryFor(null);
+  }, [closeRegisterDialog, closeDetailsDialog]);
+
+  const anyDialogOpen = isRegisterOpen || detailsItem != null;
+  const anyDialogDirty = (isRegisterOpen && registerDirty) || (detailsItem != null && detailsDirty);
+
+  const switchGuard = useLabSwitchGuard({
+    requestedLab: urlRequestedLab,
+    dialogOpen: anyDialogOpen,
+    dialogDirty: anyDialogDirty,
+    onCloseDialog: closeAllDialogs,
+    setSearchParams
+  });
+  const requestedLab = switchGuard.effectiveRequestedLab;
+
+  const availableCodes = myLabs.codes;
+  const scopeLoading = myLabs.loading || sectionsLoading;
+  const scopeError = myLabs.error || sectionsError;
+  const scopeRefreshError = myLabs.refreshError || sectionsRefreshError;
+  const labParam = requestedLab && availableCodes.some((c) => c.toUpperCase() === requestedLab)
+    ? availableCodes.find((c) => c.toUpperCase() === requestedLab) ?? null
+    : null;
+  const scopeUnavailable = !scopeLoading && !scopeError && availableCodes.length > 0 && requestedLab !== null && labParam === null;
+  const scopeEmpty = !scopeLoading && !scopeError && availableCodes.length === 0;
+  const scopeReady = !scopeLoading && !scopeError && !scopeUnavailable && !scopeEmpty;
+  const showScopeNotice = !anyDialogDirty && (scopeError || scopeUnavailable || scopeEmpty);
+
+  const focusKey = scopeLoading
+    ? "loading"
+    : scopeError
+      ? "error"
+      : scopeUnavailable
+        ? `unavailable:${requestedLab ?? ""}`
+        : scopeEmpty
+          ? "empty"
+          : `ready:${labParam ?? "all"}`;
+  const requestFocusHeading = useFocusPageHeading(focusKey);
+
   const sectionCodeById = useMemo(
     () => new Map(sections.map((s) => [s.sectionId, s.sectionCode])),
     [sections]
@@ -62,11 +133,51 @@ export function EquipmentInventoryPage() {
     () => new Map(sections.map((s) => [s.sectionId, s.sectionName])),
     [sections]
   );
+  const activeScopeName = useMemo(() => {
+    if (labParam) {
+      return sections.find((s) => s.sectionCode === labParam)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === labParam)?.sectionName
+        ?? labParam;
+    }
+    if (viewsEverySection) {
+      return t("scope.allLabs", { ns: "common" });
+    }
+    if (availableCodes.length === 1) {
+      const only = availableCodes[0];
+      return sections.find((s) => s.sectionCode === only)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === only)?.sectionName
+        ?? only;
+    }
+    return t("scope.allAssigned", { ns: "common" });
+  }, [labParam, viewsEverySection, sections, myLabs.labs, availableCodes, t]);
+  const scopeOptions = useMemo(
+    () => availableCodes.map((code) => ({
+      code,
+      name: sections.find((s) => s.sectionCode === code)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === code)?.sectionName
+        ?? code
+    })),
+    [availableCodes, sections, myLabs.labs]
+  );
+  const selectScope = (nextCode: string) => {
+    requestFocusHeading();
+    setSearchParams((prev) => {
+      const copy = new URLSearchParams(prev);
+      copy.set("lab", nextCode);
+      return copy;
+    }, { replace: true });
+  };
+  const retryScope = () => {
+    requestFocusHeading();
+    if (myLabs.error) myLabs.reload();
+    if (sectionsError) reloadSections();
+  };
 
   const [activeTab, setActiveTab] = useState(0); // 0 = Equipment Register, 1 = Active Equipment
   const [items, setItems] = useState<EquipmentItem[] | null>(null);
   const [printList, setPrintList] = useState<EquipmentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scopeRefused, setScopeRefused] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
   // Filters & KPI state
@@ -85,12 +196,6 @@ export function EquipmentInventoryPage() {
     calibrationRange: textFilter(stateFilters, "calibrationRange")
   }), [stateFilters, stateSearch]);
 
-  // Dialog states
-  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
-  const [detailsItem, setDetailsItem] = useState<EquipmentItem | null>(null);
-  const [historyFor, setHistoryFor] = useState<number | null>(null);
-
   // ?equipmentId= (from Recent / Ctrl+K) opens that record's details once the list is loaded.
   const deepLinkedEquipment = useRef(false);
   const equipmentIdParam = searchParams.get("equipmentId");
@@ -101,13 +206,20 @@ export function EquipmentInventoryPage() {
     if (found) setDetailsItem(found);
   }, [items, equipmentIdParam]);
 
+  const loadControllerRef = useRef<AbortController | null>(null);
+
   const loadData = async () => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     try {
       setLoading(true);
       const [allEquipment, printEquipment] = await Promise.all([
         EquipmentInventoryService.getAll(),
         EquipmentInventoryService.getForPrint()
       ]);
+      if (controller.signal.aborted) return;
+      setScopeRefused(null);
       setItems(allEquipment);
       setPrintList(printEquipment);
 
@@ -117,16 +229,55 @@ export function EquipmentInventoryPage() {
           setDetailsItem(refreshed);
         }
       }
-    } catch {
-      setMessage({ text: t("equipment.page.loadError"), ok: false });
+    } catch (err: unknown) {
+      if (controller.signal.aborted) return;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 403) {
+        setScopeRefused(serverMessage(err) || t("scope.refusedFallback", { ns: "common" }));
+        setItems([]);
+        setPrintList([]);
+        setDetailsItem(null);
+        setHistoryFor(null);
+      } else {
+        setMessage({ text: t("equipment.page.loadError"), ok: false });
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
+  const handleRefresh = () => {
+    myLabs.reload({ silent: true });
+    reloadSections({ silent: true });
+    void loadData();
+  };
+
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!scopeReady) {
+      loadControllerRef.current?.abort();
+      if (!scopeLoading) {
+        if (!anyDialogDirty) {
+          setItems(null);
+          setPrintList([]);
+        }
+        if (isRegisterOpen && !registerDirty) closeRegisterDialog();
+        if (detailsItem != null && !detailsDirty) closeDetailsDialog();
+        if (!anyDialogDirty) setHistoryFor(null);
+      }
+      return;
+    }
+    setItems(null);
+    setDetailsItem(null);
+    setDetailsDirty(false);
+    setHistoryFor(null);
+    setScopeRefused(null);
+    if (!isRegisterOpen) setEditingItem(null);
+    void loadData();
+    return () => {
+      loadControllerRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeReady, scopeLoading, labParam]);
 
   const handleReset = () => {
     applyState(
@@ -149,12 +300,14 @@ export function EquipmentInventoryPage() {
     if (changed) setFilter(changed, newFilters[changed]);
   };
 
-  const filteredItems = useMemo(() => {
+  const scopeItems = useMemo(() => {
     if (!items) return [];
+    if (!labParam) return items;
+    return items.filter((item) => sectionCodeById.get(item.sectionId ?? -1) === labParam);
+  }, [items, labParam, sectionCodeById]);
 
-    return items.filter((item) => {
-      if (labParam && sectionCodeById.get(item.sectionId ?? -1) !== labParam) return false;
-
+  const filteredItems = useMemo(() => {
+    return scopeItems.filter((item) => {
       if (kpiFilter === "in_service" && item.status !== "InService") return false;
       if (kpiFilter === "out_of_service" && item.status !== "OutOfService" && item.status !== "Retired") return false;
       if (kpiFilter === "calibration_overdue" && !isEquipmentCalibrationOverdue(item)) return false;
@@ -194,7 +347,7 @@ export function EquipmentInventoryPage() {
 
       return true;
     });
-  }, [items, kpiFilter, filters, labParam, sectionCodeById]);
+  }, [scopeItems, kpiFilter, filters]);
 
   const openEdit = (eq: EquipmentItem) => {
     setEditingItem(eq);
@@ -250,6 +403,7 @@ export function EquipmentInventoryPage() {
       variant="contained"
       color="primary"
       startIcon={<AddIcon />}
+      disabled={!scopeReady || Boolean(scopeRefused)}
       onClick={() => {
         setEditingItem(null);
         setIsRegisterOpen(true);
@@ -261,6 +415,18 @@ export function EquipmentInventoryPage() {
   );
 
   const isFiltered = kpiFilter !== "all" || Object.values(filters).some((v) => v !== "");
+
+  if (showScopeNotice) {
+    return (
+      <LabPage title={t("equipment.page.title")} subtitle={t("equipment.page.subtitle")}>
+        {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
+        {scopeUnavailable && requestedLab && (
+          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={selectScope} />
+        )}
+        {scopeEmpty && <LabScopeNotice kind="empty" />}
+      </LabPage>
+    );
+  }
 
   return (
     <>
@@ -278,6 +444,11 @@ export function EquipmentInventoryPage() {
           }
           kpis={
             <>
+              {scopeReady && (
+                <Box sx={{ mb: 1 }}>
+                  <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />
+                </Box>
+              )}
               {/* Tabs Navigation: Equipment Register vs Active Equipment */}
               <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
                 <Tabs value={activeTab} onChange={(_, val) => setActiveTab(val)}>
@@ -287,7 +458,7 @@ export function EquipmentInventoryPage() {
               </Box>
               {activeTab === 0 && (
                 <EquipmentKpiCards
-                  items={items ?? []}
+                  items={scopeItems}
                   activeFilter={kpiFilter}
                   onFilterSelect={handleKpiSelect}
                   loading={loading || !items}
@@ -298,18 +469,29 @@ export function EquipmentInventoryPage() {
           filters={
             activeTab === 0 ? (
               <EquipmentFilterBar
-                items={items ?? []}
+                items={scopeItems}
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 onReset={handleReset}
                 extraActive={kpiFilter !== "all"}
                 resultCount={filteredItems.length}
-                onRefresh={loadData}
+                onRefresh={handleRefresh}
                 refreshing={loading}
               />
             ) : undefined
           }
         >
+          {scopeRefreshError && !scopeRefused && (
+            <Alert severity="error">
+              {t("scope.refreshError", { ns: "common" })}
+            </Alert>
+          )}
+          {scopeRefused && (
+            <Alert severity="error">
+              <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
+              {scopeRefused}
+            </Alert>
+          )}
           {message && (
             <Alert severity={message.ok ? "success" : "error"} onClose={() => setMessage(null)}>
               {message.text}
@@ -341,7 +523,7 @@ export function EquipmentInventoryPage() {
                 }
               />
             </Box>
-          ) : loading || !items ? (
+          ) : scopeRefused ? null : loading || !items ? (
             <TableSkeleton rows={8} cols={7} hasContainer={false} />
           ) : (
             /* Active Equipment View (Tab 1) */
@@ -360,7 +542,8 @@ export function EquipmentInventoryPage() {
       <EquipmentDetailsDialog
         open={detailsItem != null}
         equipment={detailsItem}
-        onClose={() => setDetailsItem(null)}
+        onClose={closeDetailsDialog}
+        onDirtyChange={setDetailsDirty}
         onEditEquipment={(eq) => {
           setEditingItem(eq);
           setIsRegisterOpen(true);
@@ -371,15 +554,24 @@ export function EquipmentInventoryPage() {
       {/* Register / Edit Modal Dialog */}
       <RegisterEquipmentDialog
         open={isRegisterOpen}
-        onClose={() => {
-          setIsRegisterOpen(false);
-          setEditingItem(null);
-        }}
+        onClose={closeRegisterDialog}
         onSuccess={(msg) => {
           setMessage({ text: msg, ok: true });
           loadData();
         }}
         editingItem={editingItem}
+        onDirtyChange={setRegisterDirty}
+        guardSearch={false}
+      />
+
+      <ConfirmationDialog
+        open={switchGuard.confirmDiscardOpen}
+        onCancel={switchGuard.cancelSwitch}
+        onConfirm={switchGuard.confirmSwitch}
+        title={t("scope.discardTitle", { ns: "common" })}
+        message={t("scope.discardMessage", { ns: "common" })}
+        confirmText={t("scope.discardConfirm", { ns: "common" })}
+        destructive
       />
 
       {/* Controlled Printable Document Table */}

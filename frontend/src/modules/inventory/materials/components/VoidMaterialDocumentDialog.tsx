@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, TextField, Alert, LinearProgress } from "@mui/material";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
@@ -13,14 +13,21 @@ interface Props {
   materialId: number;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function VoidMaterialDocumentDialog({ open, document, materialId, onClose, onSuccess }: Props) {
+export function VoidMaterialDocumentDialog({ open, document, materialId, onClose, onSuccess, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = open && reason.length > 0;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const handleSubmit = async () => {
     setReasonError(false);

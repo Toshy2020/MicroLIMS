@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Typography,
@@ -30,13 +30,15 @@ interface Props {
   initialSchedule?: EquipmentScheduleResponse | null;
   onSaved?: (schedule: EquipmentScheduleResponse) => void;
   onRecordCalibrationClick?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function EquipmentScheduleSection({
   equipment,
   initialSchedule,
   onSaved,
-  onRecordCalibrationClick
+  onRecordCalibrationClick,
+  onDirtyChange
 }: Props) {
   const { t } = useTranslation("inventory");
   const [calValue, setCalValue] = useState<string>(
@@ -78,25 +80,61 @@ export function EquipmentScheduleSection({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  const initialSnapshotRef = useRef(
+    JSON.stringify({
+      calValue: initialSchedule?.calibrationIntervalValue?.toString() ?? equipment.calibrationIntervalValue?.toString() ?? "",
+      calUnit: initialSchedule?.calibrationIntervalUnit ?? equipment.calibrationIntervalUnit ?? "",
+      lastCalibratedOn: initialSchedule?.lastCalibratedOn ?? equipment.lastCalibratedOn ?? "",
+      pmValue: initialSchedule?.pmIntervalValue?.toString() ?? equipment.pmIntervalValue?.toString() ?? "",
+      pmUnit: initialSchedule?.pmIntervalUnit ?? equipment.pmIntervalUnit ?? "",
+      lastPmOn: initialSchedule?.lastPmOn ?? equipment.lastPmOn ?? ""
+    })
+  );
+
   useEffect(() => {
     if (initialSchedule) {
-      setCalValue(initialSchedule.calibrationIntervalValue?.toString() ?? "");
-      setCalUnit(initialSchedule.calibrationIntervalUnit ?? "");
-      setLastCalibratedOn(initialSchedule.lastCalibratedOn ?? "");
-      setPmValue(initialSchedule.pmIntervalValue?.toString() ?? "");
-      setPmUnit(initialSchedule.pmIntervalUnit ?? "");
-      setLastPmOn(initialSchedule.lastPmOn ?? "");
+      const next = {
+        calValue: initialSchedule.calibrationIntervalValue?.toString() ?? "",
+        calUnit: initialSchedule.calibrationIntervalUnit ?? "",
+        lastCalibratedOn: initialSchedule.lastCalibratedOn ?? "",
+        pmValue: initialSchedule.pmIntervalValue?.toString() ?? "",
+        pmUnit: initialSchedule.pmIntervalUnit ?? "",
+        lastPmOn: initialSchedule.lastPmOn ?? ""
+      };
+      setCalValue(next.calValue);
+      setCalUnit(next.calUnit);
+      setLastCalibratedOn(next.lastCalibratedOn);
+      setPmValue(next.pmValue);
+      setPmUnit(next.pmUnit);
+      setLastPmOn(next.lastPmOn);
       setVersion(initialSchedule.version);
+      initialSnapshotRef.current = JSON.stringify(next);
     } else if (equipment) {
-      setCalValue(equipment.calibrationIntervalValue?.toString() ?? "");
-      setCalUnit(equipment.calibrationIntervalUnit ?? "");
-      setLastCalibratedOn(equipment.lastCalibratedOn ?? "");
-      setPmValue(equipment.pmIntervalValue?.toString() ?? "");
-      setPmUnit(equipment.pmIntervalUnit ?? "");
-      setLastPmOn(equipment.lastPmOn ?? "");
+      const next = {
+        calValue: equipment.calibrationIntervalValue?.toString() ?? "",
+        calUnit: equipment.calibrationIntervalUnit ?? "",
+        lastCalibratedOn: equipment.lastCalibratedOn ?? "",
+        pmValue: equipment.pmIntervalValue?.toString() ?? "",
+        pmUnit: equipment.pmIntervalUnit ?? "",
+        lastPmOn: equipment.lastPmOn ?? ""
+      };
+      setCalValue(next.calValue);
+      setCalUnit(next.calUnit);
+      setLastCalibratedOn(next.lastCalibratedOn);
+      setPmValue(next.pmValue);
+      setPmUnit(next.pmUnit);
+      setLastPmOn(next.lastPmOn);
       setVersion(equipment.version);
+      initialSnapshotRef.current = JSON.stringify(next);
     }
   }, [initialSchedule, equipment]);
+
+  const currentSnapshot = JSON.stringify({ calValue, calUnit, lastCalibratedOn, pmValue, pmUnit, lastPmOn });
+  const isDirty = currentSnapshot !== initialSnapshotRef.current;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const handleSave = async () => {
     setError(null);
@@ -179,6 +217,8 @@ export function EquipmentScheduleSection({
     try {
       const res = await EquipmentPlanService.saveSchedule(equipment.id, payload, version);
       setVersion(res.version);
+      initialSnapshotRef.current = currentSnapshot;
+      onDirtyChange?.(false);
       if (!onSaved) {
         setSuccess(t("equipment.schedule.savedSuccess"));
       }

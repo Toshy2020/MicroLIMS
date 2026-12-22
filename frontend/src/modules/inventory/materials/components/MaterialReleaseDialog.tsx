@@ -13,6 +13,7 @@ interface MaterialReleaseDialogProps {
   material: MaterialItem | null;
   onClose: () => void;
   onSuccess: (message: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // Release gate for a lot in a category that needs approval before use. The server refuses the
@@ -27,13 +28,19 @@ function buildMeaning(tf: TFunction, label: string, approved: boolean, comment: 
   return comment ? tf("materials.release.meaningApproveComment", { label, comment }) : tf("materials.release.meaningApprove", { label });
 }
 
-export function MaterialReleaseDialog({ open, material, onClose, onSuccess }: MaterialReleaseDialogProps) {
+export function MaterialReleaseDialog({ open, material, onClose, onSuccess, onDirtyChange }: MaterialReleaseDialogProps) {
   const { t } = useTranslation("inventory");
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [comment, setComment] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
   const approved = decision === "approve";
   const meaning = useSignatureMeaning(open && signatureOpen && material ? (approved ? "Approved" : "Rejected") : null);
+
+  const isDirty = open && (decision !== "approve" || comment.length > 0 || signatureOpen);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   useEffect(() => {
     if (open) {

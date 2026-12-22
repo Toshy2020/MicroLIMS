@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Box,
@@ -20,6 +20,7 @@ import { useMyLabs } from "../../../../hooks/useMyLabs";
 import { useLaboratorySections } from "../../../../hooks/useLaboratorySections";
 import { DateField } from "../../../../components/DateField";
 import { useTranslation } from "../../../../i18n";
+import { DraftGuard } from "../../../../components/DraftGuard";
 
 const STATUS_VALUES: EquipmentStatus[] = ["InService", "OutOfService", "Retired"];
 
@@ -28,6 +29,8 @@ interface RegisterEquipmentDialogProps {
   onClose: () => void;
   onSuccess: (message: string) => void;
   editingItem: EquipmentItem | null;
+  onDirtyChange?: (dirty: boolean) => void;
+  guardSearch?: boolean;
 }
 
 const INITIAL_FORM: EquipmentFormState = {
@@ -47,7 +50,9 @@ export function RegisterEquipmentDialog({
   open,
   onClose,
   onSuccess,
-  editingItem
+  editingItem,
+  onDirtyChange,
+  guardSearch = true
 }: RegisterEquipmentDialogProps) {
   const theme = useTheme();
   const { t } = useTranslation("inventory");
@@ -61,13 +66,56 @@ export function RegisterEquipmentDialog({
   // `labs` array doesn't always carry a real membership row for an admin.
   const { codes: myLabCodes } = useMyLabs();
   const { sections } = useLaboratorySections();
-  const myLabSections = sections.filter((s) => myLabCodes.includes(s.sectionCode));
+  const myLabSections = useMemo(
+    () => sections.filter((s) => myLabCodes.includes(s.sectionCode)),
+    [sections, myLabCodes]
+  );
+
+  // Keep the options list valid for an open editing record whose server section
+  // might not be present in an asynchronously-updated myLabSections list.
+  const sectionOptions = useMemo(() => {
+    if (editingItem?.sectionId != null && !myLabSections.some((s) => s.sectionId === editingItem.sectionId)) {
+      const serverSection = sections.find((s) => s.sectionId === editingItem.sectionId);
+      if (serverSection) return [serverSection, ...myLabSections];
+      return [
+        {
+          sectionId: editingItem.sectionId,
+          sectionCode: "",
+          sectionName: t("equipment.registerDialog.laboratory"),
+          departmentId: 0,
+          departmentCode: "",
+          departmentName: ""
+        },
+        ...myLabSections
+      ];
+    }
+    return myLabSections;
+  }, [editingItem?.sectionId, myLabSections, sections, t]);
+
+  const initialSnapshotRef = useRef<string>(JSON.stringify(INITIAL_FORM));
+  const wasOpenRef = useRef(false);
+  const lastEditIdRef = useRef<number | null>(null);
 
   const isStatusChanged = editingItem != null && form.status !== editingItem.status;
+  const isDirty = open && JSON.stringify(form) !== initialSnapshotRef.current;
 
   useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  // Initialize form ONLY when the dialog transitions open or switches record.
+  // Never wipe unsaved input when lab/section lookups finish or change mid-edit.
+  useEffect(() => {
+    const editId = editingItem?.id ?? null;
+    const justOpened = open && !wasOpenRef.current;
+    const switchedRecord = open && editId !== lastEditIdRef.current;
+    wasOpenRef.current = open;
+    lastEditIdRef.current = editId;
+
+    if (!justOpened && !switchedRecord) return;
+
     if (editingItem) {
-      setForm({
+      const next: EquipmentFormState = {
         instrumentType: editingItem.instrumentType,
         manufacturerName: editingItem.manufacturerName ?? "",
         serialNumber: editingItem.serialNumber ?? "",
@@ -78,19 +126,29 @@ export function RegisterEquipmentDialog({
         status: editingItem.status,
         statusChangeComment: "",
         sectionId: editingItem.sectionId ?? ""
-      });
+      };
+      setForm(next);
+      initialSnapshotRef.current = JSON.stringify(next);
     } else {
-      setForm({
+      const next: EquipmentFormState = {
         ...INITIAL_FORM,
         sectionId: myLabSections.length === 1 ? myLabSections[0].sectionId : ""
-      });
+      };
+      setForm(next);
+      initialSnapshotRef.current = JSON.stringify(next);
     }
     setError(null);
-    // myLabSections is intentionally left out - it's derived from data that
-    // loads asynchronously after this effect's first run, and re-running on
-    // its every reference change would fight the user's own selection.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingItem, open, myLabCodes.join(","), sections.length]);
+  }, [editingItem, open, myLabSections]);
+
+  // For a NEW record only: once sections load, pre-select the single lab if the
+  // user has not yet chosen a lab or edited any field.
+  useEffect(() => {
+    if (!open || editingItem || form.sectionId !== "" || myLabSections.length !== 1) return;
+    if (JSON.stringify(form) !== initialSnapshotRef.current) return;
+    const next: EquipmentFormState = { ...form, sectionId: myLabSections[0].sectionId };
+    setForm(next);
+    initialSnapshotRef.current = JSON.stringify(next);
+  }, [open, editingItem, form, myLabSections]);
 
   const handleSave = async () => {
     setError(null);
@@ -131,6 +189,7 @@ export function RegisterEquipmentDialog({
         await EquipmentInventoryService.create(payload);
         onSuccess(t("equipment.registerDialog.createdSuccess"));
       }
+      onDirtyChange?.(false);
       onClose();
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string; error?: string } }; message?: string };
@@ -141,6 +200,14 @@ export function RegisterEquipmentDialog({
   };
 
   return (
+    <>
+    <DraftGuard
+      dirty={isDirty}
+      guardSearch={guardSearch}
+      title={t("scope.discardTitle", { ns: "common" })}
+      message={t("scope.discardMessage", { ns: "common" })}
+      confirmText={t("scope.discardConfirm", { ns: "common" })}
+    />
     <FloatingDialog
       open={open}
       onClose={onClose}
@@ -246,12 +313,12 @@ export function RegisterEquipmentDialog({
             onChange={(e) => setForm({ ...form, sectionId: e.target.value === "" ? "" : Number(e.target.value) })}
             inputProps={{ "aria-label": t("equipment.registerDialog.laboratory") }}
           >
-            {myLabSections.length === 0 && (
+            {sectionOptions.length === 0 && (
               <MenuItem disabled value="">
                 <em>{t("equipment.registerDialog.noLaboratory")}</em>
               </MenuItem>
             )}
-            {myLabSections.map((s) => (
+            {sectionOptions.map((s) => (
               <MenuItem key={s.sectionId} value={s.sectionId}>
                 {s.sectionName}
               </MenuItem>
@@ -309,5 +376,6 @@ export function RegisterEquipmentDialog({
         </Box>
       )}
     </FloatingDialog>
+    </>
   );
 }

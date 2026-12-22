@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -27,9 +27,10 @@ interface Props {
   materialId: number;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function UploadMaterialDocumentDialog({ open, materialId, onClose, onSuccess }: Props) {
+export function UploadMaterialDocumentDialog({ open, materialId, onClose, onSuccess, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const fileRef = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState<MaterialDocumentType>("COA");
@@ -37,6 +38,12 @@ export function UploadMaterialDocumentDialog({ open, materialId, onClose, onSucc
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = open && (file !== null || docType !== "COA");
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] ?? null;

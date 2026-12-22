@@ -149,6 +149,7 @@ describe("MaterialsPage register", () => {
       { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
     ];
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue(sections);
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue(sections);
     vi.mocked(getMySections).mockResolvedValue(sections);
     vi.mocked(tableViewService.list).mockResolvedValue([]);
   });

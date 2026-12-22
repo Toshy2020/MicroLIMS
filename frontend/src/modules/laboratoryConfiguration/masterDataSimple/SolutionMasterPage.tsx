@@ -11,14 +11,21 @@ import {
   Chip,
   Stack,
   Tooltip,
-  Alert
+  Alert,
+  AlertTitle
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import WavesOutlinedIcon from "@mui/icons-material/WavesOutlined";
 import OpacityOutlinedIcon from "@mui/icons-material/OpacityOutlined";
 import ScaleOutlinedIcon from "@mui/icons-material/ScaleOutlined";
 import { LabPage, FilterBar, RegisterTable, RegisterColumn } from "../../../components/lab";
+import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
+import { LabScopeNotice } from "../../../components/LabScopeNotice";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { StatusBadge } from "../../../components/StatusBadge";
+import { useAuth } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
+import { serverMessage } from "../../../utils/errorMessage";
 import { toast } from "sonner";
 import { useTranslation } from "../../../i18n";
 import {
@@ -31,20 +38,26 @@ import {
   MaterialMasterEntry
 } from "./services/MaterialMasterService";
 import { useLaboratorySections } from "../../../hooks/useLaboratorySections";
-import { getMySections, LaboratorySection } from "../../../services/laboratorySectionService";
+import { useMyLabs } from "../../../hooks/useMyLabs";
+import { useLabSwitchGuard } from "../../../hooks/useLabSwitchGuard";
+import { useFocusPageHeading } from "../../../hooks/useFocusHeading";
 import { SolutionMasterDialog } from "./solutionMaster/SolutionMasterDialog";
 import { ReasonDialog } from "./solutionMaster/ReasonDialog";
 import { formatCount } from "../../../utils/formatCount";
 
 export function SolutionMasterPage() {
   const { t } = useTranslation("masterData");
-  const { sections, sectionName } = useLaboratorySections();
+  const { permissions } = useAuth();
+  const viewsEverySection = permissions.includes(PERMISSIONS.SECTIONS_VIEW_ALL);
+  const canConfigureAll = permissions.includes(PERMISSIONS.SECTIONS_CONFIGURE_ALL);
+  const { sections, sectionName, loading: sectionsLoading, error: sectionsError, refreshError: sectionsRefreshError, reload: reloadSections } = useLaboratorySections();
+  const myLabs = useMyLabs();
 
-  const [solutions, setSolutions] = useState<SolutionMaster[]>([]);
+  const [solutions, setSolutions] = useState<SolutionMaster[] | null>(null);
   const [materialMasters, setMaterialMasters] = useState<MaterialMasterEntry[]>([]);
-  const [mySections, setMySections] = useState<LaboratorySection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [scopeRefused, setScopeRefused] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,21 +65,10 @@ export function SolutionMasterPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [sectionFilter, setSectionFilter] = useState<string>("ALL");
 
-  // Menu links from a laboratory area append ?lab=MICRO to preselect that lab's section;
-  // it is only a starting filter, the person can change it.
-  const [searchParams] = useSearchParams();
-  const labParam = searchParams.get("lab");
-  const labPreselected = useRef(false);
-  useEffect(() => {
-    if (!labParam || labPreselected.current || sections.length === 0) return;
-    const found = sections.find((s) => s.sectionCode === labParam);
-    if (found) setSectionFilter(String(found.sectionId));
-    labPreselected.current = true;
-  }, [labParam, sections]);
-
   // Create / Edit Dialog State
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<SolutionMaster | null>(null);
+  const [dialogDirty, setDialogDirty] = useState(false);
 
   // Activate / Deactivate Toggle Dialog with Reason
   const [solutionToToggle, setSolutionToToggle] = useState<SolutionMaster | null>(null);
@@ -74,30 +76,195 @@ export function SolutionMasterPage() {
   const [togglingActive, setTogglingActive] = useState(false);
   const [toggleError, setToggleError] = useState<string | null>(null);
 
+  const closeDialog = useCallback(() => {
+    setDialogOpen(false);
+    setEditingEntry(null);
+    setDialogDirty(false);
+  }, []);
+
+  const closeToggleDialog = useCallback(() => {
+    setSolutionToToggle(null);
+    setToggleReason("");
+    setToggleError(null);
+  }, []);
+
+  const closeAllDialogs = useCallback(() => {
+    closeDialog();
+    closeToggleDialog();
+  }, [closeDialog, closeToggleDialog]);
+
+  const toggleDirty = Boolean(solutionToToggle) && toggleReason.length > 0;
+  const anyDialogOpen = dialogOpen || Boolean(solutionToToggle);
+  const anyDialogDirty = (dialogOpen && dialogDirty) || toggleDirty;
+
+  // Menu links from a laboratory area append ?lab=MICRO to preselect that lab's section.
+  // An explicit ?lab= that is not in the caller's authorised sections shows an unavailable
+  // notice and fetches nothing for another scope.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawLabParam = searchParams.get("lab")?.trim() ?? "";
+  const urlRequestedLab = rawLabParam.length > 0 ? rawLabParam.toUpperCase() : null;
+
+  const switchGuard = useLabSwitchGuard({
+    requestedLab: urlRequestedLab,
+    dialogOpen: anyDialogOpen,
+    dialogDirty: anyDialogDirty,
+    onCloseDialog: closeAllDialogs,
+    setSearchParams
+  });
+  const requestedLab = switchGuard.effectiveRequestedLab;
+
+  const mySections = myLabs.labs;
+  const availableCodes = useMemo(() => {
+    if (viewsEverySection || canConfigureAll) {
+      return Array.from(new Set([...myLabs.codes, ...sections.map((s) => s.sectionCode)]));
+    }
+    return myLabs.codes;
+  }, [viewsEverySection, canConfigureAll, myLabs.codes, sections]);
+
+  const scopeLoading = myLabs.loading || sectionsLoading;
+  const scopeError = myLabs.error || sectionsError;
+  const scopeRefreshError = myLabs.refreshError || sectionsRefreshError;
+  const labParam = requestedLab && availableCodes.some((c) => c.toUpperCase() === requestedLab)
+    ? availableCodes.find((c) => c.toUpperCase() === requestedLab) ?? null
+    : null;
+  const scopeUnavailable = !scopeLoading && !scopeError && availableCodes.length > 0 && requestedLab !== null && labParam === null;
+  const scopeEmpty = !scopeLoading && !scopeError && availableCodes.length === 0 && !canConfigureAll && !viewsEverySection;
+  const scopeReady = !scopeLoading && !scopeError && !scopeUnavailable && !scopeEmpty;
+  const showScopeNotice = !anyDialogDirty && (scopeError || scopeUnavailable || scopeEmpty);
+
+  const focusKey = scopeLoading
+    ? "loading"
+    : scopeError
+      ? "error"
+      : scopeUnavailable
+        ? `unavailable:${requestedLab ?? ""}`
+        : scopeEmpty
+          ? "empty"
+          : `ready:${labParam ?? "all"}`;
+  const requestFocusHeading = useFocusPageHeading(focusKey);
+
+  const prevLabParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (labParam === null && prevLabParamRef.current !== null) {
+      setSectionFilter("ALL");
+      prevLabParamRef.current = null;
+      return;
+    }
+    if (!labParam || sections.length === 0) return;
+    if (prevLabParamRef.current !== labParam) {
+      const found = sections.find((s) => s.sectionCode === labParam);
+      if (found) setSectionFilter(String(found.sectionId));
+      prevLabParamRef.current = labParam;
+    }
+  }, [labParam, sections]);
+
+  const scopeOptions = useMemo(
+    () => availableCodes.map((code) => ({
+      code,
+      name: sections.find((s) => s.sectionCode === code)?.sectionName
+        ?? mySections.find((s) => s.sectionCode === code)?.sectionName
+        ?? code
+    })),
+    [availableCodes, sections, mySections]
+  );
+
+  // Label comes from the section filter only so it always matches the visible rows.
+  const activeScopeName = useMemo(() => {
+    if (sectionFilter !== "ALL") {
+      const sec = sections.find((s) => String(s.sectionId) === sectionFilter)
+        ?? mySections.find((s) => String(s.sectionId) === sectionFilter);
+      if (sec?.sectionName) return sec.sectionName;
+    }
+    if (viewsEverySection) {
+      return t("scope.allLabs", { ns: "common" });
+    }
+    return t("scope.allAssigned", { ns: "common" });
+  }, [sectionFilter, sections, mySections, viewsEverySection, t]);
+
+  const activeScopeCode = useMemo(() => {
+    if (sectionFilter === "ALL") return undefined;
+    return sections.find((s) => String(s.sectionId) === sectionFilter)?.sectionCode
+      ?? mySections.find((s) => String(s.sectionId) === sectionFilter)?.sectionCode;
+  }, [sectionFilter, sections, mySections]);
+
+  const selectScope = (nextCode: string) => {
+    requestFocusHeading();
+    setSearchParams((prev) => {
+      const copy = new URLSearchParams(prev);
+      copy.set("lab", nextCode);
+      return copy;
+    }, { replace: true });
+  };
+  const retryScope = () => {
+    requestFocusHeading();
+    if (myLabs.error) myLabs.reload();
+    if (sectionsError) reloadSections();
+  };
+
+  const loadControllerRef = useRef<AbortController | null>(null);
+
   const loadData = useCallback(async () => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const [solutionData, materialData, mySecData] = await Promise.all([
+      const [solutionData, materialData] = await Promise.all([
         SolutionMasterService.getAll(),
-        MaterialMasterService.getAll(undefined, true),
-        getMySections().catch(() => [])
+        MaterialMasterService.getAll(undefined, true)
       ]);
+      if (controller.signal.aborted) return;
+      setScopeRefused(null);
       setSolutions(Array.isArray(solutionData) ? solutionData : []);
       setMaterialMasters(Array.isArray(materialData) ? materialData : []);
-      setMySections(Array.isArray(mySecData) ? mySecData : []);
     } catch (err: unknown) {
-      console.error("Failed to load solution masters:", err);
-      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
-      setError(errorObj.response?.data?.message ?? errorObj.message ?? t("solutionMasterPage.loadError"));
+      if (controller.signal.aborted) return;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 403) {
+        setScopeRefused(serverMessage(err) || t("scope.refusedFallback", { ns: "common" }));
+        setSolutions([]);
+        setMaterialMasters([]);
+        setSolutionToToggle(null);
+      } else {
+        console.error("Failed to load solution masters:", err);
+        const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+        setError(errorObj.response?.data?.message ?? errorObj.message ?? t("solutionMasterPage.loadError"));
+        // A failed first load ends the loading rows; a failed refresh keeps the rows already shown.
+        setSolutions((shown) => shown ?? []);
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [t]);
 
+  const handleRefresh = () => {
+    myLabs.reload({ silent: true });
+    reloadSections({ silent: true });
+    void loadData();
+  };
+
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!scopeReady) {
+      loadControllerRef.current?.abort();
+      if (!scopeLoading) {
+        if (!anyDialogDirty) {
+          setSolutions(null);
+          setMaterialMasters([]);
+        }
+        if (dialogOpen && !dialogDirty) closeDialog();
+        if (solutionToToggle && !toggleDirty) closeToggleDialog();
+      }
+      return;
+    }
+    setSolutions(null);
+    setScopeRefused(null);
+    void loadData();
+    return () => {
+      loadControllerRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeReady, scopeLoading, labParam, loadData]);
 
   const handleOpenAdd = () => {
     setEditingEntry(null);
@@ -149,6 +316,7 @@ export function SolutionMasterPage() {
   };
 
   const filteredSolutions = useMemo(() => {
+    if (!solutions) return [];
     return solutions.filter((sol) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -198,7 +366,7 @@ export function SolutionMasterPage() {
   };
 
   const addButton = (
-    <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenAdd} sx={{ fontWeight: 600, textTransform: "none" }}>
+    <Button variant="contained" startIcon={<AddIcon />} disabled={!scopeReady || Boolean(scopeRefused)} onClick={handleOpenAdd} sx={{ fontWeight: 600, textTransform: "none" }}>
       {t("solutionMasterPage.addSolution")}
     </Button>
   );
@@ -313,18 +481,37 @@ export function SolutionMasterPage() {
   const filtersActive =
     Boolean(searchQuery.trim()) || typeFilter !== "ALL" || statusFilter !== "ALL" || sectionFilter !== "ALL";
 
+  if (showScopeNotice) {
+    return (
+      <LabPage title={t("solutionMasterPage.title")} subtitle={t("solutionMasterPage.subtitle")}>
+        {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
+        {scopeUnavailable && requestedLab && (
+          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={selectScope} />
+        )}
+        {scopeEmpty && <LabScopeNotice kind="empty" />}
+      </LabPage>
+    );
+  }
+
   return (
     <LabPage
       title={t("solutionMasterPage.title")}
       subtitle={t("solutionMasterPage.subtitle")}
       actions={addButton}
+      kpis={
+        scopeReady ? (
+          <Box>
+            <LabScopeIndicator laboratoryName={activeScopeName} code={activeScopeCode} />
+          </Box>
+        ) : undefined
+      }
       filters={
         <FilterBar
           search={searchQuery}
           onSearch={setSearchQuery}
           placeholder={t("solutionMasterPage.searchPlaceholder")}
           resultCount={filteredSolutions.length}
-          onRefresh={loadData}
+          onRefresh={handleRefresh}
           refreshing={loading}
         >
           <FormControl size="small" sx={{ minWidth: 160 }}>
@@ -375,13 +562,24 @@ export function SolutionMasterPage() {
         </FilterBar>
       }
     >
+      {scopeRefreshError && !scopeRefused && (
+        <Alert severity="error">
+          {t("scope.refreshError", { ns: "common" })}
+        </Alert>
+      )}
+      {scopeRefused && (
+        <Alert severity="error">
+          <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
+          {scopeRefused}
+        </Alert>
+      )}
       {error && <Alert severity="error">{error}</Alert>}
 
       <RegisterTable
         columns={tableColumns}
         rows={filteredSolutions}
         getRowId={(sol) => sol.id}
-        loading={loading}
+        loading={loading || solutions === null}
         onRowClick={handleOpenEdit}
         rowActions={(sol) => [
           { label: t("common.edit"), onClick: () => handleOpenEdit(sol) },
@@ -404,13 +602,25 @@ export function SolutionMasterPage() {
       <SolutionMasterDialog
         open={dialogOpen}
         editingEntry={editingEntry}
-        solutions={solutions}
+        solutions={solutions ?? []}
         materialMasters={materialMasters}
         sections={sections}
         mySections={mySections}
-        onClose={() => setDialogOpen(false)}
+        onClose={closeDialog}
         onSuccess={loadData}
         resolveSectionDisplay={resolveSectionDisplay}
+        onDirtyChange={setDialogDirty}
+        guardSearch={false}
+      />
+
+      <ConfirmationDialog
+        open={switchGuard.confirmDiscardOpen}
+        onCancel={switchGuard.cancelSwitch}
+        onConfirm={switchGuard.confirmSwitch}
+        title={t("scope.discardTitle", { ns: "common" })}
+        message={t("scope.discardMessage", { ns: "common" })}
+        confirmText={t("scope.discardConfirm", { ns: "common" })}
+        destructive
       />
 
       {/* Activate / Deactivate Confirmation Dialog with Reason */}

@@ -123,12 +123,10 @@ beforeEach(() => {
     rows = [...rows, createdLot];
     return createdLot;
   });
-  vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
-    { sectionId: 1, sectionCode: "MICRO", sectionName: "Micro", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
-  ]);
-  vi.mocked(getMySections).mockResolvedValue([
-    { sectionId: 1, sectionCode: "MICRO", sectionName: "Micro", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
-  ]);
+  const microSection = { sectionId: 1, sectionCode: "MICRO", sectionName: "Micro", departmentId: 1, departmentCode: "QC", departmentName: "QC" };
+  vi.mocked(laboratorySectionService.getSections).mockResolvedValue([microSection]);
+  vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([microSection]);
+  vi.mocked(getMySections).mockResolvedValue([microSection]);
   vi.mocked(EquipmentInventoryService.getAll).mockResolvedValue([]);
   vi.mocked(MaterialMasterService.getAll).mockResolvedValue([
     {
@@ -151,7 +149,9 @@ afterEach(() => {
 });
 
 async function receiveChemicalLot(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "Add to Stock" }));
+  const addButton = await screen.findByRole("button", { name: "Add to Stock" });
+  await waitFor(() => expect(addButton.hasAttribute("disabled")).toBe(false));
+  await user.click(addButton);
   const dialog = await screen.findByRole("dialog");
 
   await waitFor(() => {

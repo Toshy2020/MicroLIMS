@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Box,
   Alert,
   Typography
 } from "@mui/material";
 import { FormDialog } from "../../../../components/lab";
+import { DraftGuard } from "../../../../components/DraftGuard";
 import { toast } from "sonner";
 import { useTranslation } from "../../../../i18n";
 import { RecordChangedBanner } from "../../../../components/RecordChangedBanner";
@@ -50,6 +51,8 @@ export interface SolutionMasterDialogProps {
   onClose: () => void;
   onSuccess: () => void;
   resolveSectionDisplay: (secId: number, secNameProp?: string) => string;
+  onDirtyChange?: (dirty: boolean) => void;
+  guardSearch?: boolean;
 }
 
 export function SolutionMasterDialog({
@@ -61,7 +64,9 @@ export function SolutionMasterDialog({
   mySections,
   onClose,
   onSuccess,
-  resolveSectionDisplay
+  resolveSectionDisplay,
+  onDirtyChange,
+  guardSearch = true
 }: SolutionMasterDialogProps) {
   const { t } = useTranslation("masterData");
   const [form, setForm] = useState<SolutionFormState>(() =>
@@ -82,17 +87,27 @@ export function SolutionMasterDialog({
   // "changed by someone else" banner replaces it, so the next save carries the new version.
   const [reloadedEntry, setReloadedEntry] = useState<SolutionMaster | null>(null);
   useEffect(() => setReloadedEntry(null), [editingEntry]);
-  const loadedEntry = reloadedEntry ?? editingEntry;
-  const formIsDirty = loadedEntry
-    ? JSON.stringify(form) !== JSON.stringify(solutionEntityToFormState(loadedEntry))
-    : false;
+  const initialSnapshotRef = useRef<string>(
+    JSON.stringify(
+      editingEntry
+        ? solutionEntityToFormState(editingEntry)
+        : createInitialSolutionFormState(mySections.length === 1 ? mySections[0].sectionId : "")
+    )
+  );
+  const formIsDirty = open && JSON.stringify(form) !== initialSnapshotRef.current;
+
+  useEffect(() => {
+    onDirtyChange?.(formIsDirty);
+  }, [formIsDirty, onDirtyChange]);
 
   const reloadLatest = async () => {
     if (!editingEntry) return;
     try {
       const fresh = await SolutionMasterService.getById(editingEntry.id);
       setReloadedEntry(fresh);
-      setForm(solutionEntityToFormState(fresh));
+      const nextForm = solutionEntityToFormState(fresh);
+      setForm(nextForm);
+      initialSnapshotRef.current = JSON.stringify(nextForm);
       setFieldErrors({});
       setDialogError(null);
     } catch {
@@ -100,21 +115,34 @@ export function SolutionMasterDialog({
     }
   };
 
+  const wasOpenRef = useRef(false);
+  const lastEditIdRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (open) {
-      if (editingEntry) {
-        setForm(solutionEntityToFormState(editingEntry));
-      } else {
-        const defaultSecId = mySections.length === 1 ? mySections[0].sectionId : "";
-        setForm(createInitialSolutionFormState(defaultSecId));
-      }
-      setDialogError(null);
-      setFieldErrors({});
-      setSaving(false);
-      setSaveReasonDialogOpen(false);
-      setSaveReason("");
-      setPendingSavePayload(null);
+    const editId = editingEntry?.id ?? null;
+    const justOpened = open && !wasOpenRef.current;
+    const switchedRecord = open && editId !== lastEditIdRef.current;
+    wasOpenRef.current = open;
+    lastEditIdRef.current = editId;
+
+    if (!justOpened && !switchedRecord) return;
+
+    if (editingEntry) {
+      const nextForm = solutionEntityToFormState(editingEntry);
+      setForm(nextForm);
+      initialSnapshotRef.current = JSON.stringify(nextForm);
+    } else {
+      const defaultSecId = mySections.length === 1 ? mySections[0].sectionId : "";
+      const nextForm = createInitialSolutionFormState(defaultSecId);
+      setForm(nextForm);
+      initialSnapshotRef.current = JSON.stringify(nextForm);
     }
+    setDialogError(null);
+    setFieldErrors({});
+    setSaving(false);
+    setSaveReasonDialogOpen(false);
+    setSaveReason("");
+    setPendingSavePayload(null);
   }, [open, editingEntry, mySections]);
 
   const currentSectionId = useMemo(() => {
@@ -222,6 +250,7 @@ export function SolutionMasterDialog({
     try {
       await SolutionMasterService.create(payload);
       toast.success(t("solutionMaster.dialog.createdToast", { name: payload.name }));
+      onDirtyChange?.(false);
       onClose();
       onSuccess();
     } catch (err: unknown) {
@@ -245,6 +274,7 @@ export function SolutionMasterDialog({
       toast.success(t("solutionMaster.dialog.updatedToast", { name: editingEntry.name }));
       setSaveReasonDialogOpen(false);
       setPendingSavePayload(null);
+      onDirtyChange?.(false);
       onClose();
       onSuccess();
     } catch (err: unknown) {
@@ -258,6 +288,7 @@ export function SolutionMasterDialog({
 
   return (
     <>
+      <DraftGuard dirty={formIsDirty} guardSearch={guardSearch} />
       <FormDialog
         open={open}
         title={editingEntry ? t("solutionMaster.dialog.editTitle", { name: editingEntry.name }) : t("solutionMaster.dialog.addTitle")}

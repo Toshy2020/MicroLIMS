@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box, Paper, Stack, Typography, TextField, Button, Alert,
   Grid, CircularProgress, useTheme
@@ -61,52 +61,112 @@ export function ActiveEquipmentView({ onOpenDetails, labSectionId }: ActiveEquip
   const [loadingWhere, setLoadingWhere] = useState(false);
 
   // Load Active Equipment List on mount
+  const activeControllerRef = useRef<AbortController | null>(null);
+  const activeGenRef = useRef(0);
+  const detailsControllerRef = useRef<AbortController | null>(null);
+  const historyControllerRef = useRef<AbortController | null>(null);
+  const whereControllerRef = useRef<AbortController | null>(null);
+  const activitiesGenRef = useRef(0);
+  const historyGenRef = useRef(0);
+  const whereGenRef = useRef(0);
+  const prevLabSectionIdRef = useRef(labSectionId);
+
   const loadActiveEquipment = async () => {
+    activeControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    const gen = ++activeGenRef.current;
     try {
       setLoadingActive(true);
-      setAllEquipment(await EquipmentInventoryService.getActiveEquipment());
+      const data = await EquipmentInventoryService.getActiveEquipment();
+      if (!controller.signal.aborted && gen === activeGenRef.current) setAllEquipment(data);
     } catch {
       // Error handled
     } finally {
-      setLoadingActive(false);
+      if (gen === activeGenRef.current) setLoadingActive(false);
     }
   };
 
   useEffect(() => {
-    loadActiveEquipment();
+    void loadActiveEquipment();
+    return () => {
+      activeControllerRef.current?.abort();
+      detailsControllerRef.current?.abort();
+      historyControllerRef.current?.abort();
+      whereControllerRef.current?.abort();
+    };
   }, []);
 
-  // Keep the selection inside the visible (lab-filtered) list.
+  // Clear "Where is it?" search state when the laboratory scope changes.
+  useEffect(() => {
+    if (prevLabSectionIdRef.current === labSectionId) return;
+    prevLabSectionIdRef.current = labSectionId;
+    whereControllerRef.current?.abort();
+    whereGenRef.current += 1;
+    setWhereResult(null);
+    setWhereQuery("");
+    setLoadingWhere(false);
+  }, [labSectionId]);
+
+  // Keep the selection inside the visible (lab-filtered) list and clear stale
+  // activities/history when the laboratory scope changes.
   useEffect(() => {
     if (!activeEquipment.some((eq) => eq.id === selectedEqId)) {
+      detailsControllerRef.current?.abort();
+      historyControllerRef.current?.abort();
+      activitiesGenRef.current += 1;
+      historyGenRef.current += 1;
+      setActivities([]);
+      setHistoryResults(null);
+      setLoadingActivities(false);
+      setLoadingHistory(false);
       setSelectedEqId(activeEquipment[0]?.id ?? null);
     }
-  }, [activeEquipment]);
+  }, [activeEquipment, selectedEqId]);
 
   // Load active activities when selected equipment changes
   useEffect(() => {
+    detailsControllerRef.current?.abort();
+    historyControllerRef.current?.abort();
+    const controller = new AbortController();
+    detailsControllerRef.current = controller;
     if (selectedEqId) {
-      loadActivitiesForEquipment(selectedEqId);
-      loadHistoryForEquipment(selectedEqId);
+      void loadActivitiesForEquipment(selectedEqId, controller.signal);
+      void loadHistoryForEquipment(selectedEqId, controller.signal);
     } else {
+      activitiesGenRef.current += 1;
+      historyGenRef.current += 1;
       setActivities([]);
       setHistoryResults(null);
+      setLoadingActivities(false);
+      setLoadingHistory(false);
     }
+    return () => {
+      controller.abort();
+      historyControllerRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEqId]);
 
-  const loadActivitiesForEquipment = async (eqId: number) => {
+  const loadActivitiesForEquipment = async (eqId: number, signal?: AbortSignal) => {
+    const gen = ++activitiesGenRef.current;
     try {
       setLoadingActivities(true);
       const acts = await EquipmentInventoryService.getActiveActivities(eqId);
-      setActivities(acts);
+      if (!signal?.aborted && gen === activitiesGenRef.current) setActivities(acts);
     } catch {
-      setActivities([]);
+      if (!signal?.aborted && gen === activitiesGenRef.current) setActivities([]);
     } finally {
-      setLoadingActivities(false);
+      if (gen === activitiesGenRef.current) setLoadingActivities(false);
     }
   };
 
-  const loadHistoryForEquipment = async (eqId: number) => {
+  const loadHistoryForEquipment = async (eqId: number, signal?: AbortSignal) => {
+    historyControllerRef.current?.abort();
+    const ownController = new AbortController();
+    historyControllerRef.current = ownController;
+    const gen = ++historyGenRef.current;
+    const isAborted = () => Boolean(signal?.aborted) || ownController.signal.aborted;
     try {
       setLoadingHistory(true);
       const history = await EquipmentInventoryService.getHistory(eqId, {
@@ -114,32 +174,36 @@ export function ActiveEquipmentView({ onOpenDetails, labSectionId }: ActiveEquip
         fromDate: historyFromDate || undefined,
         toDate: historyToDate || undefined,
       });
-      setHistoryResults(history);
+      if (!isAborted() && gen === historyGenRef.current) setHistoryResults(history);
     } catch {
-      setHistoryResults([]);
+      if (!isAborted() && gen === historyGenRef.current) setHistoryResults([]);
     } finally {
-      setLoadingHistory(false);
+      if (gen === historyGenRef.current) setLoadingHistory(false);
     }
   };
 
   const handleHistorySearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedEqId) {
-      loadHistoryForEquipment(selectedEqId);
+      void loadHistoryForEquipment(selectedEqId);
     }
   };
 
   const handleWhereIsItSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!whereQuery.trim()) return;
+    whereControllerRef.current?.abort();
+    const controller = new AbortController();
+    whereControllerRef.current = controller;
+    const gen = ++whereGenRef.current;
     try {
       setLoadingWhere(true);
       const res = await EquipmentInventoryService.whereIsIt(whereQuery);
-      setWhereResult(res);
+      if (!controller.signal.aborted && gen === whereGenRef.current) setWhereResult(res);
     } catch {
-      setWhereResult(null);
+      if (!controller.signal.aborted && gen === whereGenRef.current) setWhereResult(null);
     } finally {
-      setLoadingWhere(false);
+      if (gen === whereGenRef.current) setLoadingWhere(false);
     }
   };
 
@@ -601,7 +665,7 @@ export function ActiveEquipmentView({ onOpenDetails, labSectionId }: ActiveEquip
                           xs: 12,
                           sm: 2
                         }}>
-                        <Button type="submit" variant="outlined" color="primary" fullWidth disabled={loadingHistory}>
+                        <Button type="submit" variant="outlined" color="primary" fullWidth aria-busy={loadingHistory}>
                           {loadingHistory ? t("equipment.active.searching") : t("equipment.active.search")}
                         </Button>
                       </Grid>

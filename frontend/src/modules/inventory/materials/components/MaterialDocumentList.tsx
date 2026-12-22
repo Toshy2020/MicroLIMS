@@ -27,6 +27,7 @@ interface Props {
   isExpired: boolean;
   refreshKey: number;
   onDocumentChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const STATUS_COLORS: Record<MaterialDocumentStatus, "success" | "warning" | "default" | "error"> = {
@@ -41,7 +42,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocumentChanged }: Props) {
+export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocumentChanged, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const { permissions } = useAuth();
   const canSupersede = permissions.includes(PERMISSIONS.MATERIALS_DOCUMENT_CONTROL);
@@ -51,6 +52,13 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
   const [error, setError] = useState<string | null>(null);
   const [supersedeTarget, setSupersedeTarget] = useState<MaterialDocument | null>(null);
   const [voidTarget, setVoidTarget] = useState<MaterialDocument | null>(null);
+  const [supersedeDirty, setSupersedeDirty] = useState(false);
+  const [voidDirty, setVoidDirty] = useState(false);
+
+  useEffect(() => {
+    onDirtyChange?.(supersedeDirty || voidDirty);
+  }, [supersedeDirty, voidDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   useEffect(() => {
     setLoading(true);
@@ -200,6 +208,7 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
           document={supersedeTarget}
           materialId={materialId}
           onClose={() => setSupersedeTarget(null)}
+          onDirtyChange={setSupersedeDirty}
           onSuccess={() => { setSupersedeTarget(null); onDocumentChanged(); }}
         />
       )}
@@ -210,6 +219,7 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
           document={voidTarget}
           materialId={materialId}
           onClose={() => setVoidTarget(null)}
+          onDirtyChange={setVoidDirty}
           onSuccess={() => { setVoidTarget(null); onDocumentChanged(); }}
         />
       )}

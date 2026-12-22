@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -25,9 +25,10 @@ interface Props {
   equipmentId: number;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function SupersedeEquipmentDocumentDialog({ open, document, equipmentId, onClose, onSuccess }: Props) {
+export function SupersedeEquipmentDocumentDialog({ open, document, equipmentId, onClose, onSuccess, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -36,6 +37,12 @@ export function SupersedeEquipmentDocumentDialog({ open, document, equipmentId, 
   const [reasonError, setReasonError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = open && (file !== null || reason.length > 0);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] ?? null;

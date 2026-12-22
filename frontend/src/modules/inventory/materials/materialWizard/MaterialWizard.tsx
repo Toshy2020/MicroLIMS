@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "../../../../i18n";
+import { DraftGuard } from "../../../../components/DraftGuard";
 import { ConfigWizard } from "../../../../components/config/ConfigWizard";
 import type { WizardSaveContext, WizardStep } from "../../../../components/config/useWizard";
 import { MaterialService } from "../services/MaterialService";
@@ -23,6 +24,8 @@ export interface MaterialWizardProps {
   onSuccess: (message: string, created?: CreatedMaterialRef) => void;
   // The lot being edited; null receives a new lot.
   editingItem: MaterialItem | null;
+  onDirtyChange?: (dirty: boolean) => void;
+  guardSearch?: boolean;
 }
 
 export const MATERIAL_DRAFT_FIELDS: readonly (keyof MaterialFormModel)[] = [
@@ -56,11 +59,15 @@ export const MATERIAL_DRAFT_FIELDS: readonly (keyof MaterialFormModel)[] = [
  * MaterialService is unchanged.
  */
 export function MaterialWizard(props: MaterialWizardProps) {
-  if (!props.open) return null;
+  const { open, onDirtyChange } = props;
+  useEffect(() => {
+    if (!open) onDirtyChange?.(false);
+  }, [open, onDirtyChange]);
+  if (!open) return null;
   return <OpenMaterialWizard {...props} />;
 }
 
-function OpenMaterialWizard({ open, onClose, onSuccess, editingItem }: MaterialWizardProps) {
+function OpenMaterialWizard({ open, onClose, onSuccess, editingItem, onDirtyChange, guardSearch = true }: MaterialWizardProps) {
   const { t } = useTranslation("inventory");
   const lookups = useMaterialLookups(open, editingItem);
   const lookupsRef = useRef<MaterialLookups>(lookups);
@@ -146,6 +153,8 @@ function OpenMaterialWizard({ open, onClose, onSuccess, editingItem }: MaterialW
       reloadOriginal={reloadOriginal}
       onSave={handleSave}
       onClose={onClose}
+      onDirtyChange={onDirtyChange}
+      guardSearch={guardSearch}
     />
   );
 }
@@ -161,24 +170,35 @@ interface WizardFrameProps {
   reloadOriginal?: () => Promise<MaterialFormModel>;
   onSave: (model: MaterialFormModel, reason: string | null, context: WizardSaveContext<MaterialFormModel>) => Promise<void>;
   onClose: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  guardSearch?: boolean;
 }
 
-function WizardFrame({ title, mode, draftKey, steps, initial, recordVersion, getRecordVersion, reloadOriginal, onSave, onClose }: WizardFrameProps) {
+function WizardFrame({ title, mode, draftKey, steps, initial, recordVersion, getRecordVersion, reloadOriginal, onSave, onClose, onDirtyChange, guardSearch = true }: WizardFrameProps) {
+  const [dirty, setDirty] = useState(false);
+  const handleDirtyChange = useCallback((next: boolean) => {
+    setDirty(next);
+    onDirtyChange?.(next);
+  }, [onDirtyChange]);
   return (
-    <ConfigWizard
-      open
-      title={title}
-      mode={mode}
-      steps={steps}
-      initial={initial}
-      original={mode === "edit" ? initial : undefined}
-      recordVersion={recordVersion}
-      getRecordVersion={getRecordVersion}
-      reloadOriginal={reloadOriginal}
-      draftKey={draftKey}
-      draftFields={[...MATERIAL_DRAFT_FIELDS]}
-      onSave={onSave}
-      onClose={onClose}
-    />
+    <>
+      <DraftGuard dirty={dirty} guardSearch={guardSearch} />
+      <ConfigWizard
+        open
+        title={title}
+        mode={mode}
+        steps={steps}
+        initial={initial}
+        original={mode === "edit" ? initial : undefined}
+        recordVersion={recordVersion}
+        getRecordVersion={getRecordVersion}
+        reloadOriginal={reloadOriginal}
+        draftKey={draftKey}
+        draftFields={[...MATERIAL_DRAFT_FIELDS]}
+        onSave={onSave}
+        onClose={onClose}
+        onDirtyChange={handleDirtyChange}
+      />
+    </>
   );
 }

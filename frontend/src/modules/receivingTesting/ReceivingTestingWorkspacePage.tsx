@@ -16,6 +16,7 @@ import {
   Typography,
   Chip,
   Alert,
+  AlertTitle,
   Snackbar,
   LinearProgress,
   useTheme,
@@ -25,6 +26,7 @@ import AddIcon from "@mui/icons-material/Add";
 import RefreshIcon from "@mui/icons-material/Refresh";
 
 import { PageHeader } from "../../components/PageHeader";
+import { LabScopeIndicator } from "../../components/LabScopeIndicator";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { AuditHistoryDialog } from "../../components/AuditHistoryDialog";
@@ -263,6 +265,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
   const [totalCount, setTotalCount] = useState(0);
   const [workloadCounts, setWorkloadCounts] = useState<WorkspaceTileCounts | null>(null);
   const [loading, setLoading] = useState(false);
+  const [scopeRefused, setScopeRefused] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ text: ReactNode; severity: "success" | "error" | "info" | "warning" } | null>(null);
 
   // The address holds the filters, sort and page. Links that still use the
@@ -367,8 +370,11 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
   );
   const selection = useRowSelection<number>(selectionResetKey, { keepPicksOnReset: true });
   const checkedSampleIds = selection.selected;
+  const checkedSampleIdsRef = useRef(checkedSampleIds);
+  checkedSampleIdsRef.current = checkedSampleIds;
   const checkedSamplesCache = useRef<Map<number, SampleRecord>>(new Map());
   const requestedCheckedRef = useRef<Set<number>>(new Set());
+  const [checkedCacheVersion, setCheckedCacheVersion] = useState(0);
 
   // Reveals every checked sample regardless of the active filters, so nobody
   // signs a grouped action over a set they cannot see in full.
@@ -384,6 +390,8 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
 
   // Keeps the full sample of every checked row, even after a filter or page
   // change takes it off the list, and drops the ones no longer checked.
+  // Never cancel on effect re-runs: an in-flight getSample for a still-checked
+  // sample must still populate the cache when the list arrives or another box is ticked.
   useEffect(() => {
     const cache = checkedSamplesCache.current;
     for (const id of [...cache.keys()]) {
@@ -401,9 +409,14 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
       } else if (!requestedCheckedRef.current.has(id)) {
         requestedCheckedRef.current.add(id);
         ReceiveService.getSample(id, lab.sectionId, lab.area).then((fetched) => {
-          if (fetched) cache.set(id, fetched);
+          if (mountedRef.current && fetched && checkedSampleIdsRef.current.has(id)) {
+            cache.set(id, fetched);
+            setCheckedCacheVersion((v) => v + 1);
+          }
         // Cache warm-up only; the selection itself is already recorded.
-        }).catch(() => {});
+        }).catch(() => {
+          requestedCheckedRef.current.delete(id);
+        });
       }
     }
   }, [checkedSampleIds, records, extraSelectedSample, lab.sectionId, lab.area]);
@@ -451,6 +464,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
 
   const processedDeepLinkKeyRef = useRef<string | null>(null);
   const processedOpenKeyRef = useRef<string | null>(null);
+  const deepLinkGenRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -485,20 +499,36 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
     ...(sortBy && sortDir ? { sortBy, sortDir } : {})
   };
 
+  const activeLoadRef = useRef<AbortController | null>(null);
+  const loadGenRef = useRef(0);
+  const countsPendingRef = useRef(false);
+
   // The workload tile counts don't depend on the filters or page, so filter
   // and page changes skip them; first load, Refresh and every reload after a
-  // change to the data still fetch them.
+  // change to the data still fetch them. An owed counts refresh survives an
+  // abort when a filter change cancels a load that requested counts.
   const loadRecords = async (silent = false, includeCounts = true) => {
+    activeLoadRef.current?.abort();
+    const controller = new AbortController();
+    activeLoadRef.current = controller;
+    const gen = ++loadGenRef.current;
+    if (includeCounts) countsPendingRef.current = true;
+    const fetchCounts = includeCounts || countsPendingRef.current;
     if (!silent) setLoading(true);
     try {
       const currentFilter = filterRef.current;
       const [pagedData, countsData] = await Promise.all([
-        ReceiveService.getRecordsPaged(currentFilter),
-        includeCounts ? ReceiveService.getWorkloadCounts(lab.sectionId, lab.area) : Promise.resolve(null)
+        ReceiveService.getRecordsPaged(currentFilter, controller.signal),
+        fetchCounts ? ReceiveService.getWorkloadCounts(lab.sectionId, lab.area) : Promise.resolve(null)
       ]);
+      if (controller.signal.aborted || gen !== loadGenRef.current) return;
+      setScopeRefused(null);
       setRecords(pagedData.items);
       setTotalCount(pagedData.totalCount);
-      if (countsData) setWorkloadCounts(countsData);
+      if (countsData) {
+        countsPendingRef.current = false;
+        setWorkloadCounts(countsData);
+      }
 
       // If a sample is selected, refresh its details if present in the reloaded page
       if (selectedSampleId) {
@@ -508,21 +538,44 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         }
       }
     } catch (err: unknown) {
-      setNotification({
-        text: serverMessage(err) || t("workspace.loadFailed"),
-        severity: "error"
-      });
+      if (controller.signal.aborted || gen !== loadGenRef.current) return;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 403) {
+        countsPendingRef.current = false;
+        const refusedText = serverMessage(err) || t("scope.refusedFallback", { ns: "common" });
+        setScopeRefused(refusedText);
+        setRecords([]);
+        setTotalCount(0);
+        setWorkloadCounts(null);
+        setSelectedSampleId(null);
+        setExtraSelectedSample(null);
+        setShowSelectedOnly(false);
+        checkedSamplesCache.current.clear();
+        requestedCheckedRef.current.clear();
+        clearSelection();
+      } else {
+        setNotification({
+          text: serverMessage(err) || t("workspace.loadFailed"),
+          severity: "error"
+        });
+      }
     } finally {
-      if (!silent) setLoading(false);
+      // The newest load always ends loading (including a silent load replacing a visible one).
+      if (!controller.signal.aborted && gen === loadGenRef.current) setLoading(false);
     }
   };
 
-  // Re-fetch whenever page, pageSize, or any filter changes
+  // Re-fetch whenever scope, page, pageSize, or any filter changes
   useEffect(() => {
     if (!legacyReady) return;
     loadRecords(false, workloadCounts === null);
+    return () => {
+      activeLoadRef.current?.abort();
+    };
   }, [
     legacyReady,
+    lab.sectionId,
+    lab.area,
     page,
     pageSize,
     debouncedSearch,
@@ -643,13 +696,15 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           foundInRecords ?? (extraSelectedSample?.sampleId === sId ? extraSelectedSample : null);
 
         if (resolvedSample) {
+          deepLinkGenRef.current += 1;
           setExtraSelectedSample(resolvedSample);
           applyWorkspaceOpenAction(paramOpen, resolvedSample, tId);
           clearOpenParams();
         } else {
+          const dlGen = ++deepLinkGenRef.current;
           ReceiveService.getSample(sId, lab.sectionId, lab.area)
             .then((fetched) => {
-              if (!mountedRef.current) return;
+              if (!mountedRef.current || dlGen !== deepLinkGenRef.current) return;
               if (fetched) {
                 setExtraSelectedSample(fetched);
                 applyWorkspaceOpenAction(paramOpen, fetched, tId);
@@ -659,7 +714,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
               clearOpenParams();
             })
             .catch(() => {
-              if (!mountedRef.current) return;
+              if (!mountedRef.current || dlGen !== deepLinkGenRef.current) return;
               notifySampleLoadFailed(sId);
               clearOpenParams();
             });
@@ -692,7 +747,9 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           }
         }
       } else {
+        const dlGen = ++deepLinkGenRef.current;
         ReceiveService.getSample(sId, lab.sectionId, lab.area).then((fetched) => {
+          if (!mountedRef.current || dlGen !== deepLinkGenRef.current) return;
           if (fetched) {
             setExtraSelectedSample(fetched);
             if (tId) {
@@ -703,7 +760,10 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
               }
             }
           }
-        }).catch(() => notifySampleLoadFailed(sId));
+        }).catch(() => {
+          if (!mountedRef.current || dlGen !== deepLinkGenRef.current) return;
+          notifySampleLoadFailed(sId);
+        });
       }
     } else if (tId && records) {
       for (const sample of records) {
@@ -744,9 +804,15 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
       return;
     }
     if (extraSelectedSample?.sampleId === selectedSampleId) return;
+    let cancelled = false;
     ReceiveService.getSample(selectedSampleId, lab.sectionId, lab.area).then((sample) => {
-      if (sample) setExtraSelectedSample(sample);
-    }).catch(() => notifySampleLoadFailed(selectedSampleId));
+      if (!cancelled && mountedRef.current && sample) setExtraSelectedSample(sample);
+    }).catch(() => {
+      if (!cancelled && mountedRef.current) notifySampleLoadFailed(selectedSampleId);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedSampleId, records, extraSelectedSample, lab.sectionId, lab.area]);
 
   // Workload tiles are a toggle: clicking the active one clears it.
@@ -800,6 +866,8 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
   // When showSelectedOnly is true, surface all checked samples from cache/records.
   // Otherwise, display server-filtered and paged records.
   const displayRecords = useMemo(() => {
+    // The cache is a ref: its version tells this list that a late sample has arrived.
+    void checkedCacheVersion;
     if (showSelectedOnly) {
       const list: SampleRecord[] = [];
       for (const id of checkedSampleIds) {
@@ -817,7 +885,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
       return list;
     }
     return records || [];
-  }, [showSelectedOnly, checkedSampleIds, records]);
+  }, [showSelectedOnly, checkedSampleIds, records, checkedCacheVersion]);
 
   // Checked samples the current filters/page have pushed out of view.
   const hiddenCheckedCount = useMemo(() => {
@@ -1163,6 +1231,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
             color="primary"
             size="medium"
             onClick={() => setNewSampleDialogOpen(true)}
+            disabled={Boolean(scopeRefused)}
             startIcon={<AddIcon />}
             sx={{
               fontWeight: 600,
@@ -1173,6 +1242,21 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           </Button>
         </Box>
       </Box>
+
+      <Box sx={{ mb: 1.5 }}>
+        <LabScopeIndicator
+          laboratoryName={lab.name}
+          area={lab.code === "FP" ? lab.area : undefined}
+          code={lab.code}
+        />
+      </Box>
+
+      {scopeRefused && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
+          {scopeRefused}
+        </Alert>
+      )}
 
       {/* Unified KPI Status Cards */}
       <SampleStatusKpiCards

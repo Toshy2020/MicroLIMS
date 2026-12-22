@@ -26,9 +26,12 @@ vi.mock("../../../components/lab/table/services/tableViewService", () => ({
 describe("EquipmentInventoryPage in Arabic", () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.mocked(laboratorySectionService.getSections).mockResolvedValue([]);
-    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([]);
-    vi.mocked(getMySections).mockResolvedValue([]);
+    const sections = [
+      { sectionId: 1, sectionCode: "MICRO", sectionName: "Microbiology", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
+    ];
+    vi.mocked(laboratorySectionService.getSections).mockResolvedValue(sections);
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue(sections);
+    vi.mocked(getMySections).mockResolvedValue(sections);
     vi.mocked(EquipmentInventoryService.getAll).mockResolvedValue([]);
     vi.mocked(EquipmentInventoryService.getForPrint).mockResolvedValue([]);
     vi.mocked(tableViewService.list).mockResolvedValue([]);

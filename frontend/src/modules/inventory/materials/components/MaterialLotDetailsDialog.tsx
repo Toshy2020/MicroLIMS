@@ -29,6 +29,7 @@ interface Props {
   open: boolean;
   material: MaterialItem | null;
   onClose: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -44,7 +45,7 @@ function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function MaterialLotDetailsDialog({ open, material, onClose }: Props) {
+export function MaterialLotDetailsDialog({ open, material, onClose, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   useTrackRecent("material", open ? material?.id : null);
   const [eligibility, setEligibility] = useState<CoeEligibilityResult | null>(null);
@@ -53,7 +54,22 @@ export function MaterialLotDetailsDialog({ open, material, onClose }: Props) {
   // lot that needs no COA.
   const [eligibilityFailed, setEligibilityFailed] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadDirty, setUploadDirty] = useState(false);
+  const [docsDirty, setDocsDirty] = useState(false);
   const [refresh, setRefresh] = useState(0);
+
+  const isDirty = open && (uploadDirty || docsDirty);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => {
+    if (!open) {
+      setUploadOpen(false);
+      setUploadDirty(false);
+      setDocsDirty(false);
+    }
+  }, [open]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const coaRequired = material ? COA_REQUIRED_TYPES.includes(material.materialType) : false;
   const isExpired = material?.status === "Expired";
@@ -202,6 +218,7 @@ export function MaterialLotDetailsDialog({ open, material, onClose }: Props) {
           materialId={material.id}
           isExpired={isExpired}
           refreshKey={refresh}
+          onDirtyChange={setDocsDirty}
           onDocumentChanged={() => setRefresh((r) => r + 1)}
         />
 
@@ -221,6 +238,7 @@ export function MaterialLotDetailsDialog({ open, material, onClose }: Props) {
         open={uploadOpen}
         materialId={material.id}
         onClose={() => setUploadOpen(false)}
+        onDirtyChange={setUploadDirty}
         onSuccess={handleUploadSuccess}
       />
     </>

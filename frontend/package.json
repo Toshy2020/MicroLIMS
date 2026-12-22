@@ -20,7 +20,8 @@
     "shots:capture": "node scripts/screens/capture.mjs",
     "shots:compare": "node scripts/screens/compare.mjs",
     "shots:teardown": "node scripts/screens/env.mjs teardown",
-    "shots:smoke": "node scripts/screens/smoke.mjs"
+    "shots:smoke": "node scripts/screens/smoke.mjs",
+    "e2e:receiving": "node scripts/screens/compare-tasks.mjs"
   },
   "dependencies": {
     "@emotion/cache": "11.14.0",

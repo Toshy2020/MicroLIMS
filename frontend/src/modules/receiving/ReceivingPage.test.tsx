@@ -10,6 +10,7 @@ import { AuthProvider } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { labelService } from "../../services/labelService";
 import { masterDataOptions } from "../../services/masterDataOptions";
+import { laboratorySectionService } from "../../services/laboratorySectionService";
 import { ReceiveService } from "./services/ReceiveService";
 import type { SampleRecord } from "./types/receivingTypes";
 import { ReceivingPage } from "./ReceivingPage";
@@ -57,6 +58,12 @@ vi.mock("../../services/labelService", () => ({
     getFormats: vi.fn(),
     updateFormat: vi.fn(),
     resolveScan: vi.fn()
+  }
+}));
+
+vi.mock("../../services/laboratorySectionService", () => ({
+  laboratorySectionService: {
+    getSections: vi.fn().mockResolvedValue([])
   }
 }));
 
@@ -345,5 +352,118 @@ describe("ReceivingPage in Arabic", () => {
     expect(await screen.findByRole("heading", { name: "استلام عينة" })).toBeTruthy();
     const identifier = await screen.findByText("RM-2026-0501");
     expect(identifier.closest("bdi")?.getAttribute("dir")).toBe("ltr");
+  });
+});
+
+describe("ReceivingPage URL search (?q=) handoff", () => {
+  const sampleA: SampleRecord = {
+    ...createdSample,
+    id: 501,
+    sampleId: 501,
+    referenceNumber: "FP-2026-0501",
+    displayName: "Alpha Tablet",
+    batchNumber: "LOT-ALPHA-1",
+    controlNumber: "CTL-ALPHA-1",
+    originReferenceNumber: "FP-ORIG-9",
+    oosGroupCode: "OOS-GRP-7",
+    assignedTests: [
+      {
+        testOrderId: 11,
+        sectionId: 2,
+        testCode: "T1",
+        status: "Pending",
+        locationCount: 0,
+        assignedAnalystId: null,
+        assignedAnalystName: null
+      }
+    ]
+  };
+  const sampleB: SampleRecord = {
+    ...createdSample,
+    id: 502,
+    sampleId: 502,
+    referenceNumber: "FP-2026-0502",
+    displayName: "Beta Capsule",
+    batchNumber: "LOT-BETA-2",
+    controlNumber: "CTL-BETA-2",
+    assignedTests: []
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    seedPermissions([PERMISSIONS.SAMPLES_RECEIVE]);
+    vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) => {
+      const items = filter?.category === "FinishedProduct" ? [sampleA, sampleB] : [];
+      return { items, totalCount: items.length, page: 1, pageSize: 100, totalPages: items.length ? 1 : 0 };
+    });
+    vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
+      {
+        sectionId: 2,
+        sectionCode: "FP",
+        sectionName: "Physicochemical Laboratory",
+        departmentId: 1,
+        departmentCode: "QC",
+        departmentName: "Quality Control"
+      }
+    ]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("hides the search box and skips section lookup when no ?q= is present", async () => {
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/receiving"]}>
+            <ReceivingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+    expect(await screen.findByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.getByText("Beta Capsule")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /Search/i })).toBeNull();
+    expect(laboratorySectionService.getSections).not.toHaveBeenCalled();
+  });
+
+  it("shows the search box and filters with the pilot rule when ?q= is present, and clearing restores all rows", async () => {
+    const user = userEvent.setup();
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/receiving?q=FP-2026-0501"]}>
+            <ReceivingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+    const searchInput = await screen.findByRole("textbox", { name: /Search Receiving Sample Register/i });
+    expect((searchInput as HTMLInputElement).value).toBe("FP-2026-0501");
+    expect(await screen.findByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.queryByText("Beta Capsule")).toBeNull();
+
+    // Clearing keeps the search input visible and restores both rows
+    await user.clear(searchInput);
+    expect(await screen.findByText("Beta Capsule")).toBeTruthy();
+    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
+
+    // Origin, OOS group code, batch, control, and laboratory name all match
+    await user.type(searchInput, "FP-ORIG-9");
+    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.queryByText("Beta Capsule")).toBeNull();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, "OOS-GRP-7");
+    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.queryByText("Beta Capsule")).toBeNull();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, "Physicochemical");
+    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.queryByText("Beta Capsule")).toBeNull();
   });
 });

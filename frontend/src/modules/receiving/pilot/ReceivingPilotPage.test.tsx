@@ -954,8 +954,9 @@ describe("ReceivingPilotPage (Fix round 1)", () => {
   it("shows test traceability, pilot scope notice, manual entry count, and encodes Open in current layout link into ReceivingPage", async () => {
     const user = userEvent.setup();
     const s = makeSample({ sampleId: 101, referenceNumber: "FP-2026-0101", displayName: "Product Q" });
+    const other = makeSample({ sampleId: 102, referenceNumber: "FP-2026-0102", displayName: "Unrelated Product Z" });
     vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) =>
-      filter?.category === "FinishedProduct" ? pageOf([s]) : emptyPage()
+      filter?.category === "FinishedProduct" ? pageOf([s, other]) : emptyPage()
     );
     vi.mocked(SampleSummaryService.getSummary).mockResolvedValue(
       makeSummary({
@@ -984,9 +985,12 @@ describe("ReceivingPilotPage (Fix round 1)", () => {
     const qs = href.split("?")[1] ?? "";
     expect(decodeState(getTable("samples.receiving"), new URLSearchParams(qs)).state.search).toBe("FP-2026-0101");
 
-    // Click through to the real ReceivingPage and verify the sample is listed
+    // Click through to the real ReceivingPage and verify the sample is filtered to ONLY the target sample
     await user.click(links[0]);
     expect(await screen.findByText("Product Q")).toBeTruthy();
+    expect(screen.queryByText("Unrelated Product Z")).toBeNull();
+    const searchInput = await screen.findByRole("textbox", { name: /Search Receiving Sample Register/i });
+    expect((searchInput as HTMLInputElement).value).toBe("FP-2026-0101");
   });
 
   // --- Items 11, 12, 14, 15, 16, 17, 29, 30, 32: Right record, retests, headings, statuses, tests progress, due, empty ---

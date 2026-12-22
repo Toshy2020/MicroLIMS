@@ -157,3 +157,21 @@ npm run shots:teardown -- --out %TEMP%\microlims-shots\shared-env
    npm run shots:compare -- %TEMP%\microlims-shots\before-mod %TEMP%\microlims-shots\after-mod --out %TEMP%\microlims-shots\diff-mod.json
    ```
 3. Attach the `compare` summary, `axe-summary.csv` before/after delta, and the reviewed screenshots (kept outside the git repo unless curated) to the batch PR/report.
+
+---
+
+## 7. Role-based browser comparison (`e2e:receiving`)
+
+`npm run e2e:receiving` (`frontend/scripts/screens/compare-tasks.mjs` + pure helpers in `compare-tasks-helpers.mjs`, tested by `compare-tasks-helpers.test.mjs`) compares `/receiving` (current layout) and `/receiving/pilot` using the same disposable `microlims_shots_*` database on `localhost:54329` (`microlims_test`), output strictly outside the repository (default `%TEMP%/microlims-shots/w5p-compare`), and full teardown in `finally`.
+
+- **Users:** `test_analyst1`, `test_reviewer1`, and `test_sectionhead1` from `seed.mjs`, each signed in through the real `/login` page (layout order alternated A-B, B-A per role). If a role lacks both `Samples.Receive` and `Samples.ReceiveOwnLab` by default, no-access is recorded and `Samples.ReceiveOwnLab` is granted only via `PUT /api/roles/:id` inside the disposable database. Extra single-lab user `test_fp_only1` (`FP` only) and two retest analysts (`test_analyst_r1`, `test_analyst_r2`) are created via the REST API without altering `seed.mjs` output or presets.
+- **Extra fake seed (REST API only):** two samples of `FAKE-ITEM-001` one character apart in batch (`CMP-LOT-10A` / `CMP-LOT-10B`), one dual-laboratory sample (`FP` + `MICRO`, where `MICRO` is reviewed and approved with sentinel comments while `FP` remains `UnderReview`), one reviewer self-work SoD sample (`CMP-SOD-01`), one `NewSampleRequest` origin + retest pair sharing item, batch, and control number (`CMP-RET-01`), one voided sample carrying a `SampleVoided` signature (`CMP-VOID-01`), one non-conforming OOS sample with an open investigation (`CMP-OOS-01`), and filler rows to guarantee page 2 (`>= 30` total rows).
+- **Tasks (located by role and accessible name only, never CSS class or test id):**
+  1. Find `CMP-LOT-10B` (not `CMP-LOT-10A`) and a specific retest (not origin or sibling retest); assert reference, batch, and control number (at 1440 px, 768 px, plus 320 px, Arabic RTL, and keyboard-only for `CMP-LOT-10B`).
+  2. Read laboratory and current status; compare with `GET /api/samples/:id/summary`.
+  3. Find why an action is blocked; compare shown text with `GET /api/actions/sample/:id`.
+  4. Verify history, electronic signatures (name, meaning, UTC time), `SampleVoided` signature, OOS traceability/scope notice, and single-laboratory isolation (`test_fp_only1` must not see `MICRO`'s reviewer, comment, or decision anywhere in the pilot).
+  5. Navigate to page 2, open and close a summary, and assert preserved list context and focus return to the row.
+  6. Pilot only: verify no write control exists outside the read-only allowlist (plus `Receive` when permitted) and that `Open <ref> in current layout` lands on `/receiving` showing the same sample.
+- **Outputs & stop criteria (exit `1`):** writes `results.json`, `results.md`, and per-task PNG screenshots (no machine "task time" is recorded). Exits `1` if the pilot opens a wrong record, hides or alters a server refusal, omits evidence (or leaks cross-laboratory details), loses list context or focus return, hides a critical control or adds a write control, introduces a new serious/critical `axe-core` violation vs. `/receiving`, or fails a task that `/receiving` completes.
+- **Automated-evidence disclaimer:** This is automated evidence from headless browser checks with fake accounts and API-seeded data. It does not measure how real staff find, interpret, or misread information, and must **not** be described as user testing in validation documents. UAT with staff remains in Phase 5.

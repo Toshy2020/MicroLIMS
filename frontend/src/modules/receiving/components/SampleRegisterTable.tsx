@@ -61,6 +61,8 @@ export interface SampleRegisterTableProps {
   // localStorage key of this register's old column choice, read once into the table state and removed.
   legacyColumnsKey?: string;
   selectedSampleId?: number | null;
+  // Optional override to reveal TableToolbar's search box (default false so existing registers are unchanged).
+  showSearch?: boolean;
   // The checked samples; present only where a selection feeds grouped or bulk actions.
   selection?: RowSelection<number>;
   bulkActions?: BulkAction<string | number>[];
@@ -397,6 +399,7 @@ function SampleRegisterTableInner({
   tableState,
   legacyColumnsKey,
   selectedSampleId,
+  showSearch = false,
   selection,
   bulkActions,
   serverTotal,
@@ -978,7 +981,7 @@ function SampleRegisterTableInner({
         empty={{ title: t("register.emptyTitle") }}
         tableKey={tableKey}
         tableState={tableState}
-        toolbar={<TableToolbar tableKey={tableKey} tableState={tableState} showSearch={false} />}
+        toolbar={<TableToolbar tableKey={tableKey} tableState={tableState} showSearch={showSearch} />}
         onRowClick={handleRowClick}
         rowSx={(sample) => rowSxFor(sample, 0)}
         trailingCell={{ label: t("register.actionsColumn"), render: renderActions }}

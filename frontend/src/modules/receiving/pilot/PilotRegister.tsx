@@ -31,6 +31,7 @@ import { monospaceFontFamily } from "../../../theme/palette";
 import { statusLabel } from "../../../theme/statusTokens";
 import { dueLabel } from "../components/SampleRegisterTable";
 import type { SampleRecord } from "../types/receivingTypes";
+import { matchesSampleSearch } from "../utils/sampleSearch";
 import {
   formatUtcDateTime,
   isKnownPilotStatus,
@@ -143,21 +144,8 @@ export function PilotRegister({
       if (labFilter && !labs.some((l) => String(l.id) === labFilter)) {
         return false;
       }
-      if (searchQuery) {
-        const haystack = [
-          sample.referenceNumber,
-          sample.originReferenceNumber ?? "",
-          sample.oosGroupCode ?? "",
-          sample.displayName,
-          sample.batchNumber ?? "",
-          sample.controlNumber ?? "",
-          ...labs.map((l) => l.name)
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(searchQuery)) {
-          return false;
-        }
+      if (searchQuery && !matchesSampleSearch(sample, searchQuery, labs.map((l) => l.name))) {
+        return false;
       }
       return true;
     });

@@ -53,6 +53,10 @@ public class PathogenConfirmatoryMediaConfigurationTests
             db.Materials.AddRange(
                 new Material { Id = 101, MediaProductId = 101, MaterialName = "Confirmatory Medium A", MaterialType = MaterialType.DehydratedMedia },
                 new Material { Id = 102, MediaProductId = 102, MaterialName = "Confirmatory Medium B", MaterialType = MaterialType.DehydratedMedia });
+            // The lots a confirmatory start must name, one per medium (101 -> lot 201, 102 -> lot 202).
+            db.Media.AddRange(
+                new Media { Id = 201, MaterialId = 101, LotNumber = "LOT-A", Status = MediaStatus.Prepared, IsReleasedForUse = true, ExpiryDate = DateTime.UtcNow.AddMonths(2), PreparedAt = DateTime.UtcNow.AddDays(-5) },
+                new Media { Id = 202, MaterialId = 102, LotNumber = "LOT-B", Status = MediaStatus.Prepared, IsReleasedForUse = true, ExpiryDate = DateTime.UtcNow.AddMonths(2), PreparedAt = DateTime.UtcNow.AddDays(-5) });
             db.Equipment.Add(new Equipment { Id = IncubatorId, Name = "INC-01", Code = "INC-01", Type = EquipmentType.Incubator, SetPointTemperature = 36 });
             db.CausesOfTesting.Add(new CauseOfTesting { Id = 1, Name = "Routine Monitoring" });
             db.Machines.Add(new Machine { Id = 1, Name = "Packaging Line A" });
@@ -122,7 +126,7 @@ public class PathogenConfirmatoryMediaConfigurationTests
 
     private static BatchConfirmatorySetupRequest SetupRequest(int orderId, int locationId, params int[] materialIds) =>
         new(TestOrderId: orderId, LocationIds: new List<int> { locationId }, MediaMaterialIds: materialIds.ToList(),
-            MediaLotIds: null, IncubatorEquipmentId: IncubatorId, IncubationStartUtc: Now);
+            MediaLotIds: materialIds.Select(m => m + 100).ToList(), IncubatorEquipmentId: IncubatorId, IncubationStartUtc: Now);
 
     // The test code must not change what is required: two tests configured
     // identically (no confirmatory step yet), one named after Salmonella,

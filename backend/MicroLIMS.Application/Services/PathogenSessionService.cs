@@ -189,6 +189,8 @@ public partial class PathogenSessionService
     private async Task<SharedTsbStateDto> StartSharedTsbCoreAsync(
         int sampleId, StartSharedTsbRequest request, int userId, CancellationToken cancellationToken)
     {
+        // Writes a row for every test of the sample that joins: lock all of the sample's orders first (G45).
+        await TestOrderLocks.LockSampleOrdersAsync(_db, sampleId, cancellationToken);
         var sample = await _db.Samples
             .Include(s => s.TestOrders)
             .FirstOrDefaultAsync(s => s.Id == sampleId, cancellationToken)
@@ -226,19 +228,25 @@ public partial class PathogenSessionService
         var competency = await _competency.FilterAsync(userId, joining.Select(j => j.Order).ToList(), cancellationToken);
         competency.ThrowIfAllRefused();
         joining.RemoveAll(j => !competency.Allowed.Contains(j.Order.Id));
+
+        // A second start is refused and the first record is kept (user decision 2026-12-22, CONF-018 point 2):
+        // correcting a wrong start goes through the session reset. The exact resolved step of each joining test is
+        // checked, open or closed, before anything is written. Only the tests that will actually start are
+        // checked: a test the user is not competent to start is skipped (and keeps whatever it has), as before.
+        foreach (var (joiningOrder, joiningStep, _) in joining)
+        {
+            if (await _db.Incubations.AnyAsync(i => i.TestOrderId == joiningOrder.Id && i.StepName == joiningStep.StepName, cancellationToken))
+                throw new BusinessRuleException(
+                    MessageCodes.PathogenSharedStartAlreadyStarted,
+                    $"An incubation has already been started for step \"{joiningStep.StepName}\" of test order #{joiningOrder.Id}, whether it is still running or already read. Reset the session to start again.",
+                    new Dictionary<string, string> { ["step"] = joiningStep.StepName, ["testOrderId"] = joiningOrder.Id.ToString(CultureInfo.InvariantCulture) });
+        }
+
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
         await EnsurePreparedAsync(sample, userId, cancellationToken);
         await CaptureSopRevisionAsync(joining.Select(j => j.Order), cancellationToken);
 
         var startUtc = request.IncubationStartUtc ?? _time.GetUtcNow().UtcDateTime;
-
-        var toIds = joining.Select(j => j.Order.Id).ToList();
-        var existingIncubations = await _db.Incubations
-            .Where(i => i.TestOrderId.HasValue && toIds.Contains(i.TestOrderId.Value) && (i.StepName.Contains("TSB") || i.StepName.Contains("Enrichment") || i.StepName == "Broth Enrichment"))
-            .ToListAsync();
-
-        if (existingIncubations.Count > 0)
-            _db.Incubations.RemoveRange(existingIncubations);
 
         var started = new List<(TestOrder Order, TestWorkflowStep Step, Incubation Incubation)>();
         foreach (var (to, tsbStep, window) in joining)
@@ -336,6 +344,7 @@ public partial class PathogenSessionService
             .Where(d => testCodes.Contains(d.Code))
             .ToDictionaryAsync(d => d.Code, cancellationToken);
 
+        var mediaCounts = await LoadMediaCountsAsync(observations.Select(o => o.TestOrderId), cancellationToken);
         return observations.Select(o =>
         {
             var locName = o.SampleLocation?.RoomTestConfiguration?.Room?.Name
@@ -344,7 +353,8 @@ public partial class PathogenSessionService
                 ?? $"Location #{o.SampleLocationId}";
 
             testDefs.TryGetValue(o.TestOrder?.TestCode ?? "", out var testDef);
-            var reqCount = RequiredConfirmatoryMediaCount(testDef);
+            // The count of the start that covers the location, else the configured one (a new start uses that).
+            var reqCount = mediaCounts.For(o.TestOrderId, o.SampleLocationId, RequiredConfirmatoryMediaCount(testDef));
 
             return new EligibleLocationForConfirmationDto(
                 LocationId: o.SampleLocationId,
@@ -373,6 +383,9 @@ public partial class PathogenSessionService
         int userId,
         CancellationToken cancellationToken)
     {
+        // A corrected primary observation can release a confirmatory incubation that was waiting for it. The orders
+        // are locked before anything is loaded, so the closing rule below sees what the previous holder committed.
+        await LockOrdersByTestCodeAsync(sampleId, request.Observations.Select(o => o.TestCode), cancellationToken);
         var session = await GetSessionAsync(sampleId)
             ?? throw new NotFoundException(
                 MessageCodes.PathogenSessionNotFound,
@@ -394,8 +407,32 @@ public partial class PathogenSessionService
         var locationsById = sample.Locations.ToDictionary(l => l.Id);
         var testStateByCode = session.AssignedTests.ToDictionary(t => t.TestCode);
 
+        // What is already stored decides what this request really changes: an entry equal to the stored observation
+        // causes no write, no photo flag or check, no SOP capture and no history, and never blocks another entry. The
+        // one exception is data left by an older defect: a location still "pending" whose confirmatory plates are all
+        // read takes its result from the agreement rule (nothing else about it changes).
+        var primaryObservations = await LoadPrimaryObservationsAsync(locationsById.Keys, cancellationToken);
+        var primaryTestCodes = request.Observations.Select(o => o.TestCode).Distinct().ToList();
+        var primaryTestDefs = await _db.TestDefinitions.AsNoTracking()
+            .Include(d => d.Steps)
+            .Where(d => primaryTestCodes.Contains(d.Code))
+            .ToDictionaryAsync(d => d.Code, cancellationToken);
+        var primaryMediaCounts = await LoadMediaCountsAsync(sample.TestOrders.Select(t => t.Id), cancellationToken);
+        bool IsUnchanged(PrimaryObservationInput o, TestOrder order, out LocationPathogenObservation? stored) =>
+            primaryObservations.TryGetValue((o.SampleLocationId, order.Id), out stored)
+            && stored.GrowthObservation == o.Observation
+            && (o.SelectiveMediaSnapshot is null || o.SelectiveMediaSnapshot == stored.SelectiveMediaSnapshot);
+        bool NeedsRepair(LocationPathogenObservation stored, TestOrder order) =>
+            stored.GrowthObservation != GrowthObservation.NoGrowth
+            && locationsById.TryGetValue(stored.SampleLocationId, out var location) && location.Status == ResultStatus.PendingConfirmation
+            && HasAllMedia(stored.ConfirmatoryPlateObservations, primaryMediaCounts.For(order.Id, stored.SampleLocationId, RequiredConfirmatoryMediaCount(primaryTestDefs.GetValueOrDefault(order.TestCode))));
+        var effective = request.Observations.Where(o =>
+            locationsById.ContainsKey(o.SampleLocationId) && testOrdersByCode.TryGetValue(o.TestCode, out var order)
+            && (!IsUnchanged(o, order, out var stored) || NeedsRepair(stored!, order))).ToList();
+        if (effective.Count == 0) return session;
+
         // Validate the whole request BEFORE anything is changed, so a rejected request records nothing.
-        foreach (var obs in request.Observations)
+        foreach (var obs in effective)
         {
             if (testStateByCode.TryGetValue(obs.TestCode, out var testInfo) && !testInfo.IsResultEntryAllowed)
             {
@@ -405,27 +442,30 @@ public partial class PathogenSessionService
             }
         }
 
-        var touched = request.Observations.Where(o => locationsById.ContainsKey(o.SampleLocationId))
-            .Select(o => testOrdersByCode.GetValueOrDefault(o.TestCode)).OfType<TestOrder>().ToList();
+        var touched = effective
+            .Select(o => testOrdersByCode.GetValueOrDefault(o.TestCode)).OfType<TestOrder>().Distinct().ToList();
         var competency = await _competency.FilterAsync(userId, touched, cancellationToken);
         competency.ThrowIfAllRefused();
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
         await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), cancellationToken);
 
-        var primaryObservations = await LoadPrimaryObservationsAsync(locationsById.Keys, cancellationToken);
-        var primaryTestCodes = request.Observations.Select(o => o.TestCode).Distinct().ToList();
-        var primaryTestDefs = await _db.TestDefinitions.AsNoTracking()
-            .Include(d => d.Steps)
-            .Where(d => primaryTestCodes.Contains(d.Code))
-            .ToDictionaryAsync(d => d.Code, cancellationToken);
-
-        foreach (var obs in request.Observations)
+        var changedPrimaries = new List<LocationPathogenObservation>();
+        foreach (var obs in effective)
         {
             if (!testOrdersByCode.TryGetValue(obs.TestCode, out var order) || !competency.Allowed.Contains(order.Id))
                 continue;
 
             if (locationsById.TryGetValue(obs.SampleLocationId, out var loc))
             {
+                // Re-sending a primary observation as it is stored changes nothing: not its reader or time, not the
+                // result of its location, not the audit trail.
+                if (IsUnchanged(obs, order, out var stored))
+                {
+                    // Repair of an older defect: only the result of the location, by the agreement rule, audited.
+                    ApplyConfirmationAgreement([stored!], primaryTestDefs, primaryMediaCounts, userId);
+                    continue;
+                }
+
                 primaryTestDefs.TryGetValue(order.TestCode, out var testDef);
                 var selectiveStep = testDef?.Steps.FirstOrDefault(s => s.StepType == StepType.SelectivePlating)
                     ?? testDef?.Steps.OrderByDescending(s => s.StepOrder).FirstOrDefault();
@@ -435,6 +475,7 @@ public partial class PathogenSessionService
                     order.Id, loc.Id, selectiveStep?.StepName, photoRequired, cancellationToken);
 
                 UpsertPrimaryObservation(primaryObservations, loc.Id, order.Id, obs.Observation, obs.SelectiveMediaSnapshot, userId);
+                if (primaryObservations.TryGetValue((loc.Id, order.Id), out var written)) changedPrimaries.Add(written);
 
                 if (obs.Observation == GrowthObservation.NoGrowth)
                 {
@@ -460,6 +501,12 @@ public partial class PathogenSessionService
             }
         }
 
+        // A changed primary that stays growth, with every medium already read, takes the confirmed result again
+        // instead of staying pending.
+        var regrown = changedPrimaries.Where(o => o.GrowthObservation != GrowthObservation.NoGrowth && o.ConfirmatoryPlateObservations.Count > 0).ToList();
+        if (regrown.Count > 0) ApplyConfirmationAgreement(regrown, primaryTestDefs, primaryMediaCounts, userId);
+        await CloseReadConfirmatoryStartsAsync(
+            touched.Where(o => competency.Allowed.Contains(o.Id)).Select(o => o.Id).Distinct().ToList(), userId, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return (await GetSessionAsync(sampleId))! with { Skipped = Skips(competency) };
     }
@@ -474,6 +521,7 @@ public partial class PathogenSessionService
     {
         var locationIds = sampleLocationIds.ToList();
         return (await _db.LocationPathogenObservations
+                .Include(o => o.ConfirmatoryPlateObservations)
                 .Where(o => locationIds.Contains(o.SampleLocationId))
                 .ToListAsync(cancellationToken))
             .GroupBy(o => (o.SampleLocationId, o.TestOrderId))
@@ -540,6 +588,8 @@ public partial class PathogenSessionService
         int userId,
         CancellationToken cancellationToken)
     {
+        // The one order this start opens an incubation for: lock it before anything is read (G45).
+        await TestOrderLocks.LockOrdersAsync(_db, [request.TestOrderId], cancellationToken);
         var sample = await _db.Samples
             .Include(s => s.TestOrders)
             .FirstOrDefaultAsync(s => s.Id == sampleId, cancellationToken)
@@ -578,11 +628,70 @@ public partial class PathogenSessionService
                 $"Test \"{testOrder.TestCode}\" has no confirmatory plating step in Test Master.");
         var requiredMediaCount = confirmatoryStep.ConfirmatoryMediaCount;
 
+        // One confirmatory incubation holds every chosen location (FS-PAT-004): a start for a step that already has an
+        // open one is refused, as the other start paths do.
+        if (await _db.Incubations.AnyAsync(i => i.TestOrderId == testOrder.Id && i.StepName == confirmatoryStep.StepName && i.CompletedAt == null, cancellationToken))
+            throw new BusinessRuleException(
+                MessageCodes.PathogenIncubationAlreadyStarted,
+                $"Incubation has already been started for step \"{confirmatoryStep.StepName}\" - awaiting its result.",
+                new Dictionary<string, string> { ["step"] = confirmatoryStep.StepName });
+
         if (request.MediaMaterialIds.Count != requiredMediaCount)
         {
             throw new WorkflowStepException(
                 "InvalidMediaCount",
                 $"Pathogen {testOrder.TestCode} requires exactly {requiredMediaCount} confirmatory media; received {request.MediaMaterialIds.Count}.");
+        }
+
+        // The start saves the locations it covers (G45 item 11): at least one, each once, each on this sample, and
+        // none that a start of this step already covers (the first record is kept).
+        var requestedLocationIds = request.LocationIds;
+        if (requestedLocationIds.Count == 0)
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryLocationsRequired,
+                "Choose at least one location for the confirmatory incubation.");
+        if (requestedLocationIds.Distinct().Count() != requestedLocationIds.Count)
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryLocationsDuplicated,
+                "A location can be chosen only once for a confirmatory incubation.");
+        var onSample = await _db.SampleLocations.AsNoTracking()
+            .Where(l => requestedLocationIds.Contains(l.Id) && l.SampleId == sampleId)
+            .Select(l => l.Id).ToListAsync(cancellationToken);
+        var notOnSample = requestedLocationIds.Except(onSample).ToList();
+        if (notOnSample.Count > 0)
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryLocationNotOnSample,
+                $"These locations do not belong to sample #{sampleId}: {string.Join(", ", notOnSample.Select(id => $"Location #{id}"))}.",
+                new Dictionary<string, string> { ["locations"] = string.Join(", ", notOnSample.Select(id => $"Location #{id}")) });
+        var alreadyCovered = await _db.IncubationLocations.AsNoTracking()
+            .Where(l => requestedLocationIds.Contains(l.SampleLocationId)
+                && l.Incubation!.TestOrderId == testOrder.Id && l.Incubation.StepName == confirmatoryStep.StepName)
+            .Select(l => l.SampleLocationId).Distinct().ToListAsync(cancellationToken);
+        if (alreadyCovered.Count > 0)
+        {
+            var names = await LocationNamesAsync(alreadyCovered, sampleId, cancellationToken);
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryLocationAlreadyCovered,
+                $"A confirmatory incubation for step \"{confirmatoryStep.StepName}\" already covers: {names}.",
+                new Dictionary<string, string> { ["step"] = confirmatoryStep.StepName, ["locations"] = names });
+        }
+
+        // A location that already has every medium read cannot be put on a new start; one with an incomplete set can.
+        var readPlates = await _db.ConfirmatoryPlateObservations.AsNoTracking()
+            .Where(p => p.LocationPathogenObservation != null && p.LocationPathogenObservation.TestOrderId == testOrder.Id
+                && requestedLocationIds.Contains(p.LocationPathogenObservation.SampleLocationId))
+            .Select(p => new { p.LocationPathogenObservation!.SampleLocationId, Plate = p })
+            .ToListAsync(cancellationToken);
+        var alreadyRead = readPlates.GroupBy(r => r.SampleLocationId)
+            .Where(g => HasAllMedia(g.Select(r => r.Plate), requiredMediaCount))
+            .Select(g => g.Key).ToList();
+        if (alreadyRead.Count > 0)
+        {
+            var readNames = await LocationNamesAsync(alreadyRead, sampleId, cancellationToken);
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryLocationAlreadyRead,
+                $"These locations already have all their confirmatory readings: {readNames}.",
+                new Dictionary<string, string> { ["locations"] = readNames });
         }
 
         // Validate that selected locations exist and have growth
@@ -609,6 +718,37 @@ public partial class PathogenSessionService
 
         var chosen = await ResolveChosenConfirmatoryMediaAsync(request, testOrder, confirmatoryStep, incubator, cancellationToken);
 
+        // Each position needs its own medium and the lot of that medium (a start without a lot used to end in a database
+        // foreign-key error). Nothing is written when one of these refuses.
+        if (request.MediaMaterialIds.Distinct().Count() != request.MediaMaterialIds.Count)
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryMaterialDuplicated,
+                "The same medium was chosen for more than one position.");
+        var requestedLots = request.MediaLotIds ?? new List<int>();
+        for (var position = 0; position < request.MediaMaterialIds.Count; position++)
+        {
+            if (position >= requestedLots.Count || requestedLots[position] <= 0)
+                throw new BusinessRuleException(
+                    MessageCodes.PathogenConfirmatoryLotRequired,
+                    $"Choose a lot for medium {position + 1}.",
+                    new Dictionary<string, string> { ["position"] = (position + 1).ToString(CultureInfo.InvariantCulture) });
+        }
+        var lotMaterials = await _db.Media.AsNoTracking().Where(m => requestedLots.Contains(m.Id))
+            .Select(m => new { m.Id, m.MaterialId }).ToDictionaryAsync(m => m.Id, m => m.MaterialId, cancellationToken);
+        for (var position = 0; position < request.MediaMaterialIds.Count; position++)
+        {
+            if (!lotMaterials.TryGetValue(requestedLots[position], out var lotMaterial))
+                throw new BusinessRuleException(
+                    MessageCodes.PathogenConfirmatoryLotNotFound,
+                    $"The lot chosen for medium {position + 1} was not found.",
+                    new Dictionary<string, string> { ["position"] = (position + 1).ToString(CultureInfo.InvariantCulture) });
+            if (lotMaterial != request.MediaMaterialIds[position])
+                throw new BusinessRuleException(
+                    MessageCodes.PathogenConfirmatoryLotNotOfMaterial,
+                    $"The lot chosen for medium {position + 1} is not a lot of the medium chosen for that position.",
+                    new Dictionary<string, string> { ["position"] = (position + 1).ToString(CultureInfo.InvariantCulture) });
+        }
+
         var startUtc = request.IncubationStartUtc ?? _time.GetUtcNow().UtcDateTime;
         var endUtc = startUtc.AddHours(chosen.Max(c => c.Window.MaxHours));
 
@@ -617,7 +757,7 @@ public partial class PathogenSessionService
             TestOrderId = testOrder.Id,
             StepNumber = confirmatoryStep.StepOrder,
             StepName = confirmatoryStep.StepName,
-            MediaId = request.MediaLotIds?.FirstOrDefault() ?? 0,
+            MediaId = requestedLots.FirstOrDefault(),
             IncubatorEquipmentId = incubator.Id,
             Temperature = string.Join("; ", chosen.Select(c => $"{c.Window.TempMin}-{c.Window.TempMax}").Distinct()),
             Duration = string.Join("; ", chosen.Select(c => $"{c.Window.MinHours}-{c.Window.MaxHours}h").Distinct()),
@@ -627,6 +767,14 @@ public partial class PathogenSessionService
             ExpectedReadingAt = endUtc,
             StartedByUserId = userId
         };
+        foreach (var locationId in requestedLocationIds)
+            inc.CoveredLocations.Add(new IncubationLocation { SampleLocationId = locationId });
+        // The medium of each index is saved with the start, so a reading's medium is never guessed by the browser.
+        for (var index = 0; index < request.MediaMaterialIds.Count; index++)
+        {
+            var lotId = request.MediaLotIds is { } lots && index < lots.Count && lots[index] > 0 ? lots[index] : (int?)null;
+            inc.ConfirmatoryMedia.Add(new IncubationMedium { MediumIndex = index, MaterialId = request.MediaMaterialIds[index], MediaId = lotId });
+        }
         _db.Incubations.Add(inc);
 
         testOrder.CurrentStep = WorkflowStep.Incubating;
@@ -696,6 +844,18 @@ public partial class PathogenSessionService
         int userId,
         CancellationToken cancellationToken)
     {
+        var primaryObsIds = request.Readings.Select(r => r.LocationPathogenObservationId).Distinct().ToList();
+
+        // Lock the affected orders before anything is read for the decision (G45 item 11), so two saves of the last
+        // readings, or a save and a new start, cannot both act on the same unclosed incubation.
+        var affectedOrderIds = await _db.LocationPathogenObservations.AsNoTracking()
+            .Where(o => primaryObsIds.Contains(o.Id)
+                && o.SampleLocation != null && o.SampleLocation.SampleId == sampleId
+                && o.TestOrder != null && o.TestOrder.SampleId == sampleId)
+            .Select(o => o.TestOrderId).Distinct().ToListAsync(cancellationToken);
+        await TestOrderLocks.LockOrdersAsync(_db, affectedOrderIds, cancellationToken);
+
+        // The sample is checked after the lock: a sample closed while this save waited for it is refused.
         var status = await _db.Samples.AsNoTracking()
             .Where(s => s.Id == sampleId)
             .Select(s => (SampleStatus?)s.Status)
@@ -703,7 +863,6 @@ public partial class PathogenSessionService
         if (status.HasValue)
             ClosedSampleGuard.EnsureOpen(status.Value);
 
-        var primaryObsIds = request.Readings.Select(r => r.LocationPathogenObservationId).Distinct().ToList();
         var primaryObsList = await _db.LocationPathogenObservations
             .Include(o => o.SampleLocation)
             .Include(o => o.TestOrder)
@@ -718,38 +877,94 @@ public partial class PathogenSessionService
                 MessageCodes.PathogenConfirmatoryPrimaryObservationNotFound,
                 "One or more primary observations were not found for this sample.");
 
-        var touched = primaryObsList.Select(o => o.TestOrder).OfType<TestOrder>().ToList();
+        // A reading equal to the plate stored at its position changes nothing, so it causes no write at all: no photo
+        // flag or check, no SOP capture, no history, and it never blocks the save of another location.
+        var allObsMap = primaryObsList.ToDictionary(o => o.Id);
+        var changedReadings = request.Readings.Where(r =>
+        {
+            var stored = StoredPlateAt(allObsMap[r.LocationPathogenObservationId], r.MediumIndex);
+            return stored is null || stored.Observation != r.Observation;
+        }).ToList();
+        var changedIds = changedReadings.Select(r => r.LocationPathogenObservationId).ToHashSet();
+        var hasComment = !string.IsNullOrWhiteSpace(request.BiochemicalComment);
+        if (changedIds.Count == 0 && !hasComment)
+            return (await GetSessionAsync(sampleId))!;
+
+        // With a comment every order of the request is written to (the note); otherwise only the orders of changes.
+        var effectiveObs = hasComment ? primaryObsList.ToList() : primaryObsList.Where(o => changedIds.Contains(o.Id)).ToList();
+        var touched = effectiveObs.Select(o => o.TestOrder).OfType<TestOrder>().Distinct().ToList();
         var competency = await _competency.FilterAsync(userId, touched, cancellationToken);
         competency.ThrowIfAllRefused();
-        primaryObsList.RemoveAll(o => !competency.Allowed.Contains(o.TestOrderId));
+        effectiveObs.RemoveAll(o => !competency.Allowed.Contains(o.TestOrderId));
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
-        await CaptureSopRevisionAsync(primaryObsList.Select(o => o.TestOrder).OfType<TestOrder>(), cancellationToken);
+        await CaptureSopRevisionAsync(effectiveObs.Select(o => o.TestOrder).OfType<TestOrder>().Distinct(), cancellationToken);
 
-        var testCodes = primaryObsList.Select(o => o.TestOrder?.TestCode ?? "").Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
+        var testCodes = effectiveObs.Select(o => o.TestOrder?.TestCode ?? "").Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
         var testDefs = await _db.TestDefinitions
             .Include(d => d.Steps)
             .Where(d => testCodes.Contains(d.Code))
             .ToDictionaryAsync(d => d.Code, cancellationToken);
 
-        var primaryObsMap = primaryObsList.ToDictionary(o => o.Id);
+        var changedObsList = effectiveObs.Where(o => changedIds.Contains(o.Id)).ToList();
+        await EnsureReadingsCoveredAsync(sampleId, changedObsList, testDefs, cancellationToken);
 
-        foreach (var reading in request.Readings)
+        var primaryObsMap = effectiveObs.ToDictionary(o => o.Id);
+        var ownReadings = changedReadings.Where(r => primaryObsMap.ContainsKey(r.LocationPathogenObservationId)).ToList();
+
+        // The medium of a reading is decided here, before anything is written: its index must exist, and for a location
+        // a start covers with saved media it is that start's medium - unless a plate is already stored at that position,
+        // which keeps its own medium whatever start the location joined later.
+        var startMedia = await StartMediaByObservationAsync(changedObsList, cancellationToken);
+        // A start keeps its own positions whatever the Test Master says now.
+        var readingMediaCounts = await LoadMediaCountsAsync(effectiveObs.Select(o => o.TestOrderId), cancellationToken);
+        int PositionsOf(int observationId) => readingMediaCounts.For(
+            primaryObsMap[observationId].TestOrderId, primaryObsMap[observationId].SampleLocationId,
+            RequiredConfirmatoryMediaCount(testDefs.GetValueOrDefault(primaryObsMap[observationId].TestOrder?.TestCode ?? "")));
+        var badIndex = ownReadings.FirstOrDefault(r => r.MediumIndex < 0
+            || r.MediumIndex >= PositionsOf(r.LocationPathogenObservationId));
+        if (badIndex is not null)
         {
-            if (!primaryObsMap.TryGetValue(reading.LocationPathogenObservationId, out var primaryObs))
-                continue;
+            var count = PositionsOf(badIndex.LocationPathogenObservationId);
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryMediumIndexInvalid,
+                $"Confirmatory medium index {badIndex.MediumIndex} does not exist: the test has {count} confirmatory medium/media.",
+                new Dictionary<string, string> { ["index"] = badIndex.MediumIndex.ToString(CultureInfo.InvariantCulture), ["count"] = count.ToString(CultureInfo.InvariantCulture) });
+        }
+        var mismatched = ownReadings
+            .Where(r => StoredPlateAt(primaryObsMap[r.LocationPathogenObservationId], r.MediumIndex) is null
+                && startMedia.TryGetValue(r.LocationPathogenObservationId, out var media)
+                && media.TryGetValue(r.MediumIndex, out var expected) && expected != r.MaterialId)
+            .ToList();
+        if (mismatched.Count > 0)
+        {
+            var names = await LocationNamesAsync(mismatched.Select(r => primaryObsMap[r.LocationPathogenObservationId].SampleLocationId), sampleId, cancellationToken);
+            throw new BusinessRuleException(
+                MessageCodes.PathogenConfirmatoryMediumMismatch,
+                $"The medium of the reading for {names} is fixed by the incubation started for it.",
+                new Dictionary<string, string> { ["index"] = (mismatched[0].MediumIndex + 1).ToString(CultureInfo.InvariantCulture), ["locations"] = names });
+        }
+        var changedObservations = new List<LocationPathogenObservation>();
+
+        foreach (var reading in ownReadings)
+        {
+            var primaryObs = primaryObsMap[reading.LocationPathogenObservationId];
 
             testDefs.TryGetValue(primaryObs.TestOrder?.TestCode ?? "", out var testDef);
             var targetOrganismId = testDef?.Steps
                 .FirstOrDefault(s => s.StepType == StepType.ConfirmatoryPlating)?.TargetOrganismId ?? 0;
 
+            // The plate already stored at this index is the one corrected, whatever its material and whatever start came
+            // later; a second plate is never added for the same observation and index. It keeps its own material, and
+            // the expected appearance comes from that material.
+            var existingPlate = StoredPlateAt(primaryObs, reading.MediumIndex);
+
             string? snapshot = null;
             if (_appearanceSnapshot != null && targetOrganismId > 0)
             {
-                snapshot = await _appearanceSnapshot.GetExpectedAppearanceSnapshotAsync(reading.MaterialId, targetOrganismId, cancellationToken);
+                snapshot = await _appearanceSnapshot.GetExpectedAppearanceSnapshotAsync(existingPlate?.MaterialId ?? reading.MaterialId, targetOrganismId, cancellationToken);
             }
 
-            var existingPlate = primaryObs.ConfirmatoryPlateObservations
-                .FirstOrDefault(p => p.MaterialId == reading.MaterialId && p.MediumIndex == reading.MediumIndex);
+            changedObservations.Add(primaryObs);
 
             if (existingPlate != null)
             {
@@ -780,9 +995,10 @@ public partial class PathogenSessionService
             }
         }
 
-        ApplyConfirmationAgreement(primaryObsList, testDefs, userId);
+        ApplyConfirmationAgreement(changedObservations.Distinct().ToList(), testDefs, readingMediaCounts, userId);
+        await CloseReadConfirmatoryStartsAsync(effectiveObs.Select(o => o.TestOrderId).Distinct().ToList(), userId, cancellationToken);
 
-        foreach (var primaryObs in primaryObsList)
+        foreach (var primaryObs in effectiveObs.Where(o => changedIds.Contains(o.Id)))
         {
             if (primaryObs.SampleLocation is null || primaryObs.TestOrder is null)
                 continue;
@@ -794,9 +1010,9 @@ public partial class PathogenSessionService
                 primaryObs.TestOrderId, primaryObs.SampleLocation.Id, confirmatoryStep?.StepName, photoRequired, cancellationToken);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.BiochemicalComment))
+        if (hasComment)
         {
-            var distinctTestOrders = primaryObsList.Select(o => o.TestOrder).Where(t => t != null).Distinct().ToList();
+            var distinctTestOrders = effectiveObs.Select(o => o.TestOrder).Where(t => t != null).Distinct().ToList();
             foreach (var to in distinctTestOrders)
             {
                 _db.WorkflowHistories.Add(new WorkflowHistory
@@ -804,7 +1020,7 @@ public partial class PathogenSessionService
                     TestOrderId = to!.Id,
                     FromStep = to.CurrentStep,
                     ToStep = to.CurrentStep,
-                    Note = $"Biochemical Supporting Observation: {request.BiochemicalComment.Trim()}",
+                    Note = $"Biochemical Supporting Observation: {request.BiochemicalComment!.Trim()}",
                     PerformedByUserId = userId,
                     Timestamp = _time.GetUtcNow().UtcDateTime
                 });
@@ -818,23 +1034,20 @@ public partial class PathogenSessionService
     // Decides each primary observation's reported result from how its
     // confirmatory plates agree, once all required media have a reading.
     private void ApplyConfirmationAgreement(
-        List<LocationPathogenObservation> primaryObsList, Dictionary<string, TestDefinition> testDefs, int userId)
+        List<LocationPathogenObservation> primaryObsList, Dictionary<string, TestDefinition> testDefs, MediaCountLookup mediaCounts, int userId)
     {
         // Apply ConfirmationAgreementEvaluator across all configured media for each primary observation
         foreach (var primaryObs in primaryObsList)
         {
             testDefs.TryGetValue(primaryObs.TestOrder?.TestCode ?? "", out var testDef);
-            var reqCount = RequiredConfirmatoryMediaCount(testDef);
+            var reqCount = mediaCounts.For(primaryObs.TestOrderId, primaryObs.SampleLocationId, RequiredConfirmatoryMediaCount(testDef));
 
-            var plates = primaryObs.ConfirmatoryPlateObservations
-                .GroupBy(p => (p.MaterialId, p.MediumIndex))
-                .Select(g => g.Last())
-                .OrderBy(p => p.MediumIndex)
-                .ToList();
+            // One plate per valid medium index (the latest when an index holds more than one).
+            var plates = LatestPlatePerIndex(primaryObs.ConfirmatoryPlateObservations, reqCount);
 
-            if (plates.Count >= reqCount && primaryObs.SampleLocation != null)
+            if (plates.Count == reqCount && primaryObs.SampleLocation != null)
             {
-                var outcome = _agreementEvaluator.EvaluateAgreement(plates.Take(reqCount).ToList(), reqCount);
+                var outcome = _agreementEvaluator.EvaluateAgreement(plates, reqCount);
                 if (outcome == ConfirmationResult.Detected)
                 {
                     primaryObs.SampleLocation.ReportedResult = "Detected (+)";
@@ -865,6 +1078,7 @@ public partial class PathogenSessionService
     private async Task<PathogenTestingSessionDto> SaveResultMatrixCoreAsync(
         int sampleId, SaveResultMatrixRequest request, int userId, CancellationToken cancellationToken)
     {
+        await LockOrdersByTestCodeAsync(sampleId, request.Cells.Select(c => c.TestCode), cancellationToken);
         var session = await GetSessionAsync(sampleId)
             ?? throw new NotFoundException(
                 MessageCodes.PathogenSessionNotFound,
@@ -975,6 +1189,9 @@ public partial class PathogenSessionService
             }
         }
 
+        // A matrix cell can set a covered location to no growth, which releases a start that was waiting for it.
+        await CloseReadConfirmatoryStartsAsync(
+            touched.Where(o => competency.Allowed.Contains(o.Id)).Select(o => o.Id).Distinct().ToList(), userId, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return (await GetSessionAsync(sampleId))! with { Skipped = Skips(competency) };
     }
@@ -991,6 +1208,7 @@ public partial class PathogenSessionService
     private async Task<PathogenTestingSessionDto> CompleteSessionCoreAsync(
         int sampleId, int userId, CancellationToken cancellationToken)
     {
+        await TestOrderLocks.LockSampleOrdersAsync(_db, sampleId, cancellationToken);
         var session = await GetSessionAsync(sampleId)
             ?? throw new NotFoundException(
                 MessageCodes.PathogenSessionNotFound,
@@ -1078,8 +1296,14 @@ public partial class PathogenSessionService
     private static List<CompetencySkipDto>? Skips(CompetencyBatch competency) =>
         competency.Refused.Count == 0 ? null : competency.Refused.ToList();
 
-    public async Task<PathogenTestingSessionDto> ResetSessionAsync(int sampleId, string? reason, int userId)
+    public Task<PathogenTestingSessionDto> ResetSessionAsync(int sampleId, string? reason, int userId) =>
+        UnitOfWork.RunAsync(_db, () => ResetSessionCoreAsync(sampleId, reason, userId));
+
+    private async Task<PathogenTestingSessionDto> ResetSessionCoreAsync(int sampleId, string? reason, int userId)
     {
+        // Same locks as a start (G45): a reset and a start of the sample's tests cannot interleave, so a start that
+        // commits after the reset cannot leave an open incubation the reset did not see, and the reset cannot miss one.
+        await TestOrderLocks.LockSampleOrdersAsync(_db, sampleId);
         var sample = await _db.Samples
             .Include(s => s.TestOrders)
             .Include(s => s.Locations)
@@ -1165,8 +1389,15 @@ public partial class PathogenSessionService
 
         // 5. Delete Incubations
         var incubations = await _db.Incubations
+            .Include(i => i.CoveredLocations)
+            .Include(i => i.ConfirmatoryMedia)
             .Where(i => i.TestOrderId.HasValue && testOrderIds.Contains(i.TestOrderId.Value))
             .ToListAsync();
+        // The saved confirmatory locations go with their incubation, as their own audited deletions.
+        var coveredLocations = incubations.SelectMany(i => i.CoveredLocations).ToList();
+        if (coveredLocations.Count > 0) _db.IncubationLocations.RemoveRange(coveredLocations);
+        var savedMedia = incubations.SelectMany(i => i.ConfirmatoryMedia).ToList();
+        if (savedMedia.Count > 0) _db.IncubationMedia.RemoveRange(savedMedia);
         if (incubations.Count > 0) _db.Incubations.RemoveRange(incubations);
 
         // 6. Reset Sample Locations

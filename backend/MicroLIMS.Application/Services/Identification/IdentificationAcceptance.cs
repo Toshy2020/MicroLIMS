@@ -121,6 +121,14 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         var isolateId = await attempts.AsNoTracking().Where(a => a.Id == id).Select(a => (int?)a.IsolateId)
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(MessageCodes.IdentificationAttemptNotFound, "The identification attempt was not found.");
+        // Replacing a final identity needs the sample's decision lock (EnsureReplacementAsync). The approval takes the
+        // sample first and then writes the orders, so take it here, before LoadForWriteAsync locks the order. Without a
+        // final identity it is not needed and not taken: recorders hold the order and then write the sample. If another
+        // request sets the final identity meanwhile, the isolate version check below refuses this one first.
+        var sampleId = await db.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolateId && i.FinalAttemptId != null)
+            .Join(db.TestOrders, i => i.TestOrderId, o => o.Id, (_, o) => (int?)o.SampleId).SingleOrDefaultAsync(ct);
+        if (sampleId is int lockedSample)
+            await OosGate.LockSampleDecisionAsync(db, lockedSample, ct);
         var isolate = await recording.LoadForWriteAsync(isolateId, actor, tracked: true, ct, requireExecute: false);
         if (isolate.Version != version)
             throw new IsolateConcurrencyException();

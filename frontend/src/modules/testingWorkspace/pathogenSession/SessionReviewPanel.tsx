@@ -120,7 +120,7 @@ function CellDerivationDetail({ cell, photoSteps, readOnly, expanded }: CellDeri
                     <Trans
                       i18nKey="pathogenSession.review.mediumItemLabel"
                       ns="testingWorkspace"
-                      values={{ index: plate.mediumIndex + 1, name: plate.mediumName ?? t("pathogenSession.review.selectiveAgarFallback") }}
+                      values={{ index: plate.mediumIndex + 1, name: plate.materialName ?? t("pathogenSession.review.selectiveAgarFallback") }}
                       components={{ ltr: <Ltr>{null}</Ltr> }}
                     />{" "}
                     <strong>{plate.observation}</strong>

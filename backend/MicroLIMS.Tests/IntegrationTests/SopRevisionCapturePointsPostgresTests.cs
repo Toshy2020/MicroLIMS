@@ -682,6 +682,23 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
         var (location, observation) = await AddPathogenLocationAsync(c, p.OrderIds[0], withGrowth: true);
         var (untouchedLocation, _) = await AddPathogenLocationAsync(c, p.OrderIds[1], withGrowth: true);
 
+        // The readings are for a location a confirmatory start covers; only the first order is started. The start is
+        // seeded as rows, so the SOP capture the readings cause is not already done by a start in the setup.
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            arrange.Incubations.Add(new Incubation
+            {
+                TestOrderId = p.OrderIds[0], StepNumber = 1, StepName = "Confirmatory Plating", MediaId = p.MediaId, IncubatorEquipmentId = p.IncubatorId,
+                StartedAt = CapturedAt.UtcDateTime.AddDays(-2), IncubationStartUtc = CapturedAt.UtcDateTime.AddDays(-2), IncubationEndUtc = CapturedAt.UtcDateTime.AddDays(-1),
+                StartedByUserId = c.UserId,
+                CoveredLocations = { new IncubationLocation { SampleLocationId = location } },
+                ConfirmatoryMedia = { new IncubationMedium { MediumIndex = 0, MaterialId = p.MaterialId, MediaId = p.MediaId } },
+            });
+            await arrange.SaveChangesAsync();
+        }
+        await AssertNotCapturedAsync(p.OrderIds[0]);
+        await AssertNotCapturedAsync(p.OrderIds[1]);
+
         await using (var act = fixture.CreateDbContext())
         {
             act.CurrentUserId = c.UserId;

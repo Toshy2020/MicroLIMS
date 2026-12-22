@@ -50,6 +50,7 @@ Record any failed step on the deviation form and retain the original result.
 | 1 | From the order's Workflow, try Start Incubation with preparation outstanding and on a later step whose predecessor remains unfinished. | Both starts are refused and no new incubations appear. | | | |
 | 2 | On prepared orders, challenge a wrong-section or wrong-medium lot and an unreleased lot. Compare the incubator choices with the calibration and temperature fixtures. | Invalid lots cannot start the step, and the selector excludes overdue and out-of-range incubators. | | | |
 | 3 | Try the medium without a window, then start a fresh eligible order with a valid lot and incubator. | Missing configuration prevents a start. The valid record identifies the selected lot and equipment, start actor and server start time, and the selected medium window. | | | |
+| 4 | On a prepared order at a later step, press Start Incubation twice in quick succession, then from a second session of the same user (or another executor) submit the same start again. | Only one request is sent from the first session. The second session is refused with "Media has already been selected for step ..." (a start that truly overlapped the first waits for it and shows the same message; "Another request has just started an incubation for this step." (HTTP 409) appears only if the database backstop caught a write the checks missed), and exactly one open incubation exists for the step. | | | |
 
 **Actual result:**
 

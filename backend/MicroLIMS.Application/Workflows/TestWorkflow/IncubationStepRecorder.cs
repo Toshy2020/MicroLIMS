@@ -26,6 +26,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<Incubation> SelectMediaCoreAsync(int testOrderId, string stepName, int mediaLotId, int incubatorEquipmentId, int userId, CancellationToken cancellationToken)
     {
+        await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
@@ -191,6 +192,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<Incubation> StartStage2IncubationCoreAsync(int testOrderId, string stepName, int incubatorEquipmentId, int userId, CancellationToken cancellationToken)
     {
+        await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);

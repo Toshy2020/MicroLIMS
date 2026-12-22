@@ -218,7 +218,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
             storage, png, env.ActorId,
             () => RunSession(s => s.SaveBatchConfirmatoryPlateReadingsAsync(
                 env.SessionSampleId,
-                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 1, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
+                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 0, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
                 env.ActorId)),
             new PhotoTarget.Location(env.SessionPathogenLocId, "Session Confirmatory"),
             async db =>
@@ -445,7 +445,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             RunSession(s => s.SaveBatchConfirmatoryPlateReadingsAsync(
                 env.SessionSampleId,
-                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 1, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
+                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 0, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
                 env.ActorId)));
         Assert.Equal(MessageCodes.EvidencePhotoRequired, ex.Code);
     }

@@ -283,7 +283,7 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 2. **Shared TSB**: **TSB Media Lot (GPT Passed & Released) \***, **Incubator Equipment (In-Service) \***, read-only **Required Incubation Temperature \*** and **Required Incubation Time \***, button **Start TSB Enrichment**; while running: "LOCKED: Execution in Progress".
 3. **Test Workflows**: **Assigned Test Workflows (N)** and **Go to Result Matrix**.
 4. **Primary Matrix**: a grid with locations as rows and tests as columns. Count tests have CFU number fields (0 to 10000); other tests have a dropdown with "Select Observation", "No Growth (-)", "Growth Non-Conforming", "Growth Conforming (+)". Counts "Recorded: N", "Available: N", "Locked: N" (locked cells: "Locked until upstream workflow step completes"). Buttons **Fill All Unset as No Growth (-)**, **Save Observations**, and **Proceed to Confirmation** or **Review & Complete**. A confirmation message appears after saving.
-5. **Confirmatory Plating**: "Confirmatory Plating (Panel B)" and the chip "N Flagged Locations". Phase 1 "Shared Media Setup": a lot and incubator per medium and **Actual Incubation Start Time \***, button **Start Confirmatory Incubation**. Phase 2 "Plate Observations": per medium **No Growth**, **Non-Conf**, **Conf (+)**; chips **Detected (+): n**, **Not Detected (-): n**, **Inconclusive (Retest): n**, **Pending Reads: n**; buttons **Modify Setup** and **Save Readings & Continue**. If nothing needs it: "Confirmatory Plating Not Required".
+5. **Confirmatory Plating**: "Confirmatory Plating (Panel B)" and the chip "N Flagged Locations". Phase 1 "Shared Media Setup": a lot per medium, one incubator and **Actual Incubation Start Time \***, button **Start Confirmatory Incubation**. Every medium needs a lot, and each position needs a different medium: choosing lots of the same medium for two positions shows "The same medium is chosen for more than one position" at the second position and the button stays off; what you chose is kept. The start covers only the flagged locations that are not yet on a confirmatory incubation, and the system saves which ones. While an incubation is open, locations that are not on it cannot start; the screen always says in words why nothing can be started (locations waiting, every location already on the open incubation, or every location already read). A start has one incubator for all its media and locations. The media saved with a start decide what "read" means for it, not only when it closes: the number of media it was started with decides when a location is complete, how its result (Detected, Not Detected or Inconclusive) is decided, how many choices each row shows and how many positions the system accepts, even if the Test Master count is changed while the plates incubate (a new start uses the count configured at that time). The incubation closes by itself once every location on it is read on every required medium; then the waiting locations can start with their own lot, incubator and times. Phase 2 "Plate Observations": one row per location on a confirmatory incubation, with one choice per required medium (**No Growth**, **Non-Conf**, **Conf (+)**), each row showing the medium as text ("Medium 1: name", the name supplied by the system, so a lot that has since expired or been used up keeps its name). The medium comes from the system, never from a guess on the screen: a plate already saved keeps its own medium, and an earlier incubation started before its media were recorded uses its own lot for a test with one medium; for a test with several media you choose the medium of each position yourself (nothing is preselected). Locations that are on no incubation and have no saved reading are not listed; the screen says "Locations not on a confirmatory incubation yet: ..." (a location that already has a saved reading is still listed so it can be corrected). Readings you type stay on the screen when the session refreshes, and the screen asks before you leave it with unsaved readings. A reading you leave as it was saved is not saved again and is never checked again (for example for a photo that became required later). **Save Readings & Continue** is enabled once at least one location has all its media read, and it saves only the readings that are new or changed, so a location still incubating can be saved later; otherwise the screen says "Nothing new to save". A biochemical note typed without a reading counts as unsaved input and Save stays off with the message "The note is saved together with a reading...". After saving the screen moves on to Review & Complete only when no location is left to start or read; otherwise it stays, and offers the setup for the test whose start just closed (even when another test's tab was active) when, in the state the save returned, waiting locations of it can now start. After a successful start the lots, incubator and start time typed for it are cleared, so the next group does not inherit them; after a refused start they stay as typed. The biochemical supporting note is saved once with the save and then cleared; after a failed save it stays; typed readings and the note count as unsaved input. When the last open incubation of a test closes, the test leaves Incubating and goes back to Running. While saving, the button shows "Saving readings..." and cannot be pressed twice. Chips **Detected (+): n**, **Not Detected (-): n**, **Inconclusive (Retest): n**, **Pending Reads: n**; button **Modify Setup**. A location that already has all its readings is not offered on a new start. A start made before the list existed does not name its locations: the screen then says an earlier incubation is still open and nothing new can be started for that test while it is. If nothing needs it: "Confirmatory Plating Not Required".
 6. **Review & Complete** (locked until all required results exist): **Final Analytical Results Summary** with the evidence "1. Primary Plate Observation", "2. Confirmatory Plating", "3. Agreement Evaluation"; result chips **Detected (+)**, **Not Detected (-)**, **Inconclusive (Retest)** or a count in CFU; button **Complete Testing Session** (then "Session Completed & Submitted"); if results are missing, "There are N missing results. Please complete all Location × Test entries before final completion." with **Edit Matrix**.
 
 [SCREENSHOT SS-163]
@@ -302,14 +302,14 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 #### System behavior
 - Starting the TSB starts the incubation of all assigned pathogen tests that use it; the matrix is locked until the TSB incubation ends.
 - **No Growth (-)** gives **Not Detected (-)**. **Growth Conforming (+)** and **Growth Non-Conforming** are pending confirmation and flag the location for confirmatory plating. Count cells are compared with the limits (Specification, Action, Alert).
-- The number of confirmatory media is fixed by the Test Master (if not set: 2 for test codes containing "SALMONELLA", otherwise 1): "Pathogen {code} requires exactly {n} confirmatory media; received {m}."
+- The number of confirmatory media is fixed by the Test Master (if not set, 1) when a start is made, and a start keeps the number it was made with (saved with the start): "Pathogen {code} requires exactly {n} confirmatory media; received {m}."
 - When all media of a location are read, the system evaluates agreement: all **Growth Conforming (+)** gives **Detected (+)**; all No Growth, or all Growth Non-Conforming, gives **Not Detected (-)**; any other mix gives **Inconclusive (Retest)**.
-- Completion is refused while any Location × Test result is missing or a test is still incubating. On success every test of the sample goes to **Ready** (Result Entered), the sample is set directly to **Pending Review**, and the log reads "Testing session completed - submitted for review".
+- Completion is refused while any Location × Test result is missing or a test is still incubating. On success every eligible test of the sample (not superseded, and not voided, cancelled, approved, rejected, reviewed or returned for retest) goes to **Ready** (Result Entered), the sample is set directly to **Pending Review**, and the log reads "Testing session completed - submitted for review".
 - No electronic signature or password is needed.
 
 #### Validation
 - Shared TSB: "Please select a valid released TSB media lot and an in-service incubator."; "Media lot #{lot} expired on {date}."; "None of the assigned tests on this sample require TSB enrichment."; "Media lot #{lot} ({name}) is not the TSB medium of any test on this sample."; "The shared TSB can't start: incubator {code}'s set point is outside the {range} range of \"{medium}\" on test {code}."
-- Matrix and confirmation: "Cannot enter primary observations for {code}: TSB incubation or required workflow steps are still in progress."; "Location #{id} does not have a GrowthConforming or GrowthNonConforming primary observation and cannot proceed to confirmation."; "Pathogen {code} requires exactly {n} confirmatory media; received {m}."; "Material #{id} is not on the permitted media list of step \"{step}\"."; "Incubator {code}'s set point is outside the {range} range of \"{medium}\"."
+- Matrix and confirmation: "The lot chosen for medium {n} was not found. Choose a lot from the list."; "The same medium is chosen for more than one position."; "Cannot enter primary observations for {code}: TSB incubation or required workflow steps are still in progress."; "Location #{id} does not have a GrowthConforming or GrowthNonConforming primary observation and cannot proceed to confirmation."; "Pathogen {code} requires exactly {n} confirmatory media; received {m}."; "Material #{id} is not on the permitted media list of step \"{step}\"."; "Incubator {code}'s set point is outside the {range} range of \"{medium}\"."
 - Completion: "Cannot complete testing session: {n} required Location × Test result(s) are missing ({first 5 as Location (Test)}{, and k more})."; "Cannot complete testing session: Assigned tests {codes} have incomplete workflow prerequisites."
 
 > **Note for reviewers:** The screen and the system judge confirmatory agreement differently when one medium shows No Growth and another shows Non-Conforming growth: the screen shows Not Detected, the system stores Inconclusive. (GAP-223)
@@ -321,7 +321,7 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 > **Note for reviewers:** In the session, the shared TSB and confirmatory lots are checked for expiry and medium but not for release status. (GAP-220)
 
 #### Status
-Every test of the sample goes to **Ready** (Result Entered); the sample goes to **Pending Review**.
+Every eligible test of the sample goes to **Ready** (Result Entered); the sample goes to **Pending Review**.
 
 #### Errors
 - "Cannot complete session: {n} required results are still missing."
@@ -339,9 +339,7 @@ Let a supervisor clear all entries of a sample's testing session so that the tes
 Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
-The sample is not **Voided** or **Rejected**.
-
-> **Warning:** The system does not stop a reset of a sample that is **Under Approval** or **Approved**. Its results are deleted, its tests return to Pending, and an approved sample keeps the status **Approved**. Do not reset a sample that has been reviewed or released.
+The sample is not closed: a sample that is **Approved**, **Rejected**, **Cancelled** or **Voided** cannot be reset.
 
 #### What you see
 In the session workspace header, the button **Reset Session**. The dialog **Reset Testing Session & Steps?** has the field **Reason for Reset \*** (placeholder "e.g. Test configuration error / Wrong media lot selected / Operational error") and the buttons **Cancel** and **Confirm Reset** ("Resetting...").
@@ -353,8 +351,8 @@ In the session workspace header, the button **Reset Session**. The dialog **Rese
 4. Check that the workspace returns to its initial state.
 
 #### System behavior
-- A voided or rejected sample cannot be reset.
-- The system permanently deletes, for every test of the sample, the observations, step results, plate readings, results and incubations, including the location results.
+- A closed sample (approved, rejected, cancelled or voided) cannot be reset: "This sample is closed and cannot be changed." The reason is required and must be at least 10 and at most 500 characters after trimming; otherwise the reset is refused and nothing changes. There is no default text.
+- The system permanently deletes, for every test of the sample, the observations, step results, plate readings, count readings and incubations (with the locations and media saved with each confirmatory incubation, each deletion audited), and clears the CFU value of each location. Recorded results (`Result` rows) are not deleted: they are marked invalidated with who, when and why. The reported-result text and status already shown on a location are not cleared.
 - Every test returns to waiting (Pending). A sample that was **Under Testing** or **Pending Review** returns to **Received**; samples in other statuses keep their status.
 - Test orders of every laboratory on the sample are set to Pending.
 - Preparation is kept.
@@ -362,19 +360,16 @@ In the session workspace header, the button **Reset Session**. The dialog **Rese
 - No electronic signature or password is needed.
 
 #### Validation
-- "Sample #{ref} has been voided and its testing session cannot be reset."
-- "Sample #{ref} has been rejected and its testing session cannot be reset. A rejection is reversed through the approval workflow by a Section Head."
-
-> **Note for reviewers:** Resetting a session permanently deletes all entered observations, step results, readings, results and incubations for every test order across all laboratories on the sample, and is not refused for samples under approval or approved; the **Reset Session** button is not status-gated and an Approved sample keeps the status Approved while its results are deleted and its test orders return to Pending. (GAP-221)
-
-> **Note for reviewers:** The dialog asks for a reason, but if the reason arrives blank the system uses a default text ("Section Head requested session reset" from the screen, "Analyst requested session workflow reset" from the system). (GAP-217)
+- "This sample is closed and cannot be changed."
+- "Enter a reason of at least 10 characters. Resetting the session invalidates the recorded results."
+- "The reason can be at most 500 characters."
 
 #### Status
 All tests return to waiting (Pending). **Under Testing** or **Pending Review** samples return to **Received**.
 
 #### Errors
-- "Sample #{ref} has been voided and its testing session cannot be reset."
-- "Sample #{ref} has been rejected and its testing session cannot be reset. A rejection is reversed through the approval workflow by a Section Head."
+- "This sample is closed and cannot be changed."
+- "Enter a reason of at least 10 characters. Resetting the session invalidates the recorded results."
 
 #### What happens next
 Analysts must start incubation again and re-enter all observations and counts.

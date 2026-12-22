@@ -27,6 +27,7 @@ public static class ResultMatrixBuilder
         int completedCount = 0;
         int availableCount = 0;
         int lockedCount = 0;
+        var mediaCounts = MediaCountLookup.FromAssignedTests(assignedTestDtos);
 
         foreach (var loc in groupedLocations)
         {
@@ -81,7 +82,7 @@ public static class ResultMatrixBuilder
                     {
                         confirmationStatus = "NotApplicable";
                     }
-                    else if (confirmatoryPlates != null && confirmatoryPlates.Count >= test.ConfirmatoryMediaCount)
+                    else if (PathogenSessionService.HasAllMedia(pObs.ConfirmatoryPlateObservations, mediaCounts.For(test.TestOrderId, sloc.Id, test.ConfirmatoryMediaCount)))
                     {
                         confirmationStatus = "Completed";
                     }

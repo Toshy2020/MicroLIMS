@@ -37,6 +37,7 @@ import { hints } from "../hints";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { PhotoRecordingContext } from "../../../components/photos/PhotoRecordingContext";
 
 interface Props {
@@ -120,6 +121,14 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
     onClose();
   };
 
+  // Confirmatory readings typed but not saved: leaving the screen (closing, another step, back) asks first.
+  const [readingsDirty, setReadingsDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leaveOrAsk = (leave: () => void) => {
+    if (readingsDirty) setPendingLeave(() => leave);
+    else leave();
+  };
+
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetReason, setResetReason] = useState("");
   const [resetting, setResetting] = useState(false);
@@ -165,7 +174,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
   return (
     <FloatingDialog
       open={open}
-      onClose={onClose}
+      onClose={() => leaveOrAsk(onClose)}
       maxWidth="xl"
       paperSx={{
         borderRadius: 2.5,
@@ -281,8 +290,8 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
                   <Step key={stepKey} disabled={isStepDisabled}>
                     <StepButton
                       onClick={() => {
-                        if (!isStepDisabled) {
-                          setActiveStep(index);
+                        if (!isStepDisabled && index !== activeStep) {
+                          leaveOrAsk(() => setActiveStep(index));
                         }
                       }}
                       sx={{
@@ -361,9 +370,10 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
           {activeStep === 4 && (
             <BatchConfirmatoryPlatingPanel
               session={session}
-              onBack={() => setActiveStep(3)}
+              onBack={() => leaveOrAsk(() => setActiveStep(3))}
               onNext={() => setActiveStep(5)}
               onUpdated={handleSessionUpdated}
+              onDirtyChange={setReadingsDirty}
             />
           )}
 
@@ -377,6 +387,22 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
         </Box>
         </PhotoRecordingContext.Provider>
       )}
+
+      <ConfirmationDialog
+        open={pendingLeave !== null}
+        destructive
+        title={t("pathogenSession.dialog.unsavedReadingsTitle")}
+        message={t("pathogenSession.dialog.unsavedReadingsMessage")}
+        confirmText={t("pathogenSession.dialog.unsavedReadingsConfirm")}
+        cancelText={t("pathogenSession.dialog.unsavedReadingsKeep")}
+        onConfirm={() => {
+          const leave = pendingLeave;
+          setPendingLeave(null);
+          setReadingsDirty(false);
+          leave?.();
+        }}
+        onCancel={() => setPendingLeave(null)}
+      />
 
       {/* Reset Confirmation Dialog */}
       <Dialog

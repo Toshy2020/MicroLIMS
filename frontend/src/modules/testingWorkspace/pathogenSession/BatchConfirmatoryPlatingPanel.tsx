@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Box,
   Typography,
@@ -25,6 +25,7 @@ import {
   CardContent,
   useTheme
 } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
@@ -37,7 +38,8 @@ import {
   GrowthObservation,
   ConfirmationResult,
   EligibleLocationForConfirmationDto,
-  BatchConfirmatoryPlateReadingInput
+  BatchConfirmatoryPlateReadingInput,
+  ConfirmatoryStartDto
 } from "../types/pathogenSessionTypes";
 import { PathogenSessionService } from "../services/PathogenSessionService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
@@ -53,6 +55,8 @@ interface Props {
   onNext: () => void;
   onBack: () => void;
   onUpdated: (updatedSession: PathogenTestingSessionDto) => void;
+  // Tells the dialog whether readings are typed but not saved, so it can ask before they are discarded.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface PathogenSetupState {
@@ -85,8 +89,68 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdated }: Props) {
+// Locations as one readable list in the current language ("A, B and C" / "أ وب وج").
+function useListFormatter(): (items: string[]) => string {
+  const { i18n } = useTranslation();
+  return useMemo(() => {
+    // Intl.ListFormat is in every supported browser; the project's ES2020 lib typing does not declare it yet.
+    const ListFormat = (Intl as unknown as { ListFormat: new (locale: string, options: { style: string; type: string }) => { format(items: string[]): string } }).ListFormat;
+    const format = new ListFormat(i18n.language, { style: "long", type: "conjunction" });
+    return (items: string[]) => format.format(items);
+  }, [i18n.language]);
+}
+
+const readingKey = (testOrderId: number, locationId: number, mediumIndex: number) => `${testOrderId}:${locationId}:${mediumIndex}`;
+
+type StoredPlate = NonNullable<PathogenTestingSessionDto["resultMatrix"][number]["confirmatoryPlates"]>[number];
+
+// What a session holds for a location of a test: its plates, by medium index (latest by time when an index holds more
+// than one). Taking the session as a parameter lets the screen look at the state a save returned, not the old one.
+function storedPlatesOf(sess: PathogenTestingSessionDto, loc: EligibleLocationForConfirmationDto): Map<number, StoredPlate> {
+  const plates = sess.resultMatrix
+    .find((c) => c.sampleLocationId === loc.locationId && c.testCode === loc.testCode)?.confirmatoryPlates ?? [];
+  const byIndex = new Map<number, StoredPlate>();
+  for (const plate of [...plates].sort((a, b) => a.recordedAtUtc.localeCompare(b.recordedAtUtc) || a.id - b.id)) {
+    byIndex.set(plate.mediumIndex, plate);
+  }
+  return byIndex;
+}
+
+interface OrderCoverage { covered: Set<number>; hasList: boolean; hasStart: boolean; hasOldStart: boolean; open: ConfirmatoryStartDto[] }
+
+// What the server saved about the confirmatory starts of each test order. Nothing is guessed here: a location is
+// "covered" only when a start's saved list names it.
+function coverageOf(sess: PathogenTestingSessionDto): Map<number, OrderCoverage> {
+  const map = new Map<number, OrderCoverage>();
+  for (const assigned of sess.assignedTests) {
+    const starts = assigned.confirmatoryStarts ?? [];
+    const covered = new Set<number>();
+    for (const start of starts) {
+      if (start.hasLocationList) start.locationIds.forEach((id) => covered.add(id));
+    }
+    map.set(assigned.testOrderId, {
+      covered,
+      hasList: starts.some((start) => start.hasLocationList),
+      hasStart: starts.length > 0,
+      hasOldStart: starts.some((start) => !start.hasLocationList),
+      open: starts.filter((start) => start.isOpen)
+    });
+  }
+  return map;
+}
+
+const hasStoredSetIn = (sess: PathogenTestingSessionDto, loc: EligibleLocationForConfirmationDto) =>
+  Array.from({ length: loc.requiredConfirmatoryMediaCount || 1 }).every((_, idx) => storedPlatesOf(sess, loc).has(idx));
+
+// Locations of a test that a new start may cover, in the given session state.
+function startableIn(sess: PathogenTestingSessionDto, locations: EligibleLocationForConfirmationDto[], testOrderId: number) {
+  const coverage = coverageOf(sess).get(testOrderId);
+  return locations.filter((loc) => !coverage?.covered.has(loc.locationId) && !hasStoredSetIn(sess, loc));
+}
+
+export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdated, onDirtyChange }: Props) {
   const { t } = useTranslation("testingWorkspace");
+  const formatList = useListFormatter();
   const theme = useTheme();
   const [phase, setPhase] = useState<"setup" | "readout">("setup");
   const [activeTab, setActiveTab] = useState(0);
@@ -103,8 +167,15 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
   // Media Setup state keyed by testCode
   const [setupStateByPathogen, setSetupStateByPathogen] = useState<Record<string, PathogenSetupState>>({});
 
-  // Plate readings state keyed by `${locationId}_${mediumIndex}`
-  const [plateReadings, setPlateReadings] = useState<Record<string, GrowthObservation>>({});
+  // What the analyst typed and has not saved yet, keyed by test order, location and medium index. It is kept apart
+  // from what the server stored, so a refresh of the session (for example after another group is started) never
+  // overwrites a typed reading.
+  const [draft, setDraft] = useState<Record<string, GrowthObservation>>({});
+  const phaseChosen = useRef(false);
+  const submittingRef = useRef(false);
+  const startingRef = useRef(false);
+  // The medium the analyst says an old start used, by "test order:position". Never filled in by the screen.
+  const [oldStartChoice, setOldStartChoice] = useState<Record<string, number>>({});
 
   // Optional biochemical observation comment for Detected (+) results
   const [biochemicalComment, setBiochemicalComment] = useState<string>("");
@@ -125,24 +196,13 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
         if (!active) return;
         setEligibleLocations(locations ?? []);
 
-        // Initialize readings from existing session matrix if available
-        const initialReadings: Record<string, GrowthObservation> = {};
-        for (const loc of locations ?? []) {
-          const matrixCell = session.resultMatrix.find(
-            (c) => c.sampleLocationId === loc.locationId && c.testCode === loc.testCode
-          );
-          if (matrixCell?.confirmatoryPlates && matrixCell.confirmatoryPlates.length > 0) {
-            matrixCell.confirmatoryPlates.forEach((plate) => {
-              initialReadings[`${loc.locationId}_${plate.mediumIndex}`] = plate.observation as GrowthObservation;
-            });
-          }
-        }
-        setPlateReadings(initialReadings);
-
-        // If any locations already have confirmatory plates recorded or in progress, start in readout phase
-        const hasExistingPlates = Object.keys(initialReadings).length > 0;
-        if (hasExistingPlates) {
-          setPhase("readout");
+        // The phase is chosen once, on first mount: a refresh of the session never moves the analyst.
+        if (!phaseChosen.current) {
+          phaseChosen.current = true;
+          const hasStoredReadings = (locations ?? []).some((loc) =>
+            session.resultMatrix.some((c) => c.sampleLocationId === loc.locationId && c.testCode === loc.testCode
+              && (c.confirmatoryPlates?.length ?? 0) > 0));
+          if (hasStoredReadings) setPhase("readout");
         }
       })
       .catch((e: unknown) => {
@@ -158,6 +218,13 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
     };
   }, [session.sampleId, session.resultMatrix, t]);
 
+  // What the server stored for a location of a test: its plates, by medium index (latest by time when an index
+  // holds more than one).
+  const storedPlates = (loc: EligibleLocationForConfirmationDto) => storedPlatesOf(session, loc);
+
+  const requiredMedia = (loc: EligibleLocationForConfirmationDto) => loc.requiredConfirmatoryMediaCount || 1;
+
+
   // Load released media lots and incubators
   useEffect(() => {
     setLoadingLookups(true);
@@ -171,6 +238,11 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       })
       .finally(() => setLoadingLookups(false));
   }, []);
+
+  // What the server saved about the confirmatory starts of each test order. Nothing is guessed here: a location is
+  // "covered" only when a start's saved list names it, and a start without a list (made before the list existed)
+  // leaves every eligible location open to reading, as before.
+  const coverageByOrder = useMemo(() => coverageOf(session), [session]);
 
   // Distinct pathogens that have eligible locations
   const eligiblePathogens = useMemo(() => {
@@ -195,10 +267,57 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       map.get(loc.testCode)!.locations.push(loc);
     }
 
+    // A new start uses the configured count. A location a start already covers shows that start's own count (a record
+    // in progress keeps the rule it was started under), so the setup form takes the count of a location no start covers.
+    for (const pathogen of map.values()) {
+      const open = pathogen.locations.find((loc) => !coverageByOrder.get(pathogen.testOrderId)?.covered.has(loc.locationId));
+      pathogen.requiredMediaCount = (open ?? pathogen.locations[0]).requiredConfirmatoryMediaCount || 1;
+    }
+
     return Array.from(map.values());
-  }, [eligibleLocations]);
+  }, [eligibleLocations, coverageByOrder]);
 
   const currentPathogen = eligiblePathogens[activeTab] ?? eligiblePathogens[0];
+
+  // Locations the read-out offers, exactly as the server accepts a reading: a location with a stored plate (it can
+  // always be corrected), every eligible location of a test that has an old start without a saved list, and a
+  // location a start's saved list names. A location with none of these is not on an incubation yet.
+  const readoutLocations = useMemo(
+    () =>
+      eligibleLocations.filter((loc) => {
+        const coverage = coverageByOrder.get(loc.testOrderId);
+        const hasStoredReading = session.resultMatrix.some((c) => c.sampleLocationId === loc.locationId && c.testCode === loc.testCode && (c.confirmatoryPlates?.length ?? 0) > 0);
+        return hasStoredReading || Boolean(coverage?.hasOldStart) || Boolean(coverage?.covered.has(loc.locationId));
+      }),
+    [eligibleLocations, coverageByOrder, session.resultMatrix]
+  );
+
+  // Locations a new start may cover: eligible ones no start covers yet. While a start of this test order is open
+  // no new start is possible, and the screen says why.
+  const currentCoverage = currentPathogen ? coverageByOrder.get(currentPathogen.testOrderId) : undefined;
+  // A location whose media are all stored cannot go on a new start (the server refuses it), so it is left out.
+  const startableLocations = currentPathogen ? startableIn(session, currentPathogen.locations, currentPathogen.testOrderId) : [];
+  const hasOpenStart = (currentCoverage?.open.length ?? 0) > 0;
+  // An open start made before locations were saved names none; the text must not claim it covers or will close.
+  const openStartHasList = currentCoverage?.open.some((start) => start.hasLocationList) ?? false;
+  const coveredByOpenStart = (currentPathogen?.locations ?? []).filter((loc) =>
+    currentCoverage?.open.some((start) => start.locationIds.includes(loc.locationId)));
+  const notOnAStart = readoutLocations.length < eligibleLocations.length
+    ? eligibleLocations.filter((loc) => !readoutLocations.includes(loc))
+    : [];
+  const locationNames = (locs: EligibleLocationForConfirmationDto[]) => formatList(locs.map((l) => l.locationName));
+  // Why the Start button is off, always said in words (nothing is just greyed out).
+  const startWhyNot: string | null = !currentPathogen
+    ? null
+    : hasOpenStart && startableLocations.length > 0
+      ? (openStartHasList && coveredByOpenStart.length > 0
+        ? t("pathogenSession.confirmatory.waitingForOpenStart", { waiting: locationNames(startableLocations), covered: locationNames(coveredByOpenStart) })
+        : t("pathogenSession.confirmatory.waitingForOldStart", { waiting: locationNames(startableLocations) }))
+      : hasOpenStart
+        ? t("pathogenSession.confirmatory.openStartCoversAll")
+        : startableLocations.length === 0
+          ? t("pathogenSession.confirmatory.allLocationsCovered")
+          : null;
 
   // The confirmatory step window the server resolved from this test's own
   // media in Test Master (0 when none is configured) - never a default.
@@ -206,26 +325,31 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
     .find((testItem) => testItem.testOrderId === currentPathogen?.testOrderId)
     ?.steps.find((s) => s.stepType === "ConfirmatoryPlating");
 
-  // Initialize setup state for current pathogen
+  // Initialize setup state for current pathogen (again after a successful start cleared it). When the number of media
+  // the server asks for changed while the panel is open, the lots are resized, so no hidden lot is checked or sent.
+  const currentSetupExists = currentPathogen
+    ? setupStateByPathogen[currentPathogen.testCode]?.mediaLots.length === currentPathogen.requiredMediaCount
+    : false;
   useEffect(() => {
-    if (!currentPathogen) return;
+    if (!currentPathogen || currentSetupExists) return;
 
     setSetupStateByPathogen((prev) => {
-      if (prev[currentPathogen.testCode]) return prev;
+      const existing = prev[currentPathogen.testCode];
 
       return {
         ...prev,
         [currentPathogen.testCode]: {
           mediaLots: Array.from({ length: currentPathogen.requiredMediaCount }).map((_, idx) => {
+            if (existing) return existing.mediaLots[idx] ?? "";
             if (releasedMedia.length > idx) return releasedMedia[idx].id;
             return "";
           }),
-          incubatorId: incubators.length > 0 ? incubators[0].id : "",
-          startDateTime: new Date().toISOString().slice(0, 16)
+          incubatorId: existing?.incubatorId ?? (incubators.length > 0 ? incubators[0].id : ""),
+          startDateTime: existing?.startDateTime ?? new Date().toISOString().slice(0, 16)
         }
       };
     });
-  }, [currentPathogen, releasedMedia, incubators]);
+  }, [currentPathogen, currentSetupExists, releasedMedia, incubators]);
 
   // Handle media lot selection change
   const handleMediaLotChange = (testCode: string, mediumIndex: number, mediaLotId: number | "") => {
@@ -272,9 +396,25 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
     });
   };
 
+  // Positions whose chosen lot is of a medium already chosen for an earlier position (the server refuses it too).
+  const duplicatePositions = (() => {
+    if (!currentPathogen) return [] as number[];
+    const lots = setupStateByPathogen[currentPathogen.testCode]?.mediaLots ?? [];
+    const seen = new Set<number>();
+    const duplicates: number[] = [];
+    lots.forEach((lotId, idx) => {
+      if (!lotId) return;
+      const materialId = releasedMedia.find((m) => m.id === lotId)?.materialId ?? lotId;
+      if (seen.has(materialId)) duplicates.push(idx);
+      seen.add(materialId);
+    });
+    return duplicates;
+  })();
+
   // Start Shared Confirmatory Setup
   const handleStartConfirmatorySetup = async () => {
-    if (!currentPathogen) return;
+    // One start per click: a second click while the first is on its way is ignored.
+    if (startingRef.current || !currentPathogen || hasOpenStart || startableLocations.length === 0 || duplicatePositions.length > 0) return;
     const setup = setupStateByPathogen[currentPathogen.testCode];
 
     if (!setup || setup.mediaLots.some((lot) => !lot) || !setup.incubatorId) {
@@ -282,7 +422,9 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       return;
     }
 
+    startingRef.current = true;
     setError(null);
+    setSaveSuccess(false);
     setSubmitting(true);
 
     try {
@@ -294,7 +436,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
 
       const updated = await PathogenSessionService.startConfirmatorySetup(session.sampleId, {
         testOrderId: currentPathogen.testOrderId,
-        locationIds: currentPathogen.locations.map((l) => l.locationId),
+        locationIds: startableLocations.map((l) => l.locationId),
         mediaMaterialIds: materialIds,
         mediaLotIds: mediaLotsSelected,
         incubatorEquipmentId: Number(setup.incubatorId),
@@ -302,24 +444,129 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       });
 
       onUpdated(updated);
+      // The lots, incubator and start time were for this start only: the next group of this test begins from fresh
+      // defaults (a new start time), never from what was typed here. A failed start keeps everything typed.
+      setSetupStateByPathogen((prev) => {
+        const next = { ...prev };
+        delete next[currentPathogen.testCode];
+        return next;
+      });
       setPhase("readout");
       setSaveSuccess(true);
     } catch (e: unknown) {
       setError(getErrorMessage(e, t("pathogenSession.confirmatory.startSetupError")));
     } finally {
+      startingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  // Handle Plate Reading change
-  const handleObservationChange = (locationId: number, mediumIndex: number, obs: GrowthObservation) => {
-    const key = `${locationId}_${mediumIndex}`;
-    setPlateReadings((prev) => ({
-      ...prev,
-      [key]: obs
-    }));
+  // The reading shown for a medium of a location: what was typed, else what the server stored.
+  const shownReading = (loc: EligibleLocationForConfirmationDto, mediumIndex: number): GrowthObservation | undefined =>
+    draft[readingKey(loc.testOrderId, loc.locationId, mediumIndex)]
+    ?? (storedPlates(loc).get(mediumIndex)?.observation as GrowthObservation | undefined);
+
+  // The medium of a reading comes from the server only, in this order: the plate already stored at that position
+  // (it keeps its own medium), the media saved with the start that covers the location, and, for a start made
+  // before its media were saved, the material of the start's own lot when the test has one medium. For several media
+  // the analyst chooses each one (oldStartChoice); the screen never guesses, and the name always comes from the server
+  // or from the analyst's own choice, so an expired or used-up lot keeps its name.
+  // The start a location's reading belongs to: the one whose saved list names it, else the latest start made before
+  // lists were saved (the server accepts every eligible location for such a start).
+  const startOf = (loc: EligibleLocationForConfirmationDto): ConfirmatoryStartDto | undefined => {
+    const starts = session.assignedTests.find((a) => a.testOrderId === loc.testOrderId)?.confirmatoryStarts ?? [];
+    return starts.find((st) => st.hasLocationList && st.locationIds.includes(loc.locationId))
+      ?? [...starts].reverse().find((st) => !st.hasLocationList);
+  };
+
+  const mediumOf = (loc: EligibleLocationForConfirmationDto, mediumIndex: number): { materialId?: number; name: string | null } => {
+    const plate = storedPlates(loc).get(mediumIndex);
+    if (plate?.materialId) return { materialId: plate.materialId, name: plate.materialName ?? null };
+    const start = startOf(loc);
+    const saved = start?.media?.find((m) => m.mediumIndex === mediumIndex);
+    if (saved) return { materialId: saved.materialId, name: saved.materialName ?? null };
+    if (start && requiredMedia(loc) === 1 && start.lotMaterialId) return { materialId: start.lotMaterialId, name: start.lotMaterialName ?? null };
+    const chosen = oldStartChoice[`${loc.testOrderId}:${mediumIndex}`];
+    if (chosen !== undefined) return { materialId: chosen, name: chosenMaterialOptions.find((m) => m.materialId === chosen)?.name ?? null };
+    return { name: null };
+  };
+
+  // Materials the analyst can name for an old start: the released lots on offer, one entry per material.
+  const chosenMaterialOptions = useMemo(() => {
+    const seen = new Map<number, string>();
+    for (const m of releasedMedia) {
+      if (m.materialId && !seen.has(m.materialId)) seen.set(m.materialId, m.materialName ?? m.mediaTypeName ?? t("pathogenSession.confirmatory.mediaLotFallback"));
+    }
+    return Array.from(seen, ([materialId, name]) => ({ materialId, name }));
+  }, [releasedMedia, t]);
+
+  // Positions of a start that saved no media where the server cannot tell the medium (a test with several media):
+  // the analyst names each one, never preselected. They stay listed after being chosen so the choice can be changed.
+  const maxMedia = Math.max(1, ...readoutLocations.map(requiredMedia));
+  const unresolvedPositions = (() => {
+    const found = new Map<string, { key: string; index: number; testCode: string }>();
+    for (const loc of readoutLocations) {
+      // A location with a stored plate and no start still offers the read-out; the server cannot tell the medium of
+      // its other positions either, so the analyst names them here.
+      const start = startOf(loc);
+      for (let idx = 0; idx < requiredMedia(loc); idx++) {
+        const key = `${loc.testOrderId}:${idx}`;
+        if (found.has(key) || storedPlates(loc).has(idx)) continue;
+        if (start?.media?.some((m) => m.mediumIndex === idx)) continue;
+        if (requiredMedia(loc) === 1 && start?.lotMaterialId) continue;
+        found.set(key, { key, index: idx, testCode: loc.testCode });
+      }
+    }
+    return Array.from(found.values());
+  })();
+
+  const handleObservationChange = (loc: EligibleLocationForConfirmationDto, mediumIndex: number, obs: GrowthObservation) => {
+    const key = readingKey(loc.testOrderId, loc.locationId, mediumIndex);
+    const stored = storedPlates(loc).get(mediumIndex)?.observation;
+    setDraft((prev) => {
+      const next = { ...prev };
+      if (stored === obs) delete next[key]; // back to what is stored: nothing to save
+      else next[key] = obs;
+      return next;
+    });
     setSaveSuccess(false);
   };
+
+  // New or changed readings of every location, and which locations have all their media read.
+  const pendingSave = (() => {
+    const readings: BatchConfirmatoryPlateReadingInput[] = [];
+    const savedLocations: EligibleLocationForConfirmationDto[] = [];
+    let unresolved = 0;
+    for (const loc of readoutLocations) {
+      const count = loc.requiredConfirmatoryMediaCount || 1;
+      const complete = Array.from({ length: count }).every((_, idx) => shownReading(loc, idx) !== undefined);
+      const changed = Array.from({ length: count }).filter((_, idx) => draft[readingKey(loc.testOrderId, loc.locationId, idx)] !== undefined);
+      if (!complete || changed.length === 0) continue;
+      const rows: BatchConfirmatoryPlateReadingInput[] = [];
+      for (let idx = 0; idx < count; idx++) {
+        const obs = draft[readingKey(loc.testOrderId, loc.locationId, idx)];
+        if (obs === undefined) continue;
+        const { materialId } = mediumOf(loc, idx);
+        if (materialId === undefined) { unresolved++; continue; }
+        rows.push({ locationPathogenObservationId: loc.primaryObservationId, mediumIndex: idx, materialId, observation: obs });
+      }
+      readings.push(...rows);
+      savedLocations.push(loc);
+    }
+    return { readings, savedLocations, unresolved };
+  })();
+
+  const dirty = Object.keys(draft).length > 0 || biochemicalComment.trim() !== "";
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   // Calculate real-time agreement for a location
   const getAgreementForLocation = (location: EligibleLocationForConfirmationDto): {
@@ -329,11 +576,11 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
     nonConformingCount: number;
     noGrowthCount: number;
   } => {
-    const count = location.requiredConfirmatoryMediaCount || 1;
+    const count = requiredMedia(location);
     const obsList: GrowthObservation[] = [];
 
     for (let idx = 0; idx < count; idx++) {
-      const val = plateReadings[`${location.locationId}_${idx}`];
+      const val = shownReading(location, idx);
       if (val) obsList.push(val);
     }
 
@@ -364,14 +611,14 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
     };
   };
 
-  // Agreement summary statistics across all eligible locations
-  const stats = useMemo(() => {
+  // Agreement summary statistics across the locations the read-out offers
+  const stats = (() => {
     let detected = 0;
     let notDetected = 0;
     let inconclusive = 0;
     let pending = 0;
 
-    for (const loc of eligibleLocations) {
+    for (const loc of readoutLocations) {
       const agr = getAgreementForLocation(loc);
       if (!agr.isComplete) {
         pending++;
@@ -384,63 +631,62 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       }
     }
 
-    return {
-      total: eligibleLocations.length,
-      detected,
-      notDetected,
-      inconclusive,
-      pending,
-      allComplete: pending === 0 && eligibleLocations.length > 0
-    };
-  }, [eligibleLocations, plateReadings]);
+    return { total: readoutLocations.length, detected, notDetected, inconclusive, pending };
+  })();
 
-  // Submit all batch confirmatory plate readings
+  const canSave = pendingSave.readings.length > 0 && pendingSave.unresolved === 0;
+  // A note typed alone is unsaved work, so the form stays "unsaved" and says why Save is off: the note travels with a reading.
+  const saveWhyNot = pendingSave.unresolved > 0
+    ? t("pathogenSession.confirmatory.mediumNotRecorded")
+    : pendingSave.readings.length === 0
+      ? (biochemicalComment.trim() !== "" && Object.keys(draft).length === 0
+        ? t("pathogenSession.confirmatory.commentNeedsReading")
+        : t("pathogenSession.confirmatory.nothingNewComplete"))
+      : null;
+
+  // Save the readings of every location whose media are all read; the others stay as typed.
   const handleSaveConfirmatoryReadings = async () => {
-    if (!stats.allComplete) {
-      setError(t("pathogenSession.confirmatory.completePendingError", { count: stats.pending }));
-      return;
-    }
-
+    if (submittingRef.current || !canSave) return;
+    submittingRef.current = true;
+    setSaveSuccess(false);
     setError(null);
     setSubmitting(true);
 
     try {
-      const readings: BatchConfirmatoryPlateReadingInput[] = [];
-
-      for (const loc of eligibleLocations) {
-        const count = loc.requiredConfirmatoryMediaCount || 1;
-        for (let idx = 0; idx < count; idx++) {
-          const obs = plateReadings[`${loc.locationId}_${idx}`];
-          if (obs) {
-            // Find media lot / materialId from setup or session
-            const setup = setupStateByPathogen[loc.testCode];
-            const lotId = setup?.mediaLots[idx];
-            const lot = releasedMedia.find((m) => m.id === lotId);
-            const materialId = lot?.materialId ?? (Number(lotId) > 0 ? Number(lotId) : 1);
-
-            readings.push({
-              locationPathogenObservationId: loc.primaryObservationId,
-              mediumIndex: idx,
-              materialId,
-              observation: obs
-            });
-          }
-        }
-      }
-
       const updated = await PathogenSessionService.saveConfirmatoryReadings(session.sampleId, {
-        readings,
+        readings: pendingSave.readings,
         biochemicalComment: biochemicalComment.trim() || undefined
       });
 
+      // What was saved is no longer a draft; what is still being typed for other locations stays.
+      setDraft((prev) => {
+        const next = { ...prev };
+        for (const reading of pendingSave.readings) {
+          const loc = pendingSave.savedLocations.find((l) => l.primaryObservationId === reading.locationPathogenObservationId);
+          if (loc) delete next[readingKey(loc.testOrderId, loc.locationId, reading.mediumIndex)];
+        }
+        return next;
+      });
+      setBiochemicalComment(""); // the note is saved with this save; it is not sent again with the next one
       onUpdated(updated);
       setSaveSuccess(true);
 
-      // Advance to Review & Complete (Step 5)
-      onNext();
+      // Go on to Review & Complete only when no location is left to start or to read; otherwise stay here and,
+      // when waiting locations can now start, offer the setup. Both decisions use the state the save returned.
+      const stillOpen = eligibleLocations.some((loc) => !hasStoredSetIn(updated, loc));
+      const returnedCoverage = coverageOf(updated);
+      const canStartNow = (p: (typeof eligiblePathogens)[number]) =>
+        startableIn(updated, p.locations, p.testOrderId).length > 0 && (returnedCoverage.get(p.testOrderId)?.open.length ?? 0) === 0;
+      // The setup is offered for a test this save worked on (its start may just have closed), not only the active tab.
+      const savedCodes = new Set(pendingSave.savedLocations.map((l) => l.testCode));
+      const offered = eligiblePathogens.findIndex((p) => savedCodes.has(p.testCode) && canStartNow(p));
+      if (!stillOpen) onNext();
+      else if (offered >= 0) { setActiveTab(offered); setPhase("setup"); }
+      else if (currentPathogen && canStartNow(currentPathogen)) setPhase("setup");
     } catch (e: unknown) {
       setError(getErrorMessage(e, t("pathogenSession.confirmatory.saveReadingsError")));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -520,6 +766,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
             <Button
               variant={phase === "setup" ? "contained" : "outlined"}
               size="small"
+              aria-pressed={phase === "setup"}
               onClick={() => setPhase("setup")}
               sx={{ fontWeight: 700 }}
             >
@@ -528,6 +775,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
             <Button
               variant={phase === "readout" ? "contained" : "outlined"}
               size="small"
+              aria-pressed={phase === "readout"}
               onClick={() => setPhase("readout")}
               sx={{ fontWeight: 700 }}
             >
@@ -545,8 +793,9 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
       )}
 
       {/* Pathogen Tabs (if multiple pathogens have growth) */}
-      {eligiblePathogens.length > 1 && (
+      {eligiblePathogens.length > 1 && phase === "setup" && (
         <Tabs
+          aria-label={t("pathogenSession.confirmatory.tabsLabel")}
           value={activeTab}
           onChange={(_, val) => setActiveTab(val)}
           sx={{
@@ -626,14 +875,14 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
               <Trans
                 i18nKey="pathogenSession.confirmatory.flaggedSamplingLocationsHeading"
                 ns="testingWorkspace"
-                values={{ count: currentPathogen.locations.length }}
+                values={{ count: startableLocations.length }}
                 components={{ ltr: <Ltr>{null}</Ltr> }}
               />
             </Typography>
             <Stack direction="row" spacing={1} useFlexGap sx={{
               flexWrap: "wrap"
             }}>
-              {currentPathogen.locations.map((loc) => (
+              {startableLocations.map((loc) => (
                 <Chip
                   key={loc.locationId}
                   label={`${loc.locationName} (${loc.growthObservationDisplay})`}
@@ -647,6 +896,12 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
               ))}
             </Stack>
           </Box>
+
+          {startWhyNot && (
+            <Alert severity="info" sx={{ mb: 2 }} id="confirmatory-start-why" role="status">
+              {startWhyNot}
+            </Alert>
+          )}
 
           {loadingLookups ? (
             <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
@@ -668,11 +923,15 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                 return (
                   <TextField
                     key={idx}
+                    id={`confirmatory-lot-${idx}`}
                     select
                     label={t("pathogenSession.confirmatory.mediumLotLabel", { index: idx + 1 })}
                     value={selectedLotId}
                     onChange={(e) => handleMediaLotChange(currentPathogen.testCode, idx, Number(e.target.value))}
-                    helperText={t("pathogenSession.confirmatory.mediumLotHelper", { index: idx + 1 })}
+                    error={duplicatePositions.includes(idx)}
+                    helperText={duplicatePositions.includes(idx)
+                      ? t("pathogenSession.confirmatory.duplicateMaterial", { number: idx + 1 })
+                      : t("pathogenSession.confirmatory.mediumLotHelper", { index: idx + 1 })}
                     fullWidth
                     size="small"
                   >
@@ -767,10 +1026,12 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
               color="primary"
               startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
               onClick={handleStartConfirmatorySetup}
-              disabled={submitting || loadingLookups}
+              disabled={submitting || loadingLookups || hasOpenStart || startableLocations.length === 0 || duplicatePositions.length > 0}
+              aria-busy={submitting}
+              aria-describedby={duplicatePositions.length > 0 ? `confirmatory-lot-${duplicatePositions[0]}-helper-text` : startWhyNot ? "confirmatory-start-why" : undefined}
               sx={{ px: 3, fontWeight: 700 }}
             >
-              {t("pathogenSession.confirmatory.startIncubationButton")}
+              {submitting ? t("pathogenSession.confirmatory.startingIncubation") : t("pathogenSession.confirmatory.startIncubationButton")}
             </Button>
           </Stack>
         </Paper>
@@ -862,26 +1123,60 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                   color="primary"
                   startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <SaveOutlinedIcon />}
                   onClick={handleSaveConfirmatoryReadings}
-                  disabled={submitting || !stats.allComplete}
+                  disabled={submitting || !canSave}
+                  aria-busy={submitting}
+                  aria-describedby={saveWhyNot ? "confirmatory-save-why" : undefined}
                   sx={{ px: 2.5, fontWeight: 700 }}
                 >
-                  {t("pathogenSession.confirmatory.saveReadingsContinue")}
+                  {submitting ? t("pathogenSession.confirmatory.savingReadings") : t("pathogenSession.confirmatory.saveReadingsContinue")}
                 </Button>
               </Stack>
             </Stack>
           </Paper>
 
+          {saveWhyNot && (
+            <Alert severity="info" id="confirmatory-save-why" role="status">{saveWhyNot}</Alert>
+          )}
+          {unresolvedPositions.length > 0 && (
+            <Paper sx={{ p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 800, mb: 0.5 }}>{t("pathogenSession.confirmatory.oldStartMediumTitle")}</Typography>
+              <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1.5 }}>{t("pathogenSession.confirmatory.oldStartMediumHint")}</Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
+                {unresolvedPositions.map((pos) => (
+                  <TextField
+                    key={pos.key}
+                    select
+                    size="small"
+                    label={t("pathogenSession.confirmatory.oldStartMediumLabel", { number: pos.index + 1, test: pos.testCode })}
+                    value={oldStartChoice[pos.key] ?? ""}
+                    onChange={(e) => setOldStartChoice((prev) => ({ ...prev, [pos.key]: Number(e.target.value) }))}
+                    sx={{ minWidth: 260 }}
+                  >
+                    {chosenMaterialOptions.map((m) => (
+                      <MenuItem key={m.materialId} value={m.materialId}>{m.name}</MenuItem>
+                    ))}
+                  </TextField>
+                ))}
+              </Stack>
+            </Paper>
+          )}
+          {notOnAStart.length > 0 && (
+            <Alert severity="info">
+              {t("pathogenSession.confirmatory.notStartedYet", { locations: locationNames(notOnAStart) })}
+            </Alert>
+          )}
+
           {/* Plate Observation Table */}
           <Paper sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
             <Box sx={{ maxHeight: 520, overflow: "auto" }}>
-              <Table size="small" stickyHeader>
+              <Table size="small" stickyHeader aria-label={t("pathogenSession.confirmatory.tableLabel")}>
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ position: "sticky", insetInlineStart: 0, zIndex: 3, bgcolor: theme.custom.chrome.tableHeaderBg, color: theme.custom.chrome.tableHeaderText, fontWeight: 800, minWidth: 220, borderInlineEnd: "2px solid", borderInlineEndColor: "divider" }}>
                       <Trans
                         i18nKey="pathogenSession.confirmatory.samplingLocationHeader"
                         ns="testingWorkspace"
-                        values={{ count: eligibleLocations.length }}
+                        values={{ count: readoutLocations.length }}
                         components={{ ltr: <Ltr>{null}</Ltr> }}
                       />
                     </TableCell>
@@ -890,7 +1185,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                     </TableCell>
 
                     {/* Medium Columns based on max required media count */}
-                    {Array.from({ length: currentPathogen?.requiredMediaCount || 1 }).map((_, medIdx) => (
+                    {Array.from({ length: maxMedia }).map((_, medIdx) => (
                       <TableCell
                         key={medIdx}
                         align="center"
@@ -917,7 +1212,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                 </TableHead>
 
                 <TableBody>
-                  {eligibleLocations.map((loc, idx) => {
+                  {readoutLocations.map((loc, idx) => {
                     const agr = getAgreementForLocation(loc);
                     const reqCount = loc.requiredConfirmatoryMediaCount || 1;
                     const confirmatoryStep = session.assignedTests
@@ -931,9 +1226,9 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                       || savedConfirmation?.confirmationStatus === "Completed";
 
                     return (
-                      <TableRow key={loc.locationId} hover sx={{ bgcolor: idx % 2 === 0 ? "background.paper" : "background.default" }}>
+                      <TableRow key={loc.primaryObservationId} hover sx={{ bgcolor: idx % 2 === 0 ? "background.paper" : "background.default" }}>
                         {/* Sticky Location Name Column */}
-                        <TableCell sx={{ position: "sticky", insetInlineStart: 0, zIndex: 2, bgcolor: idx % 2 === 0 ? "background.paper" : "background.default", fontWeight: 700, borderInlineEnd: "2px solid", borderInlineEndColor: "divider" }}>
+                        <TableCell component="th" scope="row" sx={{ position: "sticky", insetInlineStart: 0, zIndex: 2, bgcolor: idx % 2 === 0 ? "background.paper" : "background.default", fontWeight: 700, borderInlineEnd: "2px solid", borderInlineEndColor: "divider" }}>
                           <Typography sx={{ fontSize: 13, fontWeight: 700, color: "text.primary" }}>
                             {loc.locationName}
                           </Typography>
@@ -968,15 +1263,27 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
 
                         {/* Medium Observation Radios */}
                         {Array.from({ length: reqCount }).map((_, medIdx) => {
-                          const key = `${loc.locationId}_${medIdx}`;
-                          const val = plateReadings[key] ?? "";
+                          const val = shownReading(loc, medIdx) ?? "";
+                          const medium = mediumOf(loc, medIdx);
 
                           return (
                             <TableCell key={medIdx} align="center" sx={{ borderInlineEnd: "1px solid", borderInlineEndColor: "divider" }}>
+                              <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 0.5 }}>
+                                {medium.name
+                                  ? t("pathogenSession.confirmatory.mediumLabel", { number: medIdx + 1, name: medium.name })
+                                  : t("pathogenSession.confirmatory.mediumUnknown", { number: medIdx + 1 })}
+                              </Typography>
                               <RadioGroup
                                 row
                                 value={val}
-                                onChange={(e) => handleObservationChange(loc.locationId, medIdx, e.target.value as GrowthObservation)}
+                                onChange={(e) => handleObservationChange(loc, medIdx, e.target.value as GrowthObservation)}
+                                aria-label={t("pathogenSession.confirmatory.radioGroupLabel", {
+                                  location: loc.locationName,
+                                  test: loc.testDisplayName,
+                                  medium: medium.name
+                                    ? t("pathogenSession.confirmatory.mediumLabel", { number: medIdx + 1, name: medium.name })
+                                    : t("pathogenSession.confirmatory.mediumUnknown", { number: medIdx + 1 })
+                                })}
                                 sx={{ justifyContent: "center", gap: 1 }}
                               >
                                 <FormControlLabel
@@ -998,6 +1305,9 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                             </TableCell>
                           );
                         })}
+                        {Array.from({ length: maxMedia - reqCount }).map((_, pad) => (
+                          <TableCell key={`pad-${pad}`} sx={{ borderInlineEnd: "1px solid", borderInlineEndColor: "divider" }} />
+                        ))}
 
                         {/* Real-time Agreement Badge */}
                         <TableCell align="center">
@@ -1020,14 +1330,21 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
                               sx={{ fontSize: 12, fontWeight: 700, bgcolor: theme.custom.status.notDetected.bg, color: theme.custom.status.notDetected.text }}
                             />
                           ) : (
-                            <Tooltip title={t("pathogenSession.confirmatory.inconclusiveTooltip")}>
+                            <Tooltip title={t("pathogenSession.confirmatory.inconclusiveTooltip")} describeChild>
                               <Chip
+                                tabIndex={0}
+                                aria-describedby={`confirmatory-inconclusive-${loc.primaryObservationId}`}
                                 icon={<WarningAmberOutlinedIcon sx={{ fontSize: 12 }} />}
                                 label={t("pathogenSession.confirmatory.inconclusiveBadge")}
                                 size="small"
                                 sx={{ fontSize: 12, fontWeight: 800, bgcolor: theme.custom.status.action.bg, color: theme.custom.status.action.text }}
                               />
                             </Tooltip>
+                          )}
+                          {agr.isComplete && agr.result === ConfirmationResult.Inconclusive && (
+                            <Box component="span" id={`confirmatory-inconclusive-${loc.primaryObservationId}`} sx={visuallyHidden}>
+                              {t("pathogenSession.confirmatory.inconclusiveTooltip")}
+                            </Box>
                           )}
                         </TableCell>
                       </TableRow>
@@ -1080,10 +1397,12 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
               color="primary"
               endIcon={<ArrowForwardIcon />}
               onClick={handleSaveConfirmatoryReadings}
-              disabled={submitting || !stats.allComplete}
+              disabled={submitting || !canSave}
+              aria-busy={submitting}
+              aria-describedby={saveWhyNot ? "confirmatory-save-why" : undefined}
               sx={{ px: 3, fontWeight: 700 }}
             >
-              {submitting ? <CircularProgress size={16} color="inherit" /> : t("pathogenSession.confirmatory.saveConfirmatoryContinue")}
+              {submitting ? t("pathogenSession.confirmatory.savingReadings") : t("pathogenSession.confirmatory.saveConfirmatoryContinue")}
             </Button>
           </Stack>
         </Stack>

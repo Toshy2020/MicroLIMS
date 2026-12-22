@@ -25,6 +25,7 @@ export interface PrimaryObservationInput {
   sampleLocationId: number;
   testCode: string;
   observation: GrowthObservation | string;
+  selectiveMediaSnapshot?: string | null;
 }
 
 export interface SavePrimaryObservationsRequest {
@@ -51,7 +52,7 @@ export interface ConfirmatoryPlateObservationDetailDto {
   id: number;
   mediumIndex: number;
   materialId?: number;
-  mediumName?: string | null;
+  materialName?: string | null;
   observation: GrowthObservation | string;
   expectedAppearanceSnapshot?: string | null;
   recordedAtUtc: string; // ISO datetime
@@ -118,6 +119,30 @@ export interface CountResultDto {
   unit: string;
 }
 
+// One session confirmatory incubation: the sample locations it covers and whether it is still open. hasLocationList
+// is false for a start made before the list existed (its readings stay open to every eligible location).
+export interface ConfirmatoryStartDto {
+  incubationId: number;
+  isOpen: boolean;
+  hasLocationList: boolean;
+  locationIds: number[];
+  startedAtUtc: string;
+  completedAtUtc: string | null;
+  // The media this start saved, by medium index; absent for a start made before they were saved.
+  media?: ConfirmatoryStartMediumDto[] | null;
+  // The material (and its name) of the start's own lot: the medium of an old start that saved no media list.
+  lotMaterialId?: number | null;
+  lotMaterialName?: string | null;
+}
+
+export interface ConfirmatoryStartMediumDto {
+  mediumIndex: number;
+  materialId: number;
+  mediaLotId: number | null;
+  // Supplied by the server, so a lot that has since expired or been used up still shows its name.
+  materialName?: string | null;
+}
+
 export interface SessionAssignedTestDto {
   testOrderId: number;
   testCode: string;
@@ -144,20 +169,8 @@ export interface SessionAssignedTestDto {
   steps: SessionWorkflowStepDto[];
   confirmatoryMediaCount?: number;
   countResult?: CountResultDto | null;
-
-  // Primary observation tracking & confirmatory gating metadata
-  primaryObservationId?: number | null;
-  primaryObservation?: GrowthObservation | string | null;
-  primaryObservedAt?: string | null;
-  isEligibleForConfirmation?: boolean;
-  confirmationStatus?: "NotApplicable" | "Eligible" | "InProgress" | "Completed" | null;
-  confirmationResult?: ConfirmationResult | string | null;
-  confirmatoryPlateDetails?: ConfirmatoryPlateObservationDetailDto[] | null;
-
-  // Result metadata
-  resultCode?: string | null;
-  resultDisplay?: string | null;
-  numericValue?: number | null;
+  // The session confirmatory starts of this test order, oldest first, as the server saved them.
+  confirmatoryStarts?: ConfirmatoryStartDto[] | null;
 }
 
 export interface CompetencySkipDto {

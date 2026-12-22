@@ -301,6 +301,8 @@ public interface IMicroLimsDbContext
     DbSet<WorkflowStepResult> WorkflowStepResults { get; }
     DbSet<ConfirmatoryMediaSelection> ConfirmatoryMediaSelections { get; }
     DbSet<ConfirmatoryPlateObservation> ConfirmatoryPlateObservations { get; }
+    DbSet<IncubationLocation> IncubationLocations { get; }
+    DbSet<IncubationMedium> IncubationMedia { get; }
     DbSet<LocationPathogenObservation> LocationPathogenObservations { get; }
     DbSet<DiscussionPost> DiscussionPosts { get; }
     DbSet<DiscussionPostVersion> DiscussionPostVersions { get; }

@@ -352,6 +352,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<WorkflowStepResult> WorkflowStepResults => Set<WorkflowStepResult>();
     public DbSet<ConfirmatoryMediaSelection> ConfirmatoryMediaSelections => Set<ConfirmatoryMediaSelection>();
     public DbSet<ConfirmatoryPlateObservation> ConfirmatoryPlateObservations => Set<ConfirmatoryPlateObservation>();
+    public DbSet<IncubationLocation> IncubationLocations => Set<IncubationLocation>();
+    public DbSet<IncubationMedium> IncubationMedia => Set<IncubationMedium>();
     public DbSet<LocationPathogenObservation> LocationPathogenObservations => Set<LocationPathogenObservation>();
 
     // Discussions & Messages module (V1)
@@ -758,6 +760,19 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         }
     }
 
+    // G45: the unique index on open incubations is the backstop behind the start paths' lock-and-check. A violation of
+    // that index (and only that one) is a conflict the analyst can act on - another start got there first - not a
+    // server error. The failed save wrote nothing; when an outer transaction owns the commit (UnitOfWork),
+    // that owner rolls it back, so the refused start leaves nothing behind.
+    private static bool IsOpenIncubationViolation(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } postgres
+        && postgres.ConstraintName == IncubationConfiguration.OpenPerOrderStepIndex;
+
+    private static MicroLIMS.Shared.Exceptions.CodedConflictException OpenIncubationConflict(DbUpdateException ex) =>
+        new(MicroLIMS.Shared.Messages.MessageCodes.IncubationStartedByAnotherRequest,
+            "Another request has just started an incubation for this step. Reload the test and check its state before starting again.",
+            innerException: ex);
+
     // Frozen Principle #5 - Traceability. Captures every insert/update/
     // delete automatically so no service can forget to log a change.
     //
@@ -769,6 +784,18 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     // has assigned the real keys. Both saves share one transaction, so a
     // change is never committed without its audit rows.
     public override int SaveChanges()
+    {
+        try
+        {
+            return SaveChangesCore();
+        }
+        catch (DbUpdateException ex) when (IsOpenIncubationViolation(ex))
+        {
+            throw OpenIncubationConflict(ex);
+        }
+    }
+
+    private int SaveChangesCore()
     {
         var pending = CapturePendingAuditEntries();
         var recordChanges = CaptureRecordChanges();
@@ -812,6 +839,18 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await SaveChangesCoreAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsOpenIncubationViolation(ex))
+        {
+            throw OpenIncubationConflict(ex);
+        }
+    }
+
+    private async Task<int> SaveChangesCoreAsync(CancellationToken cancellationToken)
     {
         var pending = CapturePendingAuditEntries();
         var recordChanges = CaptureRecordChanges();

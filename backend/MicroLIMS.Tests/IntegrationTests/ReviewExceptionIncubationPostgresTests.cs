@@ -64,6 +64,56 @@ public class ReviewExceptionIncubationPostgresTests(PostgresTestFixture fixture)
         Assert.StartsWith("incubation:", late.EvidenceRef);
     }
 
+    // A session confirmatory start (it saved its locations) that closed because every covered location went to no
+    // growth never had a plate read: its close time is not a reading time, so it is not "read too early". The same
+    // start with a plate read for its order and locations is judged as before. Other incubations are unchanged.
+    [PostgresFact]
+    public async Task A_start_with_saved_locations_is_judged_only_when_a_plate_of_its_locations_was_read()
+    {
+        var s = await ReviewExceptionScenario.CreateAsync(fixture);
+        var unread = await s.AddOrderAsync();
+        var unreadLot = await s.AddIncubationStepAsync(unread);
+        var unreadId = await s.AddIncubationAsync(unread, Start, Start.AddHours(1), mediaId: unreadLot);
+        var read = await s.AddOrderAsync();
+        var readLot = await s.AddIncubationStepAsync(read);
+        var readId = await s.AddIncubationAsync(read, Start, Start.AddHours(1), mediaId: readLot);
+        var plain = await s.AddOrderAsync();
+        var plainLot = await s.AddIncubationStepAsync(plain);
+        await s.AddIncubationAsync(plain, Start, Start.AddHours(1), mediaId: plainLot);
+
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            foreach (var (order, incubationId, lot, withPlate) in new[] { (unread, unreadId, unreadLot, false), (read, readId, readLot, true) })
+            {
+                var location = new MicroLIMS.Domain.Entities.SampleLocation { SampleId = s.SampleId, TestOrderId = order };
+                arrange.SampleLocations.Add(location);
+                var observation = new MicroLIMS.Domain.Entities.LocationPathogenObservation
+                {
+                    SampleLocation = location, TestOrderId = order, GrowthObservation = MicroLIMS.Domain.Enums.GrowthObservation.GrowthConforming,
+                    ObservedByUserId = fixture.SeededUserId, ObservedAt = Start,
+                };
+                arrange.LocationPathogenObservations.Add(observation);
+                arrange.IncubationLocations.Add(new MicroLIMS.Domain.Entities.IncubationLocation { IncubationId = incubationId, SampleLocation = location });
+                if (withPlate)
+                {
+                    var materialId = arrange.Media.Where(m => m.Id == lot).Select(m => m.MaterialId).Single();
+                    arrange.ConfirmatoryPlateObservations.Add(new MicroLIMS.Domain.Entities.ConfirmatoryPlateObservation
+                    {
+                        LocationPathogenObservation = observation, SampleLocation = location, MaterialId = materialId, MediumIndex = 0,
+                        Observation = MicroLIMS.Domain.Enums.GrowthObservation.NoGrowth, RecordedByUserId = fixture.SeededUserId, RecordedAtUtc = Start.AddHours(1),
+                    });
+                }
+            }
+            await arrange.SaveChangesAsync();
+        }
+
+        var exceptions = await ComputeAsync(s);
+
+        Assert.DoesNotContain(exceptions, e => e.TestOrderId == unread);
+        Assert.Contains(exceptions, e => e.TestOrderId == read && e.Kind == ReviewExceptionKind.ReadOutsideWindow);
+        Assert.Contains(exceptions, e => e.TestOrderId == plain && e.Kind == ReviewExceptionKind.ReadOutsideWindow);
+    }
+
     [PostgresFact]
     public async Task Key_is_built_from_the_incubation_id_and_the_read_time()
     {

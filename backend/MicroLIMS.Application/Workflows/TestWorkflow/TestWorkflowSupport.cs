@@ -119,6 +119,34 @@ public class TestWorkflowSupport
             await _sopCapture.CaptureIfNeededAsync(order, ct);
     }
 
+    // G45: the first thing a step start does in its transaction, before it loads anything its "already started" check
+    // depends on. Locks the test order's row; a start of the shared enrichment step also writes for the sample's other
+    // tests, so it locks all of the sample's orders in the same statement, in ascending Id order (see TestOrderLocks).
+    // What the step is comes from the configured template, which a concurrent start does not change.
+    protected async Task LockForStartAsync(int testOrderId, string stepName, CancellationToken ct)
+    {
+        if (!TestOrderLocks.CanLock(_db)) return;
+
+        var head = await _db.TestOrders.AsNoTracking()
+            .Where(o => o.Id == testOrderId)
+            .Select(o => new { o.SampleId, o.TestCode })
+            .FirstOrDefaultAsync(ct);
+        if (head is null) return;
+
+        var sharedEnrichment = (await _db.TestDefinitions.AsNoTracking()
+                .Where(d => d.Code == head.TestCode)
+                .SelectMany(d => d.Steps)
+                .Where(s => s.StepName == stepName)
+                .Select(s => new { s.StepName, s.StepType })
+                .ToListAsync(ct))
+            .Any(s => TsbDetectionHelper.IsSharedTsbStep(new TestWorkflowStep { StepName = s.StepName, StepType = s.StepType }));
+
+        if (sharedEnrichment)
+            await TestOrderLocks.LockSampleOrdersAsync(_db, head.SampleId, ct);
+        else
+            await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], ct);
+    }
+
     protected async Task<(TestOrder order, TestDefinition definition)> LoadWithTemplateAsync(int testOrderId)
     {
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
@@ -464,6 +492,13 @@ public class TestWorkflowSupport
         int userId,
         CancellationToken ct = default)
     {
+        // Writes an incubation for every sibling that has none: all of the sample's orders are locked first (G45),
+        // a no-op when the caller's start already holds them.
+        var sourceSampleId = await _db.TestOrders.AsNoTracking()
+            .Where(t => t.Id == testOrderId).Select(t => (int?)t.SampleId).FirstOrDefaultAsync(ct);
+        if (sourceSampleId is int lockSampleId)
+            await TestOrderLocks.LockSampleOrdersAsync(_db, lockSampleId, ct);
+
         var sourceOrder = await _db.TestOrders
             .FirstOrDefaultAsync(t => t.Id == testOrderId, ct)
             ?? throw new NotFoundException(

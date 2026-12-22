@@ -339,10 +339,10 @@ export function BrothStepPanel({ testOrderId, step, current, onSubmitted }: Prop
         onClose={() => setConfirmationDialog((prev) => ({ ...prev, open: false }))}
         titleSx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}
         title={
-          <>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <InfoOutlinedIcon sx={{ color: theme.custom.status.info.text }} />
             {t("pathogenSteps.broth.dialogTitle")}
-          </>
+          </Box>
         }
         actions={
           <>

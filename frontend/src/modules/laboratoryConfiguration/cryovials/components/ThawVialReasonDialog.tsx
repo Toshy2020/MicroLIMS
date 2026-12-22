@@ -67,8 +67,9 @@ export function ThawVialReasonDialog({
       paperSx={{ borderRadius: 2, p: 0.5 }}
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
       title={
-        <>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
+            component="span"
             sx={{
               width: 32,
               height: 32,
@@ -76,16 +77,17 @@ export function ThawVialReasonDialog({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
               bgcolor: theme.custom.status.info.bg,
               color: theme.custom.status.info.text
             }}
           >
             <AcUnitIcon fontSize="small" />
           </Box>
-          <Typography sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
+          <Typography component="span" sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
             {t("cryovials.thaw.title")}
           </Typography>
-        </>
+        </Box>
       }
       actions={
         <>

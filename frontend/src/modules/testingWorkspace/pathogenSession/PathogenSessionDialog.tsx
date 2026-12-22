@@ -190,6 +190,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
       }}
       title={
         <Stack
+          component="span"
           direction="row"
           sx={{
             justifyContent: "space-between",
@@ -197,14 +198,16 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
             flex: 1,
             minWidth: 0
           }}>
-          <Stack direction="row" spacing={1.5} sx={{
+          <Stack component="span" direction="row" spacing={1.5} sx={{
             alignItems: "center"
           }}>
             <Box
+              component="span"
               sx={{
                 width: 38,
                 height: 38,
                 borderRadius: 2,
+                flexShrink: 0,
                 bgcolor: "rgba(255,255,255,0.15)",
                 display: "flex",
                 alignItems: "center",
@@ -213,12 +216,12 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
             >
               <ScienceOutlinedIcon sx={{ fontSize: 24, color: "common.white" }} />
             </Box>
-            <Box>
-              <Typography sx={{ fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
                 {t("pathogenSession.dialog.title")}
               </Typography>
               {session && (
-                <Typography sx={{ fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
+                <Typography component="span" sx={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
                   <Trans
                     i18nKey="pathogenSession.dialog.sessionSubtitle"
                     ns="testingWorkspace"
@@ -234,7 +237,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
             </Box>
           </Stack>
 
-          <Stack direction="row" spacing={1.5} sx={{
+          <Stack component="span" direction="row" spacing={1.5} sx={{
             alignItems: "center"
           }}>
             {session && (

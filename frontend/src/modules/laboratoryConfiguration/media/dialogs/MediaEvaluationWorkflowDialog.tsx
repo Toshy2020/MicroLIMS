@@ -208,17 +208,17 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
       titleSx={{ pb: 1 }}
       title={
         evaluation ? (
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 1, flex: 1, minWidth: 0 }}>
-            <Box>
-              <Typography sx={{ fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
+          <Box component="span" sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 1, flex: 1, minWidth: 0 }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
                 {evaluation.media?.lotNumber}: {evaluationTypeLabel(evaluation.evaluationType)}
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
                 {t("media.evaluationWorkflowDialog.evaluationMeta", { id: evaluation.id, status: evaluation.status })}
               </Typography>
             </Box>
 
-            <Box sx={{ display: "flex", gap: 1, mr: 1 }}>
+            <Box component="span" sx={{ display: "flex", gap: 1, mr: 1 }}>
               <StatusBadge status={evaluation.status} />
               {evaluation.outcome && <StatusBadge status={evaluation.outcome} />}
             </Box>

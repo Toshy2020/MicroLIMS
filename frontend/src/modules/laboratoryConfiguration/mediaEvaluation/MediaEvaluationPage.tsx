@@ -175,9 +175,9 @@ export function MediaEvaluationPage() {
         maxWidth="md"
         title={
           selected ? (
-            <Box>
+            <Box component="span" sx={{ display: "block" }}>
               {selected.media?.lotNumber}: {evaluationTypeLabel(selected.evaluationType)}
-              <Box sx={{ mt: 0.5, display: "flex", gap: 1 }}>
+              <Box component="span" sx={{ mt: 0.5, display: "flex", gap: 1 }}>
                 <StatusBadge status={selected.status} />
                 {selected.outcome && <StatusBadge status={selected.outcome} />}
               </Box>

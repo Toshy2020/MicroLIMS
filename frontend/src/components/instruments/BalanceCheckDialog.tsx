@@ -186,7 +186,7 @@ export function BalanceCheckDialog({
       onClose={onClose}
       maxWidth="md"
       title={
-        <Box>
+        <Box component="span" sx={{ display: "block" }}>
           <Typography variant="h6" component="span" sx={{ fontWeight: 700, display: "block" }}>
             {t("balanceCheck.title")}
           </Typography>

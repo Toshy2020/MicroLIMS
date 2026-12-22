@@ -82,16 +82,16 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
         maxWidth="md"
         titleSx={{ pb: 1.5 }}
         title={
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: 1, minWidth: 0 }}>
-            <Box>
-              <Typography sx={{ fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
+          <Box component="span" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: 1, minWidth: 0 }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
                 {t("recordDetail.title")}
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
                 {t("recordDetail.reference")} <strong>{record.referenceNumber}</strong> {t("recordDetail.readOnlySource")}
               </Typography>
             </Box>
-            <Box sx={{ display: "flex", gap: 1, mr: 1 }}>
+            <Box component="span" sx={{ display: "flex", gap: 1, mr: 1 }}>
               <CategoryBadge category={record.category} />
               <StatusBadge status={record.approvalStatus} />
             </Box>

@@ -86,11 +86,11 @@ export function SelectRetestTestsDialog({ open, sample, canSelect, onClose, onSu
         onClose={handleClose}
         maxWidth="sm"
         title={
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <ChecklistOutlinedIcon />
-            <Box>
-              <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{t("selectRetest.title")}</Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 16, fontWeight: 700 }}>{t("selectRetest.title")}</Typography>
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
                 <Ltr>{sample.referenceNumber}</Ltr> · {sample.displayName}
                 {sample.grade ? t("selectRetest.grade", { grade: sample.grade }) : ""}
               </Typography>

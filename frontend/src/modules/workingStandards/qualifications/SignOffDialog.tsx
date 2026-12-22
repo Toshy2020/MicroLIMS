@@ -7,8 +7,9 @@ import {
   Typography,
   Alert
 } from "@mui/material";
+import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { toast } from "sonner";
-import { FloatingDialog } from "../../../components/FloatingDialog";
+import { AppDialog } from "../../../components/AppDialog";
 import { useAuth } from "../../../contexts/AuthContext";
 import { i18n, useTranslation } from "../../../i18n";
 import { serverMessage } from "../../../utils/errorMessage";
@@ -150,11 +151,14 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
   };
 
   return (
-    <FloatingDialog
+    <AppDialog
       open={open}
       title={title}
+      titleIcon={isPasswordRequired ? <VerifiedUserIcon color="primary" /> : undefined}
+      titleSx={{ fontWeight: 700 }}
       onClose={onClose}
       maxWidth="xs"
+      dividers
       actions={
         <>
           <Button onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
@@ -169,7 +173,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
         </>
       }
     >
-      <Stack spacing={2} sx={{ mt: 1 }}>
+      <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
 
         <Box>
@@ -230,6 +234,6 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
           />
         )}
       </Stack>
-    </FloatingDialog>
+    </AppDialog>
   );
 };

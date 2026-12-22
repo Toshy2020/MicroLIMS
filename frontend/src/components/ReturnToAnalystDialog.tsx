@@ -64,8 +64,9 @@ export function ReturnToAnalystDialog({
       paperSx={{ borderRadius: 2.5, p: 1 }}
       titleSx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1 }}
       title={
-        <>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
           <Box
+            component="span"
             sx={{
               display: "flex",
               alignItems: "center",
@@ -73,21 +74,22 @@ export function ReturnToAnalystDialog({
               width: 36,
               height: 36,
               borderRadius: 2,
+              flexShrink: 0,
               bgcolor: theme.palette.warning.light ?? "warning.light",
               color: theme.palette.warning.dark ?? "warning.dark"
             }}
           >
             <AssignmentReturnOutlinedIcon sx={{ fontSize: 22 }} />
           </Box>
-          <Box>
-            <Typography sx={{ fontSize: 16, fontWeight: 700, color: "text.primary" }}>
+          <Box component="span" sx={{ display: "block" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 16, fontWeight: 700, color: "text.primary" }}>
               {t("components.returnToAnalystDialog.title")}
             </Typography>
-            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
               {t("components.returnToAnalystDialog.subtitle")}
             </Typography>
           </Box>
-        </>
+        </Box>
       }
       actions={
         <>

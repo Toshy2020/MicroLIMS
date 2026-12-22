@@ -71,7 +71,7 @@ export function AuditHistoryDialog({
       maxWidth="md"
       titleSx={{ pb: 1.5, bgcolor: theme.custom.status.purple.bg }}
       title={
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <HistoryIcon sx={{ color: theme.palette.primary.main }} />
           <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
             {t("components.auditHistoryDialog.title", { entity: friendlyEntity, id: entityId })}

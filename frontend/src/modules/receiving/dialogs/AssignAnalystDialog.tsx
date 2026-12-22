@@ -323,12 +323,12 @@ export function AssignAnalystDialog({
       maxWidth="sm"
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
       title={
-        <>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <AssignmentIndIcon sx={{ color: theme.palette.primary.main }} />
           <Typography variant="h6" component="span" sx={{ fontWeight: 700 }}>
             {t("assignAnalyst.title")}
           </Typography>
-        </>
+        </Box>
       }
       actions={
         <>

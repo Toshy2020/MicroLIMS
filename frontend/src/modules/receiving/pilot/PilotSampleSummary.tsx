@@ -541,8 +541,8 @@ export function PilotSampleSummary({
     : [];
 
   const titleNode = (
-    <Box sx={{ minWidth: 0 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+    <Box component="span" sx={{ display: "block", minWidth: 0 }}>
+      <Stack component="span" direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
         <Typography component="span" variant="h6" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
           {summary ? (
             <>

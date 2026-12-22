@@ -54,11 +54,11 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
       open={open}
       onClose={onClose}
       title={
-        <Box>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>
+        <Box component="span" sx={{ display: "block" }}>
+          <Typography component="span" sx={{ display: "block", fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>
             {t("compare.title")}
           </Typography>
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
             {result ? t("compare.subtitleWithTest", { test: result.testDisplayName }) : t("compare.subtitleDefault")}
           </Typography>
           <Tabs

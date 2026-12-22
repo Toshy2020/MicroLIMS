@@ -98,8 +98,9 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
         paperSx={{ borderRadius: 2.5, p: 1 }}
         titleSx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1 }}
         title={
-          <>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Box
+              component="span"
               sx={{
                 display: "flex",
                 alignItems: "center",
@@ -107,21 +108,22 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
                 width: 36,
                 height: 36,
                 borderRadius: 2,
+                flexShrink: 0,
                 bgcolor: theme.custom.status.detected.bg,
                 color: theme.custom.status.detected.text
               }}
             >
               <BlockOutlinedIcon sx={{ fontSize: 22 }} />
             </Box>
-            <Box>
-              <Typography sx={{ fontSize: 16, fontWeight: 700, color: "text.primary" }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 16, fontWeight: 700, color: "text.primary" }}>
                 {t("voidSample.title")}
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
                 {t("voidSample.subtitle")}
               </Typography>
             </Box>
-          </>
+          </Box>
         }
         actions={
           <>

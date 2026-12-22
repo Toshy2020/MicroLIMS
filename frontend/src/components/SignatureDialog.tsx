@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Box, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
-import { FloatingDialog } from "./FloatingDialog";
+import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
+import { AppDialog } from "./AppDialog";
 import { useAuth } from "../contexts/AuthContext";
 import { formatRoleName } from "../utils/userDisplay";
 import { serverMessage } from "../utils/errorMessage";
@@ -64,7 +65,6 @@ export function SignatureDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
 
   const hasStatement = Boolean(meaningStatement?.trim());
   const complete = hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
@@ -95,20 +95,15 @@ export function SignatureDialog({
   };
 
   return (
-    <FloatingDialog
+    <AppDialog
       open={open}
       title={t("signature.title")}
+      titleIcon={<VerifiedUserIcon color="primary" />}
+      titleSx={{ fontWeight: 700 }}
+      maxWidth="md"
+      dividers
       onClose={handleCancel}
-      onEntered={
-        focusCancel
-          ? () => {
-              const active = document.activeElement;
-              if (!active || !contentRef.current?.contains(active)) {
-                cancelRef.current?.focus();
-              }
-            }
-          : undefined
-      }
+      initialFocusRef={focusCancel ? cancelRef : undefined}
       actions={
         <>
           <Button ref={cancelRef} autoFocus={focusCancel} onClick={handleCancel}>{t("actions.cancel")}</Button>
@@ -118,7 +113,7 @@ export function SignatureDialog({
         </>
       }
     >
-      <Stack ref={contentRef} spacing={2}>
+      <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
         {signerUsername ? (
           <TextField label={signerUsername.label} value={signerUsername.value} required autoComplete="off"
@@ -185,6 +180,6 @@ export function SignatureDialog({
           </>
         )}
       </Stack>
-    </FloatingDialog>
+    </AppDialog>
   );
 }

@@ -267,11 +267,11 @@ export function EditSampleDetailsDialog({ open, sample, onClose, onSuccess }: Pr
         onClose={onClose}
         maxWidth="md"
         title={
-          <Box>
-            <Typography sx={{ fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
+          <Box component="span" sx={{ display: "block" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
               {t("editSample.title")}
             </Typography>
-            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
               <Trans
                 i18nKey="editSample.subtitle"
                 ns="receiving"

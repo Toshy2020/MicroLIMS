@@ -1,7 +1,6 @@
-import { Dialog, DialogTitle, DialogContent, DialogActions, IconButton, DialogProps, SxProps, Theme, Tooltip, useMediaQuery, useTheme } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import { ReactNode, SyntheticEvent } from "react";
-import { useTranslation } from "../i18n";
+import { DialogProps, SxProps, Theme } from "@mui/material";
+import { ReactNode } from "react";
+import { AppDialog } from "./AppDialog";
 
 interface FloatingDialogProps {
   open: boolean;
@@ -39,56 +38,42 @@ interface FloatingDialogProps {
 
 // Every laboratory process opens as a modal/floating page - "No
 // navigation between pages. Analyst focuses only on one task."
-export function FloatingDialog({ open, title, onClose, children, actions, maxWidth = "md", titleSx, paperSx, subHeader, benchFullScreen, onEntered, onExited, disableRestoreFocus, subHeaderScrolls }: FloatingDialogProps) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  // A laboratory task on a phone gets the whole screen: a floating card with
-  // margins left too little room for result grids and pushed the actions
-  // below the fold.
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm")) || (Boolean(theme.custom?.bench) && Boolean(benchFullScreen));
-  const handleClose = (e?: SyntheticEvent | Event | object) => {
-    if (e && "stopPropagation" in e && typeof e.stopPropagation === "function") {
-      e.stopPropagation();
-    }
-    onClose();
-  };
-
+export function FloatingDialog({
+  open,
+  title,
+  onClose,
+  children,
+  actions,
+  maxWidth = "md",
+  titleSx,
+  paperSx,
+  subHeader,
+  benchFullScreen,
+  onEntered,
+  onExited,
+  disableRestoreFocus,
+  subHeaderScrolls
+}: FloatingDialogProps) {
   return (
-    <Dialog
+    <AppDialog
       open={open}
-      onClose={handleClose}
+      title={title}
+      onClose={onClose}
+      actions={actions}
       maxWidth={maxWidth}
-      fullWidth
-      fullScreen={fullScreen}
+      titleSx={titleSx}
+      paperSx={paperSx}
+      subHeader={subHeader}
+      subHeaderScrolls={subHeaderScrolls}
+      dividers
+      showClose
+      mobileFullScreen
+      benchFullScreen={benchFullScreen}
+      onEntered={onEntered}
+      onExited={onExited}
       disableRestoreFocus={disableRestoreFocus}
-      onClick={(e) => e.stopPropagation()}
-      slotProps={{
-        paper: paperSx ? { sx: paperSx } : undefined,
-        transition: onEntered || onExited ? { onEntered, onExited } : undefined
-      }}
     >
-      <DialogTitle component="div" sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", ...titleSx }}>
-        {title}
-        <Tooltip title={t("dialog.close")}>
-          <IconButton
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-            size="small"
-            aria-label={t("dialog.closeDialog")}
-            sx={{ color: "inherit", marginInlineStart: "auto", mt: -0.25, marginInlineEnd: -0.75, flexShrink: 0 }}
-          >
-            <CloseIcon />
-          </IconButton>
-        </Tooltip>
-      </DialogTitle>
-      {!subHeaderScrolls && subHeader}
-      <DialogContent dividers>
-        {subHeaderScrolls && subHeader}
-        {children}
-      </DialogContent>
-      {actions && <DialogActions>{actions}</DialogActions>}
-    </Dialog>
+      {children}
+    </AppDialog>
   );
 }

@@ -687,12 +687,12 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
       paperSx={{ borderRadius: 2.5, p: 0.5 }}
       titleSx={{ pb: 1 }}
       title={
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flex: 1, minWidth: 0, mr: 1 }}>
-          <Box>
-            <Typography sx={{ fontSize: 20, fontWeight: 700, color: theme.palette.primary.main }}>
+        <Box component="span" sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flex: 1, minWidth: 0, mr: 1 }}>
+          <Box component="span" sx={{ display: "block" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 20, fontWeight: 700, color: theme.palette.primary.main }}>
               {t("newSample.title")}
             </Typography>
-            <Typography sx={{ fontSize: 13, color: theme.palette.primary.main, fontWeight: 600 }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 13, color: theme.palette.primary.main, fontWeight: 600 }}>
               {step === 1
                 ? t("newSample.step1Subtitle")
                 : t("newSample.step2Subtitle", {
@@ -700,7 +700,7 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
                   })}
             </Typography>
           </Box>
-          <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
+          <Typography component="span" sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
             <Trans i18nKey="newSample.stepOf" ns="receiving" values={{ step }} components={{ ltr: <Ltr>{null}</Ltr> }} />
           </Typography>
         </Box>

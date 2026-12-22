@@ -1,9 +1,5 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   TextField,
   Typography,
@@ -13,12 +9,14 @@ import {
   Paper,
   Divider,
   InputAdornment,
-  IconButton
+  IconButton,
+  Stack
 } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
+import { AppDialog } from "../../../components/AppDialog";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 
@@ -53,6 +51,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   meaningTranslation
 }) => {
   const { t } = useTranslation("documentControl");
+  const formId = useId();
   const resolvedSignerRole = signerRole ?? t("approval.designatedApproverRole");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -88,20 +87,38 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ pb: 1, borderBottom: "1px solid", borderColor: "divider" }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <VerifiedUserIcon color="primary" />
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            {t("signatureDialog.title")}
-          </Typography>
-        </Box>
-      </DialogTitle>
-
-      <form onSubmit={handleSign}>
-        <DialogContent sx={{ pt: 2.5 }}>
+    <AppDialog
+      open={open}
+      title={t("signatureDialog.title")}
+      titleIcon={<VerifiedUserIcon color="primary" />}
+      titleSx={{ fontWeight: 700 }}
+      maxWidth="sm"
+      dividers
+      showClose={false}
+      busy={signing}
+      onClose={handleClose}
+      actions={
+        <>
+          <Button onClick={handleClose} disabled={signing}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="contained"
+            color="success"
+            disabled={signing || !password.trim()}
+            startIcon={signing ? <CircularProgress size={16} color="inherit" /> : <LockIcon />}
+          >
+            {signing ? t("signatureDialog.signing") : t("signatureDialog.submit")}
+          </Button>
+        </>
+      }
+    >
+      <Box component="form" id={formId} onSubmit={handleSign}>
+        <Stack spacing={2}>
           {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <Alert severity="error">
               {error}
             </Alert>
           )}
@@ -111,7 +128,6 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
             severity="warning"
             icon={<LockIcon fontSize="inherit" />}
             sx={{
-              mb: 2.5,
               bgcolor: (theme) => theme.custom.status.inconclusive.bg,
               border: "1px solid",
               borderColor: (theme) => theme.custom.status.inconclusive.border}}
@@ -125,7 +141,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
           </Alert>
 
           {/* Signature Manifest Card */}
-          <Paper variant="outlined" sx={{ p: 2, mb: 2.5, bgcolor: "background.default"}}>
+          <Paper variant="outlined" sx={{ p: 2, bgcolor: "background.default"}}>
             <Typography
               variant="caption"
               sx={{
@@ -228,23 +244,9 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
               }
             }}
           />
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, py: 2, borderTop: "1px solid", borderColor: "divider" }}>
-          <Button onClick={handleClose} disabled={signing}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            color="success"
-            disabled={signing || !password.trim()}
-            startIcon={signing ? <CircularProgress size={16} color="inherit" /> : <LockIcon />}
-          >
-            {signing ? t("signatureDialog.signing") : t("signatureDialog.submit")}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+          <button type="submit" hidden tabIndex={-1} aria-hidden="true" disabled={signing || !password.trim()} />
+        </Stack>
+      </Box>
+    </AppDialog>
   );
 };

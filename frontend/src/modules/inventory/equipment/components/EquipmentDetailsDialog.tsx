@@ -153,11 +153,11 @@ export function EquipmentDetailsDialog({
         maxWidth="md"
         titleSx={{ pb: 1.5 }}
         title={
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+            <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
               <Ltr>{equipment.code}</Ltr>
             </Typography>
-            <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
+            <Typography component="span" sx={{ fontSize: 14, color: "text.secondary" }}>
               · {equipment.instrumentType}
             </Typography>
             <StatusBadge status={equipment.status} label={t(`equipment.status.${equipment.status}`)} />

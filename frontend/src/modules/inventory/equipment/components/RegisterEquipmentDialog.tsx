@@ -214,7 +214,7 @@ export function RegisterEquipmentDialog({
       maxWidth="md"
       titleSx={{ pb: 1.5 }}
       title={
-        <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
+        <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
           {editingItem ? t("equipment.registerDialog.editTitle") : t("equipment.registerDialog.createTitle")}
         </Typography>
       }

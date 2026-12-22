@@ -1,6 +1,6 @@
 ## 27. Physicochemical Testing
 
-Physicochemical testing is done from the **Physicochemical Laboratory** group of the **Laboratories** menu. Depending on the physicochemical areas assigned to your account, you see **FP Workspace** (finished products), **RM & PM Workspace** (raw and packaging materials), or both. Results of bench tests are recorded in the test dialog opened from these workspaces. Chromatography and spectroscopy assays are recorded in the instrument workspaces: **HPLC Workspace**, **GC Workspace** and **ICP Workspace** (the ICP page itself is titled **ICP-OES Workspace**).
+Physicochemical testing is done from the **Physicochemical Laboratory** group of the **LABORATORY** menu (the folders **Workspaces** and **Instrument Runs**). Depending on the physicochemical areas assigned to your account, you see **FP Workspace** (finished products), **RM & PM Workspace** (raw and packaging materials), or both. Results of bench tests are recorded in the test dialog opened from these workspaces. Chromatography and spectroscopy assays are recorded in the instrument workspaces: **HPLC Workspace**, **GC Workspace** and **ICP Workspace** (the ICP page itself is titled **ICP-OES Workspace**).
 
 > **Important notice:** MicroLIMS does not import instrument reports. Measured values (peak areas, concentrations and similar) are typed in by the analyst, and the instrument report is uploaded as a PDF, PNG or JPEG evidence file. (GAP-613)
 
@@ -25,7 +25,7 @@ Recording results requires the *Execute test workflows* permission (by default: 
 - In the dialog, the panel that matches the test's workflow type in the Test Master: Measurement, Gravimetric, Qualitative, Titration, Dissolution, Disintegration or Weight Variation. HPLC and ICP assays are not recorded in this dialog; they are recorded in their own workspaces (sections 27.5 to 27.7).
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** and choose **FP Workspace** or **RM & PM Workspace**.
+1. Open **LABORATORY** > **Workspaces** and choose **FP Workspace** or **RM & PM Workspace**.
 2. Find the sample and click **Open Workflow** on the test card.
 3. Complete the panel for that test (sections 27.2 to 27.4) and sign the result.
 
@@ -463,7 +463,7 @@ Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Ana
 ![SS-278: GC sample entry page (residual solvents)](../../Screenshots/ss-278-gc-residual-solvents.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** > **GC Workspace** and click **Start New Run** on an available GC instrument.
+1. Open **LABORATORY** > **Instrument Runs** > **GC Workspace** and click **Start New Run** on an available GC instrument.
 2. Choose the method and the column, review, and click **Start GC Run**.
 3. In the **System Suitability** tab, enter the standard responses for each solvent. For residual solvents no standard weight, purity or moisture is needed.
 4. Upload the standard report and click **Confirm System Suitability...** to sign.
@@ -637,7 +637,7 @@ Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Ana
 Show the list of predefined equation types and their formulas. The list is read-only.
 
 #### Who can use it
-Requires the *Manage master data* permission (by default: Section Head, System Administrator). The page is under **Physicochemical Configuration** in the **Laboratories** menu.
+Requires the *Manage master data* permission (by default: Section Head, System Administrator). The page is under **Methods** in the **LABORATORY CONFIGURATION** menu.
 
 #### What you see
 - Title **Equation Types** with the subtitle "Predefined mathematical formulas and required calculation parameters for analytical test methods and system suitability."
@@ -660,7 +660,7 @@ Manage analytical method masters:
 Requires the *Master Data Management* permission (by default: Section Head, System Administrator) to create, edit or activate methods. Other signed-in users can view the methods inside the workspaces.
 
 #### Before you start
-Open **Laboratories** > **Physicochemical Configuration** > **HPLC Methods** or **ICP Methods** (see §7.1).
+Open **LABORATORY CONFIGURATION** > **Methods** > **HPLC Methods** (see §7.1). The built menu has no entry for ICP Methods.
 
 #### What you see
 > **Note for reviewers:** REQUIRES CONFIRMATION: field labels to be taken from the screen during the screenshot phase. (GAP-043)

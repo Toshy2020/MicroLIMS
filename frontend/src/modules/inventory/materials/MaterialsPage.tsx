@@ -20,6 +20,7 @@ import { useTableState } from "../../../components/lab/table/useTableState";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
 import { LabScopeNotice } from "../../../components/LabScopeNotice";
+import { LabScopeSelect } from "../../../components/LabScopeSelect";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { serverMessage } from "../../../utils/errorMessage";
 import { useTranslation } from "../../../i18n";
@@ -186,13 +187,23 @@ export function MaterialsPage() {
     })),
     [availableCodes, sections, myLabs.labs]
   );
-  const selectScope = (nextCode: string) => {
+  const sectionNameById = useMemo(
+    () => new Map(sections.map((s) => [s.sectionId, s.sectionName])),
+    [sections]
+  );
+  // A choice is a step the Back button undoes; correcting an address that names an unavailable
+  // laboratory replaces it, so Back does not return to the refusal.
+  const selectScope = (nextCode: string | null, replace = false) => {
     requestFocusHeading();
     setSearchParams((prev) => {
       const copy = new URLSearchParams(prev);
-      copy.set("lab", nextCode);
+      if (nextCode) {
+        copy.set("lab", nextCode);
+      } else {
+        copy.delete("lab");
+      }
       return copy;
-    }, { replace: true });
+    }, { replace });
   };
   const retryScope = () => {
     requestFocusHeading();
@@ -200,13 +211,11 @@ export function MaterialsPage() {
     if (sectionsError) reloadSections();
   };
 
-  const activeSectionId = useMemo(() => {
-    if (labParam) {
-      const found = sections.find((s) => s.sectionCode === labParam);
-      if (found) return found.sectionId;
-    }
-    return undefined;
-  }, [labParam, sections]);
+  // The laboratories whose material types the Type filter offers: the chosen one, or all of the user's.
+  const typeSectionIds = useMemo(() => {
+    const codes = labParam ? [labParam] : availableCodes;
+    return sections.filter((s) => codes.includes(s.sectionCode)).map((s) => s.sectionId);
+  }, [labParam, availableCodes, sections]);
 
   const [items, setItems] = useState<MaterialItem[] | null>(null);
   const [printList, setPrintList] = useState<MaterialItem[]>([]);
@@ -378,6 +387,11 @@ export function MaterialsPage() {
     return items.filter((item) => sectionCodeById.get(item.sectionId) === labParam);
   }, [items, labParam, sectionCodeById]);
 
+  const printableHasMultipleLabs = useMemo(
+    () => new Set(printList.map((m) => m.sectionId)).size > 1,
+    [printList]
+  );
+
   // Filtered dataset combining KPI shortcuts + form filters
   const filteredItems = useMemo(() => {
     return scopeItems.filter((item) => {
@@ -447,6 +461,10 @@ export function MaterialsPage() {
       return true;
     });
   }, [scopeItems, kpiFilter, filters]);
+
+  // Shown for the whole "all laboratories" scope, not only while the filtered rows
+  // happen to mix: a single remaining row must still say whose stock it is.
+  const showLaboratoryColumn = !labParam && scopeOptions.length > 1;
 
   const openEdit = (m: MaterialItem) => {
     setEditingItem(m);
@@ -569,7 +587,7 @@ export function MaterialsPage() {
       <LabPage title={t("materials.page.title")} subtitle={t("materials.page.subtitle")}>
         {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
         {scopeUnavailable && requestedLab && (
-          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={selectScope} />
+          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={(code) => selectScope(code, true)} />
         )}
         {scopeEmpty && <LabScopeNotice kind="empty" />}
       </LabPage>
@@ -591,8 +609,14 @@ export function MaterialsPage() {
           kpis={
             <>
               {scopeReady && (
-                <Box sx={{ mb: 1 }}>
+                <Box sx={{ mb: 1, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
                   <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />
+                  <LabScopeSelect
+                    value={labParam}
+                    options={scopeOptions}
+                    allLabel={t(viewsEverySection ? "scope.allLabs" : "scope.allAssigned", { ns: "common" })}
+                    onChange={(code) => selectScope(code)}
+                  />
                 </Box>
               )}
               <MaterialKpiCards items={scopeItems} activeFilter={kpiFilter} onFilterSelect={handleKpiSelect} loading={loading || !items} />
@@ -608,7 +632,7 @@ export function MaterialsPage() {
               resultCount={filteredItems.length}
               onRefresh={handleRefresh}
               refreshing={loading}
-              sectionId={activeSectionId}
+              sectionIds={typeSectionIds}
             />
           }
         >
@@ -637,6 +661,14 @@ export function MaterialsPage() {
             tableState={tableState}
             toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
             loading={loading || !items}
+            leadingCell={
+              showLaboratoryColumn
+                ? {
+                    label: t("equipment.page.columns.laboratory"),
+                    render: (m) => sectionNameById.get(m.sectionId) ?? "—"
+                  }
+                : undefined
+            }
             onRowClick={(m) => setLotDetailsFor(m)}
             rowTone={(m) => (m.status === "Expired" ? "detected" : isMaterialLowStock(m) ? "inconclusive" : undefined)}
             rowActions={(m) => [
@@ -729,6 +761,9 @@ export function MaterialsPage() {
           { label: "Expiry", render: (m) => (m.expiryDate ? formatLabCalendarDate(m.expiryDate, { english: true }) : "—") },
           { label: "Code", render: (m) => m.code ?? "—" },
           { label: "Location", render: (m) => m.location },
+          ...(printableHasMultipleLabs
+            ? [{ label: "Laboratory", render: (m: MaterialItem) => sectionNameById.get(m.sectionId) ?? "—" }]
+            : []),
           { label: "Storage Condition", render: (m) => m.storageCondition || "—" },
           { label: "Qty Remaining", render: (m) => `${m.quantityRemaining} ${m.unit}` }
         ]}

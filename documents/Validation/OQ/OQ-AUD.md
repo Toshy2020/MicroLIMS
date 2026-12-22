@@ -20,7 +20,7 @@ Hold decisions on automatic audit actor and correlation fallbacks, database prot
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Perform controlled create, update and supported delete actions and a disposable account credential change through Users. Inspect the resulting records in Audit Trail. | Each eligible mutation has the expected ID, actor, UTC timestamp and old/new values. Secret fields show masked values. | | | |
+| 1 | Perform controlled create, update and supported delete actions and a disposable account credential change through Users. Inspect the resulting records in System Audit Trail. | Each eligible mutation has the expected ID, actor, UTC timestamp and old/new values. Secret fields show masked values. | | | |
 | 2 | Review approved fault evidence for a failed audit write and approved append-only evidence, correlating both with the fixture record numbers. | The failed audit write leaves no committed business change. Stored Audit Trail records resist update and delete. | | | |
 
 **Actual result:**
@@ -47,7 +47,7 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | From Audit Trail, open the known sample entry and inspect its linked records. | The graph links to the source sample and expected records and does not include the unrelated fixture. | | | |
+| 1 | From System Audit Trail, open the known sample entry and inspect its linked records. | The graph links to the source sample and expected records and does not include the unrelated fixture. | | | |
 | 2 | Create known successful and failed sign-in events. Compare access to Security Events and Login History using both permission fixtures, including requests to the documented read endpoints if hidden. | Only the user with both permissions can retrieve the separate security records, which match the fixture attempts. | | | |
 
 **Actual result:**

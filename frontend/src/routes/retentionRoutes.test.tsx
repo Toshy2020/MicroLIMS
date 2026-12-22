@@ -49,15 +49,19 @@ describe("retention route guards match menu permissions", () => {
     vi.spyOn(laboratorySectionService, "getSections").mockResolvedValue([]);
     vi.spyOn(ItemService, "getAll").mockResolvedValue([]);
 
-    const menuItems = getGroupedMenu({
+    const groups = getGroupedMenu({
       role: "SectionHead",
       permissions: Object.values(PERMISSIONS),
       labCodes: []
-    })
-      .find((g) => g.groupName === "RETENTION")
-      ?.items ?? [];
-
-    const byPath = new Map(menuItems.map((i) => [i.path, i.permission]));
+    });
+    const byPath = new Map<string, string | string[] | undefined>();
+    const walk = (items: typeof groups[number]["items"]) => {
+      for (const item of items) {
+        if (item.path) byPath.set(item.path, item.permission);
+        if (item.children) walk(item.children);
+      }
+    };
+    groups.forEach((g) => walk(g.items));
     expect(byPath.get("/retention/samples")).toBe(PERMISSIONS.RETENTION_VIEW);
     expect(byPath.get("/retention/locations")).toBe(PERMISSIONS.RETENTION_VIEW);
     expect(byPath.get("/retention/disposal")).toBe(PERMISSIONS.RETENTION_VIEW);

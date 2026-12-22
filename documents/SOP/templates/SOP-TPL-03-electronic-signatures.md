@@ -33,7 +33,7 @@ The signature meaning identifies the action. Examples include review, approval a
 1. Complete [SITE TO DEFINE: approved electronic-signature accountability statement] before signing regulated records.
 2. Open the available workflow action. Verify the target record, its state and the meaning shown in the **Electronic Signature** dialog.
 3. Enter the required reason or comment and your own MicroLIMS password. For a company sign-in account, use the separate MicroLIMS signing password.
-4. Confirm the action. Check the outcome, signer name, date and time with time zone, and signature meaning on the record or in the Audit Trail **Traceability Chain** where available.
+4. Confirm the action. Check the outcome, signer name, date and time with time zone, and signature meaning on the record or in the **Traceability Chain** of the **System Audit Trail** where available.
 5. In **Sample Report** or the applicable print view, verify the signature manifestation carried by that output. Route any discrepancy through [SITE TO DEFINE: signature discrepancy process].
 
 ## 6. Records

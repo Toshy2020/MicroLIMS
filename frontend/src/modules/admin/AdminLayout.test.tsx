@@ -47,7 +47,7 @@ describe("AdminLayout", () => {
   it("shows only the tabs the user holds the permission for", () => {
     auth.permissions = ["Audit.View", "System.ViewErrorLog"];
     renderAt("/admin/audit");
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Audit Trail", "Error Log", "Overview"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["System Audit Trail", "Error Log", "Overview"]);
     expect(screen.getByText("audit page")).toBeTruthy();
   });
 
@@ -93,7 +93,7 @@ describe("AdminLayout", () => {
     const user = userEvent.setup();
     auth.permissions = ["Users.Manage", "Audit.View"];
     renderAt("/admin/users");
-    await user.click(screen.getByRole("tab", { name: "Audit Trail" }));
+    await user.click(screen.getByRole("tab", { name: "System Audit Trail" }));
     expect(screen.getByText("audit page")).toBeTruthy();
     await waitFor(() => expect(uiStateService.set).toHaveBeenCalledWith("nav.tab.admin", "/admin/audit"), { timeout: 2000 });
   });

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-INV |
 | Title | Inventory materials and equipment register functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-16 | AI coding agent, draft from code | Added Add Material wizard specification (FS-INV-012). |
 | 0.3 | 2026-12-16 | AI coding agent | Marked FS-INV-012 as Browser only (frontend tests count toward High-risk coverage, user decision 2026-12-16). |
+| 0.4 | 2026-12-22 | AI coding agent, draft from code | Added the laboratory chooser and Laboratory column of the stock and equipment registers to FS-INV-006 and FS-INV-008 (W5-1.5). |
 
 ## Scope and reading notes
 
@@ -60,9 +61,10 @@
 
 ### FS-INV-006
 **Satisfies:** URS-INV-007
-**Function:** Stock queries. `GetAllAsync` returns lots in the readable sections, optionally of one type, ordered by type then name. `GetForPrintAsync` keeps only lots whose computed status is InStock (so expired and depleted lots are left out). `GetUsableReferenceStandardsAsync` returns reference standard and working standard lots in the readable sections with remaining quantity above zero, no expiry date or an expiry date not before today, and approval status empty or Approved. Primary standards are not in this list. `GetTypeOptionsAsync` returns the built-in types for the section and the custom type names already used there. The queries write nothing.
+**Function:** Stock queries. `GetAllAsync` returns lots in the readable sections, optionally of one type, ordered by type then name. `GetForPrintAsync` keeps only lots whose computed status is InStock (so expired and depleted lots are left out). `GetUsableReferenceStandardsAsync` returns reference standard and working standard lots in the readable sections with remaining quantity above zero, no expiry date or an expiry date not before today, and approval status empty or Approved. Primary standards are not in this list. `GetTypeOptionsAsync` returns the built-in types for the section and the custom type names already used there. The queries write nothing. In the register (`MaterialsPage`, menu item `Materials Stock` under `INVENTORY`, address `/inventory/materials`) a user who belongs to two or more laboratories gets a select "Laboratory" (`LabScopeSelect`) with "All assigned laboratories" (or "All laboratories" for a user who may read every section) and each assigned laboratory; choosing one sets `?lab=` and choosing the first option removes it. Without a chosen laboratory the table has a "Laboratory" column. A user with one laboratory sees no select. The select changes only what the page asks for; the server still filters by the readable sections. Changing the laboratory while a form has unsaved entries asks for confirmation (`useLabSwitchGuard`). The old links `?lab=MICRO` and `?lab=FP` still work.
 **Code:** `backend/MicroLIMS.Application/Services/MaterialService.cs` — `GetAllAsync`, `GetForPrintAsync`, `GetUsableReferenceStandardsAsync`, `GetTypeOptionsAsync`
 **Verified by:** reading (not run)
+**Not verified:** the chooser at run time; tests present: `MaterialsPage.tableState.test.tsx`, `menuRestructure.r2.ui.test.tsx` (both read, not run).
 
 ### FS-INV-007
 **Satisfies:** URS-INV-006
@@ -72,7 +74,7 @@
 
 ### FS-INV-008
 **Satisfies:** URS-INV-001, URS-INV-008
-**Function:** Access to the equipment register. `EquipmentInventoryController` needs `Equipment.Manage` on all actions. Lists (all, print, active, where-is-it) are filtered by `GetReadableSectionIdsAsync`; a row with no section is visible only when the scope is null (user can read all). Item reads (by ID, activities, history, status history) call `EnsureEquipmentInventoryAccessAsync` with read access. Update calls it with write access. Create and update both check the chosen section with `ResolveInventorySectionAsync`: the section must be sent, must exist and be active, and must be one of the sections returned by `GetMemberSectionIdsAsync` for the user, otherwise the method refuses with an unauthorized error. The print list contains only items with status InService.
+**Function:** Access to the equipment register. `EquipmentInventoryController` needs `Equipment.Manage` on all actions. Lists (all, print, active, where-is-it) are filtered by `GetReadableSectionIdsAsync`; a row with no section is visible only when the scope is null (user can read all). Item reads (by ID, activities, history, status history) call `EnsureEquipmentInventoryAccessAsync` with read access. Update calls it with write access. Create and update both check the chosen section with `ResolveInventorySectionAsync`: the section must be sent, must exist and be active, and must be one of the sections returned by `GetMemberSectionIdsAsync` for the user, otherwise the method refuses with an unauthorized error. The print list contains only items with status InService. In the register (`EquipmentInventoryPage`, menu item `Equipment Inventory` under `INVENTORY`, address `/inventory/equipment`) the same "Laboratory" select as in FS-INV-006 is shown to a user who belongs to two or more laboratories; with one laboratory there is no select.
 **Code:** `backend/MicroLIMS.API/Controllers/EquipmentInventoryController.cs` — `Create`, `Update`, `GetById`; `backend/MicroLIMS.Application/Services/EquipmentInventoryService.cs` — `ResolveInventorySectionAsync`, `GetAllAsync`, `GetForPrintAsync`
 **Verified by:** reading (not run)
 

@@ -28,7 +28,11 @@
     "chapterNotFound": "Chapter not found"
   },
   "nav": {
-    "sectionNotAvailable": "Section not available"
+    "sectionNotAvailable": "Section not available",
+    "sectionNotAvailableBody": "You have no pages in this section.",
+    "sectionPageCount_one": "{{count}} page you can open here",
+    "sectionPageCount_other": "{{count}} pages you can open here",
+    "overviewPages": "Overview pages"
   },
   "dialog": {
     "close": "Close",
@@ -973,6 +977,7 @@
   },
   "scope": {
     "laboratoryLabel": "Laboratory: {{name}}",
+    "laboratorySelectLabel": "Laboratory",
     "areaLabel": "Area: {{area}}",
     "areas": {
       "fp": "FP",

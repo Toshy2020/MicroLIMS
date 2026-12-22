@@ -5,8 +5,8 @@ MicroLIMS has no single search box that searches the whole application. Search a
 - **Receive Sample (sample register)** and the laboratory workspaces: find samples, tests, and workloads.
 - **Tracking Board**: find samples across laboratories.
 - **Reports**: search results and see media, reference strain, trending, and KPI figures.
-- **Audit Trail**: search change events.
-- **Document Control**: library, reading list, training matrix, and Document Control audit trail.
+- **System Audit Trail**: search change events.
+- **Document Control**: library, reading list, training matrix, and **Document Audit Trail**.
 - **Error Monitoring**: filter technical incidents.
 - **Discussions** and **Messages**: search posts and conversations (see Section 9).
 - **Roles**: search by role name ("Search by role name...").
@@ -76,7 +76,7 @@ Open to every signed-in user. It searches results in your laboratory sections.
 
 ### 10.4 Audit Trail Search
 
-#### Audit Trail (Audit Search)
+#### System Audit Trail
 Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head, QA).
 - **From Date** and **To Date**.
 - **Action**: **All Actions**, **Create**, **Update**, **Delete**.
@@ -86,9 +86,9 @@ Needs the *Audit Trail Viewing* permission (by default: System Administrator, Se
 - The result heading reads **Audit Events (N)**. When 300 or more events match, it adds ", capped at 300 latest" and only the 300 newest are shown. If nothing matches: "No audit events found". If the search fails: "Failed to fetch audit records from the server."
 - **Inspect Event & Traceability Chain** on a row opens a panel with the differences, the raw data, and the traceability chain.
 
-![SS-102: Audit Trail Search](../../Screenshots/ss-102-audit-trail-search.png)
+![SS-102: System Audit Trail Search](../../Screenshots/ss-102-audit-trail-search.png)
 
-> **Note for reviewers:** The Audit Trail screen shows at most 300 events, has no export or print function, cannot filter on user and role administration actions, and does not show login history or security events. (GAP-030, GAP-101)
+> **Note for reviewers:** The System Audit Trail screen shows at most 300 events, has no export or print function, cannot filter on user and role administration actions, and does not show login history or security events. (GAP-030, GAP-101)
 
 > **Note for reviewers:** Some record types (for example error log entries, sign-in tokens, and notification read state) are never written to the audit trail, so they cannot be found here. (GAP-111)
 
@@ -111,7 +111,7 @@ Open to every signed-in user.
 - **My Reading List**: the search box "Search document title, code, MicroLIMS ID...", the button **Refresh List**, and the tabs **To read**, **Overdue**, **Completed**, **Superseded**, and **All**.
 - **Training Matrix**: the search box "Search personnel name, username, or role...", **Department** (**All Departments**), and **Qualification Status** (**All States**, **Qualified**, **Pending**, **Overdue**, **Trained on Superseded Only**).
 
-#### Document Control Audit Trail
+#### Document Audit Trail
 Only users with the Reviewer, Section Head, or System Administrator base role type get results.
 - **Search**: "Search Event UID, Action, Reason, Entity..."
 - **Action Category**: **All Categories**, **Document**, **Workflow**, **Security**, **Configuration**, **System**.

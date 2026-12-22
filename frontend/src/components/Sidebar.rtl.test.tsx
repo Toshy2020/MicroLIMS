@@ -75,7 +75,7 @@ describe("Sidebar in Arabic", () => {
   it("shows translated group and page names and the translated collapse control", async () => {
     await renderInArabic(sidebar(), ["common", "navigation"]);
     const nav = await screen.findByRole("navigation", { name: "التنقل الرئيسي" });
-    expect(await within(nav).findByText("نظرة عامة")).toBeTruthy();
+    expect(await within(nav).findByText("الرئيسية")).toBeTruthy();
     expect(within(nav).getByRole("link", { name: /^عملي/ })).toBeTruthy();
     expect(within(nav).getByRole("button", { name: "طي الشريط الجانبي" })).toBeTruthy();
   });
@@ -88,14 +88,14 @@ describe("Sidebar in Arabic", () => {
 
   it("opens a rail flyout with ArrowLeft in Arabic, not ArrowRight", async () => {
     const user = userEvent.setup();
-    const groups = getGroupedMenu({ role: "Analyst", permissions: ["Documents.Config.Manage"], labCodes: [] });
+    const groups = getGroupedMenu({ role: "Analyst", permissions: ["Documents.ConfigManage"], labCodes: [] });
     await renderInArabic(
       <MemoryRouter initialEntries={["/my-work"]}>
         <Sidebar mobileOpen={false} onMobileClose={() => {}} collapsed onToggleCollapse={() => {}} groups={groups} activeTrail={null} />
       </MemoryRouter>,
       ["common", "navigation"]
     );
-    const parent = await screen.findByRole("link", { name: "التحكم في المستندات" });
+    const parent = await screen.findByRole("button", { name: "النظام" });
     parent.focus();
     await user.keyboard("{ArrowRight}");
     expect(parent.getAttribute("aria-expanded")).toBe("false");

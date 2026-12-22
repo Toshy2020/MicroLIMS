@@ -32,7 +32,7 @@ A system review is the site assessment of the deployed system and its controls.
 
 1. Open [SITE TO DEFINE: review record and frequency] and define the period and environment.
 2. Gather the signed reviews from **Access Review** and **Audit Trail Reviews**. Check unresolved access and audit findings.
-3. Collect incident records from **Error Monitoring** and list approved changes, open deviations and CAPAs from **Quality Events** if used at the site.
+3. Collect incident records from **Error Monitoring** (**ADMINISTRATION** > **System** > **Error Log**) and list approved changes, open deviations and CAPAs from **Quality Events** if used at the site.
 4. Collect backup and restore evidence, current version and changes to intended use. Use the **Document Control** periodic review screen for individual controlled revision reviews.
 5. Record findings, actions, owners and the decision under [SITE TO DEFINE: decision criteria, follow-up and approval method].
 

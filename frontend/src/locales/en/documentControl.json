@@ -527,7 +527,7 @@
     "emptyDescription": "Try adjusting your search criteria or register a new document master."
   },
   "audit": {
-    "title": "Document Control Audit Trail",
+    "title": "Document Audit Trail",
     "subtitle": "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes",
     "loadError": "Failed to load audit trail.",
     "exportSuccess": "Audit trail exported successfully. (The export operation has been logged in the audit trail per 21 CFR Part 11).",

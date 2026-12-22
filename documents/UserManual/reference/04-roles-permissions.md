@@ -235,13 +235,13 @@ Requires the *Role & Permission Management* permission (by default: System Admin
 Decide which base role type listed in §4.2 fits the role. The base type cannot be changed later and it decides the dashboard and the role-type rules described in §4.2 and §4.4.
 
 #### What you see
-- **ADMINISTRATION** > **Roles**: a list with columns **Role**, **Type**, **Status**, and **Users**, a search field "Search by role name...", and the button **Create Role**.
+- **ADMINISTRATION** > **People & Access** > **Roles**: a list with columns **Role**, **Type**, **Status**, and **Users**, a search field "Search by role name...", and the button **Create Role**.
 - The Create Role wizard with four steps: **Name**, **Base Type**, **Permissions**, and **Review**.
 
 ![SS-041: Roles List](../../Screenshots/ss-041-roles-list.png)
 
 #### How to use it
-1. In the sidebar, open **ADMINISTRATION** > **Roles**.
+1. In the sidebar, open **ADMINISTRATION** > **People & Access** > **Roles**.
 2. Click **Create Role**.
 3. On the **Name** step, enter the **Role Name** (required) and an optional **Description**. Click **Next**.
 4. On the **Base Type** step, choose one of the options **System Administrator**, **Section Head**, **Reviewer**, **Analyst**, **QC Manager**, **QA**, or **R&D Manager** (default: Analyst). Click **Next**.

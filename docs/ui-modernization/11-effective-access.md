@@ -9,12 +9,12 @@ This document records today's effective access rules for every route declared in
 
 | Metric | Count | Notes |
 |---|---|---|
-| Total routes in table | 166 | Matches `AppRoutes.tsx` two ways (`effectiveAccess.characterisation.test.tsx`) |
-| `same` | 55 | Route guard and menu predicate match (includes `/document-control/audit` after W5-1.3) |
-| `no menu entry` | 89 | Public, print, detail/sub-routes, redirects, `/admin` tabs without direct sidebar link, `*` |
-| `menu stricter` | 17 | All 17 are **NEW FINDING** (route checks `PermissionRoute(...)`, menu adds `lab=MICRO` or `lab=FP`) |
-| `menu looser` | 1 | **KNOWN MISMATCH (04 §4)**: `/stability/dashboard` |
-| `route unguarded` | 4 | 4 **NEW FINDING** (`/hplc-workspace`, `/gc-workspace`, `/icp-workspace`, `/working-standards` — intentionally auth-only because server filters reads by readable section; menu FP gate tracked for W5-1.5) |
+| Total routes in table | 167 | Matches `AppRoutes.tsx` two ways (`effectiveAccess.characterisation.test.tsx`) |
+| `same` | 65 | Route guard and menu predicate match (includes `/stability/dashboard`, `/notifications`, `/laboratory-configuration/media-evaluation`, `/laboratory-configuration/organisms`, `/oos-tracking/trends`, `/quality/trends`, `/erp/mappings`, `/admin/company-sign-in`, `/admin/integrations`, `/admin/overview` after W5-1.5) |
+| `no menu entry` | 81 | Public, print, detail/sub-routes, redirects, `*` |
+| `menu stricter` | 17 | All 17 are **NEW FINDING** (route checks `PermissionRoute(...)`, menu adds `lab=MICRO` or `lab=FP` or `lab in {MICRO, FP}`) |
+| `menu looser` | 0 | Resolved in W5-1.5 (`/stability/dashboard` now uses `allPermissions: [Stability.View, Stability.Approve]`) |
+| `route unguarded` | 4 | 4 **NEW FINDING** (`/hplc-workspace`, `/gc-workspace`, `/icp-workspace`, `/working-standards` — intentionally auth-only because server filters reads by readable section) |
 
 ---
 
@@ -33,7 +33,7 @@ This document records today's effective access rules for every route declared in
 | `/` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/my-work`. Root redirects to /my-work. |
 | `/dashboard` | page | Auth (MainLayout) | Dashboard (`/dashboard`) | same | RdManager redirects to /stability/dashboard; FinalApprove-only without dashboard read redirects to /laboratory-configuration/items. |
 | `/my-work` | page | Auth (MainLayout) | My Work (`/my-work`) | same | Empty first load with dashboard permission redirects once per session to /dashboard. |
-| `/notifications` | page | Auth (MainLayout) | — | no menu entry | Reached via header bell. |
+| `/notifications` | page | Auth (MainLayout) | Notifications (`/notifications`) | same | Also reached via header bell (added to HOME in W5-1.5). |
 | `/help` | page | Auth (MainLayout) | — | no menu entry | Reached via header help. |
 | `/help/:chapterId` | page | Auth (MainLayout) | — | no menu entry | Help chapter route. |
 | `/profile` | page | Auth (MainLayout) | — | no menu entry | Reached via profile menu. |
@@ -45,9 +45,9 @@ This document records today's effective access rules for every route declared in
 | `/reports` | page | Auth (MainLayout) | Reports (`/reports`) | same | Internal tabs check Kpi.View and Reports.Build. |
 | `/reports/snapshots/:id` | page | Auth (MainLayout) | — | no menu entry | Report snapshot route. |
 | `/reports/saved/:id` | page | Auth (MainLayout); Reports.Build | — | no menu entry | Saved report builder route. |
-| `/sections/:slug` | page | Auth (MainLayout); SectionPage (useMenuGroups) | Document Control (`/sections/document-control`)<br>Microbiology Laboratory (`/sections/microbiology-laboratory`) [lab=MICRO]<br>Microbiology Configuration (`/sections/microbiology-configuration`) [child: (MasterData.Manage OR Labels.Configure) AND lab=MICRO]<br>Physicochemical Laboratory (`/sections/physicochemical-laboratory`) [lab=FP]<br>Physicochemical Configuration (`/sections/physicochemical-configuration`) [child: (MasterData.Manage OR Labels.Configure) AND lab=FP] | same | SectionPage renders 'Section not available' in-place when section is absent from useMenuGroups(). |
+| `/sections/:slug` | page | Auth (MainLayout); SectionPage (useLandingSections) | Microbiology Laboratory (`/sections/microbiology-laboratory`) [lab=MICRO]<br>Physicochemical Laboratory (`/sections/physicochemical-laboratory`) [lab=FP] | same | Detached landing pages (`/sections/document-control`, `/sections/microbiology-configuration`, `/sections/physicochemical-configuration`) stay live via `useLandingSections()` in W5-1.5. |
 | `/groups/:slug` | page | Auth (MainLayout); SectionPage (useMenuGroups) | — | no menu entry | Group landing page. |
-| `/microbiology/workspace` | page | Auth (MainLayout); Lab: MICRO (in-place) | Workspace (`/microbiology/workspace`) [lab=MICRO] | same | Non-members see generic Access not available page at the requested URL; Sections.ViewAll grants membership. |
+| `/microbiology/workspace` | page | Auth (MainLayout); Lab: MICRO (in-place) | Microbiology Workspace (`/microbiology/workspace`) [lab=MICRO] | same | Renamed from "Workspace" in W5-1.5. Non-members see generic Access not available page at the requested URL; Sections.ViewAll grants membership. |
 | `/physicochemical/workspace` | page | Auth (MainLayout); Lab: FP/fp (in-place) | FP Workspace (`/physicochemical/workspace`) [lab=FP/fp] | same | Non-members or missing fp area see generic Access not available page at the requested URL. |
 | `/physicochemical/rm-pm-workspace` | page | Auth (MainLayout); Lab: FP/rmpm (in-place) | RM & PM Workspace (`/physicochemical/rm-pm-workspace`) [lab=FP/rmpm] | same | Non-members or missing rmpm area see generic Access not available page at the requested URL. |
 | `/receiving-testing` | redirect | Auth (MainLayout); Lab: first-lab or in-place | — | no menu entry | Target: `first-lab`. Redirects to first lab workspace (MICRO first, else FP); renders generic Access not available page if user has no lab. |
@@ -55,10 +55,10 @@ This document records today's effective access rules for every route declared in
 | `/receiving/tracking` | page | Auth (MainLayout); Samples.TrackAll | Tracking Board (`/receiving/tracking`) [Samples.TrackAll] | same | — |
 | `/testing-workspace` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/receiving-testing`. Preserves query string across chain through FirstLabWorkspaceRedirect. |
 | `/laboratory-configuration/media` | page | Auth (MainLayout); Media.Prepare | Media Preparation & Evaluation (`/laboratory-configuration/media`) [Media.Prepare AND lab=MICRO] | menu stricter **NEW FINDING** | Menu requires MICRO lab membership + Media.Prepare; route only checks Media.Prepare. |
-| `/laboratory-configuration/media-evaluation` | page | Auth (MainLayout); TestWorkflow.Execute | — | no menu entry | — |
+| `/laboratory-configuration/media-evaluation` | page | Auth (MainLayout); TestWorkflow.Execute | Media Evaluation (`/laboratory-configuration/media-evaluation`) [TestWorkflow.Execute] | same | Added under LABORATORY > Preparation in W5-1.5. |
 | `/laboratory-configuration/cryovials` | page | Auth (MainLayout); Cryovials.Manage | Reference Cryovials (`/laboratory-configuration/cryovials`) [Cryovials.Manage AND lab=MICRO] | menu stricter **NEW FINDING** | Menu requires MICRO lab membership + Cryovials.Manage; route only checks Cryovials.Manage. |
 | `/laboratory-configuration/biological-waste` | page | Auth (MainLayout); Cryovials.Manage | Biological Waste Destruction (`/laboratory-configuration/biological-waste`) [Cryovials.Manage AND lab=MICRO] | menu stricter **NEW FINDING** | Menu requires MICRO lab membership + Cryovials.Manage; route only checks Cryovials.Manage. |
-| `/preparation` | page | Auth (MainLayout); Solutions.Prepare | Solution Preparation (`/preparation?lab=MICRO`) [Solutions.Prepare AND lab=MICRO]<br>Solution Preparation (`/preparation`) [Solutions.Prepare AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + Solutions.Prepare; route only checks Solutions.Prepare. |
+| `/preparation` | page | Auth (MainLayout); Solutions.Prepare | Solution Preparation (`/preparation`) [Solutions.Prepare AND lab in {MICRO, FP}] | menu stricter **NEW FINDING** | Consolidated to one bare entry in W5-1.5; menu requires MICRO or FP lab membership + Solutions.Prepare. |
 | `/preparation/new` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
 | `/preparation/:id/edit` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
 | `/preparation/:id` | page | Auth (MainLayout); Solutions.Prepare | — | no menu entry | — |
@@ -99,9 +99,9 @@ This document records today's effective access rules for every route declared in
 | `/public-api/access-log` | page | Auth (MainLayout); Api.ViewAccessLog | API Access Log (`/public-api/access-log`) [Api.ViewAccessLog] | same | Relative path in AppRoutes. |
 | `/customers` | page | Auth (MainLayout); Customers.Manage | Customers (`/customers`) [Customers.Manage] | same | Relative path in AppRoutes. |
 | `/erp/messages` | page | Auth (MainLayout); Erp.Monitor | ERP Messages (`/erp/messages`) [Erp.Monitor] | same | Relative path in AppRoutes. |
-| `/erp/mappings` | page | Auth (MainLayout); Erp.Configure | — | no menu entry | Relative path in AppRoutes. |
+| `/erp/mappings` | page | Auth (MainLayout); Erp.Configure | ERP Mappings (`/erp/mappings`) [Erp.Configure] | same | Added under ADMINISTRATION > Integrations in W5-1.5. |
 | `/oos-tracking` | page | Auth (MainLayout); Oos.View | OOS Tracking (`/oos-tracking`) [Oos.View] | same | — |
-| `/oos-tracking/trends` | page | Auth (MainLayout); Oos.View | — | no menu entry | — |
+| `/oos-tracking/trends` | page | Auth (MainLayout); Oos.View | OOS Trends (`/oos-tracking/trends`) [Oos.View] | same | Added under REVIEW & QUALITY in W5-1.5. |
 | `/oos-tracking/:id` | page | Auth (MainLayout); Oos.View | — | no menu entry | — |
 | `/stability` | redirect | Auth (MainLayout); Stability.View | — | no menu entry | Target: `/stability/studies` |
 | `/stability/studies` | page | Auth (MainLayout); Stability.View | Stability studies (`/stability/studies`) [Stability.View] | same | — |
@@ -110,7 +110,7 @@ This document records today's effective access rules for every route declared in
 | `/stability/conditions` | page | Auth (MainLayout); Stability.View | Storage conditions (`/stability/conditions`) [Stability.View] | same | — |
 | `/stability/studies/new` | page | Auth (MainLayout); Stability.View AND Stability.Manage | — | no menu entry | Requires Stability.View AND Stability.Manage. |
 | `/stability/studies/:id/edit` | page | Auth (MainLayout); Stability.View AND Stability.Manage | — | no menu entry | Requires Stability.View AND Stability.Manage. |
-| `/stability/dashboard` | page | Auth (MainLayout); Stability.View AND Stability.Approve | Stability dashboard (`/stability/dashboard`) [Stability.Approve] | menu looser **KNOWN MISMATCH (04 §4)** | Menu checks Stability.Approve only; route requires Stability.View AND Stability.Approve. |
+| `/stability/dashboard` | page | Auth (MainLayout); Stability.View AND Stability.Approve | Stability dashboard (`/stability/dashboard`) [Stability.View AND Stability.Approve] | same | Fixed in W5-1.5 via `allPermissions`: menu and route both require Stability.View AND Stability.Approve. |
 | `/retention` | redirect | Auth (MainLayout); Retention.View | — | no menu entry | Target: `/retention/samples` |
 | `/retention/samples` | page | Auth (MainLayout); Retention.View | Retained samples (`/retention/samples`) [Retention.View] | same | — |
 | `/retention/locations` | page | Auth (MainLayout); Retention.View | Storage locations (`/retention/locations`) [Retention.View] | same | — |
@@ -120,7 +120,7 @@ This document records today's effective access rules for every route declared in
 | `/identification/open` | page | Auth (MainLayout); TestWorkflow.Execute | Open identifications (`/identification/open`) [TestWorkflow.Execute] | same | — |
 | `/em-analytics` | page | Auth (MainLayout); EmAnalytics.View | EM Analytics (`/em-analytics`) [EmAnalytics.View] | same | — |
 | `/quality` | page | Auth (MainLayout); Quality.View | Quality Events (`/quality`) [Quality.View] | same | — |
-| `/quality/trends` | page | Auth (MainLayout); Quality.View | — | no menu entry | — |
+| `/quality/trends` | page | Auth (MainLayout); Quality.View | Quality Trends (`/quality/trends`) [Quality.View] | same | Added under REVIEW & QUALITY in W5-1.5. |
 | `/quality/:id` | page | Auth (MainLayout); Quality.View | — | no menu entry | — |
 | `/quality/config` | page | Auth (MainLayout); (Quality.Approve OR Quality.Investigate) | Quality Configuration (`/quality/config`) [Quality.Approve OR Quality.Investigate] | same | Any-of permission guard. |
 | `/audit-trail-reviews` | page | Auth (MainLayout); Audit.View | Audit Trail Reviews (`/audit-trail-reviews`) [Audit.View] | same | — |
@@ -130,7 +130,7 @@ This document records today's effective access rules for every route declared in
 | `/laboratory-configuration/fp-test-master` | page | Auth (MainLayout); MasterData.Manage | FP Test Master (`/laboratory-configuration/fp-test-master`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
 | `/laboratory-configuration/rm-pm-test-master` | page | Auth (MainLayout); MasterData.Manage | RM & PM Test Master (`/laboratory-configuration/rm-pm-test-master`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
 | `/laboratory-configuration/equation-types` | page | Auth (MainLayout); MasterData.Manage | Equation Types (`/laboratory-configuration/equation-types`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
-| `/laboratory-configuration/organisms` | page | Auth (MainLayout); MasterData.Manage | — | no menu entry | — |
+| `/laboratory-configuration/organisms` | page | Auth (MainLayout); MasterData.Manage | Organisms (`/laboratory-configuration/organisms`) [MasterData.Manage] | same | Added under LABORATORY CONFIGURATION > Master Data in W5-1.5. |
 | `/laboratory-configuration/master-data-workbook` | page | Auth (MainLayout); MasterData.Manage | Master Data Workbook (`/laboratory-configuration/master-data-workbook`) [MasterData.Manage] | same | — |
 | `/laboratory-configuration/specifications` | redirect | Auth (MainLayout); MasterData.Manage; target: (Items.Manage OR tests.not-applicable.final-approve) | — | no menu entry | Target: `/laboratory-configuration/items`. SpecificationsPage unconditionally redirects to /laboratory-configuration/items. |
 | `/laboratory-configuration/master-testing-materials` | page | Auth (MainLayout); MasterData.Manage | Master Testing Materials (`/laboratory-configuration/master-testing-materials`) [MasterData.Manage] | same | — |
@@ -144,23 +144,23 @@ This document records today's effective access rules for every route declared in
 | `/laboratory-configuration/fp-instruments` | page | Auth (MainLayout); MasterData.Manage | Physicochemical Instruments (`/laboratory-configuration/fp-instruments`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
 | `/laboratory-configuration/columns` | page | Auth (MainLayout); MasterData.Manage | Chromatography Columns (`/laboratory-configuration/columns`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
 | `/laboratory-configuration/material-master` | redirect | Auth (MainLayout); MasterData.Manage | — | no menu entry | Target: `/laboratory-configuration/master-testing-materials?tab=reagents` |
-| `/laboratory-configuration/solution-master` | page | Auth (MainLayout); MasterData.Manage | Solutions (`/laboratory-configuration/solution-master?lab=MICRO`) [MasterData.Manage AND lab=MICRO]<br>Solutions (`/laboratory-configuration/solution-master`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
+| `/laboratory-configuration/solution-master` | page | Auth (MainLayout); MasterData.Manage | Solutions (`/laboratory-configuration/solution-master`) [MasterData.Manage AND lab in {MICRO, FP}] | menu stricter **NEW FINDING** | Consolidated to one bare entry in W5-1.5. |
 | `/laboratory-configuration/hplc-methods` | page | Auth (MainLayout); MasterData.Manage | HPLC Methods (`/laboratory-configuration/hplc-methods`) [MasterData.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage. |
-| `/laboratory-configuration/label-formats` | page | Auth (MainLayout); Labels.Configure | Label Formats (`/laboratory-configuration/label-formats`) [Labels.Configure AND lab=MICRO]<br>Label Formats (`/laboratory-configuration/label-formats`) [Labels.Configure AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + Labels.Configure; route only checks Labels.Configure. |
+| `/laboratory-configuration/label-formats` | page | Auth (MainLayout); Labels.Configure | Label Formats (`/laboratory-configuration/label-formats`) [Labels.Configure AND lab in {MICRO, FP}] | menu stricter **NEW FINDING** | Consolidated to one entry in W5-1.5. |
 | `/laboratory-configuration/working-hours` | page | Auth (MainLayout); Notifications.Configure | Working Hours (`/laboratory-configuration/working-hours`) [Notifications.Configure] | same | — |
 | `/laboratory-configuration/escalation-rules` | page | Auth (MainLayout); Notifications.Configure | Escalation Rules (`/laboratory-configuration/escalation-rules`) [Notifications.Configure] | same | — |
 | `/laboratory-configuration/oos-templates` | page | Auth (MainLayout); Oos.Manage | OOS Templates (`/laboratory-configuration/oos-templates`) [Oos.Manage] | same | — |
-| `/document-control` | page | Auth (MainLayout) | Dashboard (`/document-control`) | same | — |
+| `/document-control` | page | Auth (MainLayout) | Document Control Dashboard (`/document-control`) | same | Renamed from "Dashboard" in W5-1.5. |
 | `/document-control/my-reading-list` | page | Auth (MainLayout) | My Reading List (`/document-control/my-reading-list`) | same | — |
 | `/document-control/training-matrix` | page | Auth (MainLayout) | Training Matrix (`/document-control/training-matrix`) | same | — |
 | `/document-control/compliance-dashboard` | page | Auth (MainLayout) | Compliance Dashboard (`/document-control/compliance-dashboard`) | same | — |
 | `/document-control/library` | page | Auth (MainLayout) | Document Library (`/document-control/library`) | same | — |
 | `/document-control/documents/:id` | page | Auth (MainLayout) | — | no menu entry | — |
-| `/document-control/audit` | page | Auth (MainLayout); DocumentAuditRoute (Reviewer OR SectionHead OR Audit.View) | Audit Trail (`/document-control/audit`) [role in {Reviewer, SectionHead} OR Audit.View] | same | W5-1.3: Guarded in-place by `DocumentAuditRoute` matching `DocumentAuthorizationService.CanQueryGlobalAuditAsync`. Denied users see generic Access not available page at the requested URL. |
-| `/document-control/configuration` | page | Auth (MainLayout); Documents.ConfigManage | Configuration (`/document-control/configuration`) [Documents.ConfigManage] | same | Page also guards internally on Documents.ConfigManage. |
+| `/document-control/audit` | page | Auth (MainLayout); DocumentAuditRoute (Reviewer OR SectionHead OR Audit.View) | Document Audit Trail (`/document-control/audit`) [role in {Reviewer, SectionHead} OR Audit.View] | same | Renamed from "Audit Trail" in W5-1.5. W5-1.3: Guarded in-place by `DocumentAuditRoute` matching `DocumentAuthorizationService.CanQueryGlobalAuditAsync`. |
+| `/document-control/configuration` | page | Auth (MainLayout); Documents.ConfigManage | Document Control Configuration (`/document-control/configuration`) [Documents.ConfigManage] | same | Renamed from "Configuration" and moved to ADMINISTRATION > System in W5-1.5. |
 | `/document-control/reassignments` | page | Auth (MainLayout); (Documents.ConfigManage OR Documents.Reassign) | Needs Reassignment (`/document-control/reassignments`) [Documents.ConfigManage OR Documents.Reassign] | same | Any-of permission guard. |
-| `/inventory/materials` | page | Auth (MainLayout); Materials.Manage | Materials Stock (`/inventory/materials?lab=MICRO`) [Materials.Manage AND lab=MICRO]<br>Materials Stock (`/inventory/materials?lab=FP`) [Materials.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + Materials.Manage; route only checks Materials.Manage. |
-| `/inventory/equipment` | page | Auth (MainLayout); Equipment.Manage | Equipment Inventory (`/inventory/equipment?lab=MICRO`) [Equipment.Manage AND lab=MICRO]<br>Equipment Inventory (`/inventory/equipment?lab=FP`) [Equipment.Manage AND lab=FP] | menu stricter **NEW FINDING** | Menu requires MICRO or FP lab membership + Equipment.Manage; route only checks Equipment.Manage. |
+| `/inventory/materials` | page | Auth (MainLayout); Materials.Manage | Materials Stock (`/inventory/materials`) [Materials.Manage AND lab in {MICRO, FP}] | menu stricter **NEW FINDING** | Consolidated to one bare entry in W5-1.5. |
+| `/inventory/equipment` | page | Auth (MainLayout); Equipment.Manage | Equipment Inventory (`/inventory/equipment`) [Equipment.Manage AND lab in {MICRO, FP}] | menu stricter **NEW FINDING** | Consolidated to one bare entry in W5-1.5. |
 | `/inventory/approved-media` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/laboratory-configuration/media?tab=approved`. Redirect itself is unguarded, landing at /laboratory-configuration/media?tab=approved which requires Media.Prepare. |
 | `/inventory/approved-cryovials` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/laboratory-configuration/cryovials?tab=approved`. Redirect itself is unguarded, landing at /laboratory-configuration/cryovials?tab=approved which requires Cryovials.Manage. |
 | `/monitoring-plan` | page | Auth (MainLayout); MonitoringPlan.View | Monitoring Plan (`/monitoring-plan`) [MonitoringPlan.View] | same | — |
@@ -168,18 +168,18 @@ This document records today's effective access rules for every route declared in
 | `/competency/my` | page | Auth (MainLayout); Competency.View | My Qualifications (`/competency/my`) [Competency.View] | same | — |
 | `/admin` | redirect | Auth (MainLayout > AdminLayout) | — | no menu entry | Target: `first-permitted-admin-tab-or-dashboard`. Lands on last/first permitted admin tab or /dashboard when no admin tab is permitted. |
 | `/admin/users` | page | Auth (MainLayout > AdminLayout); Users.Manage | Users (`/admin/users`) [Users.Manage] | same | Relative path under /admin. |
-| `/admin/company-sign-in` | page | Auth (MainLayout > AdminLayout); Users.Manage | — | no menu entry | Admin tab without direct sidebar entry. |
+| `/admin/company-sign-in` | page | Auth (MainLayout > AdminLayout); Users.Manage | Company sign-in (`/admin/company-sign-in`) [Users.Manage] | same | Added under ADMINISTRATION > People & Access in W5-1.5. |
 | `/admin/settings` | page | Auth (MainLayout > AdminLayout); System.ConfigureSettings | Settings (`/admin/settings`) [System.ConfigureSettings] | same | — |
-| `/admin/integrations` | page | Auth (MainLayout > AdminLayout); System.ConfigureSettings | — | no menu entry | Admin tab without direct sidebar entry. |
+| `/admin/integrations` | page | Auth (MainLayout > AdminLayout); System.ConfigureSettings | Integrations settings (`/admin/integrations`) [System.ConfigureSettings] | same | Added under ADMINISTRATION > Integrations in W5-1.5. |
 | `/admin/access-review` | page | Auth (MainLayout > AdminLayout); Access.Review | Access Review (`/admin/access-review`) [Access.Review] | same | — |
 | `/admin/organization` | page | Auth (MainLayout > AdminLayout); Documents.ConfigManage | Organization (`/admin/organization`) [Documents.ConfigManage] | same | — |
 | `/admin/jobs` | page | Auth (MainLayout > AdminLayout); System.ManageJobs | Jobs (`/admin/jobs`) [System.ManageJobs] | same | — |
 | `/admin/roles` | page | Auth (MainLayout > AdminLayout); Roles.Manage | Roles (`/admin/roles`) [Roles.Manage] | same | — |
 | `/admin/roles/new` | page | Auth (MainLayout > AdminLayout); Roles.Manage | — | no menu entry | — |
 | `/admin/roles/:id` | page | Auth (MainLayout > AdminLayout); Roles.Manage | — | no menu entry | — |
-| `/admin/audit` | page | Auth (MainLayout > AdminLayout); Audit.View | Audit Trail (`/admin/audit`) [Audit.View] | same | — |
+| `/admin/audit` | page | Auth (MainLayout > AdminLayout); Audit.View | System Audit Trail (`/admin/audit`) [Audit.View] | same | Renamed from "Audit Trail" in W5-1.5. |
 | `/admin/error-log` | page | Auth (MainLayout > AdminLayout); System.ViewErrorLog | Error Log (`/admin/error-log`) [System.ViewErrorLog] | same | — |
-| `/admin/overview` | page | Auth (MainLayout > AdminLayout); System.ViewErrorLog | — | no menu entry | Admin tab without direct sidebar entry. |
+| `/admin/overview` | page | Auth (MainLayout > AdminLayout); System.ViewErrorLog | Database overview (`/admin/overview`) [System.ViewErrorLog] | same | Added under ADMINISTRATION > System in W5-1.5. |
 | `/users` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/admin/users`. Preserves query string; target requires Users.Manage. |
 | `/roles` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/admin/roles`. Preserves query string; target requires Roles.Manage. |
 | `/roles/new` | redirect | Auth (MainLayout) | — | no menu entry | Target: `/admin/roles/new`. Preserves query string; target requires Roles.Manage. |
@@ -193,7 +193,7 @@ This document records today's effective access rules for every route declared in
 
 ## KNOWN MISMATCH (04 §4)
 
-1. **`/stability/dashboard` (`menu looser`)** — `frontend/src/routes/menuConfig.ts:102` gates the `"Stability dashboard"` item on `PERMISSIONS.STABILITY_APPROVE` only, whereas `frontend/src/routes/AppRoutes.tsx:344-356` nests `<PermissionRoute code={PERMISSIONS.STABILITY_APPROVE} />` inside `<PermissionRoute code={PERMISSIONS.STABILITY_VIEW} />`. A user holding `Stability.Approve` without `Stability.View` sees the menu link, but direct navigation shows `Access not available` at `/stability/dashboard`.
+1. **`/stability/dashboard` (fixed in W5-1.5 — now `same`)** — Menu now uses `allPermissions: [PERMISSIONS.STABILITY_VIEW, PERMISSIONS.STABILITY_APPROVE]`, matching `AppRoutes.tsx`'s nested `<PermissionRoute>`.
 2. **`/document-control/audit` (fixed in W5-1.3 — now `same`)** — Previously unguarded; now wrapped in `DocumentAuditRoute` matching `DocumentAuthorizationService.CanQueryGlobalAuditAsync` (authenticated active user with a resolved role AND `Reviewer` OR `SectionHead` OR `Audit.View`). Denied users see `Access not available` at `/document-control/audit`.
 
 ---

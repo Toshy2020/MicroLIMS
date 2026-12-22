@@ -28,7 +28,15 @@
     "chapterNotFound": "الفصل غير موجود"
   },
   "nav": {
-    "sectionNotAvailable": "القسم غير متاح"
+    "sectionNotAvailable": "القسم غير متاح",
+    "sectionNotAvailableBody": "ليس لديك صفحات في هذا القسم.",
+    "sectionPageCount_zero": "لا توجد صفحات يمكنك فتحها هنا",
+    "sectionPageCount_one": "صفحة واحدة يمكنك فتحها هنا",
+    "sectionPageCount_two": "صفحتان يمكنك فتحهما هنا",
+    "sectionPageCount_few": "{{count}} صفحات يمكنك فتحها هنا",
+    "sectionPageCount_many": "{{count}} صفحة يمكنك فتحها هنا",
+    "sectionPageCount_other": "{{count}} صفحة يمكنك فتحها هنا",
+    "overviewPages": "صفحات النظرة العامة"
   },
   "dialog": {
     "close": "إغلاق",
@@ -1028,6 +1036,7 @@
     "readingsWithPhotos": "القراءات المرفقة بصور: {{withPhotos}} من أصل {{total}}"
   },
   "scope": {
+    "laboratorySelectLabel": "المختبر",
     "laboratoryLabel": "المختبر: {{name}}",
     "areaLabel": "النطاق: {{area}}",
     "areas": {

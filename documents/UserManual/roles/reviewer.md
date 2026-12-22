@@ -248,7 +248,7 @@ time window. Check whether you have `Audit.View`.
 1. Review the evidence visible on the record's review
    page.
 
-2. If granted Audit.View, open **Audit Trail** and filter
+2. If granted Audit.View, open **System Audit Trail** (in **ADMINISTRATION**) and filter
    by record.
 
 3. Otherwise, request the record history from

@@ -19,7 +19,7 @@ describe("AuditSearchPage in Arabic", () => {
 
   it("renders the Arabic title, search button and empty state", async () => {
     await renderInArabic(<AuthProvider><MemoryRouter><AuditSearchPage /></MemoryRouter></AuthProvider>, ["common", "auditSearch"]);
-    expect(await screen.findByRole("heading", { name: "سجل التدقيق" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "سجل التدقيق للنظام" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "البحث في سجل التدقيق" })).toBeTruthy();
     expect(await screen.findByText("لم يُعثر على أحداث تدقيق")).toBeTruthy();
   });

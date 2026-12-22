@@ -35,7 +35,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** Some deletes fail with the message "An unexpected error occurred." when the record is in use. (GAP-420)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Water**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **Water**.
 - Title **Water**; subtitle "Water systems, their sample locations, assigned tests and per-location limits."; buttons **Add water system** and **Add sample location** (the second is disabled until a water system exists).
 - Tiles: **Water systems**, **Sample locations**, **Missing limits**, **No tests assigned**.
 - Left: a search box **Find a system or location** and the list of water systems. Right: "Select a water system" until you pick one; then **Rename**, a delete icon, and the filters **All ({n})** and **Needs attention ({n})**.
@@ -116,7 +116,7 @@ The water system must exist in the Water configuration (§24.1).
 > **Note for reviewers:** The server does not check a permission or laboratory section when a water sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **Water**, then **Next**.
 - The entry grid has **Department \*** (the water system), **Cause of Testing \***, **Sampled By \***, **Quantity** and **Control No.**
 

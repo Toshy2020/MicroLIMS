@@ -25,9 +25,13 @@ export interface MenuEntryExpectation {
   group: string;
   /** Empty means no permission required on this menu item; non-empty is ANY-of. */
   permissionAnyOf?: readonly string[];
+  /** Non-empty means ALL of these permissions are required on this menu item. */
+  permissionAllOf?: readonly string[];
   /** For Document Control Audit: role in roleAnyOf OR permission in permissionAnyOf. */
   roleAnyOf?: readonly Role[];
   labRequired?: "MICRO" | "FP";
+  /** Shown when the user belongs to ANY of these laboratories. */
+  labAnyOf?: readonly ("MICRO" | "FP")[];
   physchemArea?: "fp" | "rmpm";
   /** For collapsible sections whose visibility requires at least one visible child. */
   childPermissionAnyOf?: readonly string[];
@@ -213,7 +217,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Section Head Command Center$/i, level: 1 },
-    menuEntries: [{ label: "Dashboard", path: "/dashboard", group: "OVERVIEW" }],
+    menuEntries: [{ label: "Dashboard", path: "/dashboard", group: "HOME" }],
     parity: "same",
     finding: null,
     notes: "RdManager redirects to /stability/dashboard; FinalApprove-only without dashboard read redirects to /laboratory-configuration/items."
@@ -228,7 +232,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^My Work$/i, level: 1 },
-    menuEntries: [{ label: "My Work", path: "/my-work", group: "OVERVIEW" }],
+    menuEntries: [{ label: "My Work", path: "/my-work", group: "HOME" }],
     parity: "same",
     finding: null,
     notes: "Empty first load with dashboard permission redirects once per session to /dashboard."
@@ -243,10 +247,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^Notifications$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Notifications", path: "/notifications", group: "HOME" }],
+    parity: "same",
     finding: null,
-    notes: "Reached via header bell."
+    notes: "Also reached via header bell."
   },
   {
     path: "/help",
@@ -378,7 +382,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Reports$/i, level: 1 },
-    menuEntries: [{ label: "Reports", path: "/reports", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "Reports", path: "/reports", group: "REPORTS & ANALYTICS" }],
     parity: "same",
     finding: null,
     notes: "Internal tabs check Kpi.View and Reports.Build."
@@ -424,30 +428,27 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout (SectionPage filters via useMenuGroups)",
     expectedOutcome: { kind: "heading", name: /^Document Control$/i, level: 1 },
     menuEntries: [
-      { label: "Document Control", path: "/sections/document-control", group: "QUALITY & COMPLIANCE" },
-      { label: "Microbiology Laboratory", path: "/sections/microbiology-laboratory", group: "LABORATORIES", labRequired: "MICRO" },
-      { label: "Microbiology Configuration", path: "/sections/microbiology-configuration", group: "LABORATORIES", labRequired: "MICRO", childPermissionAnyOf: [P.MASTER_DATA_MANAGE, P.LABELS_CONFIGURE] },
-      { label: "Physicochemical Laboratory", path: "/sections/physicochemical-laboratory", group: "LABORATORIES", labRequired: "FP" },
-      { label: "Physicochemical Configuration", path: "/sections/physicochemical-configuration", group: "LABORATORIES", labRequired: "FP", childPermissionAnyOf: [P.MASTER_DATA_MANAGE, P.LABELS_CONFIGURE] }
+      { label: "Microbiology Laboratory", path: "/sections/microbiology-laboratory", group: "LABORATORY", labRequired: "MICRO" },
+      { label: "Physicochemical Laboratory", path: "/sections/physicochemical-laboratory", group: "LABORATORY", labRequired: "FP" }
     ],
     parity: "same",
     finding: null,
-    notes: "SectionPage renders 'Section not available' in-place when section is absent from useMenuGroups()."
+    notes: "SectionPage reads detached landing definitions via useLandingSections(). /sections/document-control, /sections/microbiology-configuration and /sections/physicochemical-configuration remain live landing pages even though their children moved into DOCUMENTS / LABORATORY CONFIGURATION."
   },
   {
     path: "/groups/:slug",
-    samplePath: "/groups/overview",
+    samplePath: "/groups/home",
     kind: "page",
     auth: "authenticated",
     layout: "main-layout",
     permissionClauses: [],
     routeLabGuard: { type: "section-menu" },
     wrapper: "AuthenticatedRoutes > MainLayout (SectionPage filters via useMenuGroups)",
-    expectedOutcome: { kind: "heading", name: /^Overview$/i, level: 1 },
+    expectedOutcome: { kind: "heading", name: /^Home$/i, level: 1 },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,
-    notes: "Group landing page."
+    notes: "Legacy group slugs (e.g. /groups/overview) redirect to the new group holding their main content (/groups/home)."
   },
 
   // --- Lab Workspaces & Receiving ---
@@ -461,7 +462,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "micro" },
     wrapper: "AuthenticatedRoutes > MainLayout > LabWorkspaceRoute(MICRO)",
     expectedOutcome: { kind: "heading", name: /^Microbiology Workspace$/i, level: 1 },
-    menuEntries: [{ label: "Workspace", path: "/microbiology/workspace", group: "LABORATORIES", labRequired: "MICRO" }],
+    menuEntries: [{ label: "Microbiology Workspace", path: "/microbiology/workspace", group: "LABORATORY", labRequired: "MICRO" }],
     parity: "same",
     finding: null,
     notes: "Non-members see generic Access not available page at the requested URL; Sections.ViewAll grants membership."
@@ -476,7 +477,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "fp-area", area: "fp" },
     wrapper: "AuthenticatedRoutes > MainLayout > LabWorkspaceRoute(FP, fp)",
     expectedOutcome: { kind: "heading", name: /^FP Workspace$/i, level: 1 },
-    menuEntries: [{ label: "FP Workspace", path: "/physicochemical/workspace", group: "LABORATORIES", labRequired: "FP", physchemArea: "fp" }],
+    menuEntries: [{ label: "FP Workspace", path: "/physicochemical/workspace", group: "LABORATORY", labRequired: "FP", physchemArea: "fp" }],
     parity: "same",
     finding: null,
     notes: "Non-members or missing fp area see generic Access not available page at the requested URL."
@@ -491,7 +492,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "fp-area", area: "rmpm" },
     wrapper: "AuthenticatedRoutes > MainLayout > LabWorkspaceRoute(FP, rmpm)",
     expectedOutcome: { kind: "heading", name: /^RM & PM Workspace$/i, level: 1 },
-    menuEntries: [{ label: "RM & PM Workspace", path: "/physicochemical/rm-pm-workspace", group: "LABORATORIES", labRequired: "FP", physchemArea: "rmpm" }],
+    menuEntries: [{ label: "RM & PM Workspace", path: "/physicochemical/rm-pm-workspace", group: "LABORATORY", labRequired: "FP", physchemArea: "rmpm" }],
     parity: "same",
     finding: null,
     notes: "Non-members or missing rmpm area see generic Access not available page at the requested URL."
@@ -522,7 +523,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Samples.Receive | Samples.ReceiveOwnLab)",
     expectedOutcome: { kind: "heading", name: /^Receive Sample$/i, level: 1 },
-    menuEntries: [{ label: "Receive Sample", path: "/receiving", group: "RECEIVING", permissionAnyOf: [P.SAMPLES_RECEIVE, P.SAMPLES_RECEIVE_OWN_LAB] }],
+    menuEntries: [{ label: "Receive Sample", path: "/receiving", group: "SAMPLES", permissionAnyOf: [P.SAMPLES_RECEIVE, P.SAMPLES_RECEIVE_OWN_LAB] }],
     parity: "same",
     finding: null,
     notes: "Any-of permission guard."
@@ -552,7 +553,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Samples.TrackAll)",
     expectedOutcome: { kind: "heading", name: /^Tracking Board$/i, level: 1 },
-    menuEntries: [{ label: "Tracking Board", path: "/receiving/tracking", group: "RECEIVING", permissionAnyOf: [P.SAMPLES_TRACK_ALL] }],
+    menuEntries: [{ label: "Tracking Board", path: "/receiving/tracking", group: "SAMPLES", permissionAnyOf: [P.SAMPLES_TRACK_ALL] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -585,7 +586,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Media.Prepare)",
     expectedOutcome: { kind: "heading", name: /^Media Preparation & Evaluation$/i, level: 1 },
-    menuEntries: [{ label: "Media Preparation & Evaluation", path: "/laboratory-configuration/media", group: "LABORATORIES", permissionAnyOf: [P.MEDIA_PREPARE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Media Preparation & Evaluation", path: "/laboratory-configuration/media", group: "LABORATORY", permissionAnyOf: [P.MEDIA_PREPARE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + Media.Prepare; route only checks Media.Prepare."
@@ -600,10 +601,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(TestWorkflow.Execute)",
     expectedOutcome: { kind: "heading", name: /^Media Evaluation$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Media Evaluation", path: "/laboratory-configuration/media-evaluation", group: "LABORATORY", permissionAnyOf: [P.TEST_WORKFLOW_EXECUTE], labRequired: "MICRO" }],
+    parity: "same",
     finding: null,
-    notes: ""
+    notes: "Real interactive page; added under LABORATORY > Preparation in W5-1.5."
   },
   {
     path: "/laboratory-configuration/cryovials",
@@ -615,7 +616,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Cryovials.Manage)",
     expectedOutcome: { kind: "heading", name: /^Cryovials$/i, level: 1 },
-    menuEntries: [{ label: "Reference Cryovials", path: "/laboratory-configuration/cryovials", group: "LABORATORIES", permissionAnyOf: [P.CRYOVIALS_MANAGE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Reference Cryovials", path: "/laboratory-configuration/cryovials", group: "LABORATORY", permissionAnyOf: [P.CRYOVIALS_MANAGE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + Cryovials.Manage; route only checks Cryovials.Manage."
@@ -630,7 +631,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Cryovials.Manage)",
     expectedOutcome: { kind: "heading", name: /^Biological Waste Destruction$/i, level: 1 },
-    menuEntries: [{ label: "Biological Waste Destruction", path: "/laboratory-configuration/biological-waste", group: "LABORATORIES", permissionAnyOf: [P.CRYOVIALS_MANAGE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Biological Waste Destruction", path: "/laboratory-configuration/biological-waste", group: "LABORATORY", permissionAnyOf: [P.CRYOVIALS_MANAGE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + Cryovials.Manage; route only checks Cryovials.Manage."
@@ -646,8 +647,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Solutions.Prepare)",
     expectedOutcome: { kind: "heading", name: /^Solution Preparation$/i, level: 1 },
     menuEntries: [
-      { label: "Solution Preparation", path: "/preparation?lab=MICRO", group: "LABORATORIES", permissionAnyOf: [P.SOLUTIONS_PREPARE], labRequired: "MICRO" },
-      { label: "Solution Preparation", path: "/preparation", group: "LABORATORIES", permissionAnyOf: [P.SOLUTIONS_PREPARE], labRequired: "FP" }
+      { label: "Solution Preparation", path: "/preparation", group: "LABORATORY", permissionAnyOf: [P.SOLUTIONS_PREPARE], labAnyOf: ["MICRO", "FP"] }
     ],
     parity: "menu stricter",
     finding: "NEW FINDING",
@@ -710,7 +710,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^HPLC Workspace$/i, level: 1 },
-    menuEntries: [{ label: "HPLC Workspace", path: "/hplc-workspace", group: "LABORATORIES", labRequired: "FP" }],
+    menuEntries: [{ label: "HPLC Workspace", path: "/hplc-workspace", group: "LABORATORY", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
     notes: "Intentionally authenticated-only: GET /hplc-workspace/instruments filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes and + WorkingStandards.Qualify gates qualification writes. Menu FP gate is tracked for W5-1.5."
@@ -737,7 +737,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^GC Workspace$/i, level: 1 },
-    menuEntries: [{ label: "GC Workspace", path: "/gc-workspace", group: "LABORATORIES", labRequired: "FP" }],
+    menuEntries: [{ label: "GC Workspace", path: "/gc-workspace", group: "LABORATORY", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
     notes: "Intentionally authenticated-only: GET /hplc-workspace/instruments?technique=Gc filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes and + WorkingStandards.Qualify gates qualification writes. Menu FP gate is tracked for W5-1.5."
@@ -764,7 +764,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^ICP-OES Workspace$/i, level: 1 },
-    menuEntries: [{ label: "ICP Workspace", path: "/icp-workspace", group: "LABORATORIES", labRequired: "FP" }],
+    menuEntries: [{ label: "ICP Workspace", path: "/icp-workspace", group: "LABORATORY", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
     notes: "Intentionally authenticated-only: GET /icp-workspace/instruments filters by readable section IDs (Sections.ViewAll reads all, else membership); Hplc.Operate gates writes. Menu FP gate is tracked for W5-1.5."
@@ -788,7 +788,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Working Standards$/i, level: 1 },
-    menuEntries: [{ label: "Working Standards", path: "/working-standards", group: "LABORATORIES", labRequired: "FP" }],
+    menuEntries: [{ label: "Working Standards", path: "/working-standards", group: "LABORATORY", labRequired: "FP" }],
     parity: "route unguarded",
     finding: "NEW FINDING",
     notes: "Intentionally authenticated-only: GET /working-standards/lots and /qualifications filter by readable section IDs; WorkingStandards.Qualify, Samples.Review and Samples.Approve govern separate actions. Menu FP gate is tracked for W5-1.5."
@@ -865,7 +865,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Erp.Monitor) > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^ERP messages$/i, level: 1 },
-    menuEntries: [{ label: "ERP Messages", path: "/erp/messages", group: "OVERVIEW", permissionAnyOf: [P.ERP_MONITOR] }],
+    menuEntries: [{ label: "ERP Messages", path: "/erp/messages", group: "REPORTS & ANALYTICS", permissionAnyOf: [P.ERP_MONITOR] }],
     parity: "same",
     finding: null,
     notes: "Relative path in AppRoutes."
@@ -880,10 +880,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Erp.Configure) > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^ERP mappings$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "ERP Mappings", path: "/erp/mappings", group: "ADMINISTRATION", permissionAnyOf: [P.ERP_CONFIGURE] }],
+    parity: "same",
     finding: null,
-    notes: "Relative path in AppRoutes."
+    notes: "Relative path in AppRoutes. Added under ADMINISTRATION > Integrations in W5-1.5."
   },
 
   // --- OOS Tracking ---
@@ -897,7 +897,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Oos.View)",
     expectedOutcome: { kind: "heading", name: /^Out-of-Specification Tracking$/i, level: 1 },
-    menuEntries: [{ label: "OOS Tracking", path: "/oos-tracking", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.OOS_VIEW] }],
+    menuEntries: [{ label: "OOS Tracking", path: "/oos-tracking", group: "REVIEW & QUALITY", permissionAnyOf: [P.OOS_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -912,10 +912,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Oos.View)",
     expectedOutcome: { kind: "heading", name: /^OOS Investigation Trends$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "OOS Trends", path: "/oos-tracking/trends", group: "REVIEW & QUALITY", permissionAnyOf: [P.OOS_VIEW] }],
+    parity: "same",
     finding: null,
-    notes: ""
+    notes: "Added under REVIEW & QUALITY in W5-1.5."
   },
   {
     path: "/oos-tracking/:id",
@@ -960,7 +960,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Stability.View) > StabilityRoute",
     expectedOutcome: { kind: "heading", name: /^Stability studies$/i, level: 1 },
-    menuEntries: [{ label: "Stability studies", path: "/stability/studies", group: "STABILITY", permissionAnyOf: [P.STABILITY_VIEW] }],
+    menuEntries: [{ label: "Stability studies", path: "/stability/studies", group: "SAMPLES", permissionAnyOf: [P.STABILITY_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1005,7 +1005,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Stability.View) > StabilityRoute",
     expectedOutcome: { kind: "heading", name: /^Storage conditions$/i, level: 1 },
-    menuEntries: [{ label: "Storage conditions", path: "/stability/conditions", group: "STABILITY", permissionAnyOf: [P.STABILITY_VIEW] }],
+    menuEntries: [{ label: "Storage conditions", path: "/stability/conditions", group: "SAMPLES", permissionAnyOf: [P.STABILITY_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1050,10 +1050,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Stability.View) > PermissionRoute(Stability.Approve) > StabilityRoute",
     expectedOutcome: { kind: "heading", name: /^Stability dashboard$/i, level: 1 },
-    menuEntries: [{ label: "Stability dashboard", path: "/stability/dashboard", group: "STABILITY", permissionAnyOf: [P.STABILITY_APPROVE] }],
-    parity: "menu looser",
-    finding: "KNOWN MISMATCH (04 §4)",
-    notes: "Menu checks Stability.Approve only; route requires Stability.View AND Stability.Approve."
+    menuEntries: [{ label: "Stability dashboard", path: "/stability/dashboard", group: "SAMPLES", permissionAllOf: [P.STABILITY_VIEW, P.STABILITY_APPROVE] }],
+    parity: "same",
+    finding: null,
+    notes: "Fixed in W5-1.5 via allPermissions: both route and menu require Stability.View AND Stability.Approve."
   },
 
   // --- Retention (retentionRoutes(); RetentionRoute is error boundary + Suspense only) ---
@@ -1083,7 +1083,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
     expectedOutcome: { kind: "heading", name: /^Retained samples$/i, level: 1 },
-    menuEntries: [{ label: "Retained samples", path: "/retention/samples", group: "RETENTION", permissionAnyOf: [P.RETENTION_VIEW] }],
+    menuEntries: [{ label: "Retained samples", path: "/retention/samples", group: "SAMPLES", permissionAnyOf: [P.RETENTION_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1098,7 +1098,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
     expectedOutcome: { kind: "heading", name: /^Storage locations$/i, level: 1 },
-    menuEntries: [{ label: "Storage locations", path: "/retention/locations", group: "RETENTION", permissionAnyOf: [P.RETENTION_VIEW] }],
+    menuEntries: [{ label: "Storage locations", path: "/retention/locations", group: "SAMPLES", permissionAnyOf: [P.RETENTION_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1113,7 +1113,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
     expectedOutcome: { kind: "heading", name: /^Retained sample disposal$/i, level: 1 },
-    menuEntries: [{ label: "Disposal", path: "/retention/disposal", group: "RETENTION", permissionAnyOf: [P.RETENTION_VIEW] }],
+    menuEntries: [{ label: "Disposal", path: "/retention/disposal", group: "SAMPLES", permissionAnyOf: [P.RETENTION_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1128,7 +1128,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.Manage) > RetentionRoute",
     expectedOutcome: { kind: "heading", name: /^Retention rules$/i, level: 1 },
-    menuEntries: [{ label: "Retention rules", path: "/retention/rules", group: "RETENTION", permissionAnyOf: [P.RETENTION_MANAGE] }],
+    menuEntries: [{ label: "Retention rules", path: "/retention/rules", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.RETENTION_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1145,7 +1145,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Identification.Configure | Identification.Confirm) > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^Identification queues$/i, level: 1 },
-    menuEntries: [{ label: "Identification queues", path: "/identification/queues", group: "LABORATORIES", permissionAnyOf: [P.IDENTIFICATION_CONFIGURE, P.IDENTIFICATION_CONFIRM] }],
+    menuEntries: [{ label: "Identification queues", path: "/identification/queues", group: "LABORATORY", permissionAnyOf: [P.IDENTIFICATION_CONFIGURE, P.IDENTIFICATION_CONFIRM] }],
     parity: "same",
     finding: null,
     notes: "Any-of permission guard."
@@ -1160,7 +1160,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(TestWorkflow.Execute) > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^Open identifications$/i, level: 1 },
-    menuEntries: [{ label: "Open identifications", path: "/identification/open", group: "LABORATORIES", permissionAnyOf: [P.TEST_WORKFLOW_EXECUTE] }],
+    menuEntries: [{ label: "Open identifications", path: "/identification/open", group: "LABORATORY", permissionAnyOf: [P.TEST_WORKFLOW_EXECUTE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1175,7 +1175,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(EmAnalytics.View) > AppErrorBoundary",
     expectedOutcome: { kind: "heading", name: /^Environmental Monitoring Analytics$/i, level: 1 },
-    menuEntries: [{ label: "EM Analytics", path: "/em-analytics", group: "LABORATORIES", permissionAnyOf: [P.EM_ANALYTICS_VIEW] }],
+    menuEntries: [{ label: "EM Analytics", path: "/em-analytics", group: "LABORATORY", permissionAnyOf: [P.EM_ANALYTICS_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1190,7 +1190,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Quality.View)",
     expectedOutcome: { kind: "heading", name: /^Quality Events$/i, level: 1 },
-    menuEntries: [{ label: "Quality Events", path: "/quality", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.QUALITY_VIEW] }],
+    menuEntries: [{ label: "Quality Events", path: "/quality", group: "REVIEW & QUALITY", permissionAnyOf: [P.QUALITY_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1205,10 +1205,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Quality.View)",
     expectedOutcome: { kind: "heading", name: /^Quality Event Trends$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Quality Trends", path: "/quality/trends", group: "REVIEW & QUALITY", permissionAnyOf: [P.QUALITY_VIEW] }],
+    parity: "same",
     finding: null,
-    notes: ""
+    notes: "Added under REVIEW & QUALITY in W5-1.5."
   },
   {
     path: "/quality/:id",
@@ -1235,7 +1235,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Quality.Approve | Quality.Investigate)",
     expectedOutcome: { kind: "heading", name: /^Quality Configuration$/i, level: 1 },
-    menuEntries: [{ label: "Quality Configuration", path: "/quality/config", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.QUALITY_APPROVE, P.QUALITY_INVESTIGATE] }],
+    menuEntries: [{ label: "Quality Configuration", path: "/quality/config", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.QUALITY_APPROVE, P.QUALITY_INVESTIGATE] }],
     parity: "same",
     finding: null,
     notes: "Any-of permission guard."
@@ -1250,7 +1250,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Audit.View)",
     expectedOutcome: { kind: "heading", name: /^Audit Trail Reviews$/i, level: 1 },
-    menuEntries: [{ label: "Audit Trail Reviews", path: "/audit-trail-reviews", group: "ADMINISTRATION", permissionAnyOf: [P.AUDIT_VIEW] }],
+    menuEntries: [{ label: "Audit Trail Reviews", path: "/audit-trail-reviews", group: "REVIEW & QUALITY", permissionAnyOf: [P.AUDIT_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1282,7 +1282,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Items.Manage | tests.not-applicable.final-approve)",
     expectedOutcome: { kind: "heading", name: /^Items$/i, level: 1 },
-    menuEntries: [{ label: "Items", path: "/laboratory-configuration/items", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.ITEMS_MANAGE, P.NOT_APPLICABLE_TESTS_FINAL_APPROVE] }],
+    menuEntries: [{ label: "Items", path: "/laboratory-configuration/items", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.ITEMS_MANAGE, P.NOT_APPLICABLE_TESTS_FINAL_APPROVE] }],
     parity: "same",
     finding: null,
     notes: "Any-of permission guard."
@@ -1297,7 +1297,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Microbiology Test Master$/i, level: 1 },
-    menuEntries: [{ label: "Test Master", path: "/laboratory-configuration/test-master", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Test Master", path: "/laboratory-configuration/test-master", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1312,7 +1312,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^FP Test Master$/i, level: 1 },
-    menuEntries: [{ label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1327,7 +1327,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^RM & PM Test Master$/i, level: 1 },
-    menuEntries: [{ label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1342,7 +1342,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Equation Types$/i, level: 1 },
-    menuEntries: [{ label: "Equation Types", path: "/laboratory-configuration/equation-types", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "Equation Types", path: "/laboratory-configuration/equation-types", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1357,10 +1357,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Organisms$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Organisms", path: "/laboratory-configuration/organisms", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    parity: "same",
     finding: null,
-    notes: ""
+    notes: "Added under LABORATORY CONFIGURATION > Master Data in W5-1.5."
   },
   {
     path: "/laboratory-configuration/master-data-workbook",
@@ -1372,7 +1372,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Master Data Workbook$/i, level: 1 },
-    menuEntries: [{ label: "Master Data Workbook", path: "/laboratory-configuration/master-data-workbook", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    menuEntries: [{ label: "Master Data Workbook", path: "/laboratory-configuration/master-data-workbook", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1403,7 +1403,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Master Testing Materials$/i, level: 1 },
-    menuEntries: [{ label: "Master Testing Materials", path: "/laboratory-configuration/master-testing-materials", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    menuEntries: [{ label: "Master Testing Materials", path: "/laboratory-configuration/master-testing-materials", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1434,7 +1434,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Water$/i, level: 1 },
-    menuEntries: [{ label: "Water", path: "/laboratory-configuration/water", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    menuEntries: [{ label: "Water", path: "/laboratory-configuration/water", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1449,7 +1449,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Environmental Monitoring$/i, level: 1 },
-    menuEntries: [{ label: "Environmental Monitoring", path: "/laboratory-configuration/environmental-monitoring", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Environmental Monitoring", path: "/laboratory-configuration/environmental-monitoring", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1464,7 +1464,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^After Cleaning$/i, level: 1 },
-    menuEntries: [{ label: "After Cleaning", path: "/laboratory-configuration/after-cleaning", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    menuEntries: [{ label: "After Cleaning", path: "/laboratory-configuration/after-cleaning", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1479,7 +1479,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Receiving Configuration$/i, level: 1 },
-    menuEntries: [{ label: "Receiving Configuration", path: "/laboratory-configuration/receiving-configuration", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
+    menuEntries: [{ label: "Receiving Configuration", path: "/laboratory-configuration/receiving-configuration", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1510,7 +1510,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Laboratory Configuration: Equipment$/i, level: 1 },
-    menuEntries: [{ label: "Equipment", path: "/laboratory-configuration/equipment", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
+    menuEntries: [{ label: "Equipment", path: "/laboratory-configuration/equipment", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1525,7 +1525,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Physicochemical Instruments$/i, level: 1 },
-    menuEntries: [{ label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1540,7 +1540,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Chromatography Columns$/i, level: 1 },
-    menuEntries: [{ label: "Chromatography Columns", path: "/laboratory-configuration/columns", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "Chromatography Columns", path: "/laboratory-configuration/columns", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1572,8 +1572,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Solutions Master$/i, level: 1 },
     menuEntries: [
-      { label: "Solutions", path: "/laboratory-configuration/solution-master?lab=MICRO", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "MICRO" },
-      { label: "Solutions", path: "/laboratory-configuration/solution-master", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }
+      { label: "Solutions", path: "/laboratory-configuration/solution-master", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labAnyOf: ["MICRO", "FP"] }
     ],
     parity: "menu stricter",
     finding: "NEW FINDING",
@@ -1589,7 +1588,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MasterData.Manage)",
     expectedOutcome: { kind: "heading", name: /^Chromatography Methods Master$/i, level: 1 },
-    menuEntries: [{ label: "HPLC Methods", path: "/laboratory-configuration/hplc-methods", group: "LABORATORIES", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
+    menuEntries: [{ label: "HPLC Methods", path: "/laboratory-configuration/hplc-methods", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.MASTER_DATA_MANAGE], labRequired: "FP" }],
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires FP lab membership + MasterData.Manage; route only checks MasterData.Manage."
@@ -1605,8 +1604,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Labels.Configure)",
     expectedOutcome: { kind: "heading", name: /^Label Formats$/i, level: 1 },
     menuEntries: [
-      { label: "Label Formats", path: "/laboratory-configuration/label-formats", group: "LABORATORIES", permissionAnyOf: [P.LABELS_CONFIGURE], labRequired: "MICRO" },
-      { label: "Label Formats", path: "/laboratory-configuration/label-formats", group: "LABORATORIES", permissionAnyOf: [P.LABELS_CONFIGURE], labRequired: "FP" }
+      { label: "Label Formats", path: "/laboratory-configuration/label-formats", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.LABELS_CONFIGURE], labAnyOf: ["MICRO", "FP"] }
     ],
     parity: "menu stricter",
     finding: "NEW FINDING",
@@ -1622,7 +1620,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Notifications.Configure)",
     expectedOutcome: { kind: "heading", name: /^Working Hours$/i, level: 1 },
-    menuEntries: [{ label: "Working Hours", path: "/laboratory-configuration/working-hours", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.NOTIFICATIONS_CONFIGURE] }],
+    menuEntries: [{ label: "Working Hours", path: "/laboratory-configuration/working-hours", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.NOTIFICATIONS_CONFIGURE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1637,7 +1635,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Notifications.Configure)",
     expectedOutcome: { kind: "heading", name: /^Escalation Rules$/i, level: 1 },
-    menuEntries: [{ label: "Escalation Rules", path: "/laboratory-configuration/escalation-rules", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.NOTIFICATIONS_CONFIGURE] }],
+    menuEntries: [{ label: "Escalation Rules", path: "/laboratory-configuration/escalation-rules", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.NOTIFICATIONS_CONFIGURE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1652,7 +1650,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Oos.Manage)",
     expectedOutcome: { kind: "heading", name: /^OOS & Excursion Templates$/i, level: 1 },
-    menuEntries: [{ label: "OOS Templates", path: "/laboratory-configuration/oos-templates", group: "GENERAL LABORATORY CONFIGURATION", permissionAnyOf: [P.OOS_MANAGE] }],
+    menuEntries: [{ label: "OOS Templates", path: "/laboratory-configuration/oos-templates", group: "LABORATORY CONFIGURATION", permissionAnyOf: [P.OOS_MANAGE] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1669,7 +1667,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Document Control Dashboard$/i, level: 1 },
-    menuEntries: [{ label: "Dashboard", path: "/document-control", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "Document Control Dashboard", path: "/document-control", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1684,7 +1682,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^My Reading List$/i, level: 1 },
-    menuEntries: [{ label: "My Reading List", path: "/document-control/my-reading-list", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "My Reading List", path: "/document-control/my-reading-list", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1699,7 +1697,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Training Matrix$/i, level: 1 },
-    menuEntries: [{ label: "Training Matrix", path: "/document-control/training-matrix", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "Training Matrix", path: "/document-control/training-matrix", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1714,7 +1712,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Training Compliance Dashboard$/i, level: 1 },
-    menuEntries: [{ label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1729,7 +1727,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Document Library$/i, level: 1 },
-    menuEntries: [{ label: "Document Library", path: "/document-control/library", group: "QUALITY & COMPLIANCE" }],
+    menuEntries: [{ label: "Document Library", path: "/document-control/library", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1758,8 +1756,8 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     permissionClauses: [],
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > DocumentAuditRoute(Reviewer | SectionHead | Audit.View)",
-    expectedOutcome: { kind: "heading", name: /^Document Control Audit Trail$/i, level: 1 },
-    menuEntries: [{ label: "Audit Trail", path: "/document-control/audit", group: "QUALITY & COMPLIANCE", roleAnyOf: ["Reviewer", "SectionHead"], permissionAnyOf: [P.AUDIT_VIEW] }],
+    expectedOutcome: { kind: "heading", name: /^Document Audit Trail$/i, level: 1 },
+    menuEntries: [{ label: "Document Audit Trail", path: "/document-control/audit", group: "DOCUMENTS", roleAnyOf: ["Reviewer", "SectionHead"], permissionAnyOf: [P.AUDIT_VIEW] }],
     parity: "same",
     finding: null,
     notes: "W5-1.3: Guarded in-place by DocumentAuditRoute matching DocumentAuthorizationService.CanQueryGlobalAuditAsync (resolved role, Reviewer OR SectionHead OR Audit.View)."
@@ -1774,7 +1772,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Documents.ConfigManage)",
     expectedOutcome: { kind: "heading", name: /^Document Control Configuration$/i, level: 1 },
-    menuEntries: [{ label: "Configuration", path: "/document-control/configuration", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.DOCUMENTS_CONFIG_MANAGE] }],
+    menuEntries: [{ label: "Document Control Configuration", path: "/document-control/configuration", group: "ADMINISTRATION", permissionAnyOf: [P.DOCUMENTS_CONFIG_MANAGE] }],
     parity: "same",
     finding: null,
     notes: "Page also guards internally on Documents.ConfigManage."
@@ -1789,7 +1787,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Documents.ConfigManage | Documents.Reassign)",
     expectedOutcome: { kind: "heading", name: /^Needs reassignment$/i, level: 1 },
-    menuEntries: [{ label: "Needs Reassignment", path: "/document-control/reassignments", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.DOCUMENTS_CONFIG_MANAGE, P.DOCUMENTS_REASSIGN] }],
+    menuEntries: [{ label: "Needs Reassignment", path: "/document-control/reassignments", group: "DOCUMENTS", permissionAnyOf: [P.DOCUMENTS_CONFIG_MANAGE, P.DOCUMENTS_REASSIGN] }],
     parity: "same",
     finding: null,
     notes: "Any-of permission guard."
@@ -1807,8 +1805,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Materials.Manage)",
     expectedOutcome: { kind: "heading", name: /^Materials Stock$/i, level: 1 },
     menuEntries: [
-      { label: "Materials Stock", path: "/inventory/materials?lab=MICRO", group: "LABORATORIES", permissionAnyOf: [P.MATERIALS_MANAGE], labRequired: "MICRO" },
-      { label: "Materials Stock", path: "/inventory/materials?lab=FP", group: "LABORATORIES", permissionAnyOf: [P.MATERIALS_MANAGE], labRequired: "FP" }
+      { label: "Materials Stock", path: "/inventory/materials", group: "INVENTORY", permissionAnyOf: [P.MATERIALS_MANAGE], labAnyOf: ["MICRO", "FP"] }
     ],
     parity: "menu stricter",
     finding: "NEW FINDING",
@@ -1825,8 +1822,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Equipment.Manage)",
     expectedOutcome: { kind: "heading", name: /^Equipment$/i, level: 1 },
     menuEntries: [
-      { label: "Equipment Inventory", path: "/inventory/equipment?lab=MICRO", group: "LABORATORIES", permissionAnyOf: [P.EQUIPMENT_MANAGE], labRequired: "MICRO" },
-      { label: "Equipment Inventory", path: "/inventory/equipment?lab=FP", group: "LABORATORIES", permissionAnyOf: [P.EQUIPMENT_MANAGE], labRequired: "FP" }
+      { label: "Equipment Inventory", path: "/inventory/equipment", group: "INVENTORY", permissionAnyOf: [P.EQUIPMENT_MANAGE], labAnyOf: ["MICRO", "FP"] }
     ],
     parity: "menu stricter",
     finding: "NEW FINDING",
@@ -1876,7 +1872,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(MonitoringPlan.View)",
     expectedOutcome: { kind: "heading", name: /^Monitoring Plan$/i, level: 1 },
-    menuEntries: [{ label: "Monitoring Plan", path: "/monitoring-plan", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.MONITORING_PLAN_VIEW] }],
+    menuEntries: [{ label: "Monitoring Plan", path: "/monitoring-plan", group: "REVIEW & QUALITY", permissionAnyOf: [P.MONITORING_PLAN_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1891,7 +1887,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Competency.View)",
     expectedOutcome: { kind: "heading", name: /^Qualification Matrix$/i, level: 1 },
-    menuEntries: [{ label: "Qualification Matrix", path: "/competency/matrix", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.COMPETENCY_VIEW] }],
+    menuEntries: [{ label: "Qualification Matrix", path: "/competency/matrix", group: "REVIEW & QUALITY", permissionAnyOf: [P.COMPETENCY_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1906,7 +1902,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Competency.View)",
     expectedOutcome: { kind: "heading", name: /^My Qualifications$/i, level: 1 },
-    menuEntries: [{ label: "My Qualifications", path: "/competency/my", group: "QUALITY & COMPLIANCE", permissionAnyOf: [P.COMPETENCY_VIEW] }],
+    menuEntries: [{ label: "My Qualifications", path: "/competency/my", group: "REVIEW & QUALITY", permissionAnyOf: [P.COMPETENCY_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1954,10 +1950,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AdminLayout > PermissionRoute(Users.Manage)",
     expectedOutcome: { kind: "heading", name: /^Company sign-in$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Company sign-in", path: "/admin/company-sign-in", group: "ADMINISTRATION", permissionAnyOf: [P.USERS_MANAGE] }],
+    parity: "same",
     finding: null,
-    notes: "Admin tab without direct sidebar entry."
+    notes: "Added under ADMINISTRATION > People & Access in W5-1.5."
   },
   {
     path: "/admin/settings",
@@ -1984,10 +1980,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AdminLayout > PermissionRoute(System.ConfigureSettings)",
     expectedOutcome: { kind: "heading", name: /^Integrations$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Integrations settings", path: "/admin/integrations", group: "ADMINISTRATION", permissionAnyOf: [P.SYSTEM_CONFIGURE_SETTINGS] }],
+    parity: "same",
     finding: null,
-    notes: "Admin tab without direct sidebar entry."
+    notes: "Added under ADMINISTRATION > Integrations in W5-1.5."
   },
   {
     path: "/admin/access-review",
@@ -2088,8 +2084,8 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     permissionClauses: [[P.AUDIT_VIEW]],
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AdminLayout > PermissionRoute(Audit.View)",
-    expectedOutcome: { kind: "heading", name: /^Audit Trail$/i, level: 1 },
-    menuEntries: [{ label: "Audit Trail", path: "/admin/audit", group: "ADMINISTRATION", permissionAnyOf: [P.AUDIT_VIEW] }],
+    expectedOutcome: { kind: "heading", name: /^System Audit Trail$/i, level: 1 },
+    menuEntries: [{ label: "System Audit Trail", path: "/admin/audit", group: "ADMINISTRATION", permissionAnyOf: [P.AUDIT_VIEW] }],
     parity: "same",
     finding: null,
     notes: ""
@@ -2119,10 +2115,10 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > AdminLayout > PermissionRoute(System.ViewErrorLog)",
     expectedOutcome: { kind: "heading", name: /^Database overview$/i, level: 1 },
-    menuEntries: [],
-    parity: "no menu entry",
+    menuEntries: [{ label: "Database overview", path: "/admin/overview", group: "ADMINISTRATION", permissionAnyOf: [P.SYSTEM_VIEW_ERROR_LOG] }],
+    parity: "same",
     finding: null,
-    notes: "Admin tab without direct sidebar entry."
+    notes: "Added under ADMINISTRATION > System in W5-1.5."
   },
 
   // --- Legacy Admin Redirects ---
@@ -2200,7 +2196,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > LegacyPathRedirect",
     redirect: { to: "/admin/audit", sampleQuery: "?entity=Sample&id=7", expectedTarget: "/admin/audit?entity=Sample&id=7" },
-    expectedOutcome: { kind: "heading", name: /^Audit Trail$/i, level: 1 },
+    expectedOutcome: { kind: "heading", name: /^System Audit Trail$/i, level: 1 },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,

@@ -16,7 +16,7 @@ import { useMyLabs } from "../hooks/useMyLabs";
 import { useDraftOverview } from "../hooks/useDraftOverview";
 import { usePhotoQueueSync } from "../hooks/usePhotoQueueSync";
 import { useConnectionStatus } from "../hooks/useConnectionStatus";
-import { useMenuGroups } from "../hooks/useMenuGroups";
+import { useLandingSections, useMenuGroups } from "../hooks/useMenuGroups";
 import { mfaService, type MfaStatus } from "../modules/authentication/services/mfaService";
 import { formatDateTimeWithTimeZone } from "../utils/formatDate";
 import { HelpPanelProvider, useHelpPanel } from "../modules/help/HelpPanelContext";
@@ -34,7 +34,8 @@ import {
 } from "../modules/help/whatsNew/releaseNotes";
 import { useUiState } from "../hooks/useUiState";
 import { toast } from "sonner";
-import { accountPageTrail, findNavTrail } from "../routes/navigation";
+import { accountPageTrail, detachedLandingTrail, findNavTrail } from "../routes/navigation";
+import { PERMISSIONS } from "../routes/routes";
 import { useTranslation } from "../i18n";
 import { useRouteFocus } from "./useRouteFocus";
 
@@ -265,7 +266,7 @@ function WhatsNewPrompt({
 
 export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly ReleaseNote[] } = {}) {
   const { t, i18n } = useTranslation();
-  const { userId, logout, mustChangePassword, signingPasswordRequired } = useAuth();
+  const { userId, logout, mustChangePassword, signingPasswordRequired, permissions } = useAuth();
   usePhotoQueueSync(userId);
   const navigate = useNavigate();
   const location = useLocation();
@@ -275,11 +276,16 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
 
   // One menu, one lab lookup and one "where am I" answer for the sidebar,
   // the breadcrumb and the tab title.
-  const { codes: labCodes } = useMyLabs();
+  const { codes: labCodes, loading: labsLoading } = useMyLabs();
   const groups = useMenuGroups();
+  const landingSections = useLandingSections();
+  const viewsAllSections = permissions.includes(PERMISSIONS.SECTIONS_VIEW_ALL);
   const activeTrail = useMemo(
-    () => findNavTrail(groups, location.pathname, location.search) ?? accountPageTrail(location.pathname),
-    [groups, location.pathname, location.search]
+    () =>
+      findNavTrail(groups, location.pathname, location.search) ??
+      detachedLandingTrail(landingSections, location.pathname) ??
+      accountPageTrail(location.pathname),
+    [groups, landingSections, location.pathname, location.search]
   );
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -354,7 +360,12 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
 
   return (
     <HelpPanelProvider whatsNewNotes={whatsNewNotes}>
-    <MenuGroupsProvider groups={groups}>
+    <MenuGroupsProvider
+      groups={groups}
+      landingSections={landingSections}
+      labCodes={labsLoading ? undefined : labCodes}
+      viewsAllSections={viewsAllSections}
+    >
     <BreadcrumbProvider>
     <Box
       sx={{

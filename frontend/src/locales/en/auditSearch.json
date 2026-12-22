@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Audit Trail",
+    "title": "System Audit Trail",
     "subtitle": "Search and trace immutable change events, actor identities, and laboratory records across MicroLIMS.",
     "fetchError": "Failed to fetch audit records from the server.",
     "exportError": "Failed to export the audit trail.",

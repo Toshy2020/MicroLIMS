@@ -16,7 +16,7 @@ export interface NavTrail {
 // Scores how well a menu path owns the location: -1 when it does not, else
 // longer and exact paths win. A menu path may carry a query string
 // ("/inventory/materials?lab=MICRO"); every parameter it names must match,
-// so the Microbiology and Physicochemical stock links highlight separately.
+// so lab-specific links highlight separately.
 function matchScore(menuPath: string, pathname: string, search: URLSearchParams): number {
   const [path, query] = menuPath.split("?");
   const exact = pathname === path;
@@ -68,7 +68,7 @@ const ACCOUNT_PAGES: Record<string, string> = {
 export function accountPageTrail(pathname: string): NavTrail | null {
   const match = Object.keys(ACCOUNT_PAGES).find((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (!match) return null;
-  const group = match === "/receiving-testing" ? "LABORATORIES" : "ACCOUNT";
+  const group = match === "/receiving-testing" ? "LABORATORY" : "ACCOUNT";
   return { group, item: { label: ACCOUNT_PAGES[match], path: match }, exact: pathname === match };
 }
 
@@ -82,8 +82,56 @@ export function groupLabel(groupName: string): string {
     .join(" ");
 }
 
-// A menu group's landing page (SectionPage), e.g. "AUDIT & COMPLIANCE" ->
-// "/groups/audit-compliance".
+// A menu group's landing page (SectionPage), e.g. "REVIEW & QUALITY" ->
+// "/groups/review-quality".
 export function groupPath(groupName: string): string {
   return `/groups/${groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+}
+
+export function groupHeadingElementId(prefix: string, index: number): string {
+  return `${prefix}-g${index}`;
+}
+
+// Detached /sections/* landing pages mapped to the menu group whose overview
+// lists them, so their breadcrumb and tab title keep full group context.
+export const DETACHED_LANDING_GROUPS: Record<string, string> = {
+  "/sections/document-control": "DOCUMENTS",
+  "/sections/microbiology-configuration": "LABORATORY CONFIGURATION",
+  "/sections/physicochemical-configuration": "LABORATORY CONFIGURATION"
+};
+
+export function detachedLandingTrail(landingSections: MenuItem[], pathname: string): NavTrail | null {
+  const group = DETACHED_LANDING_GROUPS[pathname];
+  if (!group) return null;
+  const section = landingSections.find((s) => s.path === pathname);
+  if (!section) return null;
+  return { group, item: section, exact: true };
+}
+
+// Pre-W5-1.5 group slugs mapped to the new group(s) holding their main content.
+// When an old group's pages were split (e.g. quality-compliance), the first
+// candidate present in the user's visible menu wins.
+export const LEGACY_GROUP_REDIRECTS: Record<string, readonly string[]> = {
+  overview: ["HOME", "REPORTS & ANALYTICS"],
+  receiving: ["SAMPLES"],
+  laboratories: ["LABORATORY"],
+  "general-laboratory-configuration": ["LABORATORY CONFIGURATION"],
+  "quality-compliance": [
+    "REVIEW & QUALITY",
+    "DOCUMENTS",
+    "REPORTS & ANALYTICS",
+    "LABORATORY CONFIGURATION",
+    "ADMINISTRATION"
+  ],
+  stability: ["SAMPLES"],
+  retention: ["SAMPLES", "LABORATORY CONFIGURATION"],
+  administration: ["ADMINISTRATION"]
+};
+
+export function resolveLegacyGroupSlug(slug: string, groups: MenuGroup[]): string | null {
+  const candidates = LEGACY_GROUP_REDIRECTS[slug];
+  if (!candidates) return null;
+  const present = new Set(groups.map((g) => g.groupName));
+  const match = candidates.find((name) => present.has(name));
+  return match ? groupPath(match) : null;
 }

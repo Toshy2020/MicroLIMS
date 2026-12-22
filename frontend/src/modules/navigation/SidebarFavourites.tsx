@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Box, List, ListItemButton, ListItemText, Tooltip, Typography } from "@mui/material";
+import { Box, List, ListItemButton, ListItemText, Tooltip, Typography, useTheme } from "@mui/material";
 import StarIcon from "@mui/icons-material/Star";
 import type { MenuGroup } from "../../routes/menuConfig";
 import { useTranslation } from "../../i18n";
@@ -19,6 +19,8 @@ interface SidebarFavouritesProps {
 // Rendered under My Work in stored order. Favourites the user can no longer
 // open are not offered here; the manage dialog lists them so they can be removed.
 export function SidebarFavourites({ groups, collapsed, activePath, onNavigate }: SidebarFavouritesProps) {
+  const theme = useTheme();
+  const rtl = theme.direction === "rtl";
   const { t } = useTranslation("navigation");
   const menu = useMenuText();
   const { items } = useFavourites(groups);
@@ -44,6 +46,11 @@ export function SidebarFavourites({ groups, collapsed, activePath, onNavigate }:
               bgcolor: "transparent",
               border: 0,
               p: 0.25,
+              minWidth: 24,
+              minHeight: 24,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               color: "rgba(255, 255, 255, 0.85)",
               fontSize: 11,
               cursor: "pointer",
@@ -57,8 +64,13 @@ export function SidebarFavourites({ groups, collapsed, activePath, onNavigate }:
       )}
       <List disablePadding aria-label={t("sidebar.favourites")}>
         {usable.map((item) => {
-          // Pages read as the menu item does; a saved view keeps the name its owner gave it.
-          const label = item.fav.t === "p" ? menu.label(item.label) : item.label;
+          // Pages read as the menu item does (keeping any legacy lab suffix); a saved view keeps the name its owner gave it.
+          const label =
+            item.fav.t === "p"
+              ? item.labelSuffix
+                ? `${menu.label(item.label.slice(0, -item.labelSuffix.length))}${item.labelSuffix}`
+                : menu.label(item.label)
+              : item.label;
           const active = item.to !== null && activePath === item.to;
           const link = (
             <ListItemButton
@@ -74,21 +86,23 @@ export function SidebarFavourites({ groups, collapsed, activePath, onNavigate }:
                 mx: 1,
                 my: 0.25,
                 borderRadius: 1,
-                color: "rgba(255, 255, 255, 0.85)",
+                bgcolor: active ? theme.custom.chrome.sidebarChildActiveBg : "transparent",
+                color: active ? theme.custom.chrome.sidebarActiveText : "rgba(255, 255, 255, 0.85)",
+                borderInlineStart: active ? `3px solid ${theme.custom.chrome.sidebarActiveBorder}` : "3px solid transparent",
                 justifyContent: collapsed ? "center" : "flex-start",
                 "&:hover": { bgcolor: "rgba(255, 255, 255, 0.1)", color: "common.white" }
               }}
             >
               <StarIcon sx={{ fontSize: 16, mr: collapsed ? 0 : 1.25, color: "rgba(255, 255, 255, 0.75)" }} />
               {!collapsed && (
-                <ListItemText primary={label} slotProps={{ primary: { sx: { fontSize: 13, lineHeight: 1.3 } } }} />
+                <ListItemText primary={label} slotProps={{ primary: { sx: { fontSize: 13, fontWeight: active ? 600 : 400, lineHeight: 1.3 } } }} />
               )}
             </ListItemButton>
           );
           return (
             <Box key={favouriteKey(item.fav)} component="li" sx={{ listStyle: "none" }}>
               {collapsed ? (
-                <Tooltip title={label} placement="right">
+                <Tooltip title={label} placement={rtl ? "left" : "right"}>
                   {link}
                 </Tooltip>
               ) : (

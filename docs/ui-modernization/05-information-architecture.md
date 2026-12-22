@@ -1,6 +1,6 @@
 # 05 — Proposed information architecture
 
-**Status:** proposal for approval. Nothing here is built yet. Menu regrouping should preserve existing contracts. New queues, record routes and cross-page context remain conditional on verified scope, completeness and navigation support. See [the pilot plan](09-ux-review.md).
+**Status:** the menu in section 2 is built (W5-1.5) and the tree below follows `frontend/src/routes/menuConfig.ts`. The rest of this document is still a proposal for approval. Menu regrouping should preserve existing contracts. New queues, record routes and cross-page context remain conditional on verified scope, completeness and navigation support. See [the pilot plan](09-ux-review.md).
 
 Inputs: `03-navigation-assessment.md` (current tree, findings N1-N24), the role matrix, the screen inventory (`02-screen-inventory.md`), and the measured queue times in `docs/ux-audit-2026-11-production-data.md`.
 
@@ -9,7 +9,7 @@ Inputs: `03-navigation-assessment.md` (current tree, findings N1-N24), the role 
 ## 1. Design rules for the new structure
 
 1. **Group by the kind of work, not by module history.** People look for "what I do" (receive, test, review, configure), not for "which module it was built in".
-2. **One menu entry per screen.** Lab-specific copies (two "Solutions", two "Solution Preparation", two "Materials Stock", two "Label Formats") become one entry; the lab is chosen with a **lab context switcher** on compatible lists after validating the section and area mapping in 09.
+2. **One menu entry per screen.** Lab-specific copies (two "Solutions", two "Solution Preparation", two "Materials Stock", two "Label Formats") become one entry; Materials Stock and Equipment Inventory choose the lab with a **Laboratory** select on the page (shown when the user has two or more laboratories). Solution Preparation, Solutions and Label Formats are also one entry each and keep the laboratory handling of their own pages (see 09).
 3. **Keep the two administrations apart** (CLAUDE.md Frozen Principle 3). *Laboratory configuration* (Section Head) and *System administration* (System Administrator) are separate top-level groups and never share a parent.
 4. **URLs stay stable.** Phase 1 changes only the menu, headers and landing pages. Every existing URL keeps working; any later URL change ships with a redirect (the pattern in `routes/legacyAdminRedirects.tsx`). Favourites, help links, My Work targets, e-mails and bookmarks must not break.
 5. **Queues are first.** Each role lands on the queue of work waiting for them, with overdue work on top.
@@ -27,52 +27,55 @@ HOME
   Notifications .................. /notifications
 
 SAMPLES
-  Receive sample ................. /receiving
-  Sample tracking ................ /receiving/tracking
-  Retained samples ............... /retention/samples     (+ storage locations, disposal, rules as tabs)
-  Stability studies .............. /stability/studies     (+ conditions, dashboard)
+  Receive Sample ................. /receiving
+  Tracking Board ................. /receiving/tracking
+  Retention (folder) ............. Retained samples · Storage locations · Disposal
+  Stability (folder) ............. Stability studies · Stability dashboard · Storage conditions
 
-LABORATORY            [section: Microbiology or Physicochemical, then permitted FP or RM & PM area where relevant]
-  Workspace ...................... /microbiology/workspace · /physicochemical/workspace · /physicochemical/rm-pm-workspace
-  Instrument runs ................ /hplc-workspace · /gc-workspace · /icp-workspace       (physchem)
-  Preparation .................... media /laboratory-configuration/media (+ evaluation), solutions /preparation,
-                                   working standards /working-standards, reference cryovials, biological waste
-  Identification ................. /identification/open · /identification/queues
-  Environmental monitoring ....... /em-analytics
+LABORATORY            [by laboratory membership, then permitted FP or RM & PM area where relevant]
+  Microbiology Laboratory ........ /sections/microbiology-laboratory       (page of cards)
+  Physicochemical Laboratory ..... /sections/physicochemical-laboratory    (page of cards)
+  Workspaces (folder) ............ Microbiology Workspace · FP Workspace · RM & PM Workspace
+  Instrument Runs (folder) ....... HPLC Workspace · GC Workspace · ICP Workspace       (physchem)
+  Preparation (folder) ........... Media Preparation & Evaluation · Media Evaluation · Solution Preparation ·
+                                   Working Standards · Reference Cryovials · Biological Waste Destruction
+  Identification (folder) ........ Open identifications · Identification queues
+  EM Analytics ................... /em-analytics
 
 REVIEW & QUALITY
-  Review queue (new view) ........ filtered My Work / workspace data: results awaiting technical review
-  Approval queue (new view) ...... filtered My Work / workspace data: samples awaiting release
-  OOS / OOT investigations ....... /oos-tracking (+ trends)
-  Quality events ................. /quality (+ trends)
-  Audit trail reviews ............ /audit-trail-reviews
-  Monitoring plan ................ /monitoring-plan
-  Competency ..................... /competency/matrix · /competency/my
+  OOS Tracking · OOS Trends
+  Quality Events · Quality Trends
+  Audit Trail Reviews ............ /audit-trail-reviews
+  Monitoring Plan ................ /monitoring-plan
+  Qualification Matrix · My Qualifications     (/competency/matrix · /competency/my)
 
 DOCUMENTS
-  Library · My reading list · Training matrix · Compliance dashboard · Needs reassignment · Document audit trail
-  (Document configuration moves to LABORATORY CONFIGURATION or ADMINISTRATION — decision Q3)
+  Document Control Dashboard · Document Library · My Reading List · Training Matrix · Compliance Dashboard ·
+  Needs Reassignment · Document Audit Trail
+  (Document Control Configuration is under ADMINISTRATION > System: decision Q3)
 
-INVENTORY             [same lab switcher]
-  Materials stock ................ /inventory/materials
-  Equipment inventory ............ /inventory/equipment
+INVENTORY             [a "Laboratory" select on the page when the user has two or more laboratories]
+  Materials Stock ................ /inventory/materials
+  Equipment Inventory ............ /inventory/equipment
 
 REPORTS & ANALYTICS
   Reports ........................ /reports (overview, record search, media GPT, reference strains, control charts, performance)
-  ERP messages ................... /erp/messages          (moved out of HOME, finding N10)
+  ERP Messages ................... /erp/messages          (moved out of HOME, finding N10)
 
 LABORATORY CONFIGURATION   (Section Head; permission-filtered)
-  Master data .... Items · Specifications (now findable, N6) · Test masters (per lab) · Organisms (N7) · Master testing materials · Master data workbook
-  Methods ........ HPLC methods · Equation types · Solutions master
-  Lab setup ...... Equipment · Instruments · Chromatography columns · Label formats · Receiving configuration · Water · Environmental monitoring · After cleaning
-  Rules .......... Working hours · Escalation rules · OOS templates · Quality configuration · Retention rules
-  Customers
+  Master Data (folder) ........... Items · Test Master · FP Test Master · RM & PM Test Master · Organisms (N7) ·
+                                   Master Testing Materials · Master Data Workbook
+  Methods (folder) ............... HPLC Methods · Equation Types · Solutions
+  Laboratory Setup (folder) ...... Equipment · Physicochemical Instruments · Chromatography Columns · Label Formats ·
+                                   Receiving Configuration · Water · Environmental Monitoring · After Cleaning
+  Rules (folder) ................. Working Hours · Escalation Rules · OOS Templates · Quality Configuration · Retention rules
 
 ADMINISTRATION        (System Administrator; permission-filtered)
-  People & access . Users · Roles · Access review · Company sign-in
-  System ........... Settings · Integrations · Organization · Jobs · Database overview · Error log
-  Integrations ..... Service accounts · Webhooks · API access log · ERP mappings
-  System audit trail
+  People & Access (folder) ....... Users · Roles · Access Review · Company sign-in
+  System (folder) ................ Settings · Organization · Jobs · Error Log · Database overview · Document Control Configuration
+  Integrations (folder) .......... Integrations settings · Service Accounts · Webhooks · API Access Log · ERP Mappings
+  Customers
+  System Audit Trail
 ```
 
 Account menu (unchanged place): profile, change password, signing password, language, messages, discussions, sign out. Messages/Discussions also get an unread count on a header icon (finding N9).
@@ -82,12 +85,12 @@ Account menu (unchanged place): profile, change password, signing password, lang
 | Finding | Fix in the new IA |
 |---|---|
 | N1 silent redirect | access-not-available page |
-| N6, N7 orphans | Specifications, Organisms, Media evaluation, ERP mappings, trends get entries or tabs |
+| N6, N7 orphans | Organisms, Media Evaluation, ERP Mappings, OOS Trends and Quality Trends have entries. Specifications has no entry: its old address opens Items. |
 | N8 hidden admin tabs | every admin tab has a menu entry; all admin pages share one tab shell |
-| N10 ERP in Overview | moved to Reports & Analytics / Administration |
-| N11, N13 duplicated lab items | one entry + lab switcher |
-| N12 three "Audit Trail" entries | renamed by scope: *System audit trail*, *Document audit trail*, *Audit trail reviews* |
-| N15 naming | sentence case everywhere; group keys separated from labels and URL slugs |
+| N10 ERP in Overview | ERP Messages moved to Reports & Analytics; ERP Mappings is in Administration |
+| N11, N13 duplicated lab items | one entry each; Materials Stock and Equipment Inventory have a "Laboratory" select on the page |
+| N12 three "Audit Trail" entries | renamed by scope: *System Audit Trail*, *Document Audit Trail*, *Audit Trail Reviews* |
+| N15 naming | group names in upper case; page labels keep their existing English wording (for example Receive Sample); group keys separated from labels and URL slugs |
 | N19 deep routes | record header + breadcrumbs reach run and sample level |
 | N20 three tab mechanisms | one convention: tabs in the URL (`?tab=`), persisted per user |
 | N21, N22 focus/landmark | AppShell work in Phase 1 |
@@ -124,6 +127,6 @@ Today a sample is mostly seen through `SampleSummaryDialog` (996 lines) opened f
 |---|---|---|
 | Q1 | Keep all current URLs in Phase 1 and change only the menu? | Yes — lowest risk; URL clean-up later with redirects. |
 | Q2 | Add Review queue and Approval queue entries as filtered views (no API change)? | Pilot separate views only after reconciling paged results and counts with the authorized source. Keep existing links meanwhile. |
-| Q3 | Document Control configuration: under Laboratory configuration or Administration? | Laboratory configuration if Section Heads own document types; Administration if QA/IT does. Needs your answer. |
+| Q3 | Document Control configuration: under Laboratory configuration or Administration? | Built under ADMINISTRATION > System (Document Control Configuration). |
 | Q4 | Lab switcher in the header (global) or per page? | Show scope globally. Pilot switching on lists only. Open records retain their own scope. See 09. |
 | Q5 | Sample record page in this programme or later? | Later (Phase 4) — after shell, tokens and shared components. |

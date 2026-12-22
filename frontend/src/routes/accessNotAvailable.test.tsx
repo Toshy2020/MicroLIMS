@@ -734,7 +734,7 @@ describe("G16 accurate server-aligned rules (1.3-A1..A4)", () => {
     seedSession(role, perms);
 
     render(<AppShell initialEntry="/document-control/audit" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Document Control Audit Trail" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Document Audit Trail" })).toBeTruthy();
     expect(currentFullLocation()).toBe("/document-control/audit");
     await waitFor(() => {
       expect(requests.some((r) => r.url.startsWith("/document-control/audit"))).toBe(true);
@@ -760,7 +760,7 @@ describe("G16 accurate server-aligned rules (1.3-A1..A4)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Document Control Dashboard" })).toBeTruthy();
     const button = await screen.findByRole("button", { name: "All Events" });
     await user.click(button);
-    expect(await screen.findByRole("heading", { level: 1, name: "Document Control Audit Trail" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Document Audit Trail" })).toBeTruthy();
     expect(currentFullLocation()).toBe("/document-control/audit");
   });
 

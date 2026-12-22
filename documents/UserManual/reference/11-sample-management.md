@@ -60,7 +60,7 @@ You must be signed in with an account that holds one of the receiving permission
 ![SS-111: Receive Sample (Sample Register)](../../Screenshots/ss-111-sample-register.png)
 
 #### How to use it
-1. Open **RECEIVING** and select **Receive Sample** from the sidebar navigation.
+1. Open **SAMPLES** and select **Receive Sample** from the sidebar navigation.
 2. Review the summary indicator cards at the top of the screen to identify items requiring immediate attention, such as samples requiring preparation, ready incubation readings, or pending reviews.
 3. Use the filter bar to locate specific records:
    - Enter a search term (item name, reference number, control number, or batch number) in the search box.
@@ -135,7 +135,7 @@ Samples must be registered in the system with at least one test order created.
 ![SS-112: Tracking Board](../../Screenshots/ss-112-tracking-board.png)
 
 #### How to use it
-1. Open **RECEIVING** and select **Tracking Board** from the sidebar navigation.
+1. Open **SAMPLES** and select **Tracking Board** from the sidebar navigation.
 2. Review the cross-laboratory status of all samples.
 3. Filter the board by selecting a specific laboratory, overall status, product/item, or received date range.
 4. Compare progress between the **Microbiology** and **Physicochemical** columns to identify whether testing, review, or approval is pending in either department.

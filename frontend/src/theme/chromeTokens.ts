@@ -26,6 +26,7 @@ export interface ChromeTokens {
   sidebarBg: string;
   sidebarText: string;
   sidebarActiveBg: string;
+  sidebarChildActiveBg: string;
   sidebarActiveText: string;
   sidebarActiveBorder: string;
   tableHeaderBg: string;
@@ -68,6 +69,7 @@ export const chromeTokensByMode: Record<"light" | "dark", Omit<ChromeTokens, "ta
     sidebarBg: "#1E293B",
     sidebarText: "#CBD5E1",
     sidebarActiveBg: "rgba(255,255,255,0.08)",
+    sidebarChildActiveBg: "rgba(255, 255, 255, 0.2)",
     sidebarActiveText: "#ffffff",
     sidebarActiveBorder: "#c084c8",
     tableHeaderText: "#5A6472"
@@ -95,6 +97,7 @@ export const chromeTokensByMode: Record<"light" | "dark", Omit<ChromeTokens, "ta
     sidebarBg: "#0F1217",
     sidebarText: "#99A3B0",
     sidebarActiveBg: "#232A35",
+    sidebarChildActiveBg: "#232A35",
     sidebarActiveText: "#ffffff",
     sidebarActiveBorder: "#c084c8",
     tableHeaderText: "#E7EBF0"

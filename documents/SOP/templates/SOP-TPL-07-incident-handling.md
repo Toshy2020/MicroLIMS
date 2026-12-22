@@ -31,7 +31,7 @@ An Error Monitoring incident groups captured occurrences. A deviation is a separ
 ## 5. Procedure
 
 1. Report the affected workflow, time, visible message and record identifier using [SITE TO DEFINE: incident intake channel and form]. Use **About** to record the version when available.
-2. In **Error Monitoring**, search by the known incident details and open the occurrences. Record the incident and correlation identifiers where available.
+2. In **Error Monitoring** (**ADMINISTRATION** > **System** > **Error Log**), search by the known incident details and open the occurrences. Record the incident and correlation identifiers where available.
 3. Assess impact using [SITE TO DEFINE: severity criteria and containment steps]. Use the severity override on the incident when applicable.
 4. Escalate through [SITE TO DEFINE: escalation thresholds and times]. Use **Quality Events** for a deviation when required by the site.
 5. After investigation, use **Mark resolved** with a resolution note. A repeat occurrence can reopen a resolved incident. Close related quality records through their approved workflow.

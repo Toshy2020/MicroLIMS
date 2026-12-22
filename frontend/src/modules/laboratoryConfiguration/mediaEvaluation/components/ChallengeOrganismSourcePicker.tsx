@@ -21,6 +21,7 @@ interface Props {
   // re-reads the thawed vials (a vial thawed for one challenge is then
   // offered to all the others).
   refreshKey: number;
+  canManageCryovials?: boolean;
   onAssigned: (text: string) => void | Promise<void>;
   onError: (text: string) => void;
 }
@@ -32,7 +33,7 @@ const dt = (v: string) => formatDateTimeWithTimeZone(v);
 // the vial used. One thawed vial can serve any media that needs the
 // organism for 24 hours after thawing; when none is available the
 // analyst thaws one here.
-export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], refreshKey, onAssigned, onError }: Props) {
+export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], refreshKey, canManageCryovials = true, onAssigned, onError }: Props) {
   const { t } = useTranslation("labConfig");
   const [thawedVials, setThawedVials] = useState<ThawedVialOption[] | null>(null);
   const [selection, setSelection] = useState("");
@@ -189,7 +190,11 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
       )}
 
       {showThawForm && (
-        thawableBatches.length === 0 ? (
+        !canManageCryovials ? (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            {t("mediaEvaluation.sourcePicker.noCryovialPermission")}
+          </Alert>
+        ) : thawableBatches.length === 0 ? (
           <Alert severity="warning" sx={{ mt: 1 }}>
             {t("mediaEvaluation.sourcePicker.noThawableBatches", { organism })}
           </Alert>

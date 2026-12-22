@@ -55,7 +55,7 @@ The **Laboratory Sections: {Full Name}** dialog shows:
 - With no sections defined: "No laboratory sections are configured in the system."
 
 #### How to use it
-1. Open **Administration** > **Users**.
+1. Open **ADMINISTRATION** > **People & Access** > **Users**.
 2. On the user's row, choose the action **Laboratory Sections**.
 3. Tick the department, or the individual sections.
 4. For the Physicochemical section choose the **Area**.

@@ -165,7 +165,8 @@ describe("MaterialsPage register", () => {
     expect(MaterialService.getAll).toHaveBeenCalledTimes(1);
     expect(MaterialService.getAll).toHaveBeenCalledWith();
     expect(MaterialService.getForPrint).toHaveBeenCalledTimes(1);
-    expect(MaterialService.getTypeOptions).toHaveBeenCalledWith(undefined);
+    // Changed in W5-1.5: one request per laboratory. Asking without one is refused (400) for a user with two.
+    await waitFor(() => expect(vi.mocked(MaterialService.getTypeOptions).mock.calls).toEqual([[1], [2]]));
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim());
     expect(headers).toEqual(expect.arrayContaining([
       "Type", "Material Name", "Manufacturer", "Stock ID", "Batch/Lot No.", "Received", "Expiry", "Code",

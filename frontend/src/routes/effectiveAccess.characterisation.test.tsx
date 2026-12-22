@@ -224,7 +224,11 @@ describe("menu visibility per predicate", () => {
   it.each(ALL_MENU_CASES)(
     "$entry.label ($entry.path) is visible with exact grants and hidden when missing required grant/lab",
     ({ entry, siblingLabsForSamePath }) => {
-      const requiredLabs = entry.labRequired ? [entry.labRequired] : [];
+      const requiredLabs = entry.labRequired
+        ? [entry.labRequired]
+        : entry.labAnyOf && entry.labAnyOf.length > 0
+          ? [entry.labAnyOf[0]]
+          : [];
       const requiredAreas = entry.physchemArea ? [entry.physchemArea] : entry.labRequired === "FP" ? [] : undefined;
 
       // Positive case(s): use non-privileged role "Analyst" unless role predicate requires otherwise
@@ -237,7 +241,19 @@ describe("menu visibility per predicate", () => {
         }
       }
 
-      if (entry.permissionAnyOf && entry.permissionAnyOf.length > 0) {
+      if (entry.permissionAllOf && entry.permissionAllOf.length > 0) {
+        const items = buildMenuItems("Analyst", [...entry.permissionAllOf], requiredLabs, requiredAreas);
+        const found = findMenuItemByExactPath(items, entry.path);
+        expect(found, `Expected ${entry.path} visible with all permissions ${entry.permissionAllOf.join(" & ")}`).toBeDefined();
+        expect(found?.groupName).toBe(entry.group);
+        for (const omitted of entry.permissionAllOf) {
+          const partial = entry.permissionAllOf.filter((p) => p !== omitted);
+          expect(
+            findMenuItemByExactPath(buildMenuItems("Analyst", partial, requiredLabs, requiredAreas), entry.path),
+            `Expected ${entry.path} hidden when missing ${omitted}`
+          ).toBeUndefined();
+        }
+      } else if (entry.permissionAnyOf && entry.permissionAnyOf.length > 0) {
         for (const perm of entry.permissionAnyOf) {
           const items = buildMenuItems("Analyst", [perm], requiredLabs, requiredAreas);
           const found = findMenuItemByExactPath(items, entry.path);
@@ -259,8 +275,8 @@ describe("menu visibility per predicate", () => {
       }
 
       // Negative cases:
-      // 1) Missing permission (when item has permissionAnyOf or childPermissionAnyOf)
-      if (entry.permissionAnyOf && entry.permissionAnyOf.length > 0) {
+      // 1) Missing permission (when item has permissionAnyOf, permissionAllOf, or childPermissionAnyOf)
+      if ((entry.permissionAnyOf && entry.permissionAnyOf.length > 0) || (entry.permissionAllOf && entry.permissionAllOf.length > 0)) {
         const items = buildMenuItems("Analyst", [], requiredLabs, requiredAreas);
         expect(
           findMenuItemByExactPath(items, entry.path),
@@ -275,27 +291,26 @@ describe("menu visibility per predicate", () => {
         ).toBeUndefined();
       }
 
-      // 2) Missing lab membership (when labRequired is set), even when holding all permissions
-      if (entry.labRequired) {
-        const grantedPerms = entry.permissionAnyOf
+      // 2) Missing lab membership (when labRequired or labAnyOf is set), even when holding all permissions
+      const grantedPerms = entry.permissionAllOf
+        ? [...entry.permissionAllOf]
+        : entry.permissionAnyOf
           ? [...entry.permissionAnyOf]
           : entry.childPermissionAnyOf
             ? [...entry.childPermissionAnyOf]
             : [];
+      if (entry.labAnyOf && entry.labAnyOf.length > 0) {
+        for (const lab of entry.labAnyOf) {
+          expect(findMenuItemByExactPath(buildMenuItems("Analyst", grantedPerms, [lab]), entry.path)).toBeDefined();
+        }
+        expect(findMenuItemByExactPath(buildMenuItems("Analyst", grantedPerms, []), entry.path)).toBeUndefined();
+      } else if (entry.labRequired) {
         const noLabItems = buildMenuItems("Analyst", grantedPerms, []);
         expect(findMenuItemByExactPath(noLabItems, entry.path)).toBeUndefined();
         if (siblingLabsForSamePath.length === 1) {
           const otherLab = entry.labRequired === "MICRO" ? ["FP"] : ["MICRO"];
           const otherLabItems = buildMenuItems("Analyst", grantedPerms, otherLab);
           expect(findMenuItemByExactPath(otherLabItems, entry.path)).toBeUndefined();
-        } else if (entry.labRequired === "MICRO") {
-          const fpOnlyItems = buildMenuItems("Analyst", grantedPerms, ["FP"]);
-          const microConfig = findMenuItemByExactPath(fpOnlyItems, "/sections/microbiology-configuration");
-          expect(microConfig).toBeUndefined();
-        } else {
-          const microOnlyItems = buildMenuItems("Analyst", grantedPerms, ["MICRO"]);
-          const physchemConfig = findMenuItemByExactPath(microOnlyItems, "/sections/physicochemical-configuration");
-          expect(physchemConfig).toBeUndefined();
         }
       }
 
@@ -308,10 +323,10 @@ describe("menu visibility per predicate", () => {
     }
   );
 
-  it("KNOWN MISMATCH (04 §4): Stability dashboard menu item is shown with Stability.Approve alone (without Stability.View)", () => {
-    const items = buildMenuItems("Analyst", [PERMISSIONS.STABILITY_APPROVE], []);
-    expect(findMenuItemByExactPath(items, "/stability/dashboard")).toBeDefined();
-    expect(findMenuItemByExactPath(items, "/stability/studies")).toBeUndefined();
+  it("W5-1.5: Stability dashboard menu item requires BOTH Stability.View AND Stability.Approve", () => {
+    expect(findMenuItemByExactPath(buildMenuItems("Analyst", [PERMISSIONS.STABILITY_APPROVE], []), "/stability/dashboard")).toBeUndefined();
+    expect(findMenuItemByExactPath(buildMenuItems("Analyst", [PERMISSIONS.STABILITY_VIEW], []), "/stability/dashboard")).toBeUndefined();
+    expect(findMenuItemByExactPath(buildMenuItems("Analyst", [PERMISSIONS.STABILITY_VIEW, PERMISSIONS.STABILITY_APPROVE], []), "/stability/dashboard")).toBeDefined();
   });
 
   it("Document Control Audit Trail menu checks Reviewer OR SectionHead OR Audit.View (matches DocumentAuditRoute)", () => {

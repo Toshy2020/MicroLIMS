@@ -20,7 +20,7 @@ The header contains:
 ---
 
 ### 6.2 Sidebar and Appearance
-- **Sidebar**: the navigation menu on the left. The button **Collapse sidebar** / **Expand sidebar** narrows it to a slim rail of group icons or widens it again. MicroLIMS remembers your choice in your browser.
+- **Sidebar**: the navigation menu on the left. The button **Collapse sidebar** / **Expand sidebar** narrows it to a slim rail of icons or widens it again. MicroLIMS remembers your choice in your browser.
 - **Light and dark appearance**: use the theme switch in the header. MicroLIMS remembers your choice in your browser. If you have not chosen, it follows the dark-mode setting of your operating system.
 - Because these choices are stored in the browser, they apply to that browser and computer only.
 
@@ -28,7 +28,7 @@ The header contains:
 
 ### 6.3 Breadcrumbs, Section Pages, and Errors
 - **Breadcrumbs** above each page show where you are in the menu.
-- **Section pages**: opening a group in the sidebar shows a page of cards, one for each page in that group that you are allowed to open.
+- **Group pages**: the group name in the breadcrumb opens a page of cards, one for each page in that group that you are allowed to open (see Section 7.1).
   - The subtitle gives the number of pages you can open in that section, followed by the words "page(s) you can open here".
   - If a section has no page you may open, the screen shows "You have no pages in this section." If the section cannot be found, the title reads "Section not available".
 - **Page not found**: if you follow an outdated or wrong address, the screen shows the heading **Page not found**, the text "There is no page at this address", and the explanation: the address you typed, in quotation marks, followed by "does not match any MicroLIMS page. The link may be outdated, or the page may have moved. Use the navigation menu or return to your dashboard." The button **Go to Dashboard** returns you to your dashboard.

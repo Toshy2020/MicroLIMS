@@ -255,7 +255,7 @@ reconciliation.
 #### 6.1 Find and open a record
 
 [Reference chapter](../reference/46-quality-events.md).
-1. Open **Quality Events** from the **QUALITY & COMPLIANCE** group in the sidebar.
+1. Open **Quality Events** from the **REVIEW & QUALITY** group in the sidebar.
 2. Choose a tab (**All**, **Deviations**, **CAPAs**, **Change controls**, **Complaints**) and set filters if needed. Click **Open** on a row.
 3. The record page shows the path, the current step, the signed timeline and the other panels.
 
@@ -302,7 +302,7 @@ reconciliation.
 #### 6.8 Change control gate and quality configuration
 
 [Reference chapter](../reference/46-quality-events.md).
-1. Open **Quality Configuration** (sidebar, **QUALITY & COMPLIANCE**).
+1. Open **Quality Configuration** (sidebar, **LABORATORY CONFIGURATION** > **Rules**).
 2. To switch the change-control gate for a laboratory, open **Section settings**, choose the **Laboratory section**, switch **Require an approved change control for master-data changes (change-control gate)**, enter a **Reason for change**, click **Save gate setting** and sign.
 3. **Classifications** and **Due rules** are also changed here by QA only.
 

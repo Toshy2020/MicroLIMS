@@ -35,6 +35,7 @@ export function MediaEvaluationPage() {
   const { t } = useTranslation("labConfig");
   const auth = useOptionalAuth();
   const canExecutePhotos = auth?.permissions.includes(PERMISSIONS.TEST_WORKFLOW_EXECUTE) ?? false;
+  const canManageCryovials = auth?.permissions.includes(PERMISSIONS.CRYOVIALS_MANAGE) ?? false;
   const [evaluations, setEvaluations] = useState<MediaEvaluationDetail[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<MediaEvaluationDetail | null>(null);
@@ -47,9 +48,13 @@ export function MediaEvaluationPage() {
   const loadList = () => MediaEvaluationService.getAll(statusFilter || undefined).then(setEvaluations);
   useEffect(() => { loadList(); }, [statusFilter]);
   useEffect(() => {
-    CryovialService.getAll().then(setCryovials);
+    if (canManageCryovials) {
+      CryovialService.getAll().then(setCryovials);
+    } else {
+      setCryovials([]);
+    }
     masterDataOptions.getEquipment("Incubator").then(setIncubators);
-  }, []);
+  }, [canManageCryovials]);
 
   const photoRequirement = usePhotoRequirement(selected?.media?.material?.sectionId, selected?.evaluationType);
 
@@ -82,7 +87,9 @@ export function MediaEvaluationPage() {
   const sourceAssigned = async (text: string) => {
     setMessage({ text, ok: true });
     await refreshDetail();
-    CryovialService.getAll().then(setCryovials);
+    if (canManageCryovials) {
+      CryovialService.getAll().then(setCryovials);
+    }
     setSourceRefreshKey((k) => k + 1);
   };
 
@@ -218,6 +225,7 @@ export function MediaEvaluationPage() {
                       <ChallengeOrganismSourcePicker
                         challenge={c}
                         batches={options}
+                        canManageCryovials={canManageCryovials}
                         refreshKey={sourceRefreshKey}
                         onAssigned={sourceAssigned}
                         onError={(text) => setMessage({ text, ok: false })}

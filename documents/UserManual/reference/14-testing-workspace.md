@@ -45,7 +45,7 @@ Users who are members of the relevant laboratory section. The system blocks the 
 ![SS-141: Microbiology Laboratory Workspace](../../Screenshots/ss-141-microbiology-workspace.png)
 
 #### How to use it
-1. Open the workspace of your laboratory from the **Laboratories** area of the sidebar.
+1. Open the workspace of your laboratory from **LABORATORY** > **Workspaces** in the sidebar (**Microbiology Workspace**, **FP Workspace** or **RM & PM Workspace**).
 2. Check the workload tiles for work that needs action, such as **Needs Preparation** or **Ready to Read**.
 3. Filter the register by clicking a tile or using the filters above the list.
 4. Click one sample row to open the selected-sample panel and see its assigned tests.

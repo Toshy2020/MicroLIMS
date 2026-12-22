@@ -536,7 +536,7 @@ describe("internal dashboard, admin index, and alias redirects", () => {
     seedSession("Analyst", [PERMISSIONS.AUDIT_VIEW]);
     renderApp("/admin");
     await waitFor(() => expect(currentLocation()).toBe("/admin/audit"), { timeout: 2000 });
-    expect(await screen.findByRole("heading", { level: 1, name: /^Audit Trail$/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /^System Audit Trail$/i })).toBeTruthy();
 
     resetTestState();
     seedSession("Analyst", []);

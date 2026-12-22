@@ -28,7 +28,7 @@ const EXPECTED_MODES = [
     border: { subtle: "#E3E7EB", strong: "#788491" },
     focus: { color: "#7b2d8e", width: 2, offset: 2 },
     tableHeaderBg: "#F4F6F8",
-    hash: "f229bc471f4f751c42c45a3bcfcd77b40a7249f1ed5e047743c2ec0c3338cdf2"
+    hash: "126c10455a7c183eb5f58e164279c5c2dd8f3364e124ee3f50d9b7e40022d1bb"
   },
   {
     mode: "dark" as const,
@@ -37,7 +37,7 @@ const EXPECTED_MODES = [
     border: { subtle: "#2C333E", strong: "#77869A" },
     focus: { color: "#c084c8", width: 2, offset: 2 },
     tableHeaderBg: "#0F1217",
-    hash: "82b2502bd8e4170afb6c2abad3545ed00c52f8cd3d525aec5849ae62fe14121a"
+    hash: "f7253b91b5d2b046e6bb86651ee02f2ab421e4625e5db5409576812c8e481db8"
   },
   {
     mode: "light" as const,
@@ -46,7 +46,7 @@ const EXPECTED_MODES = [
     border: { subtle: "#E3E7EB", strong: "#788491" },
     focus: { color: "#7b2d8e", width: 2, offset: 2 },
     tableHeaderBg: "#F4F6F8",
-    hash: "a59fea528311deae93b4a3b670ac7735ef4647f87eaa1452b665850af4a87a9e"
+    hash: "3eeb784069ac8c19e793661afe9ca8159c1aeb1fb83d0697328eadb9fb6b891a"
   },
   {
     mode: "dark" as const,
@@ -55,7 +55,7 @@ const EXPECTED_MODES = [
     border: { subtle: "#2C333E", strong: "#77869A" },
     focus: { color: "#c084c8", width: 2, offset: 2 },
     tableHeaderBg: "#0F1217",
-    hash: "1284088ed75386ea7699774929c252a868508ee3798330301d558e9c88c3b0c9"
+    hash: "e5b84cd964eef29a27d8bac4ac3f2119f866a66b8d528f5df40eb5bcadb91258"
   }
 ];
 

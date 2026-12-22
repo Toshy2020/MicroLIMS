@@ -107,6 +107,9 @@ interface RegisterTableProps<T> {
   pageSelectionIds?(pagedRows: T[]): Array<string | number>;
   // Label of the built-in audited CSV export action (default "Export CSV").
   exportLabel?: string;
+  // A first cell on every row, before the chosen columns and never hidden (for example whose record it is
+  // in a list that mixes laboratories): at the end it would sit outside the visible width.
+  leadingCell?: { label: string; render(row: T): ReactNode };
   // A last cell on every row (for example a set of icon buttons), after the chosen columns and never hidden.
   trailingCell?: { label: string; render(row: T): ReactNode };
   // Keep the selection checkboxes even when the caller has no bulk action the user may run
@@ -190,7 +193,7 @@ function gatedItemProps(reason: string | undefined, menuId: string, index: numbe
 function RegisterTableInner<T>({
   columns, rows, getRowId, onRowClick, rowActions, onRowActionsOpen, loading, empty, pageSize = 25, dense = true, defaultSort, rowTone, tableKey, tableState, toolbar,
   selection, isSelectable, bulkActions, totalMatching, loadAllMatching, renderExpanded, expandedIds, onToggleExpand,
-  isExpandable, expandLabel, renderPhoneDetails, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds, exportLabel, serverPaged, trailingCell, alwaysSelectable
+  isExpandable, expandLabel, renderPhoneDetails, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds, exportLabel, serverPaged, leadingCell, trailingCell, alwaysSelectable
 }: RegisterTableProps<T>) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -335,7 +338,7 @@ function RegisterTableInner<T>({
   const somePageSelected = selectedOnPageCount > 0 && !allPageSelected;
   const effectiveTotalMatching = totalMatching ?? rows.length;
 
-  const colSpan = displayedColumns.length + (rowActions ? 1 : 0) + (trailingCell ? 1 : 0) + (showSelection ? 1 : 0) + (expandable ? 1 : 0);
+  const colSpan = displayedColumns.length + (rowActions ? 1 : 0) + (leadingCell ? 1 : 0) + (trailingCell ? 1 : 0) + (showSelection ? 1 : 0) + (expandable ? 1 : 0);
   const isCompact = tableState ? (!isBench && tableState.state.density === "compact") : dense;
   const tableSize = isCompact ? "small" : "medium";
   const cellPy = tableState ? (isCompact ? 0.5 : 1.5) : (dense ? 0.75 : 1.5);
@@ -449,6 +452,7 @@ function RegisterTableInner<T>({
           </TableCell>
         );
       })()}
+      {leadingCell && <TableCell sx={{ py: cellPy }}>{leadingCell.render(row)}</TableCell>}
       {displayedColumns.map((col) => {
         const content = cellText(row, col);
         return (
@@ -584,6 +588,12 @@ function RegisterTableInner<T>({
                     component="dl"
                     sx={{ m: 0, display: "grid", gridTemplateColumns: "minmax(96px, auto) 1fr", columnGap: 1.5, rowGap: 0.5, fontSize: 14 }}
                   >
+                    {leadingCell && (
+                      <Box sx={{ display: "contents" }}>
+                        <Box component="dt" sx={{ color: "text.secondary", fontSize: 13 }}>{leadingCell.label}</Box>
+                        <Box component="dd" sx={{ m: 0, minWidth: 0, overflowWrap: "anywhere" }}>{leadingCell.render(row)}</Box>
+                      </Box>
+                    )}
                     {detailCols.map((col) => (
                       <Box key={String(col.key)} sx={{ display: "contents" }}>
                         <Box component="dt" sx={{ color: "text.secondary", fontSize: 13 }}>{col.label}</Box>
@@ -691,6 +701,7 @@ function RegisterTableInner<T>({
                   />
                 </TableCell>
               )}
+              {leadingCell && <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>{leadingCell.label}</TableCell>}
               {displayedColumns.map((col) => {
                 const key = String(col.key);
                 const align = col.align ?? (col.numeric ? "right" : "left");
@@ -723,6 +734,7 @@ function RegisterTableInner<T>({
               Array.from({ length: SKELETON_ROWS }).map((_, r) => (
                 <TableRow key={`sk-${r}`}>
                   {showSelection && <TableCell padding="checkbox" />}
+                  {leadingCell && <TableCell />}
                   {displayedColumns.map((col, c) => (
                     <TableCell key={String(col.key)} align={col.align ?? (col.numeric ? "right" : "left")} sx={{ py: 1.5 }}>
                       <Skeleton variant="text" width={c === 0 ? "75%" : "50%"} height={20} sx={{ marginInlineStart: col.numeric ? "auto" : 0 }} />

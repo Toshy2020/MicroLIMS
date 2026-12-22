@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Drawer, Box, List, ListItemButton, ListItemIcon, ListItemText, Typography,
   Collapse, Tooltip, IconButton, useMediaQuery, useTheme, MenuItem, MenuList, Divider,
@@ -8,12 +8,14 @@ import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { MenuGroup, MenuItem as MenuItemType } from "../routes/menuConfig";
-import { NavTrail } from "../routes/navigation";
+import { groupHeadingElementId, NavTrail } from "../routes/navigation";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { myWorkService } from "../modules/myWork/services/myWorkService";
 import type { MyWorkSummary } from "../modules/myWork/myWorkTypes";
+import { canonicalFavouritePath, LAB_FAVOURITE_PATHS } from "../modules/navigation/favourites";
+import { useProvidedLabAccess } from "../modules/navigation/MenuGroupsContext";
 import { SidebarFavourites } from "../modules/navigation/SidebarFavourites";
 import { SidebarRecents } from "../modules/navigation/SidebarRecents";
 import type { TFunction } from "i18next";
@@ -30,7 +32,7 @@ const NAV_TOUR_TARGETS: Record<string, string> = {
   "/receiving": "nav-receiving",
   "/receiving/tracking": "nav-tracking",
   "/laboratory-configuration/items": "nav-items",
-  "/sections/document-control": "nav-document-control",
+  "/document-control": "nav-document-control",
   "/reports": "nav-reports",
   "/oos-tracking": "nav-oos-tracking",
   "/admin/users": "nav-admin-users",
@@ -65,11 +67,20 @@ interface SidebarProps {
 
 export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse, groups, activeTrail }: SidebarProps) {
   const theme = useTheme();
+  const groupIdPrefix = useId();
+  const location = useLocation();
+  const labAccess = useProvidedLabAccess();
   const { t } = useTranslation();
   const menu = useMenuText();
   const rtl = theme.direction === "rtl";
   const chrome = theme.custom.chrome;
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+
+  // Compute canonical favourite path for the current address so ?lab= variants
+  // highlight independently from the bare entry, and detached landing pages match too.
+  const activeFavouritePath = LAB_FAVOURITE_PATHS.has(location.pathname)
+    ? canonicalFavouritePath(location.pathname, location.search, labAccess)
+    : location.pathname;
 
   // Rail (icon-only) mode only ever applies on desktop - the mobile temporary
   // Drawer always renders the full labeled nav regardless of the persisted
@@ -136,20 +147,34 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
     setOpenSubmenus((prev) => (prev[activeParentLabel] ? prev : { ...prev, [activeParentLabel]: true }));
   }, [activeParentLabel]);
 
-  // Which parent item's flyout submenu is open in rail mode, and the icon
-  // element it's anchored to. Only one can be open at a time.
-  const [flyoutItem, setFlyoutItem] = useState<{ label: string; anchorEl: HTMLElement } | null>(null);
+  // Which parent item's flyout submenu is open in rail mode, the icon element
+  // it's anchored to, how it was opened, and whether keyboard focus should move
+  // into it. Only one can be open at a time. Hover never moves keyboard focus.
+  const [flyoutItem, setFlyoutItem] = useState<{
+    label: string;
+    anchorEl: HTMLElement;
+    openedBy: "hover" | "click" | "keyboard";
+    focusMenu: boolean;
+  } | null>(null);
   const flyoutCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const openFlyout = (label: string, el: HTMLElement) => {
+  const openFlyout = (label: string, el: HTMLElement, openedBy: "hover" | "click" | "keyboard") => {
     if (flyoutCloseTimer.current) {
       clearTimeout(flyoutCloseTimer.current);
       flyoutCloseTimer.current = null;
     }
-    setFlyoutItem({ label, anchorEl: el });
+    setFlyoutItem((prev) =>
+      // A flyout pinned by click or keyboard stays until it is dismissed; the pointer never unpins or replaces it.
+      openedBy === "hover" && prev && prev.openedBy !== "hover"
+        ? prev
+        : { label, anchorEl: el, openedBy, focusMenu: openedBy !== "hover" }
+    );
   };
   const scheduleFlyoutClose = () => {
-    flyoutCloseTimer.current = setTimeout(() => setFlyoutItem(null), FLYOUT_CLOSE_DELAY_MS);
+    flyoutCloseTimer.current = setTimeout(
+      () => setFlyoutItem((prev) => (prev?.openedBy === "hover" ? null : prev)),
+      FLYOUT_CLOSE_DELAY_MS
+    );
   };
   const cancelFlyoutClose = () => {
     if (flyoutCloseTimer.current) {
@@ -158,17 +183,31 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
     }
   };
 
+  useEffect(() => () => {
+    if (flyoutCloseTimer.current) clearTimeout(flyoutCloseTimer.current);
+  }, []);
+  // Leaving rail mode drops the open flyout; its anchor belongs to the rail that is gone.
+  if (!effectiveCollapsed && flyoutItem) setFlyoutItem(null);
+
   const toggleSubmenu = (label: string) => {
     setOpenSubmenus((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
-  // A section also links to its landing page, so a click opens it and shows
-  // that page; it only folds shut when its page is already showing.
+  // A section with a landing page opens and navigates on first click, then folds
+  // shut when already active; a collapsible parent with no path toggles directly.
+  // In rail mode, clicking an open parent closes its flyout.
   const handleItemClick = (item: MenuItemType, anchorEl: HTMLElement) => {
     if (!item.children) return;
     if (effectiveCollapsed) {
-      openFlyout(item.label, anchorEl);
-    } else if (activeTrail?.item === item) {
+      // Clicking a flyout already pinned by click/keyboard closes it; clicking
+      // a hover-only preview pins and focuses it so a mouse hover-then-click
+      // doesn't immediately dismiss the menu.
+      if (flyoutItem?.label === item.label && flyoutItem.openedBy !== "hover") {
+        setFlyoutItem(null);
+      } else {
+        openFlyout(item.label, anchorEl, "click");
+      }
+    } else if (!item.path || activeTrail?.item === item) {
       toggleSubmenu(item.label);
     } else {
       setOpenSubmenus((prev) => ({ ...prev, [item.label]: true }));
@@ -200,17 +239,23 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
           overflowY: "auto",
           overflowX: "hidden",
           py: 1,
+          scrollPaddingTop: theme.spacing(2),
+          scrollPaddingBottom: theme.spacing(2),
           "&::-webkit-scrollbar": { width: 5 },
           "&::-webkit-scrollbar-track": { bgcolor: "transparent" },
           "&::-webkit-scrollbar-thumb": { bgcolor: "rgba(255, 255, 255, 0.2)", borderRadius: 3 },
           "&::-webkit-scrollbar-thumb:hover": { bgcolor: "rgba(255, 255, 255, 0.4)" }
         }}
       >
-        {groups.map((group, groupIdx) => (
+        {groups.map((group, groupIdx) => {
+          const groupHeadingId = groupHeadingElementId(groupIdPrefix, groupIdx);
+          return (
           <Fragment key={group.groupName}>
           <Box sx={{ mb: 1 }}>
             {!effectiveCollapsed && (
               <Typography
+                id={groupHeadingId}
+                component="div"
                 sx={{
                   px: 2.5,
                   pt: groupIdx === 0 ? 0.75 : 1.75,
@@ -226,7 +271,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
               </Typography>
             )}
 
-            <List disablePadding>
+            <List disablePadding aria-labelledby={!effectiveCollapsed ? groupHeadingId : undefined}>
               {group.items.map((item) => {
                 const active = isItemActive(item);
                 const isSubOpen = Boolean(openSubmenus[item.label]);
@@ -243,9 +288,28 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                   showMyWorkBadge && myWorkSummary ? formatMyWorkAccessibleName(t, menu.label(item.label), myWorkSummary) : undefined;
                 const badgeTone = (myWorkSummary?.overdue ?? 0) > 0 ? theme.custom.status.detected : theme.custom.status.info;
 
+                const childrenRendered = Boolean(hasChildren && ((!effectiveCollapsed && isSubOpen) || flyoutOpen));
+                const ownTourTarget = item.path ? NAV_TOUR_TARGETS[item.path] : undefined;
+                const childTourTargets =
+                  hasChildren && !childrenRendered
+                    ? Array.from(
+                        new Set(
+                          (item.children ?? [])
+                            .map((child) => (child.path ? NAV_TOUR_TARGETS[child.path] : undefined))
+                            .filter((target): target is string => Boolean(target))
+                        )
+                      )
+                    : [];
+                const parentTourTargets = [
+                  ...(ownTourTarget ? [ownTourTarget] : []),
+                  ...childTourTargets.filter((target) => target !== ownTourTarget)
+                ];
+                const primaryTourTarget = parentTourTargets[0];
+                const extraTourTargets = parentTourTargets.slice(1);
+
                 const button = (
                   <ListItemButton
-                    data-tour={item.path ? NAV_TOUR_TARGETS[item.path] : undefined}
+                    data-tour={primaryTourTarget}
                     {...(hasChildren
                       ? {
                           ...(item.path ? { component: Link, to: item.path } : {}),
@@ -264,7 +328,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                           }
                         })}
                     onMouseEnter={(e) => {
-                      if (effectiveCollapsed && hasChildren) openFlyout(item.label, e.currentTarget);
+                      if (effectiveCollapsed && hasChildren) openFlyout(item.label, e.currentTarget, "hover");
                     }}
                     onMouseLeave={() => {
                       if (effectiveCollapsed && hasChildren) scheduleFlyoutClose();
@@ -274,9 +338,11 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                       if (e.key === "Escape" && flyoutOpen) {
                         e.preventDefault();
                         setFlyoutItem(null);
+                      } else if (e.key === "Tab" && flyoutOpen) {
+                        setFlyoutItem(null);
                       } else if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
                         e.preventDefault();
-                        openFlyout(item.label, e.currentTarget);
+                        openFlyout(item.label, e.currentTarget, "keyboard");
                       }
                     }}
                     sx={{
@@ -345,13 +411,24 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                     {!effectiveCollapsed && hasChildren && (
                       isSubOpen ? <ExpandLess sx={{ fontSize: 18 }} /> : <ExpandMore sx={{ fontSize: 18 }} />
                     )}
+                    {/* Further tour targets of a closed folder. Empty markers inside the button, not wrappers around
+                        it: a wrapper that comes and goes would replace the button and drop keyboard focus. Not aria-hidden:
+                        the tour skips hidden targets, and an empty span says nothing to a screen reader. */}
+                    {extraTourTargets.map((target) => (
+                      <Box
+                        key={target}
+                        component="span"
+                        data-tour={target}
+                        sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+                      />
+                    ))}
                   </ListItemButton>
                 );
 
                 return (
-                  <Box key={item.label}>
+                  <Box key={item.label} component="li" sx={{ listStyle: "none" }}>
                     {effectiveCollapsed && !hasChildren ? (
-                      <Tooltip title={myWorkAriaLabel ?? menu.label(item.label)} placement="right">
+                      <Tooltip title={myWorkAriaLabel ?? menu.label(item.label)} placement={rtl ? "left" : "right"}>
                         {button}
                       </Tooltip>
                     ) : (
@@ -365,48 +442,48 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                           {item.children!.map((child) => {
                             const childActive = isLinkActive(child);
                             return (
-                              <ListItemButton
-                                key={child.path}
-                                component={Link}
-                                to={child.path!}
-                                aria-current={childActive ? "page" : undefined}
-                                onClick={() => {
-                                  if (isMobile) onMobileClose();
-                                }}
-                                sx={{
-                                  minHeight: 34,
-                                  py: 0.5,
-                                  px: 1.75,
-                                  my: 0.25,
-                                  marginInlineEnd: 1,
-                                  borderRadius: 1,
-                                  bgcolor: childActive
-                                    ? (theme.palette.mode === "dark" ? chrome.sidebarActiveBg : "rgba(255, 255, 255, 0.2)")
-                                    : "transparent",
-                                  color: childActive ? chrome.sidebarActiveText : "rgba(255, 255, 255, 0.85)",
-                                  boxShadow: childActive ? `inset 3px 0 0 ${chrome.sidebarActiveBorder}` : "none",
-                                  "&:hover": {
-                                    bgcolor: "rgba(255, 255, 255, 0.1)",
-                                    color: "common.white"
-                                  }
-                                }}
-                              >
-                                <ListItemText
-                                  primary={menu.label(child.label)}
-                                  slotProps={{
-                                    primary: {
-                                      sx: { fontSize: 13, fontWeight: childActive ? 600 : 400, lineHeight: 1.3 }
+                              <Box key={child.path} component="li" sx={{ listStyle: "none" }}>
+                                <ListItemButton
+                                  component={Link}
+                                  to={child.path!}
+                                  data-tour={child.path ? NAV_TOUR_TARGETS[child.path] : undefined}
+                                  aria-current={childActive ? "page" : undefined}
+                                  onClick={() => {
+                                    if (isMobile) onMobileClose();
+                                  }}
+                                  sx={{
+                                    minHeight: 34,
+                                    py: 0.5,
+                                    px: 1.75,
+                                    my: 0.25,
+                                    marginInlineEnd: 1,
+                                    borderRadius: 1,
+                                    bgcolor: childActive ? chrome.sidebarChildActiveBg : "transparent",
+                                    color: childActive ? chrome.sidebarActiveText : "rgba(255, 255, 255, 0.85)",
+                                    borderInlineStart: childActive ? `3px solid ${chrome.sidebarActiveBorder}` : "3px solid transparent",
+                                    "&:hover": {
+                                      bgcolor: "rgba(255, 255, 255, 0.1)",
+                                      color: "common.white"
                                     }
                                   }}
-                                />
-                              </ListItemButton>
+                                >
+                                  <ListItemText
+                                    primary={menu.label(child.label)}
+                                    slotProps={{
+                                      primary: {
+                                        sx: { fontSize: 13, fontWeight: childActive ? 600 : 400, lineHeight: 1.3 }
+                                      }
+                                    }}
+                                  />
+                                </ListItemButton>
+                              </Box>
                             );
                           })}
                         </List>
                       </Collapse>
                     )}
 
-                    {/* Rail mode: children render as a flyout panel to the right of the icon.
+                    {/* Rail mode: children render as a flyout panel towards the content area.
                         Popper (not Menu) deliberately - Menu's Popover/Modal base mounts an
                         invisible backdrop the instant it opens, which sits over the anchor
                         icon and steals its mouseleave, closing the flyout, which lets the
@@ -417,23 +494,44 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                       <Popper
                         open={flyoutOpen}
                         anchorEl={flyoutItem?.label === item.label ? flyoutItem.anchorEl : null}
-                        placement="right-start"
+                        placement={rtl ? "left-start" : "right-start"}
                         sx={{ zIndex: theme.zIndex.modal }}
-                        modifiers={[{ name: "offset", options: { offset: [0, 8] } }]}
+                        modifiers={[
+                          { name: "offset", options: { offset: [0, 8] } },
+                          { name: "preventOverflow", options: { padding: 8, altBoundary: false, rootBoundary: "viewport" } }
+                        ]}
                       >
-                        <ClickAwayListener onClickAway={() => setFlyoutItem(null)}>
+                        <ClickAwayListener
+                          onClickAway={(e) => {
+                            if (flyoutItem?.anchorEl?.contains(e.target as Node)) return;
+                            setFlyoutItem(null);
+                          }}
+                        >
                           <Paper
                             onMouseEnter={cancelFlyoutClose}
                             onMouseLeave={scheduleFlyoutClose}
+                            onBlur={(e) => {
+                              // No next focus = a press on the scrollbar or heading of this panel (keep it open) or
+                              // outside it, which ClickAwayListener handles.
+                              const nextFocus = e.relatedTarget as Node | null;
+                              if (nextFocus && !e.currentTarget.contains(nextFocus) && nextFocus !== flyoutItem?.anchorEl) {
+                                setFlyoutItem(null);
+                              }
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === "Escape") {
                                 e.stopPropagation();
                                 const anchor = flyoutItem?.anchorEl;
                                 setFlyoutItem(null);
                                 anchor?.focus();
+                              } else if (e.key === "Tab") {
+                                // Focus goes back to the folder's button first, so the browser's own Tab
+                                // continues from there to the next (or previous) entry of the rail.
+                                flyoutItem?.anchorEl.focus();
+                                setFlyoutItem(null);
                               }
                             }}
-                            sx={{ minWidth: 210, py: 0.5 }}
+                            sx={{ minWidth: 210, maxHeight: "calc(100vh - 16px)", overflowY: "auto", py: 0.5 }}
                           >
                             <Typography
                               sx={{
@@ -445,7 +543,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                               {menu.label(item.label)}
                             </Typography>
                             <Divider sx={{ mb: 0.5 }} />
-                            <MenuList dense autoFocusItem={flyoutOpen}>
+                            <MenuList dense autoFocusItem={Boolean(flyoutOpen && flyoutItem?.focusMenu)}>
                               {item.children!.map((child) => {
                                 const childActive = isLinkActive(child);
                                 const ChildIcon = child.icon;
@@ -454,12 +552,17 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                                     key={child.path}
                                     component={Link}
                                     to={child.path!}
+                                    data-tour={child.path ? NAV_TOUR_TARGETS[child.path] : undefined}
                                     selected={childActive}
                                     aria-current={childActive ? "page" : undefined}
                                     onClick={() => {
                                       setFlyoutItem(null);
                                     }}
-                                    sx={{ fontSize: 13 }}
+                                    sx={{
+                                      fontSize: 13,
+                                      borderInlineStart: childActive ? `3px solid ${theme.palette.primary.main}` : "3px solid transparent",
+                                      fontWeight: childActive ? 600 : 400
+                                    }}
                                   >
                                     {ChildIcon && (
                                       <ListItemIcon sx={{ minWidth: 30 }}>
@@ -467,7 +570,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
                                       </ListItemIcon>
                                     )}
                                     <ListItemText primary={menu.label(child.label)} slotProps={{
-                                      primary: { sx: { fontSize: 13 } }
+                                      primary: { sx: { fontSize: 13, fontWeight: childActive ? 600 : 400 } }
                                     }} />
                                   </MenuItem>
                                 );
@@ -490,7 +593,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
               <SidebarFavourites
                 groups={groups}
                 collapsed={effectiveCollapsed}
-                activePath={activeTrail?.item.path ?? null}
+                activePath={activeFavouritePath}
                 onNavigate={() => {
                   if (isMobile) onMobileClose();
                 }}
@@ -504,7 +607,8 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onToggleCollapse
             </Box>
           )}
           </Fragment>
-        ))}
+          );
+        })}
       </Box>
 
       {/* Collapse/Expand Toggle on Desktop */}

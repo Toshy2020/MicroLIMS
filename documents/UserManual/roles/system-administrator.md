@@ -246,7 +246,7 @@ and any correlation identifier.
 
 1. Check the application and server version in **About**.
 
-2. Open **Error Monitoring**.
+2. Open **ADMINISTRATION** > **System** > **Error Log**.
 
 3. Filter to the relevant period or status.
 

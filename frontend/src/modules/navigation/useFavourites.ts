@@ -4,7 +4,7 @@ import { useUiState } from "../../hooks/useUiState";
 import type { MenuGroup } from "../../routes/menuConfig";
 import { tableViewService, type TableViewDto } from "../../components/lab/table/services/tableViewService";
 import { getErrorMessage } from "../../utils/errorMessage";
-import { useProvidedMenuGroups } from "./MenuGroupsContext";
+import { useProvidedLabAccess, useProvidedLandingSections, useProvidedMenuGroups } from "./MenuGroupsContext";
 import {
   FAVOURITES_FULL_MESSAGE,
   FAVOURITES_KEY,
@@ -14,10 +14,12 @@ import {
   byteLength,
   menuPages,
   parseFavourites,
+  resolveFavourite,
   sameFavourite,
   serialiseFavourites,
   viewFavouriteTarget,
   type Favourite,
+  type MenuPage,
   type ResolvedFavourite
 } from "./favourites";
 
@@ -40,6 +42,8 @@ const NO_GROUPS: MenuGroup[] = [];
 
 export function useFavourites(groupsOverride?: MenuGroup[]): UseFavourites {
   const provided = useProvidedMenuGroups();
+  const providedLanding = useProvidedLandingSections();
+  const labAccess = useProvidedLabAccess();
   const groups = groupsOverride ?? provided ?? NO_GROUPS;
   const state = useUiState(FAVOURITES_KEY);
   const stored = useMemo(() => parseFavourites(state.value), [state.value]);
@@ -71,12 +75,12 @@ export function useFavourites(groupsOverride?: MenuGroup[]): UseFavourites {
 
   const items = useMemo<ResolvedFavourite[]>(() => {
     const pages = menuPages(groups);
+    const landingPages: MenuPage[] = providedLanding
+      .filter((s): s is typeof s & { path: string } => Boolean(s.path))
+      .map((s) => ({ label: s.label, path: s.path }));
     return stored.map((fav): ResolvedFavourite => {
       if (fav.t === "p") {
-        const page = pages.get(fav.path);
-        return page
-          ? { fav, label: page.label, to: page.path, available: true }
-          : { fav, label: fav.path, to: null, available: false };
+        return resolveFavourite(fav, pages, landingPages, labAccess);
       }
       const to = viewFavouriteTarget(fav.table, fav.view);
       const list = viewLists[fav.table];
@@ -89,7 +93,7 @@ export function useFavourites(groupsOverride?: MenuGroup[]): UseFavourites {
         ? { fav, label: view.name, to, available: to !== null }
         : { fav, label: "Saved view", to: null, available: false };
     });
-  }, [stored, groups, viewLists]);
+  }, [stored, groups, providedLanding, labAccess, viewLists]);
 
   const save = useCallback(
     async (next: Favourite[]): Promise<boolean> => {

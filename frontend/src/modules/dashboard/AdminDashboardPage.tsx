@@ -12,7 +12,7 @@ import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
 import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import { SummaryTiles, type SummaryTile } from "../../components/configHierarchy/SummaryTiles";
 import { PageCard } from "../../components/PageCard";
-import { useMenuGroups } from "../../hooks/useMenuGroups";
+import { useLandingSections, useMenuGroups } from "../../hooks/useMenuGroups";
 import type { MenuItem } from "../../routes/menuConfig";
 import { DashboardStateGate } from "./components/DashboardStateGate";
 import { DashboardService } from "./services/DashboardService";
@@ -26,11 +26,13 @@ export function AdminDashboardPage() {
   const { t } = useTranslation("dashboard");
   const lab = useDashboardLab();
 
-  const menuItems = useMenuGroups().flatMap((g) => g.items);
+  const flattenMenu = (items: MenuItem[]): MenuItem[] =>
+    items.flatMap((item) => (item.children ? [item, ...flattenMenu(item.children)] : [item]));
+  const menuItems = [...flattenMenu(useMenuGroups().flatMap((g) => g.items)), ...useLandingSections()];
   const configPath = lab.isPhyschem ? "/sections/physicochemical-configuration" : "/sections/microbiology-configuration";
   const tools = ["/admin/users", "/admin/roles", "/admin/audit", "/reports", configPath]
     .map((path) => menuItems.find((item) => item.path === path))
-    .filter((item): item is MenuItem => !!item);
+    .filter((item): item is MenuItem & { path: string } => Boolean(item?.path));
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [kpis, setKpis] = useState<KpiDeltas | null>(null);

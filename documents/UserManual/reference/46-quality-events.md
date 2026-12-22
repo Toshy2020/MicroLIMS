@@ -12,7 +12,7 @@ Find quality records, filter them, and open one.
 Requires the *Quality View* permission (`Quality.View`). By default this is held by Section Head, Reviewer, Analyst, QC Manager and QA. Users only see the records the server allows them to read: site-wide records and records in laboratory sections they may read. An Analyst who holds none of the wider quality permissions sees only the records they raised, own, or hold an action in.
 
 #### What you see
-- In the sidebar group **QUALITY & COMPLIANCE**, the entry **Quality Events** (`/quality`).
+- In the sidebar group **REVIEW & QUALITY**, the entry **Quality Events** (`/quality`).
 - Title **Quality Events** and the subtitle "Deviations, CAPAs, change controls and complaints with their approval path."
 - Two buttons in the page header, shown only to users who may create the record:
   - **Propose change control** (requires *Quality Raise*, `Quality.Raise`).

@@ -30,7 +30,7 @@ Requires the *Manage items* permission (by default: Section Head, System Adminis
 
 #### How to use it
 ##### Creating an item
-1. Open **General Laboratory Configuration** > **Items**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Items**.
 2. Click **Add Item**.
 3. Enter the **Item Name** and the **Item Code**.
 4. Optionally enter the **SOP Number**.
@@ -292,7 +292,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Creating a microbiology test
-1. Open **Laboratories** > **Microbiology Configuration** > **Test Master**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Test Master**.
 2. Click **Add Test**.
 3. Enter the **Code** and **Display Name**.
 4. Select the **Section** and the **Workflow Type** (**Count Test** or **Observation**).
@@ -385,7 +385,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 ![SS-314: Physicochemical Test Master Add/Edit Dialog](../../Screenshots/ss-314-physchem-test-master.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **FP Test Master** (or **RM & PM Test Master**).
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **FP Test Master** (or **RM & PM Test Master**).
 2. Click **Add Test**.
 3. Enter the **Code** and **Display Name** and choose the **Section**.
 4. Choose the **Workflow Type** and check the **Equation Type**.

@@ -31,7 +31,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** For Growth Promotion, entering only a minimum recovery causes every challenge to evaluate as NonConform and the lot to be rejected; leaving the minimum empty causes every challenge to evaluate as Conform. (GAP-505, GAP-903)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Media Configurations**. The page title is **Media Configurations**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Master Data**, then **Master Testing Materials**, and choose the tab **Culture Media**. The page title is **Media Configurations**.
 - Left panel: **Configured Media ({n})**, a search box with a reset control, and the button **Add Media Product**.
 - Product workspace (after you select a product):
   - **Overview** tab: tiles **Media code** (with the button **Change code**, shown to Section Heads only), **Lot number format** (for example 01 and 02 after the code, then the year), **Configurations** and **Stock batches**.
@@ -132,7 +132,7 @@ Requires the *Media Lot Preparation* permission (by default: Section Head, Revie
 > **Note for reviewers:** The expiry date, pH, weight, volume and autoclave values are typed by the user. The system checks that they are filled in but does not check ranges or a shelf life. (GAP-509, GAP-515)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Laboratory**, then **Media Preparation & Evaluation**. The page has the tabs **Media Lots** and **Approved Media**, and the button **Prepare New Media Lot**.
+- In the menu, open **LABORATORY**, then **Preparation**, then **Media Preparation & Evaluation**. The page has the tabs **Media Lots** and **Approved Media**, and the button **Prepare New Media Lot**.
 - The dialog **Prepare New Media Lot** has:
   - **Dehydrated Media Stock (Inventory) \*** (only in-stock dehydrated media; items not linked to a media product are disabled);
   - **Total Weight (g) \*** and **Total Volume \***;

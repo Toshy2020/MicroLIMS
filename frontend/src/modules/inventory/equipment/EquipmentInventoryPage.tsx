@@ -21,6 +21,7 @@ import { useTableState } from "../../../components/lab/table/useTableState";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
 import { LabScopeNotice } from "../../../components/LabScopeNotice";
+import { LabScopeSelect } from "../../../components/LabScopeSelect";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { serverMessage } from "../../../utils/errorMessage";
 import { useTranslation } from "../../../i18n";
@@ -159,13 +160,19 @@ export function EquipmentInventoryPage() {
     })),
     [availableCodes, sections, myLabs.labs]
   );
-  const selectScope = (nextCode: string) => {
+  // A choice is a step the Back button undoes; correcting an address that names an unavailable
+  // laboratory replaces it, so Back does not return to the refusal.
+  const selectScope = (nextCode: string | null, replace = false) => {
     requestFocusHeading();
     setSearchParams((prev) => {
       const copy = new URLSearchParams(prev);
-      copy.set("lab", nextCode);
+      if (nextCode) {
+        copy.set("lab", nextCode);
+      } else {
+        copy.delete("lab");
+      }
       return copy;
-    }, { replace: true });
+    }, { replace });
   };
   const retryScope = () => {
     requestFocusHeading();
@@ -421,7 +428,7 @@ export function EquipmentInventoryPage() {
       <LabPage title={t("equipment.page.title")} subtitle={t("equipment.page.subtitle")}>
         {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
         {scopeUnavailable && requestedLab && (
-          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={selectScope} />
+          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={(code) => selectScope(code, true)} />
         )}
         {scopeEmpty && <LabScopeNotice kind="empty" />}
       </LabPage>
@@ -445,8 +452,14 @@ export function EquipmentInventoryPage() {
           kpis={
             <>
               {scopeReady && (
-                <Box sx={{ mb: 1 }}>
+                <Box sx={{ mb: 1, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
                   <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />
+                  <LabScopeSelect
+                    value={labParam}
+                    options={scopeOptions}
+                    allLabel={t(viewsEverySection ? "scope.allLabs" : "scope.allAssigned", { ns: "common" })}
+                    onChange={(code) => selectScope(code)}
+                  />
                 </Box>
               )}
               {/* Tabs Navigation: Equipment Register vs Active Equipment */}

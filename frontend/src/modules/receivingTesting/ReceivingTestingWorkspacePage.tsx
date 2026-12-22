@@ -66,6 +66,7 @@ import { assignedAnalystNames } from "../receiving/utils/assignedAnalysts";
 
 // Testing Workspace Components & Dialogs
 import { SampleCard as WorkspaceSampleCard, TestOrderSummary as WorkspaceTestOrderSummary } from "../testingWorkspace/types/workspaceTypes";
+import { refreshStep } from "../testingWorkspace/hooks/useTestStepQuickAction";
 import { SampleTableRow } from "../testingWorkspace/SampleTableRow";
 import { SampleCardView } from "../testingWorkspace/SampleCardView";
 import { SampleKanbanView } from "../testingWorkspace/SampleKanbanView";
@@ -1617,6 +1618,8 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           // does not announce our own change (a signal from another tab still does).
           if (activeSampleForTest) noteOwnSave("sample", activeSampleForTest.sampleId);
           if (activeTest) noteOwnSave("testOrder", activeTest.testOrderId);
+          // The dialog may have changed the step (a stage change); the card must read it again.
+          if (activeTest) refreshStep(activeTest.testOrderId);
           setActiveTest(null);
           setActiveSampleForTest(null);
           loadRecords(true);

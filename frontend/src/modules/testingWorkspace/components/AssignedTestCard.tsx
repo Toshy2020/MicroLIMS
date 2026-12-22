@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useCallback, useState, useEffect, useId, useMemo, useRef } from "react";
 import {
   Paper,
   Box,
@@ -32,6 +32,12 @@ interface AssignedTestCardProps {
   sample: WorkspaceSampleCard;
   onTestClick: (test: TestOrderSummary, sample: WorkspaceSampleCard) => void;
   onActionComplete: () => void;
+}
+
+// Keys typed inside the open drawer are the drawer's, except Escape: it must
+// still reach parent handlers (dialogs, overlays) that close on it.
+function stopKeysExceptEscape(e: React.KeyboardEvent) {
+  if (e.key !== "Escape") e.stopPropagation();
 }
 
 // Closed test states come from the backend (WorkflowStateResolver). A closed
@@ -81,14 +87,32 @@ export function AssignedTestCard({
   const awaitingPreparation = sample.preparationStatus === "NeedsPreparation" && !test.skipsPreparation;
 
   const [expanded, setExpanded] = useState(false);
-  const [optimisticIncubating, setOptimisticIncubating] = useState(false);
-  const [optimisticDetails, setOptimisticDetails] = useState<{
-    mediaName: string;
-    incCode: string;
-    endUtc?: string;
-  } | null>(null);
+  const [trackedTestOrderId, setTrackedTestOrderId] = useState(test.testOrderId);
+  if (trackedTestOrderId !== test.testOrderId) {
+    // The card now shows another test order: its drawer starts closed.
+    setTrackedTestOrderId(test.testOrderId);
+    setExpanded(false);
+  }
 
   const [nowMs, setNowMs] = useState<number>(Date.now());
+  const drawerId = useId();
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const openWorkflowRef = useRef<HTMLButtonElement | null>(null);
+  const checkButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // Focus must never fall to the document body when the control that had it
+  // goes away. It moves only when it was inside the drawer (or nowhere); a user
+  // who has moved elsewhere keeps their place.
+  const focusIsFree = useCallback(() => {
+    const active = document.activeElement;
+    return !active || active === document.body || Boolean(drawerRef.current?.contains(active));
+  }, []);
+  const moveFocusToCard = useCallback(() => {
+    if (!focusIsFree()) return;
+    const target = openWorkflowRef.current && !openWorkflowRef.current.disabled ? openWorkflowRef.current : cardRef.current;
+    target?.focus();
+  }, [focusIsFree]);
 
   // For closed tests and tests past result entry, dynamicBadge and centerText
   // return before reading any step data, so their current step isn't fetched.
@@ -101,8 +125,11 @@ export function AssignedTestCard({
 
   const {
     loading,
+    lookupsLoading,
     submitting,
+    checking,
     error,
+    reload,
     step,
     requiresMediaSetup,
     matchingMedia,
@@ -112,15 +139,17 @@ export function AssignedTestCard({
     setSelectedMediaId,
     selectedIncubatorId,
     setSelectedIncubatorId,
+    startOutcome,
+    startBlocked,
+    refreshStartStatus,
+    dismissStartMessage,
     stage1TempMin,
     stage1TempMax,
     stage1IncMinHours,
-    stage1IncMaxHours,
     isIncubating,
     activeIncubation,
     remainingSeconds,
     incubationEndUtc,
-    openIncubationRow,
     ctaLabel,
     handleStartIncubation
   } = useTestStepQuickAction({
@@ -130,6 +159,7 @@ export function AssignedTestCard({
     enabled: !stepDataUnused,
     refreshKey: `${test.status}|${test.workflowState ?? ""}|${test.workflowStatus ?? ""}`,
     onSuccess: () => {
+      moveFocusToCard();
       setExpanded(false);
       onActionComplete();
     }
@@ -138,37 +168,41 @@ export function AssignedTestCard({
   const unit = sample.category === "EnvironmentalMonitoring" ? t("assignedCard.unitRooms") : t("assignedCard.unitParts");
   const locationLabel = test.locationCount > 0 ? ` (${test.locationCount} ${unit})` : "";
 
-  // Effective incubation state (combines server status with optimistic update)
-  const isServerIncubating = isIncubating ||
+  // Incubation state comes only from the server (step data and the test's
+  // workflow state). Nothing is shown as incubating before the server confirms it.
+  const effectiveIsIncubating = isIncubating ||
     test.workflowState === "TSB_INCUBATING" ||
     test.workflowState === "COUNT_INCUBATING" ||
     test.workflowState === "INCUBATING" ||
     test.workflowState === "DOWNSTREAM_INCUBATING";
 
-  const effectiveIsIncubating = optimisticIncubating || isServerIncubating;
-
-  // Real-time ticking interval while incubating
+  // Real-time ticking interval while incubating. The clock is read again the
+  // moment incubation begins, so a card that has been open for a long time does
+  // not count down from its mount time.
   useEffect(() => {
     if (!effectiveIsIncubating) return;
+    setNowMs(Date.now());
     const interval = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(interval);
   }, [effectiveIsIncubating]);
 
-  // Dynamic remaining seconds calculation (ticks down live every second)
-  const dynamicRemainingSeconds = useMemo(() => {
-    const endUtc = optimisticDetails?.endUtc || incubationEndUtc || activeIncubation?.incubationEndUtc;
+  // Remaining seconds from the server's end time (ticks down live every
+  // second). null = the server gave no usable end time: unknown, never "done".
+  const dynamicRemainingSeconds = useMemo<number | null>(() => {
+    const endUtc = incubationEndUtc || activeIncubation?.incubationEndUtc;
     if (endUtc) {
       const endMs = new Date(endUtc).getTime();
-      const diffSec = Math.floor((endMs - nowMs) / 1000);
-      return Math.max(0, diffSec);
+      if (!Number.isNaN(endMs)) {
+        return Math.max(0, Math.floor((endMs - nowMs) / 1000));
+      }
     }
-    if (remainingSeconds > 0) {
+    if (remainingSeconds != null && remainingSeconds > 0) {
       return remainingSeconds;
     }
-    return 0;
-  }, [optimisticDetails, incubationEndUtc, activeIncubation, nowMs, remainingSeconds]);
+    return null;
+  }, [incubationEndUtc, activeIncubation, nowMs, remainingSeconds]);
 
   // Dynamic Badge resolution: distinguish between media/incubator setup vs actual result entry
   const dynamicBadge = useMemo(() => {
@@ -190,7 +224,7 @@ export function AssignedTestCard({
       return { status: "PendingReview", label: t("assignedCard.badge.pendingReview") };
     }
     if (effectiveIsIncubating) {
-      const endUtc = optimisticDetails?.endUtc || incubationEndUtc || activeIncubation?.incubationEndUtc;
+      const endUtc = incubationEndUtc || activeIncubation?.incubationEndUtc;
       if (endUtc && nowMs >= new Date(endUtc).getTime()) {
         if (test.workflowState === "TSB_INCUBATING" || test.usesSharedTsb || step?.stepType === "BrothEnrichment" || step?.stepType === "SelectiveBroth") {
           return { status: "Ready: Plating", label: t("assignedCard.badge.readyPlating") };
@@ -209,9 +243,7 @@ export function AssignedTestCard({
 
       // 2. Selective Plating step
       if (step.stepType === "SelectivePlating") {
-        const isPlatingIncComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0) ||
-          (test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup);
+        const isPlatingIncComplete = test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup;
 
         if (isPlatingIncComplete) {
           return { status: "EnterResult", label: t("assignedCard.badge.enterResult") };
@@ -221,9 +253,7 @@ export function AssignedTestCard({
 
       // 3. Plate Count step (TAMC, TYMC, etc.)
       if (step.stepType === "PlateCount") {
-        const isCountIncComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0) ||
-          (test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup);
+        const isCountIncComplete = test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup;
 
         if (isCountIncComplete) {
           return { status: "EnterResult", label: t("assignedCard.badge.enterResult") };
@@ -233,12 +263,8 @@ export function AssignedTestCard({
 
       // 4. Confirmatory Plating step
       if (step.stepType === "ConfirmatoryPlating") {
-        const isConfComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0);
-
-        if (isConfComplete) {
-          return { status: "EnterResult", label: t("assignedCard.badge.enterResult") };
-        }
+        // An open incubation is handled above (effectiveIsIncubating); here the
+        // confirmatory plating has not been started.
         return { status: "Ready: Confirmatory", label: t("assignedCard.badge.readyConfirmatory") };
       }
 
@@ -261,12 +287,9 @@ export function AssignedTestCard({
     test,
     step,
     effectiveIsIncubating,
-    optimisticDetails,
     incubationEndUtc,
     activeIncubation,
     nowMs,
-    openIncubationRow,
-    dynamicRemainingSeconds,
     requiresMediaSetup,
     t
   ]);
@@ -291,26 +314,30 @@ export function AssignedTestCard({
     }
 
     if (effectiveIsIncubating) {
-      const mediaLabel = optimisticDetails?.mediaName || activeIncubation?.mediaName || openIncubationRow?.lotNumber || permittedMaterialNames || t("assignedCard.center.mediaFallback");
-      const incLabel = optimisticDetails?.incCode || activeIncubation?.incubatorName || openIncubationRow?.incubatorName || "";
+      // Medium, incubator and temperature of a running incubation come from its
+      // open server row only; a value the server did not send is left out, and a
+      // configured medium or range is never shown as the one in use.
+      const mediaLabel = activeIncubation?.mediaName ?? "";
+      const incLabel = activeIncubation?.incubatorName ?? "";
       const incSuffix = incLabel ? ` (${incLabel})` : "";
-      const tempRange = stage1TempMin > 0 ? ` · ${stage1TempMin}–${stage1TempMax}°C` : "";
-      const summary = `${mediaLabel}${tempRange}`;
+      const setTemp = activeIncubation?.incubatorSetTemp;
+      const summary = [mediaLabel, setTemp != null ? `${setTemp}°C` : ""].filter(Boolean).join(" · ");
 
-      if (dynamicRemainingSeconds > 0) {
-        return `⏳ ${summary} · ${formatDuration(dynamicRemainingSeconds)}${incSuffix}`;
+      if (dynamicRemainingSeconds != null && dynamicRemainingSeconds > 0) {
+        return `⏳ ${[summary, formatDuration(dynamicRemainingSeconds)].filter(Boolean).join(" · ")}${incSuffix}`;
       }
 
       // Check if endUtc has actually passed
-      const endUtc = optimisticDetails?.endUtc || incubationEndUtc || activeIncubation?.incubationEndUtc;
+      const endUtc = incubationEndUtc || activeIncubation?.incubationEndUtc;
       if (endUtc && nowMs >= new Date(endUtc).getTime()) {
         if (test.workflowState === "TSB_INCUBATING" || test.usesSharedTsb || step?.stepType === "BrothEnrichment" || step?.stepType === "SelectiveBroth") {
-          return t("assignedCard.center.incubationCompleteDownstream", { summary, incSuffix });
+          return t("assignedCard.center.incubationCompleteDownstream", { summary: summary || test.testCode, incSuffix });
         }
-        return t("assignedCard.center.incubationComplete", { summary, incSuffix });
+        return t("assignedCard.center.incubationComplete", { summary: summary || test.testCode, incSuffix });
       }
 
-      return t("assignedCard.center.incubationInProgress", { summary, incSuffix });
+      if (!summary && !incSuffix) return t("assignedCard.center.incubationNeutral");
+      return t("assignedCard.center.incubationInProgress", { summary: summary || test.testCode, incSuffix });
     }
 
     // When step is ready for action:
@@ -322,9 +349,7 @@ export function AssignedTestCard({
 
       // 2. Selective Plating
       if (step.stepType === "SelectivePlating") {
-        const isPlatingIncComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0) ||
-          (test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup);
+        const isPlatingIncComplete = test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup;
 
         if (isPlatingIncComplete) {
           return t("assignedCard.center.readyGrowthObservation", { stepName: step.stepName });
@@ -334,9 +359,7 @@ export function AssignedTestCard({
 
       // 3. Plate Count
       if (step.stepType === "PlateCount") {
-        const isCountIncComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0) ||
-          (test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup);
+        const isCountIncComplete = test.workflowState === "AWAITING_RESULTS" && !requiresMediaSetup;
 
         if (isCountIncComplete) {
           return t("assignedCard.center.readyColonyCount");
@@ -349,12 +372,6 @@ export function AssignedTestCard({
 
       // 4. Confirmatory Plating
       if (step.stepType === "ConfirmatoryPlating") {
-        const isConfComplete = openIncubationRow?.status === "Complete" ||
-          (openIncubationRow && dynamicRemainingSeconds <= 0);
-
-        if (isConfComplete) {
-          return t("assignedCard.center.readyConfirmatoryReadings");
-        }
         return t("assignedCard.center.readyConfirmatoryPlating", { stepName: step.stepName });
       }
 
@@ -378,9 +395,7 @@ export function AssignedTestCard({
     return t("assignedCard.center.nextStep", { stepLabel });
   }, [
     effectiveIsIncubating,
-    optimisticDetails,
     activeIncubation,
-    openIncubationRow,
     permittedMaterialNames,
     stage1TempMin,
     stage1TempMax,
@@ -394,59 +409,92 @@ export function AssignedTestCard({
     t
   ]);
 
+  // The card opens the workflow only where the Open Workflow button would.
   const handleCardClick = () => {
+    if (awaitingPreparation) return;
     onTestClick(test, sample);
   };
 
   const handleToggleExpand = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // Closed while a request runs, a refusal would go unseen.
+    if (submitting) return;
+    if (expanded) dismissStartMessage();
     setExpanded((prev) => !prev);
   };
 
-  const onExecuteQuickAction = async () => {
-    const chosenMedia = matchingMedia.find((m) => m.id === selectedMediaId);
-    const chosenInc = matchingIncubators.find((i) => i.id === selectedIncubatorId);
-
-    // Estimated only from the chosen medium's Test Master window; the server's
-    // real end time replaces it below. No guessed default when unconfigured.
-    const estimatedEndUtc = stage1IncMaxHours > 0
-      ? new Date(Date.now() + stage1IncMaxHours * 3600 * 1000).toISOString()
-      : undefined;
-
-    // Optimistic UI state flip with live estimated end time
-    setOptimisticIncubating(true);
-    setOptimisticDetails({
-      mediaName: chosenMedia?.lotNumber || permittedMaterialNames || t("assignedCard.center.mediaFallback"),
-      incCode: chosenInc?.code || t("assignedCard.center.incubatorFallback"),
-      endUtc: estimatedEndUtc
-    });
-    setExpanded(false);
-
-    try {
-      const started = await handleStartIncubation();
-
-      // A refusal must never leave the optimistic state standing: showing a
-      // countdown for an incubation that was never created is the one failure
-      // this card must not have. Treat "no incubation came back" as a failure
-      // as well, so this does not depend solely on the hook throwing.
-      if (!started) {
-        setOptimisticIncubating(false);
-        setOptimisticDetails(null);
-        return;
-      }
-
-      if (started.expectedReadingAt || started.incubationEndUtc) {
-        const actualEndUtc = started.expectedReadingAt || started.incubationEndUtc;
-        setOptimisticDetails((prev) => (prev ? { ...prev, endUtc: actualEndUtc } : null));
-      }
-    } catch {
-      setOptimisticIncubating(false);
-      setOptimisticDetails(null);
+  // Setup is no longer needed once the server shows an incubation (or the step
+  // moved on): the drawer closes and focus goes to a control that still exists.
+  useEffect(() => {
+    if (expanded && step && !requiresMediaSetup) {
+      moveFocusToCard();
+      setExpanded(false);
     }
-  };
+  }, [expanded, step, requiresMediaSetup, moveFocusToCard]);
+
+  // A blocked start offers one way forward; move to it when it appears, unless
+  // the user has gone elsewhere. Each new outcome (also a repeated failed
+  // check) is a new announcement.
+  const outcomeId = startOutcome?.id;
+  useEffect(() => {
+    if (outcomeId != null && startBlocked && focusIsFree()) checkButtonRef.current?.focus();
+  }, [outcomeId, startBlocked, focusIsFree]);
+
+  const outcomeNode = startOutcome ? (
+    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+      <Box key={startOutcome.id} role="alert">
+        {startOutcome.kind === "differentStart" && startOutcome.message && (
+          <Typography sx={{ fontSize: 12, color: "error.main" }}>{startOutcome.message}</Typography>
+        )}
+        <Typography sx={{ fontSize: 12, color: startOutcome.kind === "notRecordedConfirmed" ? "text.secondary" : "error.main" }}>
+          {startOutcome.kind === "refused"
+            ? startOutcome.message
+            : startOutcome.kind === "differentStart"
+            ? t("quickAction.differentStart", { lot: startOutcome.lot ?? "-", incubator: startOutcome.incubator ?? "-" })
+            : startOutcome.kind === "notRecordedYet"
+            ? t("quickAction.notRecordedYet")
+            : startOutcome.kind === "notRecordedConfirmed"
+            ? t("quickAction.stillNotRecorded")
+            : startOutcome.kind === "savedNotRefreshed"
+            ? t("quickAction.savedNotRefreshed")
+            : t("quickAction.unconfirmed")}
+        </Typography>
+      </Box>
+      {startBlocked && (
+        <Button
+          ref={checkButtonRef}
+          size="small"
+          variant="outlined"
+          data-no-row-click="true"
+          aria-disabled={submitting ? true : undefined}
+          onClick={() => void refreshStartStatus()}
+          sx={{ fontSize: 12, textTransform: "none", py: 0, px: 1 }}
+        >
+          {startOutcome.kind === "savedNotRefreshed" ? t("quickAction.refresh") : t("quickAction.checkAgain")}
+        </Button>
+      )}
+      {(startOutcome.kind === "refused" || startOutcome.kind === "differentStart" || startOutcome.kind === "notRecordedConfirmed") && !expanded && (
+        <Button
+          size="small"
+          variant="text"
+          data-no-row-click="true"
+          onClick={dismissStartMessage}
+          sx={{ fontSize: 12, textTransform: "none", py: 0, px: 1 }}
+        >
+          {t("quickAction.dismiss")}
+        </Button>
+      )}
+    </Box>
+  ) : null;
+  const quickSetupAria = t("assignedCard.quickSetupAria", { testCode: test.testCode, orderId: test.testOrderId });
+  const busyAria = t("assignedCard.quickSetupBusyAria", { testCode: test.testCode, orderId: test.testOrderId });
+  const selectionsLocked = submitting || startBlocked;
+  const outcomeInDrawer = expanded && requiresMediaSetup;
+  const showDrawerLoading = !submitting && !startOutcome && (lookupsLoading || (loading && !requiresMediaSetup));
 
   return (
     <Paper
+      ref={cardRef}
       elevation={0}
       data-no-row-click="true"
       onClick={handleCardClick}
@@ -521,6 +569,7 @@ export function AssignedTestCard({
                 needs a wrapper that still does. */}
             <span>
               <Button
+                ref={openWorkflowRef}
                 size="small"
                 variant="text"
                 data-no-row-click="true"
@@ -562,10 +611,14 @@ export function AssignedTestCard({
           )}
           {/* Chevron button: 24x24px. Shown when step requires media lot + incubator setup */}
           {!effectiveIsIncubating && test.status !== "Approved" && requiresMediaSetup && !awaitingPreparation && (
-            <Tooltip title={expanded ? t("assignedCard.closeQuickSetup") : t("assignedCard.openQuickSetup")}>
+            <Tooltip title={submitting ? busyAria : expanded ? t("assignedCard.closeQuickSetup") : t("assignedCard.openQuickSetup")}>
               <IconButton
                 size="small"
                 data-no-row-click="true"
+                aria-label={submitting ? busyAria : quickSetupAria}
+                aria-expanded={expanded}
+                aria-controls={expanded ? drawerId : undefined}
+                aria-disabled={submitting ? true : undefined}
                 onClick={handleToggleExpand}
                 sx={{
                   width: 24,
@@ -590,12 +643,17 @@ export function AssignedTestCard({
         </Box>
       </Box>
 
-      {/* 2. Temporary Quick-Action Drawer */}
-      <Collapse in={expanded} timeout="auto" unmountOnExit>
+      {startOutcome && !outcomeInDrawer && <Box sx={{ mt: 0.5 }}>{outcomeNode}</Box>}
+
+      {/* 2. Temporary Quick-Action Drawer. The click is stopped on the Collapse itself so
+          no part of the open drawer, its padding included, opens the workflow. */}
+      <Collapse in={expanded} timeout="auto" unmountOnExit onClick={(e) => e.stopPropagation()}>
         <Box
+          id={drawerId}
+          ref={drawerRef}
           data-no-row-click="true"
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={stopKeysExceptEscape}
           sx={{
             mt: 1,
             pt: 1,
@@ -603,20 +661,33 @@ export function AssignedTestCard({
             borderColor: "divider"
           }}
         >
-          {loading ? (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.5 }}>
-              <CircularProgress size={14} />
+          {showDrawerLoading ? (
+            <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.5 }}>
+              <CircularProgress size={14} aria-hidden="true" />
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                 {t("assignedCard.loadingRequirements")}
               </Typography>
             </Box>
-          ) : error ? (
-            <Box sx={{ py: 0.5 }}>
-              <Typography sx={{ fontSize: 12, color: "error.main" }}>
-                {error}
-              </Typography>
+          ) : (
+            <>
+          {error && (
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, py: 0.5 }}>
+              <Box role="alert">
+                <Typography sx={{ fontSize: 12, color: "error.main" }}>{error}</Typography>
+              </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                data-no-row-click="true"
+                onClick={reload}
+                sx={{ fontSize: 12, textTransform: "none", py: 0, px: 1 }}
+              >
+                {t("quickAction.retry")}
+              </Button>
             </Box>
-          ) : requiresMediaSetup ? (
+          )}
+          {requiresMediaSetup ? (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
             <Box
               sx={{
                 display: "flex",
@@ -625,11 +696,14 @@ export function AssignedTestCard({
                 gap: 1
               }}
             >
-              {/* Media Lot Dropdown (height: 28px) */}
+              {/* Media Lot Dropdown (height: 28px). Read-only, not disabled, while a request
+                  runs or Start is blocked, so keyboard focus is never dropped. */}
               <Select<number | "">
                 size="small"
                 displayEmpty
                 data-no-row-click="true"
+                readOnly={selectionsLocked}
+                SelectDisplayProps={selectionsLocked ? { "aria-disabled": true } : undefined}
                 value={selectedMediaId}
                 onChange={(e) => setSelectedMediaId(e.target.value === "" ? "" : Number(e.target.value))}
                 sx={{
@@ -662,6 +736,8 @@ export function AssignedTestCard({
                 size="small"
                 displayEmpty
                 data-no-row-click="true"
+                readOnly={selectionsLocked}
+                SelectDisplayProps={selectionsLocked ? { "aria-disabled": true } : undefined}
                 value={selectedIncubatorId}
                 onChange={(e) => setSelectedIncubatorId(e.target.value === "" ? "" : Number(e.target.value))}
                 sx={{
@@ -689,24 +765,44 @@ export function AssignedTestCard({
                 )}
               </Select>
 
-              {/* Primary Action Button (height: 28px) */}
+              {/* Primary Action Button (height: 28px). aria-disabled, not disabled, while a
+                  request runs or Start is blocked: the click guards live in the hook. */}
               <Button
                 size="small"
                 variant="contained"
                 data-no-row-click="true"
-                disabled={!selectedMediaId || !selectedIncubatorId || submitting}
-                onClick={onExecuteQuickAction}
+                disabled={!selectedMediaId || !selectedIncubatorId}
+                aria-disabled={selectionsLocked ? true : undefined}
+                onClick={() => void handleStartIncubation()}
                 sx={{
                   height: 28,
                   fontSize: 12,
                   fontWeight: 700,
                   textTransform: "none",
                   px: 1.5,
-                  whiteSpace: "nowrap"
+                  whiteSpace: "nowrap",
+                  "&[aria-disabled='true']": {
+                    bgcolor: "action.disabledBackground",
+                    color: "action.disabled",
+                    boxShadow: "none"
+                  }
                 }}
               >
-                {submitting ? t("assignedCard.starting") : ctaLabel}
+                {submitting && !checking ? t("assignedCard.starting") : ctaLabel}
               </Button>
+            </Box>
+            {/* Always mounted so assistive technology announces the pending text when it appears. */}
+            <Box role="status" aria-live="polite">
+              {submitting && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <CircularProgress size={14} aria-hidden="true" />
+                  <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                    {checking ? t("quickAction.checkingStatus") : t("quickAction.pendingStatus")}
+                  </Typography>
+                </Box>
+              )}
+            </Box>
+            {outcomeInDrawer && outcomeNode}
             </Box>
           ) : (
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 0.25 }}>
@@ -724,11 +820,13 @@ export function AssignedTestCard({
               </Button>
             </Box>
           )}
+            </>
+          )}
 
           <Box
             data-no-row-click="true"
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
+            onKeyDown={stopKeysExceptEscape}
             sx={{ mt: 1.5, display: "flex", flexDirection: "column", gap: 1 }}
           >
             <Box>

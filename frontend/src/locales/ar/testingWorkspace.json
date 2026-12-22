@@ -870,7 +870,6 @@
       "approved": "✓ معتمد ومكتمل",
       "reviewed": "✓ تمت المراجعة، بانتظار الاعتماد",
       "pendingReview": "سُجّلت النتيجة، بانتظار المراجعة",
-      "mediaFallback": "أوساط زرعية",
       "incubatorFallback": "الحاضنة",
       "incubationCompleteDownstream": "✓ {{summary}} · اكتملت حضانة وجاهز للإعداد اللاحق{{incSuffix}}",
       "incubationComplete": "⏳ {{summary}} · اكتملت حضانة{{incSuffix}}",
@@ -879,13 +878,13 @@
       "readyGrowthObservation": "جاهز لملاحظة النمو ({{stepName}})",
       "readyColonyCount": "جاهز لقراءات عدّ مستعمرة (CFU)",
       "nextWithSummary": "التالي: {{stepName}}{{summary}}",
-      "readyConfirmatoryReadings": "جاهز للقراءات التأكيدية",
       "readyConfirmatoryPlating": "جاهز للزرع التأكيدي ({{stepName}})",
       "readyBiochemical": "جاهز لنتيجة الاختبار الكيميائي الحيوي",
       "readySelectivePlating": "جاهز للزرع الانتقائي",
       "readyResultEntry": "جاهز لإدخال نتيجة",
       "incubationFallback": "حضانة",
-      "nextStep": "التالي: {{stepLabel}}"
+      "nextStep": "التالي: {{stepLabel}}",
+      "incubationNeutral": "حضانة جارية"
     },
     "prepTooltip": "أكمل تحضير العينة ووقّع عليه قبل بدء اختبار المختبر.",
     "openWorkflow": "فتح سير العمل",
@@ -901,7 +900,9 @@
     "noMatchingIncubator": "لا توجد حاضنة مطابقة",
     "starting": "جارٍ البدء...",
     "requiresFullWorkflow": "تتطلب الخطوة التفاعل مع سير العمل الكامل.",
-    "openWorkflowArrow": "فتح سير العمل ←"
+    "openWorkflowArrow": "فتح سير العمل ←",
+    "quickSetupAria": "إعداد سريع لاختبار {{testCode}}، طلب رقم {{orderId}}",
+    "quickSetupBusyAria": "إعداد سريع لاختبار {{testCode}}، طلب رقم {{orderId}}: لا يمكن الإغلاق أثناء تنفيذ طلب بدء الحضانة"
   },
   "groupedActions": {
     "noTestsStarted": "لم يبدأ أي اختبار (اختبارات). {{reasons}}",
@@ -1864,7 +1865,18 @@
     "startBrothIncubation": "بدء حضانة المرق",
     "startPlatingIncubation": "بدء حضانة الأطباق",
     "selectMediaAndIncubator": "يرجى اختيار تشغيلة أوساط زرعية وحاضنة.",
-    "startFailed": "تعذّر بدء الحضانة."
+    "startFailed": "تعذّر بدء الحضانة.",
+    "pendingStatus": "جارٍ بدء الحضانة. بانتظار تأكيد الخادم.",
+    "notRecordedYet": "لم يؤكد الخادم البدء، ولم تُسجَّل أي حضانة حتى الآن. قد يكون الطلب الأول لا يزال قيد المعالجة. تحقق مرة أخرى قبل البدء.",
+    "stillNotRecorded": "تم التحقق مرة أخرى: لا توجد حضانة مسجلة حتى الآن. تم الاحتفاظ باختياراتك. يمكنك البدء من جديد.",
+    "differentStart": "توجد حضانة جارية بالفعل بدأت باختيارات مختلفة: تشغيلة {{lot}}، الحاضنة {{incubator}}.",
+    "checkingStatus": "جارٍ التحقق من الحالة الحالية لدى الخادم.",
+    "dismiss": "إخفاء الرسالة",
+    "retry": "إعادة المحاولة",
+    "savedNotRefreshed": "تم حفظ بدء الحضانة، لكن تعذّر تحديث حالتها. اضغط «تحديث» لعرض الحالة الحالية.",
+    "unconfirmed": "تعذّر التأكد من بدء الحضانة. تحقق مرة أخرى قبل البدء.",
+    "refresh": "تحديث",
+    "checkAgain": "التحقق مرة أخرى"
   },
   "coa": {
     "loadFailed": "تعذّر تحميل شهادة التحليل."

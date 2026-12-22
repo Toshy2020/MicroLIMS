@@ -8,7 +8,7 @@ under "Rules for the builder". A builder never sees CLAUDE.md unless the brief t
 # <Batch id>: <one-line goal>
 
 **Worktree:** `<absolute path>`, branch `<branch>` (the lead creates it; the builder does no git).
-**Read first, in full:** `CLAUDE.md`; `docs/process/lessons-learned.md`; <the existing files the change touches: controller, service, entity configuration, tests>.
+**Read first, in full:** `CLAUDE.md`; `.claude/rules/testing.md` and `.claude/rules/<backend|frontend>.md` for the area (same authority as CLAUDE.md, not loaded automatically outside Claude Code); `docs/process/lessons-learned.md`; <the existing files the change touches: controller, service, entity configuration, tests>.
 
 ## Source of truth
 

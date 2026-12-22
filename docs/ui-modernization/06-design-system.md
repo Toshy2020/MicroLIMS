@@ -12,7 +12,7 @@ Every rule in CLAUDE.md §6, §8 and §9 stays binding. Where this document and 
 
 1. **The record is the unit.** A sample, test order, document or batch always shows the same header: identifier (monospace), status badge, key metadata, then the actions the server allows — in that order, on every screen.
 2. **Queues before menus.** The production data shows time is lost in review/approval queues (p50 41.7 h, `docs/ux-audit-2026-11-production-data.md` §3). Every role's home answers "what is waiting for me, and what is late?" first.
-3. **The server decides, the UI explains.** Gated actions show *why* they are locked (`GatedAction` + reason code). Status, times, results and limits are shown exactly as the server returned them — never estimated (CLAUDE.md §6.6).
+3. **The server decides, the UI explains.** Gated actions show *why* they are locked (`GatedAction` + reason code). Status, times, results and limits are shown exactly as the server returned them — never estimated (CLAUDE.md §6.5).
 4. **One way to do each thing.** One table family, one dialog family, one badge, one header, one empty state. A screen that needs something new extends the shared primitive.
 5. **Both themes are first-class.** Every token has a light and dark value that passes WCAG 2.2 AA (text ≥ 4.5:1, non-text ≥ 3:1). Print/CoA pages stay pinned to paper-light (CLAUDE.md §9.1).
 6. **Two densities, one design.** `office` (default) and `bench` change sizes, not structure. A screen must work in both.

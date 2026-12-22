@@ -5,7 +5,7 @@ description: Use before changing, moving, restyling, merging or removing any Mic
 
 # MicroLIMS GMP UI guardrails
 
-CLAUDE.md §1 (Frozen Principles), §3 (GMP invariants, Rule 3.3 audit & e-signatures), §4 (anti-fake tests) and §6.6 (no optimistic UI) are binding and win over this skill. This skill turns them into checks for UI work. The full per-screen inventory is `docs/ui-modernization/04-gmp-workflow-protection-matrix.md` — open it for the rows your change touches.
+CLAUDE.md §1 (Frozen Principles), §3 (GMP invariants, Rule 3.3 audit & e-signatures), §4 (anti-fake tests) and §6.5 (no optimistic UI) are binding and win over this skill. This skill turns them into checks for UI work. The full per-screen inventory is `docs/ui-modernization/04-gmp-workflow-protection-matrix.md` — open it for the rows your change touches.
 
 ## The one rule
 

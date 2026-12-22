@@ -102,4 +102,4 @@ All visible text through `t()`; new keys in `locales/en/*.json` and `locales/ar/
 - Adding a dependency, or `any`, or `eslint-disable`.
 - A frontend calculation of a result, limit, due time or status.
 - A route without the matching menu permission (or vice versa).
-- Optimistic display of a regulated state change (CLAUDE.md §6.6).
+- Optimistic display of a regulated state change (CLAUDE.md §6.5).

@@ -20,6 +20,7 @@ Sources for the first entries (2026-12-16): the last 400 commits on `main` (69 f
 | L4 | Tests collide on fixed data in the shared PostgreSQL database | Two tests creating laboratories with the same name; a QA signer left by one class breaking an access review test; a CSV test asserting `,4,` that failed once an ID reached 4 | Fixed literals in a database shared by every class in the run | `FixedTestDataRatchetTests` + `TestData.Unique(...)` (Rule 4.8). Assertions on IDs must use the real value, never a substring that a growing ID can match |
 | L5 | Multi-row `[PostgresTheory]` breaks CI's run-count check | R2 lesson | xUnit counts a skipped theory as one test | `PostgresTheoryRowTests` |
 | L6 | Organism names, direct clock calls, banned test patterns | Earlier rounds | Prose rules | `OrganismLiteralTests`, `ClockUsageTests`, `npm run debt:check` (these have not recurred) |
+| L12 | A check exists but is not running where the work happens | 2026-12-22 setup review: in cloud sessions `pwsh` and `dotnet-ef` were not installed and `core.hooksPath` was unset, so pushes were never gated; skills cited a "§6.6" rule that CLAUDE.md never contained | The gate relied on a manual step per clone; nothing reported its absence | `.claude/hooks/session_start.py` activates the hook in every Claude Code session and warns about missing tools; the cloud setup script installs them |
 
 ## Patterns still handled by discipline (candidates for a check)
 
@@ -38,3 +39,4 @@ Add a line per fix whose `Escaped-because:` reason is new or repeats a row above
 | Date | Commit / PR | Row | Escaped because |
 |---|---|---|---|
 | 2026-12-16 | (this change) | L1-L4 | Initial entries from the history review |
+| 2026-12-22 | Claude setup fixes | L12 | the gate's own prerequisites were never checked in a cloud session |

@@ -8,6 +8,8 @@ Perform a comprehensive code review and quality verification with Antigravity CL
 $ARGUMENTS
 
 ### Execution Instructions
+**Availability:** the `mcp__agy-bridge__*` tools exist only on the owner's Windows PC. If they are missing (every cloud session), do not look for a workaround: say so in one line, then run the built-in `/code-review` on the same scope and apply the criteria below.
+
 Do not run `agy -p` in the terminal: headless agy auto-denies any shell command that isn't already on its exact-match allowlist, so the run ends with no output.
 
 1. **Prepare the material yourself:** write the diff to a scratchpad file (e.g. `git diff main...HEAD > <scratchpad>/review.diff`) and list the changed files with `git diff --name-only`.

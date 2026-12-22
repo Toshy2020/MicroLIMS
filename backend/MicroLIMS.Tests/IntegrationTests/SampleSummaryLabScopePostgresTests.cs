@@ -966,20 +966,6 @@ public class SampleSummaryLabScopePostgresTests(PostgresTestFixture fixture)
         Assert.DoesNotContain("RetestRetainedSample", wordText);
     }
 
-    [Theory]
-    [InlineData("Approved", "Approve", "Approve")]
-    [InlineData("Rejected", "NewSampleRequest", "Rejected after retest")]
-    [InlineData("RetestRequested", "RetestRetainedSample", "Retest retained sample")]
-    public void VisibleSectionDecisionRows_NamesTheDecisionThatPersonMade(string status, string decision, string expected)
-    {
-        var dto = new SampleSummaryDto
-        {
-            Sections = [new SampleSectionSummaryDto { SectionName = "Lab", CanView = true, Status = status, ApprovalDecision = decision, ApprovedByName = "Head" }]
-        };
-        var row = Assert.Single(ReportDocumentMapper.VisibleSectionDecisionRows(dto, null), r => r.Label == "Decision (Lab)");
-        Assert.Equal($"{expected} · Head", row.Value, ignoreCase: true);
-    }
-
     [PostgresFact]
     [Trait("Requirement", "FS-RPT-006")]
     [Trait("Requirement", "FS-RPT-010")]

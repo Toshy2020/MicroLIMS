@@ -1761,6 +1761,7 @@
   "ReferenceList.ProductionStageNotFound": "Production Stage {{id}} not found.",
   "ReferenceList.SamplerExists": "Sampler \"{{name}}\" already exists.",
   "ReferenceList.SamplerNotFound": "Sampler {{id}} not found.",
+  "Report.ArchiveNeedsAllLaboratories": "You need access to all of this sample's laboratories to open its archived copy.",
   "Report.TrendingNumericOnly": "Trending is only available for numeric results. {{testCode}} produces qualitative results.",
   "Result.CountTestReadingMissingSample": "TestOrder {{testOrderId}} has no Sample - cannot project CountTestReading {{countTestReadingId}}.",
   "Result.CountTestReadingMissingTestOrder": "CountTestReading {{countTestReadingId}} has no TestOrder.",

@@ -82,6 +82,13 @@
       "manyFailed": "{{failed}} من {{total}} عبوات غير مطابقة"
     }
   },
+  "archivedCopies": {
+    "restricted": "نسخة مؤرشفة",
+    "restrictedHint": "يلزم أن تكون لديك صلاحية الوصول إلى جميع مختبرات هذه العينة لفتحها",
+    "download": "تنزيل",
+    "downloadLabel": "تنزيل {{name}}",
+    "unnamedCopy": "النسخة المؤرشفة {{id}}"
+  },
   "sampleSummary": {
     "signatureMeanings": {
       "Reviewed": "لقد راجعتُ بيانات الاختبار وأؤكد أنها كاملة ودقيقة.",

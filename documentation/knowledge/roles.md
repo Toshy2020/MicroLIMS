@@ -86,7 +86,7 @@
 - `Signatures.Manage` on SignaturesController class [src: backend/MicroLIMS.API/Controllers/SignaturesController.cs:L15, L25]. Default holders: System Administrator, Section Head.
 
 ### MOD-ARCHIVE-001 Archived records
-- `[Authorize]` class-level only; no permission and no per-record scope check in the controller [src: backend/MicroLIMS.API/Controllers/ArchivedRecordsController.cs:L16-L50]. REQUIRES CONFIRMATION (GAP-108 area) whether the sample's laboratory scope should apply.
+- `[Authorize]` class-level; no permission check. Sample archives follow laboratory scope in `ArchivedRecordAccessService` (all laboratories or Sections.ViewAll: list and download; some: list only; none: nothing); media and cryovial archives have no scope check (GAP-108 area).
 
 ### MOD-LEGACY-001 Legacy and redirect routes
 - No permission of its own; redirects run before permission checks on the target page.

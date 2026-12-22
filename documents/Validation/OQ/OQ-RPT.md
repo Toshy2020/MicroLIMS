@@ -4,7 +4,7 @@ Status **Draft — pending approval**
 
 Author: AI agent (Claude Haiku), draft from code. Not yet reviewed by QA.
 
-Reference the applicable approved site procedures and attach objective evidence for every executed step. Each test case covers one functional specification item (`FS-RPT-013` to `FS-RPT-028`). Where a case has a negative check, record the refusal shown and its code.
+Reference the applicable approved site procedures and attach objective evidence for every executed step. Each test case covers one functional specification item (`FS-RPT-013` to `FS-RPT-029`). Where a case has a negative check, record the refusal shown and its code.
 
 Test data: use fake placeholders only (for example "SMP-0001", "Product A", "Lot L-0001", "Analyst A"). Use a non-production database. For the scheduling and retention cases, set the clock or the schedule times in the test environment and record the values used.
 
@@ -499,6 +499,41 @@ Test data: use fake placeholders only (for example "SMP-0001", "Product A", "Lot
 | 4 | Delete a saved report that has a snapshot still within retention. | The snapshot is kept until the retention period ends. | | | |
 | 5 | Set the retention switch to off and let the job run. | No snapshot is deleted. | | | |
 | 6 | Force a failure during a batch deletion. | The whole batch is rolled back, including its audit entries. No snapshot is partly deleted. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+### OQ-RPT-17
+
+**ID:** OQ-RPT-17
+
+**Requirements:** URS-RPT-001
+
+**FS reference:** FS-RPT-029
+
+**Objective:** Verify that the archived copy of a sample report follows laboratory scope: opened only by a user who has access to all of the sample's laboratories, listed without detail for a user who has access to some, and not shown to a user who has access to none.
+
+**Preconditions and test data:** An approved sample "SMP-0001" tested in two laboratories, Laboratory A and Laboratory B, so that an archived copy exists. Users: "Analyst AB" with access to both laboratories, "Analyst A" with access to Laboratory A only, "Analyst B" with access to Laboratory B only, "Analyst C" with access to neither, and "QA Viewer" holding the permission to view all laboratory sections. A second sample "SMP-0002" tested in Laboratory A only. A sample "SMP-0003" whose laboratories cannot be determined, if the test environment can produce one.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | Sign in as "Analyst AB". Open the sample report of "SMP-0001". In the archived copies block, click Download. | The row shows the reason, the person, the date and the size. The PDF downloads. | | | |
+| 2 | Sign in as "QA Viewer" and repeat step 1. | The same row is shown and the PDF downloads. | | | |
+| 3 | Sign in as "Analyst A" and open the sample report of "SMP-0001". | The archived copies block shows a row "Archived copy" with its date and the text "You need access to all of this sample's laboratories to open it". The row shows no reason, person, file name, size or hash, and has no Download control. | | | |
+| 4 | As "Analyst A", request the download of the archived copy directly through the application programming interface (for example with a browser developer tool). | The request is refused with status 403 and the message "You need access to all of this sample's laboratories to open its archived copy." (code `Report.ArchiveNeedsAllLaboratories`). No file is returned. | | | |
+| 5 | Repeat steps 3 and 4 as "Analyst B". | The same result as for "Analyst A". | | | |
+| 6 | Sign in as "Analyst C". "Analyst C" cannot open the sample report page of "SMP-0001", so use a browser developer tool (or a REST client with the same sign-in) to list the archived copies of "SMP-0001" and to request the copy directly. | The list is empty. The direct request answers 404, with the same text as a request for an archive number that does not exist. | | | |
+| 7 | Sign in as "Analyst A" and open the sample report of "SMP-0002". Click Download. | The PDF downloads: "Analyst A" has access to every laboratory of this sample. | | | |
+| 8 | As "Analyst C", open the report of a media lot and of a cryovial batch that has an archived copy, and download the copy. | Both download as before; laboratory scope is not applied to these. | | | |
+| 9 | As "Analyst A", list and request the archived copy of "SMP-0003" with a browser developer tool (the report page is not available to a user without a readable laboratory). As "QA Viewer", list and request the same copy. | "Analyst A" gets an empty list and 404. "QA Viewer" can list and download it. | | | |
+| 10 | Check the audit trail after steps 1 to 9. | No entry records the download itself (known: downloads are not audited). The archived rows, their hashes and the audit entries written when the copies were made are unchanged. | | | |
 
 **Actual result:**
 

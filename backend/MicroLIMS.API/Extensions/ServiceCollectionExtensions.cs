@@ -121,6 +121,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ReviewGateService>();
         services.AddScoped<PendingArchiveFiles>();
         services.AddScoped<RecordArchiveService>();
+        services.AddScoped<ArchivedRecordAccessService>();
         services.AddScoped<MediaReleaseService>();
         services.AddScoped<MediaSummaryService>();
         services.AddScoped<MediaStorageService>();

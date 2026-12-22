@@ -1761,6 +1761,7 @@
   "ReferenceList.ProductionStageNotFound": "مرحلة الإنتاج {{id}} غير موجودة.",
   "ReferenceList.SamplerExists": "القائم بأخذ العينات \"{{name}}\" موجود بالفعل.",
   "ReferenceList.SamplerNotFound": "القائم بأخذ العينات {{id}} غير موجود.",
+  "Report.ArchiveNeedsAllLaboratories": "يلزم أن تكون لديك صلاحية الوصول إلى جميع مختبرات هذه العينة لفتح نسختها المؤرشفة.",
   "Report.TrendingNumericOnly": "الاتجاه متاح فقط للنتائج العددية. {{testCode}} ينتج نتائج نوعية.",
   "Result.CountTestReadingMissingSample": "لا يحتوي TestOrder {{testOrderId}} على عينة - لا يمكن إسقاط CountTestReading {{countTestReadingId}}.",
   "Result.CountTestReadingMissingTestOrder": "لا يحتوي CountTestReading {{countTestReadingId}} على TestOrder.",

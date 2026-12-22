@@ -203,15 +203,15 @@ Nothing further happens in the system. Printed copies are marked uncontrolled.
 Download the PDF copies saved when a sample became final.
 
 #### Who can use it
-Any signed-in user who opens the sample report. Downloading an archived copy needs only sign-in.
+Any signed-in user who opens the sample report. Whether you can open an archived copy of a sample depends on your laboratories: you need access to **all** of the laboratories the sample was tested in, or the permission to view all laboratory sections. If you have access to only some of them, the copy is listed but cannot be opened. If you have access to none of them, it is not listed.
 
 #### Before you start
 The sample must have reached a final decision, so that an archived copy exists, and you must open its printable sample report (§21.1).
 
-> **Note for reviewers:** Archived-record download has no laboratory scope check; a failed integrity check shows a warning message. (GAP-108, GAP-314)
+> **Note for reviewers:** A failed integrity check shows a warning message, not a block. (GAP-314) Archived copies of media lots and cryovial batches are not limited by laboratory. Opening an archived copy is not written to the audit trail.
 
 #### What you see
-On the sample summary report, the block **archived copies** with the text "Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view." Each row shows the reason (for example "Sample Approve", "Sample Reject", "Laboratory testing closed" or "Sample {outcome} (OOS resolved)") and a download control.
+On the sample summary report, the block **archived copies** with the text "Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view." Each row you may open shows the reason (for example "Sample Approve", "Sample Reject", "Laboratory testing closed" or "Sample {outcome} (OOS resolved)") and a download control. A row you may not open shows only "Archived copy", its date and the text "You need access to all of this sample's laboratories to open it", with no download control.
 
 > **Note for reviewers:** The label names the decision that closed the sample, not its final status. For a sample tested by more than one laboratory, a copy labelled 'Sample Approve' can belong to a sample whose final status is **Rejected**, because another laboratory rejected it earlier. Check the status on the record. (GAP-902)
 
@@ -221,16 +221,21 @@ On the sample summary report, the block **archived copies** with the text "Immut
 1. Open the sample's printable report (§21.1).
 2. Go to the **archived copies** block.
 3. Find the row for the decision you need.
-4. Click the download control.
+4. Click the download control. A row that says "You need access to all of this sample's laboratories to open it" has none: ask a person who has access to all of the sample's laboratories (a Section Head of one laboratory may be blocked too).
 5. If a warning appears, read it (see below).
 
 #### System behavior
 - A copy is saved when the sample becomes Approved or Rejected, when closing a laboratory's testing makes the sample final, and when a retest outcome resolves the original sample (see §18).
 - Each copy is saved with a hash, which is checked again on download.
+- The server decides what you may open. The laboratories counted are those the sample touches at the time you ask, not only those at the time the copy was made: laboratories whose tests were later replaced by a retest, laboratories where it was received, and laboratories added after the copy was made all count. A laboratory that is inactive cannot be read by anyone without the permission to view all laboratory sections, so a sample that touches one is limited for everyone else.
+- A laboratory whose only trace on the report is an approved "Not applicable" line does not count as one of the sample's laboratories (a decided exception).
+- If no laboratory of the sample can be determined, only a user with the permission to view all laboratory sections can open the copy.
 - If the check fails, the screen shows: "Warning: this archived copy failed its integrity check - the stored file no longer matches the hash recorded when it was signed. Do not treat it as authoritative; report this to a System Administrator."
 
 #### Errors
 - "The archived copies of this record could not be loaded. Reload the page to try again."
+- "You need access to all of this sample's laboratories to open its archived copy." The download was refused because you have access to only some of the sample's laboratories.
+- "Archived record {id} not found." The copy does not exist, you have no access to any laboratory of the sample, or no laboratory of the sample can be determined (then only a user who can view all laboratory sections can open it). All three look the same on purpose.
 - The integrity warning above.
 
 #### What happens next

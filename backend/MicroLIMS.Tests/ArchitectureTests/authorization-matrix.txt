@@ -48,8 +48,8 @@ AfterCleaningMasterDataController.UpdateMachinePart(Int32, UpdateMachinePartRequ
 AfterCleaningMasterDataController.UpdateMachinePartConfiguration(Int32, UpdateMachinePartConfigRequest, CancellationToken): SystemAdministrator,SectionHead
 ApiAccessLogController.Export(DataExportAuditService, TimeProvider, Nullable`1, CancellationToken): SystemAdministrator,Qa
 ApiAccessLogController.List(Nullable`1, Nullable`1, Int32, CancellationToken): SystemAdministrator,Qa
-ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ArchivedRecordsController.Download(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ArchivedRecordsController.GetForEntity(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AuditController.Export(AuditSearchRequest, CancellationToken): SystemAdministrator,SectionHead,Qa
 AuditController.Get(String, String): SystemAdministrator,SectionHead,Qa
 AuditController.GetLoginHistory(String, Int32, Nullable`1): SystemAdministrator,Qa

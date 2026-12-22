@@ -74,6 +74,13 @@
       "manyFailed": "{{failed}} of {{total}} containers do not comply"
     }
   },
+  "archivedCopies": {
+    "restricted": "Archived copy",
+    "restrictedHint": "You need access to all of this sample's laboratories to open it",
+    "download": "Download",
+    "downloadLabel": "Download {{name}}",
+    "unnamedCopy": "archived copy {{id}}"
+  },
   "sampleSummary": {
     "signatureMeanings": {
       "Reviewed": "I have reviewed the test data and confirm it is complete and accurate.",

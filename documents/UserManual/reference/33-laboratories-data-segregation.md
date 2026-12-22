@@ -30,7 +30,7 @@ Inside the Physicochemical Laboratory an assignment can carry an area: **FP** (F
 
 > **Note for reviewers:** The physicochemical area (FP / RM & PM) is applied in the testing workspaces but not when editing tests or specifications; only section assignment is checked there. (GAP-708)
 
-> **Note for reviewers:** Archived-record download has no laboratory scope check. (GAP-108)
+> **Note for reviewers:** An archived copy of a sample report can be opened only by a user who has access to all of the sample's laboratories or who can view all laboratory sections; a user with access to only some of them sees that a copy exists but cannot open it (§21.3). Archived copies of media lots and cryovial batches are not limited by laboratory.
 
 ---
 

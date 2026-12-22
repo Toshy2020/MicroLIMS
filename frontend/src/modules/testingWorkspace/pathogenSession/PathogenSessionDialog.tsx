@@ -263,7 +263,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
       }
       subHeader={
         session && (
-          <Box sx={{ px: 4, pt: 2.5, pb: 1.5, bgcolor: "background.paper" }}>
+          <Box sx={{ px: { xs: 2, sm: 4 }, overflowX: "auto", pt: 2.5, pb: 1.5, bgcolor: "background.paper" }}>
             <Stepper nonLinear activeStep={activeStep}>
               {STEP_KEYS.map((stepKey, index) => {
                 const isTsbStep = index === 1;

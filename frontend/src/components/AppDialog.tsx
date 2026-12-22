@@ -148,7 +148,10 @@ export function AppDialog({
   const paperSxList: SxProps<Theme> = [
     ...toSxArray(paperSx),
     ...(fullScreen
-      ? [{ margin: 0, width: "100%", maxWidth: "100%", height: "100%", maxHeight: "none", borderRadius: 0 }]
+      ? [{
+          // The class raises the specificity: the theme's phone rule (12px margins) sits in a media query and would win.
+          "&.MuiDialog-paperFullScreen": { margin: 0, width: "100%", maxWidth: "100%", height: "100%", maxHeight: "none", borderRadius: 0 }
+        }]
       : [])
   ];
 

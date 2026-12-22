@@ -10,6 +10,8 @@ $ARGUMENTS
 ### Why not `agy -p` in the terminal
 Headless `agy -p` auto-denies any shell command that is not already on agy's allowlist (which only holds exact, previously approved command strings), so research that needs one new command ends with "no output produced". The agy-bridge MCP server runs agy with permissions pre-approved, per-tool timeouts, and quota failover. Use it.
 
+**Availability:** the `mcp__agy-bridge__*` tools exist only on the owner's Windows PC. If they are missing (every cloud session), do not look for a workaround: say so in one line, then do the research yourself, read-only, with Grep, Glob and Read.
+
 ### Procedure
 1. **Locate, don't read.** Find the candidate files yourself with Glob or `git grep -l` (fast, skips `node_modules`/`bin`/`obj`). Never ask agy to discover files across the whole repo.
 2. **Read through `mcp__agy-bridge__analyze_files`** with an explicit `files` list and `cwd` set to the repo root:

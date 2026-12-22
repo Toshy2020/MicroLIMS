@@ -27,7 +27,7 @@ Constraints that hold in every phase: no API contract changes, no database chang
 | 1.4 | Assess credential assistance separately for local, directory and second signers. Changes require separate approval | S | G3 |
 | 1.5 | Menu restructure in `menuConfig.ts` to the new IA — **URLs unchanged**, same permission per item, add the missing entries (Specifications, Organisms, Media evaluation, ERP mappings, admin tabs), rename the three "Audit Trail" entries, align menu/route permissions (N2-N4) | M | N2-N15 |
 | 1.6 | Visible section and area. Pilot switching on compatible lists after the scope checks in 09 | M | N11, N13 |
-| 1.7 | Separate approved fix for the optimistic incubation start in `AssignedTestCard.tsx` (show state after server answer) | S | G4, CLAUDE.md §6.6 |
+| 1.7 | Separate approved fix for the optimistic incubation start in `AssignedTestCard.tsx` (show state after server answer) | S | G4, CLAUDE.md §6.5 |
 
 ## Phase 2 — Shared primitives
 

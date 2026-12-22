@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session_start.py\"", "timeout": 20 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py\"", "timeout": 20 }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "brightdata-plugin@synced": false,
+    "cowork-plugin-management@synced": false,
+    "data@synced": false,
+    "design@synced": false,
+    "desktop-commander@synced": false,
+    "engineering@synced": false,
+    "micro-course-lesson@synced": false,
+    "micro-course-video@synced": false,
+    "story-studio@synced": false
+  }
+}

@@ -207,6 +207,9 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G52 audit search has no laboratory scope (G47 review; pre-existing) | User decision | `AuditSearchService` returns rows of every laboratory to a holder of Audit.View, including the audit rows of archived records. |
 | G53 archived report download is not audited (G47; pre-existing) | User decision | `GET /api/archived-records/{id}/download` leaves no audit row. |
 | G54 deployment condition for G45 | Before the first deployment of G45 | Run the read-only duplicate check in migration `20261222073852_OneOpenIncubationPerOrderStep` on the live database. The migration refuses to install when an order and step has two open incubations, and no audited correction exists for finished samples: agree one with the user first. |
+| G55 session confirmatory readings have no minimum incubation time (G45 review; pre-existing) | User decision | The multi-location pathogen session accepts a confirmatory reading before the configured minimum time; the single-test path refuses it. After G45 a start closes when its locations are read, so an early or late session reading raises a review exception and counts in the incubation KPIs. |
+| G56 empty-type error body on file downloads (G47; pre-existing) | Later fix | `apiClient` does not decode a server error when the blob type is empty, so the server's message is not shown. |
+| G57 slow dissolution test | Test upkeep | `DissolutionPanel.resultEntry.characterisation.test.tsx` times out at 20 s under parallel load (seen in two batches; passes alone). |
 
 ## 7. Risks specific to this split
 

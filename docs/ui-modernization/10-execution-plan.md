@@ -210,6 +210,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G55 session confirmatory readings have no minimum incubation time (G45 review; pre-existing) | User decision | The multi-location pathogen session accepts a confirmatory reading before the configured minimum time; the single-test path refuses it. After G45 a start closes when its locations are read, so an early or late session reading raises a review exception and counts in the incubation KPIs. |
 | G56 empty-type error body on file downloads (G47; pre-existing) | Later fix | `apiClient` does not decode a server error when the blob type is empty, so the server's message is not shown. |
 | G57 slow dissolution test | Test upkeep | `DissolutionPanel.resultEntry.characterisation.test.tsx` times out at 20 s under parallel load (seen in two batches; passes alone). |
+| G58 pathogen session gating around confirmatory groups (G45 review; pre-existing) | User decision, with G55 | Primary entry of a test is blocked while a confirmatory start is under its minimum time, so a location that grows later waits. The per-test view shows the confirmatory step as done after the first group closes, although completing the session is still blocked. |
 
 ## 7. Risks specific to this split
 

@@ -29,6 +29,7 @@
 .EXAMPLE
     pwsh scripts/gate/gate.ps1                       # parts chosen from the diff against origin/main
     pwsh scripts/gate/gate.ps1 -Parts frontend       # one part
+    pwsh -Command "scripts/gate/gate.ps1 -Parts frontend,docs"   # several parts, from bash
     pwsh scripts/gate/gate.ps1 -Postgres             # plus the full PostgreSQL run
     pwsh scripts/gate/gate.ps1 -PostgresFilter "FullyQualifiedName~Stability"
 #>
@@ -128,7 +129,7 @@ function Test-NeedsInstall([string] $Dir) {
     if ($SkipInstall) { return $false }
     $marker = Join-Path $Dir 'node_modules/.package-lock.json'
     if (-not (Test-Path $marker)) { return $true }
-    return (Get-Item (Join-Path $Dir 'package-lock.json')).LastWriteTimeUtc -gt (Get-Item $marker).LastWriteTimeUtc
+    return (Get-Item (Join-Path $Dir 'package-lock.json')).LastWriteTimeUtc -gt (Get-Item -Force $marker).LastWriteTimeUtc
 }
 
 # Reads a TRX file: counts plus the names of tests that did not execute.

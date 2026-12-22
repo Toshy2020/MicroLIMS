@@ -114,7 +114,9 @@ public class ErpClientAndSchemaPostgresTests
             ["Jwt:Key"] = JwtSigningKey,
             ["Jwt:Issuer"] = "MicroLIMS",
             ["Jwt:Audience"] = "MicroLIMS.Client",
-            ["ConnectionStrings:DefaultConnection"] = cs
+            ["ConnectionStrings:DefaultConnection"] = cs,
+            // Off: the background sender would pick up the messages these tests queue and inspect.
+            ["Webhooks:Enabled"] = "false"
         });
 
         var jwtSettings = JwtConfiguration.Resolve(builder.Configuration, builder.Environment);

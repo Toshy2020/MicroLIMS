@@ -119,6 +119,19 @@ describe("AppDialog naming, heading and chrome", () => {
     expect(getComputedStyle(closeButton).color).toBe(getComputedStyle(titleBar).color);
   });
 
+  it("keeps title actions out of the heading and the dialog name, before the close button", () => {
+    renderLight(
+      <AppDialog open title="Session" titleActions={<Button>Reset session</Button>} onClose={() => {}}>
+        <p>Content</p>
+      </AppDialog>
+    );
+    const dialog = screen.getByRole("dialog", { name: "Session" });
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Session");
+    expect(within(dialog).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent))
+      .toEqual(["Reset session", "Close dialog"]);
+    expect(dialog.querySelector("span[aria-label]")).toBeNull();
+  });
+
   it("supports alertdialog role with describedBy", () => {
     renderLight(
       <AppDialog open role="alertdialog" describedBy="delete-msg" title="Delete record" onClose={() => {}}>
@@ -150,6 +163,23 @@ describe("AppDialog dismissal and busy state", () => {
     const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
     await user.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("closes only the inner dialog when Escape is pressed in a nested one", async () => {
+    const user = userEvent.setup();
+    const closeOuter = vi.fn();
+    const closeInner = vi.fn();
+    renderLight(
+      <AppDialog open title="Outer" onClose={closeOuter}>
+        <AppDialog open title="Inner" onClose={closeInner}>
+          <TextField label="Reason" autoFocus />
+        </AppDialog>
+      </AppDialog>
+    );
+    await user.click(screen.getByLabelText("Reason"));
+    await user.keyboard("{Escape}");
+    expect(closeInner).toHaveBeenCalledTimes(1);
+    expect(closeOuter).not.toHaveBeenCalled();
   });
 
   it("blocks backdrop click when closeOnBackdrop is false while Escape and button still close", async () => {
@@ -324,6 +354,19 @@ describe("AppDialog focus and lifecycle callbacks", () => {
 });
 
 describe("AppDialog layout, phone, bench and RTL", () => {
+  it("fills the whole phone screen even when the caller limits the card", () => {
+    setPhoneViewport(true);
+    renderLight(
+      <AppDialog open title="Phone" onClose={() => {}} paperSx={{ borderRadius: 3, maxHeight: "92vh" }}>
+        <p>Body</p>
+      </AppDialog>
+    );
+    const style = getComputedStyle(screen.getByRole("dialog"));
+    expect(style.maxHeight).toBe("none");
+    expect(Number.parseFloat(style.borderTopLeftRadius || style.borderRadius)).toBe(0);
+    expect(Number.parseFloat(style.marginTop || style.margin)).toBe(0);
+  });
+
   it("renders full-screen on a phone width unless mobileFullScreen is false", () => {
     setPhoneViewport(true);
     const { rerender } = renderLight(

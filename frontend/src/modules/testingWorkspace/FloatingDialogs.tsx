@@ -53,7 +53,7 @@ export function TestWorkflowDialogRouter({ open, test, sample, onClose }: Props)
   const toLabel = t("workflowRouter.toNumber", { id: test.testOrderId });
   const subtitle = [sample.referenceNumber, sample.displayName, toLabel].filter(Boolean).join(" · ");
   const title = (
-    <Box sx={{ minWidth: 0 }}>
+    <Box component="span" sx={{ display: "block", minWidth: 0 }}>
       <Box component="span" sx={{ display: "block" }}>{t("workflowRouter.title", { testCode: test.testCode })}</Box>
       <Typography
         variant="caption"

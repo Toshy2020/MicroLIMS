@@ -31,6 +31,8 @@ export interface AppDialogProps {
   actions?: ReactNode;
   /** Optional decorative icon shown before the title, outside the dialog's accessible name. */
   titleIcon?: ReactNode;
+  /** Status chips and buttons beside the title, outside the heading. They move to their own row when space is short. */
+  titleActions?: ReactNode;
   /** Defaults to `"sm"`. */
   maxWidth?: DialogProps["maxWidth"];
   /** Escape hatch for a branded/coloured title bar; the heading and close button inherit its colour. */
@@ -86,6 +88,7 @@ export function AppDialog({
   children,
   actions,
   titleIcon,
+  titleActions,
   maxWidth = "sm",
   titleSx,
   paperSx,
@@ -138,22 +141,15 @@ export function AppDialog({
   };
 
   const hasSubHeader = subHeader != null && subHeader !== false;
+  const hasTitleActions = titleActions != null && titleActions !== false;
   const hasActions = actions != null && actions !== false;
 
+  // Full screen means the whole screen: it comes last, so a caller's radius or height limit applies to the card only.
   const paperSxList: SxProps<Theme> = [
+    ...toSxArray(paperSx),
     ...(fullScreen
-      ? [
-          {
-            margin: 0,
-            width: "100%",
-            maxWidth: "100%",
-            height: "100%",
-            maxHeight: "none",
-            borderRadius: 0
-          }
-        ]
-      : []),
-    ...toSxArray(paperSx)
+      ? [{ margin: 0, width: "100%", maxWidth: "100%", height: "100%", maxHeight: "none", borderRadius: 0 }]
+      : [])
   ];
 
   const titleSxList: SxProps<Theme> = [
@@ -205,25 +201,33 @@ export function AppDialog({
             {titleIcon}
           </Box>
         )}
-        <Box
-          component="h2"
-          id={titleId}
-          sx={{
-            m: 0,
-            p: 0,
-            flex: 1,
-            minWidth: 0,
-            font: "inherit",
-            color: "inherit",
-            overflowWrap: "anywhere"
-          }}
-        >
-          {title}
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, flex: 1, minWidth: 0 }}>
+          {/* break-word for the same reason as the body: badges in a title must not squeeze its text to single letters. */}
+          <Box
+            component="h2"
+            id={titleId}
+            sx={{
+              m: 0,
+              p: 0,
+              flex: "1 1 12rem",
+              minWidth: 0,
+              font: "inherit",
+              color: "inherit",
+              overflowWrap: "break-word"
+            }}
+          >
+            {title}
+          </Box>
+          {hasTitleActions && (
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>{titleActions}</Box>
+          )}
         </Box>
         {showClose && (
           <Tooltip title={t("dialog.close")}>
+            {/* The tooltip would name this wrapper; the button inside has its own name. */}
             <Box
               component="span"
+              aria-label={undefined}
               sx={{
                 display: "inline-flex",
                 marginInlineStart: "auto",

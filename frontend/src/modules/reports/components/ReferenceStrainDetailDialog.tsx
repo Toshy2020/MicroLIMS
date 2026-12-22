@@ -63,7 +63,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
             </Box>
           </Box>
           <Stack component="span" direction="row" spacing={1} sx={{ mr: 1 }}>
-            <Chip
+            <Chip component="span"
               label={detail.approvalStatus}
               color={
                 detail.approvalStatus === "Approved"
@@ -75,7 +75,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
               sx={{ fontWeight: 700 }}
             />
             {detail.isDestroyed && (
-              <Chip label={t("referenceStrain.detail.destroyed")} color="error" variant="outlined" sx={{ fontWeight: 700 }} />
+              <Chip component="span" label={t("referenceStrain.detail.destroyed")} color="error" variant="outlined" sx={{ fontWeight: 700 }} />
             )}
           </Stack>
         </Box>

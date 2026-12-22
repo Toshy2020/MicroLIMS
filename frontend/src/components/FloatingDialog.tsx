@@ -5,6 +5,8 @@ import { AppDialog } from "./AppDialog";
 interface FloatingDialogProps {
   open: boolean;
   title: ReactNode;
+  // Status chips and buttons beside the title, outside the heading.
+  titleActions?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
@@ -41,6 +43,7 @@ interface FloatingDialogProps {
 export function FloatingDialog({
   open,
   title,
+  titleActions,
   onClose,
   children,
   actions,
@@ -58,6 +61,7 @@ export function FloatingDialog({
     <AppDialog
       open={open}
       title={title}
+      titleActions={titleActions}
       onClose={onClose}
       actions={actions}
       maxWidth={maxWidth}

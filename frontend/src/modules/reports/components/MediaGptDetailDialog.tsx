@@ -58,7 +58,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
               </Typography>
             </Box>
           </Box>
-          <Chip
+          <Chip component="span"
             label={detail.evaluationOutcome || detail.evaluationStatus}
             color={
               detail.evaluationOutcome === "Conform"

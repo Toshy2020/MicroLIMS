@@ -189,88 +189,77 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
         px: 3
       }}
       title={
-        <Stack
-          component="span"
-          direction="row"
-          sx={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            flex: 1,
-            minWidth: 0
-          }}>
-          <Stack component="span" direction="row" spacing={1.5} sx={{
-            alignItems: "center"
-          }}>
-            <Box
-              component="span"
+        <Stack component="span" direction="row" spacing={1.5} sx={{
+          alignItems: "center"
+        }}>
+          <Box
+            component="span"
+            sx={{
+              width: 38,
+              height: 38,
+              borderRadius: 2,
+              flexShrink: 0,
+              bgcolor: "rgba(255,255,255,0.15)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}
+          >
+            <ScienceOutlinedIcon sx={{ fontSize: 24, color: "common.white" }} />
+          </Box>
+          <Box component="span" sx={{ display: "block" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
+              {t("pathogenSession.dialog.title")}
+            </Typography>
+            {session && (
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
+                <Trans
+                  i18nKey="pathogenSession.dialog.sessionSubtitle"
+                  ns="testingWorkspace"
+                  values={{
+                    sessionId: session.sessionId,
+                    sampleRef: session.sampleReferenceNumber,
+                    department: session.departmentOrAreaName
+                  }}
+                  components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
+                />
+              </Typography>
+            )}
+          </Box>
+        </Stack>
+      }
+      titleActions={
+        <>
+          {session && (
+            <Chip
+              label={session.overallSessionStatusDisplay ?? session.overallSessionStatus}
+              size="small"
               sx={{
-                width: 38,
-                height: 38,
-                borderRadius: 2,
-                flexShrink: 0,
-                bgcolor: "rgba(255,255,255,0.15)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center"
+                bgcolor: "rgba(255,255,255,0.2)",
+                color: "common.white",
+                fontWeight: 700,
+                fontSize: 12
+              }}
+            />
+          )}
+          {session && canResetSession && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<RestartAltIcon />}
+              onClick={() => setResetDialogOpen(true)}
+              sx={{
+                color: "common.white",
+                borderColor: "rgba(255,255,255,0.4)",
+                fontSize: 12,
+                fontWeight: 600,
+                "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.1)" }
               }}
             >
-              <ScienceOutlinedIcon sx={{ fontSize: 24, color: "common.white" }} />
-            </Box>
-            <Box component="span" sx={{ display: "block" }}>
-              <Typography component="span" sx={{ display: "block", fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
-                {t("pathogenSession.dialog.title")}
-              </Typography>
-              {session && (
-                <Typography component="span" sx={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
-                  <Trans
-                    i18nKey="pathogenSession.dialog.sessionSubtitle"
-                    ns="testingWorkspace"
-                    values={{
-                      sessionId: session.sessionId,
-                      sampleRef: session.sampleReferenceNumber,
-                      department: session.departmentOrAreaName
-                    }}
-                    components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
-                  />
-                </Typography>
-              )}
-            </Box>
-          </Stack>
-
-          <Stack component="span" direction="row" spacing={1.5} sx={{
-            alignItems: "center"
-          }}>
-            {session && (
-              <Chip
-                label={session.overallSessionStatusDisplay ?? session.overallSessionStatus}
-                size="small"
-                sx={{
-                  bgcolor: "rgba(255,255,255,0.2)",
-                  color: "common.white",
-                  fontWeight: 700,
-                  fontSize: 12
-                }}
-              />
-            )}
-            {session && canResetSession && (
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<RestartAltIcon />}
-                onClick={() => setResetDialogOpen(true)}
-                sx={{
-                  color: "common.white",
-                  borderColor: "rgba(255,255,255,0.4)",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.1)" }
-                }}
-              >
-                {t("pathogenSession.dialog.resetSession")}
-              </Button>
-            )}
-          </Stack>
-        </Stack>
+              {t("pathogenSession.dialog.resetSession")}
+            </Button>
+          )}
+        </>
       }
       subHeader={
         session && (

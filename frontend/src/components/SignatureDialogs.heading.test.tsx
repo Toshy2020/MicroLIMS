@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
 import { signInForTest } from "../services/drafts/draftTestUtils";
@@ -76,6 +77,34 @@ describe("signature dialogs heading semantics", () => {
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons[buttons.length - 2].textContent).toBe("Cancel");
     expect(buttons[buttons.length - 1].textContent).toBe("Sign & Approve");
+  });
+
+  it("ElectronicSignatureDialog signs exactly once when Enter is pressed in the filled password field, and not when it is empty", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn(() => new Promise<void>(() => {}));
+    render(
+      <PinnedLightTheme>
+        <MemoryRouter>
+          <ElectronicSignatureDialog
+            open
+            onClose={vi.fn()}
+            onConfirm={onConfirm}
+            documentCode="SOP-101"
+            documentTitle="Test SOP"
+            revisionNumber="01"
+            signerFullName="Approver Name"
+            signerUsername="approver"
+            meaning="Approved"
+          />
+        </MemoryRouter>
+      </PinnedLightTheme>
+    );
+    const password = screen.getByLabelText(/^Re-enter Your Password to Authenticate/);
+    await user.click(password);
+    await user.keyboard("{Enter}");
+    expect(onConfirm).not.toHaveBeenCalled();
+    await user.keyboard("secret-1{Enter}{Enter}");
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("SignOffDialog has one h2 naming it and no nested heading", () => {

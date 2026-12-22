@@ -556,7 +556,7 @@ export function PilotSampleSummary({
             t("pilot.summary.titlePrefix")
           )}
         </Typography>
-        <Chip size="small" variant="outlined" label={t("pilot.summary.readOnlyBadge")} />
+        <Chip component="span" size="small" variant="outlined" label={t("pilot.summary.readOnlyBadge")} />
       </Stack>
     </Box>
   );

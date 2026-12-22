@@ -40,3 +40,4 @@ Add a line per fix whose `Escaped-because:` reason is new or repeats a row above
 |---|---|---|---|
 | 2026-12-16 | (this change) | L1-L4 | Initial entries from the history review |
 | 2026-12-22 | Claude setup fixes | L12 | the gate's own prerequisites were never checked in a cloud session |
+| 2026-12-22 | Claude setup fixes | L12 | the gate had only ever been run on Windows (two Linux-only faults: a hidden npm marker file, a symlinked `dotnet`). The active pre-push hook now makes cloud sessions run it on Linux before every push that needs it |

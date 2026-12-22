@@ -29,6 +29,7 @@
 .EXAMPLE
     pwsh scripts/gate/gate.ps1                       # parts chosen from the diff against origin/main
     pwsh scripts/gate/gate.ps1 -Parts frontend       # one part
+    pwsh -Command "scripts/gate/gate.ps1 -Parts frontend,docs"   # several parts, from bash
     pwsh scripts/gate/gate.ps1 -Postgres             # plus the full PostgreSQL run
     pwsh scripts/gate/gate.ps1 -PostgresFilter "FullyQualifiedName~Stability"
 #>
@@ -74,7 +75,11 @@ if ($selected.Count -eq 0) {
 # ---- environment --------------------------------------------------------------------------------
 $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 # Global tools such as dotnet-ef need DOTNET_ROOT when dotnet is a per-user install.
-if ($dotnet -and -not $env:DOTNET_ROOT) { $env:DOTNET_ROOT = Split-Path $dotnet.Source }
+# On Linux /usr/bin/dotnet is a link, so follow it to the real install folder.
+if ($dotnet -and -not $env:DOTNET_ROOT) {
+    $target = (Get-Item -Force $dotnet.Source).ResolveLinkTarget($true)
+    $env:DOTNET_ROOT = Split-Path $(if ($target) { $target.FullName } else { $dotnet.Source })
+}
 $env:DOTNET_NOLOGO = 'true'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = 'true'
 
@@ -128,7 +133,7 @@ function Test-NeedsInstall([string] $Dir) {
     if ($SkipInstall) { return $false }
     $marker = Join-Path $Dir 'node_modules/.package-lock.json'
     if (-not (Test-Path $marker)) { return $true }
-    return (Get-Item (Join-Path $Dir 'package-lock.json')).LastWriteTimeUtc -gt (Get-Item $marker).LastWriteTimeUtc
+    return (Get-Item (Join-Path $Dir 'package-lock.json')).LastWriteTimeUtc -gt (Get-Item -Force $marker).LastWriteTimeUtc
 }
 
 # Reads a TRX file: counts plus the names of tests that did not execute.

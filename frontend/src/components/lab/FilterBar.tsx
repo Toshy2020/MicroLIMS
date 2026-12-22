@@ -28,18 +28,36 @@ export function FilterBar({ search, onSearch, placeholder, children, resultCount
   const onSearchRef = useRef(onSearch);
   useEffect(() => { onSearchRef.current = onSearch; });
 
-  // Follow external resets (e.g. a "clear filters" button in the parent).
-  useEffect(() => { setText(search); }, [search]);
+  // Values sent to the parent that have not come back through `search` yet. A busy page returns them
+  // late; copying one into the box then would erase letters typed in the meantime.
+  const pendingRef = useRef<string[]>([]);
+  const send = (value: string) => {
+    if (value !== (pendingRef.current[pendingRef.current.length - 1] ?? search)) pendingRef.current.push(value);
+    onSearchRef.current(value);
+  };
+  const sendRef = useRef(send);
+  useEffect(() => { sendRef.current = send; });
+
+  // Follow external changes (e.g. a "clear filters" button in the parent), but not our own values.
+  useEffect(() => {
+    const returned = pendingRef.current.indexOf(search);
+    if (returned >= 0) {
+      pendingRef.current = pendingRef.current.slice(returned + 1);
+      return;
+    }
+    pendingRef.current = [];
+    setText(search);
+  }, [search]);
 
   useEffect(() => {
     if (text === search) return;
-    const id = window.setTimeout(() => onSearchRef.current(text), SEARCH_DEBOUNCE_MS);
+    const id = window.setTimeout(() => sendRef.current(text), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [text, search]);
 
   const clear = () => {
     setText("");
-    onSearch("");
+    send("");
   };
 
   return (

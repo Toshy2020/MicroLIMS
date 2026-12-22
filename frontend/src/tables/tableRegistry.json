@@ -578,6 +578,22 @@
     "filters": []
   },
   {
+    "key": "samples.receivingPilot",
+    "title": "Receiving Pilot Sample Register",
+    "idColumn": "item",
+    "columns": [
+      { "key": "item", "label": "Sample / Item", "defaultVisible": true },
+      { "key": "receivedAt", "label": "Received (UTC)", "defaultVisible": true },
+      { "key": "batchControl", "label": "Batch / Control No.", "defaultVisible": true },
+      { "key": "laboratory", "label": "Laboratories (visible to you)", "defaultVisible": true },
+      { "key": "sampleStatus", "label": "Status (laboratories you can see)", "defaultVisible": true },
+      { "key": "tests", "label": "Tests Progress", "defaultVisible": true },
+      { "key": "due", "label": "Due (UTC)", "defaultVisible": true },
+      { "key": "nextAction", "label": "Workflow step", "defaultVisible": true }
+    ],
+    "filters": ["sampleStatus", "laboratory"]
+  },
+  {
     "key": "testing.gravimetricWeights",
     "title": "Recorded Gravimetric Weights",
     "idColumn": "index",

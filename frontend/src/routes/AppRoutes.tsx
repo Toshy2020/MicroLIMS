@@ -40,6 +40,7 @@ const MessagesPage = lazy(() => import("../modules/messages/MessagesPage").then(
 const LabWorkspaceRoute = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.LabWorkspaceRoute })));
 const FirstLabWorkspaceRedirect = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.FirstLabWorkspaceRedirect })));
 const ReceivingPage = lazy(() => import("../modules/receiving/ReceivingPage").then((m) => ({ default: m.ReceivingPage })));
+const ReceivingPilotPage = lazy(() => import("../modules/receiving/pilot/ReceivingPilotPage").then((m) => ({ default: m.ReceivingPilotPage })));
 const TrackingBoardPage = lazy(() => import("../modules/receiving/TrackingBoardPage").then((m) => ({ default: m.TrackingBoardPage })));
 const SampleReportPage = lazy(() => import("../modules/testingWorkspace/SampleReportPage").then((m) => ({ default: m.SampleReportPage })));
 const SampleCoaPage = lazy(() => import("../modules/testingWorkspace/SampleCoaPage").then((m) => ({ default: m.SampleCoaPage })));
@@ -250,6 +251,7 @@ export function AppRoutes() {
                 workspace; it now owns the Receiving page itself. */}
             <Route element={<PermissionRoute code={[PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]} />}>
               <Route path="/receiving" element={<ReceivingPage />} />
+              <Route path="/receiving/pilot" element={<ReceivingPilotPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.SAMPLES_TRACK_ALL} />}>
               <Route path="/receiving/tracking" element={<TrackingBoardPage />} />

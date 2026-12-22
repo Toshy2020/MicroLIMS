@@ -19,6 +19,8 @@ export interface ColumnsMenuProps {
   columns: TableColumnDefinition[];
   visibleColumns: string[];
   idColumn: string;
+  /** Optional additional columns that cannot be hidden. */
+  requiredColumns?: readonly string[];
   onChange: (nextColumns: string[]) => void;
   onReset: () => void;
 }
@@ -27,6 +29,7 @@ export function ColumnsMenu({
   columns,
   visibleColumns,
   idColumn,
+  requiredColumns,
   onChange,
   onReset,
 }: ColumnsMenuProps) {
@@ -38,6 +41,7 @@ export function ColumnsMenu({
   const open = Boolean(anchorEl);
 
   const visibleSet = new Set(visibleColumns);
+  const lockedSet = new Set<string>([idColumn, ...(requiredColumns ?? [])]);
   const byKey = new Map(columns.map((c) => [c.key, c]));
 
   const orderedColumns: TableColumnDefinition[] = [
@@ -53,7 +57,7 @@ export function ColumnsMenu({
   };
 
   const toggleColumn = (key: string) => {
-    if (key === idColumn) return;
+    if (lockedSet.has(key)) return;
     if (visibleSet.has(key)) {
       onChange(visibleColumns.filter((k) => k !== key));
     } else {
@@ -104,7 +108,7 @@ export function ColumnsMenu({
           <Stack spacing={0.5}>
             {orderedColumns.map((col) => {
               const isVisible = visibleSet.has(col.key);
-              const isId = col.key === idColumn;
+              const isLocked = lockedSet.has(col.key);
               const visibleIndex = visibleColumns.indexOf(col.key);
 
               return (
@@ -121,12 +125,12 @@ export function ColumnsMenu({
                     <Checkbox
                       size="small"
                       checked={isVisible}
-                      disabled={isId}
+                      disabled={isLocked}
                       onChange={() => toggleColumn(col.key)}
                       slotProps={{
                         input: {
                           "aria-label": col.label,
-                          ...(isId ? { "aria-describedby": reasonId } : {}),
+                          ...(isLocked ? { "aria-describedby": reasonId } : {}),
                         },
                       }}
                     />
@@ -134,7 +138,7 @@ export function ColumnsMenu({
                       <Typography variant="body2" noWrap>
                         {col.label}
                       </Typography>
-                      {isId && (
+                      {isLocked && (
                         <Typography
                           id={reasonId}
                           variant="caption"

@@ -528,6 +528,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Any-of permission guard."
   },
   {
+    path: "/receiving/pilot",
+    samplePath: "/receiving/pilot",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.SAMPLES_RECEIVE, P.SAMPLES_RECEIVE_OWN_LAB]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Samples.Receive | Samples.ReceiveOwnLab)",
+    expectedOutcome: { kind: "heading", name: /^Receiving register \(pilot\)$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Read-only pilot layout for receiving register and sample summary. Same permission guard as /receiving; no sidebar entry."
+  },
+  {
     path: "/receiving/tracking",
     samplePath: "/receiving/tracking",
     kind: "page",

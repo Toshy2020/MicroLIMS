@@ -28,7 +28,8 @@ export function serializeTableState(state: TableState): string {
 
 export function sanitizeColumnsForDef(
   def: TableDefinition,
-  raw: string[]
+  raw: string[],
+  requiredColumns?: readonly string[]
 ): { columns: string[]; skipped: string[] } {
   const known = new Set(def.columns.map((c) => c.key));
   const seen = new Set<string>();
@@ -48,6 +49,16 @@ export function sanitizeColumnsForDef(
 
   if (!seen.has(def.idColumn)) {
     valid.unshift(def.idColumn);
+    seen.add(def.idColumn);
+  }
+
+  if (requiredColumns) {
+    for (const req of requiredColumns) {
+      if (known.has(req) && !seen.has(req)) {
+        valid.push(req);
+        seen.add(req);
+      }
+    }
   }
 
   return { columns: valid, skipped };
@@ -55,7 +66,8 @@ export function sanitizeColumnsForDef(
 
 export function parseViewState(
   def: TableDefinition,
-  stateJson: string
+  stateJson: string,
+  requiredColumns?: readonly string[]
 ): { state: Partial<TableState>; skipped: string[] } {
   let raw: unknown;
   try {
@@ -116,7 +128,7 @@ export function parseViewState(
 
   if (Array.isArray(obj.columns)) {
     const rawCols = obj.columns.filter((c): c is string => typeof c === "string");
-    const colResult = sanitizeColumnsForDef(def, rawCols);
+    const colResult = sanitizeColumnsForDef(def, rawCols, requiredColumns);
     state.columns = colResult.columns;
     skipped.push(...colResult.skipped);
   }
@@ -195,9 +207,10 @@ export function isStateEqualToView(
   defaults: Partial<TableState> | undefined,
   defaultColumns: string[],
   defaultDensity: "comfortable" | "compact",
-  isBench: boolean
+  isBench: boolean,
+  requiredColumns?: readonly string[]
 ): boolean {
-  const { state: parsed } = parseViewState(def, viewStateJson);
+  const { state: parsed } = parseViewState(def, viewStateJson, requiredColumns);
   const expectedFilters = parsed.filters ?? defaults?.filters ?? {};
   const expectedSearch = parsed.search ?? defaults?.search ?? "";
   const expectedSort = parsed.sort !== undefined ? parsed.sort : (defaults?.sort ?? null);

@@ -90,6 +90,12 @@ interface RegisterTableProps<T> {
   onToggleExpand?(id: string | number): void;
   // Only these rows get an expand toggle (default: every row when renderExpanded is given).
   isExpandable?(row: T): boolean;
+  // Optional accessible labels for the expand/collapse toggle button (e.g. referencing sample reference number instead of database id).
+  expandLabel?(row: T): { expand: string; collapse: string };
+  // Optional secondary details rendered after the core fields inside phone cards.
+  renderPhoneDetails?(row: T): ReactNode;
+  // Optional label making the horizontal scroll container keyboard-reachable (tabIndex={0}, role="region").
+  scrollableRegionLabel?: string;
   // Extra row styling merged after the tone styling (selected row, state edge).
   rowSx?(row: T): SxProps<Theme> | undefined;
   // Accessible names for the selection checkboxes (default "Select row <id>" / "Select all rows on page").
@@ -184,7 +190,7 @@ function gatedItemProps(reason: string | undefined, menuId: string, index: numbe
 function RegisterTableInner<T>({
   columns, rows, getRowId, onRowClick, rowActions, onRowActionsOpen, loading, empty, pageSize = 25, dense = true, defaultSort, rowTone, tableKey, tableState, toolbar,
   selection, isSelectable, bulkActions, totalMatching, loadAllMatching, renderExpanded, expandedIds, onToggleExpand,
-  isExpandable, rowSx, selectionLabels, pageSelectionIds, exportLabel, serverPaged, trailingCell, alwaysSelectable
+  isExpandable, expandLabel, renderPhoneDetails, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds, exportLabel, serverPaged, trailingCell, alwaysSelectable
 }: RegisterTableProps<T>) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -417,7 +423,11 @@ function RegisterTableInner<T>({
             <IconButton
               size="small"
               aria-expanded={isExpanded}
-              aria-label={isExpanded ? t("table.collapseRow", { id: rowId }) : t("table.expandRow", { id: rowId })}
+              aria-label={
+                expandLabel
+                  ? (isExpanded ? expandLabel(row).collapse : expandLabel(row).expand)
+                  : (isExpanded ? t("table.collapseRow", { id: rowId }) : t("table.expandRow", { id: rowId }))
+              }
               onClick={() => onToggleExpand?.(rowId)}
             >
               {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
@@ -583,6 +593,7 @@ function RegisterTableInner<T>({
                       </Box>
                     ))}
                   </Box>
+                  {renderPhoneDetails && renderPhoneDetails(row)}
                 </Box>
               );
             })}
@@ -649,7 +660,13 @@ function RegisterTableInner<T>({
       )}
       {/* stickyHeader needs a bounded scroll region to stick within; only long
           pages get one (see STICKY_HEADER_MIN_ROWS). */}
-      <TableContainer ref={setScrollElement} sx={boundedBody ? { maxHeight: "calc(100vh - 240px)", minHeight: 320 } : undefined}>
+      <TableContainer
+        ref={setScrollElement}
+        tabIndex={scrollableRegionLabel ? 0 : undefined}
+        role={scrollableRegionLabel ? "region" : undefined}
+        aria-label={scrollableRegionLabel}
+        sx={boundedBody ? { maxHeight: "calc(100vh - 240px)", minHeight: 320 } : undefined}
+      >
         <Table
           size={tableSize}
           stickyHeader

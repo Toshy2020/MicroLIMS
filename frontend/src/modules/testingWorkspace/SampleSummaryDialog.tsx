@@ -37,6 +37,7 @@ import { CloseTestingDialog } from "./dialogs/CloseTestingDialog";
 import { formatDate, formatSectionStatus, isTestOrderNonPassing } from "./sampleSummary/summaryFormatting";
 import { SampleIdentityCard, SamplePreparationCard } from "./sampleSummary/SummaryCards";
 import { TestResultsSection } from "./sampleSummary/TestResultsSection";
+import { liveOverallStatus } from "./sampleSummary/liveOverallStatus";
 import { ApprovalSignaturesCard } from "./sampleSummary/ApprovalSignaturesCard";
 import { PrintLabelButton } from "../../components/labels/PrintLabelButton";
 import { RegisterRetainedPortionDialog } from "../retention/RegisterRetainedPortionDialog";
@@ -573,33 +574,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     }
   };
 
-  // Compute live overall status across all tests
-  const overallStatus = useMemo(() => {
-    if (!summary) return "—";
-    if (summary.status === "Approved") return "Approved";
-    if (summary.status === "Rejected") return "Rejected";
-
-    const allLocations = summary.testOrders.flatMap((t) => t.locations);
-    if (allLocations.length > 0) {
-      const nonConforming = allLocations.some((l) => l.status && l.status !== "WithinLimits" && l.status !== "Absent");
-      if (nonConforming) return "OutOfSpecification";
-    }
-
-    const allReadings = summary.testOrders.flatMap((t) => t.countTestReadings);
-    if (allReadings.some((r) => r.status === "OutOfSpecification")) return "OutOfSpecification";
-
-    // Biochemical identification's explicit call overrides selective-plating
-    // morphology alone when present - same override as ReportDocumentMapper
-    // and TestResultCards apply, so this banner can't disagree with either.
-    const allBiochemical = summary.testOrders.flatMap((t) => t.biochemicalResults);
-    if (allBiochemical.some((b) => b.organismDetected === true)) return "Detected";
-    const allPathogens = summary.testOrders.flatMap((t) => t.pathogenObservations);
-    const anyConforming = allPathogens.some((p) => p.observation === "GrowthConforming");
-    const biochemicalRulesOutAll = allBiochemical.length > 0 && allBiochemical.every((b) => b.organismDetected === false);
-    if (anyConforming && !biochemicalRulesOutAll) return "Detected";
-
-    return summary.status || "WithinLimits";
-  }, [summary]);
+  // Live overall status across all tests (shared with the receiving pilot, so the two cannot disagree)
+  const overallStatus = useMemo(() => liveOverallStatus(summary), [summary]);
 
   // COA is only meaningful once the sample has a final disposition
   // (Approved or Rejected - matches SampleCoaPage.tsx's own gate) and

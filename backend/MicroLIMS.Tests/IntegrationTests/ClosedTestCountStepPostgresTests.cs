@@ -102,7 +102,8 @@ public sealed class ClosedTestCountStepPostgresTests(PostgresTestFixture fixture
 
     private async Task<Scene> NewAsync(bool started = false)
     {
-        var ctx = await _seed.NewScenarioAsync();
+        // Its own laboratory: other classes switch the competency gate on for the shared one.
+        var ctx = await _seed.WithOwnSectionAsync(await _seed.NewScenarioAsync());
         var scene = new Scene(ctx, await _seed.AddCountOrderAsync(ctx));
         if (!started) return scene;
         await StartAsync(scene);

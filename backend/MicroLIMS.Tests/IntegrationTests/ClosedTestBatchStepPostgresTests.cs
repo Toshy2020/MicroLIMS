@@ -265,7 +265,8 @@ public sealed class ClosedTestBatchStepPostgresTests(PostgresTestFixture fixture
     // A count test whose first step is not the last: its result closes only that window.
     private async Task<TwoStep> TwoStepCountAsync(bool started)
     {
-        var ctx = await _seed.NewScenarioAsync();
+        // Its own laboratory: other classes switch the competency gate on for the shared one.
+        var ctx = await _seed.WithOwnSectionAsync(await _seed.NewScenarioAsync());
         var count = await _seed.AddCountOrderAsync(ctx);
         await using (var db = fixture.CreateDbContext())
         {

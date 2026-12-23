@@ -41,7 +41,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     }
 
     // The gate is switched on per section, so a test that turns it on works in a section of its own.
-    private async Task<Ctx> WithOwnSectionAsync(Ctx c)
+    internal async Task<Ctx> WithOwnSectionAsync(Ctx c)
     {
         await using var db = fixture.CreateDbContext();
         var section = new DocumentSection

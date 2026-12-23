@@ -250,7 +250,7 @@ export function LinksPanel({ recordId, recordVersion, links, totalCount, canEdit
                           </Typography>
                         )}
                         {link.targetType && <MetaBadge label={t(`links.targetTypes.${link.targetType}`)} />}
-                        {link.isRestricted && <ToneBadge tone="pending" label={t("links.restricted")} />}
+                        {link.isRestricted && <ToneBadge tone="pending" icon={null} label={t("links.restricted")} />}
                         {!link.isRestricted && link.label && (
                           <Typography component="span" variant="body2">
                             {link.label}

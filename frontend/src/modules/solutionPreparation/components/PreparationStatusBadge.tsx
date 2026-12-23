@@ -1,10 +1,11 @@
 import React from "react";
-import { Box, useTheme } from "@mui/material";
 import HourglassEmptyOutlinedIcon from "@mui/icons-material/HourglassEmptyOutlined";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
+import { Pill } from "../../../components/StatusBadge";
 import { useTranslation } from "../../../i18n";
 import type { StatusTone } from "../../../theme/statusTokens";
 import type { SolutionPreparationStatus } from "../types";
@@ -20,66 +21,61 @@ interface StatusMeta {
   icon: React.ReactElement;
 }
 
+/**
+ * Thin adapter over shared Pill preserving solution preparation's local tones
+ * (Prepared=notDetected, Discarded=action, Cancelled=pending).
+ */
 export function PreparationStatusBadge({ status, size = "small" }: Props) {
   const { t } = useTranslation("solutionPreparation");
-  const theme = useTheme();
+  const iconSx = { fontSize: size === "small" ? 13 : 14, flexShrink: 0 } as const;
 
   const meta: Record<SolutionPreparationStatus, StatusMeta> = {
     InProgress: {
       label: t("statuses.InProgress"),
       tone: "info",
-      icon: <HourglassEmptyOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
+      icon: <HourglassEmptyOutlinedIcon sx={iconSx} aria-hidden="true" />
     },
     Prepared: {
       label: t("statuses.Prepared"),
       tone: "notDetected",
-      icon: <CheckCircleOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
+      icon: <CheckCircleOutlinedIcon sx={iconSx} aria-hidden="true" />
     },
     Expired: {
       label: t("statuses.Expired"),
       tone: "detected",
-      icon: <EventBusyOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
+      icon: <EventBusyOutlinedIcon sx={iconSx} aria-hidden="true" />
     },
     Discarded: {
       label: t("statuses.Discarded"),
       tone: "action",
-      icon: <DeleteOutlineOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
+      icon: <DeleteOutlineOutlinedIcon sx={iconSx} aria-hidden="true" />
     },
     Cancelled: {
       label: t("statuses.Cancelled"),
       tone: "pending",
-      icon: <CancelOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
+      icon: <CancelOutlinedIcon sx={iconSx} aria-hidden="true" />
     }
   };
 
-  const current = meta[status as SolutionPreparationStatus] ?? {
-    label: String(status),
-    tone: "pending" as StatusTone,
-    icon: <HourglassEmptyOutlinedIcon sx={{ fontSize: size === "small" ? 13 : 15, mr: 0.5 }} />
-  };
+  if (!Object.prototype.hasOwnProperty.call(meta, status)) {
+    return (
+      <Pill
+        size={size}
+        tone="pending"
+        outlined
+        wrap
+        icon={<HelpOutlineOutlinedIcon sx={iconSx} aria-hidden="true" data-status-shape="unknown" />}
+      >
+        {String(status)}
+      </Pill>
+    );
+  }
 
-  const tokens = theme.custom.status[current.tone];
+  const current = meta[status as SolutionPreparationStatus];
 
   return (
-    <Box
-      component="span"
-      sx={{
-        display: "inline-flex",
-        alignItems: "center",
-        px: size === "small" ? 1 : 1.25,
-        py: size === "small" ? 0.25 : 0.5,
-        borderRadius: 5,
-        fontSize: size === "small" ? 11 : 12,
-        fontWeight: 700,
-        color: tokens.text,
-        bgcolor: tokens.bg,
-        border: `1px solid ${tokens.border}`,
-        lineHeight: 1.4,
-        whiteSpace: "nowrap"
-      }}
-    >
-      {current.icon}
+    <Pill size={size} tone={current.tone} icon={current.icon}>
       {current.label}
-    </Box>
+    </Pill>
   );
 }

@@ -1,27 +1,19 @@
 import type { ReactNode } from "react";
-import { Box, useTheme } from "@mui/material";
+import { Pill } from "../../../components/StatusBadge";
 import type { StatusTone } from "../../../theme/statusTokens";
 
-// The shared status pill look, with a leading symbol so a status is never
-// told by colour alone.
+// Thin adapter over the shared Pill, keeping monitoring's leading text symbol
+// so a status is never told by colour alone and omitting any icon when no
+// symbol is supplied.
 export function StatusPill({ tone, symbol, size = "medium", children }: {
   tone: StatusTone;
   symbol?: string;
   size?: "small" | "medium";
   children: ReactNode;
 }) {
-  const tokens = useTheme().custom.status[tone];
   return (
-    <Box
-      component="span"
-      sx={{
-        display: "inline-flex", alignItems: "center", gap: 0.5, px: size === "small" ? 0.75 : 1, py: 0.125, borderRadius: 5,
-        fontSize: size === "small" ? 11 : 12, fontWeight: 600, lineHeight: 1.5, whiteSpace: "nowrap", verticalAlign: "middle",
-        color: tokens.text, bgcolor: tokens.bg, border: `1px solid ${tokens.border}`
-      }}
-    >
-      {symbol && <Box component="span" aria-hidden="true">{symbol}</Box>}
+    <Pill tone={tone} size={size} icon={symbol ? <span>{symbol}</span> : null}>
       {children}
-    </Box>
+    </Pill>
   );
 }

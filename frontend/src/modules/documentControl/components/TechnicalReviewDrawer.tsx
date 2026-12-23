@@ -37,6 +37,7 @@ import type {
   DocumentReviewFindingDto,
   ReviewFindingStatus
 } from "../types/documentControlTypes";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
 import { documentReviewService } from "../services/documentReviewService";
 import { formatLabCalendarDate } from "../../../utils/formatDate";
 
@@ -185,15 +186,15 @@ export const TechnicalReviewDrawer: React.FC<TechnicalReviewDrawerProps> = ({
   const getStatusChip = (status: ReviewFindingStatus) => {
     switch (status) {
       case "Open":
-        return <Chip label={t("technicalReview.findingStatuses.Open")} size="small" color="error" variant="outlined" />;
+        return <ToneBadge tone="detected" shape="attention" label={t("technicalReview.findingStatuses.Open")} />;
       case "AuthorResponded":
-        return <Chip label={t("technicalReview.findingStatuses.AuthorResponded")} size="small" color="warning" />;
+        return <ToneBadge tone="inconclusive" shape="info" label={t("technicalReview.findingStatuses.AuthorResponded")} />;
       case "ReviewerVerified":
-        return <Chip label={t("technicalReview.findingStatuses.ReviewerVerified")} size="small" color="info" />;
+        return <ToneBadge tone="info" label={t("technicalReview.findingStatuses.ReviewerVerified")} />;
       case "Resolved":
-        return <Chip label={t("technicalReview.findingStatuses.Resolved")} size="small" color="success" />;
+        return <ToneBadge tone="notDetected" label={t("technicalReview.findingStatuses.Resolved")} />;
       default:
-        return <Chip label={status} size="small" />;
+        return <StatusBadge status={status} />;
     }
   };
 

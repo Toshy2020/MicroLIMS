@@ -778,12 +778,14 @@ function OosInvestigationDocumentsDialog({
                       {isSuperseded && (
                         <ToneBadge
                           tone="pending"
+                          shape="ended"
                           label={t("docs.statuses.superseded")}
                         />
                       )}
                       {!isCurrent && !isSuperseded && (
                         <ToneBadge
                           tone="detected"
+                          shape="ended"
                           label={t("docs.statuses.voided")}
                         />
                       )}

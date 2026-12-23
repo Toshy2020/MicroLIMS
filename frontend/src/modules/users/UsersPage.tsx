@@ -500,13 +500,13 @@ export function UsersPage() {
                     {u.signInMethod === "Directory" && (
                       <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{u.linkState ? (linkStateLabels[u.linkState] ?? u.linkState) : t("linkState.unknown")}</Typography>
                     )}
-                    {u.isEmergencyAccount && <Box sx={{ mt: 0.5 }}><ToneBadge tone="action" label={t("fields.emergencyAccount")} /></Box>}
+                    {u.isEmergencyAccount && <Box sx={{ mt: 0.5 }}><ToneBadge tone="action" icon={null} label={t("fields.emergencyAccount")} /></Box>}
                   </TableCell>
                   <TableCell>
                     {u.isActive ? (
                       <ToneBadge tone="notDetected" label={t("list.statusActive")} />
                     ) : (
-                      <ToneBadge tone="detected" label={t("list.statusDisabled")} />
+                      <ToneBadge tone="detected" shape="ended" label={t("list.statusDisabled")} />
                     )}
                   </TableCell>
                   <TableCell>
@@ -518,7 +518,7 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell>
                     {mfaDisplay ? (
-                      <ToneBadge tone={mfaDisplay.tone} label={mfaDisplay.label} />
+                      <ToneBadge tone={mfaDisplay.tone} shape={mfaDisplay.shape} label={mfaDisplay.label} />
                     ) : (
                       <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>—</Typography>
                     )}

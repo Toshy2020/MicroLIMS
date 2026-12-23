@@ -15,7 +15,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
 import { useTranslation } from "../../../i18n";
 import { LabPage, FilterBar, RegisterTable, RegisterColumn, FormDialog } from "../../../components/lab";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { ToneBadge } from "../../../components/StatusBadge";
 import { ChangeReasonDialog } from "../../../components/config/ChangeReasonDialog";
 import { isReasonRequiredError } from "../../../services/apiClient";
 import { monospaceFontFamily } from "../../../theme/palette";
@@ -324,7 +324,7 @@ export function FpInstrumentsPage() {
       label: t("fpInstruments.columns.type"),
       sortable: true,
       sortValue: (inst) => typeLabelTranslated(String(inst.type)),
-      render: (inst) => <StatusBadge status={String(inst.type)} label={typeLabelTranslated(String(inst.type))} />
+      render: (inst) => <ToneBadge tone="pending" icon={null} label={typeLabelTranslated(String(inst.type))} />
     },
     {
       key: "manufacturer",

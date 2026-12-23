@@ -62,7 +62,7 @@ export function CommentsPanel({ recordId, recordVersion, comments, currentUserId
                       date: formatDateTimeWithTimeZone(entry.createdAtUtc)
                     })}
                   </Typography>
-                  {entry.isAddendum && <ToneBadge tone="info" label={t("addendum.badge")} />}
+                  {entry.isAddendum && <ToneBadge tone="info" icon={null} label={t("addendum.badge")} />}
                 </Stack>
                 <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                   {entry.text}

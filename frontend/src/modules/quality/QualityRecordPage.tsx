@@ -259,7 +259,7 @@ export function QualityRecordPage() {
           <MetaBadge label={t(`types.${detail.type}`)} />
           <StatusBadge status={detail.isCancelled ? "Cancelled" : detail.status} />
           {detail.classificationName && <MetaBadge label={detail.classificationName} />}
-          {detail.isOverdue && <ToneBadge tone="detected" label={t("record.overdue")} />}
+          {detail.isOverdue && <ToneBadge tone="detected" shape="waiting" label={t("record.overdue")} />}
         </Stack>
         <Stack direction={{ xs: "column", md: "row" }} spacing={3} sx={{ flexWrap: "wrap", rowGap: 2 }}>
           <Fact label={t("record.header.section")}>{detail.sectionName ?? t("record.header.none")}</Fact>

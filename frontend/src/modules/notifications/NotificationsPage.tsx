@@ -189,7 +189,13 @@ export function NotificationsPage() {
         key: "severity",
         label: t("severity.label"),
         width: 110,
-        render: (row) => <ToneBadge tone={severityTone(row.severity)} label={severityLabel(row.severity, t)} />
+        render: (row) => (
+        <ToneBadge
+          tone={severityTone(row.severity)}
+          shape={row.severity.toLowerCase() === "error" ? "alarm" : undefined}
+          label={severityLabel(row.severity, t)}
+        />
+      )
       },
       {
         key: "title",

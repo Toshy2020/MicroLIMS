@@ -11,6 +11,27 @@ export type StatusTone =
   | "detected" | "notDetected" | "inconclusive" | "pending"
   | "action" | "info" | "purple" | "pale";
 
+export type StatusShape =
+  | "done"
+  | "failed"
+  | "alarm"
+  | "warning"
+  | "attention"
+  | "info"
+  | "waiting"
+  | "ended";
+
+export const TONE_DEFAULT_SHAPE: Record<StatusTone, StatusShape> = {
+  notDetected: "done",
+  detected: "failed",
+  inconclusive: "warning",
+  action: "attention",
+  info: "info",
+  pending: "waiting",
+  purple: "waiting",
+  pale: "waiting"
+};
+
 // detected/notDetected/inconclusive/pending are lifted verbatim from the
 // approved dark-mode mockup (darkmode_mockup.html) - not a naive inversion
 // of the light values, each dark tone is its own hand-picked
@@ -63,7 +84,7 @@ export const countdownTokensByMode: Record<"light" | "dark", CountdownTokens> = 
 // bucketed into one of the eight tones above. Extend this map (not a
 // component-local hex value) when a new status is introduced, so it picks
 // up dark-mode tokens automatically instead of needing its own fix later.
-const STATUS_TONE: Record<string, StatusTone> = {
+export const STATUS_TONE: Record<string, StatusTone> = {
   Received: "pending", Waiting: "pending",
   Running: "info", InProgress: "info",
   ReadyToRead: "purple", "Ready to Read": "purple",
@@ -176,7 +197,7 @@ const STATUS_TONE: Record<string, StatusTone> = {
   Signed: "notDetected",
   NoFindings: "notDetected",
   FindingsRecorded: "action",
-  Closed: "notDetected",
+  Closed: "pending",
 
   // OOS / Excursion investigation register states.
   PhaseOne: "info",
@@ -226,7 +247,113 @@ const STATUS_TONE: Record<string, StatusTone> = {
   NeedsReview: "purple",
   Alert: "inconclusive",
   Action: "action",
-  AdverseTrend: "detected"
+  AdverseTrend: "detected",
+
+  // Real backend enum values that reach StatusBadge without a prior entry.
+  // Mapped to "pending" to preserve their previous rendered colour until a
+  // deliberate tone is assigned.
+  QuarantineFailed: "pending",
+  Destroyed: "pending",
+  Conform: "pending",
+  NonConform: "pending",
+  Assayed: "pending",
+  Declined: "pending",
+  Fails: "pending",
+  KafPending: "pending",
+
+  // Normal frontend/workflow state values passed to StatusBadge without a
+  // prior entry. Kept at "pending" so their colour stays unchanged.
+  Idle: "pending",
+  ResultRecorded: "pending",
+  "Ready: Transfer": "pending"
+};
+
+// Exceptions where the tone's default icon shape would misstate what the word
+// means (e.g. a clock beside "Destroyed", a tick beside "DueTomorrow", a cross
+// beside "Detected"). Statuses absent here fall back to TONE_DEFAULT_SHAPE.
+export const STATUS_SHAPE: Record<string, StatusShape> = {
+  // alarm (octagon with exclamation)
+  Detected: "alarm",
+  OutOfSpecification: "alarm",
+  Oos: "alarm",
+  Confirmed: "alarm",
+  AdverseTrend: "alarm",
+  ObsolescenceRecommended: "alarm",
+
+  // waiting (clock) — note Inconclusive intentionally stays "warning"
+  Overdue: "waiting",
+  DueTomorrow: "waiting",
+  DueToday: "waiting",
+  DueSoon: "waiting",
+  "Due Soon": "waiting",
+  CalibrationDueSoon: "waiting",
+  ExpiringSoon: "waiting",
+  Incubating: "waiting",
+  PendingReview: "waiting",
+  "Pending Review": "waiting",
+  "Awaiting Approval": "waiting",
+  AwaitingApproval: "waiting",
+  AwaitingConfirmation: "waiting",
+  AwaitingRetest: "waiting",
+  UnderReview: "waiting",
+  "Under Review": "waiting",
+  UnderApproval: "waiting",
+  "Under Approval": "waiting",
+  OnHold: "waiting",
+  "On Hold": "waiting",
+  Held: "waiting",
+  PendingConfirmation: "waiting",
+  ResultRecorded: "waiting",
+  "Ready: Transfer": "waiting",
+
+  // info (info circle)
+  Reviewed: "info",
+  InUse: "info",
+  "In Use": "info",
+  Out: "info",
+  LabConcluded: "info",
+  CompletionVerified: "info",
+  Assessed: "info",
+  LabReported: "info",
+  Assayed: "info",
+
+  // ended (BlockOutlined)
+  Closed: "ended",
+  Inactive: "ended",
+  Frozen: "ended",
+  "Out of Stock": "ended",
+  OutOfStock: "ended",
+  Retired: "ended",
+  NotApplicable: "ended",
+  VoidedIsolate: "ended",
+  "No Revision": "ended",
+  NotAssigned: "ended",
+  Unplaced: "ended",
+  Discarded: "ended",
+  Abandoned: "ended",
+  Removed: "ended",
+  NotQualified: "ended",
+  Disposed: "ended",
+  NoData: "ended",
+  Destroyed: "ended",
+  Declined: "ended",
+  Invalidated: "ended",
+  Superseded: "ended",
+  Withdrawn: "ended",
+  Voided: "ended",
+  Void: "ended",
+  Cancelled: "ended",
+  Obsolete: "ended",
+  Discontinued: "ended",
+  Idle: "ended",
+
+  // failed (cross circle; grey tone stays)
+  QuarantineFailed: "failed",
+  NonConform: "failed",
+  Fails: "failed",
+
+  // done (tick circle; grey tone stays)
+  Conform: "done"
 };
 
 export type EmMarkerIconKey =
@@ -256,8 +383,19 @@ export const EM_MARKER_STATE_TOKENS: Record<
   AdverseTrend: { tone: "detected",     iconKey: "adverseTrend" }
 };
 
+export function isKnownStatus(status: string): boolean {
+  return Object.prototype.hasOwnProperty.call(STATUS_TONE, status);
+}
+
 export function statusTone(status: string): StatusTone {
-  return STATUS_TONE[status] ?? "pending";
+  return isKnownStatus(status) ? STATUS_TONE[status] : "pending";
+}
+
+export function statusShape(status: string): StatusShape {
+  if (Object.prototype.hasOwnProperty.call(STATUS_SHAPE, status)) {
+    return STATUS_SHAPE[status];
+  }
+  return TONE_DEFAULT_SHAPE[statusTone(status)];
 }
 
 const STATUS_LABEL_KEYS: Record<string, string> = {

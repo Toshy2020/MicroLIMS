@@ -8,7 +8,7 @@ import { GatedAction } from "../../../components/GatedAction";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { useActionAvailability } from "../../../hooks/useActionAvailability";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import type { EvidencePhotoItem } from "../../../services/evidencePhotoService";
@@ -197,7 +197,11 @@ export function TestResultsSection({
                       sx={{ fontSize: 12, height: 20 }}
                     />
                   )}
-                  <StatusBadge status={order.workflowStateDisplay || order.status} />
+                  {order.workflowStateDisplay ? (
+                    <ToneBadge tone="pending" icon={null} label={order.workflowStateDisplay} />
+                  ) : (
+                    <StatusBadge status={order.status} />
+                  )}
                   {order.isSuperseded && <StatusBadge status="Superseded" />}
                   {order.provenanceSummary && order.provenanceSummary.manualCount > 0 && (
                     <Chip

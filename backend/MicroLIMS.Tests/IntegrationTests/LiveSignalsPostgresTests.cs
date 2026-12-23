@@ -1029,7 +1029,8 @@ public class LiveSignalsPostgresTests
             closedTcs.TrySetResult();
             return Task.CompletedTask;
         };
-        await conn.StartAsync();
+        // The hub reports "started" before the server has created its recheck timer; wait for the setup.
+        await StartAndAwaitConnectedAsync(conn);
 
         // Revoke the user's session via AccessTokenRevalidator's checks (deactivation / password change).
         await using (var actDb = _fixture.CreateDbContext())

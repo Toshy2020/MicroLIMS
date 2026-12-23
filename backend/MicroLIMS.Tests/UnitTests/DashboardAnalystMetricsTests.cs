@@ -96,7 +96,6 @@ public class DashboardAnalystMetricsTests
     }
 
     [Fact]
-    [Trait("Requirement", "CALC-083")]
     public async Task OnTimeReadingRate_AllOnTimeIncludingExactFourHourBoundary_Is100()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -117,7 +116,6 @@ public class DashboardAnalystMetricsTests
     }
 
     [Fact]
-    [Trait("Requirement", "CALC-083")]
     public async Task OnTimeReadingRate_OneLateOutOfThree_RoundsToOneDecimal()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -139,7 +137,6 @@ public class DashboardAnalystMetricsTests
     }
 
     [Fact]
-    [Trait("Requirement", "CALC-083")]
     public async Task OnTimeReadingRate_AllLate_IsRealZero()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -159,7 +156,6 @@ public class DashboardAnalystMetricsTests
     }
 
     [Fact]
-    [Trait("Requirement", "CALC-083")]
     public async Task OnTimeReadingRate_NoCompletedIncubations_IsNull()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -180,7 +176,6 @@ public class DashboardAnalystMetricsTests
     }
 
     [Fact]
-    [Trait("Requirement", "CALC-083")]
     public async Task OnTimeReadingRate_NoIncubationsAtAll_IsNull()
     {
         var dbName = Guid.NewGuid().ToString();

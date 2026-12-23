@@ -77,7 +77,8 @@ export function summaryTilesGridColumns(count: number, columns?: KpiStripColumns
   const minWidth = hasIcons ? 150 : 140;
   const safe = Math.max(count, 1);
   if (!columns) {
-    return `repeat(auto-fit, minmax(min(100%, ${minWidth}px), 1fr))`;
+    // A long strip is split into two even rows, so no tile is left alone in the last one.
+    return maxTrack(minWidth, count > 8 ? Math.ceil(count / 2) : count);
   }
   return {
     xs: columns.xs !== undefined ? maxTrack(minWidth, columns.xs) : `repeat(auto-fit, minmax(min(100%, ${minWidth}px), 1fr))`,
@@ -189,13 +190,25 @@ function tabButtonSx(theme: Theme, active: boolean, minTouchHeight: number): SxP
   };
 }
 
+// Label, value and details of all tiles in a row share the same three grid
+// rows (subgrid), so the numbers line up when one label needs more lines. A
+// strip that fills its cell keeps plain stretching instead: its extra height
+// would otherwise be spread between label and number.
+const TILE_ROWS = "span 3";
+
+function tileCellSx(aligned: boolean): SxProps<Theme> {
+  if (!aligned) return { display: "flex", minWidth: 0, height: "100%" };
+  return { display: "grid", gridRow: TILE_ROWS, gridTemplateRows: "subgrid", minWidth: 0, mb: 1.5 };
+}
+
 function tileSurfaceSx(
   theme: Theme,
   active: boolean,
   interactive: boolean,
   minTouchHeight: number,
   alarmingWithoutIcon: boolean,
-  toneTokens: { border: string; text: string } | null
+  toneTokens: { border: string; text: string } | null,
+  aligned: boolean
 ): SxProps<Theme> {
   const activeTokens = theme.custom.status.purple;
   const stripeStyles =
@@ -210,7 +223,6 @@ function tileSurfaceSx(
     p: 1.75,
     minHeight: Math.max(84, minTouchHeight),
     width: "100%",
-    height: "100%",
     minWidth: 0,
     borderRadius: 2,
     border: active ? "2px solid" : "1px solid",
@@ -219,11 +231,10 @@ function tileSurfaceSx(
     bgcolor: active ? activeTokens.bg : "background.paper",
     boxShadow: "none",
     textAlign: "start" as const,
-    display: "flex",
-    flexDirection: "column" as const,
-    justifyContent: "flex-start",
     alignItems: "flex-start",
-    gap: 0.75
+    ...(aligned
+      ? { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gridRow: TILE_ROWS, gridTemplateRows: "subgrid", rowGap: 0.75 }
+      : { display: "flex", flexDirection: "column" as const, justifyContent: "flex-start", gap: 0.75, height: "100%" })
   };
   if (!interactive) return base;
   return {
@@ -414,9 +425,10 @@ export function SummaryTiles({
       sx={{
         display: "grid",
         gridTemplateColumns: summaryTilesGridColumns(tiles.length, columns, hasIcons),
-        gap: 1.5,
-        mb: noMargin ? 0 : 2.5,
-        ...(shouldFill ? { height: "100%", flex: 1 } : {})
+        // Aligned tiles carry the space between rows themselves (mb 1.5 each).
+        ...(shouldFill
+          ? { gap: 1.5, mb: noMargin ? 0 : 2.5, height: "100%", flex: 1 }
+          : { columnGap: 1.5, rowGap: 0, mb: noMargin ? -1.5 : 1 })
       }}
     >
       {tiles.map((tile, idx) => {
@@ -437,7 +449,7 @@ export function SummaryTiles({
           toneTokens?.text,
           !!tile.icon
         );
-        const surfaceSx = tileSurfaceSx(theme, active, interactive, minTouchHeight, alarmingWithoutIcon, toneTokens);
+        const surfaceSx = tileSurfaceSx(theme, active, interactive, minTouchHeight, alarmingWithoutIcon, toneTokens, !shouldFill);
         const accessibleName = interactive ? buildAccessibleName(tile, variant, filteringLabel) : undefined;
         const hasDetails = tile.delta !== undefined || tile.footer !== undefined;
         const hintInName = accessibleName !== undefined && !!tile.hint && tile.ariaLabel === undefined;
@@ -453,7 +465,7 @@ export function SummaryTiles({
               sx={{
                 display: "flex",
                 flexWrap: "wrap-reverse",
-                alignItems: "flex-start",
+                alignItems: "flex-end", // wrap-reverse turns the axis round: this is the top
                 justifyContent: "space-between",
                 gap: 0.75,
                 width: "100%"
@@ -463,7 +475,8 @@ export function SummaryTiles({
                 component={textTag}
                 sx={{
                   display: "block",
-                  flex: "1 1 auto",
+                  // Basis 0: the icon moves above the label only when the longest word does not fit beside it.
+                  flex: "1 1 0",
                   fontSize: 12.5,
                   fontWeight: 600,
                   lineHeight: 1.3,
@@ -563,7 +576,7 @@ export function SummaryTiles({
 
         if (tile.to) {
           return (
-            <Box key={key} sx={{ display: "flex", minWidth: 0, height: "100%" }}>
+            <Box key={key} sx={tileCellSx(!shouldFill)}>
               {wrapTooltip(
                 <ButtonBase
                   component={Link}
@@ -582,7 +595,7 @@ export function SummaryTiles({
         }
         if (tile.onClick) {
           return (
-            <Box key={key} sx={{ display: "flex", minWidth: 0, height: "100%" }}>
+            <Box key={key} sx={tileCellSx(!shouldFill)}>
               {wrapTooltip(
                 <ButtonBase
                   onClick={tile.onClick}
@@ -600,7 +613,7 @@ export function SummaryTiles({
           );
         }
         return (
-          <Box key={key} sx={{ display: "flex", minWidth: 0, height: "100%" }}>
+          <Box key={key} sx={tileCellSx(!shouldFill)}>
             {wrapTooltip(
               <Paper sx={surfaceSx}>
                 {content}

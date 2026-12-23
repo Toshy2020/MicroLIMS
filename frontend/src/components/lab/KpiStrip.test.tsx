@@ -169,8 +169,8 @@ describe("KpiStrip / SummaryTiles shared component", () => {
   });
 
   it("uses fluid auto-fit columns with minimum widths and keeps label wrapping whole words with icon wrap-reverse", () => {
-    expect(summaryTilesGridColumns(10, undefined, true)).toBe("repeat(auto-fit, minmax(min(100%, 150px), 1fr))");
-    expect(summaryTilesGridColumns(6, undefined, false)).toBe("repeat(auto-fit, minmax(min(100%, 140px), 1fr))");
+    expect(summaryTilesGridColumns(10, undefined, true)).toBe("repeat(auto-fit, minmax(min(100%, max(150px, calc((100% - 48px) / 5))), 1fr))");
+    expect(summaryTilesGridColumns(6, undefined, false)).toBe("repeat(auto-fit, minmax(min(100%, max(140px, calc((100% - 60px) / 6))), 1fr))");
     const capped = summaryTilesGridColumns(6, { xs: 1, md: 6 }, false);
     expect(capped).toEqual({
       xs: "minmax(0, 1fr)",

@@ -1,6 +1,6 @@
-import { Box, TextField, Select, MenuItem, Button, Stack, InputAdornment } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import { useMemo } from "react";
+import { Box, Select, MenuItem } from "@mui/material";
+import { FilterBar, type FilterChip } from "../../../../components/lab";
 import { useTranslation } from "../../../../i18n";
 
 interface ItemFilterBarProps {
@@ -28,39 +28,56 @@ export function ItemFilterBar({
   const { t } = useTranslation("labConfig");
   const isFiltered = searchQuery !== "" || categoryFilter !== "ALL" || statusFilter !== "ALL";
 
-  const categories = CATEGORY_VALUES.map((value) => ({
-    value,
-    label: value === "ALL" ? t("items.categories.all") : t(`items.categories.${value}`),
-  }));
+  const categories = useMemo(
+    () =>
+      CATEGORY_VALUES.map((value) => ({
+        value,
+        label: value === "ALL" ? t("items.categories.all") : t(`items.categories.${value}`),
+      })),
+    [t]
+  );
 
-  const statuses = STATUS_VALUES.map((value) => ({
-    value,
-    label: value === "ALL" ? t("items.statuses.all") : t(`items.statuses.${value}`),
-  }));
+  const statuses = useMemo(
+    () =>
+      STATUS_VALUES.map((value) => ({
+        value,
+        label: value === "ALL" ? t("items.statuses.all") : t(`items.statuses.${value}`),
+      })),
+    [t]
+  );
+
+  const chips = useMemo<FilterChip[]>(() => {
+    const list: FilterChip[] = [];
+    if (categoryFilter !== "ALL") {
+      list.push({
+        key: "category",
+        label: t(`items.categories.${categoryFilter}`, { defaultValue: categoryFilter }),
+        onRemove: () => onCategoryChange("ALL"),
+      });
+    }
+    if (statusFilter !== "ALL") {
+      list.push({
+        key: "status",
+        label: t(`items.statuses.${statusFilter}`, { defaultValue: statusFilter }),
+        onRemove: () => onStatusChange("ALL"),
+      });
+    }
+    return list;
+  }, [categoryFilter, statusFilter, onCategoryChange, onStatusChange, t]);
 
   return (
-    <Box sx={{ mb: 2.5, p: 2, bgcolor: "background.paper", borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{
-        alignItems: "center"
-      }}>
-        <TextField
-          size="small"
-          placeholder={t("items.filterBar.searchPlaceholder")}
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          sx={{ flexGrow: 1, minWidth: { xs: "100%", sm: 280 } }}
-          slotProps={{
-            htmlInput: { "aria-label": t("items.filterBar.searchAriaLabel") },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" sx={{ color: "text.secondary" }} />
-                </InputAdornment>
-              ),
-            }
-          }}
-        />
-
+    <Box sx={{ mb: 2.5 }}>
+      <FilterBar
+        label={t("items.filterBar.searchAriaLabel")}
+        searchAriaLabel={t("items.filterBar.searchAriaLabel")}
+        search={searchQuery}
+        onSearch={onSearchChange}
+        placeholder={t("items.filterBar.searchPlaceholder")}
+        chips={chips}
+        onReset={onReset}
+        resetVisible={isFiltered}
+        resetLabel={t("items.filterBar.reset")}
+      >
         <Select
           size="small"
           value={categoryFilter}
@@ -88,20 +105,7 @@ export function ItemFilterBar({
             </MenuItem>
           ))}
         </Select>
-
-        {isFiltered && (
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<RestartAltIcon fontSize="small" />}
-            onClick={onReset}
-            sx={{ textTransform: "none", height: 40, width: { xs: "100%", sm: "auto" }, flexShrink: 0 }}
-          >
-            {t("items.filterBar.reset")}
-          </Button>
-        )}
-      </Stack>
+      </FilterBar>
     </Box>
   );
 }

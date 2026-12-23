@@ -1,17 +1,8 @@
-import {
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableContainer,
-  Paper,
-  Box,
-  useTheme
-} from "@mui/material";
+import { useMemo } from "react";
+import { Box } from "@mui/material";
+import { DetailTable, type DetailColumn } from "../../../components/lab";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { tableHeadSx } from "../../../theme";
 import { PreparationStatusBadge } from "../components/PreparationStatusBadge";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import type { SolutionPreparationStatusHistoryResponse } from "../types";
@@ -22,36 +13,43 @@ interface Props {
 
 export function PreparationHistoryTable({ history }: Props) {
   const { t } = useTranslation("solutionPreparation");
-  const theme = useTheme();
+
+  const columns = useMemo<DetailColumn<SolutionPreparationStatusHistoryResponse>[]>(() => [
+    {
+      key: "transition",
+      label: t("historyTable.columns.transition"),
+      render: (h) => (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {h.fromStatus && <PreparationStatusBadge status={h.fromStatus} />}
+          {h.fromStatus && <span>→</span>}
+          <PreparationStatusBadge status={h.toStatus} />
+        </Box>
+      )
+    },
+    {
+      key: "changedBy",
+      label: t("historyTable.columns.changedBy"),
+      render: (h) => h.changedByUserName || t("historyTable.automaticSystem")
+    },
+    {
+      key: "changedAt",
+      label: t("historyTable.columns.changedAt"),
+      render: (h) => <Ltr>{formatDateTimeWithTimeZone(h.changedAt)}</Ltr>
+    },
+    {
+      key: "reason",
+      label: t("historyTable.columns.reason"),
+      render: (h) => h.reason || "—"
+    }
+  ], [t]);
 
   return (
-    <TableContainer component={Paper} variant="outlined">
-      <Table size="small">
-        <TableHead sx={tableHeadSx(theme)}>
-          <TableRow>
-            <TableCell sx={{ fontWeight: 700 }}>{t("historyTable.columns.transition")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("historyTable.columns.changedBy")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("historyTable.columns.changedAt")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("historyTable.columns.reason")}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {history.map((h, i) => (
-            <TableRow key={i}>
-              <TableCell>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  {h.fromStatus && <PreparationStatusBadge status={h.fromStatus} />}
-                  {h.fromStatus && <span>→</span>}
-                  <PreparationStatusBadge status={h.toStatus} />
-                </Box>
-              </TableCell>
-              <TableCell>{h.changedByUserName || t("historyTable.automaticSystem")}</TableCell>
-              <TableCell><Ltr>{formatDateTimeWithTimeZone(h.changedAt)}</Ltr></TableCell>
-              <TableCell>{h.reason || "—"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <DetailTable
+      label={t("record.statusHistoryHeading")}
+      columns={columns}
+      rows={history}
+      getRowId={(_, i) => i}
+      hover={false}
+    />
   );
 }

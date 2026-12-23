@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Divider, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography
+  Alert, Box, Button, CircularProgress, Divider, Stack, TextField, Tooltip, Typography
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { Ltr } from "../../../components/Ltr";
+import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
 import { EmptyState } from "../../../components/lab/EmptyState";
 import { PartialOutageBanner } from "../../../components/lab/PartialOutageBanner";
 import { i18n, useTranslation } from "../../../i18n";
@@ -124,6 +125,23 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
     }
   };
 
+  const sessionColumns = useMemo<DetailColumn<UserSession>[]>(() => [
+    { key: "signedIn", label: t("sessions.columns.signedIn"), render: (s) => <Ltr>{fmt(s.createdAt)}</Ltr> },
+    { key: "ipAddress", label: t("sessions.columns.ipAddress"), render: (s) => <Ltr>{s.createdIp ?? "-"}</Ltr> },
+    {
+      key: "device",
+      label: t("sessions.columns.device"),
+      render: (s) => (
+        <Box component="span" sx={{ display: "inline-block", maxWidth: 260, wordBreak: "break-word" }}>
+          {s.userAgent ?? "-"}
+        </Box>
+      )
+    },
+    { key: "secondFactor", label: t("sessions.columns.secondFactor"), render: (s) => (s.mfaVerified ? t("sessions.mfaYes") : t("sessions.mfaNo")) },
+    { key: "lastUsed", label: t("sessions.columns.lastUsed"), render: (s) => <Ltr>{fmt(s.lastUsedAt)}</Ltr> },
+    { key: "expires", label: t("sessions.columns.expires"), render: (s) => <Ltr>{fmt(s.expiresAt)}</Ltr> }
+  ], [t]);
+
   return (
     <>
       <FloatingDialog
@@ -152,30 +170,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
           ) : sessions.length === 0 ? (
             <Typography variant="body2">{t("sessions.noActiveSessions")}</Typography>
           ) : (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("sessions.columns.signedIn")}</TableCell>
-                  <TableCell>{t("sessions.columns.ipAddress")}</TableCell>
-                  <TableCell>{t("sessions.columns.device")}</TableCell>
-                  <TableCell>{t("sessions.columns.secondFactor")}</TableCell>
-                  <TableCell>{t("sessions.columns.lastUsed")}</TableCell>
-                  <TableCell>{t("sessions.columns.expires")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sessions.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell><Ltr>{fmt(s.createdAt)}</Ltr></TableCell>
-                    <TableCell><Ltr>{s.createdIp ?? "-"}</Ltr></TableCell>
-                    <TableCell sx={{ maxWidth: 260, wordBreak: "break-word" }}>{s.userAgent ?? "-"}</TableCell>
-                    <TableCell>{s.mfaVerified ? t("sessions.mfaYes") : t("sessions.mfaNo")}</TableCell>
-                    <TableCell><Ltr>{fmt(s.lastUsedAt)}</Ltr></TableCell>
-                    <TableCell><Ltr>{fmt(s.expiresAt)}</Ltr></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DetailTable
+              label={t("sessions.title", { username: user?.username ?? "" })}
+              columns={sessionColumns}
+              rows={sessions}
+              getRowId={(s) => s.id}
+              hover={false}
+            />
           )}
           <TextField
             label={t("sessions.reasonLabel")}

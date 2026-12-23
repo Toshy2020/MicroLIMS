@@ -1,8 +1,7 @@
 import { useMemo } from "react";
-import { Select, MenuItem, FormControl, InputLabel, Button } from "@mui/material";
-import RotateLeftIcon from "@mui/icons-material/RotateLeft";
+import { Select, MenuItem, FormControl, InputLabel } from "@mui/material";
 import { EquipmentItem, EquipmentFilterState } from "../types/equipmentTypes";
-import { FilterBar } from "../../../../components/lab";
+import { FilterBar, type FilterChip } from "../../../../components/lab";
 import { useTranslation } from "../../../../i18n";
 
 interface EquipmentFilterBarProps {
@@ -42,14 +41,58 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
 
   const hasActiveFilters = Object.values(filters).some((v) => v !== "");
 
+  const chips = useMemo<FilterChip[]>(() => {
+    const list: FilterChip[] = [];
+    if (filters.instrumentType) {
+      list.push({
+        key: "instrumentType",
+        label: `${t("equipment.filters.instrumentType")}: ${filters.instrumentType}`,
+        onRemove: () => onFilterChange({ ...filters, instrumentType: "" })
+      });
+    }
+    if (filters.status) {
+      list.push({
+        key: "status",
+        label: `${t("equipment.filters.status")}: ${t(`equipment.status.${filters.status}`, { defaultValue: filters.status })}`,
+        onRemove: () => onFilterChange({ ...filters, status: "" })
+      });
+    }
+    if (filters.location) {
+      list.push({
+        key: "location",
+        label: `${t("equipment.filters.location")}: ${filters.location}`,
+        onRemove: () => onFilterChange({ ...filters, location: "" })
+      });
+    }
+    if (filters.calibrationRange) {
+      const rangeLabels: Record<string, string> = {
+        overdue: t("equipment.filters.overdue"),
+        due_30: t("equipment.filters.due30"),
+        due_60: t("equipment.filters.due60"),
+        valid: t("equipment.filters.valid")
+      };
+      list.push({
+        key: "calibrationRange",
+        label: `${t("equipment.filters.calibrationDue")}: ${rangeLabels[filters.calibrationRange] ?? filters.calibrationRange}`,
+        onRemove: () => onFilterChange({ ...filters, calibrationRange: "" })
+      });
+    }
+    return list;
+  }, [filters, onFilterChange, t]);
+
   return (
     <FilterBar
+      label={t("equipment.filters.searchPlaceholder")}
       search={filters.search}
       onSearch={(value) => updateField("search", value)}
       placeholder={t("equipment.filters.searchPlaceholder")}
       resultCount={resultCount}
       onRefresh={onRefresh}
       refreshing={refreshing}
+      chips={chips}
+      onReset={onReset}
+      resetVisible={hasActiveFilters || Boolean(extraActive)}
+      resetLabel={t("equipment.filters.reset")}
     >
       <FormControl size="small" sx={{ minWidth: 160 }}>
         <InputLabel id="equip-type-filter-label">{t("equipment.filters.instrumentType")}</InputLabel>
@@ -123,18 +166,6 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
           <MenuItem value="valid">{t("equipment.filters.valid")}</MenuItem>
         </Select>
       </FormControl>
-
-      {(hasActiveFilters || extraActive) && (
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onReset}
-          startIcon={<RotateLeftIcon fontSize="small" />}
-          sx={{ borderColor: "divider", color: "text.secondary" }}
-        >
-          {t("equipment.filters.reset")}
-        </Button>
-      )}
     </FilterBar>
   );
 }

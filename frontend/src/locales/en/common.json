@@ -355,7 +355,15 @@
       "clearSearch": "Clear search",
       "resultCount_one": "{{count}} result",
       "resultCount_other": "{{count}} results",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "moreFilters": "More filters",
+      "moreFiltersCount": "More filters ({{count}})",
+      "reset": "Reset",
+      "removeFilter": "Remove filter: {{label}}",
+      "searchRegion": "Search and filter"
+    },
+    "detailTable": {
+      "emptyTitle": "No records"
     },
     "criteriaCard": {
       "title": "Acceptance criteria",

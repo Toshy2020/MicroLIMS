@@ -289,19 +289,21 @@ public class ResultProjectionService
                 $"TestOrder {testOrderId} has no workflow step result recorded yet.",
                 new Dictionary<string, string> { ["testOrderId"] = testOrderId.ToString(CultureInfo.InvariantCulture) });
 
-        // SkippedBiochemical/BiochemicalResultText are the only fields a
-        // concluding WorkflowStepResult can carry that represent a
-        // positive detection call (see AnalystDecision.SubmitAsDetected
-        // and the biochemical submission path) - a step that ended the
-        // chain WITHOUT either (e.g. a non-conforming/no-growth selective-
-        // plating result) is a negative outcome.
+        // A positive detection call is either SkippedBiochemical (see
+        // AnalystDecision.SubmitAsDetected) or a biochemical result the
+        // analyst answered with "organism detected". The answer decides,
+        // never the free text (URS-PAT-012). Only a biochemical row from
+        // before the answer was recorded has none: those were always
+        // finalised as Detected. A step that ended the chain without
+        // either (e.g. a no-growth selective-plating result) is negative.
         // A reviewer send-back (RequiresBiochemical) puts the order back
         // into testing: the detection call it carried is no longer a
         // reportable outcome, and reporting it as "Detected" would state
         // a result the reviewer explicitly refused to accept.
         var reportedValue = finalResult.RequiresBiochemical
             ? "Pending Confirmation"
-            : finalResult.SkippedBiochemical || finalResult.BiochemicalResultText is not null
+            : finalResult.SkippedBiochemical
+                    || (finalResult.BiochemicalOrganismDetected ?? finalResult.BiochemicalResultText is not null)
                 ? nameof(ResultStatus.Detected)
                 : "Not Detected";
         var enteredByUserId = finalResult.SubmittedByUserId;

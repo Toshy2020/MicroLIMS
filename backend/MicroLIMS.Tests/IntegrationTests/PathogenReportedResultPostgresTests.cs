@@ -53,6 +53,25 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
     }
 
     [PostgresFact]
+    public async Task Row_without_a_stored_answer_keeps_the_detected_result_it_was_finalised_with()
+    {
+        var s = await ReadyForBiochemicalAsync();
+        await SubmitAsync(s, detected: false);
+        await using (var arrange = fixture.CreateDbContext())
+            await arrange.WorkflowStepResults.Where(r => r.TestOrderId == s.Order && r.StepType == StepType.BiochemicalTest)
+                .ExecuteUpdateAsync(set => set.SetProperty(r => r.BiochemicalOrganismDetected, (bool?)null));
+
+        await using (var act = _setup.Act(s.Actor))
+        {
+            await TestServiceFactory.ResultProjection(act).UpsertFromPathogenResultAsync(s.Order);
+            await act.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateDbContext();
+        Assert.Equal("Detected", (await check.ResultRecords.AsNoTracking().SingleAsync(r => r.TestOrderId == s.Order)).ReportedValue);
+    }
+
+    [PostgresFact]
     public async Task Finished_test_refuses_another_biochemical_result_and_records_nothing()
     {
         var s = await ReadyForBiochemicalAsync();
@@ -113,6 +132,8 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
         var reviewer = await _setup.AddActorAsync(s, RoleType.SectionHead);
         await using (var act = _setup.Act(reviewer))
             await Workflow(act).RecordBiochemicalReviewDecisionAsync(s.Plating, approve: false, "Confirm it", reviewer);
+        await using (var check = fixture.CreateDbContext())
+            Assert.Equal("Pending Confirmation", (await check.ResultRecords.AsNoTracking().SingleAsync(r => r.TestOrderId == s.Order)).ReportedValue);
         await SubmitAsync(s, detected: false);
 
         await using var final = fixture.CreateDbContext();
@@ -130,8 +151,16 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
         await SubmitAsync(wrongReport, detected: false);
         var unfinished = await ReadyForBiochemicalAsync();
         await SubmitAsync(unfinished, detected: false);
+        var positive = await ReadyForBiochemicalAsync();
+        await SubmitAsync(positive, detected: true);
+        var returned = await ReadyForBiochemicalAsync();
+        await SubmitAsync(returned, detected: false);
         await using (var arrange = fixture.CreateDbContext())
         {
+            await arrange.ResultRecords.Where(r => r.TestOrderId == returned.Order)
+                .ExecuteUpdateAsync(set => set.SetProperty(r => r.ReportedValue, "Pending Confirmation"));
+            await arrange.TestOrders.Where(o => o.Id == returned.Order)
+                .ExecuteUpdateAsync(set => set.SetProperty(o => o.CurrentStep, WorkflowStep.Incubating));
             // Stored states the script has to find.
             await arrange.ResultRecords.Where(r => r.TestOrderId == wrongReport.Order)
                 .ExecuteUpdateAsync(set => set.SetProperty(r => r.ReportedValue, "Detected"));
@@ -140,7 +169,8 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
         }
         var script = await File.ReadAllTextAsync(ScriptPath());
         var listed = new List<HashSet<int>>();
-        var auditsBefore = await AuditCountAsync();
+        int[] seeded = [healthy.Order, wrongReport.Order, unfinished.Order, positive.Order, returned.Order];
+        var before = await StoredAsync(seeded);
 
         await using (var connection = new NpgsqlConnection(fixture.TestConnectionString))
         {
@@ -156,11 +186,10 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
             } while (await reader.NextResultAsync());
         }
 
-        int[] seeded = [healthy.Order, wrongReport.Order, unfinished.Order];
         Assert.Equal(2, listed.Count);
         Assert.Equal([wrongReport.Order], listed[0].Intersect(seeded));
         Assert.Equal([unfinished.Order], listed[1].Intersect(seeded));
-        Assert.Equal(auditsBefore, await AuditCountAsync());
+        Assert.Equal(before, await StoredAsync(seeded));
         Assert.Contains("BEGIN TRANSACTION READ ONLY;", script);
     }
 
@@ -217,10 +246,11 @@ public sealed class PathogenReportedResultPostgresTests(PostgresTestFixture fixt
         return $"{string.Join(',', steps)}|{string.Join(',', results)}|{string.Join(',', records)}|{histories}|{audits}";
     }
 
-    private async Task<int> AuditCountAsync()
+    private async Task<List<string>> StoredAsync(int[] orders)
     {
         await using var db = fixture.CreateDbContext();
-        return await db.AuditLogs.AsNoTracking().CountAsync();
+        return await db.ResultRecords.AsNoTracking().Where(r => orders.Contains(r.TestOrderId)).OrderBy(r => r.Id)
+            .Select(r => $"{r.Id}:{r.ReportedValue}:{r.TestOrder!.CurrentStep}").ToListAsync();
     }
 
     private static string ScriptPath([CallerFilePath] string thisFile = "") => Path.GetFullPath(Path.Combine(

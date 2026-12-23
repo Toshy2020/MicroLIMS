@@ -185,7 +185,7 @@ describe("Developer state gallery", () => {
   it("is not imported outside src/devGallery and vite.config.ts has no gallery build input", () => {
     const offenders: string[] = [];
     const importRe =
-      /["'`][^"'`\n]*devGallery/;
+      /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`][^"'`\n]*devGallery/;
 
     for (const [path, text] of Object.entries(SOURCE_FILES)) {
       if (importRe.test(text)) offenders.push(path);

@@ -3,7 +3,7 @@ import registryJson from "../../../tables/tableRegistry.json";
 import { TABLES, getTable, type TableDefinition } from "./tableRegistry";
 
 const pageSources = import.meta.glob<string>(
-  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/lab/RegisterTable.tsx"],
+  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/lab/RegisterTable.tsx", "!/src/devGallery/**"],
   { query: "?raw", eager: true, import: "default" }
 );
 

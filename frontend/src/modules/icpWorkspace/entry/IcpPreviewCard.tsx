@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Box, Typography, Alert } from "@mui/material";
+import { Box, Typography, Alert, useTheme } from "@mui/material";
 import { Trans } from "react-i18next";
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import { DetailTable, type DetailColumn } from "../../../components/lab";
@@ -22,6 +22,7 @@ export function IcpPreviewCard({
   submitted = false
 }: IcpPreviewCardProps) {
   const { t } = useTranslation("icpWorkspace");
+  const theme = useTheme();
 
   const officialColumns = useMemo<DetailColumn<IcpOfficialResultDto>[]>(() => [
     {
@@ -92,7 +93,7 @@ export function IcpPreviewCard({
           <Typography
             variant="body2"
             sx={{
-              color: "error.main",
+              color: theme.custom.status.detected.text,
               fontWeight: 600,
               fontSize: 13,
               display: "flex",
@@ -109,7 +110,7 @@ export function IcpPreviewCard({
           </Typography>
         )
     }
-  ], [t]);
+  ], [t, theme]);
 
   if (submitted) {
     return (

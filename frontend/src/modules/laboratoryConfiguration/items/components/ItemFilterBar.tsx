@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Box, Select, MenuItem } from "@mui/material";
-import { FilterBar, type FilterChip } from "../../../../components/lab";
+import { FilterBar } from "../../../../components/lab";
 import { useTranslation } from "../../../../i18n";
 
 interface ItemFilterBarProps {
@@ -46,25 +46,6 @@ export function ItemFilterBar({
     [t]
   );
 
-  const chips = useMemo<FilterChip[]>(() => {
-    const list: FilterChip[] = [];
-    if (categoryFilter !== "ALL") {
-      list.push({
-        key: "category",
-        label: t(`items.categories.${categoryFilter}`, { defaultValue: categoryFilter }),
-        onRemove: () => onCategoryChange("ALL"),
-      });
-    }
-    if (statusFilter !== "ALL") {
-      list.push({
-        key: "status",
-        label: t(`items.statuses.${statusFilter}`, { defaultValue: statusFilter }),
-        onRemove: () => onStatusChange("ALL"),
-      });
-    }
-    return list;
-  }, [categoryFilter, statusFilter, onCategoryChange, onStatusChange, t]);
-
   return (
     <Box sx={{ mb: 2.5 }}>
       <FilterBar
@@ -73,7 +54,6 @@ export function ItemFilterBar({
         search={searchQuery}
         onSearch={onSearchChange}
         placeholder={t("items.filterBar.searchPlaceholder")}
-        chips={chips}
         onReset={onReset}
         resetVisible={isFiltered}
         resetLabel={t("items.filterBar.reset")}
@@ -83,7 +63,7 @@ export function ItemFilterBar({
           value={categoryFilter}
           onChange={(e) => onCategoryChange(e.target.value)}
           inputProps={{ "aria-label": t("items.filterBar.categoryAriaLabel") }}
-          sx={{ minWidth: 180, width: { xs: "100%", sm: "auto" } }}
+          sx={{ minWidth: 180, width: { xs: "100%", sm: "auto" }, maxWidth: "100%" }}
         >
           {categories.map((c) => (
             <MenuItem key={c.value} value={c.value}>
@@ -97,7 +77,7 @@ export function ItemFilterBar({
           value={statusFilter}
           onChange={(e) => onStatusChange(e.target.value)}
           inputProps={{ "aria-label": t("items.filterBar.statusAriaLabel") }}
-          sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}
+          sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" }, maxWidth: "100%" }}
         >
           {statuses.map((s) => (
             <MenuItem key={s.value} value={s.value}>

@@ -52,15 +52,15 @@ describe("ItemFilterBar characterization", () => {
 
     const search = screen.getByRole("textbox", { name: "Search items" });
     await user.type(search, "d");
-    await waitFor(() => expect(onSearchChange).toHaveBeenCalled());
+    await waitFor(() => expect(onSearchChange).toHaveBeenCalledExactlyOnceWith("abcd"));
 
     await user.click(screen.getByRole("combobox", { name: "Filter by category" }));
     await user.click(await screen.findByRole("option", { name: "Product" }));
-    expect(onCategoryChange).toHaveBeenCalledWith("FinishedProduct");
+    expect(onCategoryChange).toHaveBeenCalledExactlyOnceWith("FinishedProduct");
 
     await user.click(screen.getByRole("combobox", { name: "Filter by status" }));
     await user.click(await screen.findByRole("option", { name: "Frozen" }));
-    expect(onStatusChange).toHaveBeenCalledWith("Frozen");
+    expect(onStatusChange).toHaveBeenCalledExactlyOnceWith("Frozen");
 
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(onReset).toHaveBeenCalledTimes(1);

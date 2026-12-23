@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Box,
@@ -11,7 +11,6 @@ import {
   TableFooter,
   TableHead,
   TableRow,
-  Tooltip,
   useTheme
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
@@ -22,21 +21,22 @@ import { LoadErrorAlert } from "../LoadErrorAlert";
 import { EmptyState } from "./EmptyState";
 import { useTranslation } from "../../i18n";
 
+export type DetailCellAlign = "start" | "end" | "center";
+
 export interface DetailColumn<T> {
   key: string;
   label: string;
-  // Right-aligned (inline-end) with tabular figures.
+  // Inline-end aligned with tabular figures.
   numeric?: boolean;
-  align?: "left" | "right" | "center" | "start" | "end";
+  align?: DetailCellAlign;
   width?: number | string;
   minWidth?: number | string;
   // Marks this column's body cells as <th scope="row">.
   rowHeader?: boolean;
-  // Truncates visually while keeping full text available to keyboard, touch, and screen readers.
-  // Never set on a result, limit, signature, reason, or identifier.
-  truncate?: boolean;
   // Renders the column header text visually hidden (for action columns).
   hiddenLabel?: boolean;
+  // Optional cell colSpan per row; return 0 to omit this cell (covered by a previous spanning cell).
+  colSpan?: (row: T, index: number) => number;
   render: (row: T, index: number) => ReactNode;
 }
 
@@ -45,7 +45,7 @@ export interface DetailFooterCell {
   content: ReactNode;
   colSpan?: number;
   numeric?: boolean;
-  align?: "left" | "right" | "center" | "start" | "end";
+  align?: DetailCellAlign;
   rowHeader?: boolean;
 }
 
@@ -54,129 +54,74 @@ export interface DetailFooterRow {
   cells: DetailFooterCell[];
 }
 
-export interface DetailSpanRow {
-  content: ReactNode;
-  // Number of leading columns rendered normally before the spanning cell (defaults to 0).
-  leadColumns?: number;
-}
-
 type AccessibleNameProps =
   | { label: string; labelledBy?: string }
   | { label?: string; labelledBy: string };
 
-export type DetailTableProps<T> = AccessibleNameProps & {
-  columns: DetailColumn<T>[];
-  rows?: T[];
-  getRowId?: (row: T, index: number) => string | number;
-  loading?: boolean;
-  error?: string | null;
-  onRetry?: () => void;
-  emptyTitle?: string;
-  emptyDescription?: string;
-  footer?: DetailFooterRow[];
-  rowTone?: (row: T) => StatusTone | undefined;
-  selectedRowId?: string | number | null;
-  dense?: boolean;
-  stickyHeader?: boolean;
-  maxHeight?: number | string;
-  // Keeps <th scope="col"> present for assistive tech while visually hiding the header band.
-  hideHeader?: boolean;
-  // Optional override to render a row with a cell spanning remaining columns (e.g. text instructions).
-  spanRow?: (row: T, index: number) => DetailSpanRow | null;
-  // Optional custom class or sx applied to the scrolling TableContainer.
-  sx?: SxProps<Theme>;
-  // Optional custom row hover toggle (defaults to true).
-  hover?: boolean;
-  // Optional custom borderless paper styling toggle (defaults to true bordered).
-  bordered?: boolean;
-};
+type StickyHeaderProps =
+  | { stickyHeader: true; maxHeight: number | string }
+  | { stickyHeader?: false; maxHeight?: never };
 
-function resolveTextAlign(
-  numeric?: boolean,
-  align?: "left" | "right" | "center" | "start" | "end"
-): "start" | "end" | "center" {
-  if (align === "center") return "center";
-  if (align === "right" || align === "end") return "end";
-  if (align === "left" || align === "start") return "start";
+export type DetailTableProps<T> = AccessibleNameProps &
+  StickyHeaderProps & {
+    columns: DetailColumn<T>[];
+    rows?: T[];
+    getRowId?: (row: T, index: number) => string | number;
+    // When rows are already present, loading keeps them visible ONLY for a refresh of the same query.
+    // Callers changing query/grouping should clear rows (as TrendTable does).
+    loading?: boolean;
+    // Set false when the caller already wraps the table in an aria-live region.
+    announceLoading?: boolean;
+    error?: string | null;
+    onRetry?: () => void;
+    // When provided, renders EmptyState when empty. When omitted, keeps column headers and renders one "No records" row.
+    emptyTitle?: string;
+    emptyDescription?: string;
+    footer?: DetailFooterRow[];
+    rowTone?: (row: T) => StatusTone | undefined;
+    selectedRowId?: string | number | null;
+    dense?: boolean;
+    // Keeps table row/th semantics while visually hiding header cell text (zero height, padding, and border).
+    hideHeader?: boolean;
+    // Optional sx applied to the scrolling TableContainer.
+    sx?: SxProps<Theme>;
+    // Optional row hover toggle (defaults to true).
+    hover?: boolean;
+  };
+
+function resolveTextAlign(numeric?: boolean, align?: DetailCellAlign): DetailCellAlign {
+  if (align) return align;
   return numeric ? "end" : "start";
 }
-
-function TruncatedCellText({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-
-  // Extract string title when children is plain text/number so keyboard, touch, and hover can reveal it.
-  const fullText = typeof children === "string" || typeof children === "number" ? String(children) : undefined;
-  if (!fullText) return <>{children}</>;
-
-  return (
-    <Tooltip
-      title={fullText}
-      open={open}
-      onOpen={() => setOpen(true)}
-      onClose={() => setOpen(false)}
-      arrow
-      disableInteractive={false}
-    >
-      <Box
-        component="span"
-        tabIndex={0}
-        onClick={() => setOpen((prev) => !prev)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen((prev) => !prev);
-          } else if (e.key === "Escape") {
-            setOpen(false);
-          }
-        }}
-        onBlur={() => setOpen(false)}
-        sx={{
-          display: "inline-block",
-          maxWidth: "100%",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          verticalAlign: "bottom",
-          borderRadius: 0.5,
-          "&:focus-visible": {
-            outline: "2px solid",
-            outlineColor: "primary.main",
-            outlineOffset: 1
-          }
-        }}
-      >
-        {children}
-      </Box>
-    </Tooltip>
-  );
-}
-
-const SKELETON_ROWS = [0, 1, 2];
 
 function buildDetailRowSx(
   theme: Theme,
   tone: StatusTone | undefined,
   isSelected: boolean,
-  cellMinHeight: number,
-  isBench: boolean
+  rowHeight: number
 ) {
   const toneTokens = tone ? theme.custom.status[tone] : undefined;
   return {
     bgcolor: isSelected ? "action.selected" : toneTokens ? toneTokens.bg : undefined,
+    "&:hover": isSelected
+      ? { bgcolor: "action.selected" }
+      : toneTokens
+        ? { bgcolor: toneTokens.bg }
+        : undefined,
     ...(toneTokens
       ? {
-          "& > :first-of-type": {
+          "& > :first-child": {
             borderInlineStart: `3px solid ${toneTokens.border}`
           }
         }
       : undefined),
     "& .MuiTableCell-root": {
-      minHeight: cellMinHeight,
-      ...(isBench ? { py: 1.5 } : undefined)
-    },
-    "& .MuiButtonBase-root": isBench ? { minHeight: 48, minWidth: 48 } : undefined
+      height: rowHeight
+    }
   };
 }
+
+const SKELETON_ROWS = [0, 1, 2];
 
 export function DetailTable<T>({
   label,
@@ -185,6 +130,7 @@ export function DetailTable<T>({
   rows = [],
   getRowId,
   loading = false,
+  announceLoading = true,
   error = null,
   onRetry,
   emptyTitle,
@@ -196,102 +142,131 @@ export function DetailTable<T>({
   stickyHeader = false,
   maxHeight,
   hideHeader = false,
-  spanRow,
   sx,
-  hover = true,
-  bordered = true
+  hover = true
 }: DetailTableProps<T>) {
   const theme = useTheme();
   const { t } = useTranslation();
   const autoId = useId();
-  const isBench = Boolean(theme.custom?.bench);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const headRef = useRef<HTMLTableSectionElement | null>(null);
+  const [isScrollable, setIsScrollable] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
+
   const hasRows = rows.length > 0;
-  const effectiveLabel = label;
-  const effectiveLabelledBy = labelledBy;
   const loadingLabel = t("breadcrumb.loading");
+  const isRefreshing = loading && hasRows;
+
+  // Detect overflow so role="region" / tabIndex={0} only apply when scrolling is actually needed.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      setIsScrollable(false);
+      return;
+    }
+    const measure = () => {
+      setIsScrollable(el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+      if (stickyHeader && headRef.current) {
+        setHeaderHeight(Math.ceil(headRef.current.getBoundingClientRect().height));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    // The table itself too: its content can grow while the container keeps its size.
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    if (stickyHeader && headRef.current) {
+      ro.observe(headRef.current);
+    }
+    return () => ro.disconnect();
+  }, [stickyHeader, rows.length, columns.length, hideHeader]);
 
   // Error with no rows already on screen: show LoadErrorAlert directly.
   if (error && !hasRows && !loading) {
     return <LoadErrorAlert message={error} onRetry={onRetry} />;
   }
 
-  // Empty state when not loading and no error.
-  if (!loading && !error && !hasRows) {
-    return (
-      <EmptyState
-        title={emptyTitle ?? t("components.detailTable.emptyTitle")}
-        description={emptyDescription}
-      />
-    );
+  // Empty state with EmptyState only when emptyTitle is explicitly supplied.
+  if (!loading && !error && !hasRows && emptyTitle !== undefined) {
+    return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
 
-  // In bench mode keep 48px touch targets; otherwise follow dense vs standard.
-  const cellMinHeight = isBench ? 48 : dense ? 36 : 44;
-  const tableSize = !isBench && dense ? "small" : "medium";
-  const stickyScrollPadding = stickyHeader ? (isBench ? 56 : 44) : undefined;
-  const refreshingRows = loading && hasRows;
+  const rowHeight = dense ? 36 : 44;
+  const tableSize = dense ? "small" : "medium";
 
   return (
-    <Box sx={{ width: "100%" }}>
+    <Box sx={{ width: "100%", minWidth: 0, position: "relative" }}>
       {error && hasRows && (
         <LoadErrorAlert message={error} onRetry={onRetry} sx={{ mb: 1.5 }} />
       )}
 
-      {loading && (
+      {loading && announceLoading && (
         <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
           {loadingLabel}
         </Box>
       )}
 
+      {isRefreshing && (
+        <LinearProgress
+          aria-hidden
+          sx={{
+            position: "absolute",
+            top: 0,
+            insetInlineStart: 0,
+            insetInlineEnd: 0,
+            zIndex: 3,
+            height: 2,
+            borderStartStartRadius: 4,
+            borderStartEndRadius: 4,
+            pointerEvents: "none"
+          }}
+        />
+      )}
+
       <TableContainer
-        role="region"
-        aria-label={effectiveLabel}
-        aria-labelledby={effectiveLabel ? undefined : effectiveLabelledBy}
-        tabIndex={0}
+        ref={containerRef}
+        role={isScrollable ? "region" : undefined}
+        aria-label={isScrollable ? label : undefined}
+        aria-labelledby={isScrollable && !label ? labelledBy : undefined}
+        tabIndex={isScrollable ? 0 : undefined}
         sx={[
           {
             width: "100%",
+            minWidth: 0,
             overflowX: "auto",
-            overflowY: stickyHeader && maxHeight !== undefined ? "auto" : undefined,
+            overflowY: stickyHeader ? "auto" : undefined,
             maxHeight: stickyHeader ? maxHeight : undefined,
-            scrollPaddingTop: stickyScrollPadding ? `${stickyScrollPadding}px` : undefined,
-            border: bordered ? 1 : 0,
+            scrollPaddingTop: stickyHeader && headerHeight > 0 ? `${headerHeight}px` : undefined,
+            border: 1,
             borderColor: "divider",
-            borderRadius: bordered ? 1 : 0,
+            borderRadius: 1,
             bgcolor: "background.paper",
             position: "relative",
             "&:focus-visible": {
               outline: "2px solid",
               outlineColor: "primary.main",
               outlineOffset: 2
+            },
+            "@media print": {
+              maxHeight: "none",
+              overflow: "visible"
             }
           },
           ...(Array.isArray(sx) ? sx : sx ? [sx] : [])
         ]}
       >
-        {refreshingRows && (
-          <LinearProgress
-            aria-hidden
-            sx={{ position: "sticky", top: 0, insetInlineStart: 0, insetInlineEnd: 0, zIndex: 3, height: 2 }}
-          />
-        )}
-
         <Table
           size={tableSize}
           stickyHeader={stickyHeader}
-          aria-label={effectiveLabel}
-          aria-labelledby={effectiveLabel ? undefined : effectiveLabelledBy}
+          aria-label={label}
+          aria-labelledby={label ? undefined : labelledBy}
           aria-busy={loading || undefined}
-          sx={{
-            tableLayout: columns.some((c) => c.truncate) ? "fixed" : undefined,
-            opacity: refreshingRows ? 0.72 : 1,
-            transition: "opacity 120ms ease"
-          }}
         >
           <TableHead
+            ref={headRef}
             sx={
               hideHeader
-                ? visuallyHidden
+                ? undefined
                 : [
                     tableHeadSx(theme),
                     {
@@ -310,14 +285,25 @@ export function DetailTable<T>({
                   <TableCell
                     key={c.key}
                     scope="col"
-                    sx={{
-                      textAlign,
-                      width: c.width,
-                      minWidth: c.minWidth,
-                      minHeight: cellMinHeight
-                    }}
+                    sx={
+                      hideHeader
+                        ? {
+                            p: 0,
+                            border: 0,
+                            height: 0,
+                            lineHeight: 0,
+                            fontSize: 0,
+                            overflow: "hidden"
+                          }
+                        : {
+                            textAlign,
+                            width: c.width,
+                            minWidth: c.minWidth,
+                            height: rowHeight
+                          }
+                    }
                   >
-                    {c.hiddenLabel ? (
+                    {c.hiddenLabel || hideHeader ? (
                       <Box component="span" sx={visuallyHidden}>
                         {c.label}
                       </Box>
@@ -331,99 +317,70 @@ export function DetailTable<T>({
           </TableHead>
 
           <TableBody>
-            {loading && !hasRows
-              ? SKELETON_ROWS.map((idx) => (
-                  <TableRow key={`skeleton-${autoId}-${idx}`}>
-                    {columns.map((c) => (
-                      <TableCell key={c.key} sx={{ minHeight: cellMinHeight }}>
-                        <Skeleton variant="text" />
-                      </TableCell>
-                    ))}
+            {loading && !hasRows ? (
+              SKELETON_ROWS.map((idx) => (
+                <TableRow key={`skeleton-${autoId}-${idx}`}>
+                  {columns.map((c) => (
+                    <TableCell key={c.key} sx={{ height: rowHeight }}>
+                      <Skeleton variant="text" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : !loading && !hasRows ? (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  sx={{ textAlign: "center", color: "text.secondary", height: rowHeight }}
+                >
+                  {t("components.detailTable.emptyTitle")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((row, rowIndex) => {
+                const id = getRowId ? getRowId(row, rowIndex) : rowIndex;
+                const tone = rowTone ? rowTone(row) : undefined;
+                const isSelected = selectedRowId !== undefined && selectedRowId !== null && id === selectedRowId;
+                const rowSx = buildDetailRowSx(theme, tone, isSelected, rowHeight);
+
+                return (
+                  <TableRow
+                    key={id}
+                    hover={hover}
+                    selected={isSelected}
+                    aria-current={isSelected ? "true" : undefined}
+                    data-tone={tone}
+                    sx={rowSx}
+                  >
+                    {columns.map((c) => {
+                      const span = c.colSpan ? c.colSpan(row, rowIndex) : 1;
+                      if (span === 0) return null;
+                      const textAlign = resolveTextAlign(c.numeric, c.align);
+                      return (
+                        <TableCell
+                          key={c.key}
+                          colSpan={span > 1 ? span : undefined}
+                          component={c.rowHeader ? "th" : "td"}
+                          scope={c.rowHeader ? "row" : undefined}
+                          sx={{
+                            textAlign,
+                            fontVariantNumeric: c.numeric ? "tabular-nums" : undefined,
+                            fontWeight: c.rowHeader ? 600 : undefined,
+                            width: c.width,
+                            minWidth: c.minWidth
+                          }}
+                        >
+                          {c.render(row, rowIndex)}
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
-                ))
-              : rows.map((row, rowIndex) => {
-                  const id = getRowId ? getRowId(row, rowIndex) : rowIndex;
-                  const tone = rowTone ? rowTone(row) : undefined;
-                  const isSelected = selectedRowId !== undefined && selectedRowId !== null && id === selectedRowId;
-                  const span = spanRow ? spanRow(row, rowIndex) : null;
-                  const rowSx = buildDetailRowSx(theme, tone, isSelected, cellMinHeight, isBench);
-
-                  if (span) {
-                    const leadCount = Math.min(Math.max(span.leadColumns ?? 0, 0), columns.length);
-                    const spanCount = columns.length - leadCount;
-                    return (
-                      <TableRow
-                        key={id}
-                        hover={hover}
-                        selected={isSelected}
-                        aria-selected={selectedRowId !== undefined ? isSelected : undefined}
-                        data-tone={tone}
-                        sx={rowSx}
-                      >
-                        {columns.slice(0, leadCount).map((c) => {
-                          const textAlign = resolveTextAlign(c.numeric, c.align);
-                          return (
-                            <TableCell
-                              key={c.key}
-                              component={c.rowHeader ? "th" : "td"}
-                              scope={c.rowHeader ? "row" : undefined}
-                              sx={{
-                                textAlign,
-                                fontVariantNumeric: c.numeric ? "tabular-nums" : undefined,
-                                fontWeight: c.rowHeader ? 600 : undefined,
-                                maxWidth: c.truncate ? 0 : undefined
-                              }}
-                            >
-                              {c.truncate ? <TruncatedCellText>{c.render(row, rowIndex)}</TruncatedCellText> : c.render(row, rowIndex)}
-                            </TableCell>
-                          );
-                        })}
-                        {spanCount > 0 && (
-                          <TableCell colSpan={spanCount} sx={{ textAlign: "start" }}>
-                            {span.content}
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    );
-                  }
-
-                  return (
-                    <TableRow
-                      key={id}
-                      hover={hover}
-                      selected={isSelected}
-                      aria-selected={selectedRowId !== undefined ? isSelected : undefined}
-                      data-tone={tone}
-                      sx={rowSx}
-                    >
-                      {columns.map((c) => {
-                        const textAlign = resolveTextAlign(c.numeric, c.align);
-                        const content = c.render(row, rowIndex);
-                        return (
-                          <TableCell
-                            key={c.key}
-                            component={c.rowHeader ? "th" : "td"}
-                            scope={c.rowHeader ? "row" : undefined}
-                            sx={{
-                              textAlign,
-                              fontVariantNumeric: c.numeric ? "tabular-nums" : undefined,
-                              fontWeight: c.rowHeader ? 600 : undefined,
-                              width: c.width,
-                              minWidth: c.minWidth,
-                              maxWidth: c.truncate ? 0 : undefined,
-                              overflow: c.truncate ? "hidden" : undefined
-                            }}
-                          >
-                            {c.truncate ? <TruncatedCellText>{content}</TruncatedCellText> : content}
-                          </TableCell>
-                        );
-                      })}
-                    </TableRow>
-                  );
-                })}
+                );
+              })
+            )}
           </TableBody>
 
-          {footer && footer.length > 0 && !loading && (
+          {footer && footer.length > 0 && (hasRows || !loading) && (
             <TableFooter>
               {footer.map((fRow) => (
                 <TableRow key={fRow.key}>
@@ -439,7 +396,8 @@ export function DetailTable<T>({
                         fontWeight: 600,
                         color: "text.primary",
                         borderTop: 1,
-                        borderColor: "divider"
+                        borderColor: "divider",
+                        height: rowHeight
                       }}
                     >
                       {cell.content}

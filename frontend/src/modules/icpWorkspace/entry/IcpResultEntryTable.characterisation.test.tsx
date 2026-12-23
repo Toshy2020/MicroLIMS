@@ -58,17 +58,21 @@ describe("IcpResultEntryTable characterization", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
 
+    const r1Header = within(rows[0]).getByRole("rowheader");
+    expect(r1Header.getAttribute("scope")).toBe("row");
+    expect(r1Header.textContent).toBe("Pb");
     const r1 = within(rows[0]).getAllByRole("cell");
-    expect(r1[0].textContent).toBe("Pb");
-    expect(r1[1].textContent).toBe("5");
-    expect((within(r1[2]).getByRole("spinbutton", { name: "Pb result (ppm)" }) as HTMLInputElement).value).toBe("1.25");
-    expect(r1[3].textContent).toBe("Valid");
+    expect(r1[0].textContent).toBe("5");
+    expect((within(r1[1]).getByRole("spinbutton", { name: "Pb result (ppm)" }) as HTMLInputElement).value).toBe("1.25");
+    expect(r1[2].textContent).toBe("Valid");
 
+    const r2Header = within(rows[1]).getByRole("rowheader");
+    expect(r2Header.getAttribute("scope")).toBe("row");
+    expect(r2Header.textContent).toBe("As");
     const r2 = within(rows[1]).getAllByRole("cell");
-    expect(r2[0].textContent).toBe("As");
-    expect(r2[1].textContent).toBe("—");
-    expect((within(r2[2]).getByRole("spinbutton", { name: "As result (ppm)" }) as HTMLInputElement).value).toBe("");
-    expect(r2[3].textContent).toBe("Curve r < 0.995");
+    expect(r2[0].textContent).toBe("—");
+    expect((within(r2[1]).getByRole("spinbutton", { name: "As result (ppm)" }) as HTMLInputElement).value).toBe("");
+    expect(r2[2].textContent).toBe("Curve r < 0.995");
   });
 
   it("omits Target column in Impurity mode and keeps focus while typing", async () => {

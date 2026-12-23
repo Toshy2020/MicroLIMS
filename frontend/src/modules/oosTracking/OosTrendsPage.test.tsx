@@ -198,6 +198,23 @@ describe("OosTrendsPage", () => {
     expect(screen.getByText(/^Period: .*2026.* [A-Z]{3,5} to .*2026.* [A-Z]{3,5}$/)).toBeTruthy();
   });
 
+  it("hides old rows and numbers while reloading after changing grouping", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Analyst technique")).toBeTruthy();
+    expect(screen.getByText("6.5")).toBeTruthy();
+
+    vi.mocked(oosTrendsService.getTrends).mockReturnValueOnce(new Promise(() => {}));
+    await user.click(screen.getByRole("combobox", { name: /Group by/ }));
+    await user.click(await screen.findByRole("option", { name: "Test" }));
+
+    const table = await screen.findByRole("table", { name: "OOS Investigation Trends" });
+    expect(within(table).getByRole("columnheader", { name: "Test" })).toBeTruthy();
+    expect(within(table).queryByText("Analyst technique")).toBeNull();
+    expect(within(table).queryByText("6.5")).toBeNull();
+    expect(within(table).queryByText("Unassigned")).toBeNull();
+  });
+
   it("renders in Arabic with right-to-left direction", async () => {
     await renderInArabic(
       <MemoryRouter>

@@ -98,5 +98,13 @@ describe("PreparationListPage filters characterization", () => {
     const search = screen.getByRole("textbox", { name: "Search code, recipe, method, preparer..." });
     await user.type(search, "no-such-prep");
     await waitFor(() => expect(screen.getByText("0 results")).toBeTruthy());
+
+    // Reset clears search and all dropdowns and reloads unfiltered
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(SolutionPreparationService.getAll).toHaveBeenLastCalledWith(undefined, undefined));
+    expect((search as HTMLInputElement).value).toBe("");
+    expect(await screen.findByText("MP-2026-0001")).toBeTruthy();
+    expect(screen.getByText("DL-2026-0002")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
   });
 });

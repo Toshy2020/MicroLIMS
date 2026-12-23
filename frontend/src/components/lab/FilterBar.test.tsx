@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { lightTheme } from "../../theme";
-import { FilterBar, type FilterChip } from "./FilterBar";
+import { FilterBar } from "./FilterBar";
 
 afterEach(() => {
   cleanup();
@@ -12,188 +12,147 @@ afterEach(() => {
 });
 
 describe("FilterBar", () => {
-  it("exposes role=search landmark with custom label", () => {
+  it("exposes distinct role=search landmarks when two bars share a page", () => {
     render(
       <ThemeProvider theme={lightTheme}>
-        <FilterBar label="Filter equipment" search="" onSearch={vi.fn()} placeholder="Search equipment" />
+        <FilterBar label="Equipment" search="" onSearch={vi.fn()} placeholder="Search equipment" />
+        <FilterBar label="Materials" search="" onSearch={vi.fn()} placeholder="Search materials" />
       </ThemeProvider>
     );
-    expect(screen.getByRole("search", { name: "Filter equipment" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Search equipment" })).toBeTruthy();
+    expect(screen.getByRole("search", { name: "Equipment" })).toBeTruthy();
+    expect(screen.getByRole("search", { name: "Materials" })).toBeTruthy();
   });
 
-  it("submits search immediately on Enter without waiting for debounce", async () => {
+  it("submits search once on Enter without waiting for debounce, and ignores unchanged Enter", async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();
     render(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={onSearch} placeholder="Search" />
-      </ThemeProvider>
+      <StrictMode>
+        <ThemeProvider theme={lightTheme}>
+          <FilterBar search="" onSearch={onSearch} placeholder="Search" />
+        </ThemeProvider>
+      </StrictMode>
     );
 
     const input = screen.getByRole("textbox", { name: "Search" });
+    await user.click(input);
+    await user.keyboard("{Enter}");
+    expect(onSearch).not.toHaveBeenCalled();
+
     await user.type(input, "abc{Enter}");
-    expect(onSearch).toHaveBeenCalledWith("abc");
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith("abc");
+
+    await user.keyboard("{Enter}");
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith("abc");
   });
 
-  it("never overwrites text the user is typing when an older search prop arrives", async () => {
+  it("never overwrites newer typing with a late echo of an earlier value we sent", async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();
     const { rerender } = render(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={onSearch} placeholder="Search" />
-      </ThemeProvider>
+      <StrictMode>
+        <ThemeProvider theme={lightTheme}>
+          <FilterBar search="" onSearch={onSearch} placeholder="Search" />
+        </ThemeProvider>
+      </StrictMode>
     );
 
     const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
     await user.type(input, "a");
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith("a"));
+    await waitFor(() => expect(onSearch).toHaveBeenCalledExactlyOnceWith("a"));
 
-    // Simulate user typing further while parent responds slowly with the older value "a".
     await user.type(input, "bc");
+    // Parent delivers the earlier sent value "a" after user typed "abc".
     rerender(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="a" onSearch={onSearch} placeholder="Search" />
-      </ThemeProvider>
-    );
-    expect(input.value).toBe("abc");
-
-    // Simulate stale empty prop arriving while debounce is still pending.
-    rerender(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="old-server-value" onSearch={onSearch} placeholder="Search" />
-      </ThemeProvider>
+      <StrictMode>
+        <ThemeProvider theme={lightTheme}>
+          <FilterBar search="a" onSearch={onSearch} placeholder="Search" />
+        </ThemeProvider>
+      </StrictMode>
     );
     expect(input.value).toBe("abc");
   });
 
-  it("follows an external reset when the user is not actively typing", () => {
+  it("applies an external change immediately even during the 250 ms debounce window", async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn();
     const { rerender } = render(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="initial" onSearch={vi.fn()} placeholder="Search" />
-      </ThemeProvider>
+      <StrictMode>
+        <ThemeProvider theme={lightTheme}>
+          <FilterBar search="initial" onSearch={onSearch} placeholder="Search" />
+        </ThemeProvider>
+      </StrictMode>
     );
     const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
     expect(input.value).toBe("initial");
 
+    await user.type(input, "x");
+    expect(input.value).toBe("initialx");
+
+    // External reset / saved view / Back wins immediately.
     rerender(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={vi.fn()} placeholder="Search" />
-      </ThemeProvider>
+      <StrictMode>
+        <ThemeProvider theme={lightTheme}>
+          <FilterBar search="" onSearch={onSearch} placeholder="Search" />
+        </ThemeProvider>
+      </StrictMode>
     );
     expect(input.value).toBe("");
   });
 
-  it("shows onReset only when something is active and calls onReset", async () => {
+  it("shows onReset as soon as local text is non-empty, even when resetVisible is false", async () => {
     const user = userEvent.setup();
     const onReset = vi.fn();
-    const { rerender } = render(
+    render(
       <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={vi.fn()} onReset={onReset} />
+        <FilterBar search="" onSearch={vi.fn()} onReset={onReset} resetVisible={false} placeholder="Search" />
       </ThemeProvider>
     );
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
 
-    rerender(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar search="abc" onSearch={vi.fn()} onReset={onReset} />
-      </ThemeProvider>
-    );
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "q");
     const btn = screen.getByRole("button", { name: "Reset" });
     await user.click(btn);
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
-  it("opens moreFilters inline with active count, closes on Escape and returns focus", async () => {
-    const user = userEvent.setup();
-    render(
-      <ThemeProvider theme={lightTheme}>
-        <FilterBar
-          search=""
-          onSearch={vi.fn()}
-          moreFilters={{
-            activeCount: 2,
-            content: <input aria-label="Secondary filter" />
-          }}
-        />
-      </ThemeProvider>
-    );
-
-    const toggle = screen.getByRole("button", { name: "More filters (2)" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("textbox", { name: "Secondary filter" })).toBeNull();
-
-    await user.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    const secondary = await screen.findByRole("textbox", { name: "Secondary filter" });
-    await user.click(secondary);
-    await user.keyboard("{Escape}");
-
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(toggle);
-  });
-
-  it("removes chips by keyboard and shifts focus to next chip, then back to search box", async () => {
-    const user = userEvent.setup();
-    function ChipHarness() {
-      const [active, setActive] = useState<string[]>(["status", "type"]);
-      const defs: Record<string, string> = { status: "Status: Active", type: "Type: Reagent" };
-      const chips: FilterChip[] = active.map((key) => ({
-        key,
-        label: defs[key],
-        onRemove: () => setActive((prev) => prev.filter((k) => k !== key))
-      }));
-      return <FilterBar search="" onSearch={vi.fn()} placeholder="Search items" chips={chips} />;
-    }
-
-    render(
-      <ThemeProvider theme={lightTheme}>
-        <ChipHarness />
-      </ThemeProvider>
-    );
-
-    const firstChip = screen.getByRole("button", { name: "Remove filter: Status: Active" });
-    firstChip.focus();
-    await user.keyboard("{Delete}");
-
-    const remainingChip = await screen.findByRole("button", { name: "Remove filter: Type: Reagent" });
-    expect(document.activeElement).toBe(remainingChip);
-
-    await user.keyboard("{Backspace}");
-    expect(screen.queryByRole("button", { name: /Remove filter/ })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search items" }));
-  });
-
-  it("suppresses live-region result announcements while loading and announces once settled", () => {
+  it("clears live count during loading and announces only the new settled count once (10 -> loading -> 3)", () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={vi.fn()} resultCount={5} loading />
+        <FilterBar search="" onSearch={vi.fn()} resultCount={undefined} />
       </ThemeProvider>
     );
 
+    // Live element stays mounted even when resultCount is undefined.
     const live = screen.getByRole("status");
     expect(live.textContent).toBe("");
 
     rerender(
       <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={vi.fn()} resultCount={12} loading={false} />
+        <FilterBar search="" onSearch={vi.fn()} resultCount={10} loading={false} />
       </ThemeProvider>
     );
-    // Not announced immediately before settling.
     expect(live.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(450));
+    expect(live.textContent).toBe("10 results");
 
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    expect(live.textContent).toBe("12 results");
-
-    // Going back to loading suppresses announcement again.
+    // Start loading: live count cleared immediately.
     rerender(
       <ThemeProvider theme={lightTheme}>
-        <FilterBar search="" onSearch={vi.fn()} resultCount={12} loading />
+        <FilterBar search="" onSearch={vi.fn()} resultCount={10} loading />
       </ThemeProvider>
     );
     expect(live.textContent).toBe("");
+
+    // Loading finishes with 3 results: silent until settled, then announces "3 results".
+    rerender(
+      <ThemeProvider theme={lightTheme}>
+        <FilterBar search="" onSearch={vi.fn()} resultCount={3} loading={false} />
+      </ThemeProvider>
+    );
+    expect(live.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(450));
+    expect(live.textContent).toBe("3 results");
   });
 });

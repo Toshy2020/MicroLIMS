@@ -138,6 +138,7 @@ describe("JobsPage characterization", () => {
     expect(row1Cells[0].textContent).toContain("SessionTokenCleanupWorker");
     expect(row1Cells[0].textContent).toContain("Clears expired refresh tokens");
     expect(row1Cells[1].textContent).toBe("Housekeeping");
+    expect(row1Cells[1].querySelector("[title]")?.getAttribute("title")).toBe("No laboratory record changes");
     expect(row1Cells[2].textContent).toBe("Every 24 hours");
     expect(row1Cells[3].textContent).toContain("Succeeded");
     expect(row1Cells[3].textContent).toMatch(/27 Oct 2026/);
@@ -150,12 +151,24 @@ describe("JobsPage characterization", () => {
     expect(row2Cells[0].textContent).toContain("EquipmentOverdueWorker");
     expect(row2Cells[0].textContent).toContain("Flags overdue calibrations");
     expect(row2Cells[1].textContent).toBe("GxP (status only)");
+    expect(row2Cells[1].querySelector("[title]")?.getAttribute("title")).toBe("Updates GMP status flags");
     expect(row2Cells[2].textContent).toBe("Every 1 hour");
     expect(row2Cells[3].textContent).toBe("Running now");
     expect(row2Cells[4].textContent).toBe("Never");
     expect(row2Cells[5].textContent).toBe("Never");
     expect(within(row2Cells[6]).getByRole("button", { name: "History" })).toBeTruthy();
     expect(within(row2Cells[6]).queryByRole("button", { name: "Run now" })).toBeNull();
+  });
+
+  it("disables Run now for a manual housekeeping job that is currently running", async () => {
+    vi.mocked(BackgroundJobService.list).mockResolvedValue([
+      { ...jobs[0], runningNow: true }
+    ]);
+    renderPage();
+
+    const table = await screen.findByRole("table", { name: "Background jobs" });
+    const row = within(table).getAllByRole("row")[1];
+    expect((within(row).getByRole("button", { name: "Run now" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("renders run history drawer table columns, rows, missing items, errors and reasons", async () => {

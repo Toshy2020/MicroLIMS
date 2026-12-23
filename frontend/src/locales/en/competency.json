@@ -97,6 +97,8 @@
     "statusColumn": "Status",
     "expiryColumn": "Expiry Date",
     "sopColumn": "Item SOP",
+    "sopShortColumn": "SOP",
+    "dueDateColumn": "Due date",
     "noQualificationsTitle": "No qualifications on record",
     "noQualificationsDescription": "No test qualifications or laboratory tests were found for your account.",
     "notApplicableTitle": "Not applicable",

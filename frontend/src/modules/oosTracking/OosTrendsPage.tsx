@@ -239,6 +239,7 @@ export function OosTrendsPage() {
               rows={report?.groups ?? []}
               getRowId={(g) => g.key}
               loading={loading}
+              announceLoading={false}
               emptyTitle={t("trends.empty")}
             />
           </div>

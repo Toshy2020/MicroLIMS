@@ -22,23 +22,29 @@ export function PreparationComponentsTable({ components }: Props) {
     {
       key: "reagentMaterial",
       label: t("componentsTable.columns.reagentMaterial"),
-      render: (c) => (
-        <>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.entryName}</Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {c.kind === "PreparedSolution" ? t("componentsTable.preparedSolution") : <Ltr>{c.entryCode}</Ltr>}
-          </Typography>
-        </>
-      )
+      colSpan: (c) => (c.kind === "Text" ? 4 : 1),
+      render: (c) =>
+        c.kind === "Text" ? (
+          <Typography variant="body2" sx={{ fontStyle: "italic" }}>{c.text}</Typography>
+        ) : (
+          <>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.entryName}</Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {c.kind === "PreparedSolution" ? t("componentsTable.preparedSolution") : <Ltr>{c.entryCode}</Ltr>}
+            </Typography>
+          </>
+        )
     },
     {
       key: "targetQuantity",
       label: t("componentsTable.columns.targetQuantity"),
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
       render: (c) => <Ltr>{c.recipeQuantity} {c.recipeUnit}</Ltr>
     },
     {
       key: "consumedLot",
       label: t("componentsTable.columns.consumedLot"),
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
       render: (c) =>
         c.kind === "PreparedSolution" ? (
           c.sourcePreparationCode ? (
@@ -64,6 +70,7 @@ export function PreparationComponentsTable({ components }: Props) {
       key: "quantityUsed",
       label: t("componentsTable.columns.quantityUsed"),
       numeric: true,
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
       render: (c) =>
         c.quantityUsed != null ? (
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
@@ -82,14 +89,6 @@ export function PreparationComponentsTable({ components }: Props) {
       rows={components}
       getRowId={(c) => c.id}
       hover={false}
-      spanRow={(c) =>
-        c.kind === "Text"
-          ? {
-              leadColumns: 1,
-              content: <Typography variant="body2" sx={{ fontStyle: "italic" }}>{c.text}</Typography>
-            }
-          : null
-      }
     />
   );
 }

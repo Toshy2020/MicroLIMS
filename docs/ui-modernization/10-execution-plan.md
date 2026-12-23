@@ -224,6 +224,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G67 dashboard panels show 100% on-time and 0 completed when there is no data (W5-2.3; pre-existing) | Frontend fix, with G66 | `AnalystPerformancePanel.tsx` 19-21, `CompletedTodayPanel.tsx` 18-19: missing metrics fall back to 100% or 0. Fix: blank while loading, "No data" or error otherwise. |
 | G68 document control dashboard counts only the first 100 documents (W5-2.3; pre-existing) | Backend count endpoint | `DocumentControlDashboardPage.tsx` 82-107: five of six tiles, also overdue reviews, are counted in the browser from at most 100 rows. When loading fails, all six show 0 and "All current" under the error message. Fix: counts from the server; no numbers after a failed load (this part can go with G66). |
 | G69 approved media tiles count differently from their list (W5-2.3; pre-existing) | Fix with inventory module | `ApprovedMediaListPage.tsx` 228-229: "In stock" uses OR where the filter uses AND; "Expiring soon" includes lots that are already expired; 0 is shown while loading. |
+| G70 DetailTable and FilterBar options left out until a screen needs them (W5-2.4) | Phase 3, with the first module that needs one | Filter chips, "More filters", shortened cell text, expandable rows, grouped headings, clickable rows, custom heading content. Raw tables and ad hoc filter rows per module are listed in the W5-2.4 report. |
 
 ## 7. Risks specific to this split
 

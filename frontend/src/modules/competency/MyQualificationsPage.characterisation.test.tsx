@@ -145,6 +145,11 @@ describe("MyQualificationsPage characterization", () => {
     expect(q2Cells[2].textContent).toBe("—");
 
     const sopTable = screen.getByRole("table", { name: "SOPs to Read" });
+    expect(within(sopTable).getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
+      "SOP",
+      "Status",
+      "Due date"
+    ]);
     const sopRows = within(sopTable).getAllByRole("row").slice(1);
     expect(sopRows).toHaveLength(2);
 

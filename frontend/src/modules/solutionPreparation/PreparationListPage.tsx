@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Chip, FormControl, InputLabel, Select, MenuItem, Alert, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { LabPage, FilterBar, RegisterTable, type FilterChip } from "../../components/lab";
+import { LabPage, FilterBar, RegisterTable } from "../../components/lab";
 import type { RegisterColumn } from "../../components/lab";
 import { Ltr } from "../../components/Ltr";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -131,38 +131,14 @@ export function PreparationListPage() {
     }
   ];
 
-  const activeChips = useMemo<FilterChip[]>(() => {
-    const list: FilterChip[] = [];
-    if (statusFilter !== "ALL") {
-      list.push({
-        key: "status",
-        label: `${t("list.statusLabel")}: ${t(`statuses.${statusFilter}`)}`,
-        onRemove: () => setStatusFilter("ALL")
-      });
-    }
-    if (typeFilter !== "ALL") {
-      list.push({
-        key: "type",
-        label: `${t("list.typeLabel")}: ${solutionTypeLabel(typeFilter, t)}`,
-        onRemove: () => setTypeFilter("ALL")
-      });
-    }
-    if (releaseFilter !== "ALL") {
-      list.push({
-        key: "release",
-        label: `${t("list.releaseLabel")}: ${t("list.awaitingRelease")}`,
-        onRemove: () => setReleaseFilter("ALL")
-      });
-    }
-    return list;
-  }, [statusFilter, typeFilter, releaseFilter, t]);
-
   const resetFilters = useCallback(() => {
     setSearchQuery("");
     setStatusFilter("ALL");
     setTypeFilter("ALL");
     setReleaseFilter("ALL");
   }, []);
+
+  const hasDropdownFilter = statusFilter !== "ALL" || typeFilter !== "ALL" || releaseFilter !== "ALL";
 
   return (
     <LabPage
@@ -183,10 +159,10 @@ export function PreparationListPage() {
           loading={loading}
           onRefresh={loadData}
           refreshing={loading}
-          chips={activeChips}
           onReset={resetFilters}
+          resetVisible={hasDropdownFilter}
         >
-          <FormControl size="small" sx={{ minWidth: 160 }}>
+          <FormControl size="small" sx={{ minWidth: 160, maxWidth: "100%" }}>
             <InputLabel id="status-filter-label">{t("list.statusLabel")}</InputLabel>
             <Select
               labelId="status-filter-label"
@@ -202,7 +178,7 @@ export function PreparationListPage() {
               <MenuItem value="Cancelled">{t("statuses.Cancelled")}</MenuItem>
             </Select>
           </FormControl>
-          <FormControl size="small" sx={{ minWidth: 160 }}>
+          <FormControl size="small" sx={{ minWidth: 160, maxWidth: "100%" }}>
             <InputLabel id="type-filter-label">{t("list.typeLabel")}</InputLabel>
             <Select
               labelId="type-filter-label"
@@ -218,7 +194,7 @@ export function PreparationListPage() {
               <MenuItem value="Titrant">{t("solutionTypes.Titrant")}</MenuItem>
             </Select>
           </FormControl>
-          <FormControl size="small" sx={{ minWidth: 170 }}>
+          <FormControl size="small" sx={{ minWidth: 170, maxWidth: "100%" }}>
             <InputLabel id="release-filter-label">{t("list.releaseLabel")}</InputLabel>
             <Select
               labelId="release-filter-label"

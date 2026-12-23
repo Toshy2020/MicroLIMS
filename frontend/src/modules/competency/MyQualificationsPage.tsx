@@ -153,7 +153,7 @@ export function MyQualificationsPage() {
   const sopColumns = useMemo<DetailColumn<DocumentTrainingAssignmentDto>[]>(() => [
     {
       key: "sop",
-      label: t("my.sopColumn"),
+      label: t("my.sopShortColumn"),
       rowHeader: true,
       render: (sop) => (
         <>
@@ -176,7 +176,7 @@ export function MyQualificationsPage() {
     },
     {
       key: "dueDate",
-      label: t("my.expiryColumn"),
+      label: t("my.dueDateColumn"),
       render: (sop) => (
         <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
           {sop.dueDateUtc ? t("my.dueDate", { date: formatLabCalendarDate(sop.dueDateUtc) }) : "—"}

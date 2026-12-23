@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
-import { getTheme, lightTheme } from "../../theme";
+import { lightTheme } from "../../theme";
 import { DetailTable, type DetailColumn } from "./DetailTable";
 import { TrendTable } from "./TrendTable";
 
@@ -13,19 +13,17 @@ interface Row {
   id: number;
   name: string;
   count: number | null;
-  note: string;
   status: "ok" | "bad";
 }
 
 const rows: Row[] = [
-  { id: 1, name: "Plate A", count: 12, note: "A very long laboratory observation note for overflow checks", status: "ok" },
-  { id: 2, name: "Plate B", count: null, note: "Short", status: "bad" }
+  { id: 1, name: "Plate A", count: 12, status: "ok" },
+  { id: 2, name: "Plate B", count: null, status: "bad" }
 ];
 
 const columns: DetailColumn<Row>[] = [
   { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
   { key: "count", label: "Count", numeric: true, render: (r) => (r.count === null ? "—" : r.count) },
-  { key: "note", label: "Note", truncate: true, render: (r) => r.note },
   { key: "status", label: "Status", render: (r) => (r.status === "ok" ? "Pass" : "Fail") },
   { key: "actions", label: "Actions", hiddenLabel: true, render: (r) => <button type="button">Inspect {r.name}</button> }
 ];
@@ -43,15 +41,43 @@ describe("DetailTable", () => {
     expect(screen.getByRole("table", { name: "Detail demo" }).getAttribute("aria-busy")).toBe("true");
   });
 
-  it("keeps existing rows visible during a refresh while loading", () => {
+  it("suppresses loading status text when announceLoading is false", () => {
     render(
       <ThemeProvider theme={lightTheme}>
-        <DetailTable label="Refresh demo" columns={columns} rows={rows} getRowId={(r) => r.id} loading />
+        <DetailTable label="Quiet loading" columns={columns} rows={[]} loading announceLoading={false} />
       </ThemeProvider>
     );
-    expect(screen.getByRole("rowheader", { name: "Plate A" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("table", { name: "Quiet loading" }).getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("keeps existing rows and footer visible during a refresh of the same query", () => {
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <DetailTable
+          label="Refresh demo"
+          columns={columns}
+          rows={rows}
+          getRowId={(r) => r.id}
+          loading
+          footer={[
+            {
+              key: "total",
+              cells: [
+                { key: "label", content: "Total", rowHeader: true },
+                { key: "sum", content: 12, numeric: true },
+                { key: "rest", content: "Server total", colSpan: 2 }
+              ]
+            }
+          ]}
+        />
+      </ThemeProvider>
+    );
+    const table = screen.getByRole("table", { name: "Refresh demo" });
+    expect(table.getAttribute("aria-busy")).toBe("true");
+    expect(within(table).getByRole("rowheader", { name: "Plate A" })).toBeTruthy();
+    expect(within(table).getByRole("rowheader", { name: "Total" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Loading");
-    expect(screen.getByRole("table", { name: "Refresh demo" }).getAttribute("aria-busy")).toBe("true");
   });
 
   it("renders LoadErrorAlert with retry when error occurs with no rows", async () => {
@@ -89,11 +115,11 @@ describe("DetailTable", () => {
     expect(screen.getByRole("rowheader", { name: "Plate A" })).toBeTruthy();
   });
 
-  it("renders EmptyState with title and description when rows are empty", () => {
-    render(
+  it("renders EmptyState when emptyTitle is provided, and keeps headings + 'No records' row when omitted", () => {
+    const { rerender } = render(
       <ThemeProvider theme={lightTheme}>
         <DetailTable
-          label="Empty demo"
+          label="Empty state demo"
           columns={columns}
           rows={[]}
           emptyTitle="Nothing here"
@@ -103,9 +129,27 @@ describe("DetailTable", () => {
     );
     expect(screen.getByText("Nothing here")).toBeTruthy();
     expect(screen.getByText("Add a record to see details.")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+
+    rerender(
+      <ThemeProvider theme={lightTheme}>
+        <DetailTable label="Empty row demo" columns={columns} rows={[]} />
+      </ThemeProvider>
+    );
+    const table = screen.getByRole("table", { name: "Empty row demo" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
+      "Name",
+      "Count",
+      "Status",
+      "Actions"
+    ]);
+    const bodyRow = within(table).getAllByRole("row")[1];
+    const cell = within(bodyRow).getByRole("cell");
+    expect(cell.getAttribute("colspan")).toBe("4");
+    expect(cell.textContent).toBe("No records");
   });
 
-  it("supports scope=col, scope=row, hiddenLabel, numeric alignment, missing values, rowTone, selectedRowId and footer", () => {
+  it("supports scope=col, scope=row, hiddenLabel, numeric alignment, missing values, rowTone, aria-current and footer", () => {
     render(
       <ThemeProvider theme={lightTheme}>
         <DetailTable
@@ -123,7 +167,7 @@ describe("DetailTable", () => {
               cells: [
                 { key: "label", content: "Total", rowHeader: true },
                 { key: "sum", content: 12, numeric: true },
-                { key: "rest", content: "Server total", colSpan: 3 }
+                { key: "rest", content: "Server total", colSpan: 2 }
               ]
             }
           ]}
@@ -131,25 +175,31 @@ describe("DetailTable", () => {
       </ThemeProvider>
     );
 
-    const region = screen.getByRole("region", { name: "Full options" });
-    expect(region.getAttribute("tabindex")).toBe("0");
+    // Without overflow, the wrapper is a plain box (no role="region" / tabindex).
+    expect(screen.queryByRole("region", { name: "Full options" })).toBeNull();
 
-    const table = within(region).getByRole("table", { name: "Full options" });
+    const table = screen.getByRole("table", { name: "Full options" });
     const colHeaders = within(table).getAllByRole("columnheader");
-    expect(colHeaders.map((h) => h.getAttribute("scope"))).toEqual(["col", "col", "col", "col", "col"]);
-    expect(colHeaders.map((h) => h.textContent?.trim())).toEqual(["Name", "Count", "Note", "Status", "Actions"]);
+    expect(colHeaders.map((h) => h.getAttribute("scope"))).toEqual(["col", "col", "col", "col"]);
+    expect(colHeaders.map((h) => h.textContent?.trim())).toEqual(["Name", "Count", "Status", "Actions"]);
+    expect(getComputedStyle(colHeaders[1]).textAlign).toBe("end");
+    // Actions heading is visually hidden.
+    const hiddenSpan = colHeaders[3].querySelector("span");
+    expect(hiddenSpan?.textContent).toBe("Actions");
 
     const row1 = within(table).getAllByRole("row")[1];
     expect(within(row1).getByRole("rowheader").getAttribute("scope")).toBe("row");
     expect(within(row1).getByRole("rowheader").textContent).toBe("Plate A");
     expect(row1.getAttribute("data-tone")).toBe("notDetected");
-    expect(row1.getAttribute("aria-selected")).toBe("false");
+    expect(row1.getAttribute("aria-current")).toBeNull();
+    expect(row1.getAttribute("aria-selected")).toBeNull();
     expect(within(row1).getAllByRole("cell")[0].textContent).toBe("12");
 
     const row2 = within(table).getAllByRole("row")[2];
     expect(within(row2).getByRole("rowheader").textContent).toBe("Plate B");
     expect(row2.getAttribute("data-tone")).toBe("detected");
-    expect(row2.getAttribute("aria-selected")).toBe("true");
+    expect(row2.getAttribute("aria-current")).toBe("true");
+    expect(row2.getAttribute("aria-selected")).toBeNull();
     // Missing value must stay "—", never 0.
     expect(within(row2).getAllByRole("cell")[0].textContent).toBe("—");
 
@@ -157,6 +207,21 @@ describe("DetailTable", () => {
     expect(within(footerRow).getByRole("rowheader").textContent).toBe("Total");
     expect(within(footerRow).getAllByRole("cell")[0].textContent).toBe("12");
     expect(within(footerRow).getAllByRole("cell")[1].textContent).toBe("Server total");
+  });
+
+  it("supports hideHeader while keeping th scope=col elements inside thead", () => {
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <DetailTable label="Hidden head" columns={columns.slice(0, 3)} rows={rows} getRowId={(r) => r.id} hideHeader />
+      </ThemeProvider>
+    );
+    const table = screen.getByRole("table", { name: "Hidden head" });
+    const thead = table.querySelector("thead");
+    expect(thead).not.toBeNull();
+    const headers = within(thead as HTMLElement).getAllByRole("columnheader");
+    expect(headers.map((h) => h.textContent?.trim())).toEqual(["Name", "Count", "Status"]);
+    expect(headers.every((h) => h.getAttribute("scope") === "col")).toBe(true);
+    expect(getComputedStyle(thead as HTMLElement).position).not.toBe("absolute");
   });
 
   it("supports labelledBy when label is omitted", () => {
@@ -169,41 +234,37 @@ describe("DetailTable", () => {
     expect(screen.getByRole("table", { name: "Section Heading Table" })).toBeTruthy();
   });
 
-  it("opens truncated cell tooltip on keyboard focus/Enter and closes on Escape", async () => {
-    const user = userEvent.setup();
+  it("supports column colSpan with 0 omitting covered cells", () => {
+    const spanCols: DetailColumn<Row>[] = [
+      { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
+      {
+        key: "count",
+        label: "Count",
+        colSpan: (r) => (r.id === 1 ? 2 : 1),
+        render: (r) => (r.id === 1 ? "Merged instruction" : (r.count ?? "—"))
+      },
+      {
+        key: "status",
+        label: "Status",
+        colSpan: (r) => (r.id === 1 ? 0 : 1),
+        render: (r) => (r.status === "ok" ? "Pass" : "Fail")
+      }
+    ];
     render(
       <ThemeProvider theme={lightTheme}>
-        <DetailTable label="Truncate demo" columns={columns} rows={rows} getRowId={(r) => r.id} />
+        <DetailTable label="ColSpan demo" columns={spanCols} rows={rows} getRowId={(r) => r.id} />
       </ThemeProvider>
     );
-    const fullNote = "A very long laboratory observation note for overflow checks";
-    const span = screen.getByText(fullNote);
-    expect(span.getAttribute("tabindex")).toBe("0");
-    span.focus();
-    await user.keyboard("{Enter}");
-    expect(await screen.findByRole("tooltip")).toBeTruthy();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
-  });
+    const table = screen.getByRole("table", { name: "ColSpan demo" });
+    const row1Cells = within(within(table).getAllByRole("row")[1]).getAllByRole("cell");
+    expect(row1Cells).toHaveLength(1);
+    expect(row1Cells[0].getAttribute("colspan")).toBe("2");
+    expect(row1Cells[0].textContent).toBe("Merged instruction");
 
-  it("renders spanRow instructions cleanly", () => {
-    render(
-      <ThemeProvider theme={lightTheme}>
-        <DetailTable
-          label="Span demo"
-          columns={columns.slice(0, 3)}
-          rows={rows}
-          getRowId={(r) => r.id}
-          spanRow={(r) => (r.id === 1 ? { leadColumns: 1, content: <em>Instruction text</em> } : null)}
-        />
-      </ThemeProvider>
-    );
-    const row1 = within(screen.getByRole("table", { name: "Span demo" })).getAllByRole("row")[1];
-    expect(within(row1).getByRole("rowheader").textContent).toBe("Plate A");
-    const cells = within(row1).getAllByRole("cell");
-    expect(cells).toHaveLength(1);
-    expect(cells[0].getAttribute("colspan")).toBe("2");
-    expect(cells[0].textContent).toBe("Instruction text");
+    const row2Cells = within(within(table).getAllByRole("row")[2]).getAllByRole("cell");
+    expect(row2Cells).toHaveLength(2);
+    expect(row2Cells[0].textContent).toBe("—");
+    expect(row2Cells[1].textContent).toBe("Fail");
   });
 
   it("keeps focus while typing in entry grid cells", async () => {
@@ -240,30 +301,14 @@ describe("DetailTable", () => {
     expect(input.value).toBe("12.34");
   });
 
-  it("renders cleanly in dark and bench themes", () => {
+  it("TrendTable hides old rows while loading so stale values never show under a new heading", () => {
     const { rerender } = render(
-      <ThemeProvider theme={getTheme("dark", false)}>
-        <DetailTable label="Themed table" columns={columns} rows={rows} getRowId={(r) => r.id} />
-      </ThemeProvider>
-    );
-    expect(screen.getByRole("table", { name: "Themed table" })).toBeTruthy();
-
-    rerender(
-      <ThemeProvider theme={getTheme("light", true)}>
-        <DetailTable label="Themed table" columns={columns} rows={rows} getRowId={(r) => r.id} />
-      </ThemeProvider>
-    );
-    expect(screen.getByRole("table", { name: "Themed table" })).toBeTruthy();
-  });
-
-  it("TrendTable delegates to DetailTable with same contract", () => {
-    render(
       <ThemeProvider theme={lightTheme}>
         <TrendTable
           label="Trend demo"
           emptyTitle="No trends"
           columns={[
-            { key: "name", label: "Bucket", render: (r) => r.name },
+            { key: "name", label: "Group A", render: (r) => r.name },
             { key: "count", label: "Count", numeric: true, render: (r) => r.count ?? "—" }
           ]}
           rows={rows}
@@ -271,8 +316,63 @@ describe("DetailTable", () => {
         />
       </ThemeProvider>
     );
-    const table = screen.getByRole("table", { name: "Trend demo" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual(["Bucket", "Count"]);
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByText("Plate A")).toBeTruthy();
+
+    rerender(
+      <ThemeProvider theme={lightTheme}>
+        <TrendTable
+          label="Trend demo"
+          emptyTitle="No trends"
+          columns={[
+            { key: "name", label: "Group B", render: (r) => r.name },
+            { key: "count", label: "Count", numeric: true, render: (r) => r.count ?? "—" }
+          ]}
+          rows={rows}
+          getRowId={(r) => r.id}
+          loading
+        />
+      </ThemeProvider>
+    );
+    expect(screen.queryByText("Plate A")).toBeNull();
+    expect(screen.queryByText("12")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Group B" })).toBeTruthy();
+  });
+});
+
+describe("scroll container", () => {
+  it("becomes a named tab stop when the content grows wider than the container, and stops being one", () => {
+    const callbacks: (() => void)[] = [];
+    const observed: Element[] = [];
+    class FakeResizeObserver {
+      constructor(cb: () => void) { callbacks.push(cb); }
+      observe(el: Element) { observed.push(el); }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    let scrollWidth = 300;
+    const width = vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(() => scrollWidth);
+    const client = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    try {
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Runs" columns={[{ key: "a", label: "A", render: (r: string) => r }]} rows={["x"]} />
+        </ThemeProvider>
+      );
+      expect(screen.queryByRole("region", { name: "Runs" })).toBeNull();
+      expect(observed).toContain(screen.getByRole("table", { name: "Runs" }));
+
+      scrollWidth = 900;
+      act(() => callbacks.forEach((cb) => cb()));
+      expect(screen.getByRole("region", { name: "Runs" }).tabIndex).toBe(0);
+
+      scrollWidth = 300;
+      act(() => callbacks.forEach((cb) => cb()));
+      expect(screen.queryByRole("region", { name: "Runs" })).toBeNull();
+    } finally {
+      width.mockRestore();
+      client.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

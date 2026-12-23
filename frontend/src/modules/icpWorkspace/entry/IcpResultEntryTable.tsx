@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Chip, TextField, Tooltip, Typography } from "@mui/material";
+import { Chip, TextField, Typography } from "@mui/material";
 import { DetailTable, type DetailColumn } from "../../../components/lab";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
@@ -25,6 +25,7 @@ export function IcpResultEntryTable({ mode, elements, results, onResultChange, d
         key: "element",
         label: t("entry.resultTable.columns.element"),
         minWidth: 90,
+        rowHeader: true,
         render: (el) => (
           <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}>
             <Ltr>{el.symbol}</Ltr>
@@ -79,15 +80,17 @@ export function IcpResultEntryTable({ mode, elements, results, onResultChange, d
           el.valid ? (
             <Chip size="small" color="success" variant="outlined" label={t("entry.resultTable.valid")} sx={{ fontWeight: 600 }} />
           ) : (
-            <Tooltip title={el.reason ?? t("entry.resultTable.notAvailable")} arrow>
-              <Chip
-                size="small"
-                color="error"
-                variant="outlined"
-                label={el.reason ?? t("entry.resultTable.notAvailable")}
-                sx={{ fontWeight: 600, maxWidth: 320 }}
-              />
-            </Tooltip>
+            <Chip
+              size="small"
+              color="error"
+              variant="outlined"
+              label={el.reason ?? t("entry.resultTable.notAvailable")}
+              sx={{
+                fontWeight: 600,
+                height: "auto",
+                "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere", py: 0.5 }
+              }}
+            />
           )
       }
     );

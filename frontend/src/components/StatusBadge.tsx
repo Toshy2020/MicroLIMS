@@ -110,7 +110,8 @@ export function Pill({
         gap: 0.5,
         px: size === "small" ? 0.75 : 1,
         py: 0.125,
-        borderRadius: 5,
+        // 12px still draws a full pill on one line, and stays a neat box when the text wraps.
+        borderRadius: wrap ? "12px" : 5,
         fontSize: size === "small" ? 11 : 12,
         fontWeight: 600,
         lineHeight: 1.5,

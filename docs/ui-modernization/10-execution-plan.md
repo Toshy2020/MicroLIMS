@@ -219,6 +219,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G62 dialogs can be closed while saving (W5-2.1b) | User decision | `FormDialog`, `SignatureDialog`, `SignOffDialog` and many `FloatingDialog` callers can be closed while the request is in flight, so the answer is not seen. Recommendation: block closing until the server answers (`busy`). |
 | G63 sample panel too wide on a phone (browser check 2026-12-22; pre-existing) | Phase 3, testing workspace | At 320 px the selected-sample panel is about 100 px wider than the screen and the page moves sideways. |
 | G64 dialogs not yet on `AppDialog` (browser check 2026-12-22) | Phase 3, per module | About 50 files still use the raw MUI `Dialog`. Example: the pathogen session Reset dialog has no heading element in its title and does not focus Cancel. Also there: badges and chips inside some dialog titles, and the Compare dialog tabs are 36 px high in bench mode (target 48). |
+| G65 button inside a button (browser check 2026-12-23; pre-existing) | Phase 3, monitoring | The monitoring plan calendar draws a button inside another button (React warning on `/monitoring-plan`); one admin table also has a `div` inside a `p`. Invalid HTML, unclear for screen readers. |
 
 ## 7. Risks specific to this split
 

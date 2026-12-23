@@ -15,9 +15,9 @@ export function KpiChips({ result }: { result: KpiResult }) {
   const tone = theme.custom.status.inconclusive;
   const sx = { bgcolor: tone.bg, color: tone.text, border: `1px solid ${tone.border}`, fontSize: 12 };
   return (
-    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-      {result.gaps.map((g) => <Chip key={g.code} size="small" label={g.message} sx={sx} />)}
-      {result.flags.map((f) => <Chip key={f} size="small" label={flagLabel(f, t)} sx={sx} />)}
+    <Stack component="span" direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
+      {result.gaps.map((g) => <Chip component="span" key={g.code} size="small" label={g.message} sx={sx} />)}
+      {result.flags.map((f) => <Chip component="span" key={f} size="small" label={flagLabel(f, t)} sx={sx} />)}
     </Stack>
   );
 }
@@ -46,7 +46,7 @@ export function KpiTile({ entry, definition, onOpenRecords }: KpiTileProps) {
   if (view.kind === "error") {
     const tone = theme.custom.status.detected;
     return (
-      <Paper sx={{ p: 2, height: "100%", border: `1px solid ${tone.border}` }}>
+      <Paper sx={{ p: 2, height: "100%", display: "flex", flexDirection: "column", border: `1px solid ${tone.border}` }}>
         <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>{name}</Typography>
         <Typography role="alert" sx={{ fontSize: 16, fontWeight: 700, color: tone.text, my: 0.5 }}>
           {t("shared.couldNotCalculate")}
@@ -70,6 +70,7 @@ export function KpiTile({ entry, definition, onOpenRecords }: KpiTileProps) {
           id: entry.key,
           label: name,
           value: label,
+          valueSize: view.kind === "noData" ? "text" : "number",
           muted: isMuted,
           tone: view.kind === "value" && !view.muted ? "purple" : undefined,
           ariaLabel: t("tile.openRecords", { name, value: label }),

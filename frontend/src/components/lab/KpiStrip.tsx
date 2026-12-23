@@ -15,12 +15,14 @@ export interface KpiStripProps {
   variant?: KpiStripVariant;
   /** Landmark `aria-label` when `variant="tabs"`. */
   ariaLabel?: string;
-  /** Optional responsive column count overrides for `variant="tiles"`. */
+  /** Optional maximum column count overrides per breakpoint for `variant="tiles"`. */
   columns?: KpiStripColumns;
   /** Omit default bottom margin when embedded inside another container. */
   noMargin?: boolean;
-  /** Accessible status text announced while loading. */
-  loadingLabel?: string;
+  /** Stretch the strip grid to fill the parent cell's height (defaults to `noMargin`). */
+  fill?: boolean;
+  /** Accessible status text announced while loading; pass `null` to suppress when the page announces loading itself. */
+  loadingLabel?: string | null;
 }
 
 export function KpiStrip({
@@ -30,6 +32,7 @@ export function KpiStrip({
   ariaLabel,
   columns,
   noMargin = false,
+  fill,
   loadingLabel
 }: KpiStripProps) {
   const { t } = useTranslation();
@@ -42,12 +45,15 @@ export function KpiStrip({
         ariaLabel={ariaLabel}
         columns={columns}
         noMargin={noMargin}
+        fill={fill}
       />
     );
   }
 
   const count = Math.max(tiles.length, 1);
-  const statusText = loadingLabel ?? t("breadcrumb.loading");
+  const hasIcons = tiles.some((tile) => Boolean(tile.icon));
+  const shouldFill = fill ?? noMargin;
+  const statusText = loadingLabel === null ? null : (loadingLabel ?? t("breadcrumb.loading"));
 
   if (variant === "tabs") {
     return (
@@ -65,9 +71,11 @@ export function KpiStrip({
           position: "relative"
         }}
       >
-        <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
-          {statusText}
-        </Box>
+        {statusText !== null && (
+          <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
+            {statusText}
+          </Box>
+        )}
         {Array.from({ length: count }).map((_, i) => (
           <Skeleton
             key={i}
@@ -88,19 +96,20 @@ export function KpiStrip({
   // Same grid columns as SummaryTiles so the layout does not jump when data arrives.
   return (
     <Box
-      role="status"
-      aria-live="polite"
       sx={{
         display: "grid",
-        gridTemplateColumns: summaryTilesGridColumns(count, columns),
+        gridTemplateColumns: summaryTilesGridColumns(count, columns, hasIcons),
         gap: 1.5,
         mb: noMargin ? 0 : 2.5,
-        position: "relative"
+        position: "relative",
+        ...(shouldFill ? { height: "100%", flex: 1 } : {})
       }}
     >
-      <Box component="span" sx={visuallyHidden}>
-        {statusText}
-      </Box>
+      {statusText !== null && (
+        <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>
+          {statusText}
+        </Box>
+      )}
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton key={i} variant="rounded" height={84} />
       ))}

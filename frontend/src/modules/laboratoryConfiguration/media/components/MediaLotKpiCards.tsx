@@ -47,6 +47,7 @@ export function MediaLotKpiCards({ lots, awaitingApprovalIds, activeKpi, onSelec
 
   // The active tile is marked "(filtered)"; clicking it again clears the shortcut.
   const tile = (key: MediaKpiFilterKey, label: string, value: number, tone: SummaryTile["tone"]): SummaryTile => ({
+    id: key,
     label: activeKpi === key && key !== "ALL" ? t("media.kpis.filteredSuffix", { label }) : label,
     value,
     tone,

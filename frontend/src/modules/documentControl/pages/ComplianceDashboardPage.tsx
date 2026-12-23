@@ -143,7 +143,6 @@ export function ComplianceDashboardPage() {
                 label: t("compliance.kpis.overdueExceptions"),
                 value: kpis.overdueAssignments,
                 tone: "detected",
-                icon: <ErrorOutlineIcon />,
                 to: "/document-control/training-matrix",
                 footer: (
                   <Typography
@@ -166,7 +165,6 @@ export function ComplianceDashboardPage() {
                 label: t("compliance.kpis.supersededGaps"),
                 value: kpis.supersededGapCount,
                 tone: "inconclusive",
-                icon: <WarningAmberIcon />,
                 footer: (
                   <Typography
                     variant="caption"

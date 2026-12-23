@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Box, ButtonBase, Paper, Tooltip, Typography, useTheme } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { visuallyHidden } from "@mui/utils";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { BENCH_MIN_TARGET } from "../../theme/benchTheme";
@@ -19,19 +20,23 @@ export interface SummaryTile {
   /** Stable React key; falls back to `label` when omitted. */
   id?: string;
   label: string;
-  /** `null` = not loaded yet (renders a fixed-width blank, never a false 0). */
+  /** `null` = not loaded yet (renders a non-breaking space placeholder, never a false 0). */
   value: string | number | null;
   // A tone draws attention (e.g. gaps to fix); omit for a plain count. It
   // colours the icon chip, or the number when there is no icon.
   tone?: StatusTone;
+  /** For string values on alarm tones, explicitly opt into the alarming stripe. */
+  alarm?: boolean;
+  /** `"text"` renders non-numeric statuses such as "No data" at 20 px in `text.secondary`. */
+  valueSize?: "number" | "text";
   icon?: ReactNode;
   // Small text after the number ("samples").
   caption?: string;
   // Tooltip and screen-reader explanation of what the tile counts.
   hint?: string;
-  /** Optional rich tooltip element (defaults to native `title={hint}` when omitted). */
+  /** Optional rich tooltip element (defaults to MUI hover tooltip for `hint` on interactive tiles). */
   tooltip?: ReactNode;
-  /** Explicit accessible name override for interactive tiles. */
+  /** Explicit accessible name override for interactive tiles (e.g. KpiTile). */
   ariaLabel?: string;
   /** Optional comparison/delta line beneath the value. */
   delta?: ReactNode;
@@ -51,19 +56,37 @@ export interface SummaryTilesProps {
   variant?: KpiStripVariant;
   /** Landmark `aria-label` when `variant="tabs"` (renders `<nav>`). */
   ariaLabel?: string;
-  /** Optional responsive column count overrides for `variant="tiles"`. */
+  /** Optional maximum column count overrides per breakpoint for `variant="tiles"`. */
   columns?: KpiStripColumns;
   /** Omit default bottom margin (`mb: 2.5`) when embedded inside a card or grid cell. */
   noMargin?: boolean;
+  /** Stretch the strip grid to fill the parent cell's height (defaults to `noMargin`). */
+  fill?: boolean;
 }
 
-export function summaryTilesGridColumns(count: number, columns?: KpiStripColumns) {
+const GRID_GAP_PX = 12; // theme spacing 1.5
+
+function maxTrack(minCardWidth: number, maxCols: number): string {
+  const safeMax = Math.max(maxCols, 1);
+  if (safeMax === 1) return "minmax(0, 1fr)";
+  const totalGap = (safeMax - 1) * GRID_GAP_PX;
+  return `repeat(auto-fit, minmax(min(100%, max(${minCardWidth}px, calc((100% - ${totalGap}px) / ${safeMax}))), 1fr))`;
+}
+
+export function summaryTilesGridColumns(count: number, columns?: KpiStripColumns, hasIcons = false) {
+  const minWidth = hasIcons ? 150 : 140;
   const safe = Math.max(count, 1);
+  if (!columns) {
+    return `repeat(auto-fit, minmax(min(100%, ${minWidth}px), 1fr))`;
+  }
   return {
-    xs: `repeat(${columns?.xs ?? Math.min(safe, 2)}, minmax(0, 1fr))`,
-    sm: `repeat(${columns?.sm ?? Math.min(safe, 3)}, minmax(0, 1fr))`,
-    md: `repeat(${columns?.md ?? safe}, minmax(0, 1fr))`,
-    ...(columns?.lg !== undefined ? { lg: `repeat(${columns.lg}, minmax(0, 1fr))` } : {})
+    xs: columns.xs !== undefined ? maxTrack(minWidth, columns.xs) : `repeat(auto-fit, minmax(min(100%, ${minWidth}px), 1fr))`,
+    ...(columns.sm !== undefined ? { sm: maxTrack(minWidth, columns.sm) } : {}),
+    ...(columns.md !== undefined ? { md: maxTrack(minWidth, columns.md) } : {}),
+    ...(columns.lg !== undefined ? { lg: maxTrack(minWidth, columns.lg) } : {}),
+    ...(columns.xs === undefined && columns.sm === undefined && columns.md === undefined && columns.lg === undefined
+      ? { md: maxTrack(minWidth, safe) }
+      : {})
   };
 }
 
@@ -73,11 +96,31 @@ function formatSentence(base: string, addition: string): string {
   return trimmed.endsWith(".") ? `${trimmed} ${addition}` : `${trimmed}. ${addition}`;
 }
 
-function buildAccessibleName(tile: SummaryTile, filteringLabel: string): string | undefined {
+function isAlarmTone(tone?: StatusTone): boolean {
+  return tone === "detected" || tone === "inconclusive" || tone === "action";
+}
+
+function isTileAlarming(tile: SummaryTile): boolean {
+  if (!isAlarmTone(tile.tone)) return false;
+  if (typeof tile.value === "number") return tile.value > 0;
+  if (typeof tile.value === "string") return tile.alarm === true;
+  return false;
+}
+
+function buildAccessibleName(
+  tile: SummaryTile,
+  variant: KpiStripVariant,
+  filteringLabel: string
+): string | undefined {
+  const includeFiltering = variant !== "tabs" && !!tile.active && tile.id !== "all";
   if (tile.ariaLabel !== undefined) {
-    return tile.active ? formatSentence(tile.ariaLabel, filteringLabel) : tile.ariaLabel;
+    return includeFiltering ? formatSentence(tile.ariaLabel, filteringLabel) : tile.ariaLabel;
   }
-  if (!tile.hint && !tile.active && tile.value !== null) {
+  // Do not override natural text with aria-label when delta/footer carry content.
+  if (tile.delta !== undefined || tile.footer !== undefined) {
+    return undefined;
+  }
+  if (!tile.hint && !includeFiltering && tile.value !== null) {
     return undefined;
   }
   let name = tile.value !== null ? `${tile.label}: ${tile.value}` : tile.label;
@@ -87,25 +130,36 @@ function buildAccessibleName(tile: SummaryTile, filteringLabel: string): string 
   if (tile.hint) {
     name = formatSentence(name, tile.hint);
   }
-  if (tile.active) {
+  if (includeFiltering) {
     name = formatSentence(name, filteringLabel);
   }
   return name;
 }
 
-function isAlarmTone(tone?: StatusTone): boolean {
-  return tone === "detected" || tone === "inconclusive" || tone === "action";
+function tileTextTag(interactive: boolean): "span" | "p" {
+  return interactive ? "span" : "p";
+}
+
+function tabDescId(baseId: string, idx: number): string {
+  return `${baseId}-tab-desc-${idx}`;
+}
+
+function cardDescId(baseId: string, idx: number): string {
+  return `${baseId}-tile-desc-${idx}`;
 }
 
 function tileValueColor(
   active: boolean,
   activeText: string,
   muted: boolean | undefined,
+  isZero: boolean,
+  isTextValue: boolean,
   toneText: string | undefined,
   hasIcon: boolean
 ): string {
   if (active) return activeText;
   if (muted) return "text.disabled";
+  if (isZero || isTextValue) return "text.secondary";
   if (toneText && !hasIcon) return toneText;
   return "text.primary";
 }
@@ -139,12 +193,19 @@ function tileSurfaceSx(
   theme: Theme,
   active: boolean,
   interactive: boolean,
-  isZero: boolean,
   minTouchHeight: number,
   alarmingWithoutIcon: boolean,
   toneTokens: { border: string; text: string } | null
 ): SxProps<Theme> {
   const activeTokens = theme.custom.status.purple;
+  const stripeStyles =
+    alarmingWithoutIcon && toneTokens
+      ? {
+          borderInlineStartWidth: "4px",
+          borderInlineStartStyle: "solid",
+          borderInlineStartColor: toneTokens.text
+        }
+      : {};
   const base = {
     p: 1.75,
     minHeight: Math.max(84, minTouchHeight),
@@ -154,24 +215,15 @@ function tileSurfaceSx(
     borderRadius: 2,
     border: active ? "2px solid" : "1px solid",
     borderColor: active ? activeTokens.border : alarmingWithoutIcon && toneTokens ? toneTokens.border : "divider",
-    ...(alarmingWithoutIcon && toneTokens
-      ? {
-          borderInlineStartWidth: "4px",
-          borderInlineStartStyle: "solid",
-          borderInlineStartColor: toneTokens.text
-        }
-      : {}),
+    ...stripeStyles,
     bgcolor: active ? activeTokens.bg : "background.paper",
     boxShadow: "none",
     textAlign: "start" as const,
     display: "flex",
     flexDirection: "column" as const,
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
     alignItems: "flex-start",
-    gap: 1,
-    // A zero is not worth pulling the eye toward, but the tile stays
-    // usable so the filter or list is still reachable.
-    opacity: interactive && isZero && !active ? 0.7 : 1
+    gap: 0.75
   };
   if (!interactive) return base;
   return {
@@ -182,8 +234,9 @@ function tileSurfaceSx(
       easing: "cubic-bezier(0.4, 0, 0.2, 1)"
     }),
     "&:hover": {
-      borderColor: activeTokens.border,
-      boxShadow: "0 4px 12px rgba(31, 35, 53, 0.08)",
+      borderColor: alarmingWithoutIcon && toneTokens ? toneTokens.border : activeTokens.border,
+      ...stripeStyles,
+      boxShadow: theme.shadows[2],
       transform: "translateY(-1px)"
     },
     // .text, not .border: the border token is too pale for a 3:1 focus ring.
@@ -191,7 +244,11 @@ function tileSurfaceSx(
   };
 }
 
-function wrapTooltip(element: React.ReactElement, tile: SummaryTile, useNativeTitle: boolean) {
+function wrapTooltip(
+  element: React.ReactElement,
+  tile: SummaryTile,
+  hasAccessibleNameWithHint: boolean
+) {
   if (tile.tooltip !== undefined && tile.tooltip !== null && tile.tooltip !== "") {
     return (
       <Tooltip title={tile.tooltip} arrow describeChild>
@@ -199,9 +256,16 @@ function wrapTooltip(element: React.ReactElement, tile: SummaryTile, useNativeTi
       </Tooltip>
     );
   }
-  if (!useNativeTitle && tile.hint) {
+  if (tile.hint && hasAccessibleNameWithHint) {
     return (
       <Tooltip title={tile.hint} disableInteractive>
+        {element}
+      </Tooltip>
+    );
+  }
+  if (tile.hint) {
+    return (
+      <Tooltip title={tile.hint} arrow describeChild>
         {element}
       </Tooltip>
     );
@@ -218,13 +282,17 @@ export function SummaryTiles({
   variant = "tiles",
   ariaLabel,
   columns,
-  noMargin = false
+  noMargin = false,
+  fill
 }: SummaryTilesProps) {
+  const baseId = useId();
   const theme = useTheme();
   const { t } = useTranslation();
   const activeTokens = theme.custom.status.purple;
   const filteringLabel = t("components.summaryTiles.filtering");
   const minTouchHeight = theme.custom.bench ? BENCH_MIN_TARGET : 48;
+  const shouldFill = fill ?? noMargin;
+  const hasIcons = tiles.some((tile) => Boolean(tile.icon));
 
   if (variant === "tabs") {
     return (
@@ -241,13 +309,16 @@ export function SummaryTiles({
           bgcolor: "background.paper"
         }}
       >
-        {tiles.map((tile) => {
+        {tiles.map((tile, idx) => {
           const key = tile.id ?? tile.label;
           const active = !!tile.active;
           const isZero = tile.value === 0;
           const hasWork = tile.value !== null && tile.value !== 0;
           const toneText = tile.tone && hasWork ? theme.custom.status[tile.tone].text : undefined;
-          const accessibleName = buildAccessibleName(tile, filteringLabel);
+          const accessibleName = buildAccessibleName(tile, variant, filteringLabel);
+          const hasDetails = tile.delta !== undefined || tile.footer !== undefined;
+          const hintInName = accessibleName !== undefined && !!tile.hint && tile.ariaLabel === undefined;
+          const descId = hasDetails && accessibleName !== undefined ? tabDescId(baseId, idx) : undefined;
           const tabContent = (
             <>
               <Typography
@@ -255,17 +326,17 @@ export function SummaryTiles({
                 data-muted={tile.muted ? "true" : tile.muted === false ? "false" : undefined}
                 sx={{
                   display: "block",
-                  fontSize: 22,
+                  fontSize: tile.valueSize === "text" ? 20 : 22,
                   fontWeight: 700,
                   lineHeight: 1.1,
                   letterSpacing: "-0.02em",
                   fontVariantNumeric: "tabular-nums",
-                  color: isZero || tile.muted ? "text.disabled" : toneText ?? "text.primary"
+                  color: isZero || tile.muted || tile.valueSize === "text" ? "text.secondary" : toneText ?? "text.primary"
                 }}
               >
                 {tile.value === null ? (
-                  <Box component="span" aria-hidden="true" sx={{ display: "inline-block", minWidth: "1ch", visibility: "hidden" }}>
-                    0
+                  <Box component="span" aria-hidden="true" sx={{ display: "inline-block", minWidth: "1ch" }}>
+                    {"\u00A0"}
                   </Box>
                 ) : (
                   tile.value
@@ -288,8 +359,12 @@ export function SummaryTiles({
                   {tile.caption}
                 </Typography>
               )}
-              {tile.delta}
-              {tile.footer}
+              {hasDetails && (
+                <Box component="span" id={descId} sx={{ display: "block" }}>
+                  {tile.delta}
+                  {tile.footer}
+                </Box>
+              )}
             </>
           );
 
@@ -299,6 +374,7 @@ export function SummaryTiles({
               component={Link}
               to={tile.to}
               aria-label={accessibleName}
+              aria-describedby={descId}
               aria-current={active ? "page" : undefined}
               sx={tabSx}
             >
@@ -308,6 +384,7 @@ export function SummaryTiles({
             <ButtonBase
               onClick={tile.onClick}
               aria-label={accessibleName}
+              aria-describedby={descId}
               aria-pressed={tile.active === undefined ? undefined : active}
               sx={tabSx}
             >
@@ -324,7 +401,7 @@ export function SummaryTiles({
                 "&:not(:last-of-type) > *": { borderInlineEnd: "1px solid", borderInlineEndColor: "divider" }
               }}
             >
-              {wrapTooltip(control, tile, false)}
+              {wrapTooltip(control, tile, hintInName)}
             </Box>
           );
         })}
@@ -336,36 +413,61 @@ export function SummaryTiles({
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: summaryTilesGridColumns(tiles.length, columns),
+        gridTemplateColumns: summaryTilesGridColumns(tiles.length, columns, hasIcons),
         gap: 1.5,
-        mb: noMargin ? 0 : 2.5
+        mb: noMargin ? 0 : 2.5,
+        ...(shouldFill ? { height: "100%", flex: 1 } : {})
       }}
     >
-      {tiles.map((tile) => {
+      {tiles.map((tile, idx) => {
         const key = tile.id ?? tile.label;
         const toneTokens = tile.tone ? theme.custom.status[tile.tone] : null;
         const interactive = !!(tile.onClick || tile.to);
         const active = !!tile.active;
-        // An empty count is no alarm: the stripe appears only when there is something to act on.
-        const hasWork = tile.value !== null && tile.value !== 0 && tile.value !== "0";
-        const alarmingWithoutIcon = !active && !tile.icon && hasWork && isAlarmTone(tile.tone);
-        const valueColor = tileValueColor(active, activeTokens.text, tile.muted, toneTokens?.text, !!tile.icon);
-        const surfaceSx = tileSurfaceSx(theme, active, interactive, tile.value === 0, minTouchHeight, alarmingWithoutIcon, toneTokens);
-        const accessibleName = interactive ? buildAccessibleName(tile, filteringLabel) : undefined;
-        const nativeTitle = tile.tooltip ? undefined : tile.hint;
+        const isAllTile = tile.id === "all";
+        const showFiltering = active && !isAllTile;
+        const alarmingWithoutIcon = !active && !tile.icon && isTileAlarming(tile);
+        const isTextValue = tile.valueSize === "text";
+        const valueColor = tileValueColor(
+          active,
+          activeTokens.text,
+          tile.muted,
+          tile.value === 0,
+          isTextValue,
+          toneTokens?.text,
+          !!tile.icon
+        );
+        const surfaceSx = tileSurfaceSx(theme, active, interactive, minTouchHeight, alarmingWithoutIcon, toneTokens);
+        const accessibleName = interactive ? buildAccessibleName(tile, variant, filteringLabel) : undefined;
+        const hasDetails = tile.delta !== undefined || tile.footer !== undefined;
+        const hintInName = accessibleName !== undefined && !!tile.hint && tile.ariaLabel === undefined;
+        const descId = interactive && hasDetails && accessibleName !== undefined ? cardDescId(baseId, idx) : undefined;
+        const staticHiddenNote = !interactive ? (tile.tooltip ?? tile.hint) : undefined;
+        const interactiveHiddenHint = interactive && accessibleName === undefined && !tile.tooltip && tile.hint ? tile.hint : undefined;
+        const textTag = tileTextTag(interactive);
 
         const content = (
           <>
-            <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 0.75, width: "100%", minWidth: 0 }}>
+            <Box
+              component={interactive ? "span" : "div"}
+              sx={{
+                display: "flex",
+                flexWrap: "wrap-reverse",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 0.75,
+                width: "100%"
+              }}
+            >
               <Typography
-                component={interactive ? "span" : "p"}
+                component={textTag}
                 sx={{
                   display: "block",
+                  flex: "1 1 auto",
                   fontSize: 12.5,
                   fontWeight: 600,
                   lineHeight: 1.3,
-                  minWidth: 0,
-                  overflowWrap: "anywhere",
+                  overflowWrap: "break-word",
                   color: active ? activeTokens.text : "text.secondary"
                 }}
               >
@@ -373,13 +475,15 @@ export function SummaryTiles({
               </Typography>
               {tile.icon && (
                 <Box
-                  aria-hidden
+                  component={interactive ? "span" : "div"}
+                  aria-hidden="true"
                   sx={{
                     display: "grid",
                     placeItems: "center",
                     width: 28,
                     height: 28,
                     flexShrink: 0,
+                    marginInlineStart: "auto",
                     borderRadius: 1.5,
                     color: toneTokens?.text ?? "primary.main",
                     bgcolor: toneTokens?.bg ?? "action.hover",
@@ -390,13 +494,16 @@ export function SummaryTiles({
                 </Box>
               )}
             </Box>
-            <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.75, flexWrap: "wrap", width: "100%", minWidth: 0 }}>
+            <Box
+              component={interactive ? "span" : "div"}
+              sx={{ display: "flex", alignItems: "baseline", gap: 0.75, flexWrap: "wrap", width: "100%", minWidth: 0 }}
+            >
               <Typography
-                component={interactive ? "span" : "p"}
+                component={textTag}
                 data-muted={tile.muted === undefined ? undefined : tile.muted ? "true" : "false"}
                 sx={{
                   display: "block",
-                  fontSize: 24,
+                  fontSize: isTextValue ? 20 : 24,
                   fontWeight: 700,
                   lineHeight: 1.1,
                   letterSpacing: "-0.02em",
@@ -405,32 +512,50 @@ export function SummaryTiles({
                 }}
               >
                 {tile.value === null ? (
-                  <Box component="span" aria-hidden="true" sx={{ display: "inline-block", minWidth: "1ch", visibility: "hidden" }}>
-                    0
+                  <Box component="span" aria-hidden="true" sx={{ display: "inline-block", minWidth: "1ch" }}>
+                    {"\u00A0"}
                   </Box>
                 ) : (
                   tile.value
                 )}
               </Typography>
               {tile.caption && (
-                <Typography component={interactive ? "span" : "p"} sx={{ display: "block", fontSize: 12, color: "text.secondary", overflowWrap: "anywhere" }}>
+                <Typography component={textTag} sx={{ display: "block", fontSize: 12, color: "text.secondary", overflowWrap: "break-word" }}>
                   {tile.caption}
                 </Typography>
               )}
-              {active && (
-                <Typography component={interactive ? "span" : "p"} sx={{ display: "block", fontSize: 12, fontWeight: 600, color: activeTokens.text }}>
+              {showFiltering && (
+                <Typography component={textTag} sx={{ display: "block", fontSize: 12, fontWeight: 600, color: activeTokens.text }}>
                   {filteringLabel}
                 </Typography>
               )}
             </Box>
-            {tile.delta !== undefined && (
-              <Box sx={{ width: "100%", minWidth: 0 }}>
-                {tile.delta}
+            {hasDetails && (
+              <Box
+                component={interactive ? "span" : "div"}
+                id={descId}
+                sx={{ display: "flex", flexDirection: "column", gap: 0.75, width: "100%", minWidth: 0 }}
+              >
+                {tile.delta !== undefined && (
+                  <Box component={interactive ? "span" : "div"} sx={{ display: "block", width: "100%", minWidth: 0 }}>
+                    {tile.delta}
+                  </Box>
+                )}
+                {tile.footer !== undefined && (
+                  <Box component={interactive ? "span" : "div"} sx={{ display: "block", width: "100%", minWidth: 0 }}>
+                    {tile.footer}
+                  </Box>
+                )}
               </Box>
             )}
-            {tile.footer !== undefined && (
-              <Box sx={{ width: "100%", minWidth: 0 }}>
-                {tile.footer}
+            {interactiveHiddenHint && (
+              <Box component="span" sx={visuallyHidden}>
+                {interactiveHiddenHint}
+              </Box>
+            )}
+            {staticHiddenNote && (
+              <Box component="span" sx={visuallyHidden}>
+                {staticHiddenNote}
               </Box>
             )}
           </>
@@ -443,14 +568,14 @@ export function SummaryTiles({
                 <ButtonBase
                   component={Link}
                   to={tile.to}
-                  title={nativeTitle}
                   aria-label={accessibleName}
+                  aria-describedby={descId}
                   sx={surfaceSx}
                 >
                   {content}
                 </ButtonBase>,
                 tile,
-                true
+                hintInName
               )}
             </Box>
           );
@@ -461,15 +586,15 @@ export function SummaryTiles({
               {wrapTooltip(
                 <ButtonBase
                   onClick={tile.onClick}
-                  title={nativeTitle}
                   aria-label={accessibleName}
+                  aria-describedby={descId}
                   aria-pressed={tile.active === undefined ? undefined : active}
                   sx={surfaceSx}
                 >
                   {content}
                 </ButtonBase>,
                 tile,
-                true
+                hintInName
               )}
             </Box>
           );
@@ -477,11 +602,11 @@ export function SummaryTiles({
         return (
           <Box key={key} sx={{ display: "flex", minWidth: 0, height: "100%" }}>
             {wrapTooltip(
-              <Paper title={nativeTitle} sx={surfaceSx}>
+              <Paper sx={surfaceSx}>
                 {content}
               </Paper>,
               tile,
-              true
+              false
             )}
           </Box>
         );

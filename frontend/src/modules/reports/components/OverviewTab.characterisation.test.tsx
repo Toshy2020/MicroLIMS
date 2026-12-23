@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { getTheme } from "../../../theme";
@@ -54,7 +54,7 @@ const DATA: OverviewDashboardData = {
     title: "Pending Review",
     value: 7,
     deltaPercent: 100,
-    deltaDirection: "up",
+    deltaDirection: "down",
     comparisonLabel: "active in testing/review queue",
     caption: { key: "reviewQueue" }
   },
@@ -80,7 +80,7 @@ const DATA: OverviewDashboardData = {
     title: "Alert / Action Level",
     value: 3,
     deltaPercent: 3,
-    deltaDirection: "up",
+    deltaDirection: "down",
     comparisonLabel: "exceeded alert or action thresholds",
     caption: { key: "exceeded" },
     variant: "warning"
@@ -92,8 +92,14 @@ const DATA: OverviewDashboardData = {
   qualitySignals: { outOfSpecCount: 2, alertActionCount: 3, pendingReviewCount: 7, pendingApprovalCount: 5 }
 };
 
+function tileOf(label: string): HTMLElement {
+  const el = screen.getAllByText(label)[0].closest(".MuiPaper-root");
+  if (!el) throw new Error(`Tile not found for label: ${label}`);
+  return el as HTMLElement;
+}
+
 describe("OverviewTab KPI cards characterization", () => {
-  it("renders all 6 KPI cards in order with exact labels, values, delta percentages, and captions", async () => {
+  it("renders all 6 KPI cards in order with scoped value, delta arrow direction, percent, and caption", async () => {
     vi.mocked(OverviewService.getOverviewData).mockResolvedValue(DATA);
     render(
       <ThemeProvider theme={getTheme("light")}>
@@ -103,44 +109,35 @@ describe("OverviewTab KPI cards characterization", () => {
 
     expect(await screen.findByText("Total Tests")).toBeTruthy();
 
-    const labels = [
-      "Total Tests",
-      "Approved Results",
-      "Pending Review",
-      "Pending Approval",
-      "Out of Spec",
-      "Alert / Action Level"
+    const expected = [
+      { label: "Total Tests", value: "42", pct: "100%", dir: "ArrowUpwardIcon", caption: "live database records" },
+      { label: "Approved Results", value: "30", pct: "71%", dir: "ArrowUpwardIcon", caption: "30 of 42 approved" },
+      { label: "Pending Review", value: "7", pct: "100%", dir: "ArrowDownwardIcon", caption: "active in testing/review queue" },
+      { label: "Pending Approval", value: "5", pct: "100%", dir: "ArrowUpwardIcon", caption: "awaiting section head release" },
+      { label: "Out of Spec", value: "2", pct: "2%", dir: "ArrowUpwardIcon", caption: "quality signal (independent of analyst)" },
+      { label: "Alert / Action Level", value: "3", pct: "3%", dir: "ArrowDownwardIcon", caption: "exceeded alert or action thresholds" }
     ];
-    const positions = labels.map((label) => screen.getAllByText(label)[0]);
-    for (let i = 1; i < positions.length; i += 1) {
-      expect(positions[i - 1].compareDocumentPosition(positions[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const tiles = expected.map((e) => tileOf(e.label));
+    for (let i = 1; i < tiles.length; i += 1) {
+      expect(tiles[i - 1].compareDocumentPosition(tiles[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
 
-    expect(screen.getAllByText("42").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("7").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("5").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("3").length).toBeGreaterThan(0);
-
-    expect(screen.getByText("live database records")).toBeTruthy();
-    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "30 of 42 approved")).toBeTruthy();
-    expect(screen.getByText("active in testing/review queue")).toBeTruthy();
-    expect(screen.getByText("awaiting section head release")).toBeTruthy();
-    expect(screen.getByText("quality signal (independent of analyst)")).toBeTruthy();
-    expect(screen.getByText("exceeded alert or action thresholds")).toBeTruthy();
-
-    expect(screen.getAllByText("100%")).toHaveLength(3);
-    expect(screen.getByText("71%")).toBeTruthy();
-    expect(screen.getByText("2%")).toBeTruthy();
-    expect(screen.getByText("3%")).toBeTruthy();
+    expected.forEach((e, idx) => {
+      const scope = within(tiles[idx]);
+      expect(scope.getByText(e.value, { selector: "p" })).toBeTruthy();
+      expect(scope.getByText(e.pct)).toBeTruthy();
+      expect(scope.getByTestId(e.dir)).toBeTruthy();
+      expect(scope.getByText((_, el) => el?.tagName === "P" && el.textContent === e.caption)).toBeTruthy();
+    });
   });
 
-  it("shows comparisonLabel fallback when caption is absent and shows translated tooltip for Out of Spec", async () => {
+  it("shows comparisonLabel fallback, exposes static tooltip without mouse/tabIndex, and shows stripe for alarming string value", async () => {
     const user = userEvent.setup();
     vi.mocked(OverviewService.getOverviewData).mockResolvedValue({
       ...DATA,
-      totalTests: { ...DATA.totalTests, caption: undefined, comparisonLabel: "custom comparison note" }
+      totalTests: { ...DATA.totalTests, caption: undefined, comparisonLabel: "custom comparison note" },
+      outOfSpec: { ...DATA.outOfSpec, value: "2" }
     });
     render(
       <ThemeProvider theme={getTheme("light")}>
@@ -149,8 +146,12 @@ describe("OverviewTab KPI cards characterization", () => {
     );
 
     expect(await screen.findByText("custom comparison note")).toBeTruthy();
-    const oosLabel = screen.getAllByText("Out of Spec")[0];
-    await user.hover(oosLabel);
-    expect(await screen.findByText("Laboratory Quality Metric: Evaluated independently of analyst performance")).toBeTruthy();
+    const oosTile = tileOf("Out of Spec");
+    expect(oosTile.getAttribute("tabindex")).toBeNull();
+    expect(oosTile.textContent).toContain("Laboratory Quality Metric: Evaluated independently of analyst performance");
+    expect(getComputedStyle(oosTile).borderInlineStartWidth).toBe("4px");
+
+    await user.hover(within(oosTile).getByText("Out of Spec"));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Laboratory Quality Metric: Evaluated independently of analyst performance");
   });
 });

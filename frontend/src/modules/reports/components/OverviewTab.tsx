@@ -90,6 +90,7 @@ function buildOverviewTile(
     label: t(`overview.kpi.${slot}`),
     value: data.value,
     tone: isError ? "detected" : isWarning ? "inconclusive" : undefined,
+    alarm: isError || isWarning,
     tooltip: data.tooltip ? (slot === "outOfSpec" ? t("overview.kpi.outOfSpecTooltip") : data.tooltip) : undefined,
     delta: (
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>

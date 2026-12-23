@@ -61,11 +61,12 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
     localStorage.clear();
   });
 
-  it("renders all 4 KPI tiles in order with exact labels, descriptions, and counts", async () => {
+  it("renders all 4 KPI tiles in order with scoped counts and descriptions", async () => {
     vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue([
       lot({ id: 1, materialId: 10, expiryDate: day(120), status: "Active", isReleasedForUse: true }),
       lot({ id: 2, materialId: 10, expiryDate: day(10), status: "OutOfStock", isReleasedForUse: false }),
-      lot({ id: 3, materialId: 20, expiryDate: day(45), status: "Active", isReleasedForUse: true })
+      lot({ id: 3, materialId: 20, expiryDate: day(45), status: "Active", isReleasedForUse: true }),
+      lot({ id: 4, materialId: 30, expiryDate: day(90), status: "Active", isReleasedForUse: true })
     ]);
 
     render(
@@ -79,29 +80,28 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
     );
 
     const root = within(document.querySelector(".no-print") as HTMLElement);
-    expect(await root.findByText("Total Media Lots")).toBeTruthy();
+    expect(await root.findByText("4 released media lots found")).toBeTruthy();
 
-    const labels = [
-      "Total Media Lots",
-      "In Stock",
-      "Expiring Soon",
-      "Media Formulations"
+    const expected = [
+      { label: "Total Media Lots", value: "4", desc: "All released lots" },
+      { label: "In Stock", value: "3", desc: "Active released lots" },
+      { label: "Expiring Soon", value: "1", desc: "Within 30 days" },
+      { label: "Media Formulations", value: "3", desc: "Distinct types in use" }
     ];
-    const elements = labels.map((label) => root.getByText(label));
-    for (let i = 1; i < elements.length; i += 1) {
-      expect(elements[i - 1].compareDocumentPosition(elements[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const tiles = expected.map((e) => {
+      const tile = root.getByText(e.label).closest(".MuiPaper-root");
+      if (!tile) throw new Error(`Tile not found for label: ${e.label}`);
+      return tile as HTMLElement;
+    });
+
+    for (let i = 1; i < tiles.length; i += 1) {
+      expect(tiles[i - 1].compareDocumentPosition(tiles[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
 
-    const card = (label: string) => (root.getByText(label).closest("div")?.parentElement?.textContent ?? "");
-    expect(await root.findByText("3 released media lots found")).toBeTruthy();
-    expect(card("Total Media Lots")).toContain("3");
-    expect(card("In Stock")).toContain("2");
-    expect(card("Expiring Soon")).toContain("1");
-    expect(card("Media Formulations")).toContain("2");
-
-    expect(root.getByText("All released lots")).toBeTruthy();
-    expect(root.getByText("Active released lots")).toBeTruthy();
-    expect(root.getByText("Within 30 days")).toBeTruthy();
-    expect(root.getByText("Distinct types in use")).toBeTruthy();
+    expected.forEach((e, idx) => {
+      expect(within(tiles[idx]).getByText(e.value)).toBeTruthy();
+      expect(within(tiles[idx]).getByText(e.desc)).toBeTruthy();
+    });
   });
 });

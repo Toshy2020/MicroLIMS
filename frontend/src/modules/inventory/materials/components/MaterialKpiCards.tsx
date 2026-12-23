@@ -48,11 +48,11 @@ export function MaterialKpiCards({ items, activeFilter, onFilterSelect, loading 
   const label = (text: string, key: MaterialKpiFilter) => (activeFilter === key && key !== "all" ? t("materials.kpi.filtered", { label: text }) : text);
 
   const tiles: SummaryTile[] = [
-    { label: label(t("materials.kpi.total"), "all"), value: items.length, tone: "purple", onClick: pick("all") },
-    { label: label(t("status.InStock"), "in_stock"), value: items.filter(isMaterialInStock).length, tone: "notDetected", onClick: pick("in_stock") },
-    { label: label(t("status.LowStock"), "low_stock"), value: items.filter(isMaterialLowStock).length, tone: "inconclusive", onClick: pick("low_stock") },
-    { label: label(t("materials.kpi.outOfStock"), "out_of_stock"), value: items.filter(isMaterialOutOfStock).length, tone: "detected", onClick: pick("out_of_stock") },
-    { label: label(t("materials.kpi.expiringSoon"), "expiring_soon"), value: items.filter((m) => isMaterialExpiringSoon(m.expiryDate)).length, tone: "action", onClick: pick("expiring_soon") }
+    { id: "all", label: label(t("materials.kpi.total"), "all"), value: items.length, tone: "purple", onClick: pick("all") },
+    { id: "in_stock", label: label(t("status.InStock"), "in_stock"), value: items.filter(isMaterialInStock).length, tone: "notDetected", onClick: pick("in_stock") },
+    { id: "low_stock", label: label(t("status.LowStock"), "low_stock"), value: items.filter(isMaterialLowStock).length, tone: "inconclusive", onClick: pick("low_stock") },
+    { id: "out_of_stock", label: label(t("materials.kpi.outOfStock"), "out_of_stock"), value: items.filter(isMaterialOutOfStock).length, tone: "detected", onClick: pick("out_of_stock") },
+    { id: "expiring_soon", label: label(t("materials.kpi.expiringSoon"), "expiring_soon"), value: items.filter((m) => isMaterialExpiringSoon(m.expiryDate)).length, tone: "action", onClick: pick("expiring_soon") }
   ];
 
   return <KpiStrip tiles={tiles} loading={loading} />;

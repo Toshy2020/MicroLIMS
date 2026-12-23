@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
@@ -57,16 +57,24 @@ function makeDoc(over: Partial<DocumentMasterSummaryDto>): DocumentMasterSummary
 const DOCS: DocumentMasterSummaryDto[] = [
   makeDoc({ id: 1, companyDocumentCode: "SOP-001", nextReviewDate: "2020-01-01T00:00:00Z", hasControlledPdf: true }),
   makeDoc({ id: 2, companyDocumentCode: "SOP-002", nextReviewDate: "2099-01-01T00:00:00Z", hasControlledPdf: false }),
+  makeDoc({ id: 3, companyDocumentCode: "SOP-003", nextReviewDate: "2099-01-01T00:00:00Z", hasControlledPdf: true }),
   makeDoc({
-    id: 3,
-    companyDocumentCode: "SOP-003",
+    id: 4,
+    companyDocumentCode: "SOP-004",
     currentEffectiveRevisionId: null,
     currentRevisionStatus: "Draft",
     hasControlledPdf: false
   }),
   makeDoc({
-    id: 4,
-    companyDocumentCode: "SOP-004",
+    id: 5,
+    companyDocumentCode: "SOP-005",
+    currentEffectiveRevisionId: null,
+    currentRevisionStatus: "Draft",
+    hasControlledPdf: false
+  }),
+  makeDoc({
+    id: 6,
+    companyDocumentCode: "SOP-006",
     recordStatus: "Void",
     currentEffectiveRevisionId: null,
     currentRevisionStatus: "Effective",
@@ -98,7 +106,7 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
     localStorage.clear();
   });
 
-  it("renders the 6 KPI tiles in order with exact labels, counts, and captions", async () => {
+  it("renders all 6 KPI tiles as links with scoped values, captions, order, and valid HTML", async () => {
     vi.mocked(documentControlService.getLibrary).mockResolvedValue({
       items: DOCS,
       totalCount: 120,
@@ -117,31 +125,27 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     expect(await screen.findByText("120")).toBeTruthy();
 
-    const labels = [
-      "Total Documents",
-      "Effective Records",
-      "Review Overdue",
-      "Draft Revisions",
-      "File Pending",
-      "Voided Masters"
+    const expected = [
+      { label: "Total Documents", value: "120", caption: "In system catalog" },
+      { label: "Effective Records", value: "3", caption: "Active & released" },
+      { label: "Review Overdue", value: "1", caption: "Action Required" },
+      { label: "Draft Revisions", value: "2", caption: "Pending publication" },
+      { label: "File Pending", value: "3", caption: "No PDF attached" },
+      { label: "Voided Masters", value: "1", caption: "Retired records" }
     ];
-    const elements = labels.map((label) => screen.getByText(label));
-    for (let i = 1; i < elements.length; i += 1) {
-      expect(elements[i - 1].compareDocumentPosition(elements[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const links = expected.map((e) => screen.getByRole("link", { name: new RegExp(e.label) }));
+    for (let i = 1; i < links.length; i += 1) {
+      expect(links[i - 1].compareDocumentPosition(links[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
 
-    expect(screen.getByText("In system catalog")).toBeTruthy();
-    expect(screen.getByText("Active & released")).toBeTruthy();
-    expect(screen.getByText("Action Required")).toBeTruthy();
-    expect(screen.getByText("Pending publication")).toBeTruthy();
-    expect(screen.getByText("No PDF attached")).toBeTruthy();
-    expect(screen.getByText("Retired records")).toBeTruthy();
-
-    expect(screen.getByText("120")).toBeTruthy();
-    // Effective = 2, File Pending = 2
-    expect(screen.getAllByText("2")).toHaveLength(2);
-    // Overdue = 1, Draft = 1, Void = 1
-    expect(screen.getAllByText("1")).toHaveLength(3);
+    expected.forEach((e, idx) => {
+      const link = links[idx];
+      expect(link.getAttribute("href")).toBe("/document-control/library");
+      expect(within(link).getByText(e.value)).toBeTruthy();
+      expect(within(link).getByText(e.caption)).toBeTruthy();
+      expect(link.querySelectorAll("div, p")).toHaveLength(0);
+    });
   });
 
   it("shows All current caption when overdue count is 0 and navigates to library on tile click", async () => {
@@ -162,8 +166,9 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
     });
     renderPage();
 
-    expect(await screen.findByText("All current")).toBeTruthy();
-    await user.click(screen.getByText("Total Documents"));
+    const overdueLink = await screen.findByRole("link", { name: /Review Overdue/ });
+    expect(within(overdueLink).getByText("All current")).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: /Total Documents/ }));
     expect(screen.getByLabelText("Location").textContent).toBe("/document-control/library");
   });
 });

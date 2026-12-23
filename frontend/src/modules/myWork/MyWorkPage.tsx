@@ -278,7 +278,7 @@ export function MyWorkPage() {
       kpis={
         <Box data-tour="my-work-summary">
           <PartialOutageBanner sources={data?.unavailableSources ?? []} onRetry={reload} />
-          <KpiStrip tiles={tiles} loading={loading && !data} />
+          <KpiStrip tiles={tiles} loading={loading && !data} loadingLabel={null} />
         </Box>
       }
       filters={

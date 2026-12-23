@@ -94,7 +94,7 @@ Order: 1.1 → (1.2 ∥ 1.4) → 1.3 → W5-P → pilot result (go / change / st
 | W5-2.3a/b | `KpiStrip` create / migrate 7 KPI families: overlapping queues and inspected-vs-checked records unchanged [A5] | Sol | A + N | M |
 | W5-2.4a | `DetailTable` | Hydrogen | A + N | S |
 | W5-2.4b | `FilterBar` | Hydrogen | N | S |
-| W5-2.5 | `RecordHeader`: gate kind/ID/key exact, focusable refusal, server fallback when availability fails, History and Signatures reachable [A5] | Sol | A + N | S |
+| W5-2.5 **DONE** 2026-12-23 | `RecordHeader`: gate kind/ID/key exact, focusable refusal, server fallback when availability fails, History and Signatures reachable [A5] | Sol | A + N | S |
 | W5-2.7 | Split `RegisterTable.tsx` internally, no prop change | Sol | A + N | M |
 | W5-2.6 | Dev-only state gallery (9 states × themes × densities × RTL) — after 2.5 and 2.7 [N6] | Hydrogen | N | S |
 

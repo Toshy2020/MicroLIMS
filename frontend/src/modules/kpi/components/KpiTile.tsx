@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { ButtonBase, Chip, Paper, Stack, Tooltip, Typography, useTheme } from "@mui/material";
+import { Chip, Paper, Stack, Typography, useTheme } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
+import { KpiStrip } from "../../../components/lab";
 import type { KpiDefinition, KpiEntry, KpiResult } from "../types/kpiTypes";
 import { entryView, flagLabel, formatExtras, formatPrior } from "../utils/kpiFormat";
 import { useTranslation } from "../../../i18n";
@@ -22,9 +23,9 @@ export function KpiChips({ result }: { result: KpiResult }) {
 }
 
 // Typography as a block-level span: the text sits inside a <button>, where <p> is not allowed.
-function Text({ children, sx, ...rest }: { children: ReactNode; sx?: SxProps<Theme>; "data-muted"?: string }) {
+function Text({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
   return (
-    <Typography component="span" {...rest} sx={[{ display: "block" }, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <Typography component="span" sx={[{ display: "block" }, ...(Array.isArray(sx) ? sx : [sx])]}>
       {children}
     </Typography>
   );
@@ -58,44 +59,39 @@ export function KpiTile({ entry, definition, onOpenRecords }: KpiTileProps) {
   const { result } = view;
   const label = view.kind === "noData" ? t("shared.noData") : view.text;
   const extras = formatExtras(entry, t);
-
-  const button = (
-    <ButtonBase
-      onClick={() => onOpenRecords(entry.key)}
-      aria-label={t("tile.openRecords", { name, value: label })}
-      sx={{
-        display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5,
-        width: "100%", height: "100%", p: 2, textAlign: "left", borderRadius: "inherit"
-      }}
-    >
-      <Text sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>{name}</Text>
-      {view.kind === "noData" ? (
-        <Text sx={{ fontSize: 20, fontWeight: 700, color: "text.secondary" }}>{t("shared.noData")}</Text>
-      ) : (
-        <Text
-          data-muted={view.muted ? "true" : "false"}
-          sx={{ fontSize: 24, fontWeight: 800, color: view.muted ? "text.disabled" : theme.palette.primary.main }}
-        >
-          {view.text}
-        </Text>
-      )}
-      {view.kind === "value" && view.muted && (
-        <Text sx={{ fontSize: 12, color: "text.secondary" }}>{t("shared.tooFew")}</Text>
-      )}
-      {extras.map((x) => (
-        <Text key={x.label} sx={{ fontSize: 12, color: "text.secondary" }}>{x.label} {x.text}</Text>
-      ))}
-      <Text sx={{ fontSize: 12, color: "text.secondary" }}>{t("tile.n", { n: result.n })}</Text>
-      {result.prior != null && (
-        <Text sx={{ fontSize: 12, color: "text.secondary" }}>{formatPrior(entry.unit, result.prior, t)}</Text>
-      )}
-      <KpiChips result={result} />
-    </ButtonBase>
-  );
+  const isMuted = view.kind === "value" ? view.muted : undefined;
 
   return (
-    <Paper sx={{ height: "100%" }}>
-      {definition ? <Tooltip title={kpiDefinition(t, definition.key, definition.definition)} arrow describeChild>{button}</Tooltip> : button}
-    </Paper>
+    <KpiStrip
+      noMargin
+      columns={{ xs: 1, sm: 1, md: 1 }}
+      tiles={[
+        {
+          id: entry.key,
+          label: name,
+          value: label,
+          muted: isMuted,
+          tone: view.kind === "value" && !view.muted ? "purple" : undefined,
+          ariaLabel: t("tile.openRecords", { name, value: label }),
+          tooltip: definition ? kpiDefinition(t, definition.key, definition.definition) : undefined,
+          onClick: () => onOpenRecords(entry.key),
+          footer: (
+            <Stack component="span" spacing={0.5} sx={{ display: "flex" }}>
+              {view.kind === "value" && view.muted && (
+                <Text sx={{ fontSize: 12, color: "text.secondary" }}>{t("shared.tooFew")}</Text>
+              )}
+              {extras.map((x) => (
+                <Text key={x.label} sx={{ fontSize: 12, color: "text.secondary" }}>{x.label} {x.text}</Text>
+              ))}
+              <Text sx={{ fontSize: 12, color: "text.secondary" }}>{t("tile.n", { n: result.n })}</Text>
+              {result.prior != null && (
+                <Text sx={{ fontSize: 12, color: "text.secondary" }}>{formatPrior(entry.unit, result.prior, t)}</Text>
+              )}
+              <KpiChips result={result} />
+            </Stack>
+          )
+        }
+      ]}
+    />
   );
 }

@@ -4,8 +4,6 @@ import {
   Typography,
   Paper,
   Grid,
-  Card,
-  CardContent,
   Button,
   Table,
   TableBody,
@@ -20,6 +18,7 @@ import {
   Stack,
   useTheme
 } from "@mui/material";
+import { KpiStrip } from "../../../components/lab";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import GridOnIcon from "@mui/icons-material/GridOn";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
@@ -106,163 +105,69 @@ export function ComplianceDashboardPage() {
       ) : kpis && (
         <>
           {/* Top KPI Cards */}
-          <Grid container spacing={2.5} sx={{ mb: 4 }}>
-            <Grid
-              size={{
-                xs: 12,
-                sm: 6,
-                md: 3
-              }}>
-              <Card variant="outlined" sx={{ borderTop: "4px solid", borderColor: "primary.main" }}>
-                <CardContent>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "text.secondary",
-                      fontWeight: "bold"
-                    }}>
-                    {t("compliance.kpis.overallRate")}
-                  </Typography>
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      lineHeight: 1.167,
-                      color: "primary.main",
-                      my: 0.5
-                    }}>
-                    {kpis.overallComplianceRatePercentage}%
-                  </Typography>
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {t("compliance.kpis.requiredAssignments", { completed: kpis.completedAssignments, total: kpis.totalRequiredAssignments })}
-                  </Typography>
-                  <LinearProgress
-                    variant="determinate"
-                    value={kpis.overallComplianceRatePercentage}
-                    color={kpis.overallComplianceRatePercentage >= 90 ? "success" : "warning"}
-                    sx={{ height: 6, borderRadius: 1, mt: 1.5 }}
-                  />
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid
-              size={{
-                xs: 12,
-                sm: 6,
-                md: 3
-              }}>
-              <Card variant="outlined" sx={{ borderTop: "4px solid", borderColor: "success.main" }}>
-                <CardContent>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "text.secondary",
-                      fontWeight: "bold"
-                    }}>
-                    {t("compliance.kpis.qualifiedCompleted")}
-                  </Typography>
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      lineHeight: 1.167,
-                      color: "success.main",
-                      my: 0.5
-                    }}>
-                    {kpis.completedAssignments}
-                  </Typography>
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
+          <KpiStrip
+            columns={{ xs: 1, sm: 2, md: 4 }}
+            tiles={[
+              {
+                id: "overallRate",
+                label: t("compliance.kpis.overallRate"),
+                value: `${kpis.overallComplianceRatePercentage}%`,
+                tone: "purple",
+                footer: (
+                  <>
+                    <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                      {t("compliance.kpis.requiredAssignments", { completed: kpis.completedAssignments, total: kpis.totalRequiredAssignments })}
+                    </Typography>
+                    <LinearProgress
+                      variant="determinate"
+                      value={kpis.overallComplianceRatePercentage}
+                      color={kpis.overallComplianceRatePercentage >= 90 ? "success" : "warning"}
+                      sx={{ height: 6, borderRadius: 1, mt: 1.5 }}
+                    />
+                  </>
+                )
+              },
+              {
+                id: "qualifiedCompleted",
+                label: t("compliance.kpis.qualifiedCompleted"),
+                value: kpis.completedAssignments,
+                tone: "notDetected",
+                footer: (
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                     {t("compliance.kpis.acrossUsersAndDocs", { users: kpis.totalTrackedUsers, docs: kpis.totalEffectiveDocuments })}
                   </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid
-              size={{
-                xs: 12,
-                sm: 6,
-                md: 3
-              }}>
-              <Card
-                variant="outlined"
-                sx={{
-                  borderTop: "4px solid",
-                  borderColor: "error.main",
-                  cursor: "pointer",
-                  "&:hover": { bgcolor: "error.50" }
-                }}
-                onClick={() => navigate("/document-control/training-matrix")}
-              >
-                <CardContent>
+                )
+              },
+              {
+                id: "overdueExceptions",
+                label: t("compliance.kpis.overdueExceptions"),
+                value: kpis.overdueAssignments,
+                tone: "detected",
+                icon: <ErrorOutlineIcon />,
+                to: "/document-control/training-matrix",
+                footer: (
                   <Typography
+                    component="span"
                     variant="caption"
                     sx={{
-                      color: "text.secondary",
-                      fontWeight: "bold"
-                    }}>
-                    {t("compliance.kpis.overdueExceptions")}
-                  </Typography>
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      lineHeight: 1.167,
-                      color: "error.main",
-                      my: 0.5
-                    }}>
-                    {kpis.overdueAssignments}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "error.main",
+                      color: theme.custom.status.detected.text,
                       display: "flex",
                       alignItems: "center",
                       gap: 0.5
-                    }}>
-                    <ErrorOutlineIcon fontSize="inherit" />
+                    }}
+                  >
+                    <ErrorOutlineIcon fontSize="inherit" aria-hidden="true" />
                     {t("compliance.kpis.actionRequiredFilter")}
                   </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid
-              size={{
-                xs: 12,
-                sm: 6,
-                md: 3
-              }}>
-              <Card variant="outlined" sx={{ borderTop: "4px solid", borderColor: "warning.main" }}>
-                <CardContent>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "text.secondary",
-                      fontWeight: "bold"
-                    }}>
-                    {t("compliance.kpis.supersededGaps")}
-                  </Typography>
-                  <Typography
-                    variant="h3"
-                    sx={{
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      lineHeight: 1.167,
-                      color: (t) => t.palette.mode === "dark" ? "warning.light" : "warning.dark",
-                      my: 0.5
-                    }}>
-                    {kpis.supersededGapCount}
-                  </Typography>
+                )
+              },
+              {
+                id: "supersededGaps",
+                label: t("compliance.kpis.supersededGaps"),
+                value: kpis.supersededGapCount,
+                tone: "inconclusive",
+                icon: <WarningAmberIcon />,
+                footer: (
                   <Typography
                     variant="caption"
                     sx={{
@@ -270,14 +175,15 @@ export function ComplianceDashboardPage() {
                       display: "flex",
                       alignItems: "center",
                       gap: 0.5
-                    }}>
-                    <WarningAmberIcon fontSize="inherit" />
+                    }}
+                  >
+                    <WarningAmberIcon fontSize="inherit" aria-hidden="true" />
                     {t("compliance.kpis.priorRevisionOnly")}
                   </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+                )
+              }
+            ]}
+          />
 
           {/* Department Rankings & Top Overdue Documents */}
           <Grid container spacing={3}>

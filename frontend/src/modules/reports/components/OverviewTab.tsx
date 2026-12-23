@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Grid, Paper, Typography, Box, Stack, Button, Table, TableHead, TableRow, TableCell, TableBody, Chip, Tooltip, useTheme, TableContainer } from "@mui/material";
+import { Grid, Paper, Typography, Box, Stack, Button, Table, TableHead, TableRow, TableCell, TableBody, Chip, useTheme, TableContainer } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
+import { KpiStrip, type SummaryTile } from "../../../components/lab";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import SearchIcon from "@mui/icons-material/Search";
@@ -60,9 +62,21 @@ interface OverviewTabProps {
 
 type KpiSlot = "totalTests" | "approvedResults" | "pendingReview" | "pendingApproval" | "outOfSpec" | "alertActionLevel";
 
-function KpiCard({ data, slot }: { data: OverviewKpiCardData; slot: KpiSlot }) {
-  const theme = useTheme();
-  const { t } = useTranslation("reports");
+const KPI_SLOTS: KpiSlot[] = [
+  "totalTests",
+  "approvedResults",
+  "pendingReview",
+  "pendingApproval",
+  "outOfSpec",
+  "alertActionLevel"
+];
+
+function buildOverviewTile(
+  data: OverviewKpiCardData,
+  slot: KpiSlot,
+  theme: Theme,
+  t: (key: string) => string
+): SummaryTile {
   const isUp = data.deltaDirection === "up";
   const isError = data.variant === "error";
   const isWarning = data.variant === "warning";
@@ -71,40 +85,13 @@ function KpiCard({ data, slot }: { data: OverviewKpiCardData; slot: KpiSlot }) {
   if (isError) deltaColor = theme.custom.status.detected.text;
   if (isWarning) deltaColor = theme.custom.status.inconclusive.text;
 
-  const content = (
-    <Paper
-      elevation={0}
-      sx={{
-        p: 2,
-        height: "100%",
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 2,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        transition: "border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "&:hover": {
-          borderColor: "primary.main",
-          boxShadow: "0 4px 12px rgba(31, 35, 53, 0.06)"
-        }
-      }}
-    >
-      <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>
-        {t(`overview.kpi.${slot}`)}
-      </Typography>
-      <Typography
-        sx={{
-          fontSize: 26,
-          fontWeight: 700,
-          letterSpacing: "-0.02em",
-          fontVariantNumeric: "tabular-nums",
-          color: isError ? theme.custom.status.detected.text : "text.primary",
-          my: 0.5
-        }}
-      >
-        {data.value}
-      </Typography>
+  return {
+    id: slot,
+    label: t(`overview.kpi.${slot}`),
+    value: data.value,
+    tone: isError ? "detected" : isWarning ? "inconclusive" : undefined,
+    tooltip: data.tooltip ? (slot === "outOfSpec" ? t("overview.kpi.outOfSpecTooltip") : data.tooltip) : undefined,
+    delta: (
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
         <Box
           sx={{
@@ -132,16 +119,8 @@ function KpiCard({ data, slot }: { data: OverviewKpiCardData; slot: KpiSlot }) {
           )}
         </Typography>
       </Box>
-    </Paper>
-  );
-
-  return data.tooltip ? (
-    <Tooltip title={slot === "outOfSpec" ? t("overview.kpi.outOfSpecTooltip") : data.tooltip} arrow>
-      {content}
-    </Tooltip>
-  ) : (
-    content
-  );
+    )
+  };
 }
 
 export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = false }: OverviewTabProps) {
@@ -178,56 +157,10 @@ export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = fals
       </Box>
 
       {/* Top 6 KPI Cards */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.totalTests} slot="totalTests" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.approvedResults} slot="approvedResults" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.pendingReview} slot="pendingReview" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.pendingApproval} slot="pendingApproval" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.outOfSpec} slot="outOfSpec" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.alertActionLevel} slot="alertActionLevel" />
-        </Grid>
-      </Grid>
+      <KpiStrip
+        columns={{ xs: 1, sm: 2, md: 6 }}
+        tiles={KPI_SLOTS.map((slot) => buildOverviewTile(data[slot], slot, theme, t))}
+      />
 
       {/* Middle Row: 3 Visualizations */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>

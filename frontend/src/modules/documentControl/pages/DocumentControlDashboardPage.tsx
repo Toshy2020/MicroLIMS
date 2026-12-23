@@ -9,9 +9,6 @@ import {
   Typography,
   Paper,
   Button,
-  Card,
-  CardContent,
-  CardActionArea,
   Table,
   TableBody,
   TableCell,
@@ -20,9 +17,9 @@ import {
   TableRow,
   Chip,
   Alert,
-  CircularProgress,
   useTheme
 } from "@mui/material";
+import { KpiStrip } from "../../../components/lab";
 import AddIcon from "@mui/icons-material/Add";
 import LibraryBooksOutlinedIcon from "@mui/icons-material/LibraryBooksOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
@@ -157,167 +154,93 @@ export function DocumentControlDashboardPage() {
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
       {/* KPI Cards */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(6, 1fr)" }, gap: 2, mb: 4 }}>
-        {/* Total Documents */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.totalDocuments")}
-                </Typography>
-                <LibraryBooksOutlinedIcon color="primary" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "text.primary" }}>
-                {loading ? <CircularProgress size={24} /> : totalMasters}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+      <KpiStrip
+        loading={loading}
+        columns={{ xs: 1, sm: 2, md: 3, lg: 6 }}
+        tiles={[
+          {
+            id: "totalDocuments",
+            label: t("dashboard.kpis.totalDocuments"),
+            value: totalMasters,
+            icon: <LibraryBooksOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.inSystemCatalog")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Effective Documents */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.effectiveRecords")}
-                </Typography>
-                <CheckCircleOutlineOutlinedIcon color="success" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "success.main" }}>
-                {loading ? <CircularProgress size={24} /> : effectiveCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "effectiveRecords",
+            label: t("dashboard.kpis.effectiveRecords"),
+            value: effectiveCount,
+            tone: "notDetected",
+            icon: <CheckCircleOutlineOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.activeAndReleased")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Overdue Reviews */}
-        <Card sx={{ bgcolor: overdueCount > 0 ? "error.50" : "background.paper", border: "1px solid", borderColor: overdueCount > 0 ? "error.main" : "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography variant="caption" color={overdueCount > 0 ? "error.main" : "text.secondary"} sx={{ fontWeight: 700, textTransform: "uppercase" }}>
-                  {t("dashboard.kpis.reviewOverdue")}
-                </Typography>
-                <WarningAmberOutlinedIcon color="error" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "error.main" }}>
-                {loading ? <CircularProgress size={24} /> : overdueCount}
-              </Typography>
-              <Typography variant="caption" color={overdueCount > 0 ? "error.main" : "text.secondary"}>
+            )
+          },
+          {
+            id: "reviewOverdue",
+            label: t("dashboard.kpis.reviewOverdue"),
+            value: overdueCount,
+            tone: "detected",
+            icon: <WarningAmberOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{ color: overdueCount > 0 ? theme.custom.status.detected.text : "text.secondary", display: "block" }}
+              >
                 {overdueCount > 0 ? t("dashboard.kpis.actionRequired") : t("dashboard.kpis.allCurrent")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Draft Revisions */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.draftRevisions")}
-                </Typography>
-                <EditNoteOutlinedIcon color="info" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "info.main" }}>
-                {loading ? <CircularProgress size={24} /> : draftCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "draftRevisions",
+            label: t("dashboard.kpis.draftRevisions"),
+            value: draftCount,
+            tone: "info",
+            icon: <EditNoteOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.pendingPublication")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* File Upload Pending */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.filePending")}
-                </Typography>
-                <PendingActionsOutlinedIcon color="warning" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "warning.main" }}>
-                {loading ? <CircularProgress size={24} /> : filesPendingCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "filePending",
+            label: t("dashboard.kpis.filePending"),
+            value: filesPendingCount,
+            tone: "inconclusive",
+            icon: <PendingActionsOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.noPdfAttached")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Void Records */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.voidedMasters")}
-                </Typography>
-                <BlockOutlinedIcon color="error" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "error.main" }}>
-                {loading ? <CircularProgress size={24} /> : voidCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "voidedMasters",
+            label: t("dashboard.kpis.voidedMasters"),
+            value: voidCount,
+            tone: "detected",
+            icon: <BlockOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.retiredRecords")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-      </Box>
+            )
+          }
+        ]}
+      />
 
       {/* Main Content: Recent Documents & Recent Audit Activity */}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "7fr 5fr" }, gap: 3 }}>

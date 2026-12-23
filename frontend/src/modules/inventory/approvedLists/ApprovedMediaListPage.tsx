@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Paper,
   Box,
-  Grid,
   TextField,
   Select,
   MenuItem,
@@ -28,8 +27,8 @@ import { SectionTitle } from "../../../components/SectionTitle";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { PrintButton } from "../../../components/PrintButton";
 import { PrintableTable } from "../../../components/PrintableTable";
-import { RegisterTable } from "../../../components/lab";
-import type { RegisterColumn } from "../../../components/lab";
+import { KpiStrip, RegisterTable } from "../../../components/lab";
+import type { RegisterColumn, SummaryTile } from "../../../components/lab";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { formatLabDate, formatLabCalendarDate } from "../../../utils/formatDate";
@@ -74,7 +73,7 @@ function isExpiringSoon(expiryDateStr: string | null, daysThreshold: number = 30
 export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation("inventory");
   const theme = useTheme();
-  const { action, purple } = theme.custom.status;
+  const { action } = theme.custom.status;
 
   // Data states
   const [media, setMedia] = useState<ReleasedMediaRow[]>([]);
@@ -224,7 +223,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
   );
 
   // Real KPI calculations from loaded released media dataset
-  const kpiData = useMemo(() => {
+  const kpiData = useMemo<SummaryTile[]>(() => {
     const totalCount = media.length;
     const inStockCount = media.filter((m) => m.status === "Active" || m.isReleasedForUse).length;
     const expiringSoonCount = media.filter((m) => isExpiringSoon(m.expiryDate, 30)).length;
@@ -234,32 +233,36 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
 
     return [
       {
+        id: "total",
         label: t("media.kpi.total"),
-        description: t("media.kpi.totalDesc"),
-        count: totalCount,
-        icon: <ScienceOutlinedIcon sx={{ fontSize: 20 }} />,
-        tone: "purple" as StatusTone
+        value: totalCount,
+        icon: <ScienceOutlinedIcon />,
+        tone: "purple" as StatusTone,
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.totalDesc")}</Typography>
       },
       {
+        id: "inStock",
         label: t("media.kpi.inStock"),
-        description: t("media.kpi.inStockDesc"),
-        count: inStockCount,
-        icon: <CheckCircleOutlineIcon sx={{ fontSize: 20 }} />,
-        tone: "notDetected" as StatusTone
+        value: inStockCount,
+        icon: <CheckCircleOutlineIcon />,
+        tone: "notDetected" as StatusTone,
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.inStockDesc")}</Typography>
       },
       {
+        id: "expiring",
         label: t("media.kpi.expiring"),
-        description: t("media.kpi.expiringDesc"),
-        count: expiringSoonCount,
-        icon: <WarningAmberOutlinedIcon sx={{ fontSize: 20 }} />,
-        tone: "action" as StatusTone
+        value: expiringSoonCount,
+        icon: <WarningAmberOutlinedIcon />,
+        tone: "action" as StatusTone,
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.expiringDesc")}</Typography>
       },
       {
+        id: "formulations",
         label: t("media.kpi.formulations"),
-        description: t("media.kpi.formulationsDesc"),
-        count: uniqueTypesCount,
-        icon: <CategoryOutlinedIcon sx={{ fontSize: 20 }} />,
-        tone: "info" as StatusTone
+        value: uniqueTypesCount,
+        icon: <CategoryOutlinedIcon />,
+        tone: "info" as StatusTone,
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.formulationsDesc")}</Typography>
       }
     ];
   }, [media, t]);
@@ -432,75 +435,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
         )}
 
         {/* KPI Row */}
-        <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-          {kpiData.map((card) => {
-            const tokens = theme.custom.status[card.tone];
-            return (
-              <Grid
-                key={card.label}
-                size={{
-                  xs: 12,
-                  sm: 6,
-                  md: 3
-                }}>
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: 1.75,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    borderRadius: 2,
-                    bgcolor: "background.paper",
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)"
-                  }}
-                >
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      mb: 0.75
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 1.5,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        bgcolor: tokens.bg,
-                        color: tokens.text
-                      }}
-                    >
-                      {card.icon}
-                    </Box>
-                    <Typography
-                      sx={{
-                        fontSize: 24,
-                        fontWeight: 800,
-                        color: tokens.text,
-                        lineHeight: 1
-                      }}
-                    >
-                      {card.count}
-                    </Typography>
-                  </Box>
-                  <Typography
-                    sx={{ fontSize: 13, fontWeight: 700, color: "text.primary", lineHeight: 1.2 }}
-                    noWrap
-                  >
-                    {card.label}
-                  </Typography>
-                  <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }} noWrap>
-                    {card.description}
-                  </Typography>
-                </Paper>
-              </Grid>
-            );
-          })}
-        </Grid>
+        <KpiStrip columns={{ xs: 1, sm: 2, md: 4 }} tiles={kpiData} />
 
         {/* Search & Filter Bar */}
         <Paper

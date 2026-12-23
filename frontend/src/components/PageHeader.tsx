@@ -18,7 +18,7 @@ import { findNavTrail } from "../routes/navigation";
 // The star appears only when the current location is itself a menu page (or a
 // detached landing section page) in the user's own menu. On lab-scoped pages
 // carrying an accepted ?lab= parameter, the star stores that lab address.
-function PageHeaderStar() {
+export function PageHeaderStar() {
   const location = useLocation();
   const groups = useProvidedMenuGroups();
   const landingSections = useProvidedLandingSections();

@@ -1,4 +1,11 @@
 export { LabPage } from "./LabPage";
+export { RecordHeader } from "./RecordHeader";
+export type {
+  RecordHeaderProps,
+  RecordHeaderHeadingLevel,
+  RecordHeaderMetaItem,
+  RecordHeaderAction
+} from "./RecordHeader";
 export { KpiStrip } from "./KpiStrip";
 export type { KpiStripProps } from "./KpiStrip";
 export { SummaryTiles } from "./SummaryTiles";

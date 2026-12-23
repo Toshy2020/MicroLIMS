@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-25 | AI coding agent, draft from code | Added structured OOS investigation, retest plan, Phase II, conclusion, reopening, QA deviation, excursion, register, report, trending, and template functions (FS-OOS-003..011; Draft — pending approval). |
 | 0.3 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-OOS-002, FS-OOS-006, FS-OOS-008, FS-OOS-009. |
+| 0.4 | 2026-12-23 | AI coding agent | A voided sample is read only (G88): FS-OOS-003, FS-OOS-007. |
 
 ## Scope and reading notes
 
@@ -45,9 +46,9 @@
 ### FS-OOS-003
 *(Draft — pending approval)*
 **Satisfies:** URS-OOS-003
-**Function:** Automatic and manual OOS opening. `SampleReviewService.CompleteReviewCoreAsync` calls `OosInvestigationService.ApplyReviewedSectionAsync` in the same transaction as review signing. `OosOpeningRule.ReadReviewOutcomesAsync` identifies failing orders (`TestOrderOutcome.Fails`). Under `pg_advisory_xact_lock` (`AdvisoryLockKeys.OosNumber`), `CreateAsync` generates `OOS{MM}{yy}{seq:D3}` via `ReferenceNumberGenerator.GenerateOosCodeAsync`, snapshots the section's `OosInvestigationTemplate` as JSON, and computes `PhaseOneDueDate` and `DueDate` via `PlanWindowCalculator.AddWorkingDays`. Failing orders on a linked retest sample join the origin's open investigation and advance `AwaitingRetest` to `PhaseTwo` (CONF-219). `POST api/oos-investigations/for-sample/{sampleId}/sections/{sectionId}/open` (`Oos.Manage`) opens an investigation manually for a reviewed failing section without one.
+**Function:** Automatic and manual OOS opening. `SampleReviewService.CompleteReviewCoreAsync` calls `OosInvestigationService.ApplyReviewedSectionAsync` in the same transaction as review signing. `OosOpeningRule.ReadReviewOutcomesAsync` identifies failing orders (`TestOrderOutcome.Fails`). Under `pg_advisory_xact_lock` (`AdvisoryLockKeys.OosNumber`), `CreateAsync` generates `OOS{MM}{yy}{seq:D3}` via `ReferenceNumberGenerator.GenerateOosCodeAsync`, snapshots the section's `OosInvestigationTemplate` as JSON, and computes `PhaseOneDueDate` and `DueDate` via `PlanWindowCalculator.AddWorkingDays`. Failing orders on a linked retest sample join the origin's open investigation and advance `AwaitingRetest` to `PhaseTwo` (CONF-219). `POST api/oos-investigations/for-sample/{sampleId}/sections/{sectionId}/open` (`Oos.Manage`) opens an investigation manually for a reviewed failing section without one. A voided sample is read only (G88): a new investigation cannot be opened for it, and a sample with an open investigation cannot be voided (`Oos.InvestigationOpen`, FS-RCV-010).
 **Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.cs` — `ApplyReviewedSectionAsync`, `CreateAsync`; `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Conclusion.cs` — `OpenManuallyAsync`; `backend/MicroLIMS.Application/Services/SampleReviewService.cs` — `CompleteReviewCoreAsync`
-**Verified by:** reading (not run)
+**Verified by:** VoidedSampleReadOnlyPostgresTests (`An_investigation_cannot_be_opened_while_the_void_is_in_progress`, `A_sample_with_an_open_investigation_cannot_be_voided_and_the_reason_is_shown_before_signing`, `A_retest_sample_of_an_open_investigation_cannot_be_voided`), VoidedSampleBoundTypesTests
 **Conflicts:** CONF-209, CONF-219
 
 ### FS-OOS-004
@@ -76,9 +77,9 @@
 ### FS-OOS-007
 *(Draft — pending approval)*
 **Satisfies:** URS-OOS-007
-**Function:** Reopening a concluded investigation. `POST api/oos-investigations/{id}/reopen` (`Oos.Manage`, `If-Match`) checks under `LockSampleDecisionAsync` that the investigation is `Concluded` and the origin laboratory section is not `Approved` or `Rejected`, requires an independent signer and a 1–4000 char reason, signs `OosInvestigationReopened`, inserts an append-only `OosInvestigationReopening` record with the previous conclusion and signature ID, reverses any origin invalidation/supersession flags if previously `Invalidated`, and resets status to `PhaseTwo` with conclusion fields cleared on the root.
+**Function:** Reopening a concluded investigation. `POST api/oos-investigations/{id}/reopen` (`Oos.Manage`, `If-Match`) checks under `LockSampleDecisionAsync` that the investigation is `Concluded` and the origin laboratory section is not `Approved` or `Rejected`, requires an independent signer and a 1–4000 char reason, signs `OosInvestigationReopened`, inserts an append-only `OosInvestigationReopening` record with the previous conclusion and signature ID, reverses any origin invalidation/supersession flags if previously `Invalidated`, and resets status to `PhaseTwo` with conclusion fields cleared on the root. The investigation of a voided sample is read only: it cannot be reopened, concluded, changed or superseded (`Sample.ClosedForChanges`, G88), and reopening is refused before the password is asked for. Its controlled documents follow the rule in FS-RCV-010: the investigation's own sample decides when the group code is an investigation number (so a live retest sharing the number does not keep the document writable); a legacy group code needs all its samples voided.
 **Code:** `backend/MicroLIMS.Application/Services/Oos/OosInvestigationService.Conclusion.cs` — `ReopenAsync`
-**Verified by:** reading (not run)
+**Verified by:** OosConclusionPostgresTests.Reopening_an_investigation_of_a_voided_sample_is_refused_before_the_password_is_checked, VoidedSampleReadOnlyPostgresTests.A_document_of_a_voided_samples_investigation_is_refused_although_a_live_retest_shares_the_number, VoidedSampleReadOnlyPostgresTests.After_the_investigation_is_concluded_the_void_works_and_the_investigation_and_its_document_are_read_only, VoidedSampleBoundTypesTests
 **Conflicts:** CONF-219
 
 ### FS-OOS-008

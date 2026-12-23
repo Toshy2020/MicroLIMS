@@ -33,6 +33,7 @@ public sealed class SampleCustomerService(
             ?? throw new NotFoundException(MessageCodes.SampleNotFound, "The sample could not be found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(db, sample);
+        ClosedSampleGuard.EnsureNotVoided(sample.Status);
 
         if (sample.CustomerId == request.CustomerId)
             return new SampleCustomerDto(sample.Id, sample.CustomerId, sample.Version);

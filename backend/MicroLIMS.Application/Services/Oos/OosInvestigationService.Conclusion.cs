@@ -109,6 +109,8 @@ public sealed partial class OosInvestigationService
             CheckVersion(investigation.Version, db.ExpectedVersion);
 
             var origin = await db.Samples.AsNoTracking().Include(s => s.SectionSignoffs).SingleAsync(s => s.Id == target.SampleId, ct);
+            // G88: the sample of a voided investigation is read only; refuse before the password is asked for.
+            ClosedSampleGuard.EnsureNotVoided(origin.Status);
             if (SampleSectionRollup.StatusOf(origin, target.SectionId) is SectionSignoffStatus.Approved or SectionSignoffStatus.Rejected)
                 throw new BusinessRuleException(MessageCodes.OosReopenSectionDecided, "An investigation cannot be reopened after its laboratory section is approved or rejected.");
 

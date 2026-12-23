@@ -1801,6 +1801,7 @@
   "Sample.AlreadyPrepared": "This sample has already been prepared.",
   "Sample.AnalystNotFound": "Analyst user {{userId}} was not found.",
   "Sample.AssigneeNotFound": "User {{userId}} not found.",
+  "Sample.BeingVoided": "This sample is being voided. Reload it and try again.",
   "Sample.BulkAssignLimitExceeded": "Bulk assignment is limited to {{max}} samples per request.",
   "Sample.CannotApproveReviewed": "You cannot approve a sample you reviewed.",
   "Sample.CannotApproveTested": "You cannot approve a sample you tested.",

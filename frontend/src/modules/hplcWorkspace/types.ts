@@ -190,6 +190,8 @@ export interface HplcRunSampleSummaryDto {
   submitted: boolean;
   isDissolution: boolean;
   subjectName?: string | null;
+  // The row's sample is voided: the row is read only and does not hold up completing the run.
+  sampleVoided?: boolean;
 }
 
 export interface HplcDissolutionStandardValues {

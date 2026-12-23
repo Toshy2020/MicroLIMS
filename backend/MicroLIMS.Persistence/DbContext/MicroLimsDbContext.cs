@@ -42,6 +42,33 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
 
     public void SetNextAuditReason(object entity, string reason) => _nextAuditReasons[entity] = reason;
 
+    // G88: the void of a sample writes to the sample after it holds Voided in the database (signature, review event,
+    // audit event). Only the void opens this scope, for the one sample it voids; every other writer is refused.
+    private readonly HashSet<int> _voidScopeSampleIds = new();
+
+    // G88: the void takes the exclusive lock of its sample, as the first statement of its transaction, before the
+    // sample row and the test locks. It waits for every writer of the sample that already passed the backstop; a writer
+    // that comes later is refused at once (VoidedSampleBackstop). Nothing is locked on a provider without advisory locks.
+    public async Task LockSampleForVoidAsync(int sampleId, CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsNpgsql()) return;
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("The void of a sample must run inside its own transaction.");
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({MicroLIMS.Application.Helpers.AdvisoryLockKeys.SampleVoidClass}, {sampleId})", cancellationToken);
+    }
+
+    public IDisposable OpenVoidedSampleScope(int sampleId)
+    {
+        _voidScopeSampleIds.Add(sampleId);
+        return new VoidScope(() => _voidScopeSampleIds.Remove(sampleId));
+    }
+
+    private sealed class VoidScope(Action close) : IDisposable
+    {
+        public void Dispose() => close();
+    }
+
     // Set by DraftContextMiddleware; copied to AuditLog.SourceContext for the
     // rows the automatic capture builds. Never changes the audit timestamp.
     public string? CurrentSourceContext { get; set; }
@@ -821,6 +848,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         using var tx = ownsTransaction ? Database.BeginTransaction() : null;
         try
         {
+            VoidedSampleBackstop.EnsureNoVoidedSampleAsync(this, _voidScopeSampleIds, CancellationToken.None).GetAwaiter().GetResult();
             var written = base.SaveChanges();
             QueueRecordSignals(recordChanges);
             AddAuditLogs(pending);
@@ -876,6 +904,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         await using var tx = ownsTransaction ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
+            await VoidedSampleBackstop.EnsureNoVoidedSampleAsync(this, _voidScopeSampleIds, cancellationToken);
             var written = await base.SaveChangesAsync(cancellationToken);
             QueueRecordSignals(recordChanges);
             AddAuditLogs(pending);

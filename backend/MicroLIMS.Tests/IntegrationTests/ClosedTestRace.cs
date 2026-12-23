@@ -42,6 +42,38 @@ internal static class ClosedTestRace
         return await Assert.ThrowsAsync<BusinessRuleException>(() => running.WaitAsync(TimeSpan.FromSeconds(60)));
     }
 
+    // G88: the same wait, with the void of the whole sample (its status and the order row) uncommitted.
+    public static async Task<BusinessRuleException> RefusedWhileVoidingSampleAsync(
+        PostgresTestFixture fixture, int sampleId, int orderId, MicroLimsDbContext act, Func<Task> step)
+    {
+        await using var holder = new NpgsqlConnection(fixture.TestConnectionString);
+        await holder.OpenAsync();
+        await using var tx = await holder.BeginTransactionAsync();
+        await using (var cmd = new NpgsqlCommand(
+            "UPDATE \"TestOrders\" SET \"Status\" = @order WHERE \"SampleId\" = @sample; UPDATE \"Samples\" SET \"Status\" = @status WHERE \"Id\" = @sample", holder, tx))
+        {
+            cmd.Parameters.AddWithValue("order", (int)ApprovalStatus.Voided);
+            cmd.Parameters.AddWithValue("status", (int)SampleStatus.Voided);
+            cmd.Parameters.AddWithValue("sample", sampleId);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await act.Database.OpenConnectionAsync();
+        var pid = ((NpgsqlConnection)act.Database.GetDbConnection()).ProcessID;
+        var running = Task.Run(step);
+
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (!await WaitsOnALockAsync(fixture, pid))
+        {
+            Assert.False(running.IsCompleted, "The step finished without waiting for the void (it did not lock the test first).");
+            Assert.True(DateTime.UtcNow < deadline, "The step never waited on the lock.");
+            await Task.Delay(20);
+        }
+
+        await tx.CommitAsync();
+        return await Assert.ThrowsAsync<BusinessRuleException>(() => running.WaitAsync(TimeSpan.FromSeconds(60)));
+    }
+
     // The backend of the step itself, not any lock wait in the database.
     private static async Task<bool> WaitsOnALockAsync(PostgresTestFixture fixture, int pid)
     {

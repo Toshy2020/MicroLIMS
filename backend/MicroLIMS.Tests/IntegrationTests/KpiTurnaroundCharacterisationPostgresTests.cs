@@ -154,9 +154,9 @@ public sealed class KpiTurnaroundCharacterisationPostgresTests
         // S6: origin sample with superseded TYMC order (and incubation on superseded order) + active TAMC order, approved 10-21 (picks up 1d target from 10-20).
         var s6 = NewSample("CN-S6", SampleCategory.FinishedProduct, Utc(10, 18, 0), SampleStatus.Approved, ApprovalDecision.Approve, Utc(10, 21, 0));
         // S8: voided AFTER approval (Status=Voided, ApprovalDecision=Approve, ApprovedAt=10-12 00:00 kept by SampleCorrectionService.VoidAsync).
-        var s8 = NewSample("CN-S8", SampleCategory.FinishedProduct, Utc(10, 10, 0), SampleStatus.Voided, ApprovalDecision.Approve, Utc(10, 12, 0));
+        var s8 = NewSample("CN-S8", SampleCategory.FinishedProduct, Utc(10, 10, 0), SampleStatus.Approved, ApprovalDecision.Approve, Utc(10, 12, 0));  // set to Voided last: a voided sample is read only (G88)
         // S9: voided BEFORE approval (ApprovedAt=null, ApprovalDecision=null) -> excluded.
-        var s9 = NewSample("CN-S9", SampleCategory.FinishedProduct, Utc(10, 10, 0), SampleStatus.Voided, null, null);
+        var s9 = NewSample("CN-S9", SampleCategory.FinishedProduct, Utc(10, 10, 0), SampleStatus.InTesting, null, null);  // set to Voided last (G88)
         // S10: multi-section still in progress (Section A signoff Approved, Section B InTesting, Sample.ApprovedAt=null) -> excluded.
         var s10 = NewSample("CN-S10", SampleCategory.FinishedProduct, Utc(10, 11, 0), SampleStatus.InTesting, null, null);
         // S11: rejected (ApprovalDecision=Reject, ApprovedAt set) -> excluded.
@@ -262,6 +262,11 @@ public sealed class KpiTurnaroundCharacterisationPostgresTests
             new Incubation { TestOrderId = oS7.Id, StepNumber = 1, StepName = "Inc-Retest", StageNumber = 1, StartedAt = Utc(10, 19, 0), CompletedAt = Utc(10, 20, 0) },
             new Incubation { TestOrderId = oS10A.Id, StepNumber = 1, StepName = "Inc-InProg", StageNumber = 1, StartedAt = Utc(10, 11, 0), CompletedAt = Utc(10, 12, 0) });
 
+        await db.SaveChangesAsync();
+
+        // A voided sample is read only (G88): the void comes after every row of the sample is written.
+        s8.Status = SampleStatus.Voided;
+        s9.Status = SampleStatus.Voided;
         await db.SaveChangesAsync();
 
         return new SeededScenario(

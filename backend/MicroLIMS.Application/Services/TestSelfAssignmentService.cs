@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services.Competency;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
@@ -158,6 +159,10 @@ public sealed class TestSelfAssignmentService
             }
         }
 
+        // G88: only a user who may see the test is told that its sample is closed.
+        var voided = await VoidedSampleAsync(order, ct);
+        if (!voided.Allowed) return (voided, null);
+
         if (!await SectionSelfAssignmentService.IsEnabledAsync(_db, order.SectionId, ct))
             return (ActionCheck.No("Taking tests is switched off in this section. Ask a Section Head to assign this test."), null);
 
@@ -210,10 +215,17 @@ public sealed class TestSelfAssignmentService
     {
         if (order.AssignedAnalystId != userId)
             return ActionCheck.No(MessageCodes.TestOnlyHolderCanRelease, "Only the analyst who holds this test can release it.");
+        var voided = await VoidedSampleAsync(order, ct);
+        if (!voided.Allowed) return voided;
         if (!(await TestReleaseRules.ReleasableAsync(_db, userId, new[] { order.Id }, ct)).Contains(order.Id))
             return ActionCheck.No(TestReleaseRules.CannotRelease);
         return ActionCheck.Ok;
     }
+
+    // G88: a voided sample is read only, so its tests can be neither taken nor released.
+    private async Task<ActionCheck> VoidedSampleAsync(TestOrder order, CancellationToken ct) =>
+        ClosedSampleGuard.VoidedCheck(order.Sample?.Status
+            ?? await _db.Samples.AsNoTracking().Where(s => s.Id == order.SampleId).Select(s => s.Status).FirstAsync(ct));
 
     private static bool IsOpen(TestOrder order) => order.Status is ApprovalStatus.Pending or ApprovalStatus.InProgress;
 

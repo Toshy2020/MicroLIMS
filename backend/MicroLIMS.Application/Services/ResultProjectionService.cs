@@ -477,7 +477,10 @@ public class ResultProjectionService
         var skipped = 0;
         var errors = new List<string>();
 
-        var countTestReadingIds = await _db.CountTestReadings.Select(r => r.Id).ToListAsync();
+        // G88: the projection of a voided sample is final (it is read only), so its source rows are left out.
+        var countTestReadingIds = await _db.CountTestReadings
+            .Where(r => _db.TestOrders.Any(o => o.Id == r.TestOrderId && !_db.Samples.Any(x => x.Id == o.SampleId && x.Status == SampleStatus.Voided)))
+            .Select(r => r.Id).ToListAsync();
         _logger.LogInformation("ResultRecord backfill: projecting {Count} CountTestReading rows.", countTestReadingIds.Count);
         foreach (var id in countTestReadingIds)
         {
@@ -490,6 +493,8 @@ public class ResultProjectionService
             }
             catch (InvalidOperationException ex)
             {
+                // The refused row would stay tracked and dirty and make every later save of the loop fail as well.
+                _db.ChangeTracker.Clear();
                 skipped++;
                 errors.Add($"CountTestReading {id}: {ex.Message}");
             }
@@ -499,7 +504,7 @@ public class ResultProjectionService
         // are reportable - an in-progress or never-started pathogen chain
         // has nothing to project yet.
         var pathogenOrderIds = await _db.TestOrders
-            .Where(o => _db.WorkflowStepResults.Any(r => r.TestOrderId == o.Id))
+            .Where(o => !_db.Samples.Any(x => x.Id == o.SampleId && x.Status == SampleStatus.Voided) && _db.WorkflowStepResults.Any(r => r.TestOrderId == o.Id))
             .Select(o => o.Id)
             .Distinct()
             .ToListAsync();
@@ -515,12 +520,15 @@ public class ResultProjectionService
             }
             catch (InvalidOperationException ex)
             {
+                // The refused row would stay tracked and dirty and make every later save of the loop fail as well.
+                _db.ChangeTracker.Clear();
                 skipped++;
                 errors.Add($"TestOrder {id} (pathogen): {ex.Message}");
             }
         }
 
-        var sampleLocationIds = await _db.SampleLocations.Where(l => l.Status != null).Select(l => l.Id).ToListAsync();
+        var sampleLocationIds = await _db.SampleLocations
+            .Where(l => l.Status != null && !_db.Samples.Any(x => x.Id == l.SampleId && x.Status == SampleStatus.Voided)).Select(l => l.Id).ToListAsync();
         _logger.LogInformation("ResultRecord backfill: projecting {Count} SampleLocation rows.", sampleLocationIds.Count);
         foreach (var id in sampleLocationIds)
         {
@@ -533,12 +541,16 @@ public class ResultProjectionService
             }
             catch (InvalidOperationException ex)
             {
+                // The refused row would stay tracked and dirty and make every later save of the loop fail as well.
+                _db.ChangeTracker.Clear();
                 skipped++;
                 errors.Add($"SampleLocation {id}: {ex.Message}");
             }
         }
 
-        var parameterResultIds = await _db.ParameterResults.Select(r => r.Id).ToListAsync();
+        var parameterResultIds = await _db.ParameterResults
+            .Where(r => _db.TestOrders.Any(o => o.Id == r.TestOrderId && !_db.Samples.Any(x => x.Id == o.SampleId && x.Status == SampleStatus.Voided)))
+            .Select(r => r.Id).ToListAsync();
         _logger.LogInformation("ResultRecord backfill: projecting {Count} ParameterResult rows.", parameterResultIds.Count);
         foreach (var id in parameterResultIds)
         {
@@ -551,6 +563,8 @@ public class ResultProjectionService
             }
             catch (InvalidOperationException ex)
             {
+                // The refused row would stay tracked and dirty and make every later save of the loop fail as well.
+                _db.ChangeTracker.Clear();
                 skipped++;
                 errors.Add($"ParameterResult {id}: {ex.Message}");
             }
@@ -567,7 +581,19 @@ public class ResultProjectionService
             .ToListAsync();
         _logger.LogInformation("ResultRecord backfill: refreshing approval fields for {Count} already-decided samples.", decidedSampleIds.Count);
         foreach (var sampleId in decidedSampleIds)
-            await RefreshApprovalFieldsAsync(sampleId);
+        {
+            try
+            {
+                await RefreshApprovalFieldsAsync(sampleId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // A sample voided since the list was read: leave it, and keep the tracker clean for the next one.
+                _db.ChangeTracker.Clear();
+                skipped++;
+                errors.Add($"Sample {sampleId} (approval fields): {ex.Message}");
+            }
+        }
 
         _logger.LogInformation("ResultRecord backfill complete: {Created} created, {Updated} updated, {Skipped} skipped.", created, updated, skipped);
         return new BackfillResult(created, updated, skipped, errors);

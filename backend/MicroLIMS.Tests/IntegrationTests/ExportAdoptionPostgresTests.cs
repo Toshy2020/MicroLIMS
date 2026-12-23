@@ -203,9 +203,11 @@ public class ExportAdoptionPostgresTests
             "Analyst");
     }
 
-    [PostgresFact]
-    [Trait("Requirement", "FS-INS-021")]
-    public async Task Hplc_Proposals_Adoption_UnconfirmedIsolation_Provenance_And_Audit()
+    private sealed record HplcAdoption(FixedTimeProvider Clock, int SectionId, int UserId, int EquipmentId, int FormatId, int RunId, int ClosedRunId, int OtherRunId,
+        int Order1Id, int Order2Id, int Order3Id, int Sample1Id, int RunSample1Id, int RunSample2Id, int RunSample3Id, IngestReceipt Receipt, string ReportSha);
+
+    // Arrange and the ingest of the export file, shared by the adoption tests.
+    private async Task<HplcAdoption> SeedHplcAdoptionAsync()
     {
         var clock = new FixedTimeProvider(FixedNow);
         var (_, sectionId, userId) = await SeedIsolatedLabAndAnalystAsync();
@@ -515,6 +517,60 @@ public class ExportAdoptionPostgresTests
             Assert.Equal(InstrumentIngestStatus.PendingReview, receipt.Status);
         }
 
+        return new HplcAdoption(clock, sectionId, userId, equipmentId, formatId, runId, closedRunId, otherRunId, order1Id, order2Id, order3Id, sample1Id, runSample1Id, runSample2Id, runSample3Id, receipt, reportSha);
+    }
+
+    private async Task VoidSampleOfAsync(int orderId)
+    {
+        await using var db = _fixture.CreateDbContext();
+        var sampleId = await db.TestOrders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.SampleId).SingleAsync();
+        await db.Samples.Where(x => x.Id == sampleId).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, SampleStatus.Voided));
+    }
+
+    // G88: adopting export data into a run is a write to the sample of each confirmed test.
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Hplc_adoption_for_a_voided_sample_is_refused_before_the_password_is_asked_for()
+    {
+        var a = await SeedHplcAdoptionAsync();
+        await VoidSampleOfAsync(a.Order1Id);
+
+        await using (var act = _fixture.CreateDbContext(a.Clock))
+        {
+            var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => NewPendingService(act, a.Clock)
+                .AdoptToHplcRunAsync(a.RunId, a.Receipt.VersionId, new AdoptExportRequest("WrongPassword!", [new(1, a.Order1Id, 1)]), a.UserId, null));
+            Assert.Equal(MessageCodes.SampleClosedForChanges, refused.Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext(a.Clock);
+        Assert.Equal(InstrumentIngestStatus.PendingReview, await assertDb.InstrumentIngestVersions.AsNoTracking()
+            .Where(v => v.Id == a.Receipt.VersionId).Select(v => v.Status).SingleAsync());
+        Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(l => l.EntityName == "ElectronicSignature"
+            && l.NewValue!.Contains($"InstrumentIngestVersion #{a.Receipt.VersionId}")));
+        Assert.Equal(1m, (await assertDb.HplcSampleReplicates.AsNoTracking().Include(r => r.Responses)
+            .SingleAsync(r => r.HplcRunSampleId == a.RunSample1Id && r.ReplicateNo == 1)).Responses.Single().Response);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Hplc_adoption_by_a_user_outside_the_section_gets_the_section_refusal_not_the_voided_one()
+    {
+        var a = await SeedHplcAdoptionAsync();
+        await VoidSampleOfAsync(a.Order1Id);
+        var (_, _, outsider) = await SeedIsolatedLabAndAnalystAsync();
+
+        await using var act = _fixture.CreateDbContext(a.Clock);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewPendingService(act, a.Clock)
+            .AdoptToHplcRunAsync(a.RunId, a.Receipt.VersionId, new AdoptExportRequest(Password, [new(1, a.Order1Id, 1)]), outsider, null));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Hplc_Proposals_Adoption_UnconfirmedIsolation_Provenance_And_Audit()
+    {
+        var (clock, sectionId, userId, equipmentId, formatId, runId, closedRunId, otherRunId, order1Id, order2Id, order3Id, sample1Id, runSample1Id, runSample2Id, runSample3Id, receipt, reportSha) =
+            await SeedHplcAdoptionAsync();
+
         // Act 2: List pending + propose + negative boundary checks (wrong run equipment, closed run, bad password).
         await using (var actDb2 = _fixture.CreateDbContext(clock))
         {
@@ -682,10 +738,11 @@ public class ExportAdoptionPostgresTests
         Assert.Single(version.Payloads);
     }
 
-    [PostgresFact]
-    [Trait("Requirement", "FS-INS-020")]
-    [Trait("Requirement", "FS-INS-021")]
-    public async Task Icp_XmlAdoption_And_OcrReportAutofill_PersistInstrumentAndOcrProvenance()
+    private sealed record IcpAdoption(FixedTimeProvider Clock, int SectionId, int UserId, int EquipmentId, int RunId, int Order1Id, int Order2Id,
+        int Sample1Id, int Sample2Id, int RunSample1Id, int RunSample2Id, int El1Id, InstrumentAgentContext AgentCtx);
+
+    // Arrange of the ICP adoption tests: an open, calibrated run with two samples; the export file is received by the test.
+    private async Task<IcpAdoption> SeedIcpAdoptionAsync()
     {
         var clock = new FixedTimeProvider(FixedNow);
         var (_, sectionId, userId) = await SeedIsolatedLabAndAnalystAsync();
@@ -844,6 +901,62 @@ public class ExportAdoptionPostgresTests
             runSample1Id = assigned.Samples.Single(s => s.TestOrderId == order1Id).Id;
             runSample2Id = assigned.Samples.Single(s => s.TestOrderId == order2Id).Id;
         }
+
+        return new IcpAdoption(clock, sectionId, userId, equipmentId, runId, order1Id, order2Id, sample1Id, sample2Id, runSample1Id, runSample2Id, el1Id, agentCtx);
+    }
+
+    private async Task<IngestReceipt> ReceiveIcpExportAsync(IcpAdoption a)
+    {
+        await using var db = _fixture.CreateDbContext(a.Clock);
+        var s1Ref = await db.Samples.AsNoTracking().Where(s => s.Id == a.Sample1Id).Select(s => s.ReferenceNumber).SingleAsync();
+        var xml = $"<Export><Row><SampleName>{s1Ref}</SampleName><Element>Zn</Element><Ppm>12.5</Ppm></Row></Export>";
+        return await NewIngestService(db, a.Clock).ReceiveAsync(a.AgentCtx, BuildIngestRequest(Encoding.UTF8.GetBytes(xml), "icp.xml", "ICP-SEQ"), default);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Icp_adoption_for_a_voided_sample_is_refused_before_the_password_is_asked_for()
+    {
+        var a = await SeedIcpAdoptionAsync();
+        var receipt = await ReceiveIcpExportAsync(a);
+        await VoidSampleOfAsync(a.Order1Id);
+
+        await using (var act = _fixture.CreateDbContext(a.Clock))
+        {
+            var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => NewPendingService(act, a.Clock)
+                .AdoptToIcpRunAsync(a.RunId, receipt.VersionId, new AdoptExportRequest("WrongPassword!", [new(1, a.Order1Id, 1)]), a.UserId, null));
+            Assert.Equal(MessageCodes.SampleClosedForChanges, refused.Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext(a.Clock);
+        Assert.Equal(InstrumentIngestStatus.PendingReview, await assertDb.InstrumentIngestVersions.AsNoTracking()
+            .Where(v => v.Id == receipt.VersionId).Select(v => v.Status).SingleAsync());
+        Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(l => l.EntityName == "ElectronicSignature"
+            && l.NewValue!.Contains($"InstrumentIngestVersion #{receipt.VersionId}")));
+        Assert.False(await assertDb.IcpSampleConcentrations.AsNoTracking().AnyAsync(c => c.IcpRunSampleId == a.RunSample1Id));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Icp_adoption_by_a_user_outside_the_section_gets_the_section_refusal_not_the_voided_one()
+    {
+        var a = await SeedIcpAdoptionAsync();
+        var receipt = await ReceiveIcpExportAsync(a);
+        await VoidSampleOfAsync(a.Order1Id);
+        var (_, _, outsider) = await SeedIsolatedLabAndAnalystAsync();
+
+        await using var act = _fixture.CreateDbContext(a.Clock);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => NewPendingService(act, a.Clock)
+            .AdoptToIcpRunAsync(a.RunId, receipt.VersionId, new AdoptExportRequest(Password, [new(1, a.Order1Id, 1)]), outsider, null));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-INS-020")]
+    [Trait("Requirement", "FS-INS-021")]
+    public async Task Icp_XmlAdoption_And_OcrReportAutofill_PersistInstrumentAndOcrProvenance()
+    {
+        var (clock, sectionId, userId, equipmentId, runId, order1Id, order2Id, sample1Id, sample2Id, runSample1Id, runSample2Id, el1Id, agentCtx) =
+            await SeedIcpAdoptionAsync();
 
         // Act 1: Ingest XML export, propose & adopt onto ICP sample 1, then submit sample 1.
         IngestReceipt receipt;

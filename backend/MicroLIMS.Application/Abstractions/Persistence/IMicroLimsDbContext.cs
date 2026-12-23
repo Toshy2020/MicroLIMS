@@ -39,6 +39,11 @@ public interface IMicroLimsDbContext
     // for every row the save produces. Set per operation, never from JSON.
     string? CurrentReason { get; set; }
     void SetNextAuditReason(object entity, string reason);
+    // G88: opened only by the void of a sample, so the writes it makes after the sample holds Voided are accepted.
+    IDisposable OpenVoidedSampleScope(int sampleId);
+
+    // Exclusive per-sample lock of the void (G88); first statement of the void's transaction.
+    Task LockSampleForVoidAsync(int sampleId, CancellationToken cancellationToken = default);
 
     // Where the change came from, when the request says so (today: the start
     // time a bench tablet reports for its local draft). The automatic audit

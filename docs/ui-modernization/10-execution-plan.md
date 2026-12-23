@@ -95,7 +95,7 @@ Order: 1.1 → (1.2 ∥ 1.4) → 1.3 → W5-P → pilot result (go / change / st
 | W5-2.4a | `DetailTable` | Hydrogen | A + N | S |
 | W5-2.4b | `FilterBar` | Hydrogen | N | S |
 | W5-2.5 **DONE** 2026-12-23 | `RecordHeader`: gate kind/ID/key exact, focusable refusal, server fallback when availability fails, History and Signatures reachable [A5] | Sol | A + N | S |
-| W5-2.7 | Split `RegisterTable.tsx` internally, no prop change | Sol | A + N | M |
+| W5-2.7 | **DONE 2026-12-23** Split `RegisterTable.tsx` internally, no prop change (826 to about 225 lines, 13 modules; 5,223 screen tests pass) | Sol | A + N | M |
 | W5-2.6 | Dev-only state gallery (9 states × themes × densities × RTL) — after 2.5 and 2.7 [N6] | Hydrogen | N | S |
 
 Parallel pairs only on disjoint files: 2.2 ∥ 2.1, 2.4 ∥ 2.3 (Lead edits the barrel). Primitives meet 24 px targets (48 px bench) [N8].
@@ -235,6 +235,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G78 the reporting backfill writes a result for tests that are not finished (found with G76) | **Needs a user decision**, backend, also in `main` | `ResultProjectionService.BackfillAsync` takes every test with any step result and does not check that the test is finished; a test still in incubation got "Not Detected" (seen in a temporary test, not kept). A pathogen session reset may also leave an old record behind (read by the reviewer, not run). Query 2 of the check script lists such rows. |
 | G79 a pathogen step that is not the last one can be recorded on a voided or cancelled test (found by the Neon review of G76) | **Needs a user decision**, backend, also in `main` | `RequireOrderNotFinalized` checks only the workflow step. Voiding a sample or closing a section sets the test status and leaves the step at Incubating; the state machine refuses closed tests, but only the last step reaches it. Found by reading, not yet proven by a test. |
 | G80 the analyst dashboard on-time rate (CALC-083) has no functional specification entry | Open, documents | Its tests carried a tag for a requirement that does not exist, which failed the tag check in the first full server run after G66; tags removed. QA to decide whether it needs an FS entry. |
+| G81 older table quirks found in the W5-2.7 review, kept as they were | Open, screens, with the Phase 3 modules | Blank table when a saved or linked page number is past the last page; loading rows one column off on expandable tables; "Select all rows on page" not translated; phone cards have no expandable details or row highlight; tone border on the wrong side in Arabic for very long tables (`VirtualBody.tsx`); an export of selected rows on server-paged tables may miss rows from other pages. All by reading; details in `REPORT-2-7.md` (lead briefs folder). |
 
 ## 7. Risks specific to this split
 

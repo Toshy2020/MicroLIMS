@@ -15,6 +15,8 @@ interface ConfirmationDialogProps {
   // Disables both buttons and shows progress on the confirm button while the
   // confirmed action runs, so it cannot be submitted twice.
   loading?: boolean;
+  // Disables only the confirm button without putting the dialog itself in busy mode.
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   // Runs once the dialog has finished closing, so a caller can move focus after the modal has let go of it.
@@ -31,6 +33,7 @@ export function ConfirmationDialog({
   cancelText,
   destructive = false,
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   onClosed
@@ -59,7 +62,7 @@ export function ConfirmationDialog({
             onClick={onConfirm}
             variant="contained"
             color={destructive ? "error" : "primary"}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
             {confirmText ?? t("actions.confirm")}

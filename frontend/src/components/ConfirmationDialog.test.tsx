@@ -82,7 +82,8 @@ describe("ConfirmationDialog on AppDialog", () => {
     );
 
     const dialog = screen.getByRole("dialog", { name: "Deleting" });
-    expect(dialog.getAttribute("aria-busy")).toBe("true");
+    expect(dialog.getAttribute("aria-busy")).toBeNull();
+    expect(dialog.querySelector(".MuiDialogContent-root")?.getAttribute("aria-busy")).toBe("true");
     expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
 
     await user.keyboard("{Escape}");

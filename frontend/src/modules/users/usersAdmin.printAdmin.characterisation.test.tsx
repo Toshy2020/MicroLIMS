@@ -892,7 +892,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("GMP RISK (pinned): UsersPage.tsx:298-310, 792-799 has no in-flight guard on Generate Recovery Code so double click sends two POST /users/{id}/admin-password-recovery writes", async () => {
+  it("sends one POST /users/{id}/admin-password-recovery when Generate Recovery Code is clicked again while the first request is in flight", async () => {
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
@@ -906,17 +906,15 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await ctx.user.click(generateBtn);
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
 
-    // Pending state bug: Generate stays enabled while request is in flight and second click fires another write
-    expect(generateBtn).toHaveProperty("disabled", false);
-    await ctx.user.click(generateBtn);
-    await waitFor(() => expect(ctx.writes).toHaveLength(2));
+    // Disabled until the server answers. A further click or Escape changes nothing.
+    expect(generateBtn).toHaveProperty("disabled", true);
+    await ctx.user.pointer({ keys: "[MouseLeft]", target: generateBtn }).catch(() => undefined);
+    await ctx.user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
+
+    ctx.pendingWrites[0](200, { data: { recoveryCode: "REC-CODE-FIRST-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
+    expect(await recoveryDialog.findByText("REC-CODE-FIRST-CHECK")).toBeTruthy();
     expect(ctx.writes).toStrictEqual([
-      {
-        method: "post",
-        url: "/users/2/admin-password-recovery",
-        headers: JSON_BEARER_HEADERS,
-        body: { reason: "User locked out" }
-      },
       {
         method: "post",
         url: "/users/2/admin-password-recovery",
@@ -924,12 +922,6 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
         body: { reason: "User locked out" }
       }
     ]);
-
-    ctx.pendingWrites[0](200, { data: { recoveryCode: "REC-CODE-FIRST-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
-    expect(await recoveryDialog.findByText("REC-CODE-FIRST-CHECK")).toBeTruthy();
-
-    ctx.pendingWrites[1](200, { data: { recoveryCode: "REC-CODE-SECOND-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
-    expect(await recoveryDialog.findByText("REC-CODE-SECOND-CHECK")).toBeTruthy();
 
     await ctx.user.click(recoveryDialog.getByRole("button", { name: "Close & Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

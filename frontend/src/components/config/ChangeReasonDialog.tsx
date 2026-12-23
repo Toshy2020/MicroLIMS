@@ -77,6 +77,7 @@ export function ChangeReasonDialog({
       onClose={() => {
         if (!loading) onCancel();
       }}
+      busy={loading}
       maxWidth="sm"
       actions={
         <>

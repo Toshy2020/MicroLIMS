@@ -128,6 +128,7 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
           </Typography>
         }
         onClose={wizard.requestClose}
+        busy={wizard.saving}
         onEntered={() => focusFirstFieldUnlessInOne(bodyRef.current)}
         maxWidth="md"
         subHeader={

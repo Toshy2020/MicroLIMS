@@ -682,6 +682,7 @@ function BatchSampleRegistration({ open, onClose, onSuccess, allowedCategories, 
     <>
       <FloatingDialog
       open={open}
+      busy={loading}
       onClose={() => { if (!loading) onClose(); }}
       maxWidth={step === 1 ? "md" : "xl"}
       paperSx={{ borderRadius: 2.5, p: 0.5 }}

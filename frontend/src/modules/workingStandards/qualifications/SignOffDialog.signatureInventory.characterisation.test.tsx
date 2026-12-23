@@ -196,7 +196,7 @@ it("clears credentials, reason and refusal when the open qualification changes a
   expect(password()).toHaveProperty("value", "");
 });
 
-it("GMP RISK (pinned): allows three pending dismissals, blocks Cancel and delivers the server DTO before close", async () => {
+it("blocks pending dismissals and Cancel, and delivers the server DTO before close (G62)", async () => {
   const user = userEvent.setup();
   const requests: unknown[] = [];
   const responses: ((status: number, data: object) => void)[] = [];
@@ -229,6 +229,7 @@ it("GMP RISK (pinned): allows three pending dismissals, blocks Cancel and delive
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(fields().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
   expect(cancel()).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Close dialog" })).toHaveProperty("disabled", true);
   expect(callbacks).toEqual([]);
   await user.type(password(), "{Enter}");
   expect(requests).toHaveLength(1);
@@ -236,11 +237,9 @@ it("GMP RISK (pinned): allows three pending dismissals, blocks Cancel and delive
   expect(document.activeElement).not.toBe(cancel());
   expect(callbacks).toEqual([]);
   await user.keyboard("{Escape}");
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
   await user.click(modal().parentElement!);
-  expect(close).toHaveBeenCalledTimes(2);
-  await user.click(fields().getByRole("button", { name: "Close dialog" }));
-  expect(close).toHaveBeenCalledTimes(3);
+  expect(close).not.toHaveBeenCalled();
   expect(success).not.toHaveBeenCalled();
   await act(() => responses[0](422, { message: "The reviewing signature was refused." }));
   expect(fields().getByText("The reviewing signature was refused.").closest("[role=alert]")?.getAttribute("role")).toBe("alert");
@@ -252,7 +251,7 @@ it("GMP RISK (pinned): allows three pending dismissals, blocks Cancel and delive
   expect(success).not.toHaveBeenCalled();
   const dto = { id: 826, qualificationCode: "WS-SERVER", status: "Reviewed", reviewedByUserName: "Server reviewer" };
   await act(() => responses[1](200, { data: dto }));
-  expect(callbacks).toEqual(["close", "close", "close", dto, "close"]);
+  expect(callbacks).toEqual([dto, "close"]);
   expect(requests).toEqual([
     {
       method: "post", url: "/working-standards/qualifications/826/review",

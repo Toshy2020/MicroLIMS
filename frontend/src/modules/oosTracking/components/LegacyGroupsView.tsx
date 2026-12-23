@@ -589,6 +589,7 @@ function OosInvestigationDocumentsDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       title={t("docs.title", { code: group.oosGroupCode })}
       onClose={onClose}
       actions={

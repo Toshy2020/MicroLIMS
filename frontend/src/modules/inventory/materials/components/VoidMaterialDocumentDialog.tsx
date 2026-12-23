@@ -57,6 +57,7 @@ export function VoidMaterialDocumentDialog({ open, document, materialId, onClose
       open={open}
       title={t("materials.void.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>{t("common.cancel")}</Button>

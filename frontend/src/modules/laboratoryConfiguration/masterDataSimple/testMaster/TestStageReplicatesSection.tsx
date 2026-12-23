@@ -189,6 +189,7 @@ export function TestStageReplicatesSection({ testDefinitionId, sectionId }: { te
 
       <FloatingDialog
         open={dialogOpen}
+        busy={saving}
         title={editingReplicate ? t("testMaster.stageReplicates.dialog.editTitle", { role: editingReplicate.role }) : t("testMaster.stageReplicates.dialog.addTitle")}
         onClose={() => setDialogOpen(false)}
         maxWidth="xs"

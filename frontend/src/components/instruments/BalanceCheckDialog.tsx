@@ -184,6 +184,7 @@ export function BalanceCheckDialog({
     <FloatingDialog
       open={open}
       onClose={onClose}
+      busy={submitting}
       maxWidth="md"
       title={
         <Box component="span" sx={{ display: "block" }}>

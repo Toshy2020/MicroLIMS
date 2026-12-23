@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { AppDialog } from "./AppDialog";
@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { formatRoleName } from "../utils/userDisplay";
 import { serverMessage } from "../utils/errorMessage";
 import { useTranslation } from "../i18n";
+import { useReportDialogWrite } from "./DialogBusyContext";
 
 // A second person's credentials, for changes two people must sign.
 export interface SecondSignature {
@@ -64,13 +65,21 @@ export function SignatureDialog({
   const [secondPassword, setSecondPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) inFlightRef.current = false;
+  }, [open]);
 
   const hasStatement = Boolean(meaningStatement?.trim());
   const complete = hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
     || (!!secondUsername.trim() && !!secondPassword && (!secondSignerReason || !!secondSignerReason.value.trim())));
 
   const handleConfirm = async () => {
+    if (inFlightRef.current || submitting || !complete) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -82,6 +91,7 @@ export function SignatureDialog({
       setPassword("");
       setSecondPassword("");
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -102,11 +112,12 @@ export function SignatureDialog({
       titleSx={{ fontWeight: 700 }}
       maxWidth="md"
       dividers
+      busy={submitting}
       onClose={handleCancel}
       initialFocusRef={focusCancel ? cancelRef : undefined}
       actions={
         <>
-          <Button ref={cancelRef} autoFocus={focusCancel} onClick={handleCancel}>{t("actions.cancel")}</Button>
+          <Button ref={cancelRef} autoFocus={focusCancel} onClick={handleCancel} disabled={submitting}>{t("actions.cancel")}</Button>
           <Button variant="contained" onClick={handleConfirm} disabled={!complete || submitting}>
             {submitting ? t("signature.signing") : t("actions.sign")}
           </Button>
@@ -153,7 +164,7 @@ export function SignatureDialog({
           }
           autoFocus={!focusCancel}
           required
-          onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting) handleConfirm(); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting && !inFlightRef.current) void handleConfirm(); }}
         />
         {requireSecondSigner && (
           <>
@@ -171,7 +182,7 @@ export function SignatureDialog({
             <TextField
               label={t("signature.secondPassword")} type="password" value={secondPassword} autoComplete="off" required
               onChange={(e) => setSecondPassword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting) handleConfirm(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting && !inFlightRef.current) void handleConfirm(); }}
             />
             {secondSignerReason && (
               <TextField required multiline label={secondSignerReason.label} value={secondSignerReason.value}

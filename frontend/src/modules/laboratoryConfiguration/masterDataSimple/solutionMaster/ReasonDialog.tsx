@@ -55,6 +55,7 @@ export function ReasonDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={loading}
       title={title}
       onClose={() => {
         if (!loading) onClose();

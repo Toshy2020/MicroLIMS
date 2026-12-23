@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hasServerErrorCodePrefix } from "../../../i18n/serverMessages";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   REVIEW_EXCEPTION_COMMENT_MAX,
   reviewExceptionService,
@@ -59,6 +60,7 @@ export function useReviewExceptions({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  useReportDialogWrite(pending.size > 0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const scopeRef = useRef<AbortController | null>(null);
   const texts = useRef({ loadFailedText, tickFailedText });

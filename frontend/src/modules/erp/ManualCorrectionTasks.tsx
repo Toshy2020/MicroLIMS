@@ -75,7 +75,7 @@ export function ManualCorrectionTasks() {
       <Button disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>{t("erp.previous")}</Button>
       <Button disabled={rows.length < 25 || loading || !!loadError} onClick={() => setPage(page + 1)}>{t("erp.next")}</Button>
     </Stack>
-    {task && <FloatingDialog open title={t("erp.closeTask")} onClose={() => { if (!busy) setTask(undefined); }} actions={<>
+    {task && <FloatingDialog open busy={busy} title={t("erp.closeTask")} onClose={() => { if (!busy) setTask(undefined); }} actions={<>
       <Button autoFocus disabled={busy} onClick={() => setTask(undefined)}>{common("actions.cancel")}</Button>
       <Button loading={busy} disabled={!comment.trim()} variant="contained" onClick={() => void closeTask()}>{t("erp.closeTask")}</Button>
     </>}>

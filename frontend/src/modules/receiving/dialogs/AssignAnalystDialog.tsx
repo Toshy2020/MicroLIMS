@@ -319,6 +319,7 @@ export function AssignAnalystDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={onClose}
       maxWidth="sm"
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}

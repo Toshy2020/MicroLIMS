@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Paper, TextField, Select, MenuItem, Button, Stack, Typography, Alert, Box,
   Chip, Tooltip, Table, Tabs, Tab,
@@ -94,11 +94,20 @@ export function UsersPage() {
   // Admin-Assisted Recovery state
   const [adminRecoveryUser, setAdminRecoveryUser] = useState<UserRecord | null>(null);
   const [adminRecoveryReason, setAdminRecoveryReason] = useState("");
-  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [generatedCodeEntry, setGeneratedCodeEntry] = useState<{ userId: number; code: string } | null>(null);
+  const generatedCode =
+    generatedCodeEntry && adminRecoveryUser && generatedCodeEntry.userId === adminRecoveryUser.id
+      ? generatedCodeEntry.code
+      : null;
   const [codeCopied, setCodeCopied] = useState(false);
 
   const [forcePwdUser, setForcePwdUser] = useState<UserRecord | null>(null);
   const [forcePwdReason, setForcePwdReason] = useState("");
+
+  const [actionSaving, setActionSaving] = useState(false);
+  const actionInFlightRef = useRef(false);
+  const adminRecoveryUserIdRef = useRef<number | null>(null);
+  adminRecoveryUserIdRef.current = adminRecoveryUser?.id ?? null;
 
   // Role change is electronically signed (password re-entry).
   const [signing, setSigning] = useState<"role" | null>(null);
@@ -165,7 +174,7 @@ export function UsersPage() {
   };
 
   const handleSaveProfile = async () => {
-    if (!editProfileUser) return;
+    if (!editProfileUser || actionInFlightRef.current || actionSaving) return;
     if (!editReason.trim()) {
       toast.error(t("editProfile.reasonRequired"));
       return;
@@ -174,6 +183,8 @@ export function UsersPage() {
       toast.error(t("editProfile.directoryRequired"));
       return;
     }
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
       if (editProfileUser.signInMethod) {
         await UserService.updateProfile(editProfileUser.id, editFullName, editUsername, editEmail || null, editJobTitle || null, editReason.trim(), editProfileUser.version, {
@@ -189,6 +200,9 @@ export function UsersPage() {
       load();
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("editProfile.error"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -225,12 +239,14 @@ export function UsersPage() {
   };
 
   const handleSaveStatus = async () => {
-    if (!statusDialogUser) return;
+    if (!statusDialogUser || actionInFlightRef.current || actionSaving) return;
     const newStatus = !statusDialogUser.isActive;
     if (!statusReason.trim()) {
       toast.error(newStatus ? t("statusDialog.enableReasonRequired") : t("statusDialog.disableReasonRequired"));
       return;
     }
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
       await UserService.setStatus(statusDialogUser.id, newStatus, statusReason.trim());
       toast.success(newStatus
@@ -240,6 +256,9 @@ export function UsersPage() {
       load();
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("statusDialog.error"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -250,11 +269,13 @@ export function UsersPage() {
   };
 
   const handleSaveUnlock = async () => {
-    if (!unlockDialogUser) return;
+    if (!unlockDialogUser || actionInFlightRef.current || actionSaving) return;
     if (!unlockReason.trim()) {
       toast.error(t("unlock.reasonRequired"));
       return;
     }
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
       await UserService.unlock(unlockDialogUser.id, unlockReason.trim());
       toast.success(t("unlock.success", { username: unlockDialogUser.username }));
@@ -262,6 +283,9 @@ export function UsersPage() {
       load();
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("unlock.error"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -272,11 +296,13 @@ export function UsersPage() {
   };
 
   const handleSavePasswordReset = async () => {
-    if (!resetDialogUser) return;
+    if (!resetDialogUser || actionInFlightRef.current || actionSaving) return;
     if (!resetReason.trim()) {
       toast.error(t("emailReset.reasonRequired"));
       return;
     }
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
       await UserService.initiatePasswordReset(resetDialogUser.id, resetReason.trim());
       toast.success(t("emailReset.success", { username: resetDialogUser.username }));
@@ -284,6 +310,9 @@ export function UsersPage() {
       load();
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("emailReset.error"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -291,21 +320,30 @@ export function UsersPage() {
   const openAdminRecoveryDialog = (u: UserRecord) => {
     setAdminRecoveryUser(u);
     setAdminRecoveryReason("");
-    setGeneratedCode(null);
+    setGeneratedCodeEntry(null);
     setCodeCopied(false);
   };
 
   const handleGenerateRecoveryCode = async () => {
-    if (!adminRecoveryUser || !adminRecoveryReason) {
-      toast.error(t("adminRecovery.reasonRequired"));
+    if (!adminRecoveryUser || !adminRecoveryReason || actionInFlightRef.current || actionSaving) {
+      if (!adminRecoveryReason) toast.error(t("adminRecovery.reasonRequired"));
       return;
     }
+    const targetUserId = adminRecoveryUser.id;
+    const targetUsername = adminRecoveryUser.username;
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
-      const result = await UserService.adminPasswordRecovery(adminRecoveryUser.id, adminRecoveryReason);
-      setGeneratedCode(result.recoveryCode);
-      toast.success(t("adminRecovery.generatedSuccess", { username: adminRecoveryUser.username }));
+      const result = await UserService.adminPasswordRecovery(targetUserId, adminRecoveryReason);
+      if (adminRecoveryUserIdRef.current === targetUserId) {
+        setGeneratedCodeEntry({ userId: targetUserId, code: result.recoveryCode });
+      }
+      toast.success(t("adminRecovery.generatedSuccess", { username: targetUsername }));
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("adminRecovery.generateError"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -319,9 +357,10 @@ export function UsersPage() {
   };
 
   const closeAdminRecoveryDialog = () => {
+    if (actionSaving) return;
     setAdminRecoveryUser(null);
     setAdminRecoveryReason("");
-    setGeneratedCode(null);
+    setGeneratedCodeEntry(null);
     setCodeCopied(false);
   };
 
@@ -332,11 +371,13 @@ export function UsersPage() {
   };
 
   const handleSaveForcePwd = async () => {
-    if (!forcePwdUser) return;
+    if (!forcePwdUser || actionInFlightRef.current || actionSaving) return;
     if (!forcePwdReason.trim()) {
       toast.error(t("forcePassword.reasonRequired"));
       return;
     }
+    actionInFlightRef.current = true;
+    setActionSaving(true);
     try {
       await UserService.forcePasswordChange(forcePwdUser.id, forcePwdReason.trim());
       toast.success(t("forcePassword.success", { username: forcePwdUser.username }));
@@ -344,6 +385,9 @@ export function UsersPage() {
       load();
     } catch (err: unknown) {
       toast.error(serverMessage(err) ?? t("forcePassword.error"));
+    } finally {
+      actionInFlightRef.current = false;
+      setActionSaving(false);
     }
   };
 
@@ -640,13 +684,14 @@ export function UsersPage() {
       {/* Edit Profile Dialog */}
       <FloatingDialog
         open={Boolean(editProfileUser)}
-        onClose={() => setEditProfileUser(null)}
+        busy={actionSaving}
+        onClose={() => { if (!actionSaving) setEditProfileUser(null); }}
         maxWidth="xs"
         title={t("editProfile.title", { username: editProfileUser?.username ?? "" })}
         actions={
           <>
-            <Button onClick={() => setEditProfileUser(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" onClick={handleSaveProfile} disabled={!editReason.trim()}>{t("editProfile.save")}</Button>
+            <Button onClick={() => setEditProfileUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" onClick={handleSaveProfile} disabled={actionSaving || !editReason.trim()}>{t("editProfile.save")}</Button>
           </>
         }
       >
@@ -699,13 +744,14 @@ export function UsersPage() {
       {/* Enable / Disable Status Dialog */}
       <FloatingDialog
         open={Boolean(statusDialogUser)}
-        onClose={() => setStatusDialogUser(null)}
+        busy={actionSaving}
+        onClose={() => { if (!actionSaving) setStatusDialogUser(null); }}
         maxWidth="xs"
         title={statusDialogUser?.isActive ? t("statusDialog.disableTitle") : t("statusDialog.reactivateTitle")}
         actions={
           <>
-            <Button onClick={() => setStatusDialogUser(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" color={statusDialogUser?.isActive ? "error" : "success"} onClick={handleSaveStatus} disabled={!statusReason.trim()}>
+            <Button onClick={() => setStatusDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" color={statusDialogUser?.isActive ? "error" : "success"} onClick={handleSaveStatus} disabled={actionSaving || !statusReason.trim()}>
               {statusDialogUser?.isActive ? t("statusDialog.disableButton") : t("statusDialog.reactivateButton")}
             </Button>
           </>
@@ -727,13 +773,14 @@ export function UsersPage() {
       {/* Unlock Dialog */}
       <FloatingDialog
         open={Boolean(unlockDialogUser)}
-        onClose={() => setUnlockDialogUser(null)}
+        busy={actionSaving}
+        onClose={() => { if (!actionSaving) setUnlockDialogUser(null); }}
         maxWidth="xs"
         title={t("unlock.title")}
         actions={
           <>
-            <Button onClick={() => setUnlockDialogUser(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" color="warning" onClick={handleSaveUnlock} disabled={!unlockReason.trim()}>{t("unlock.submit")}</Button>
+            <Button onClick={() => setUnlockDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" color="warning" onClick={handleSaveUnlock} disabled={actionSaving || !unlockReason.trim()}>{t("unlock.submit")}</Button>
           </>
         }
       >
@@ -753,13 +800,14 @@ export function UsersPage() {
       {/* Standard Email Reset Dialog */}
       <FloatingDialog
         open={Boolean(resetDialogUser)}
-        onClose={() => setResetDialogUser(null)}
+        busy={actionSaving}
+        onClose={() => { if (!actionSaving) setResetDialogUser(null); }}
         maxWidth="xs"
         title={t("emailReset.title")}
         actions={
           <>
-            <Button onClick={() => setResetDialogUser(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" color="secondary" onClick={handleSavePasswordReset} disabled={!resetReason.trim()}>{t("emailReset.submit")}</Button>
+            <Button onClick={() => setResetDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" color="secondary" onClick={handleSavePasswordReset} disabled={actionSaving || !resetReason.trim()}>{t("emailReset.submit")}</Button>
           </>
         }
       >
@@ -782,18 +830,19 @@ export function UsersPage() {
       {/* Admin-Assisted Password Recovery Dialog */}
       <FloatingDialog
         open={Boolean(adminRecoveryUser)}
+        busy={actionSaving}
         onClose={closeAdminRecoveryDialog}
         maxWidth="sm"
         title={t("adminRecovery.title")}
         actions={
           !generatedCode ? (
             <>
-              <Button onClick={closeAdminRecoveryDialog}>{tc("actions.cancel")}</Button>
+              <Button onClick={closeAdminRecoveryDialog} disabled={actionSaving}>{tc("actions.cancel")}</Button>
               <Button
                 variant="contained"
                 color="warning"
                 onClick={handleGenerateRecoveryCode}
-                disabled={!adminRecoveryReason}
+                disabled={actionSaving || !adminRecoveryReason}
               >
                 {t("adminRecovery.generate")}
               </Button>
@@ -890,13 +939,14 @@ export function UsersPage() {
       {/* Force Password Change Dialog */}
       <FloatingDialog
         open={Boolean(forcePwdUser)}
-        onClose={() => setForcePwdUser(null)}
+        busy={actionSaving}
+        onClose={() => { if (!actionSaving) setForcePwdUser(null); }}
         maxWidth="xs"
         title={t("forcePassword.title")}
         actions={
           <>
-            <Button onClick={() => setForcePwdUser(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" color="info" onClick={handleSaveForcePwd} disabled={!forcePwdReason.trim()}>{t("forcePassword.submit")}</Button>
+            <Button onClick={() => setForcePwdUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" color="info" onClick={handleSaveForcePwd} disabled={actionSaving || !forcePwdReason.trim()}>{t("forcePassword.submit")}</Button>
           </>
         }
       >

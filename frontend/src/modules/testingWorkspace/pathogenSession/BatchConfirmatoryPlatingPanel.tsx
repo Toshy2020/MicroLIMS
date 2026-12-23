@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Box,
   Typography,
@@ -182,6 +183,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
 
   // Action status
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -709,10 +711,10 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
         <Stack direction="row" spacing={2} sx={{
           justifyContent: "center"
         }}>
-          <Button variant="outlined" onClick={onBack}>
+          <Button variant="outlined" disabled={submitting} onClick={onBack}>
             {t("pathogenSession.confirmatory.backToPrimaryMatrix")}
           </Button>
-          <Button variant="contained" color="success" endIcon={<ArrowForwardIcon />} onClick={onNext}>
+          <Button variant="contained" color="success" disabled={submitting} endIcon={<ArrowForwardIcon />} onClick={onNext}>
             {t("pathogenSession.confirmatory.proceedToReview")}
           </Button>
         </Stack>
@@ -1018,7 +1020,7 @@ export function BatchConfirmatoryPlatingPanel({ session, onNext, onBack, onUpdat
               justifyContent: "flex-end",
               mt: 3
             }}>
-            <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={onBack}>
+            <Button variant="outlined" startIcon={<ArrowBackIcon />} disabled={submitting} onClick={onBack}>
               {t("pathogenSession.confirmatory.backToPrimaryMatrix")}
             </Button>
             <Button

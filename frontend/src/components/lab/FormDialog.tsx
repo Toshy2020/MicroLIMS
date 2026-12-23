@@ -75,9 +75,11 @@ export function FormDialog({
   const formRef = useRef<HTMLFormElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
+      inFlightRef.current = false;
       wasOpenRef.current = false;
       return;
     }
@@ -105,7 +107,14 @@ export function FormDialog({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!submitting) void onSubmit();
+    if (submitting || submitDisabled || inFlightRef.current) return;
+    const result = onSubmit();
+    if (result && typeof (result as Promise<void>).then === "function") {
+      inFlightRef.current = true;
+      void (result as Promise<void>).finally(() => {
+        inFlightRef.current = false;
+      });
+    }
   };
 
   // Enter in a search-and-pick field (Autocomplete) picks or searches; it must
@@ -122,6 +131,7 @@ export function FormDialog({
       title={title}
       onClose={onClose}
       maxWidth={maxWidth}
+      busy={submitting}
       onEntered={
         destructive
           ? () => {

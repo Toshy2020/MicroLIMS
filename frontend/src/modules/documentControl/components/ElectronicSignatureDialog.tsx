@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Button,
   TextField,
@@ -57,14 +57,21 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   const [showPassword, setShowPassword] = useState(false);
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) inFlightRef.current = false;
+  }, [open]);
 
   const handleSign = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (signing || inFlightRef.current) return;
     if (!password) {
       setError(t("signatureDialog.passwordRequired"));
       return;
     }
 
+    inFlightRef.current = true;
     try {
       setSigning(true);
       setError(null);
@@ -74,6 +81,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
     } catch (err: unknown) {
       setError(serverMessage(err) ?? getErrorMessage(err, t("signatureDialog.authFailed")));
     } finally {
+      inFlightRef.current = false;
       setSigning(false);
     }
   };

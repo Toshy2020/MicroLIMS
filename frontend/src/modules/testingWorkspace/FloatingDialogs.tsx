@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Box, Typography } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../components/DialogBusyContext";
 import { DialogBodySkeleton } from "../../components/DialogBodySkeleton";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
@@ -46,6 +47,7 @@ interface Props {
 export function TestWorkflowDialogRouter({ open, test, sample, onClose }: Props) {
   usePrefetchTestWorkflowDialog();
   const { t } = useTranslation("testingWorkspace");
+  const dialogBusy = useDialogBusyCounter();
   if (!test || !sample) return null;
 
   // Sample reference, sample name and test order on a second line, so the
@@ -68,7 +70,9 @@ export function TestWorkflowDialogRouter({ open, test, sample, onClose }: Props)
   );
 
   return (
-    <FloatingDialog open={open} title={title} onClose={onClose}>
+    <FloatingDialog open={open} busy={dialogBusy.busy} title={title} onClose={() => { if (!dialogBusy.busy) onClose(); }}>
+      <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+      <DialogBusyStateContext.Provider value={dialogBusy.busy}>
       <Suspense fallback={<DialogBodySkeleton blocks={3} blockHeight={48} />}>
       <TestWorkflowDialog
         key={test.testOrderId}
@@ -88,6 +92,8 @@ export function TestWorkflowDialogRouter({ open, test, sample, onClose }: Props)
         onClose={onClose}
       />
       </Suspense>
+      </DialogBusyStateContext.Provider>
+      </DialogBusyContext.Provider>
     </FloatingDialog>
   );
 }

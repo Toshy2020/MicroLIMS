@@ -99,6 +99,7 @@ export function UploadEquipmentDocumentDialog({ open, equipmentId, onClose, onSu
       open={open}
       title={t("equipment.docDialogs.upload.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>

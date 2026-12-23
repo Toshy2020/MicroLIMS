@@ -25,6 +25,7 @@ import { PathogenStepDialog } from "./PathogenStepDialog";
 import { StepChainStrip } from "./components/StepChainStrip";
 import { OpenSopAction } from "./components/OpenSopAction";
 import { PhotoRecordingContext } from "../../components/photos/PhotoRecordingContext";
+import { useReportDialogWrite } from "../../components/DialogBusyContext";
 import { CompletedStepPhotos } from "./components/CompletedStepPhotos";
 import { PhotoStrip } from "../../components/photos/PhotoStrip";
 import { LocationResultsPanel } from "./LocationResultsPanel";
@@ -547,15 +548,23 @@ function TestWorkflowDialogBody({
     }
   };
 
+  const closeWindowInFlight = useRef(false);
+  const [closingWindow, setClosingWindow] = useState(false);
   const advanceIncubationWindow = async () => {
+    if (closeWindowInFlight.current) return;
+    closeWindowInFlight.current = true;
     setError(null);
     setIsCompetencyRefusal(false);
+    setClosingWindow(true);
     try {
       await TestWorkflowService.closeIncubationWindow(testOrderId);
       await reloadAfterSave();
     } catch (e: unknown) {
       setIsCompetencyRefusal(isCompetencyRefusalError(e));
       setError(serverMessage(e) ?? t("testWorkflow.closeWindowFailed"));
+    } finally {
+      closeWindowInFlight.current = false;
+      setClosingWindow(false);
     }
   };
 
@@ -699,6 +708,7 @@ function TestWorkflowDialogBody({
   const { benchMode } = useBenchMode();
   const benchCount = benchMode && current?.workflowType === "CountTest";
   const [saving, setSaving] = useState(false);
+  useReportDialogWrite(startingIncubation || startingStage2 || closingWindow || saving);
   const [keptOffline, setKeptOffline] = useKeptOffline();
   const draft = useBenchDraft<CountDraftValues>({
     formKey: "count-reading",
@@ -1373,7 +1383,7 @@ function TestWorkflowDialogBody({
           />
 
           <StepActionBar note={stage2IncubatorId ? undefined : t("testWorkflow.selectStage2IncubatorNote")}>
-            <Button variant="outlined" onClick={() => setPhase("awaiting-result")}>{t("testWorkflow.back")}</Button>
+            <Button variant="outlined" disabled={startingStage2} onClick={() => setPhase("awaiting-result")}>{t("testWorkflow.back")}</Button>
             <Button
               variant="contained"
               disabled={!stage2IncubatorId || startingStage2}
@@ -1413,7 +1423,7 @@ function TestWorkflowDialogBody({
                 <Button variant="contained" disabled={!ready} onClick={() => setPhase("enter-result")}>{t("testWorkflow.recordResult")}</Button>
               )
             ) : isEmOrAfterCleaning && !step.isFinalStep ? (
-              <Button variant="contained" disabled={!ready} onClick={advanceIncubationWindow}>{t("testWorkflow.advanceNextWindow")}</Button>
+              <Button variant="contained" disabled={!ready || closingWindow} onClick={advanceIncubationWindow}>{t("testWorkflow.advanceNextWindow")}</Button>
             ) : isBatchOrder ? (
               <Button variant="contained" disabled={!ready} onClick={() => setShowLocationGrid(true)}>{t("testWorkflow.recordResults")}</Button>
             ) : (

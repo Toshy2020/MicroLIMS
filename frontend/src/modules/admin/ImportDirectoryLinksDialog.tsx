@@ -154,11 +154,12 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
     <FloatingDialog
       open={open}
       onClose={handleClose}
+      busy={importing}
       maxWidth="md"
       title={t("importLinks.title")}
       actions={
         <>
-          <Button onClick={handleClose}>{tc("actions.close")}</Button>
+          <Button onClick={handleClose} disabled={importing}>{tc("actions.close")}</Button>
           <Button variant="outlined" onClick={handlePreview} disabled={previewing || !csvText.trim()}>
             {previewing ? t("importLinks.previewing") : t("importLinks.preview")}
           </Button>

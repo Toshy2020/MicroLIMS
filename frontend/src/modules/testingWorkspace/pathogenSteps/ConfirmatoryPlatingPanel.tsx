@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Box, Typography, Button, Stack, Alert,
   Checkbox, FormControlLabel, CircularProgress
@@ -76,6 +77,7 @@ export function ConfirmatoryPlatingPanel({ testOrderId, step, current, onSubmitt
   const [error, setError] = useState<string | null>(null);
   const [alreadyRecordedMessage, setAlreadyRecordedMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   // Set by the waiting screen when its countdown reaches zero.
   const [countdownReady, setCountdownReady] = useState(false);
   const handleReady = useCallback(() => setCountdownReady(true), []);

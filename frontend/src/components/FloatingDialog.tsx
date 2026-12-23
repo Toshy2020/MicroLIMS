@@ -36,6 +36,8 @@ interface FloatingDialogProps {
   disableRestoreFocus?: boolean;
   // Renders subHeader inside the scrollable body instead of fixing it above DialogContent.
   subHeaderScrolls?: boolean;
+  // Blocks Escape, backdrop and close-button dismissal while a write is in flight.
+  busy?: boolean;
 }
 
 // Every laboratory process opens as a modal/floating page - "No
@@ -55,7 +57,8 @@ export function FloatingDialog({
   onEntered,
   onExited,
   disableRestoreFocus,
-  subHeaderScrolls
+  subHeaderScrolls,
+  busy = false
 }: FloatingDialogProps) {
   return (
     <AppDialog
@@ -73,6 +76,7 @@ export function FloatingDialog({
       showClose
       mobileFullScreen
       benchFullScreen={benchFullScreen}
+      busy={busy}
       onEntered={onEntered}
       onExited={onExited}
       disableRestoreFocus={disableRestoreFocus}

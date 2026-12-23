@@ -61,6 +61,7 @@ export function VoidEquipmentDocumentDialog({ open, document, equipmentId, onClo
       open={open}
       title={t("equipment.docDialogs.void.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>

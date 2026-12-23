@@ -190,6 +190,7 @@ export function PrepareCryovialBatchDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={() => { if (!submitting) onClose(); }}
       maxWidth="md"
       paperSx={{ borderRadius: 2, p: 0.5 }}

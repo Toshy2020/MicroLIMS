@@ -229,6 +229,7 @@ export function TitrantStandardizationDialog({
     <>
       <FloatingDialog
         open={open && !signatureOpen}
+        busy={submitting}
         title={dialogTitle}
         onClose={submitting ? () => {} : onClose}
         maxWidth="md"

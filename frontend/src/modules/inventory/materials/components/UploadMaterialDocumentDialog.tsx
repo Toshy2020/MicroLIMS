@@ -93,6 +93,7 @@ export function UploadMaterialDocumentDialog({ open, materialId, onClose, onSucc
       open={open}
       title={t("materials.upload.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>{t("common.cancel")}</Button>

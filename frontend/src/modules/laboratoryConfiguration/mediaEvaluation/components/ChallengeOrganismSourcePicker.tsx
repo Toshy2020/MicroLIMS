@@ -9,6 +9,7 @@ import type { MaterialItem } from "../../../inventory/materials/types/materialTy
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
+import { useReportDialogWrite } from "../../../../components/DialogBusyContext";
 
 interface Props {
   challenge: MediaEvaluationChallenge;
@@ -41,6 +42,8 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
   const [thawBatchId, setThawBatchId] = useState<number | "">("");
   const [thawNotes, setThawNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  useReportDialogWrite(busy);
+  const inFlightRef = useRef(false);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -96,7 +99,8 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
 
   // value is "thaw:<thawEventId>" or "disk:<materialId>".
   const assign = async () => {
-    if (!selection) return;
+    if (!selection || inFlightRef.current || busy) return;
+    inFlightRef.current = true;
     setBusy(true);
     try {
       if (selection.startsWith("thaw:")) {
@@ -109,12 +113,14 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
     } catch (e) {
       onError(serverMessage(e) ?? t("mediaEvaluation.sourcePicker.errors.assign"));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const thawAndUse = async () => {
-    if (thawBatchId === "") return;
+    if (thawBatchId === "" || inFlightRef.current || busy) return;
+    inFlightRef.current = true;
     setBusy(true);
     try {
       await MediaEvaluationService.thawAndSelectVial(challenge.id, Number(thawBatchId), thawNotes.trim());
@@ -125,6 +131,7 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
     } catch (e) {
       onError(serverMessage(e) ?? t("mediaEvaluation.sourcePicker.errors.thaw"));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };

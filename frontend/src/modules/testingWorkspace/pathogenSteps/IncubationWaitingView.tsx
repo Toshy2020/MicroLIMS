@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import { Alert, Button, Stack } from "@mui/material";
 import { Trans } from "react-i18next";
 import { TestWorkflowService } from "../services/TestWorkflowService";
@@ -53,6 +54,7 @@ export function IncubationWaitingView({ testOrderId, step, current, onSubmitted,
   const [error, setError] = useState<string | null>(null);
   const [skipDialogOpen, setSkipDialogOpen] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  useReportDialogWrite(skipping);
   const { permissions } = useAuth();
   const canOverride = permissions.includes(PERMISSIONS.TEST_WORKFLOW_SUPERVISE);
   const alreadyOverridden = current?.incubationLock?.minimumDurationOverridden ?? false;
@@ -167,6 +169,7 @@ export function IncubationWaitingView({ testOrderId, step, current, onSubmitted,
 
       <ConfirmationDialog
         open={skipDialogOpen}
+        loading={skipping}
         message={t("pathogenSteps.waiting.skipConfirmMessage")}
         onConfirm={confirmSkipWait}
         onCancel={() => setSkipDialogOpen(false)}

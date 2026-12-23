@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box, Paper, Table, TableHead, TableRow, TableCell, TableBody, Select, MenuItem, Button, Alert,
   TextField, Typography, Stack,
@@ -8,6 +8,7 @@ import { PageHeader } from "../../../components/PageHeader";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../../components/DialogBusyContext";
 import { MediaEvaluationService } from "./services/MediaEvaluationService";
 import { serverMessage } from "../../../utils/errorMessage";
 import { CryovialService } from "../cryovials/services/CryovialService";
@@ -44,6 +45,10 @@ export function MediaEvaluationPage() {
   const [forms, setForms] = useState<Record<number, ChallengeFormState>>({});
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [sourceRefreshKey, setSourceRefreshKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const dialogBusy = useDialogBusyCounter();
+  const isBusy = saving || dialogBusy.busy;
 
   const loadList = () => MediaEvaluationService.getAll(statusFilter || undefined).then(setEvaluations);
   useEffect(() => { loadList(); }, [statusFilter]);
@@ -95,17 +100,25 @@ export function MediaEvaluationPage() {
 
   const recordIncubation = async (challenge: MediaEvaluationChallenge) => {
     const incubatorEquipmentId = forms[challenge.id]?.incubatorEquipmentId;
-    if (!incubatorEquipmentId) return;
+    if (!incubatorEquipmentId || savingRef.current || saving) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       await MediaEvaluationService.recordIncubation(challenge.id, Number(incubatorEquipmentId));
       setMessage({ text: t("mediaEvaluation.page.incubationRecorded"), ok: true });
       await refreshDetail();
     } catch (e) {
       setMessage({ text: serverMessage(e) ?? t("mediaEvaluation.page.incubationError"), ok: false });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
   const recordResult = async (challenge: MediaEvaluationChallenge) => {
+    if (savingRef.current || saving) return;
+    savingRef.current = true;
+    setSaving(true);
     const form = forms[challenge.id] ?? {};
     const payload: RecordResultPayload = {};
     if (selected?.evaluationType === "GrowthPromotion") {
@@ -125,6 +138,9 @@ export function MediaEvaluationPage() {
       await refreshDetail();
     } catch (e) {
       setMessage({ text: serverMessage(e) ?? t("mediaEvaluation.page.resultError"), ok: false });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -171,7 +187,8 @@ export function MediaEvaluationPage() {
 
       <FloatingDialog
         open={!!selected}
-        onClose={closeDetail}
+        busy={isBusy}
+        onClose={() => { if (!isBusy) closeDetail(); }}
         maxWidth="md"
         title={
           selected ? (
@@ -184,8 +201,10 @@ export function MediaEvaluationPage() {
             </Box>
           ) : null
         }
-        actions={<Button onClick={closeDetail}>{t("mediaEvaluation.page.close")}</Button>}
+        actions={<Button onClick={closeDetail} disabled={isBusy}>{t("mediaEvaluation.page.close")}</Button>}
       >
+        <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+        <DialogBusyStateContext.Provider value={isBusy}>
         {selected && (
           <>
               {photoRequirement.failed && (
@@ -259,7 +278,7 @@ export function MediaEvaluationPage() {
                             <MenuItem value=""><em>{t("mediaEvaluation.page.incubatorPlaceholder")}</em></MenuItem>
                             {incubators.map((i) => <MenuItem key={i.id} value={i.id}>{i.name}</MenuItem>)}
                           </Select>
-                          <Button size="small" variant="outlined" disabled={!form.incubatorEquipmentId} onClick={() => recordIncubation(c)}>{t("mediaEvaluation.page.recordIncubation")}</Button>
+                          <Button size="small" variant="outlined" disabled={saving || !form.incubatorEquipmentId} onClick={() => recordIncubation(c)}>{t("mediaEvaluation.page.recordIncubation")}</Button>
                         </Stack>
                       )}
 
@@ -324,7 +343,7 @@ export function MediaEvaluationPage() {
                               <MenuItem value="no">{t("mediaEvaluation.page.resultSummary.clear")}</MenuItem>
                             </Select>
                           )}
-                          <Button size="small" variant="contained" onClick={() => recordResult(c)}>{t("mediaEvaluation.page.recordResult")}</Button>
+                          <Button size="small" variant="contained" disabled={saving} onClick={() => recordResult(c)}>{t("mediaEvaluation.page.recordResult")}</Button>
                         </Box>
                       )}
                       <Box sx={{ mt: 1.5 }}>
@@ -342,6 +361,8 @@ export function MediaEvaluationPage() {
               </Stack>
           </>
         )}
+        </DialogBusyStateContext.Provider>
+        </DialogBusyContext.Provider>
       </FloatingDialog>
     </>
   );

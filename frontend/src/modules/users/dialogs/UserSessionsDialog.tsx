@@ -146,12 +146,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
     <>
       <FloatingDialog
         open={open}
+        busy={revoking || revokingDevice}
         onClose={onClose}
         maxWidth="md"
         title={t("sessions.title", { username: user?.username ?? "" })}
         actions={
           <>
-            <Button onClick={onClose}>{tc("actions.close")}</Button>
+            <Button onClick={onClose} disabled={revoking || revokingDevice}>{tc("actions.close")}</Button>
             <Button
               variant="contained"
               color="error"

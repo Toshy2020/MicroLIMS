@@ -105,6 +105,7 @@ export function SupersedeEquipmentDocumentDialog({ open, document, equipmentId, 
       open={open}
       title={t("equipment.docDialogs.supersede.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>

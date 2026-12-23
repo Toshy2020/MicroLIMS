@@ -160,6 +160,7 @@ export const NewQualificationDialog: React.FC<NewQualificationDialogProps> = ({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       title={isRequalification ? t("newDialog.titleRequalify") : t("newDialog.titleNew")}
       onClose={onClose}
       maxWidth="sm"

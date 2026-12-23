@@ -199,6 +199,7 @@ export function RaiseDeviationButton({
 
       <FloatingDialog
         open={open}
+        busy={submitting}
         onClose={handleClose}
         title={t("raiseDeviation.dialogTitle")}
         maxWidth="sm"

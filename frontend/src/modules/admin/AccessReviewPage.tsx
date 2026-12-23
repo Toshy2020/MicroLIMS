@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert, Box, Button, Chip, FormControlLabel, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography
@@ -52,6 +52,10 @@ export function AccessReviewPage() {
   const [action, setAction] = useState<FindingAction>("NoChange");
   const [note, setNote] = useState("");
   const [findingError, setFindingError] = useState<string | null>(null);
+  const [generateSaving, setGenerateSaving] = useState(false);
+  const generateInFlightRef = useRef(false);
+  const [findingSaving, setFindingSaving] = useState(false);
+  const findingInFlightRef = useRef(false);
 
   const [signing, setSigning] = useState(false);
   const meaning = useSignatureMeaning(signing ? "AccessReviewSigned" : null);
@@ -69,6 +73,9 @@ export function AccessReviewPage() {
   };
 
   const generate = async () => {
+    if (generateInFlightRef.current || generateSaving) return;
+    generateInFlightRef.current = true;
+    setGenerateSaving(true);
     setGenerateError(null);
     try {
       const created = await AccessReviewService.generate(periodLabel.trim(), reason.trim());
@@ -78,6 +85,9 @@ export function AccessReviewPage() {
       loadList();
     } catch (e) {
       setGenerateError(messageOf(e, t("accessReview.generateError")));
+    } finally {
+      generateInFlightRef.current = false;
+      setGenerateSaving(false);
     }
   };
 
@@ -98,7 +108,10 @@ export function AccessReviewPage() {
   };
 
   const saveFinding = async () => {
-    if (!detail || !findingFor) return;
+    if (!detail || !findingFor || findingInFlightRef.current || findingSaving) return;
+    findingInFlightRef.current = true;
+    setFindingSaving(true);
+    setFindingError(null);
     try {
       await AccessReviewService.addFinding(detail.id, {
         userId: findingFor.userId, kind, detail: findingDetail.trim(), action, note: note.trim() || undefined
@@ -109,6 +122,9 @@ export function AccessReviewPage() {
       loadList();
     } catch (e) {
       setFindingError(messageOf(e, t("accessReview.findingError")));
+    } finally {
+      findingInFlightRef.current = false;
+      setFindingSaving(false);
     }
   };
 
@@ -330,13 +346,14 @@ export function AccessReviewPage() {
 
       <FloatingDialog
         open={generating}
-        onClose={() => setGenerating(false)}
+        busy={generateSaving}
+        onClose={() => { if (!generateSaving) setGenerating(false); }}
         maxWidth="xs"
         title={t("accessReview.generateTitle")}
         actions={
           <>
-            <Button onClick={() => setGenerating(false)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" onClick={generate} disabled={!reason.trim()}>{t("accessReview.generateButton")}</Button>
+            <Button onClick={() => setGenerating(false)} disabled={generateSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" onClick={generate} disabled={generateSaving || !reason.trim()}>{t("accessReview.generateButton")}</Button>
           </>
         }
       >
@@ -350,13 +367,14 @@ export function AccessReviewPage() {
 
       <FloatingDialog
         open={Boolean(findingFor)}
-        onClose={() => setFindingFor(null)}
+        busy={findingSaving}
+        onClose={() => { if (!findingSaving) setFindingFor(null); }}
         maxWidth="xs"
         title={t("accessReview.findingFor", { username: findingFor?.username ?? "" })}
         actions={
           <>
-            <Button onClick={() => setFindingFor(null)}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" onClick={saveFinding} disabled={!findingDetail.trim() || (action === "ChangeRequested" && !note.trim())}>{t("accessReview.recordFinding")}</Button>
+            <Button onClick={() => setFindingFor(null)} disabled={findingSaving}>{tc("actions.cancel")}</Button>
+            <Button variant="contained" onClick={saveFinding} disabled={findingSaving || !findingDetail.trim() || (action === "ChangeRequested" && !note.trim())}>{t("accessReview.recordFinding")}</Button>
           </>
         }
       >

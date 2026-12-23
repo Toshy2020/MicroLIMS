@@ -37,7 +37,9 @@
   "dialog": {
     "close": "Close",
     "closeDialog": "Close dialog",
-    "confirmTitle": "Confirm"
+    "confirmTitle": "Confirm",
+    "noAnswerWarning": "No answer from the server yet. The record may already be saved. You can keep waiting, or reload the page and check the record before you try again.",
+    "reloadPage": "Reload page"
   },
   "table": {
     "sortBy": "Sort by",

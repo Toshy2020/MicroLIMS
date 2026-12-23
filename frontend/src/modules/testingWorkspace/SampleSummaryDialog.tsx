@@ -11,6 +11,7 @@ import TimelineOutlinedIcon from "@mui/icons-material/TimelineOutlined";
 import { Link } from "react-router-dom";
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../components/DialogBusyContext";
 import { RecordChangedBanner } from "../../components/RecordChangedBanner";
 import { noteOwnSave } from "../../hooks/useRecordChanged";
 import { Ltr } from "../../components/Ltr";
@@ -200,6 +201,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [confirmingClose, setConfirmingClose] = useState(false);
   const [investigations, setInvestigations] = useState<OosInvestigationListItemDto[]>([]);
   const [openingInvestigation, setOpeningInvestigation] = useState(false);
+  const dialogBusy = useDialogBusyCounter();
   const [openInvestigationError, setOpenInvestigationError] = useState<string | null>(null);
   const [retainedSample, setRetainedSample] = useState<RetainedSampleSummaryDto | null>(null);
   const [retainedLoadError, setRetainedLoadError] = useState<string | null>(null);
@@ -637,13 +639,18 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     return isCombinedEligible || hasEligibleSection;
   }, [summary]);
 
+  const isBusy = openingInvestigation || dialogBusy.busy || exceptions.pending.size > 0;
+
   return (
     <>
       <FloatingDialog
         open={open && !confirmingReview && !confirmingDecision}
+        busy={isBusy}
         title={t("sampleSummary.dialog.title")}
-        onClose={requestClose}
+        onClose={() => { if (!isBusy) requestClose(); }}
       >
+        <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+        <DialogBusyStateContext.Provider value={isBusy}>
         {open && summary?.sampleId === sampleId && (
           <RecordChangedBanner type="sample" id={sampleId} dirty={dirty} onReload={() => {
             setReloadCount((count) => count + 1);
@@ -1009,6 +1016,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             </Box>
           </Stack>
         )}
+        </DialogBusyStateContext.Provider>
+        </DialogBusyContext.Provider>
       </FloatingDialog>
 
       <ConfirmationDialog

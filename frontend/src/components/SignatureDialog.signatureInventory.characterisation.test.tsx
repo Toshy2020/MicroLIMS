@@ -174,7 +174,7 @@ it("gates on trimmed controlled text, keeps it on refusal, and clears only local
   expect(fields().queryByText(failure)).toBeNull();
 });
 
-it("GMP RISK (pinned): forwards all four dismissals while a shared signature is pending", async () => {
+it("blocks all four dismissals and disables Cancel and Close while a shared signature is pending (G62)", async () => {
   const user = userEvent.setup();
   let finish!: () => void;
   const pending = new Promise<void>(resolve => { finish = resolve; });
@@ -187,17 +187,16 @@ it("GMP RISK (pinned): forwards all four dismissals while a shared signature is 
   expect(busy()).toHaveProperty("disabled", true);
   await user.type(fields().getByLabelText(/^Password/), "{Enter}");
   expect(confirm).toHaveBeenCalledOnce();
-  expect(fields().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", false);
-  await user.click(fields().getByRole("button", { name: "Cancel" }));
-  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(fields().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Close dialog" })).toHaveProperty("disabled", true);
   await user.keyboard("{Escape}");
-  expect(cancel).toHaveBeenCalledTimes(2);
+  expect(cancel).not.toHaveBeenCalled();
   await user.click(modal().parentElement!);
-  expect(cancel).toHaveBeenCalledTimes(3);
-  await user.click(fields().getByRole("button", { name: "Close dialog" }));
-  expect(cancel).toHaveBeenCalledTimes(4);
+  expect(cancel).not.toHaveBeenCalled();
   await act(() => finish());
   expect(sign()).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", false);
+  expect(fields().getByRole("button", { name: "Close dialog" })).toHaveProperty("disabled", false);
 });
 
 it.each([

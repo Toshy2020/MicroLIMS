@@ -51,6 +51,7 @@ export function DestroyCryovialDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={() => { if (!submitting) onCancel(); }}
       maxWidth="sm"
       paperSx={{ borderRadius: 2, p: 0.5 }}

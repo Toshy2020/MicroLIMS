@@ -211,6 +211,7 @@ export function RegisterEquipmentDialog({
     <FloatingDialog
       open={open}
       onClose={onClose}
+      busy={saving}
       maxWidth="md"
       titleSx={{ pb: 1.5 }}
       title={

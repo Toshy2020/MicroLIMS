@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Typography, Button, Stack, Alert, AlertTitle, Box,
   List, ListItem,
@@ -58,6 +59,7 @@ export function BrothStepPanel({ testOrderId, step, current, onSubmitted }: Prop
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  useReportDialogWrite(saving);
 
   const [confirmationDialog, setConfirmationDialog] = useState<{
     open: boolean;
@@ -335,6 +337,7 @@ export function BrothStepPanel({ testOrderId, step, current, onSubmitted }: Prop
       {/* Entry Point B — Sibling Confirmation Dialog */}
       <FloatingDialog
         open={confirmationDialog.open}
+        busy={saving}
         maxWidth="sm"
         onClose={() => setConfirmationDialog((prev) => ({ ...prev, open: false }))}
         titleSx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}
@@ -348,6 +351,7 @@ export function BrothStepPanel({ testOrderId, step, current, onSubmitted }: Prop
           <>
             <Button
               variant="outlined"
+              disabled={saving}
               onClick={() => setConfirmationDialog((prev) => ({ ...prev, open: false }))}
             >
               {t("pathogenSteps.broth.cancel")}

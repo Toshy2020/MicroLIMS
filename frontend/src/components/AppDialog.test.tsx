@@ -214,7 +214,8 @@ describe("AppDialog dismissal and busy state", () => {
     );
 
     const dialog = screen.getByRole("dialog", { name: "Saving" });
-    expect(dialog.getAttribute("aria-busy")).toBe("true");
+    expect(dialog.getAttribute("aria-busy")).toBeNull();
+    expect(dialog.querySelector(".MuiDialogContent-root")?.getAttribute("aria-busy")).toBe("true");
     expect(within(dialog).getByText("Still visible while busy")).toBeTruthy();
 
     const closeButton = within(dialog).getByRole("button", { name: "Close dialog" }) as HTMLButtonElement;

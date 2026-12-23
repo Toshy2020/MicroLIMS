@@ -60,6 +60,7 @@ export function ReturnToAnalystDialog({
     <FloatingDialog
       open={open}
       onClose={handleCancel}
+      busy={submitting}
       maxWidth="sm"
       paperSx={{ borderRadius: 2.5, p: 1 }}
       titleSx={{ display: "flex", alignItems: "center", gap: 1.25, pb: 1 }}

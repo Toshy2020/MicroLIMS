@@ -114,6 +114,7 @@ export function HplcMethodDialog({
     <>
       <FloatingDialog
         open={open}
+        busy={saving}
         title={
           editingId
             ? t("hplcMethod.dialog.editTitle", { tech: isGc ? "GC" : "HPLC", name: form.name || loadedEntity?.name || "" })

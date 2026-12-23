@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import { StatusBadge } from "../../../../components/StatusBadge";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../../../components/DialogBusyContext";
 import { MediaEvaluationService } from "../../mediaEvaluation/services/MediaEvaluationService";
 import { serverMessage } from "../../../../utils/errorMessage";
 import type {
@@ -59,6 +60,10 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
   const [forms, setForms] = useState<Record<number, ChallengeFormState>>({});
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [sourceRefreshKey, setSourceRefreshKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const dialogBusy = useDialogBusyCounter();
+  const isBusy = saving || dialogBusy.busy;
   const { failed: failedLists, fail, reset: resetFailures } = useLoadFailures();
 
   const loadData = async () => {
@@ -150,17 +155,25 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
 
   const recordIncubation = async (challenge: MediaEvaluationChallenge) => {
     const incubatorEquipmentId = forms[challenge.id]?.incubatorEquipmentId;
-    if (!incubatorEquipmentId) return;
+    if (!incubatorEquipmentId || savingRef.current || saving) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       await MediaEvaluationService.recordIncubation(challenge.id, Number(incubatorEquipmentId));
       setMessage({ text: t("media.evaluationWorkflowDialog.incubationRecorded"), ok: true });
       await refreshDetail();
     } catch (e) {
       setMessage({ text: serverMessage(e) ?? t("media.evaluationWorkflowDialog.incubationError"), ok: false });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
   const recordResult = async (challenge: MediaEvaluationChallenge) => {
+    if (savingRef.current || saving) return;
+    savingRef.current = true;
+    setSaving(true);
     const form = forms[challenge.id] ?? {};
     const payload: RecordResultPayload = {};
     if (evaluation?.evaluationType === "GrowthPromotion") {
@@ -187,6 +200,9 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
       await refreshDetail();
     } catch (e) {
       setMessage({ text: serverMessage(e) ?? t("media.evaluationWorkflowDialog.resultError"), ok: false });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -203,7 +219,8 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
   return (
     <FloatingDialog
       open={open}
-      onClose={onClose}
+      busy={isBusy}
+      onClose={() => { if (!isBusy) onClose(); }}
       maxWidth="md"
       titleSx={{ pb: 1 }}
       title={
@@ -226,11 +243,13 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
         ) : null
       }
       actions={
-        <Button onClick={onClose} variant="outlined">
+        <Button onClick={onClose} variant="outlined" disabled={isBusy}>
           {t("media.evaluationWorkflowDialog.close")}
         </Button>
       }
     >
+      <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+      <DialogBusyStateContext.Provider value={isBusy}>
       {evaluation && (
         <>
             <LoadFailuresAlert failed={failedLists} sx={{ mb: 2 }} />
@@ -395,7 +414,7 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
                           <Button
                             size="small"
                             variant="contained"
-                            disabled={!form.incubatorEquipmentId}
+                            disabled={saving || !form.incubatorEquipmentId}
                             onClick={() => recordIncubation(c)}
                             color="primary"
                           >
@@ -566,6 +585,7 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
                           <Button
                             size="small"
                             variant="contained"
+                            disabled={saving}
                             onClick={() => recordResult(c)}
                             color="primary"
                           >
@@ -589,6 +609,8 @@ export function MediaEvaluationWorkflowDialog({ open, evaluationId, onClose, onU
             </Stack>
         </>
       )}
+      </DialogBusyStateContext.Provider>
+      </DialogBusyContext.Provider>
     </FloatingDialog>
   );
 }

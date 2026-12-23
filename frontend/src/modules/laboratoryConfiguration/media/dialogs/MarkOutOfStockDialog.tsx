@@ -51,6 +51,7 @@ export function MarkOutOfStockDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={onClose}
       maxWidth="xs"
       titleSx={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 1 }}

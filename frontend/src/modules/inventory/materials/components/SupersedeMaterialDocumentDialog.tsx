@@ -93,6 +93,7 @@ export function SupersedeMaterialDocumentDialog({ open, document, materialId, on
       open={open}
       title={t("materials.supersede.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>{t("common.cancel")}</Button>

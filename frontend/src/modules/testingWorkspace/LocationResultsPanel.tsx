@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
+import { useReportDialogWrite } from "../../components/DialogBusyContext";
 import { serverMessage } from "./benchSave";
 import { TestWorkflowService } from "./services/TestWorkflowService";
 import type { CurrentStepResponse, CurrentStepLocationItem } from "./types/testWorkflowTypes";
@@ -61,6 +62,8 @@ export function LocationResultsPanel({
   const { t } = useTranslation("testingWorkspace");
   const locations = current.locations ?? [];
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
+  const inFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const [values, setValues] = useState<Record<number, { value: string; text: string }>>(() => {
@@ -89,6 +92,7 @@ export function LocationResultsPanel({
   };
 
   const handleSubmit = async () => {
+    if (inFlightRef.current || submitting) return;
     setError(null);
     for (const loc of locations) {
       const entry = values[loc.sampleLocationId];
@@ -105,6 +109,7 @@ export function LocationResultsPanel({
       }
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       const payload = locations.map((loc) => {
@@ -125,6 +130,7 @@ export function LocationResultsPanel({
     } catch (err: unknown) {
       setError(serverMessage(err) ?? t("locationGrid.panel.recordFailed"));
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };

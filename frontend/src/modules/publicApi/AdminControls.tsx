@@ -85,7 +85,7 @@ export function ActionDialog({ title, onClose, onSave, children, disabled, actio
       setBusy(false);
     }
   }
-  return <FloatingDialog open title={title} onClose={() => { if (!busy) onClose(); }}
+  return <FloatingDialog open busy={busy} title={title} onClose={() => { if (!busy) onClose(); }}
     onEntered={destructive ? () => cancelRef.current?.focus() : undefined} actions={<>
     <Button ref={cancelRef} autoFocus={destructive} disabled={busy} onClick={onClose}>{t("cancel")}</Button>
     <Button form={id} type="submit" variant="contained" color={destructive ? "error" : "primary"} disabled={disabled} loading={busy}>{action ?? t("save")}</Button>

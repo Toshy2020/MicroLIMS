@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Box,
   Button,
@@ -44,6 +44,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     if (open) {
@@ -51,6 +52,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
       setComment("");
       setReason("");
       setError(null);
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }, [open, actionType]);
@@ -102,7 +104,8 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
     (!isReasonRequired || reason.trim().length > 0);
 
   const handleConfirm = async () => {
-    if (!isValid || submitting) return;
+    if (!isValid || submitting || inFlightRef.current) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -146,6 +149,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
       setError(msg);
       setPassword("");
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -159,6 +163,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
       onClose={onClose}
       maxWidth="xs"
       dividers
+      busy={submitting}
       actions={
         <>
           <Button onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
@@ -229,7 +234,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
             required
             autoFocus={!isReasonRequired}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && isValid) handleConfirm();
+              if (e.key === "Enter" && isValid && !submitting && !inFlightRef.current) void handleConfirm();
             }}
           />
         )}

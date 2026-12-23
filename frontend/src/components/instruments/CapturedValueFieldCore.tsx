@@ -23,6 +23,7 @@ import SensorsIcon from "@mui/icons-material/Sensors";
 import EditNoteIcon from "@mui/icons-material/EditNote";
 import BalanceIcon from "@mui/icons-material/Scale";
 import { useTranslation } from "../../i18n";
+import { useReportDialogWrite } from "../DialogBusyContext";
 import { getErrorMessage } from "../../utils/errorMessage";
 import {
   instrumentService,
@@ -136,6 +137,8 @@ export function CapturedValueFieldCore({
   const [portConnected, setPortConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [readingBusy, setReadingBusy] = useState(false);
+  const [pendingFrames, setPendingFrames] = useState(0);
+  useReportDialogWrite(pendingFrames > 0);
 
   const portRef = useRef<WebSerialPort | null>(null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
@@ -248,6 +251,7 @@ export function CapturedValueFieldCore({
 
   const handleIncomingFrame = useCallback(async (rawFrame: string, equipId: number) => {
     setReadingBusy(true);
+    setPendingFrames((c) => c + 1);
     try {
       const reading = await instrumentService.submitFrame(equipId, { frameText: rawFrame });
       setRecentReadings((prev) => [reading, ...prev.filter((r) => r.id !== reading.id)].slice(0, 20));
@@ -255,6 +259,7 @@ export function CapturedValueFieldCore({
     } catch (err: unknown) {
       setCaptureError(getErrorMessage(err, t("captureField.errors.submitFrameFailed")));
     } finally {
+      setPendingFrames((c) => Math.max(0, c - 1));
       setReadingBusy(false);
     }
   }, [applyReading, t]);

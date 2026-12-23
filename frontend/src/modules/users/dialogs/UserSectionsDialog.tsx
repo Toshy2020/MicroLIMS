@@ -194,6 +194,7 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
   return (
     <FloatingDialog
       open={open}
+      busy={saving}
       onClose={onClose}
       maxWidth="md"
       title={t("sections.title", { name: user?.fullName ?? "" })}

@@ -116,6 +116,7 @@ export function ManualEntryDialog({ open, onClose, onCreated }: { open: boolean;
   return (
     <FloatingDialog
       open={open}
+      busy={busy}
       title={targetType === "Water" ? t("manualEntry.titleWater") : t("manualEntry.titleAfterCleaning")}
       onClose={onClose}
       maxWidth="sm"

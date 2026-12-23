@@ -174,6 +174,7 @@ function StorageDialog({ lot, entry, onClose, onDone }: { lot: any; entry?: Entr
   return (
     <FloatingDialog
       open
+      busy={submitting}
       maxWidth="sm"
       onClose={() => { if (!submitting) onClose(); }}
       title={entry ? t("media.storagePanel.moveTitle") : t("media.storagePanel.addTitle")}

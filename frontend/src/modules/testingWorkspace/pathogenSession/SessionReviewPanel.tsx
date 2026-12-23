@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Box,
   Typography,
@@ -227,6 +228,7 @@ export function SessionReviewPanel({ session, onSessionCompleted, onBackToMatrix
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   const [error, setError] = useState<string | null>(null);
   const [expandedCells, setExpandedCells] = useState<Set<string>>(new Set());
 
@@ -355,7 +357,7 @@ export function SessionReviewPanel({ session, onSessionCompleted, onBackToMatrix
         <Alert
           severity="warning"
           action={
-            <Button color="inherit" size="small" onClick={onBackToMatrix} disabled={isSessionCompleted}>
+            <Button color="inherit" size="small" onClick={onBackToMatrix} disabled={isSessionCompleted || submitting}>
               {t("pathogenSession.review.editMatrix")}
             </Button>
           }
@@ -420,7 +422,7 @@ export function SessionReviewPanel({ session, onSessionCompleted, onBackToMatrix
               variant="outlined"
               size="small"
               onClick={onBackToMatrix}
-              disabled={isSessionCompleted}
+              disabled={isSessionCompleted || submitting}
               sx={{ fontWeight: 600 }}
             >
               {t("pathogenSession.review.modifyMatrix")}

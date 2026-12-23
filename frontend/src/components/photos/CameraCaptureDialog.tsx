@@ -260,6 +260,7 @@ export function CameraCaptureDialog({
     <FloatingDialog
       open={open}
       onClose={handleClose}
+      busy={submitting}
       title={t("photos.captureDialogTitle")}
       maxWidth="sm"
       benchFullScreen

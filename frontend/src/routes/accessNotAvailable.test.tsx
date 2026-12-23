@@ -747,7 +747,7 @@ describe("G16 accurate server-aligned rules (1.3-A1..A4)", () => {
 
     render(<AppShell initialEntry="/document-control" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Document Control Dashboard" })).toBeTruthy();
-    expect(await screen.findByText("No recent audit events.")).toBeTruthy();
+    expect(await screen.findByText("Recent audit activity is shown to reviewers, section heads and users with audit access.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "All Events" })).toBeNull();
   });
 

@@ -116,7 +116,7 @@ export function ErpMappingPage() {
         ]}
         rowActions={row => [{ label: t("erp.editMapping"), onClick: () => open(kind, row) }]} />
     </Stack>)}
-    {editor && <FloatingDialog open title={t(`erp.${editor.kind}`)} onClose={() => { if (!saving) setEditor(undefined); }}
+    {editor && <FloatingDialog open busy={saving} title={t(`erp.${editor.kind}`)} onClose={() => { if (!saving) setEditor(undefined); }}
       actions={<>
         <Button autoFocus disabled={saving} onClick={() => { setEditor(undefined); setRevision(value => value + 1); }}>{common("actions.cancel")}</Button>
         <Button form="erp-mapping-form" loading={saving} variant="contained" type="submit">{common("actions.save")}</Button>

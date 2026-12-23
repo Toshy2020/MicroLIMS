@@ -1,12 +1,15 @@
-import { useId, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
+  Alert,
   Box,
+  Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   IconButton,
+  Stack,
   Tooltip,
   useMediaQuery,
   useTheme
@@ -15,8 +18,13 @@ import type { DialogProps, SxProps, Theme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "../i18n";
 import { BENCH_MIN_TARGET } from "../theme/benchTheme";
+import { reloadPage } from "./dialogPageReload";
+import { appDialogStack } from "./dialogStack";
 
 const OFFICE_MIN_TARGET = 24;
+const SAVE_STALL_MS = 30_000;
+
+const DialogDepthContext = createContext(0);
 
 export interface AppDialogProps {
   open: boolean;
@@ -112,11 +120,62 @@ export function AppDialog({
   const titleId = useId();
   const titleBarId = useId();
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const paperRef = useRef<HTMLDivElement | null>(null);
+  const dialogId = useMemo(() => Symbol("AppDialog"), []);
+  const parentDepth = useContext(DialogDepthContext);
+  const depth = parentDepth + 1;
+  const [stalled, setStalled] = useState(false);
 
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const isBench = Boolean(theme.custom?.bench);
   const fullScreen = (mobileFullScreen && isMobile) || (isBench && benchFullScreen);
   const minCloseTarget = isBench ? BENCH_MIN_TARGET : OFFICE_MIN_TARGET;
+
+  useEffect(() => {
+    if (!open) return;
+    appDialogStack.push(dialogId, depth);
+    return () => appDialogStack.pop(dialogId);
+  }, [open, dialogId, depth]);
+
+  const topDialogId = useSyncExternalStore(appDialogStack.subscribe, appDialogStack.getTopId, () => undefined);
+  const isTopDialog = open && topDialogId === dialogId;
+
+  // Writes on apiClient have no client timeout. A saving dialog is never closed
+  // before the server answers; after 30s while this dialog is the top one, warn
+  // politely and offer a page reload (which discards any pending response).
+  useEffect(() => {
+    if (!open || !busy || !isTopDialog) {
+      setStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setStalled(true), SAVE_STALL_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, busy, isTopDialog]);
+
+  // Disabling the focused submit/sign button while saving can drop focus to <body>
+  // or leave it on a disabled input. Move focus to THIS dialog's paper only when
+  // this dialog is the top one and focus is not inside another dialog.
+  useEffect(() => {
+    if (!open || !busy || !isTopDialog) return;
+    const ensureFocusInside = () => {
+      if (appDialogStack.getTopId() !== dialogId) return;
+      const paper = paperRef.current;
+      if (!paper) return;
+      const active = document.activeElement;
+      const insideAnyDialog =
+        active instanceof Element && Boolean(active.closest('[role="dialog"], [role="alertdialog"]'));
+      if (insideAnyDialog && !paper.contains(active)) return;
+      const isDisabled =
+        active instanceof Element &&
+        (active.hasAttribute("disabled") || active.getAttribute("aria-disabled") === "true");
+      if (!active || active === document.body || isDisabled || !paper.contains(active)) {
+        paper.focus();
+      }
+    };
+    ensureFocusInside();
+    const timer = window.setTimeout(ensureFocusInside, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, busy, isTopDialog, dialogId]);
 
   const handleDialogClose = (event: object, reason: "backdropClick" | "escapeKeyDown") => {
     if ("stopPropagation" in event && typeof event.stopPropagation === "function") {
@@ -167,6 +226,7 @@ export function AppDialog({
   ];
 
   return (
+    <DialogDepthContext.Provider value={depth}>
     <Dialog
       open={open}
       onClose={handleDialogClose}
@@ -180,7 +240,7 @@ export function AppDialog({
       onClick={(e) => e.stopPropagation()}
       slotProps={{
         paper: {
-          "aria-busy": busy || undefined,
+          ref: paperRef,
           sx: paperSxList
         },
         transition: {
@@ -262,9 +322,22 @@ export function AppDialog({
       {hasSubHeader && !subHeaderScrolls && (
         <Box sx={{ flexShrink: 0 }}>{subHeader}</Box>
       )}
+      <Box aria-live="polite" sx={{ flexShrink: 0 }}>
+        {stalled && (
+          <Alert severity="warning" role="presentation" sx={{ mx: 3, mt: 1.5, mb: 0 }}>
+            <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
+              <Box component="span">{t("dialog.noAnswerWarning")}</Box>
+              <Button size="small" variant="outlined" color="inherit" onClick={reloadPage}>
+                {t("dialog.reloadPage")}
+              </Button>
+            </Stack>
+          </Alert>
+        )}
+      </Box>
       <DialogContent
         ref={contentRef}
         dividers={dividers}
+        aria-busy={busy || undefined}
         // break-word, not anywhere: "anywhere" lets a wide result table shrink its columns to single letters.
         sx={{ minWidth: 0, overflowWrap: "break-word" }}
       >
@@ -277,5 +350,6 @@ export function AppDialog({
         </DialogActions>
       )}
     </Dialog>
+    </DialogDepthContext.Provider>
   );
 }

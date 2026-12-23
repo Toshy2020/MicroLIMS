@@ -174,8 +174,8 @@ export function HplcReviewPanel({ parameter, testOrderId }: HplcReviewPanelProps
               components={{ ltr: <Ltr>{null}</Ltr> }}
             />
           </Typography>
-          <StatusBadge status="Prepared" label={t("review.assay.basis", { basis: assayCalc.basis })} />
-          <StatusBadge status="Draft" label={assayCalc.quantity === "AmountPerUnit" ? t("review.assay.amountPerUnit") : t("review.assay.assayPercent")} />
+          <StatusBadge status="Prepared" label={t("review.assay.basis", { basis: assayCalc.basis })} icon={null} />
+          <StatusBadge status="Draft" label={assayCalc.quantity === "AmountPerUnit" ? t("review.assay.amountPerUnit") : t("review.assay.assayPercent")} icon={null} />
         </Box>
 
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>

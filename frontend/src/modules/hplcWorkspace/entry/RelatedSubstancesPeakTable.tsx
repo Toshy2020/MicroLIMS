@@ -349,12 +349,12 @@ export function RelatedSubstancesPeakTable({
                 label={t("entry.rsPeakTable.requiredBadge", { count: requiredReplicates })}
               />
             )}
-            <StatusBadge status="Pending" label={t("entry.rsPeakTable.enteredBadge", { count: replicates.length })} />
+            <StatusBadge status="Pending" label={t("entry.rsPeakTable.enteredBadge", { count: replicates.length })} icon={null} />
             {method?.referenceSolutionPercent != null && (
-              <StatusBadge status="Assigned" label={t("entry.rsPeakTable.referenceBadge", { percent: method.referenceSolutionPercent })} />
+              <StatusBadge status="Assigned" label={t("entry.rsPeakTable.referenceBadge", { percent: method.referenceSolutionPercent })} icon={null} />
             )}
             {method?.disregardLimitPercent != null && (
-              <StatusBadge status="Assigned" label={t("entry.rsPeakTable.disregardBadge", { percent: method.disregardLimitPercent })} />
+              <StatusBadge status="Assigned" label={t("entry.rsPeakTable.disregardBadge", { percent: method.disregardLimitPercent })} icon={null} />
             )}
           </Box>
           <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>

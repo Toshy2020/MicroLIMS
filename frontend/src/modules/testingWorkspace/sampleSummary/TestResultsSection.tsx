@@ -9,6 +9,7 @@ import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { useActionAvailability } from "../../../hooks/useActionAvailability";
 import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
+import { isKnownStatus } from "../../../theme/statusTokens";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import type { EvidencePhotoItem } from "../../../services/evidencePhotoService";
@@ -198,7 +199,11 @@ export function TestResultsSection({
                     />
                   )}
                   {order.workflowStateDisplay ? (
-                    <ToneBadge tone="pending" icon={null} label={order.workflowStateDisplay} />
+                    isKnownStatus(order.workflowStateDisplay) ? (
+                      <StatusBadge status={order.workflowStateDisplay} />
+                    ) : (
+                      <ToneBadge tone="pending" icon={null} wrap label={order.workflowStateDisplay} />
+                    )
                   ) : (
                     <StatusBadge status={order.status} />
                   )}

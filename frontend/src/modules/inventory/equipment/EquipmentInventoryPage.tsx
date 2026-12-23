@@ -400,7 +400,7 @@ export function EquipmentInventoryPage() {
     },
     {
       key: "sectionId", label: t("equipment.page.columns.laboratory"), sortable: true, sortValue: (eq) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "" : ""),
-      render: (eq) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "—" : <StatusBadge status="OnHold" label={t("equipment.status.unassigned")} />)
+      render: (eq) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "—" : <StatusBadge status="OnHold" shape="warning" label={t("equipment.status.unassigned")} />)
     },
     { key: "status", label: t("equipment.page.columns.status"), sortable: true, render: (eq) => <StatusBadge status={eq.status} label={t(`equipment.status.${eq.status}`)} /> }
   ];

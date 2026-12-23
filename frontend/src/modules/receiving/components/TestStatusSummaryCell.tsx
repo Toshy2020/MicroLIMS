@@ -294,7 +294,7 @@ export function TestStatusSummaryCell({ sample, onTestClick, onViewAllTests, onP
                       <FiberManualRecordIcon sx={{ fontSize: 11, color }} />
                     )}
                     <Typography sx={{ fontSize: 12, fontWeight: 600, color }}>
-                      <StatusBadge status={effectiveStatus} />
+                      <StatusBadge status={effectiveStatus} icon={null} />
                     </Typography>
                   </Box>
                 </ListItemButton>

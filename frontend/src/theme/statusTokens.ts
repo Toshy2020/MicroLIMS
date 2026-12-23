@@ -316,6 +316,8 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Assessed: "info",
   LabReported: "info",
   Assayed: "info",
+  ReviewerVerified: "info",
+  PlanApproved: "info",
 
   // ended (BlockOutlined)
   Closed: "ended",

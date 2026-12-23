@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { Button, ThemeProvider } from "@mui/material";
 import StarOutlineIcon from "@mui/icons-material/StarOutlineOutlined";
+import { i18n } from "../i18n";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
 import { getTheme } from "../theme";
 import {
@@ -67,8 +68,9 @@ vi.mock("../modules/laboratoryConfiguration/items/services/ItemStmService", () =
   ItemStmService: { getForItem: vi.fn().mockResolvedValue({ status: "NotLinked" }) }
 }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await i18n.changeLanguage("en");
 });
 
 beforeEach(() => {
@@ -206,7 +208,7 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "ReturnedForCorrection": ["action", "attention"],
   "Open": ["action", "attention"],
   "AuthorResponded": ["info", "info"],
-  "ReviewerVerified": ["purple", "waiting"],
+  "ReviewerVerified": ["purple", "info"],
   "Resolved": ["notDetected", "done"],
   "Pass": ["notDetected", "done"],
   "Fail": ["detected", "failed"],
@@ -253,7 +255,7 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "Investigation": ["purple", "waiting"],
   "LabConcluded": ["action", "info"],
   "Plan": ["info", "info"],
-  "PlanApproved": ["purple", "waiting"],
+  "PlanApproved": ["purple", "info"],
   "CompletionVerified": ["action", "info"],
   "Proposed": ["info", "info"],
   "Assessed": ["action", "info"],
@@ -294,6 +296,76 @@ const EXPECTED_ICON_TESTID_BY_SHAPE: Record<StatusShape, string> = {
   info: "InfoOutlinedIcon",
   waiting: "ScheduleIcon",
   ended: "BlockOutlinedIcon"
+};
+
+// Literal visible English words where they differ from the raw STATUS_TONE key.
+const EXPECTED_STATUS_WORDS: Record<string, string> = {
+  "InProgress": "In Progress",
+  "ReadyToRead": "Ready to Read",
+  "EnterResult": "Enter Result",
+  "ResultEntered": "Result Entered",
+  "Reviewed": "Reviewed, Pending Approval",
+  "PendingReview": "Pending Review",
+  "RetestRequested": "Retest Requested",
+  "OnHold": "On Hold",
+  "WithinLimits": "Within Limits",
+  "AlertLimitExceeded": "Alert Limit Exceeded",
+  "ActionLimitExceeded": "Action Limit Exceeded",
+  "OutOfSpecification": "Out of Specification",
+  "WithinLimit": "Within Limit",
+  "AlertLevel": "Alert Level",
+  "ActionLevel": "Action Level",
+  "NotApplicable": "Not Applicable",
+  "LimitsNotConfigured": "Limits Not Configured",
+  "DueSoon": "Due Soon",
+  "DueToday": "Due Today",
+  "DueTomorrow": "Due Tomorrow",
+  "InTesting": "In Testing",
+  "UnderReview": "Under Review",
+  "UnderApproval": "Under Approval",
+  "InReview": "In Review",
+  "AwaitingApproval": "Awaiting Approval",
+  "FutureEffective": "Future Effective",
+  "SupersededIncomplete": "Superseded, Incomplete",
+  "RemainsValid": "Remains Valid",
+  "RevisionRequired": "Revision Required",
+  "ObsolescenceRecommended": "Obsolescence Recommended",
+  "ReturnedForCorrection": "Returned for Correction",
+  "AuthorResponded": "Author Responded",
+  "ReviewerVerified": "Reviewer Verified",
+  "BelowSpec": "Below Spec",
+  "NotSuitable": "Not Suitable",
+  "DoesNotConform": "Does Not Conform",
+  "InUse": "In Use",
+  "ExpiringSoon": "Expiring Soon",
+  "NotQualified": "Not Qualified",
+  "NoFindings": "No Findings",
+  "FindingsRecorded": "Findings Recorded",
+  "PhaseOne": "Phase I",
+  "AwaitingRetest": "Awaiting Retest",
+  "PhaseTwo": "Phase II",
+  "Confirmed": "OOS Confirmed",
+  "Invalidated": "OOS Invalidated",
+  "ExcursionClosed": "Excursion Closed",
+  "Oos": "OOS",
+  "LaboratoryErrorConfirmed": "Laboratory Error Confirmed",
+  "NoLaboratoryErrorFound": "No Laboratory Error Found",
+  "LabConcluded": "Lab Concluded",
+  "PlanApproved": "Plan Approved",
+  "CompletionVerified": "Completion Verified",
+  "ApprovedForImplementation": "Approved for Implementation",
+  "LabReported": "Lab Reported",
+  "InStorage": "In Storage",
+  "DisposalRequested": "Disposal Requested",
+  "NoData": "No data",
+  "Within": "Within limits",
+  "NeedsReview": "Needs review",
+  "AdverseTrend": "Adverse trend"
+};
+
+const toRgb = (hex: string): string => {
+  const c = parseColor(hex);
+  return `rgb(${c.r}, ${c.g}, ${c.b})`;
 };
 
 const makeSample = (sampleId: number, status: string): SampleRecord => ({
@@ -346,6 +418,7 @@ describe("StatusBadge over all STATUS_TONE keys and STATUS_SHAPE exceptions", ()
       const pill = row.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill, `pill for ${status}`).toBeTruthy();
       expect(pill.getAttribute("data-status-tone"), `tone for ${status}`).toBe(expectedTone);
+      expect(pill.textContent, `visible word for ${status}`).toBe(EXPECTED_STATUS_WORDS[status] ?? status);
       expect(getComputedStyle(pill).whiteSpace, `whiteSpace for ${status}`).toBe("nowrap");
 
       const svg = pill.querySelector("svg");
@@ -472,15 +545,51 @@ describe("StatusBadge unknown, Closed, label override, server display text, and 
     expect(container.querySelector('[data-case="none"] svg')).toBeNull();
   });
 
-  it("renders server workflowStateDisplay in real TestResultsSection with no question mark and no icon", () => {
-    const order: TestOrderSummaryDetail = {
-      testOrderId: 42,
-      testCode: "TAMC",
-      testDisplayName: "Total Aerobic Microbial Count",
+  it("renders background, border and text colours for every tone and transparent outline for unknown", () => {
+    const light = getTheme("light");
+    const samples: Array<[StatusTone, string]> = [
+      ["notDetected", "Approved"],
+      ["detected", "Rejected"],
+      ["inconclusive", "Inconclusive"],
+      ["pending", "Pending"],
+      ["action", "Action"],
+      ["info", "InProgress"],
+      ["purple", "PhaseTwo"],
+      ["pale", "EnterResult"]
+    ];
+    const { container } = renderLight(
+      <div>
+        {samples.map(([tone, st]) => (
+          <div key={tone} data-tone-case={tone}><StatusBadge status={st} /></div>
+        ))}
+        <div data-tone-case="unknown"><StatusBadge status="BrandNewServerValue" /></div>
+      </div>
+    );
+
+    for (const [tone] of samples) {
+      const pill = container.querySelector(`[data-tone-case="${tone}"] [data-status-tone]`) as HTMLElement;
+      const styles = getComputedStyle(pill);
+      const expected = light.custom.status[tone];
+      expect(styles.backgroundColor, `${tone} bg`).toBe(toRgb(expected.bg));
+      expect(styles.borderTopColor, `${tone} border`).toBe(toRgb(expected.border));
+      expect(styles.color, `${tone} text`).toBe(toRgb(expected.text));
+    }
+
+    const unknownPill = container.querySelector('[data-tone-case="unknown"] [data-status-tone]') as HTMLElement;
+    const unknownStyles = getComputedStyle(unknownPill);
+    expect(unknownStyles.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(unknownStyles.borderTopColor).toBe(toRgb(light.palette.divider));
+  });
+
+  it("renders server workflowStateDisplay in real TestResultsSection: known keeps tone/icon/i18n, prose is grey wrapping without icon", async () => {
+    const makeOrder = (id: number, status: string, workflowStateDisplay: string): TestOrderSummaryDetail => ({
+      testOrderId: id,
+      testCode: `T${id}`,
+      testDisplayName: `Test ${id}`,
       specificationText: null,
-      status: "Approved",
+      status,
       currentStep: "Done",
-      workflowStateDisplay: "Completed & Approved",
+      workflowStateDisplay,
       isSuperseded: false,
       cancelledAtStep: null,
       cancelledAtStage: null,
@@ -491,13 +600,55 @@ describe("StatusBadge unknown, Closed, label override, server display text, and 
       biochemicalResults: [],
       workflowHistory: [],
       locations: []
-    };
+    });
 
-    renderLight(<TestResultsSection testOrders={[order]} overallStatus="Approved" sampleStatus="Approved" />);
-    const badge = screen.getByText("Completed & Approved").closest("[data-status-tone]") as HTMLElement;
-    expect(badge.getAttribute("data-status-tone")).toBe("pending");
-    expect(badge.querySelector('[data-testid="HelpOutlineOutlinedIcon"]')).toBeNull();
-    expect(badge.querySelectorAll("svg")).toHaveLength(0);
+    const { unmount } = renderLight(
+      <TestResultsSection
+        overallStatus="Approved"
+        sampleStatus="Approved"
+        testOrders={[
+          makeOrder(1, "Rejected", "Rejected"),
+          makeOrder(2, "Cancelled", "Cancelled"),
+          makeOrder(3, "Pending", "Pending"),
+          makeOrder(4, "Approved", "Completed & Approved")
+        ]}
+      />
+    );
+
+    const rejected = screen.getByText("Rejected").closest("[data-status-tone]") as HTMLElement;
+    expect(rejected.getAttribute("data-status-tone")).toBe("detected");
+    expect(rejected.querySelector("svg")?.getAttribute("data-status-shape")).toBe("failed");
+
+    const cancelled = screen.getByText("Cancelled").closest("[data-status-tone]") as HTMLElement;
+    expect(cancelled.getAttribute("data-status-tone")).toBe("detected");
+    expect(cancelled.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
+
+    const pending = screen.getByText("Pending").closest("[data-status-tone]") as HTMLElement;
+    expect(pending.getAttribute("data-status-tone")).toBe("pending");
+    expect(pending.querySelector("svg")?.getAttribute("data-status-shape")).toBe("waiting");
+
+    const prose = screen.getByText("Completed & Approved").closest("[data-status-tone]") as HTMLElement;
+    expect(prose.getAttribute("data-status-tone")).toBe("pending");
+    expect(prose.querySelector('[data-testid="HelpOutlineOutlinedIcon"]')).toBeNull();
+    expect(prose.querySelectorAll("svg")).toHaveLength(0);
+    expect(getComputedStyle(prose).whiteSpace).toBe("normal");
+
+    unmount();
+    await i18n.changeLanguage("ar");
+    await i18n.loadNamespaces(["common"]);
+    renderLight(
+      <TestResultsSection
+        overallStatus="Rejected"
+        sampleStatus="Rejected"
+        testOrders={[makeOrder(5, "Rejected", "Rejected")]}
+      />
+    );
+    const arRejected = screen.getAllByText("مرفوض").map((el) => el.closest("[data-status-tone]") as HTMLElement);
+    expect(arRejected.length).toBeGreaterThanOrEqual(2);
+    for (const pill of arRejected) {
+      expect(pill.getAttribute("data-status-tone")).toBe("detected");
+      expect(pill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("failed");
+    }
   });
 
   it("renders CauseBadge, CategoryBadge and unlocked MetaBadge without status icons", () => {
@@ -619,15 +770,15 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     }
   });
 
-  it("EmMarkerStateBadge keeps its own icons, test ids, and tones", () => {
-    const expected: Array<[EmMarkerState, StatusTone, string]> = [
-      ["NoData", "pending", "em-state-icon-noData"],
-      ["Within", "notDetected", "em-state-icon-within"],
-      ["Overdue", "info", "em-state-icon-overdue"],
-      ["NeedsReview", "purple", "em-state-icon-needsReview"],
-      ["Alert", "inconclusive", "em-state-icon-alert"],
-      ["Action", "action", "em-state-icon-action"],
-      ["AdverseTrend", "detected", "em-state-icon-adverseTrend"]
+  it("EmMarkerStateBadge keeps its own icons, test ids, words, and tones", () => {
+    const expected: Array<[EmMarkerState, StatusTone, string, string]> = [
+      ["NoData", "pending", "em-state-icon-noData", "No data"],
+      ["Within", "notDetected", "em-state-icon-within", "Within limits"],
+      ["Overdue", "info", "em-state-icon-overdue", "Overdue"],
+      ["NeedsReview", "purple", "em-state-icon-needsReview", "Needs review"],
+      ["Alert", "inconclusive", "em-state-icon-alert", "Alert"],
+      ["Action", "action", "em-state-icon-action", "Action"],
+      ["AdverseTrend", "detected", "em-state-icon-adverseTrend", "Adverse trend"]
     ];
     const { container } = renderLight(
       <div>
@@ -636,29 +787,30 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
         ))}
       </div>
     );
-    for (const [state, tone, testId] of expected) {
+    for (const [state, tone, testId, word] of expected) {
       const row = container.querySelector(`[data-row="${state}"]`) as HTMLElement;
       const pill = row.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `EM ${state}`).toBe(tone);
+      expect(pill.textContent, `EM ${state} word`).toBe(word);
       expect(within(row).getByTestId(testId).getAttribute("aria-hidden")).toBe("true");
     }
   });
 
-  it("monitoring StatusPill and OccurrenceStatusChip keep symbols and local tones", () => {
-    const expected: Array<[OccurrenceStatus, StatusTone, string]> = [
-      ["Upcoming", "pending", "○"],
-      ["Open", "info", "◐"],
-      ["DueToday", "inconclusive", "●"],
-      ["PartlyPerformed", "info", "◑"],
-      ["InTesting", "info", "◐"],
-      ["AwaitingReview", "info", "◐"],
-      ["AwaitingApproval", "info", "◐"],
-      ["Performed", "notDetected", "✓"],
-      ["PerformedExcursion", "inconclusive", "!"],
-      ["Overdue", "detected", "▲"],
-      ["Missed", "detected", "▲"],
-      ["Skipped", "pending", "–"],
-      ["Retired", "pending", "–"]
+  it("monitoring StatusPill and OccurrenceStatusChip keep symbols, words, lineHeight, and local tones", () => {
+    const expected: Array<[OccurrenceStatus, StatusTone, string, string]> = [
+      ["Upcoming", "pending", "○", "Upcoming"],
+      ["Open", "info", "◐", "Open"],
+      ["DueToday", "inconclusive", "●", "Due today"],
+      ["PartlyPerformed", "info", "◑", "Partly performed"],
+      ["InTesting", "info", "◐", "In testing"],
+      ["AwaitingReview", "info", "◐", "Awaiting review"],
+      ["AwaitingApproval", "info", "◐", "Awaiting approval"],
+      ["Performed", "notDetected", "✓", "Performed"],
+      ["PerformedExcursion", "inconclusive", "!", "Performed – excursion"],
+      ["Overdue", "detected", "▲", "Overdue"],
+      ["Missed", "detected", "▲", "Missed"],
+      ["Skipped", "pending", "–", "Skipped"],
+      ["Retired", "pending", "–", "Retired"]
     ];
     const { container } = renderLight(
       <div>
@@ -668,24 +820,26 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
         <div data-row="no-symbol"><StatusPill tone="info" size="small">Now</StatusPill></div>
       </div>
     );
-    for (const [st, tone, symbol] of expected) {
+    for (const [st, tone, symbol, word] of expected) {
       const pill = container.querySelector(`[data-row="${st}"] [data-status-tone]`) as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `Monitoring ${st}`).toBe(tone);
-      const hidden = pill.querySelector('[aria-hidden="true"]');
-      expect(hidden?.textContent, `Monitoring ${st} symbol`).toBe(symbol);
+      const hidden = pill.querySelector('[aria-hidden="true"]') as HTMLElement;
+      expect(hidden.textContent, `Monitoring ${st} symbol`).toBe(symbol);
+      expect(getComputedStyle(hidden).lineHeight, `Monitoring ${st} lineHeight`).not.toBe("0px");
+      expect(pill.textContent, `Monitoring ${st} word`).toBe(`${symbol}${word}`);
     }
     const noSym = container.querySelector('[data-row="no-symbol"] [data-status-tone]') as HTMLElement;
     expect(noSym.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(noSym.textContent).toBe("Now");
   });
 
-  it("PreparationStatusBadge keeps local tones and wraps unknown", () => {
-    const expected: Array<[SolutionPreparationStatus, StatusTone]> = [
-      ["InProgress", "info"],
-      ["Prepared", "notDetected"],
-      ["Expired", "detected"],
-      ["Discarded", "action"],
-      ["Cancelled", "pending"]
+  it("PreparationStatusBadge keeps local tones, words, icon identities, and wraps unknown", () => {
+    const expected: Array<[SolutionPreparationStatus, StatusTone, string, string]> = [
+      ["InProgress", "info", "In Progress", "HourglassEmptyOutlinedIcon"],
+      ["Prepared", "notDetected", "Prepared", "CheckCircleOutlinedIcon"],
+      ["Expired", "detected", "Expired", "EventBusyOutlinedIcon"],
+      ["Discarded", "action", "Discarded", "DeleteOutlineOutlinedIcon"],
+      ["Cancelled", "pending", "Cancelled", "CancelOutlinedIcon"]
     ];
     const { container } = renderLight(
       <div>
@@ -695,18 +849,22 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
         <div data-row="unknown"><PreparationStatusBadge status="MysteryPrepState" /></div>
       </div>
     );
-    for (const [st, tone] of expected) {
+    for (const [st, tone, word, iconTestId] of expected) {
       const pill = container.querySelector(`[data-row="${st}"] [data-status-tone]`) as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `Prep ${st}`).toBe(tone);
-      expect(pill.querySelector("svg")?.closest('[aria-hidden="true"]')).toBeTruthy();
+      expect(pill.textContent, `Prep ${st} word`).toBe(word);
+      const svg = pill.querySelector("svg");
+      expect(svg?.getAttribute("data-testid"), `Prep ${st} icon`).toBe(iconTestId);
+      expect(svg?.closest('[aria-hidden="true"]')).toBeTruthy();
     }
     const unk = container.querySelector('[data-row="unknown"] [data-status-tone]') as HTMLElement;
     expect(unk.getAttribute("data-status-tone")).toBe("neutral-outline");
     expect(getComputedStyle(unk).whiteSpace).toBe("normal");
     expect(unk.textContent).toBe("MysteryPrepState");
+    expect(unk.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
-  it("PilotStatusBadge keeps data-pilot-status-* attributes, known tones/shapes, Closed neutral ended, and unknown wrapping", () => {
+  it("PilotStatusBadge keeps data-pilot-status-* attributes, known tones/shapes/words, Closed neutral ended, and unknown title + question mark", () => {
     const { container } = renderLight(
       <div>
         <div data-row="Approved"><PilotStatusBadge status="Approved" kind="sample" /></div>
@@ -718,15 +876,18 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     const approved = container.querySelector('[data-row="Approved"] [data-pilot-status-kind]') as HTMLElement;
     expect(approved.getAttribute("data-pilot-status-kind")).toBe("known");
     expect(approved.getAttribute("data-pilot-status-tone")).toBe("notDetected");
+    expect(approved.textContent).toBe("Approved");
     expect(approved.querySelector("svg")?.getAttribute("data-status-shape")).toBe("done");
 
     const voided = container.querySelector('[data-row="Voided"] [data-pilot-status-kind]') as HTMLElement;
     expect(voided.getAttribute("data-pilot-status-tone")).toBe("detected");
+    expect(voided.textContent).toBe("Voided");
     expect(voided.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
 
     const closed = container.querySelector('[data-row="Closed"] [data-pilot-status-kind]') as HTMLElement;
     expect(closed.getAttribute("data-pilot-status-kind")).toBe("known");
     expect(closed.getAttribute("data-pilot-status-tone")).toBe("pending");
+    expect(closed.textContent).toBe("Closed");
     expect(closed.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
 
     const unknown = container.querySelector('[data-row="Unknown"] [data-pilot-status-kind]') as HTMLElement;
@@ -734,26 +895,31 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     expect(unknown.getAttribute("data-status-tone")).toBe("neutral-outline");
     expect(getComputedStyle(unknown).whiteSpace).toBe("normal");
     expect(unknown.textContent).toBe("WeirdServerStatus");
+    expect(unknown.getAttribute("title")).toBeTruthy();
+    expect(unknown.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
-  it("SampleRegisterTable OverallSampleStatusBadge keeps local tones and domain shapes", () => {
-    const expected: Array<[string, StatusTone, StatusShape]> = [
-      ["Received", "pending", "waiting"],
-      ["InTesting", "info", "info"],
-      ["UnderReview", "action", "waiting"],
-      ["UnderApproval", "action", "waiting"],
-      ["PendingReview", "action", "waiting"],
-      ["Approved", "notDetected", "done"],
-      ["Rejected", "detected", "failed"],
-      ["RetestRequested", "pending", "ended"],
-      ["Cancelled", "pending", "ended"],
-      ["Voided", "pending", "ended"]
+  it("SampleRegisterTable OverallSampleStatusBadge keeps local tones, words, shapes, and unknown wrapping outline", () => {
+    const expected: Array<[string, StatusTone, StatusShape, string]> = [
+      ["Received", "pending", "waiting", "Received"],
+      ["InTesting", "info", "info", "Under Testing"],
+      ["UnderReview", "action", "waiting", "Pending Review"],
+      ["UnderApproval", "action", "waiting", "Pending Approval"],
+      ["PendingReview", "action", "waiting", "Pending Review"],
+      ["Approved", "notDetected", "done", "Approved"],
+      ["Rejected", "detected", "failed", "Rejected"],
+      ["RetestRequested", "pending", "ended", "Cancelled / Voided"],
+      ["Cancelled", "pending", "ended", "Cancelled / Voided"],
+      ["Voided", "pending", "ended", "Cancelled / Voided"]
     ];
     localStorage.setItem("microlims.table.samples.receiving", JSON.stringify({ columns: ["item", "sampleStatus"] }));
     renderLight(
       <AuthProvider>
         <SampleRegisterTable
-          samples={expected.map(([st], i) => makeSample(i + 1, st))}
+          samples={[
+            ...expected.map(([st], i) => makeSample(i + 1, st)),
+            makeSample(99, "UnknownRegisterState")
+          ]}
           tableKey="samples.receiving"
           onTestClick={vi.fn()}
           onViewSummary={vi.fn()}
@@ -763,15 +929,22 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
         />
       </AuthProvider>
     );
-    for (const [st, tone, shape] of expected) {
+    for (const [st, tone, shape, word] of expected) {
       const row = screen.getByText(`Sample ${expected.findIndex(([s]) => s === st) + 1}`).closest("tr") as HTMLElement;
       const pill = row.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `SampleRegister ${st} tone`).toBe(tone);
+      expect(pill.textContent, `SampleRegister ${st} word`).toBe(word);
       expect(pill.querySelector("svg")?.getAttribute("data-status-shape"), `SampleRegister ${st} shape`).toBe(shape);
     }
+    const unknownRow = screen.getByText("Sample 99").closest("tr") as HTMLElement;
+    const unknownPill = unknownRow.querySelector("[data-status-tone]") as HTMLElement;
+    expect(unknownPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+    expect(unknownPill.textContent).toBe("UnknownRegisterState");
+    expect(getComputedStyle(unknownPill).whiteSpace).toBe("normal");
+    expect(unknownPill.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
-  it("TechnicalReviewDrawer getStatusChip keeps finding tones and domain shapes", () => {
+  it("TechnicalReviewDrawer getStatusChip keeps finding tones, words, shapes, and unknown branch", () => {
     const task: DocumentReviewTaskDto = {
       id: 1,
       documentMasterId: 5,
@@ -791,13 +964,14 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
       submissionNotes: null,
       reviewNotes: null,
       assignedAt: "2026-10-01T10:00:00Z",
-      totalFindingsCount: 4,
+      totalFindingsCount: 5,
       openMandatoryFindingsCount: 1,
       findings: [
         { id: 1, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "1", commentText: "Finding Open", isMandatory: false, status: "Open", createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: null, authorResponseAt: null, authorResponseUsername: null, reviewerVerificationNotes: null, reviewerVerifiedAt: null, reviewerVerifiedUsername: null },
         { id: 2, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "2", commentText: "Finding Responded", isMandatory: false, status: "AuthorResponded", createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: "Fixed", authorResponseAt: "2026-10-02T10:00:00Z", authorResponseUsername: "author", reviewerVerificationNotes: null, reviewerVerifiedAt: null, reviewerVerifiedUsername: null },
         { id: 3, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "3", commentText: "Finding Verified", isMandatory: false, status: "ReviewerVerified", createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: "Fixed", authorResponseAt: "2026-10-02T10:00:00Z", authorResponseUsername: "author", reviewerVerificationNotes: "Ok", reviewerVerifiedAt: "2026-10-03T10:00:00Z", reviewerVerifiedUsername: "reviewer" },
-        { id: 4, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "4", commentText: "Finding Resolved", isMandatory: false, status: "Resolved", createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: "Fixed", authorResponseAt: "2026-10-02T10:00:00Z", authorResponseUsername: "author", reviewerVerificationNotes: "Ok", reviewerVerifiedAt: "2026-10-03T10:00:00Z", reviewerVerifiedUsername: "reviewer", resolvedAt: "2026-10-04T10:00:00Z", resolvedByUsername: "reviewer" }
+        { id: 4, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "4", commentText: "Finding Resolved", isMandatory: false, status: "Resolved", createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: "Fixed", authorResponseAt: "2026-10-02T10:00:00Z", authorResponseUsername: "author", reviewerVerificationNotes: "Ok", reviewerVerifiedAt: "2026-10-03T10:00:00Z", reviewerVerifiedUsername: "reviewer", resolvedAt: "2026-10-04T10:00:00Z", resolvedByUsername: "reviewer" },
+        { id: 5, documentReviewTaskId: 1, pageNumber: 1, sectionNumber: "5", commentText: "Finding Unknown", isMandatory: false, status: "FutureFindingState" as DocumentReviewTaskDto["findings"][number]["status"], createdByUserId: 2, createdByUsername: "reviewer", createdByFullName: "Reviewer", createdAt: "2026-10-01T10:00:00Z", authorResponse: null, authorResponseAt: null, authorResponseUsername: null, reviewerVerificationNotes: null, reviewerVerifiedAt: null, reviewerVerifiedUsername: null }
       ]
     };
 
@@ -811,22 +985,28 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
       />
     );
 
-    const expected: Array<[string, StatusTone, StatusShape]> = [
-      ["Open", "detected", "attention"],
-      ["AuthorResponded", "inconclusive", "info"],
-      ["ReviewerVerified", "info", "info"],
-      ["Resolved", "notDetected", "done"]
+    const expected: Array<[string, StatusTone, StatusShape, string]> = [
+      ["Open", "detected", "attention", "Open"],
+      ["AuthorResponded", "inconclusive", "info", "Author Responded"],
+      ["ReviewerVerified", "info", "info", "Verified"],
+      ["Resolved", "notDetected", "done", "Resolved"]
     ];
-    for (const [status, tone, shape] of expected) {
+    for (const [status, tone, shape, word] of expected) {
       const findingText = status === "Open" ? "Finding Open" : status === "AuthorResponded" ? "Finding Responded" : status === "ReviewerVerified" ? "Finding Verified" : "Finding Resolved";
       const card = screen.getByText(findingText).closest(".MuiCard-root") as HTMLElement;
       const pill = card.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `ReviewFinding ${status} tone`).toBe(tone);
+      expect(pill.textContent, `ReviewFinding ${status} word`).toBe(word);
       expect(pill.querySelector("svg")?.getAttribute("data-status-shape"), `ReviewFinding ${status} shape`).toBe(shape);
     }
+    const unknownCard = screen.getByText("Finding Unknown").closest(".MuiCard-root") as HTMLElement;
+    const unknownPill = unknownCard.querySelector("[data-status-tone]") as HTMLElement;
+    expect(unknownPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+    expect(unknownPill.textContent).toBe("FutureFindingState");
+    expect(unknownPill.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
-  it("NotApplicableTestsSection getStatusChip keeps local tones and domain shapes", async () => {
+  it("NotApplicableTestsSection getStatusChip keeps local tones, words, and domain shapes", async () => {
     vi.mocked(NotApplicableTestService.listForItem).mockResolvedValue([
       { id: 1, itemId: 1, grade: null, testCode: "T1", testDisplayName: "Test Draft", justification: "J", criticality: "Low", immediateAction: "A", longTermAction: "B", reference: null, status: "Draft", headSignatureId: null, finalSignatureId: null, createdByUserId: 1, createdAt: "2026-10-01T10:00:00Z", headSignedBy: null, headSignedAt: null, finalSignedBy: null, finalSignedAt: null },
       { id: 2, itemId: 1, grade: null, testCode: "T2", testDisplayName: "Test Head", justification: "J", criticality: "Low", immediateAction: "A", longTermAction: "B", reference: null, status: "HeadApproved", headSignatureId: 1, finalSignatureId: null, createdByUserId: 1, createdAt: "2026-10-01T10:00:00Z", headSignedBy: "H", headSignedAt: "2026-10-01T11:00:00Z", finalSignedBy: null, finalSignedAt: null },
@@ -841,16 +1021,17 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     );
 
     await screen.findByText("Test Draft");
-    const expected: Array<[string, StatusTone, StatusShape]> = [
-      ["Test Draft", "info", "waiting"],
-      ["Test Head", "inconclusive", "waiting"],
-      ["Test Approved", "notDetected", "done"],
-      ["Test Withdrawn", "pending", "ended"]
+    const expected: Array<[string, StatusTone, StatusShape, string]> = [
+      ["Test Draft", "info", "waiting", "Draft"],
+      ["Test Head", "inconclusive", "waiting", "Head Approved"],
+      ["Test Approved", "notDetected", "done", "Approved"],
+      ["Test Withdrawn", "pending", "ended", "Withdrawn"]
     ];
-    for (const [name, tone, shape] of expected) {
+    for (const [name, tone, shape, word] of expected) {
       const row = screen.getByText(name).closest("tr") as HTMLElement;
       const pill = row.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `NotApplicable ${name} tone`).toBe(tone);
+      expect(pill.textContent, `NotApplicable ${name} word`).toBe(word);
       expect(pill.querySelector("svg")?.getAttribute("data-status-shape"), `NotApplicable ${name} shape`).toBe(shape);
     }
   });

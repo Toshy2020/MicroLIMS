@@ -17,6 +17,7 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Ltr } from "../../../components/Ltr";
 import { StatusBadge } from "../../../components/StatusBadge";
+import type { StatusShape } from "../../../theme/statusTokens";
 import { TestOrderSummary, SampleCard as WorkspaceSampleCard } from "../types/workspaceTypes";
 import { useTestStepQuickAction } from "../hooks/useTestStepQuickAction";
 import { useTranslation } from "../../../i18n";
@@ -205,7 +206,7 @@ export function AssignedTestCard({
   }, [incubationEndUtc, activeIncubation, nowMs, remainingSeconds]);
 
   // Dynamic Badge resolution: distinguish between media/incubator setup vs actual result entry
-  const dynamicBadge = useMemo(() => {
+  const dynamicBadge = useMemo((): { status: string; label: string | undefined; shape?: StatusShape } => {
     const closedStatus = test.workflowState ? CLOSED_TEST_STATUSES[test.workflowState] : undefined;
     if (closedStatus && test.workflowState) {
       return { status: closedStatus, label: t(`assignedCard.closed.${test.workflowState}.label`) };
@@ -231,7 +232,7 @@ export function AssignedTestCard({
         }
         return { status: "EnterResult", label: t("assignedCard.badge.enterResult") };
       }
-      return { status: "InProgress", label: t("assignedCard.badge.incubating") };
+      return { status: "InProgress", label: t("assignedCard.badge.incubating"), shape: "waiting" };
     }
 
     // Step-aware resolution when step metadata is loaded
@@ -538,7 +539,7 @@ export function AssignedTestCard({
           <Typography sx={{ fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
             <Ltr>#{test.testOrderId}</Ltr>
           </Typography>
-          <StatusBadge status={dynamicBadge.status} label={dynamicBadge.label} />
+          <StatusBadge status={dynamicBadge.status} label={dynamicBadge.label} shape={dynamicBadge.shape} />
         </Box>
 
         {/* Center: Step text or timer countdown */}

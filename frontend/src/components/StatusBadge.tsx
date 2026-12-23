@@ -136,7 +136,12 @@ export function Pill({
         <Box
           component="span"
           aria-hidden="true"
-          sx={{ display: "inline-flex", alignItems: "center", flexShrink: 0, lineHeight: 0 }}
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            flexShrink: 0,
+            ...(icon === undefined ? { lineHeight: 0 } : {})
+          }}
         >
           {resolvedIcon}
         </Box>
@@ -195,13 +200,15 @@ export interface ToneBadgeProps {
   shape?: StatusShape;
   /** Optional icon override; omit for tone default shape, pass `null` for none. */
   icon?: ReactNode | null;
+  /** Allow text wrapping instead of nowrap (e.g. long server display sentences). */
+  wrap?: boolean;
 }
 
 // An explicit tone for statuses that have no entry in the status map
 // ("Disabled", "Current", "Legacy-only"): same pill, chosen meaning.
-export function ToneBadge({ tone, label, shape, icon }: ToneBadgeProps) {
+export function ToneBadge({ tone, label, shape, icon, wrap }: ToneBadgeProps) {
   return (
-    <Pill tone={tone} shape={shape} icon={icon}>
+    <Pill tone={tone} shape={shape} icon={icon} wrap={wrap}>
       {label}
     </Pill>
   );

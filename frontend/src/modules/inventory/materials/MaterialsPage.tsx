@@ -485,10 +485,10 @@ export function MaterialsPage() {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", fontWeight: 600 }}>
               <span>{m.materialName}</span>
               {m.materialType === "DehydratedMedia" && m.mediaProductId == null && (
-                <StatusBadge status="OnHold" label={t("materials.page.notLinked")} />
+                <StatusBadge status="OnHold" shape="warning" label={t("materials.page.notLinked")} />
               )}
               {(m.materialType === "ReferenceStandard" || m.materialType === "PrimaryStandard") && m.purity != null && (
-                <StatusBadge status="Assigned" label={t("materials.page.purity", { value: m.purity })} />
+                <StatusBadge status="Assigned" label={t("materials.page.purity", { value: m.purity })} icon={null} />
               )}
             </Box>
             {(organism || canonicalAtcc) && (

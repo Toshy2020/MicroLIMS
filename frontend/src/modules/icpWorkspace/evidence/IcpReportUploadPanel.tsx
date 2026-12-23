@@ -157,7 +157,7 @@ export function IcpReportUploadPanel({
           </Typography>
         </Box>
         {currentCount > 0 && (
-          <StatusBadge status="Completed" label={t("evidence.upload.attachedBadge", { count: currentCount })} />
+          <StatusBadge status="Completed" label={t("evidence.upload.attachedBadge", { count: currentCount })} icon={null} />
         )}
       </Box>
 

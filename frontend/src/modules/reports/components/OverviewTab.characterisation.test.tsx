@@ -37,41 +37,26 @@ const DATA: OverviewDashboardData = {
   totalTests: {
     title: "Total Tests",
     value: "42",
-    deltaPercent: 100,
-    deltaDirection: "up",
-    comparisonLabel: "live database records",
     caption: { key: "liveRecords" }
   },
   approvedResults: {
     title: "Approved Results",
     value: "30",
-    deltaPercent: 71,
-    deltaDirection: "up",
-    comparisonLabel: "30 of 42 approved",
     caption: { key: "approved", approved: 30, total: 42 }
   },
   pendingReview: {
     title: "Pending Review",
     value: 7,
-    deltaPercent: 100,
-    deltaDirection: "down",
-    comparisonLabel: "active in testing/review queue",
     caption: { key: "reviewQueue" }
   },
   pendingApproval: {
     title: "Pending Approval",
     value: 5,
-    deltaPercent: 100,
-    deltaDirection: "up",
-    comparisonLabel: "awaiting section head release",
     caption: { key: "awaitingRelease" }
   },
   outOfSpec: {
     title: "Out of Spec",
     value: 2,
-    deltaPercent: 2,
-    deltaDirection: "up",
-    comparisonLabel: "quality signal (independent of analyst)",
     caption: { key: "qualitySignal" },
     variant: "error",
     tooltip: "Laboratory Quality Metric: Evaluated independently of analyst performance"
@@ -79,9 +64,6 @@ const DATA: OverviewDashboardData = {
   alertActionLevel: {
     title: "Alert / Action Level",
     value: 3,
-    deltaPercent: 3,
-    deltaDirection: "down",
-    comparisonLabel: "exceeded alert or action thresholds",
     caption: { key: "exceeded" },
     variant: "warning"
   },
@@ -99,7 +81,7 @@ function tileOf(label: string): HTMLElement {
 }
 
 describe("OverviewTab KPI cards characterization", () => {
-  it("renders all 6 KPI cards in order with scoped value, delta arrow direction, percent, and caption", async () => {
+  it("renders all 6 KPI cards in order with scoped value and caption, without delta arrows or percentages", async () => {
     vi.mocked(OverviewService.getOverviewData).mockResolvedValue(DATA);
     render(
       <ThemeProvider theme={getTheme("light")}>
@@ -110,12 +92,12 @@ describe("OverviewTab KPI cards characterization", () => {
     expect(await screen.findByText("Total Tests")).toBeTruthy();
 
     const expected = [
-      { label: "Total Tests", value: "42", pct: "100%", dir: "ArrowUpwardIcon", caption: "live database records" },
-      { label: "Approved Results", value: "30", pct: "71%", dir: "ArrowUpwardIcon", caption: "30 of 42 approved" },
-      { label: "Pending Review", value: "7", pct: "100%", dir: "ArrowDownwardIcon", caption: "active in testing/review queue" },
-      { label: "Pending Approval", value: "5", pct: "100%", dir: "ArrowUpwardIcon", caption: "awaiting section head release" },
-      { label: "Out of Spec", value: "2", pct: "2%", dir: "ArrowUpwardIcon", caption: "quality signal (independent of analyst)" },
-      { label: "Alert / Action Level", value: "3", pct: "3%", dir: "ArrowDownwardIcon", caption: "exceeded alert or action thresholds" }
+      { label: "Total Tests", value: "42", caption: "live database records" },
+      { label: "Approved Results", value: "30", caption: "30 of 42 approved" },
+      { label: "Pending Review", value: "7", caption: "active in testing/review queue" },
+      { label: "Pending Approval", value: "5", caption: "awaiting section head release" },
+      { label: "Out of Spec", value: "2", caption: "quality signal (independent of analyst)" },
+      { label: "Alert / Action Level", value: "3", caption: "exceeded alert or action thresholds" }
     ];
 
     const tiles = expected.map((e) => tileOf(e.label));
@@ -126,8 +108,9 @@ describe("OverviewTab KPI cards characterization", () => {
     expected.forEach((e, idx) => {
       const scope = within(tiles[idx]);
       expect(scope.getByText(e.value, { selector: "p" })).toBeTruthy();
-      expect(scope.getByText(e.pct)).toBeTruthy();
-      expect(scope.getByTestId(e.dir)).toBeTruthy();
+      expect(scope.queryByTestId("ArrowUpwardIcon")).toBeNull();
+      expect(scope.queryByTestId("ArrowDownwardIcon")).toBeNull();
+      expect(scope.queryByText(/%/)).toBeNull();
       expect(scope.getByText((_, el) => el?.tagName === "P" && el.textContent === e.caption)).toBeTruthy();
     });
   });

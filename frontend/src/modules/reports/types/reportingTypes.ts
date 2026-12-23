@@ -111,9 +111,7 @@ export interface OverviewKpiCardData {
   title: string;
   caption?: { key: OverviewKpiCaptionKey; approved?: number; total?: number };
   value: number | string;
-  deltaPercent: number;
-  deltaDirection: "up" | "down" | "neutral";
-  comparisonLabel: string;
+  comparisonLabel?: string;
   variant?: "default" | "warning" | "error" | "success";
   tooltip?: string;
 }

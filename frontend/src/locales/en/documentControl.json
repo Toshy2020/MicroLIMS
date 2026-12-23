@@ -369,7 +369,9 @@
       "title": "Recent Audit Trail Events",
       "allEvents": "All Events",
       "byUser": "By: <strong>{{user}}</strong>",
-      "empty": "No recent audit events."
+      "empty": "No recent audit events.",
+      "restricted": "Recent audit activity is shown to reviewers, section heads and users with audit access.",
+      "loadError": "Failed to load recent audit activity."
     }
   },
   "readingList": {

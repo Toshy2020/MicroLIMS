@@ -672,6 +672,7 @@
     }
   },
   "overview": {
+    "loadError": "Could not load the reports overview. Please try again.",
     "operationalMetrics": "Operational Metrics: Aggregated directly from live laboratory ResultRecords",
     "liveDatabaseData": "Live Database Data",
     "resultsByCategory": "Results by Category",

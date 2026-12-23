@@ -38,7 +38,7 @@ export const ReportingService = {
   getResultById: (id: number) =>
     apiClient.get<{ success: boolean; data: ResultRecordItem }>(`/reporting/results/${id}`).then((r) => r.data.data),
 
-  getOverview: (fromDate?: string, toDate?: string) =>
+  getOverview: (fromDate?: string, toDate?: string, signal?: AbortSignal) =>
     apiClient.get<{
       success: boolean;
       data: {
@@ -65,7 +65,7 @@ export const ReportingService = {
           approvalStatus: string;
         }[];
       };
-    }>("/reporting/overview", { params: { fromDate, toDate } }).then((r) => r.data.data),
+    }>("/reporting/overview", { params: { fromDate, toDate }, signal }).then((r) => r.data.data),
 
   getQualitativeEvents: (params: { testCode?: string; subjectName?: string; category?: string; fromDate?: string; toDate?: string }) =>
     apiClient.get<{ success: boolean; data: import("../types/reportingTypes").QualitativeEventResult }>(

@@ -4,10 +4,41 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { getTheme } from "../../../theme";
+import { AxiosError } from "axios";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { documentControlService } from "../services/documentControlService";
-import type { DocumentMasterSummaryDto } from "../types/documentControlTypes";
+import type { DocumentAuditItemDto, DocumentMasterSummaryDto } from "../types/documentControlTypes";
 import { DocumentControlDashboardPage } from "./DocumentControlDashboardPage";
+
+function seedAuth(role: string, permissions: string[] = []) {
+  const b64 = (obj: object) => btoa(JSON.stringify(obj)).replace(/=+$/, "");
+  localStorage.setItem("microlims_token", `${b64({ alg: "none" })}.${b64({ role, permission: permissions })}.x`);
+  localStorage.setItem("microlims_username", "test.user");
+  localStorage.setItem("microlims_user_id", "21");
+  localStorage.setItem("microlims_role", role);
+  localStorage.setItem("microlims_permissions", JSON.stringify(permissions));
+}
+
+const SAMPLE_AUDIT: DocumentAuditItemDto = {
+  id: 101,
+  eventUid: "evt-101",
+  timestamp: "2026-06-01T10:00:00Z",
+  actorType: "User",
+  userId: 1,
+  userName: "QA Lead",
+  systemProcessName: null,
+  action: "DocumentRegistered",
+  actionCode: "DOC_REGISTERED",
+  actionCategory: "Document",
+  recordType: "DocumentMaster",
+  entityId: "1",
+  reason: "Initial registration",
+  sourceContext: null,
+  correlationId: null,
+  documentMasterId: 1,
+  documentRevisionId: null,
+  changes: []
+};
 
 vi.mock("../services/documentControlService", () => ({
   documentControlService: {
@@ -97,7 +128,7 @@ function renderPage() {
 
 describe("DocumentControlDashboardPage tiles characterization", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     localStorage.clear();
   });
 
@@ -170,5 +201,203 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
     expect(within(overdueLink).getByText("All current")).toBeTruthy();
     await user.click(screen.getByRole("link", { name: /Total Documents/ }));
     expect(screen.getByLabelText("Location").textContent).toBe("/document-control/library");
+  });
+
+  it("shows only the error with Retry after a failed load (no tiles, no All current, no empty-list text)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(documentControlService.getLibrary)
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({
+        items: [makeDoc({ id: 1, nextReviewDate: "2099-01-01T00:00:00Z" })],
+        totalCount: 1,
+        page: 1,
+        pageSize: 100,
+        totalPages: 1
+      });
+    vi.mocked(documentControlService.searchAudit)
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({
+        items: [],
+        totalCount: 0,
+        page: 1,
+        pageSize: 5,
+        totalPages: 0
+      });
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Failed to load dashboard metrics.");
+    expect(screen.queryByText("Total Documents")).toBeNull();
+    expect(screen.queryByText("Review Overdue")).toBeNull();
+    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("No documents registered yet.")).toBeNull();
+    expect(screen.queryByText("No recent audit activity.")).toBeNull();
+
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("hides empty-list text while loading", () => {
+    vi.mocked(documentControlService.getLibrary).mockReturnValue(new Promise(() => {}));
+    vi.mocked(documentControlService.searchAudit).mockReturnValue(new Promise(() => {}));
+
+    const { container } = renderPage();
+
+    expect(container.querySelectorAll(".MuiSkeleton-root")).toHaveLength(6);
+    expect(screen.queryByText("No documents registered yet.")).toBeNull();
+    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not call searchAudit for an Analyst and shows the restricted notice instead of empty text", async () => {
+    seedAuth("Analyst", []);
+    vi.mocked(documentControlService.getLibrary).mockResolvedValue({
+      items: [makeDoc({ id: 1, nextReviewDate: "2099-01-01T00:00:00Z" })],
+      totalCount: 1,
+      page: 1,
+      pageSize: 100,
+      totalPages: 1
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(documentControlService.searchAudit).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Recent audit activity is shown to reviewers, section heads and users with audit access.")
+    ).toBeTruthy();
+    expect(screen.queryByText("No recent audit events.")).toBeNull();
+  });
+
+  it("keeps the audit panel working when the library request fails", async () => {
+    seedAuth("SectionHead", []);
+    vi.mocked(documentControlService.getLibrary).mockRejectedValueOnce(new Error("library down"));
+    vi.mocked(documentControlService.searchAudit).mockResolvedValueOnce({
+      items: [SAMPLE_AUDIT],
+      totalCount: 1,
+      page: 1,
+      pageSize: 5,
+      totalPages: 1
+    });
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Failed to load dashboard metrics.");
+    expect(screen.queryByText("Total Documents")).toBeNull();
+    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("Recently Registered Documents")).toBeNull();
+    expect(await screen.findByText("DOC_REGISTERED")).toBeTruthy();
+  });
+
+  it("keeps tiles and documents when the audit request fails, with retry scoped to the audit panel", async () => {
+    const user = userEvent.setup();
+    seedAuth("SectionHead", []);
+    vi.mocked(documentControlService.getLibrary).mockResolvedValue({
+      items: [makeDoc({ id: 1, nextReviewDate: "2099-01-01T00:00:00Z" })],
+      totalCount: 1,
+      page: 1,
+      pageSize: 100,
+      totalPages: 1
+    });
+    vi.mocked(documentControlService.searchAudit)
+      .mockRejectedValueOnce(new Error("audit down"))
+      .mockResolvedValueOnce({
+        items: [SAMPLE_AUDIT],
+        totalCount: 1,
+        page: 1,
+        pageSize: 5,
+        totalPages: 1
+      });
+
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(screen.getByText("SOP-001")).toBeTruthy();
+    const auditAlert = await screen.findByRole("alert");
+    expect(within(auditAlert).getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.queryByText("No recent audit events.")).toBeNull();
+
+    await user.click(within(auditAlert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("DOC_REGISTERED")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows fallback LoadErrorAlert when the server responds with an empty message string", async () => {
+    seedAuth("Analyst", []);
+    const emptyMsgErr = new AxiosError(
+      "",
+      "ERR_BAD_RESPONSE",
+      undefined,
+      undefined,
+      { status: 500, statusText: "Error", headers: {}, config: {} as never, data: { message: "" } }
+    );
+    vi.mocked(documentControlService.getLibrary).mockRejectedValueOnce(emptyMsgErr);
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Failed to load dashboard metrics.");
+    expect(screen.queryByText("Total Documents")).toBeNull();
+    expect(screen.queryByText("All current")).toBeNull();
+  });
+
+  it("treats a library 200 response with null/missing items as a failed load", async () => {
+    seedAuth("Analyst", []);
+    vi.mocked(documentControlService.getLibrary).mockResolvedValueOnce({
+      items: undefined as never,
+      totalCount: 0,
+      page: 1,
+      pageSize: 100,
+      totalPages: 0
+    });
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Failed to load dashboard metrics.");
+    expect(screen.queryByText("Total Documents")).toBeNull();
+  });
+
+  it("shows independent errors with retry when both library and audit fail", async () => {
+    seedAuth("SectionHead", []);
+    vi.mocked(documentControlService.getLibrary).mockRejectedValueOnce(new Error("library down"));
+    vi.mocked(documentControlService.searchAudit).mockRejectedValueOnce(new Error("audit down"));
+
+    renderPage();
+
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts.map((a) => a.textContent)).toEqual([
+      expect.stringContaining("Failed to load dashboard metrics."),
+      expect.stringContaining("Failed to load recent audit activity.")
+    ]);
+    expect(screen.queryByText("Total Documents")).toBeNull();
+    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("No documents registered yet.")).toBeNull();
+    expect(screen.queryByText("No recent audit events.")).toBeNull();
+  });
+
+  it("moves focus to the page h1 after retrying a failed library load", async () => {
+    const user = userEvent.setup();
+    seedAuth("Analyst", []);
+    vi.mocked(documentControlService.getLibrary)
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({
+        items: [makeDoc({ id: 1, nextReviewDate: "2099-01-01T00:00:00Z" })],
+        totalCount: 1,
+        page: 1,
+        pageSize: 100,
+        totalPages: 1
+      });
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Document Control Dashboard" }));
   });
 });

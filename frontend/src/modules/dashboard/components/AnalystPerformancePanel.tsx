@@ -1,5 +1,5 @@
 import { useTranslation } from "../../../i18n";
-import { Paper } from "@mui/material";
+import { Alert, Paper } from "@mui/material";
 import SpeedIcon from "@mui/icons-material/Speed";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
@@ -10,53 +10,81 @@ import { useDashboardLab } from "../DashboardLabContext";
 
 interface AnalystPerformancePanelProps {
   metrics: AnalystMetrics | null;
+  loading?: boolean;
+  error?: boolean;
 }
 
-export function AnalystPerformancePanel({ metrics }: AnalystPerformancePanelProps) {
+export function AnalystPerformancePanel({ metrics, loading = false, error = false }: AnalystPerformancePanelProps) {
   const { t } = useTranslation("dashboard");
   const lab = useDashboardLab();
 
-  const onTimeRate = metrics?.onTimeReadingRate ?? 100;
-  const trailing7d = metrics?.trailing7DayVolume ?? 0;
-  const activeOrders = metrics?.activeAssignedOrders ?? 0;
+  const isBlank = loading || metrics === null;
+  const onTimeTile: SummaryTile =
+    isBlank
+      ? {
+          id: "onTimeRate",
+          label: t("performance.onTimeRate"),
+          value: null,
+          tone: "action",
+          icon: <SpeedIcon />
+        }
+      : metrics.onTimeReadingRate == null
+        ? {
+            id: "onTimeRate",
+            label: t("performance.onTimeRate"),
+            value: t("performance.noData"),
+            valueSize: "text",
+            tone: "action",
+            icon: <SpeedIcon />
+          }
+        : {
+            id: "onTimeRate",
+            label: t("performance.onTimeRate"),
+            value: `${metrics.onTimeReadingRate}%`,
+            tone: "action",
+            icon: <SpeedIcon />
+          };
 
   const tiles: SummaryTile[] = [
     // On-time reading is an incubation figure - Microbiology only.
-    ...(!lab.isPhyschem
-      ? [
-          {
-            id: "onTimeRate",
-            label: t("performance.onTimeRate"),
-            value: `${onTimeRate}%`,
-            tone: "action" as const,
-            icon: <SpeedIcon />
-          }
-        ]
-      : []),
+    ...(!lab.isPhyschem ? [onTimeTile] : []),
     {
       id: "completedVolume",
       label: t("performance.completedVolume"),
-      value: trailing7d,
+      value: isBlank ? null : metrics.trailing7DayVolume,
       tone: "info",
       icon: <TrendingUpIcon />
     },
     {
       id: "activeOrders",
       label: t("performance.activeOrders"),
-      value: activeOrders,
+      value: isBlank ? null : metrics.activeAssignedOrders,
       tone: "purple",
       icon: <AssignmentTurnedInIcon />
     }
   ];
 
   return (
-    <Paper sx={{ p: 2.5, height: "100%", display: "flex", flexDirection: "column" }}>
+    <Paper
+      sx={{ p: 2.5, height: "100%", display: "flex", flexDirection: "column" }}
+      aria-busy={loading ? true : undefined}
+    >
       <SectionTitle>{t("performance.title")}</SectionTitle>
-      <KpiStrip
-        noMargin
-        columns={{ xs: 1, sm: tiles.length, md: tiles.length }}
-        tiles={tiles}
-      />
+      {loading ? (
+        <KpiStrip
+          noMargin
+          columns={{ xs: 1, sm: tiles.length, md: tiles.length }}
+          tiles={tiles}
+        />
+      ) : error ? (
+        <Alert severity="error">{t("performance.loadError")}</Alert>
+      ) : (
+        <KpiStrip
+          noMargin
+          columns={{ xs: 1, sm: tiles.length, md: tiles.length }}
+          tiles={tiles}
+        />
+      )}
     </Paper>
   );
 }

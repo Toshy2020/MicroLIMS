@@ -28,6 +28,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
     {
         await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -194,6 +195,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
     {
         await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -282,7 +284,10 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<TestWorkflowResult> RecordResultCoreAsync(int testOrderId, string stepName, ResultPayload payload, int userId, CancellationToken cancellationToken)
     {
+        // The test is locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -496,7 +501,10 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<Incubation> CloseCurrentIncubationWindowCoreAsync(int testOrderId, int userId, CancellationToken cancellationToken)
     {
+        // The test is locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -524,8 +532,15 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
     // path already uses (batch and single-step alike - both just query the
     // one open Incubation row per TestOrderId), so this works regardless of
     // step type without branching on it.
-    public async Task<Incubation> OverrideMinimumDurationAsync(int testOrderId, int userId)
+    public Task<Incubation> OverrideMinimumDurationAsync(int testOrderId, int userId) =>
+        UnitOfWork.RunAsync(_db, () => OverrideMinimumDurationCoreAsync(testOrderId, userId));
+
+    private async Task<Incubation> OverrideMinimumDurationCoreAsync(int testOrderId, int userId)
     {
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId]);
+        var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
+
         var incubation = await _db.Incubations
             .Where(i => i.TestOrderId == testOrderId && i.CompletedAt == null)
             .OrderByDescending(i => i.StartedAt)
@@ -545,7 +560,10 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<TestWorkflowResult> RecordBatchResultsCoreAsync(int testOrderId, List<BatchLocationReadings> locations, int userId, CancellationToken cancellationToken)
     {
+        // The test is locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -674,7 +692,10 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
 
     private async Task<TestWorkflowResult> RecordWaterBatchReadingsCoreAsync(int testOrderId, List<WaterBatchLocationReadings> locations, int userId, CancellationToken cancellationToken)
     {
+        // The test is locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
@@ -796,7 +817,10 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
     private async Task<TestWorkflowResult> RecordBatchPathogenResultsCoreAsync(
         int testOrderId, List<BatchLocationObservation>? observations, int userId, CancellationToken cancellationToken)
     {
+        // The test is locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);

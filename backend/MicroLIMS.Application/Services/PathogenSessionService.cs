@@ -144,6 +144,7 @@ public partial class PathogenSessionService
         // unconfigured window or an incubator outside a test's range refuses
         // the whole start, naming the test.
         var hasTsbTests = false;
+        TestOrder? firstClosedTsb = null;
         var joining = new List<(TestOrder Order, TestWorkflowStep Step, IncubationWindow Window)>();
         foreach (var to in sample.TestOrders)
         {
@@ -155,6 +156,13 @@ public partial class PathogenSessionService
             // land on the wrong step.
             var tsbStep = def.Steps.OrderBy(s => s.StepOrder).FirstOrDefault(TsbDetectionHelper.IsSharedTsbStep);
             if (tsbStep == null) continue;
+
+            // A closed or superseded test never joins; when no open test is left, its refusal is the answer.
+            if (to.IsSuperseded || WorkflowStateMachine.IsClosedStatus(to.Status))
+            {
+                firstClosedTsb ??= to;
+                continue;
+            }
             hasTsbTests = true;
 
             var medium = IncubationWindowResolver.MatchStepMedium(tsbStep.StepMedia, media.Material?.MediaProductId);
@@ -171,6 +179,9 @@ public partial class PathogenSessionService
 
             joining.Add((to, tsbStep, window));
         }
+
+        if (!hasTsbTests && firstClosedTsb is not null)
+            WorkflowStateMachine.EnsureOpen(firstClosedTsb);
 
         if (!hasTsbTests)
             throw new WorkflowStepException("NoTsbTests", "None of the assigned tests on this sample require TSB enrichment.");
@@ -432,6 +443,8 @@ public partial class PathogenSessionService
         if (effective.Count == 0) return session;
 
         // Validate the whole request BEFORE anything is changed, so a rejected request records nothing.
+        foreach (var closedCheck in effective.Select(o => testOrdersByCode[o.TestCode]).Distinct())
+            WorkflowStateMachine.EnsureOpen(closedCheck);
         foreach (var obs in effective)
         {
             if (testStateByCode.TryGetValue(obs.TestCode, out var testInfo) && !testInfo.IsResultEntryAllowed)
@@ -605,6 +618,7 @@ public partial class PathogenSessionService
                 MessageCodes.PathogenTestOrderNotFound,
                 $"TestOrder #{request.TestOrderId} not found.",
                 new Dictionary<string, string> { ["testOrderId"] = request.TestOrderId.ToString(CultureInfo.InvariantCulture) });
+        WorkflowStateMachine.EnsureOpen(testOrder);
         var decision = await _competency.EvaluateAsync(userId, testOrder.Id, cancellationToken);
         decision.ToActionCheck().ThrowIfRefused();
         using var recording = AuditReasonScope.Append(_db, decision.RecordingAuditReason);
@@ -893,6 +907,7 @@ public partial class PathogenSessionService
         // With a comment every order of the request is written to (the note); otherwise only the orders of changes.
         var effectiveObs = hasComment ? primaryObsList.ToList() : primaryObsList.Where(o => changedIds.Contains(o.Id)).ToList();
         var touched = effectiveObs.Select(o => o.TestOrder).OfType<TestOrder>().Distinct().ToList();
+        foreach (var closedCheck in touched) WorkflowStateMachine.EnsureOpen(closedCheck);
         var competency = await _competency.FilterAsync(userId, touched, cancellationToken);
         competency.ThrowIfAllRefused();
         effectiveObs.RemoveAll(o => !competency.Allowed.Contains(o.TestOrderId));
@@ -1099,6 +1114,10 @@ public partial class PathogenSessionService
         var testOrdersByCode = sample.TestOrders.ToDictionary(t => t.TestCode);
         var locationsById = sample.Locations.ToDictionary(l => l.Id);
         var testStateByCode = session.AssignedTests.ToDictionary(t => t.TestCode);
+
+        foreach (var closedCheck in request.Cells.Where(c => locationsById.ContainsKey(c.SampleLocationId))
+                     .Select(c => testOrdersByCode.GetValueOrDefault(c.TestCode)).OfType<TestOrder>().Distinct())
+            WorkflowStateMachine.EnsureOpen(closedCheck);
 
         // Step-gating validation: check that every submitted result cell is allowed by its test's workflow prerequisites.
         // Runs over the whole request BEFORE anything is changed, so a rejected request records nothing.

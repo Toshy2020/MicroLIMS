@@ -629,8 +629,9 @@ public class TestWorkflowSupport
     // configured with a different medium is left to start on its own.
     protected async Task<List<SharedTsbSibling>> FindSharedTsbSiblingsAsync(TestOrder sourceOrder, Media lot, CancellationToken ct = default)
     {
+        var closed = WorkflowStateMachine.ClosedStatusList.ToArray();
         var siblings = await _db.TestOrders
-            .Where(t => t.SampleId == sourceOrder.SampleId && t.Id != sourceOrder.Id && t.Status != ApprovalStatus.Approved && !t.IsSuperseded)
+            .Where(t => t.SampleId == sourceOrder.SampleId && t.Id != sourceOrder.Id && !closed.Contains(t.Status) && !t.IsSuperseded)
             .ToListAsync(ct);
         if (siblings.Count == 0) return new List<SharedTsbSibling>();
 

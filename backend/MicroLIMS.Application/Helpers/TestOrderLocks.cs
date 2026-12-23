@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Domain.Entities;
 
 namespace MicroLIMS.Application.Helpers;
 
@@ -36,6 +37,7 @@ public static class TestOrderLocks
 
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""SELECT 1 FROM "TestOrders" WHERE "Id" = ANY({ids}) ORDER BY "Id" FOR UPDATE""", ct);
+        await RefreshTrackedAsync(db, o => ids.Contains(o.Id), ct);
     }
 
     // Every order of the sample, ascending by Id: for a start that also writes for the sample's other tests (the
@@ -46,5 +48,18 @@ public static class TestOrderLocks
 
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""SELECT 1 FROM "TestOrders" WHERE "SampleId" = {sampleId} ORDER BY "Id" FOR UPDATE""", ct);
+        await RefreshTrackedAsync(db, o => o.SampleId == sampleId, ct);
+    }
+
+    // A test order this context already tracks still holds the values it read before the lock, so a status written
+    // while it waited (a void) would not be seen. Once locked, an unchanged copy is read again from the database. A
+    // copy with unsaved changes is left alone: overwriting it would lose them.
+    private static async Task RefreshTrackedAsync(IMicroLimsDbContext db, Func<TestOrder, bool> locked, CancellationToken ct)
+    {
+        var tracked = db.ChangeTracker.Entries<TestOrder>()
+            .Where(e => e.State == EntityState.Unchanged && locked(e.Entity))
+            .ToList();
+        foreach (var entry in tracked)
+            await entry.ReloadAsync(ct);
     }
 }

@@ -62,6 +62,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 new Dictionary<string, string> { ["step"] = stepName, ["testCode"] = order.TestCode });
 
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
 
         var currentStep = await FindFirstIncompleteStepAsync(testOrderId, test);
         if (currentStep is null)
@@ -272,6 +273,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
         var step = definition.Steps.FirstOrDefault(s => s.StepName == stepName)
             ?? throw new BusinessRuleException(
                 MessageCodes.IncubationStepNotInTemplate,
@@ -702,6 +704,8 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
 
     private async Task<StepResultDto> RecordAnalystDecisionCoreAsync(int testOrderId, AnalystDecision decision, int userId, CancellationToken cancellationToken)
     {
+        // Locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await _db.TestOrders.FirstOrDefaultAsync(t => t.Id == testOrderId)
             ?? throw new NotFoundException(
                 MessageCodes.TestOrderNotFound,
@@ -710,6 +714,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
 
         var confirmatory = await _db.WorkflowStepResults
             .Where(r => r.TestOrderId == testOrderId && r.StepType == StepType.ConfirmatoryPlating)
@@ -902,6 +907,12 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<StepResultDto> RecordBiochemicalReviewDecisionCoreAsync(
         int workflowStepResultId, bool approve, string comment, int reviewerUserId)
     {
+        // The order is locked before the result and the order are loaded, so both are read after a concurrent void.
+        var lockedOrderId = await _db.WorkflowStepResults.AsNoTracking()
+            .Where(r => r.Id == workflowStepResultId).Select(r => (int?)r.TestOrderId).FirstOrDefaultAsync();
+        if (lockedOrderId is int orderToLock)
+            await TestOrderLocks.LockOrdersAsync(_db, [orderToLock]);
+
         var result = await _db.WorkflowStepResults.FirstOrDefaultAsync(r => r.Id == workflowStepResultId)
             ?? throw new NotFoundException(
                 MessageCodes.PathogenStepResultNotFound,
@@ -934,6 +945,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 "A reason is required when returning a result for biochemical confirmation.");
 
         var order = await _db.TestOrders.FirstAsync(t => t.Id == result.TestOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
 
         if (approve)
         {

@@ -71,7 +71,7 @@ public class IncubationStartRacePostgresTests(PostgresTestFixture fixture, Xunit
 
     // Asks about the second start's own database backend (its pid, read from its connection), not about any lock
     // wait in the database: a wait by someone else must not release the second start early.
-    private async Task<bool> BackendWaitsOnALockAsync(int pid)
+    internal async Task<bool> BackendWaitsOnALockAsync(int pid)
     {
         await using var db = fixture.CreateDbContext();
         var waiting = await db.Database.SqlQuery<long>(
@@ -401,7 +401,7 @@ public class IncubationStartRacePostgresTests(PostgresTestFixture fixture, Xunit
         Engine(db).SelectMediaAsync(c.OrderIds[orderIndex], c.BrothName, c.BrothLotId, c.IncubatorId, fixture.SeededUserId);
 
 
-    private async Task<(int OrderId, int MediaId, int IncubatorId)> SeedTransferOrderAsync()
+    internal async Task<(int OrderId, int MediaId, int IncubatorId)> SeedTransferOrderAsync()
     {
         await using var db = fixture.CreateDbContext();
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -448,7 +448,7 @@ public class IncubationStartRacePostgresTests(PostgresTestFixture fixture, Xunit
         return (order.Id, lot.Id, incubator.Id);
     }
 
-    private async Task<(int SampleId, int OrderId, int LocationId, int MaterialId, int LotId, int IncubatorId)> SeedSessionConfirmatoryAsync(WorkflowStep orderStep)
+    internal async Task<(int SampleId, int OrderId, int LocationId, int MaterialId, int LotId, int IncubatorId)> SeedSessionConfirmatoryAsync(WorkflowStep orderStep)
     {
         var c = await SeedChainAsync(orders: 1, orderStep: orderStep);
         await using var db = fixture.CreateDbContext();

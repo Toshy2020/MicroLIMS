@@ -32,8 +32,8 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
         public Task CaptureIfNeededAsync(TestOrder order, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    private sealed record Sop(string Code, int MasterId, int RevisionId);
-    private sealed record Ctx(TitrationScenario S, Sop Sop, int? OwnSectionId = null)
+    internal sealed record Sop(string Code, int MasterId, int RevisionId);
+    internal sealed record Ctx(TitrationScenario S, Sop Sop, int? OwnSectionId = null)
     {
         public int UserId => S.UserId;
         public int SampleId => S.Order.SampleId;
@@ -67,7 +67,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     private PathogenSessionService Session(MicroLimsDbContext db) =>
         TestServiceFactory.PathogenSession(db, new FixedTimeProvider(CapturedAt));
 
-    private async Task<Ctx> NewScenarioAsync(Action<TitrationScenario.Options>? options = null, bool link = true)
+    internal async Task<Ctx> NewScenarioAsync(Action<TitrationScenario.Options>? options = null, bool link = true)
     {
         await using var db = fixture.CreateDbContext();
         var o = new TitrationScenario.Options { ExistingUserId = fixture.SeededUserId };
@@ -401,10 +401,10 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
 
     // ------------------------------------------------------------------ count, pathogen and preparation steps
 
-    private sealed record Count(int OrderId, string StepName, int MediaId, int IncubatorId);
+    internal sealed record Count(int OrderId, string StepName, int MediaId, int IncubatorId);
 
     // A count test of the scenario's sample whose preparation is confirmed, ready for its media selection.
-    private async Task<Count> AddCountOrderAsync(Ctx c)
+    internal async Task<Count> AddCountOrderAsync(Ctx c)
     {
         await using var db = fixture.CreateDbContext();
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();

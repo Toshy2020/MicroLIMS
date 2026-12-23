@@ -72,9 +72,8 @@ export function FilterBar({
 
   // Polite live-region announcement: cleared immediately when loading starts,
   // then announces only the new settled count once. Element stays mounted even if resultCount is undefined.
-  const [announcedCount, setAnnouncedCount] = useState<number | undefined>(
-    isLoading ? undefined : resultCount
-  );
+  // It starts empty: a live region is only read out when its text changes after it was mounted.
+  const [announcedCount, setAnnouncedCount] = useState<number | undefined>(undefined);
   useEffect(() => {
     if (isLoading || resultCount === undefined) {
       setAnnouncedCount(undefined);

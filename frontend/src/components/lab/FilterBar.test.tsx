@@ -155,4 +155,17 @@ describe("FilterBar", () => {
     act(() => vi.advanceTimersByTime(450));
     expect(live.textContent).toBe("3 results");
   });
+
+  it("mounts the live region empty, then says the first count once", () => {
+    vi.useFakeTimers();
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <FilterBar search="" onSearch={vi.fn()} resultCount={3} />
+      </ThemeProvider>
+    );
+    const live = screen.getByRole("status");
+    expect(live.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(450));
+    expect(live.textContent).toBe("3 results");
+  });
 });

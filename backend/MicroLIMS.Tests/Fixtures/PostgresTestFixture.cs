@@ -56,7 +56,8 @@ public class PostgresTestFixture : IAsyncLifetime
             throw new InvalidOperationException(PostgresTestConfiguration.SkipReason);
 
         var builder = new DbContextOptionsBuilder<MicroLimsDbContext>()
-            .UseNpgsql(_testConnectionString);
+            .UseNpgsql(_testConnectionString)
+            .UseSharedMigrations();
 
         if (interceptors is { Length: > 0 })
         {
@@ -72,7 +73,7 @@ public class PostgresTestFixture : IAsyncLifetime
         if (_testConnectionString is null)
             throw new InvalidOperationException(PostgresTestConfiguration.SkipReason);
 
-        return new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(_testConnectionString).Options, clock);
+        return new MicroLimsDbContext(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(_testConnectionString).UseSharedMigrations().Options, clock);
     }
 
     public IDatabaseSequenceHelper CreateSequenceHelper(MicroLimsDbContext db)

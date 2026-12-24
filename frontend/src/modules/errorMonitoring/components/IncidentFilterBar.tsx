@@ -15,13 +15,16 @@ interface Props {
   disabled: boolean;
 }
 
+// One field per line on a phone.
+const fieldSx = (minWidth: number) => ({ minWidth: { xs: 0, sm: minWidth }, width: { xs: "100%", sm: "auto" } });
+
 export function IncidentFilterBar({ filters, onChange, onReset, onExport, exporting, disabled }: Props) {
   const { t } = useTranslation("errorMonitoring");
   const set = <K extends keyof IncidentFilterState>(key: K, value: IncidentFilterState[K]) =>
     onChange({ ...filters, [key]: value });
 
   return (
-    <Paper sx={{ p: 2, mb: 2 }}>
+    <Paper role="search" aria-label={t("filters.region")} sx={{ p: 2 }}>
       <Stack
         direction="row"
         spacing={2}
@@ -31,7 +34,7 @@ export function IncidentFilterBar({ filters, onChange, onReset, onExport, export
           alignItems: "flex-end"
         }}>
         <TextField
-          select size="small" label={t("filters.severity")} sx={{ minWidth: 140 }}
+          select size="small" label={t("filters.severity")} sx={fieldSx(140)}
           value={filters.severity}
           onChange={(e) => set("severity", e.target.value as IncidentFilterState["severity"])}
         >
@@ -40,7 +43,7 @@ export function IncidentFilterBar({ filters, onChange, onReset, onExport, export
         </TextField>
 
         <TextField
-          select size="small" label={t("filters.source")} sx={{ minWidth: 140 }}
+          select size="small" label={t("filters.source")} sx={fieldSx(140)}
           value={filters.source}
           onChange={(e) => set("source", e.target.value as IncidentFilterState["source"])}
         >
@@ -49,7 +52,7 @@ export function IncidentFilterBar({ filters, onChange, onReset, onExport, export
         </TextField>
 
         <TextField
-          select size="small" label={t("filters.status")} sx={{ minWidth: 140 }}
+          select size="small" label={t("filters.status")} sx={fieldSx(140)}
           value={filters.status}
           onChange={(e) => set("status", e.target.value as IncidentFilterState["status"])}
         >
@@ -57,15 +60,17 @@ export function IncidentFilterBar({ filters, onChange, onReset, onExport, export
           {STATUSES.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
         </TextField>
 
-        <DateField label={t("filters.activeFrom")} value={filters.fromDate} onChange={(v) => set("fromDate", v)} max={filters.toDate} />
-        <DateField label={t("filters.activeTo")} value={filters.toDate} onChange={(v) => set("toDate", v)} min={filters.fromDate} />
+        <DateField label={t("filters.activeFrom")} value={filters.fromDate}
+          onChange={(v) => set("fromDate", v)} max={filters.toDate} sx={fieldSx(0)} />
+        <DateField label={t("filters.activeTo")} value={filters.toDate}
+          onChange={(v) => set("toDate", v)} min={filters.fromDate} sx={fieldSx(0)} />
 
         <TextField
-          size="small" label={t("filters.search")} sx={{ minWidth: 280, flexGrow: 1 }}
+          size="small" label={t("filters.search")} sx={{ ...fieldSx(280), flexGrow: 1 }}
           value={filters.search} onChange={(e) => set("search", e.target.value)}
         />
 
-        <Box sx={{ display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
           <Button size="small" startIcon={<RestartAltIcon />} onClick={onReset} disabled={disabled}>
             {t("filters.reset")}
           </Button>

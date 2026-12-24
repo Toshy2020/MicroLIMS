@@ -7,13 +7,6 @@ export const SEVERITIES: ErrorSeverity[] = ["Info", "Warning", "Error", "Critica
 export const SOURCES: ErrorSource[] = ["Backend", "Frontend", "Database"];
 export const STATUSES: IncidentStatus[] = ["Open", "Resolved"];
 
-export const SEVERITY_COLORS: Record<ErrorSeverity, "info" | "warning" | "error" | "default"> = {
-  Info: "info",
-  Warning: "warning",
-  Error: "error",
-  Critical: "error"
-};
-
 export interface IncidentListItem {
   id: string;
   correlationId: string;

@@ -31,17 +31,19 @@ export const ErrorMonitoringService = {
   async search(
     filters: IncidentFilterState,
     page: number,
-    pageSize: number
+    pageSize: number,
+    signal?: AbortSignal
   ): Promise<IncidentListResult> {
     const res = await apiClient.get("/error-monitoring/incidents", {
-      // Backend pages from 1; MUI's TablePagination is zero-based.
-      params: { ...toQueryParams(filters), page: page + 1, pageSize }
+      // Backend pages from 1; the table is zero-based.
+      params: { ...toQueryParams(filters), page: page + 1, pageSize },
+      signal
     });
     return res.data.data as IncidentListResult;
   },
 
-  async get(incidentId: string): Promise<IncidentDetail> {
-    const res = await apiClient.get(`/error-monitoring/incidents/${incidentId}`);
+  async get(incidentId: string, signal?: AbortSignal): Promise<IncidentDetail> {
+    const res = await apiClient.get(`/error-monitoring/incidents/${incidentId}`, { signal });
     return res.data.data as IncidentDetail;
   },
 

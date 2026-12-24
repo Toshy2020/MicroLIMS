@@ -86,6 +86,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
 // export, and therefore no registry entry. A keyed table in one of these files still needs one.
 const UNKEYED_FILES = [
   "/src/modules/admin/AccessReviewPage.tsx",
+  "/src/modules/errorMonitoring/components/IncidentTable.tsx",
   "/src/modules/admin/OrganizationPage.tsx",
   "/src/modules/roles/RolesPage.tsx",
   "/src/modules/users/UsersPage.tsx",

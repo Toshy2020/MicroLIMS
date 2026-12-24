@@ -120,7 +120,7 @@ export function ScheduleDialog({ reportId, canShare, onClose }: {
               return t(`schedule.frequencyOption.${row.frequency}`);
             } },
             { key: "localTime", label: t("schedule.time", { zone: zone ?? "" }), numeric: true, render: row => row.localTime },
-            { key: "status", label: t("schedule.status"), render: row => <ToneBadge tone={row.isActive ? "info" : "pending"} label={t(row.isActive ? "schedule.active" : "schedule.paused")} /> },
+            { key: "status", label: t("schedule.status"), render: row => <ToneBadge tone={row.isActive ? "info" : "pending"} shape={row.isActive ? undefined : "waiting"} label={t(row.isActive ? "schedule.active" : "schedule.paused")} /> },
             { key: "failures", label: t("schedule.failures"), numeric: true, render: row => row.consecutiveFailures },
             { key: "actions", label: t("myReports.actions"), sortable: false, render: row => <Stack direction="row" sx={{ flexWrap: "wrap" }}>
               {!row.isActive && <Button type="button" disabled={busy} onClick={() => void change(row, false)}>{t("schedule.resume")}</Button>}

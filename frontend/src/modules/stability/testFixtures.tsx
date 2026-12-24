@@ -29,6 +29,8 @@ export const detail: ProtocolDetail = {
     StabilityDiscontinued: "Server discontinuation statement",
     StabilityTimeZeroLinked: "Server time zero statement",
     StabilityPullJustified: "Server calibration statement",
+    StabilityPullReplacedLate: "Server late replacement statement",
+    StabilityPullClosedMissed: "Server closed as missed statement",
     StabilityConclusionSigned: "Server conclusion statement",
     StabilityReportApproved: "Server report approval statement"
   },

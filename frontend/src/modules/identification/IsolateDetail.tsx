@@ -67,7 +67,7 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
   }
 
   return (
-    <FloatingDialog open onClose={onClose} title={isolate?.number ?? t("isolateDetails")} maxWidth="lg">
+    <FloatingDialog open busy={accepting} onClose={onClose} title={isolate?.number ?? t("isolateDetails")} maxWidth="lg">
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
         {organismsRead.result?.error ? <PartialOutageBanner sources={[t("organismList")]} onRetry={organismsRead.retry} /> : null}

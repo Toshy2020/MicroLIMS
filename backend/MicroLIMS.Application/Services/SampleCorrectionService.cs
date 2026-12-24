@@ -324,8 +324,14 @@ public class SampleCorrectionService
     // and the certificate must never read it as one.
     // The one pre-signing check of a void that does not depend on what the user types: the sample is not voided
     // already. The reason is the user's input and is checked by the action.
-    internal static ActionCheck CheckVoid(Sample sample) =>
-        sample.Status == SampleStatus.Voided ? ActionCheck.No("Sample is already voided.") : ActionCheck.Ok;
+    // A sample with an open investigation cannot be voided (G88): after the void its investigations are read only,
+    // so one still open could never be concluded.
+    internal static async Task<ActionCheck> CheckVoidAsync(IMicroLimsDbContext db, Sample sample, CancellationToken ct = default)
+    {
+        if (sample.Status == SampleStatus.Voided) return ActionCheck.No("Sample is already voided.");
+        var open = await Oos.OosGate.FirstOpenNumberForVoidAsync(db, sample.Id, ct);
+        return open is null ? ActionCheck.Ok : Oos.OosGate.InvestigationOpenToVoid(open);
+    }
 
     public Task<SampleDto> VoidAsync(
         int sampleId,
@@ -352,9 +358,16 @@ public class SampleCorrectionService
                 "A reason for voiding is required.");
         var trimmedReason = reason.Trim();
 
+        // Lock order of the void: the sample's advisory lock first (a writer that already passed the backstop finishes
+        // before the void goes on; a later writer is refused at once), then the sample row (the approval decision, a
+        // customer change and a final identity hold it), then the tests. A recorder that holds a test's lock finishes
+        // before the void; one that waits for it is refused once the void commits.
+        await _db.LockSampleForVoidAsync(sampleId, ct);
+        await Oos.OosGate.LockSampleDecisionAsync(_db, sampleId, ct);
+        await TestOrderLocks.LockSampleOrdersAsync(_db, sampleId, ct);
         var sample = await LoadSampleAsync(sampleId, ct);
 
-        CheckVoid(sample).ThrowIfRefused();
+        (await CheckVoidAsync(_db, sample, ct)).ThrowIfRefused();
 
         // Signs first - a failed verification voids nothing.
         _db.CurrentUserId = actingUserId;
@@ -364,6 +377,8 @@ public class SampleCorrectionService
         await _signatures.SignAsync(actingUserId, password, SignatureMeaning.SampleVoided,
             ReviewEntityTypes.Sample, sample.Id, trimmedReason, ipAddress, ct);
 
+        // From here the sample may hold Voided in the database while this void still writes about it.
+        using var voidScope = _db.OpenVoidedSampleScope(sampleId);
         var previousStatus = sample.Status;
         sample.Status = SampleStatus.Voided;
         // Kept so the reason still shows wherever the sample's remarks are displayed.

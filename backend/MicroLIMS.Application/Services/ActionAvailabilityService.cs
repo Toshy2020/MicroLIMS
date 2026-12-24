@@ -124,7 +124,7 @@ public sealed class ActionAvailabilityService
             await FirstRefusalAsync(GatedActions.SampleVoid,
                 () => Holds(permissions, PermissionConstants.SamplesCorrect),
                 () => Task.FromResult(memberOfSample),
-                () => Task.FromResult(SampleCorrectionService.CheckVoid(sample))),
+                () => SampleCorrectionService.CheckVoidAsync(_db, sample, ct)),
             await FirstRefusalAsync(GatedActions.SampleAssign,
                 () => Holds(permissions, PermissionConstants.SamplesAssignAnalyst),
                 () => Task.FromResult(memberOfSample),

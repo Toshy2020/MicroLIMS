@@ -62,6 +62,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 new Dictionary<string, string> { ["step"] = stepName, ["testCode"] = order.TestCode });
 
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
 
         var currentStep = await FindFirstIncompleteStepAsync(testOrderId, test);
         if (currentStep is null)
@@ -145,6 +146,8 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<StepResultDto> SubmitBrothCoreAsync(
         int testOrderId, string stepName, string? observation, int userId, CancellationToken cancellationToken)
     {
+        // Completing a shared enrichment step also starts the siblings' rows (PropagateSharedTsbToSiblingOrdersAsync).
+        await LockForStartAsync(testOrderId, stepName, cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
         await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
@@ -264,11 +267,13 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<Incubation> StartSelectivePlatingIncubationCoreAsync(
         int testOrderId, string stepName, int mediaLotId, int equipmentId, DateTime? incubationStartUtc, int userId, CancellationToken cancellationToken)
     {
+        await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
         var step = definition.Steps.FirstOrDefault(s => s.StepName == stepName)
             ?? throw new BusinessRuleException(
                 MessageCodes.IncubationStepNotInTemplate,
@@ -349,6 +354,9 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<StepResultDto> SubmitSelectivePlatingObservationCoreAsync(
         int testOrderId, string stepName, GrowthObservation observation, string? observedAppearanceNote, int userId, CancellationToken cancellationToken)
     {
+        // The order is locked before anything is read, as the session reset and the starts do (G45), so an overlap
+        // with the reset waits for it instead of interleaving with its deletes.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
         await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
@@ -450,6 +458,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         int testOrderId, string stepName, IReadOnlyList<ConfirmatorySelectionInput> selections,
         DateTime incubationStartUtc, DateTime incubationEndUtc, int userId, CancellationToken cancellationToken)
     {
+        await LockForStartAsync(testOrderId, stepName, cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
         await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         // A second setup for a step that already has a result row mints a
@@ -495,6 +504,14 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 MessageCodes.PathogenNotConfirmatoryPlatingStep,
                 $"Step '{stepName}' is not a confirmatory plating step.",
                 new Dictionary<string, string> { ["step"] = stepName });
+
+        // The session confirmatory start (PathogenSessionService.StartSharedConfirmatorySetupAsync) opens the same
+        // incubation without writing a step result, so the result rows above cannot see it.
+        if (await _db.Incubations.AnyAsync(i => i.TestOrderId == testOrderId && i.StepName == step.StepName && i.CompletedAt == null, cancellationToken))
+            throw new BusinessRuleException(
+                MessageCodes.PathogenIncubationAlreadyStarted,
+                $"Incubation has already been started for step \"{step.StepName}\" - awaiting its result.",
+                new Dictionary<string, string> { ["step"] = step.StepName });
 
         if (selections.Count == 0)
             throw new WorkflowStepException(WorkflowErrorCodes.NoMediaSelected,
@@ -591,6 +608,9 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<ConfirmatoryOutcomeDto> SubmitConfirmatoryObservationsCoreAsync(
         int testOrderId, string stepName, IReadOnlyList<ConfirmatoryObservationInput> observations, int userId, CancellationToken cancellationToken)
     {
+        // The order is locked before anything is read, as the session reset and the starts do (G45), so an overlap
+        // with the reset waits for it instead of interleaving with its deletes.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
         await CaptureSopRevisionAsync(testOrderId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
@@ -684,6 +704,8 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
 
     private async Task<StepResultDto> RecordAnalystDecisionCoreAsync(int testOrderId, AnalystDecision decision, int userId, CancellationToken cancellationToken)
     {
+        // Locked first: a void that commits while this waits is seen by the check below.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         var order = await _db.TestOrders.FirstOrDefaultAsync(t => t.Id == testOrderId)
             ?? throw new NotFoundException(
                 MessageCodes.TestOrderNotFound,
@@ -692,6 +714,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
         await CaptureSopRevisionAsync(order, cancellationToken);
         RequireOrderNotFinalized(order);
+        WorkflowStateMachine.EnsureOpen(order);
 
         var confirmatory = await _db.WorkflowStepResults
             .Where(r => r.TestOrderId == testOrderId && r.StepType == StepType.ConfirmatoryPlating)
@@ -761,6 +784,8 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<StepResultDto> SubmitBiochemicalCoreAsync(
         int testOrderId, string stepName, string? biochemicalResultText, int? attachmentId, bool organismDetected, int userId, CancellationToken cancellationToken, string? detectionReason)
     {
+        // The order is locked first, then (further down) the source plate: the same order every other recorder takes.
+        await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
         if (step.StepType != StepType.BiochemicalTest)
@@ -882,6 +907,12 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     private async Task<StepResultDto> RecordBiochemicalReviewDecisionCoreAsync(
         int workflowStepResultId, bool approve, string comment, int reviewerUserId)
     {
+        // The order is locked before the result and the order are loaded, so both are read after a concurrent void.
+        var lockedOrderId = await _db.WorkflowStepResults.AsNoTracking()
+            .Where(r => r.Id == workflowStepResultId).Select(r => (int?)r.TestOrderId).FirstOrDefaultAsync();
+        if (lockedOrderId is int orderToLock)
+            await TestOrderLocks.LockOrdersAsync(_db, [orderToLock]);
+
         var result = await _db.WorkflowStepResults.FirstOrDefaultAsync(r => r.Id == workflowStepResultId)
             ?? throw new NotFoundException(
                 MessageCodes.PathogenStepResultNotFound,
@@ -914,12 +945,13 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 "A reason is required when returning a result for biochemical confirmation.");
 
         var order = await _db.TestOrders.FirstAsync(t => t.Id == result.TestOrderId);
+        WorkflowStateMachine.EnsureOpen(order);
 
         if (approve)
         {
             result.RequiresBiochemical = false;
             await _reviewGate.LogEventAsync(ReviewEntityTypes.Sample, order.SampleId, reviewerUserId,
-                ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Approve);
+                ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Approve, sectionId: order.SectionId);
             await _db.SaveChangesAsync();
 
             return new StepResultDto(result.IncubationId, result.StepType.ToString(), "Approved",
@@ -948,7 +980,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         await _resultProjection.UpsertFromPathogenResultAsync(result.TestOrderId);
 
         await _reviewGate.LogEventAsync(ReviewEntityTypes.Sample, order.SampleId, reviewerUserId,
-            ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Investigation);
+            ReviewWorkflowEventType.ReviewCompleted, comment, ApprovalDecision.Investigation, sectionId: order.SectionId);
 
         // Persisted as well as pushed, so the analyst still finds it in the
         // notification bell after the live push is gone - and staged here so

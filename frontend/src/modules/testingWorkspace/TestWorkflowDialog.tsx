@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { RecordChangedNotice } from "../../components/RecordChangedBanner";
 import { noteOwnSave, useRecordChanged } from "../../hooks/useRecordChanged";
 import axios from "axios";
-import { Box, Typography, TextField, Button, Stack, Alert, IconButton, useTheme } from "@mui/material";
+import { Box, Typography, TextField, Button, Stack, Alert, IconButton, CircularProgress, useTheme } from "@mui/material";
 import { toast } from "sonner";
 import { Trans } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
@@ -25,6 +25,7 @@ import { PathogenStepDialog } from "./PathogenStepDialog";
 import { StepChainStrip } from "./components/StepChainStrip";
 import { OpenSopAction } from "./components/OpenSopAction";
 import { PhotoRecordingContext } from "../../components/photos/PhotoRecordingContext";
+import { useReportDialogWrite } from "../../components/DialogBusyContext";
 import { CompletedStepPhotos } from "./components/CompletedStepPhotos";
 import { PhotoStrip } from "../../components/photos/PhotoStrip";
 import { LocationResultsPanel } from "./LocationResultsPanel";
@@ -492,42 +493,78 @@ function TestWorkflowDialogBody({
   const minimumDurationOverridden = current?.incubationLock?.minimumDurationOverridden ?? false;
   const isTimeReady = !windowNotConfigured && (!minReadyAt || new Date() >= minReadyAt || minimumDurationOverridden);
 
+  // One start request at a time: a double click must not send two POSTs. The ref closes the gap before React
+  // re-renders the disabled button; the state drives the disabled button and its busy label. The server still
+  // refuses a second start of the same step (one open incubation per order and step).
+  const startInFlight = useRef(false);
+  const [startingIncubation, setStartingIncubation] = useState(false);
+  const dialogMounted = useRef(true);
+  useEffect(() => {
+    dialogMounted.current = true;
+    return () => { dialogMounted.current = false; };
+  }, []);
   const startIncubation = async () => {
+    if (startInFlight.current) return;
     setError(null);
     setIsCompetencyRefusal(false);
     if (!mediaId || !incubatorId || !step) return;
+    startInFlight.current = true;
+    setStartingIncubation(true);
     try {
       await TestWorkflowService.selectMedia(testOrderId, step.stepName, Number(mediaId), Number(incubatorId));
-      await reloadAfterSave();
+      // Only a start the server confirmed is shown; nothing is reloaded into a dialog that has been closed.
+      if (dialogMounted.current) await reloadAfterSave();
     } catch (e: unknown) {
+      if (!dialogMounted.current) return;
       setIsCompetencyRefusal(isCompetencyRefusalError(e));
       setError(serverMessage(e) ?? t("testWorkflow.startIncubationFailed"));
+    } finally {
+      startInFlight.current = false;
+      if (dialogMounted.current) setStartingIncubation(false);
     }
   };
 
+  const stage2InFlight = useRef(false);
+  const [startingStage2, setStartingStage2] = useState(false);
   const startStage2Incubation = async () => {
+    if (stage2InFlight.current) return;
     setError(null);
     setIsCompetencyRefusal(false);
     if (!stage2IncubatorId || !step) return;
+    stage2InFlight.current = true;
+    setStartingStage2(true);
     try {
       await TestWorkflowService.startStage2Incubation(testOrderId, step.stepName, Number(stage2IncubatorId));
+      if (!dialogMounted.current) return;
       setStage2IncubatorId("");
       await reloadAfterSave();
     } catch (e: unknown) {
+      if (!dialogMounted.current) return;
       setIsCompetencyRefusal(isCompetencyRefusalError(e));
       setError(serverMessage(e) ?? t("testWorkflow.startStage2Failed"));
+    } finally {
+      stage2InFlight.current = false;
+      if (dialogMounted.current) setStartingStage2(false);
     }
   };
 
+  const closeWindowInFlight = useRef(false);
+  const [closingWindow, setClosingWindow] = useState(false);
   const advanceIncubationWindow = async () => {
+    if (closeWindowInFlight.current) return;
+    closeWindowInFlight.current = true;
     setError(null);
     setIsCompetencyRefusal(false);
+    setClosingWindow(true);
     try {
       await TestWorkflowService.closeIncubationWindow(testOrderId);
       await reloadAfterSave();
     } catch (e: unknown) {
       setIsCompetencyRefusal(isCompetencyRefusalError(e));
       setError(serverMessage(e) ?? t("testWorkflow.closeWindowFailed"));
+    } finally {
+      closeWindowInFlight.current = false;
+      setClosingWindow(false);
     }
   };
 
@@ -671,6 +708,7 @@ function TestWorkflowDialogBody({
   const { benchMode } = useBenchMode();
   const benchCount = benchMode && current?.workflowType === "CountTest";
   const [saving, setSaving] = useState(false);
+  useReportDialogWrite(startingIncubation || startingStage2 || closingWindow || saving);
   const [keptOffline, setKeptOffline] = useKeptOffline();
   const draft = useBenchDraft<CountDraftValues>({
     formKey: "count-reading",
@@ -1300,10 +1338,12 @@ function TestWorkflowDialogBody({
           >
             <Button
               variant="contained"
-              disabled={!mediaId || !incubatorId || Boolean(lotLastChoice.saveBlockedReason)}
+              disabled={!mediaId || !incubatorId || Boolean(lotLastChoice.saveBlockedReason) || startingIncubation}
+              aria-busy={startingIncubation}
+              startIcon={startingIncubation ? <CircularProgress size={16} color="inherit" /> : undefined}
               onClick={startIncubation}
             >
-              {t("testWorkflow.startIncubation")}
+              {startingIncubation ? t("testWorkflow.startingIncubation") : t("testWorkflow.startIncubation")}
             </Button>
           </StepActionBar>
         </Stack>
@@ -1343,9 +1383,15 @@ function TestWorkflowDialogBody({
           />
 
           <StepActionBar note={stage2IncubatorId ? undefined : t("testWorkflow.selectStage2IncubatorNote")}>
-            <Button variant="outlined" onClick={() => setPhase("awaiting-result")}>{t("testWorkflow.back")}</Button>
-            <Button variant="contained" disabled={!stage2IncubatorId} onClick={startStage2Incubation}>
-              {t("testWorkflow.startStage2Incubation")}
+            <Button variant="outlined" disabled={startingStage2} onClick={() => setPhase("awaiting-result")}>{t("testWorkflow.back")}</Button>
+            <Button
+              variant="contained"
+              disabled={!stage2IncubatorId || startingStage2}
+              aria-busy={startingStage2}
+              startIcon={startingStage2 ? <CircularProgress size={16} color="inherit" /> : undefined}
+              onClick={startStage2Incubation}
+            >
+              {startingStage2 ? t("testWorkflow.startingStage2Incubation") : t("testWorkflow.startStage2Incubation")}
             </Button>
           </StepActionBar>
         </Stack>
@@ -1377,7 +1423,7 @@ function TestWorkflowDialogBody({
                 <Button variant="contained" disabled={!ready} onClick={() => setPhase("enter-result")}>{t("testWorkflow.recordResult")}</Button>
               )
             ) : isEmOrAfterCleaning && !step.isFinalStep ? (
-              <Button variant="contained" disabled={!ready} onClick={advanceIncubationWindow}>{t("testWorkflow.advanceNextWindow")}</Button>
+              <Button variant="contained" disabled={!ready || closingWindow} onClick={advanceIncubationWindow}>{t("testWorkflow.advanceNextWindow")}</Button>
             ) : isBatchOrder ? (
               <Button variant="contained" disabled={!ready} onClick={() => setShowLocationGrid(true)}>{t("testWorkflow.recordResults")}</Button>
             ) : (

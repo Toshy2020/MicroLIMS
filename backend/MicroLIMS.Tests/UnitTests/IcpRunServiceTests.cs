@@ -66,9 +66,9 @@ public class IcpRunServiceTests
         return lot;
     }
 
-    internal static async Task<Scenario> SeedAsync()
+    internal static async Task<Scenario> SeedAsync(MicroLimsDbContext? database = null)
     {
-        var db = NewDb();
+        var db = database ?? NewDb();
         var section = TestServiceFactory.EnsureMicroSection(db);
         var role = new Role { Name = "Analyst", Type = RoleType.Analyst, IsActive = true };
         db.Roles.Add(role);

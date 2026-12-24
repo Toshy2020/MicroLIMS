@@ -83,6 +83,7 @@ export function UploadItemDocumentDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={uploading}
       onClose={onClose}
       maxWidth="xs"
       titleSx={{ fontWeight: 700, fontSize: 15 }}

@@ -242,7 +242,7 @@ export function HplcSampleEntryPage() {
                 )}
               </Box>
               <HplcStatusBadge status={sampleEntry.status} />
-              <StatusBadge status="Prepared" label={t("entry.samplePage.basis", { basis: sampleEntry.basis })} />
+              <StatusBadge status="Prepared" label={t("entry.samplePage.basis", { basis: sampleEntry.basis })} icon={null} />
               <HplcStatusBadge
                 status={sampleEntry.sstStatus}
                 label={t("entry.samplePage.sstBadge", { code: sampleEntry.sstCode, status: sampleEntry.sstStatus })}

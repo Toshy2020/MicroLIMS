@@ -9,7 +9,7 @@ Any signed-in user. Each group on the page is limited to your own assignments, y
 
 #### What you see
 - **After sign-in:** **My Work** opens automatically as your home screen. If you have no waiting tasks in **My Work** and your role holds the *Reviewer Dashboard* or *Lab Overview Dashboard* permission, MicroLIMS redirects you to **Dashboard** once per browser session. You can return to **My Work** at any time from the left sidebar or by clicking **Open My Work** on the **Analyst Dashboard**.
-- **Sidebar count badge:** **My Work** is the first link under **OVERVIEW** in the left sidebar. Next to **My Work**, a badge shows your total number of actionable tasks across laboratories:
+- **Sidebar count badge:** **My Work** is the first link under **HOME** in the left sidebar. Next to **My Work**, a badge shows your total number of actionable tasks across laboratories:
   - The badge appears in red when at least one of your tasks is **Overdue**, and in blue otherwise.
   - When the sidebar is collapsed to icons, hovering over **My Work** shows a tooltip with the total task count and any overdue count (for example, "My Work, 7 tasks, 2 overdue").
   - Locked items (which you cannot decide because of segregation of duties) are never included in the badge count.

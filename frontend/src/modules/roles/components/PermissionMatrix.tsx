@@ -115,7 +115,7 @@ export function PermissionMatrix({ permissions, checkedCodes, onToggle, sodRules
                 >
                   {/* Span wrapper: Tooltip needs a child that holds a ref. */}
                   <Box component="span" sx={{ flexShrink: 0 }}>
-                    {p.isEnforced ? <MetaBadge label={t("matrix.enforced")} /> : <ToneBadge tone="action" label={t("matrix.legacyOnly")} />}
+                    {p.isEnforced ? <MetaBadge label={t("matrix.enforced")} /> : <ToneBadge tone="action" icon={null} label={t("matrix.legacyOnly")} />}
                   </Box>
                 </Tooltip>
               </Box>

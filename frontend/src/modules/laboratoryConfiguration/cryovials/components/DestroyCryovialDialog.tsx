@@ -51,13 +51,15 @@ export function DestroyCryovialDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={() => { if (!submitting) onCancel(); }}
       maxWidth="sm"
       paperSx={{ borderRadius: 2, p: 0.5 }}
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
       title={
-        <>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
+            component="span"
             sx={{
               width: 32,
               height: 32,
@@ -65,16 +67,17 @@ export function DestroyCryovialDialog({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
               bgcolor: theme.custom.status.detected.bg,
               color: theme.custom.status.detected.text
             }}
           >
             <DeleteOutlineIcon fontSize="small" />
           </Box>
-          <Typography sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
+          <Typography component="span" sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
             {t("cryovials.destroy.title")}
           </Typography>
-        </>
+        </Box>
       }
       actions={
         <>

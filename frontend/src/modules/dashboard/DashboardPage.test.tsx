@@ -11,7 +11,23 @@ vi.mock("../../contexts/AuthContext", () => ({
   useHasPermission: (code: string | string[]) => [code].flat().some((c) => auth.permissions.includes(c)),
 }));
 const labs = vi.hoisted(() => ({ codes: [] as string[] }));
-vi.mock("../../hooks/useMyLabs", () => ({ useMyLabs: () => ({ codes: labs.codes, physchemAreas: [], loading: false }) }));
+vi.mock("../../hooks/useMyLabs", () => ({
+  useMyLabs: () => ({
+    labs: labs.codes.map((sectionCode, i) => ({
+      sectionId: i + 1,
+      sectionCode,
+      sectionName: sectionCode === "MICRO" ? "Microbiology Laboratory" : sectionCode === "FP" ? "Physicochemical Laboratory" : sectionCode,
+      departmentId: 1,
+      departmentCode: "QC",
+      departmentName: "QC"
+    })),
+    codes: labs.codes,
+    physchemAreas: [],
+    loading: false,
+    error: false,
+    reload: vi.fn()
+  })
+}));
 const ui = vi.hoisted(() => ({ getAll: vi.fn(), set: vi.fn(), remove: vi.fn() }));
 vi.mock("../../services/uiStateService", () => ({ uiStateService: ui }));
 vi.mock("./AnalystDashboardPage", () => ({ AnalystDashboardPage: () => null }));

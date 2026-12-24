@@ -2,6 +2,12 @@ import "@mui/material/styles";
 import { StatusTone, StatusToneTokens, CountdownTokens } from "./statusTokens";
 import { ChromeTokens } from "./chromeTokens";
 
+export interface FocusTokens {
+  color: string;
+  width: number;
+  offset: number;
+}
+
 export interface CustomThemeTokens {
   status: Record<StatusTone, StatusToneTokens>;
   countdown: CountdownTokens;
@@ -11,6 +17,9 @@ export interface CustomThemeTokens {
   chartPalette: string[];
   chartSequential: string[];
   chrome: ChromeTokens;
+  surface: { sunken: string; raised: string };
+  border: { subtle: string; strong: string };
+  focus: FocusTokens;
   // True under the bench (shared tablet) theme. The only flag components may read.
   bench: boolean;
 }

@@ -31,6 +31,7 @@ The prototype omits changes and signing. Preserve reason requirements, section a
 | 08 | [Regression test strategy](08-regression-test-strategy.md) | baseline, test layers, GMP characterization tests, per-batch gate, acceptance criteria |
 | 09 | [UX review and pilot plan](09-ux-review.md) | 2026-12-12 follow-up, design corrections, scope and recovery tests, acceptance evidence |
 | 10 | [Execution plan](10-execution-plan.md) | approved 2026-12-16: re-baseline, decisions, builders and advisors, batches W5-0 to W5-5.3, per-batch gate, GMP-fix track |
+| 11 | [Effective access](11-effective-access.md) | W5-0.1: every route vs its menu item and guard; known mismatches and new findings, pinned by tests |
 | — | [Screenshots](screenshots/README.md) | 22 curated screens light/dark (+ 768 px), runtime findings R1-R12, full capture index |
 
 ## Project skills (in `.claude/skills/`, committed via a narrow `.gitignore` exception)

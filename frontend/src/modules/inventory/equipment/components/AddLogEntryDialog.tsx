@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   FormControl,
@@ -28,6 +28,7 @@ interface Props {
   equipmentCode?: string;
   onClose: () => void;
   onSuccess: (entry: MaintenanceLogEntryResponse) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function AddLogEntryDialog({
@@ -35,7 +36,8 @@ export function AddLogEntryDialog({
   equipmentId,
   equipmentCode = "",
   onClose,
-  onSuccess
+  onSuccess,
+  onDirtyChange
 }: Props) {
   const { t } = useTranslation("inventory");
   const [entryType, setEntryType] = useState<MaintenanceEntryType>("PreventiveMaintenance");
@@ -46,11 +48,14 @@ export function AddLogEntryDialog({
   const [signing, setSigning] = useState(false);
   const meaning = useSignatureMeaning(open && signing ? "MaintenanceEntryRecorded" : null);
   const [error, setError] = useState<string | null>(null);
+  const initialDateRef = useRef("");
 
   useEffect(() => {
     if (open) {
+      const today = new Date().toISOString().slice(0, 10);
+      initialDateRef.current = today;
       setEntryType("PreventiveMaintenance");
-      setPerformedOn(new Date().toISOString().slice(0, 10));
+      setPerformedOn(today);
       setWorkDone("");
       setPartsReplaced("");
       setFindings("");
@@ -58,6 +63,16 @@ export function AddLogEntryDialog({
       setError(null);
     }
   }, [open, equipmentId]);
+
+  const isDirty = open && (
+    entryType !== "PreventiveMaintenance" ||
+    performedOn !== initialDateRef.current ||
+    Boolean(workDone || partsReplaced || findings || signing)
+  );
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const canContinue = Boolean(workDone.trim() && performedOn);
 

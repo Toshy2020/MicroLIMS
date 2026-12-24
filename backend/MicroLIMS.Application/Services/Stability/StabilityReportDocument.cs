@@ -45,6 +45,16 @@ internal static class StabilityReportDocument
                 (FormattableString.Invariant($"Placement {p.PlacementId}, chamber {c.EquipmentId}"),
                     FormattableString.Invariant($"Placed {c.UnitsPlaced}, pulled {c.UnitsPulled}, moved in {c.UnitsMovedIn}, moved out {c.UnitsMovedOut}, left {c.UnitsLeft}")))).ToList()
         });
+        var replacements = snapshot.Inventory.SelectMany(i => i.Pulls).Where(p => p.ReplacesPullId.HasValue).OrderBy(p => p.Id).ToList();
+        if (replacements.Count > 0)
+        {
+            document.Blocks.Add(new HeadingBlock { Text = "Replaced voided samples" });
+            document.Blocks.Add(new ListBlock
+            {
+                Label = "Replaced voided samples",
+                Rows = replacements.Select(p => (FormattableString.Invariant($"Pull {p.Id}"), Describe(p, snapshot.Deviations))).ToList()
+            });
+        }
         foreach (var grid in snapshot.Results)
         {
             var table = new ReportTable
@@ -79,7 +89,9 @@ internal static class StabilityReportDocument
         document.Blocks.Add(new ListBlock { Label = "Deviations", Rows = snapshot.Deviations.Select(d => (d.Number, d.Title)).ToList() });
         document.Blocks.Add(new HeadingBlock { Text = "OOS investigations" });
         document.Blocks.Add(new ListBlock { Label = "OOS investigations",
-            Rows = snapshot.Investigations.Select(i => (i.Number, (i.Conclusion?.ToString() ?? i.Status.ToString()))).ToList() });
+            Rows = snapshot.Investigations.Select(i => (i.Number, (i.Conclusion?.ToString() ?? i.Status.ToString())
+                + (i.SampleVoided ? $"; sample {i.SampleReference} was voided{(i.Replaced ? " and replaced" : "")}"
+                    : i.VoidedRetestReference is { } retest ? $"; retest sample {retest} was voided and the pull replaced" : ""))).ToList() });
         document.Blocks.Add(new HeadingBlock { Text = "Attachments" });
         document.Blocks.Add(new ListBlock { Label = "Attachments",
             Rows = snapshot.Attachments.Select(a => (a.FileName, FormattableString.Invariant($"{a.SizeBytes} bytes"))).ToList() });
@@ -99,6 +111,22 @@ internal static class StabilityReportDocument
                 }).ToList()
         });
         return document;
+    }
+
+    // The earlier sample was voided; the report shows its number, what replaced it, the real pull date and any lateness.
+    private static string Describe(StabilityPullResponse pull, IReadOnlyList<StabilityDeviationReference> deviations)
+    {
+        var earlier = pull.ReplacesRetestReference is { } retest ? $"Retest sample {retest} was voided. "
+            : pull.ReplacesSampleReference is { } number ? $"Sample {number} was voided. " : "The earlier sample was voided. ";
+        var deviation = deviations.FirstOrDefault(d => d.Id == pull.DeviationRecordId)?.Number is { } deviationNumber
+            ? $" Deviation {deviationNumber}." : "";
+        if (pull.Status == Domain.Enums.StabilityPullStatus.Missed)
+            return $"{earlier}No replacement was possible; the time point is closed as missed. Reason: {pull.ReplacementReason}{deviation}";
+        var date = pull.PulledAtUtc is DateTime at ? AuditTrailReviewReportBuilder.FormatUtc(at) : "";
+        var kind = pull.Status == Domain.Enums.StabilityPullStatus.LinkedTimeZero
+            ? $"Replaced by release sample {pull.SampleReference}, linked {date}."
+            : $"Replaced by sample {pull.SampleReference}, pulled {date}{(pull.ReplacedLate ? " (late, after the pull window)" : "")}.";
+        return pull.ReplacedLate ? $"{earlier}{kind} Reason: {pull.ReplacementReason}{deviation}" : $"{earlier}{kind}";
     }
 
     private static IEnumerable<TrendBlock> Trends(StabilityReportSnapshot snapshot)

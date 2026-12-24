@@ -780,10 +780,15 @@ public class PathogenSessionServiceTests
         var sampleEvents = await db.ReviewWorkflowEvents
             .Where(e => e.EntityType == ReviewEntityTypes.Sample && e.EntityId == sampleId)
             .ToListAsync();
-        var submitEvent = Assert.Single(sampleEvents);
-        Assert.Equal(ReviewWorkflowEventType.SubmittedForReview, submitEvent.EventType);
-        Assert.Equal(5, submitEvent.PerformedByUserId);
-        Assert.Contains("submitted for review", submitEvent.Comment, StringComparison.OrdinalIgnoreCase);
+        var expectedSectionIds = orders.Select(o => o.SectionId).Distinct().OrderBy(id => id).ToList();
+        Assert.Equal(expectedSectionIds, sampleEvents.Select(e => e.SectionId ?? -1).OrderBy(id => id).ToList());
+        Assert.All(sampleEvents, submitEvent =>
+        {
+            Assert.Equal(ReviewWorkflowEventType.SubmittedForReview, submitEvent.EventType);
+            Assert.Equal(5, submitEvent.PerformedByUserId);
+            Assert.Contains("submitted for review", submitEvent.Comment, StringComparison.OrdinalIgnoreCase);
+            Assert.NotNull(submitEvent.SectionId);
+        });
     }
 
     // Builds one input cell per matrix cell. The prerequisite-locked tests

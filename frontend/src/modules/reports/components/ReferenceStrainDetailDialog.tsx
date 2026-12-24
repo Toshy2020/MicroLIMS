@@ -50,11 +50,11 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
       maxWidth="md"
       titleSx={{ pb: 1 }}
       title={
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box component="span" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: 1, minWidth: 0 }}>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <BiocontrolIcon sx={{ color: theme.palette.primary.main }} />
-            <Box>
-              <Typography sx={{ fontSize: 17, fontWeight: 800, color: theme.palette.primary.main }}>
+            <Box component="span" sx={{ display: "block" }}>
+              <Typography component="span" sx={{ display: "block", fontSize: 17, fontWeight: 800, color: theme.palette.primary.main }}>
                 {t("referenceStrain.detail.title")}
               </Typography>
               <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 12 }}>
@@ -62,8 +62,8 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
               </Typography>
             </Box>
           </Box>
-          <Stack direction="row" spacing={1} sx={{ mr: 1 }}>
-            <Chip
+          <Stack component="span" direction="row" spacing={1} sx={{ mr: 1 }}>
+            <Chip component="span"
               label={detail.approvalStatus}
               color={
                 detail.approvalStatus === "Approved"
@@ -75,7 +75,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
               sx={{ fontWeight: 700 }}
             />
             {detail.isDestroyed && (
-              <Chip label={t("referenceStrain.detail.destroyed")} color="error" variant="outlined" sx={{ fontWeight: 700 }} />
+              <Chip component="span" label={t("referenceStrain.detail.destroyed")} color="error" variant="outlined" sx={{ fontWeight: 700 }} />
             )}
           </Stack>
         </Box>

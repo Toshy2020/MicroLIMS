@@ -1,11 +1,12 @@
-import { Dialog, DialogTitle, DialogContent, DialogActions, IconButton, DialogProps, SxProps, Theme, Tooltip, useMediaQuery, useTheme } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import { ReactNode, SyntheticEvent } from "react";
-import { useTranslation } from "../i18n";
+import { DialogProps, SxProps, Theme } from "@mui/material";
+import { ReactNode } from "react";
+import { AppDialog } from "./AppDialog";
 
 interface FloatingDialogProps {
   open: boolean;
   title: ReactNode;
+  // Status chips and buttons beside the title, outside the heading.
+  titleActions?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
@@ -29,56 +30,58 @@ interface FloatingDialogProps {
   benchFullScreen?: boolean;
   // Runs once the dialog has finished opening. A destructive dialog uses it to put focus on Cancel.
   onEntered?: () => void;
+  // Runs once the dialog's exit transition finishes. Useful for restoring focus to the opener.
+  onExited?: () => void;
+  // Opt-out of MUI's built-in restoreFocus when the caller manages focus restoration itself.
+  disableRestoreFocus?: boolean;
+  // Renders subHeader inside the scrollable body instead of fixing it above DialogContent.
+  subHeaderScrolls?: boolean;
+  // Blocks Escape, backdrop and close-button dismissal while a write is in flight.
+  busy?: boolean;
 }
 
 // Every laboratory process opens as a modal/floating page - "No
 // navigation between pages. Analyst focuses only on one task."
-export function FloatingDialog({ open, title, onClose, children, actions, maxWidth = "md", titleSx, paperSx, subHeader, benchFullScreen, onEntered }: FloatingDialogProps) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  // A laboratory task on a phone gets the whole screen: a floating card with
-  // margins left too little room for result grids and pushed the actions
-  // below the fold.
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm")) || (Boolean(theme.custom?.bench) && Boolean(benchFullScreen));
-  const handleClose = (e?: SyntheticEvent | Event | object) => {
-    if (e && "stopPropagation" in e && typeof e.stopPropagation === "function") {
-      e.stopPropagation();
-    }
-    onClose();
-  };
-
+export function FloatingDialog({
+  open,
+  title,
+  titleActions,
+  onClose,
+  children,
+  actions,
+  maxWidth = "md",
+  titleSx,
+  paperSx,
+  subHeader,
+  benchFullScreen,
+  onEntered,
+  onExited,
+  disableRestoreFocus,
+  subHeaderScrolls,
+  busy = false
+}: FloatingDialogProps) {
   return (
-    <Dialog
+    <AppDialog
       open={open}
-      onClose={handleClose}
+      title={title}
+      titleActions={titleActions}
+      onClose={onClose}
+      actions={actions}
       maxWidth={maxWidth}
-      fullWidth
-      fullScreen={fullScreen}
-      onClick={(e) => e.stopPropagation()}
-      slotProps={{
-        paper: paperSx ? { sx: paperSx } : undefined,
-        transition: onEntered ? { onEntered } : undefined
-      }}
+      titleSx={titleSx}
+      paperSx={paperSx}
+      subHeader={subHeader}
+      subHeaderScrolls={subHeaderScrolls}
+      dividers
+      showClose
+      mobileFullScreen
+      benchFullScreen={benchFullScreen}
+      busy={busy}
+      onEntered={onEntered}
+      onExited={onExited}
+      disableRestoreFocus={disableRestoreFocus}
     >
-      <DialogTitle component="div" sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", ...titleSx }}>
-        {title}
-        <Tooltip title={t("dialog.close")}>
-          <IconButton
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-            size="small"
-            aria-label={t("dialog.closeDialog")}
-            sx={{ color: "inherit", marginInlineStart: "auto", mt: -0.25, marginInlineEnd: -0.75, flexShrink: 0 }}
-          >
-            <CloseIcon />
-          </IconButton>
-        </Tooltip>
-      </DialogTitle>
-      {subHeader}
-      <DialogContent dividers>{children}</DialogContent>
-      {actions && <DialogActions>{actions}</DialogActions>}
-    </Dialog>
+      {children}
+    </AppDialog>
   );
 }

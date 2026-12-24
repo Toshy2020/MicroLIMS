@@ -313,7 +313,7 @@ archived when the sample is approved or rejected.
 
 [Reference chapter](../reference/20-oos-tracking.md).
 Your permissions for OOS work come from the seeded Section Head grants: `Oos.View`, `Oos.Contribute` and `Oos.Manage`. You do not hold `Oos.RequestDeviation`; QA requests deviations on an investigation.
-1. Open **OOS Tracking** from the **QUALITY & COMPLIANCE** group in the sidebar (`/oos-tracking`). You see investigations in the laboratory sections you can read.
+1. Open **OOS Tracking** from the **REVIEW & QUALITY** group in the sidebar (`/oos-tracking`). You see investigations in the laboratory sections you can read.
 2. Phase I: record statements and checklist answers (`Oos.Contribute`), then sign Phase I (`Oos.Manage`).
 3. Retest plans are drafted and signed with `Oos.Manage`.
 4. Address a deviation request that QA has raised on an investigation (`Oos.Manage`).

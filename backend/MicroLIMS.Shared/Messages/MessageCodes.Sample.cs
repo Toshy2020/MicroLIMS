@@ -23,6 +23,7 @@ public static partial class MessageCodes
     public const string SampleChooseAtLeastOneTest = "Sample.ChooseAtLeastOneTest";
     public const string SampleChooseAtLeastOneTestToAssign = "Sample.ChooseAtLeastOneTestToAssign";
     public const string SampleChooseAtLeastOneToAssign = "Sample.ChooseAtLeastOneToAssign";
+    public const string SampleBeingVoided = "Sample.BeingVoided";
     public const string SampleClosedForChanges = "Sample.ClosedForChanges";
     public const string SampleClosedNoTestSelection = "Sample.ClosedNoTestSelection";
     public const string SampleCorrectionItemFrozen = "Sample.CorrectionItemFrozen";
@@ -107,6 +108,7 @@ public static partial class MessageCodes
         [SampleChooseAtLeastOneTest] = [],
         [SampleChooseAtLeastOneTestToAssign] = [],
         [SampleChooseAtLeastOneToAssign] = [],
+        [SampleBeingVoided] = [],
         [SampleClosedForChanges] = [],
         [SampleClosedNoTestSelection] = [],
         [SampleCorrectionItemFrozen] = ["item"],

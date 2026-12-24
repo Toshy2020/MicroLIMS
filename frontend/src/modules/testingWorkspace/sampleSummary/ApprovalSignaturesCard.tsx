@@ -114,9 +114,19 @@ export function ApprovalSignaturesCard({
   onOpenInvestigation?: () => void;
 }) {
   const { t } = useTranslation("testingWorkspace");
+  const { t: tCommon } = useTranslation("common");
+  const listSeparator = tCommon("listSeparator", { defaultValue: ", " });
   const theme = useTheme();
   const reviewReasonId = useId();
   const hasSignatures = summary.signatures.length > 0;
+  const hasFlatNames = Boolean(summary.reviewedByName || summary.approvedByName);
+  const hiddenSignatureCount = summary.hiddenSignatureCount ?? 0;
+  const hiddenUnlinkedSignatureCount = summary.hiddenUnlinkedSignatureCount ?? 0;
+  const hiddenSignatureSections = summary.hiddenSignatureSections ?? [];
+  const isPartial =
+    summary.allSectionsVisible === false ||
+    hiddenSignatureCount > 0 ||
+    hiddenUnlinkedSignatureCount > 0;
   const isApproved = summary.status === "Approved";
   const isRejected = summary.status === "Rejected";
   const decisionStatement = summary.decisionSignatures?.[isRejected ? "Reject" : "Approve"]?.meaningText;
@@ -280,6 +290,12 @@ export function ApprovalSignaturesCard({
             </Box>
           ))}
         </Stack>
+      ) : !hasFlatNames && isPartial ? (
+        hiddenSignatureCount === 0 && hiddenUnlinkedSignatureCount === 0 ? (
+          <Alert severity="info" sx={{ fontSize: 12, py: 0.5, mb: 2 }}>
+            {t("sampleSummary.approval.partialNotice")}
+          </Alert>
+        ) : null
       ) : isApproved || isRejected ? (
         <Stack spacing={1.5} sx={{ mb: 2 }}>
           {summary.reviewedByName && (
@@ -328,6 +344,22 @@ export function ApprovalSignaturesCard({
             ? t("sampleSummary.approval.awaitingApproval")
             : t("sampleSummary.approval.noSignatures")}
         </Typography>
+      )}
+
+      {hiddenSignatureCount > 0 && (
+        <Alert severity="info" sx={{ fontSize: 12, py: 0.5, mb: 2 }}>
+          {hiddenSignatureSections.length > 0
+            ? t("sampleSummary.approval.signaturesHiddenWithSections", {
+                count: hiddenSignatureCount,
+                sections: hiddenSignatureSections.join(listSeparator)
+              })
+            : t("sampleSummary.approval.signaturesHidden", { count: hiddenSignatureCount })}
+        </Alert>
+      )}
+      {hiddenUnlinkedSignatureCount > 0 && (
+        <Alert severity="info" sx={{ fontSize: 12, py: 0.5, mb: 2 }}>
+          {t("sampleSummary.approval.signaturesHiddenUnlinked", { count: hiddenUnlinkedSignatureCount })}
+        </Alert>
       )}
 
       {/* Review Action Form */}

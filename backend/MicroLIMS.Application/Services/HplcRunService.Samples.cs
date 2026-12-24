@@ -585,6 +585,11 @@ public partial class HplcRunService
 
         var assigned = run.Samples.Where(s => s.Status == HplcRunSampleStatus.Assigned).ToList();
         var orderIds = assigned.Where(s => s.TestOrderId != null).Select(s => s.TestOrderId!.Value).ToList();
+        // G88: a row of a voided sample is read only: it can be neither submitted nor removed, so it must not block
+        // the run, which the other samples still complete.
+        var voidedOrderIds = await VoidedOrderIdsAsync(orderIds, ct);
+        orderIds = orderIds.Except(voidedOrderIds).ToList();
+        assigned = assigned.Where(s => s.TestOrderId is null || !voidedOrderIds.Contains(s.TestOrderId.Value)).ToList();
         var submittedOrderIds = await SubmittedOrderIdsAsync(orderIds, ct);
         var draftQualificationIds = assigned.Where(s => s.WorkingStandardQualificationId != null).Select(s => s.WorkingStandardQualificationId!.Value).ToList();
         var pending = assigned.Count(s => s.TestOrderId != null && !submittedOrderIds.Contains(s.TestOrderId.Value))
@@ -602,6 +607,11 @@ public partial class HplcRunService
         await _db.SaveChangesAsync(ct);
         return await GetRunAsync(runId, userId, ct);
     }
+
+    private async Task<List<int>> VoidedOrderIdsAsync(List<int> orderIds, CancellationToken ct) =>
+        orderIds.Count == 0 ? [] : await _db.TestOrders.AsNoTracking()
+            .Where(o => orderIds.Contains(o.Id) && o.Sample!.Status == SampleStatus.Voided)
+            .Select(o => o.Id).ToListAsync(ct);
 
     // Orders whose result went for review: an active result, and for dissolution
     // (Stage 1 can be signed while the order stays open for the next stage) also a finalized step.
@@ -749,7 +759,8 @@ public partial class HplcRunService
                 s.Id, s.TestOrderId, s.Status, o?.Sample?.ReferenceNumber ?? string.Empty, o?.Sample?.BatchNumber,
                 o?.Sample?.Item?.Name, o?.TestCode ?? string.Empty, s.TestOrderId is int tid && submitted.Contains(tid),
                 o != null && dissolutionCodes.Contains(o.TestCode), s.WorkingStandardQualificationId,
-                SubjectNameHelper.FormatSingleLocationSubject(locs));
+                SubjectNameHelper.FormatSingleLocationSubject(locs),
+                SampleVoided: o?.Sample?.Status == SampleStatus.Voided);
         }).ToList();
     }
 }

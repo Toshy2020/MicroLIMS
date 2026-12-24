@@ -31,7 +31,7 @@ Maintain the canonical microorganism repository (scientific name, ATCC catalog n
 
 #### How to use it
 ##### Adding an Organism:
-1. Navigate to **Laboratories** > **Microbiology Configuration** > **Organisms**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Master Data** > **Organisms**.
 2. In the inline form, enter the **Scientific Name \***.
 3. Enter the **ATCC No.** (e.g., "25922"), optional **Common Name**, and optional **Description**.
 4. Click **Add Organism**. The system confirms: "Organism \"{name}\" added."
@@ -103,7 +103,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Adding and Renaming Samplers:
-1. Navigate to **General Laboratory Configuration** > **Receiving Configuration**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Receiving Configuration**.
 2. On the **Samplers** card, type the sampler's full name and click **Add** (or press Enter). The system confirms: "\"{name}\" added."
 3. To rename a sampler, click the pencil icon, modify the name, and click **Save**. Samples previously received with this text retain the original text.
 4. To delete a sampler, click the bin icon and confirm the deletion.
@@ -174,7 +174,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 ![SS-323: Master Data Workbook Page & Validation Report](../../Screenshots/ss-323-workbook-validation-report.png)
 
 #### How to use it
-1. Navigate to **General Laboratory Configuration** > **Master Data Workbook**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Master Data** > **Master Data Workbook**.
 2. Click **Download workbook**. The system generates and downloads `MicroLIMS-master-data-{yyyy-MM-dd}.xlsx` containing 12 data sheets populated with the records already in MicroLIMS, an Instructions sheet, and data validation dropdowns.
 3. Open the workbook in Excel and append new records beneath existing rows on sheets 1 through 10. Do not edit existing rows. The Specifications sheets (11 and 12) are filled in a second round, after the test definitions and methods they refer to have been created in their own screens.
 4. Return to MicroLIMS, click **Choose file**, and select the updated `.xlsx` file.
@@ -240,7 +240,7 @@ Load checked master data workbooks using an electronic signature, enforce mandat
 6. The screen confirms: "Workbook loaded. A second person must now verify it."
 
 ##### Verifying Master Data (Second Person):
-1. A second qualified user signs in to MicroLIMS and navigates to **General Laboratory Configuration** > **Master Data Workbook**.
+1. A second qualified user signs in to MicroLIMS and navigates to **LABORATORY CONFIGURATION** > **Master Data** > **Master Data Workbook**.
 2. In section **2. Loads and verification**, locate the load showing status **Waiting for verification**.
 3. Click the file name button in the **File** column to download the exact stored `.xlsx` file.
 4. Perform an offline audit comparing the imported rows against approved source documents. If errors are identified, do not verify; correct records individually in their respective screens.
@@ -287,7 +287,7 @@ Load checked master data workbooks using an electronic signature, enforce mandat
 Paste Master Testing Materials rows from a spreadsheet (up to 200 rows) and clarify when to use configuration screen paste instead of the Master Data Workbook.
 
 #### Pasting Master Testing Materials
-1. Open **General Laboratory Configuration** > **Master Testing Materials** and select **Reagents & Indicators**, **Reference & Primary Standards**, or **Other Materials**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Master Testing Materials** and select **Reagents & Indicators**, **Reference & Primary Standards**, or **Other Materials**.
 2. Click **Paste entries** and paste up to **200** rows copied from a spreadsheet (Code, Category, Material category when applicable, Name, Base Unit, Grade, Source / Pharmacopoeia, Owner Lab when needed, plus Indicator fields when applicable).
 3. Review every row and resolved category in **Paste preview**; fix any flagged issues if **Accept** is disabled, then click **Accept** to move the rows into **Pending material master entries** (nothing is saved yet).
 4. Click **Save** to create the entire batch together in one all-or-nothing save.

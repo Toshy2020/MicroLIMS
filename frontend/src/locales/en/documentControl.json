@@ -369,7 +369,9 @@
       "title": "Recent Audit Trail Events",
       "allEvents": "All Events",
       "byUser": "By: <strong>{{user}}</strong>",
-      "empty": "No recent audit events."
+      "empty": "No recent audit events.",
+      "restricted": "Recent audit activity is shown to reviewers, section heads and users with audit access.",
+      "loadError": "Failed to load recent audit activity."
     }
   },
   "readingList": {
@@ -527,7 +529,7 @@
     "emptyDescription": "Try adjusting your search criteria or register a new document master."
   },
   "audit": {
-    "title": "Document Control Audit Trail",
+    "title": "Document Audit Trail",
     "subtitle": "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes",
     "loadError": "Failed to load audit trail.",
     "exportSuccess": "Audit trail exported successfully. (The export operation has been logged in the audit trail per 21 CFR Part 11).",
@@ -1073,6 +1075,7 @@
     "signerName": "Signer Name:",
     "username": "Username:",
     "signerRole": "Signer Role:",
+    "assignedNotice": "Assigned to {{assignedName}} ({{assignedUsername}}); you are signing as {{signerName}} ({{signerUsername}}).",
     "signatureMeaning": "Signature Meaning:",
     "passwordLabel": "Re-enter Your Password to Authenticate",
     "passwordPlaceholder": "Account password",

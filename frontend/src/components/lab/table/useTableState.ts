@@ -50,6 +50,15 @@ export interface UseTableStateOptions {
    * (e.g. prefix "t2" produces ?t2.q=...&t2.f.status=...).
    */
   prefix?: string;
+  /**
+   * Optional query parameter names owned by the host page (for example, ?sample=<id>)
+   * that are ignored by decodeState rather than reported in `skipped`.
+   */
+  ignoreParams?: readonly string[];
+  /**
+   * Optional additional column keys that cannot be hidden via ColumnsMenu or saved views.
+   */
+  requiredColumns?: readonly string[];
 }
 
 interface StoredTablePrefs {
@@ -65,19 +74,22 @@ function storageKey(tableKey: string): string {
 
 function getDefaultColumns(
   def: TableDefinition,
-  defaults?: Partial<TableState>
+  defaults?: Partial<TableState>,
+  requiredColumns?: readonly string[]
 ): string[] {
   if (defaults?.columns && defaults.columns.length > 0) {
-    return sanitizeColumnsForDef(def, defaults.columns).columns;
+    return sanitizeColumnsForDef(def, defaults.columns, requiredColumns).columns;
   }
-  return def.columns.filter((c) => c.defaultVisible).map((c) => c.key);
+  const base = def.columns.filter((c) => c.defaultVisible).map((c) => c.key);
+  return requiredColumns ? sanitizeColumnsForDef(def, base, requiredColumns).columns : base;
 }
 
 function readStoredPrefs(
   tableKey: string,
   def: TableDefinition,
   defaultColumns: string[],
-  defaultDensity: "comfortable" | "compact"
+  defaultDensity: "comfortable" | "compact",
+  requiredColumns?: readonly string[]
 ): { columns: string[]; density: "comfortable" | "compact"; skipped: string[] } {
   try {
     const raw = localStorage.getItem(storageKey(tableKey));
@@ -91,7 +103,7 @@ function readStoredPrefs(
       const stringCols = parsed.columns.filter(
         (c): c is string => typeof c === "string"
       );
-      const result = sanitizeColumnsForDef(def, stringCols);
+      const result = sanitizeColumnsForDef(def, stringCols, requiredColumns);
       columns = result.columns.length > 0 ? result.columns : defaultColumns;
       skipped = result.skipped;
     }
@@ -161,19 +173,29 @@ export function useTableState(
 ): UseTableState {
   const def = getTable(tableKey);
   const prefix = options?.prefix;
+  const ignoreParamsKey = options?.ignoreParams?.join(",") ?? "";
+  const requiredColumnsKey = options?.requiredColumns?.join(",") ?? "";
+  const ignoreParams = useMemo(
+    () => (ignoreParamsKey ? ignoreParamsKey.split(",") : undefined),
+    [ignoreParamsKey]
+  );
+  const requiredColumns = useMemo(
+    () => (requiredColumnsKey ? requiredColumnsKey.split(",") : undefined),
+    [requiredColumnsKey]
+  );
   const theme = useTheme();
   const { benchMode } = useBenchMode();
   const isBench = benchMode || Boolean(theme.custom?.bench);
 
   const defaultColumns = useMemo(
-    () => getDefaultColumns(def, defaults),
-    [def, defaults]
+    () => getDefaultColumns(def, defaults, requiredColumns),
+    [def, defaults, requiredColumns]
   );
   const defaultDensity: "comfortable" | "compact" =
     defaults?.density ?? "comfortable";
 
   const [prefs, setPrefs] = useState(() =>
-    readStoredPrefs(tableKey, def, defaultColumns, defaultDensity)
+    readStoredPrefs(tableKey, def, defaultColumns, defaultDensity, requiredColumns)
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const [views, setViews] = useState<TableViewDto[]>([]);
@@ -186,8 +208,8 @@ export function useTableState(
   const initializedTableRef = useRef<string | null>(null);
 
   const decoded = useMemo(
-    () => decodeState(def, searchParams, { prefix }),
-    [def, searchParams, prefix]
+    () => decodeState(def, searchParams, { prefix, ignoreParams }),
+    [def, searchParams, prefix, ignoreParams]
   );
 
   const effectiveDensity: "comfortable" | "compact" = isBench
@@ -261,7 +283,8 @@ export function useTableState(
       defaults,
       defaultColumns,
       defaultDensity,
-      isBench
+      isBench,
+      requiredColumns
     );
   }, [
     activeView,
@@ -271,6 +294,7 @@ export function useTableState(
     defaultColumns,
     defaultDensity,
     isBench,
+    requiredColumns,
   ]);
 
   const commitUrl = useCallback(
@@ -326,7 +350,7 @@ export function useTableState(
       if (partial.columns || partial.density) {
         let nextCols = prefs.columns;
         if (partial.columns) {
-          const sanitized = sanitizeColumnsForDef(def, partial.columns);
+          const sanitized = sanitizeColumnsForDef(def, partial.columns, requiredColumns);
           nextCols =
             sanitized.columns.length > 0 ? sanitized.columns : defaultColumns;
           colSkipped = sanitized.skipped;
@@ -358,16 +382,17 @@ export function useTableState(
       isBench,
       tableKey,
       commitUrl,
+      requiredColumns,
     ]
   );
 
   const applyView = useCallback(
     (view: TableViewDto, replace = false) => {
       setViewsNotice(null);
-      const parsed = parseViewState(def, view.stateJson);
+      const parsed = parseViewState(def, view.stateJson, requiredColumns);
       applyPartialState(parsed.state, view.id, replace, parsed.skipped);
     },
-    [def, applyPartialState]
+    [def, applyPartialState, requiredColumns]
   );
 
   const applyViewRef = useRef(applyView);
@@ -390,7 +415,7 @@ export function useTableState(
         initializedTableRef.current = tableKey;
 
         const currentParams = searchParamsRef.current;
-        const initialDecoded = decodeState(def, currentParams, { prefix });
+        const initialDecoded = decodeState(def, currentParams, { prefix, ignoreParams });
 
         if (initialDecoded.viewId !== null) {
           const matched = loaded.find((v) => v.id === initialDecoded.viewId);
@@ -421,7 +446,7 @@ export function useTableState(
     return () => {
       controller.abort();
     };
-  }, [tableKey, def, prefix]);
+  }, [tableKey, def, prefix, ignoreParams]);
 
   const refreshViews = useCallback(async () => {
     try {
@@ -496,7 +521,7 @@ export function useTableState(
 
   const setColumns = useCallback(
     (c: string[]) => {
-      const sanitized = sanitizeColumnsForDef(def, c);
+      const sanitized = sanitizeColumnsForDef(def, c, requiredColumns);
       const nextCols =
         sanitized.columns.length > 0 ? sanitized.columns : defaultColumns;
       setPrefs((prev) => {
@@ -508,7 +533,7 @@ export function useTableState(
         };
       });
     },
-    [def, defaultColumns, tableKey]
+    [def, defaultColumns, tableKey, requiredColumns]
   );
 
   const setDensity = useCallback(

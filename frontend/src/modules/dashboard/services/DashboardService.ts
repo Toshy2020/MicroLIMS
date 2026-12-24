@@ -49,7 +49,19 @@ export const DashboardService = {
   async getMediaExpiry(withinDays = 7): Promise<MediaExpiryLot[]> {
     return (await apiClient.get(`/media/expiring?withinDays=${withinDays}`)).data.data;
   },
-  async getAnalystMetrics(lab: Lab = null): Promise<AnalystMetrics> {
-    return (await apiClient.get(`/dashboard/analyst-metrics${labQuery(lab)}`)).data.data;
+  async getAnalystMetrics(lab: Lab = null, signal?: AbortSignal): Promise<AnalystMetrics> {
+    const data = (await apiClient.get(`/dashboard/analyst-metrics${labQuery(lab)}`, { signal })).data?.data;
+    if (
+      !data ||
+      typeof data.testsCompletedToday !== "number" || !Number.isFinite(data.testsCompletedToday) ||
+      typeof data.mediaLotsPreparedToday !== "number" || !Number.isFinite(data.mediaLotsPreparedToday) ||
+      typeof data.activeAssignedOrders !== "number" || !Number.isFinite(data.activeAssignedOrders) ||
+      typeof data.trailing7DayVolume !== "number" || !Number.isFinite(data.trailing7DayVolume) ||
+      (data.onTimeReadingRate !== null && data.onTimeReadingRate !== undefined &&
+        (typeof data.onTimeReadingRate !== "number" || !Number.isFinite(data.onTimeReadingRate)))
+    ) {
+      throw new Error("Invalid analyst metrics response");
+    }
+    return data;
   }
 };

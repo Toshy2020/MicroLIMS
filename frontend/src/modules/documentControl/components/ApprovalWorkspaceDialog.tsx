@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Trans } from "react-i18next";
 import { i18n, useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { useAuth } from "../../../contexts/AuthContext";
+import { formatRoleName } from "../../../utils/userDisplay";
 import {
   Dialog,
   DialogTitle,
@@ -75,6 +77,9 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
   hasEffectiveRevision = false
 }) => {
   const { t } = useTranslation("documentControl");
+  // The server signs as the authenticated user (DocumentApprovalController -> SignAsync(userId)), so the
+  // signature dialog names that user, never the task's assigned approver.
+  const actor = useAuth();
   const theme = useTheme();
   const [activeTab, setActiveTab] = useState(0);
   const [dossier, setDossier] = useState<ApprovalDossierDto | null>(null);
@@ -954,9 +959,13 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
           documentCode={dossier.master.companyDocumentCode}
           documentTitle={dossier.master.title}
           revisionNumber={dossier.revision.revisionNumber}
-          signerFullName={dossier.task.assignedApproverFullName}
-          signerUsername={dossier.task.assignedApproverUsername}
-          signerRole={t("approval.designatedApproverRole")}
+          signerFullName={actor.fullName ?? ""}
+          signerUsername={actor.username ?? ""}
+          signerRole={formatRoleName(actor.role, actor.roleName, t)}
+          assignedApprover={dossier.task.assignedApproverUserId === (actor.userId ?? currentUserId) ? undefined : {
+            fullName: dossier.task.assignedApproverFullName,
+            username: dossier.task.assignedApproverUsername
+          }}
           meaning={i18n.getFixedT("en", "documentControl")("approval.signatureMeaning")}
           meaningTranslation={t("approval.signatureMeaning")}
         />

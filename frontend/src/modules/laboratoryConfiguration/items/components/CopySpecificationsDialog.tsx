@@ -48,7 +48,7 @@ const statusBadge = (status: CopySpecificationsPreviewStatus, t: TFunction<"labC
     case "Ok":
       return <ToneBadge tone="notDetected" label={t("items.copySpecs.statuses.Ok")} />;
     case "AlreadyPresent":
-      return <ToneBadge tone="inconclusive" label={t("items.copySpecs.statuses.AlreadyPresent")} />;
+      return <ToneBadge tone="inconclusive" shape="info" label={t("items.copySpecs.statuses.AlreadyPresent")} />;
     case "Invalid":
       return <ToneBadge tone="detected" label={t("items.copySpecs.statuses.Invalid")} />;
   }

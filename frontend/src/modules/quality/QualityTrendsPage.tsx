@@ -251,6 +251,7 @@ export function QualityTrendsPage() {
                 rows={report?.groups ?? []}
                 getRowId={(g) => g.key}
                 loading={loading}
+                announceLoading={false}
                 emptyTitle={t("trends.empty")}
               />
               {report && (

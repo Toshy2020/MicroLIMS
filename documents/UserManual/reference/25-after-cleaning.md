@@ -33,7 +33,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** A test added through **+ Add "{code}" to Test Master** in the test picker is created at once as an Observation test with no workflow steps. (GAP-416)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **After Cleaning**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **After Cleaning**.
 - Title **After Cleaning**; subtitle "Machines, their parts, and the swab, rinse and pathogen tests run on each part."; buttons **Add machine** and **Add machine part** (the second is disabled until a machine exists).
 - Left: a search box and the list of machines. Right: for the selected machine, **Rename**, a delete icon, a card for each part, and a dashed button **Add part to {machine}**.
 - Each part card has **Count tests** (button **Add swab / rinse test**; icons **Edit test** and **Remove test**) and **Pathogen tests** (chips; button **Add pathogen tests** or **Edit pathogen tests**). A part with no tests shows **No tests configured**.
@@ -119,7 +119,7 @@ Any signed-in user. The **+ New Sample** button in the Microbiology workspace is
 > **Note for reviewers:** The server does not check a permission or laboratory section when an After Cleaning sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **After Cleaning**, then **Next**.
 - The entry grid has **Machine \***, **Previous Product \***, **Previous Batch No. \***, **Cause of Testing \***, **Sampled By \*** and **Control No.** There is no quantity for After Cleaning.
 

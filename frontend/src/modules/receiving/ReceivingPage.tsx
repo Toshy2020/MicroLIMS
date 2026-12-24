@@ -29,6 +29,8 @@ import { PERMISSIONS } from "../../routes/routes";
 import { useRowSelection } from "../../components/lab/table/useRowSelection";
 import { useTableState } from "../../components/lab/table/useTableState";
 import { fetchAllPages } from "../../services/fetchAllPages";
+import { laboratorySectionService, type LaboratorySection } from "../../services/laboratorySectionService";
+import { matchesSampleSearch } from "./utils/sampleSearch";
 
 // The main Receiving area only offers these three item-based categories
 // (design.md §3.1) - Water/EM/After Cleaning are received from inside
@@ -60,6 +62,9 @@ export function ReceivingPage() {
   const selection = useRowSelection<number>(selectionResetKey);
 
   const [samples, setSamples] = useState<SampleRecord[] | null>(null);
+  const [sections, setSections] = useState<LaboratorySection[]>([]);
+  const [showSearch, setShowSearch] = useState(() => Boolean(tableState.state.search.trim()));
+  const searchQuery = tableState.state.search.trim().toLowerCase();
   const [loading, setLoading] = useState(true);
   const [registerFailed, setRegisterFailed] = useState(false);
   const [newSampleOpen, setNewSampleOpen] = useState(false);
@@ -101,6 +106,45 @@ export function ReceivingPage() {
   useEffect(() => {
     loadRecords();
   }, [loadRecords]);
+
+  useEffect(() => {
+    if (tableState.state.search.trim()) {
+      setShowSearch(true);
+    }
+  }, [tableState.state.search]);
+
+  useEffect(() => {
+    if (!showSearch) return;
+    const controller = new AbortController();
+    laboratorySectionService
+      .getSections(controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) setSections(list);
+      })
+      .catch(() => {
+        // Section names are supplementary for search; sample fields still match.
+      });
+    return () => controller.abort();
+  }, [showSearch]);
+
+  const sectionNameMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const sec of sections) map.set(sec.sectionId, sec.sectionName);
+    return map;
+  }, [sections]);
+
+  const displayedSamples = useMemo(() => {
+    if (!samples || !searchQuery) return samples;
+    return samples.filter((sample) => {
+      const labIds = new Set<number>();
+      for (const test of sample.assignedTests ?? []) {
+        if (typeof test.sectionId === "number") labIds.add(test.sectionId);
+      }
+      if (typeof sample.labSectionId === "number") labIds.add(sample.labSectionId);
+      const labNames = Array.from(labIds).map((id) => sectionNameMap.get(id) ?? `Lab #${id}`);
+      return matchesSampleSearch(sample, searchQuery, labNames);
+    });
+  }, [samples, searchQuery, sectionNameMap]);
 
   const handleReceiveSuccess = (created: CreatedSampleRef[]) => {
     const count = created.length;
@@ -166,11 +210,12 @@ export function ReceivingPage() {
       </Box> : <Box role={canReceiveOwnLab ? "tabpanel" : undefined} id="receiving-register-panel"
         aria-labelledby={canReceiveOwnLab ? "receiving-register-tab" : undefined}>
         {registerFailed && <Alert severity="error">{t("toast.loadFailed")}</Alert>}
-        {samples === null && !registerFailed ? <WorkspaceSkeleton tiles={0} rows={6} /> : samples && (
+        {displayedSamples === null && !registerFailed ? <WorkspaceSkeleton tiles={0} rows={6} /> : displayedSamples && (
           <SampleRegisterTable
-            samples={samples}
+            samples={displayedSamples}
         tableKey="samples.receiving"
         tableState={tableState}
+        showSearch={showSearch}
         selection={canExport ? selection : undefined}
         legacyColumnsKey="microlims.receivingRegister.columns"
         onTestClick={(_test, sample) => setSummarySampleId(sample.sampleId)}

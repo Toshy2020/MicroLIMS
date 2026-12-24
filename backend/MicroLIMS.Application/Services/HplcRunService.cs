@@ -71,7 +71,9 @@ public record HplcSstRecordDto(
 public record HplcRunSampleSummaryDto(
     int Id, int? TestOrderId, HplcRunSampleStatus Status,
     string SampleNumber, string? BatchNumber, string? ProductName, string TestCode, bool Submitted, bool IsDissolution,
-    int? WorkingStandardQualificationId = null, string? SubjectName = null);
+    int? WorkingStandardQualificationId = null, string? SubjectName = null,
+    // G88: the row's sample is voided; the row is read only and does not hold up completing the run.
+    bool SampleVoided = false);
 
 public record HplcRunDto(
     int Id, uint Version, string Code, int SectionId,
@@ -850,15 +852,21 @@ public partial class HplcRunService
             UploadedAt = _clock.UtcNow.UtcDateTime,
         };
 
-        _db.HplcEvidences.Add(evidence);
-        await _db.SaveChangesAsync(ct);
+        // Both saves in one transaction (G88): the first save takes the sample's shared void lock, which a void waits for, so
+        // a void cannot commit between them and leave a "pending" record. The file is stored between the saves because its
+        // key needs the record's Id. The retrying strategy that would replay this delegate is not enabled (CLAUDE.md 5.4).
+        return await UnitOfWork.RunAsync(_db, async () =>
+        {
+            _db.HplcEvidences.Add(evidence);
+            await _db.SaveChangesAsync(ct);
 
-        var key = $"hplc-evidence/{run.Id}/{evidence.Id}{Path.GetExtension(evidence.FileName)}";
-        evidence.FilePath = await _storage.SaveAsync(key, content);
-        await _db.SaveChangesAsync(ct);
+            var key = $"hplc-evidence/{run.Id}/{evidence.Id}{Path.GetExtension(evidence.FileName)}";
+            evidence.FilePath = await _storage.SaveAsync(key, content);
+            await _db.SaveChangesAsync(ct);
 
-        var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return ToEvidenceDto(evidence, name);
+            var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            return ToEvidenceDto(evidence, name);
+        }, ct);
     }
 
     public async Task<HplcEvidenceDto> SupersedeEvidenceAsync(
@@ -893,19 +901,23 @@ public partial class HplcRunService
             UploadedByUserId = userId,
             UploadedAt = _clock.UtcNow.UtcDateTime,
         };
-        _db.HplcEvidences.Add(newEvidence);
-        old.SupersedeReason = reason.Trim();
+        // One transaction for the saves and the file (G88, see UploadEvidenceAsync).
+        return await UnitOfWork.RunAsync(_db, async () =>
+        {
+            _db.HplcEvidences.Add(newEvidence);
+            old.SupersedeReason = reason.Trim();
 
-        await _db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(ct);
 
-        old.SupersededByEvidenceId = newEvidence.Id;
-        var key = $"hplc-evidence/{newEvidence.HplcRunId}/{newEvidence.Id}{Path.GetExtension(newEvidence.FileName)}";
-        newEvidence.FilePath = await _storage.SaveAsync(key, content);
+            old.SupersededByEvidenceId = newEvidence.Id;
+            var key = $"hplc-evidence/{newEvidence.HplcRunId}/{newEvidence.Id}{Path.GetExtension(newEvidence.FileName)}";
+            newEvidence.FilePath = await _storage.SaveAsync(key, content);
 
-        await _db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(ct);
 
-        var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return ToEvidenceDto(newEvidence, name);
+            var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            return ToEvidenceDto(newEvidence, name);
+        }, ct);
     }
 
     public async Task<(byte[] Content, string ContentType, string FileName)> DownloadEvidenceAsync(int evidenceId, int userId, CancellationToken ct = default)

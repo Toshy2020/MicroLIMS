@@ -33,20 +33,32 @@ interface MaterialFilterBarProps {
   resultCount?: number;
   onRefresh?: () => void;
   refreshing?: boolean;
-  sectionId?: number;
+  // The laboratories in view. The server answers for one laboratory at a time, so the lists are merged here.
+  // Empty while they are still loading: nothing is asked until they are known.
+  sectionIds?: readonly number[];
 }
 
-export function MaterialFilterBar({ items, filters, onFilterChange, onReset, extraActive, resultCount, onRefresh, refreshing, sectionId }: MaterialFilterBarProps) {
+export function MaterialFilterBar({ items, filters, onFilterChange, onReset, extraActive, resultCount, onRefresh, refreshing, sectionIds }: MaterialFilterBarProps) {
   const { t } = useTranslation("inventory");
   const [typeOptionsData, setTypeOptionsData] = useState<{
     builtIn: MaterialType[];
     custom: string[];
   } | null>(null);
 
+  const sectionKey = sectionIds?.join(",");
   useEffect(() => {
+    if (sectionKey === "") return;
     let canceled = false;
-    MaterialService.getTypeOptions(sectionId)
-      .then((data) => {
+    const ids = sectionKey ? sectionKey.split(",").map(Number) : [undefined];
+    Promise.all(ids.map((id) => MaterialService.getTypeOptions(id)))
+      .then((lists) => {
+        const answers = lists.filter(Boolean);
+        const data = answers.length
+          ? {
+              builtIn: Array.from(new Set(answers.flatMap((l) => l.builtIn))),
+              custom: Array.from(new Set(answers.flatMap((l) => l.custom)))
+            }
+          : null;
         if (!canceled && data) {
           setTypeOptionsData(data);
         }
@@ -59,7 +71,7 @@ export function MaterialFilterBar({ items, filters, onFilterChange, onReset, ext
     return () => {
       canceled = true;
     };
-  }, [sectionId]);
+  }, [sectionKey]);
 
   const typeOptions = useMemo(() => {
     if (typeOptionsData) {

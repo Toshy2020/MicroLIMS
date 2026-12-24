@@ -472,7 +472,9 @@ public class GroupedTestActionService
 
         foreach (var id in testOrderIds)
         {
-            var order = await _db.TestOrders.Include(t => t.Sample).FirstOrDefaultAsync(t => t.Id == id, ct);
+            // Pre-flight reads only choose what to show in the skip list; the engine locks the order and decides on its
+            // own fresh read (G45). Nothing read here is tracked, so it cannot stand in for that read.
+            var order = await _db.TestOrders.AsNoTracking().Include(t => t.Sample).FirstOrDefaultAsync(t => t.Id == id, ct);
             if (order == null)
             {
                 skipped.Add(new BatchActionSkippedItem(id, "Unknown", $"Test order #{id} not found."));
@@ -586,6 +588,10 @@ public class GroupedTestActionService
 
             try
             {
+                // The pre-flight steps above (current-step navigation) may have tracked this order and its sample; the
+                // engine's own reads after its lock must see the database, not those copies. Only clear when nothing
+                // pending could be lost.
+                if (!_db.ChangeTracker.HasChanges()) _db.ChangeTracker.Clear();
                 var (loadedOrder, definition) = await LoadDefinitionAsync(id, ct);
 
                 IncubationResponse inc;
@@ -720,7 +726,7 @@ public class GroupedTestActionService
 
     private async Task<(TestOrder order, TestDefinition definition)> LoadDefinitionAsync(int testOrderId, CancellationToken ct)
     {
-        var order = await _db.TestOrders.FirstOrDefaultAsync(t => t.Id == testOrderId, ct)
+        var order = await _db.TestOrders.AsNoTracking().FirstOrDefaultAsync(t => t.Id == testOrderId, ct)
             ?? throw new NotFoundException(
                 MessageCodes.TestOrderNotFound,
                 $"Test order {testOrderId} not found.",

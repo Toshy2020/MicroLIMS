@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Chip, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
@@ -28,6 +28,8 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
   const canManage = useHasPermission(PERMISSIONS.MATERIAL_CATEGORIES_MANAGE);
   const [categories, setCategories] = useState<MaterialCategory[]>([]);
   const [loading, setLoading] = useState(false);
+  const [toggling, setToggling] = useState(false);
+  const togglingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MaterialCategory | null>(null);
@@ -55,6 +57,9 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
   };
 
   const handleToggleActive = async (category: MaterialCategory) => {
+    if (togglingRef.current || toggling) return;
+    togglingRef.current = true;
+    setToggling(true);
     const next = !category.isActive;
     try {
       await MaterialCategoryService.setActive(category.id, next);
@@ -68,6 +73,9 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
       toast.error(errorObj.response?.data?.message ?? errorObj.message ?? t("materialCategories.toggleError"));
+    } finally {
+      togglingRef.current = false;
+      setToggling(false);
     }
   };
 
@@ -123,13 +131,14 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
     <>
       <FloatingDialog
         open={open}
+        busy={toggling}
         title={t("materialCategories.title")}
-        onClose={onClose}
+        onClose={() => { if (!toggling) onClose(); }}
         maxWidth="lg"
         actions={
           <>
             {canManage && addButton}
-            <Button onClick={onClose}>{t("common.close")}</Button>
+            <Button onClick={onClose} disabled={toggling}>{t("common.close")}</Button>
           </>
         }
       >

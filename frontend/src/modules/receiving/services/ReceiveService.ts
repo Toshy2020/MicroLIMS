@@ -114,7 +114,7 @@ export const ReceiveService = {
   receiveAfterCleaning: (r: AfterCleaningReceiveRequest): Promise<SampleRecord> =>
     apiClient.post("/aftercleaning/receive", r).then((res) => res.data.data),
 
-  async getRecordsPaged(filter: TestingWorkspaceFilter = {}): Promise<PagedResult<SampleRecord>> {
+  async getRecordsPaged(filter: TestingWorkspaceFilter = {}, signal?: AbortSignal): Promise<PagedResult<SampleRecord>> {
     const params: Record<string, string | number> = {};
     if (filter.search?.trim()) params.search = filter.search.trim();
     if (filter.category && filter.category !== "ALL") params.category = filter.category;
@@ -133,7 +133,7 @@ export const ReceiveService = {
     if (filter.sortBy) params.sortBy = filter.sortBy;
     if (filter.sortDir) params.sortDir = filter.sortDir;
 
-    const res = await apiClient.get("/testorders/page", { params });
+    const res = await apiClient.get("/testorders/page", { params, signal });
     return res.data.data;
   },
 

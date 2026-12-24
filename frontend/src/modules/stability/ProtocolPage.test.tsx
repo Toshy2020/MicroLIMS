@@ -134,3 +134,72 @@ it("shows loading skeletons, error recovery with retry, partial outage banner an
     expect(await screen.findByText(emptyText)).toBeTruthy();
   }
 });
+
+const voidedInventory = (flags: Partial<typeof pull>) => [{
+  placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 2,
+  unitsMoved: 0, unitsLeft: 4, unitsNeeded: 0, shortfall: 0, signatures: [],
+  chambers: [{ equipmentId: detail.chambers[0].id, unitsPlaced: 6, unitsPulled: 2, unitsMovedIn: 0, unitsMovedOut: 0, unitsLeft: 4 }],
+  pulls: [{ ...pull, status: "Pulled" as const, canPullNow: false, sampleId: 31, sampleReference: "S-31", sampleVoided: true, ...flags }]
+}];
+
+it("shows the replace and close-as-missed buttons only when the server says so and calls the matching endpoint", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+  vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: false, canCloseMissed: false }));
+  const closeMissed = vi.spyOn(stabilityService, "closeMissed").mockResolvedValue({ ...pull, status: "Missed" });
+  const view = renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  expect(await screen.findByText("Sample voided")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Replace voided sample" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "No replacement possible: close as missed" })).toBeNull();
+  view.unmount();
+
+  vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: true, canCloseMissed: true }));
+  renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  expect(await screen.findByRole("button", { name: "Replace voided sample" })).toBeTruthy();
+  await user.click(await screen.findByRole("button", { name: "No replacement possible: close as missed" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Reason no replacement is possible", { exact: false }), "No units left");
+  await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+  const signature = await screen.findByRole("dialog");
+  await user.type(within(signature).getByLabelText("Password", { exact: false }), "secret");
+  await user.click(within(signature).getByRole("button", { name: "Sign" }));
+  expect(closeMissed).toHaveBeenCalledWith(pull.id, pull.version, "No units left", "secret");
+});
+
+it("says which retest sample was voided and which pull replaced a voided pull", async () => {
+  vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+  vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({
+    sampleVoided: false, retestSampleVoided: true, voidedRetestReference: "S-77", isReplaced: true, replacedByPullId: 91
+  }));
+  renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+  expect(await screen.findByText("Retest sample S-77 was voided, replaced by pull 91")).toBeTruthy();
+});
+
+it("calls replace-voided for a voided pull and replace-time-zero for a voided time-zero link", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+  const replaceVoided = vi.spyOn(stabilityService, "replaceVoided").mockResolvedValue({ ...pull, status: "Pulled" });
+  const replaceTimeZero = vi.spyOn(stabilityService, "replaceTimeZero").mockResolvedValue({ ...pull, status: "LinkedTimeZero" });
+  vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: true }));
+  const first = renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await user.click(await screen.findByRole("button", { name: "Replace voided sample" }));
+  let dialog = within(await screen.findByRole("dialog"));
+  await user.selectOptions(dialog.getByRole("combobox", { name: "Chamber" }), String(detail.chambers[0].id));
+  await user.type(dialog.getByRole("spinbutton", { name: "Units taken" }), "2");
+  await user.click(dialog.getByRole("button", { name: "Replace voided sample" }));
+  expect(replaceVoided).toHaveBeenCalledWith(pull.id, pull.version, { equipmentId: detail.chambers[0].id, unitsTaken: 2 });
+  expect(replaceTimeZero).not.toHaveBeenCalled();
+  first.unmount();
+
+  vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ status: "LinkedTimeZero", canReplaceVoided: true }));
+  renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await user.click(await screen.findByRole("button", { name: "Replace voided sample" }));
+  dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByRole("spinbutton"), "55");
+  await user.click(dialog.getByRole("button", { name: "Continue" }));
+  const signature = within(await screen.findByRole("dialog"));
+  await user.type(signature.getByLabelText("Password", { exact: false }), "secret");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+  expect(replaceTimeZero).toHaveBeenCalledWith(pull.id, pull.version, 55, "secret");
+  expect(replaceVoided).toHaveBeenCalledTimes(1);
+});

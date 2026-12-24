@@ -212,7 +212,7 @@ export function QualityRegisterPage() {
           <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}>
             {row.number}
           </Typography>
-          {row.isOverdue && <ToneBadge tone="detected" label={t("register.overdueBadge")} />}
+          {row.isOverdue && <ToneBadge tone="detected" shape="waiting" label={t("register.overdueBadge")} />}
         </Stack>
       )
     },

@@ -82,6 +82,13 @@
       "manyFailed": "{{failed}} من {{total}} عبوات غير مطابقة"
     }
   },
+  "archivedCopies": {
+    "restricted": "نسخة مؤرشفة",
+    "restrictedHint": "يلزم أن تكون لديك صلاحية الوصول إلى جميع مختبرات هذه العينة لفتحها",
+    "download": "تنزيل",
+    "downloadLabel": "تنزيل {{name}}",
+    "unnamedCopy": "النسخة المؤرشفة {{id}}"
+  },
   "sampleSummary": {
     "signatureMeanings": {
       "Reviewed": "لقد راجعتُ بيانات الاختبار وأؤكد أنها كاملة ودقيقة.",
@@ -275,7 +282,26 @@
       "closeTestingAlert": "رفض مختبر آخر هذه العينة. يمكنك إغلاق الاختبارات المتبقية في مختبرك بدلاً من متابعتها.",
       "noSpecificationTitle": "اختبارات بدون مواصفات",
       "noSpecificationFlag": "بدون مواصفات",
-      "noSpecificationHint": "لا توجد حدود لتقييم هذه النتائج. راجعها قبل الاعتماد."
+      "noSpecificationHint": "لا توجد حدود لتقييم هذه النتائج. راجعها قبل الاعتماد.",
+      "signaturesHidden_zero": "لا توجد توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_one": "توقيع واحد غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_two": "توقيعان غير معروضين: هذا المختبر غير متاح لك.",
+      "signaturesHidden_few": "{{count}} توقيعات غير معروضة: هذا المختبر غير متاح لك.",
+      "signaturesHidden_many": "{{count}} توقيعًا غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHidden_other": "{{count}} توقيع غير معروض: هذا المختبر غير متاح لك.",
+      "signaturesHiddenWithSections_zero": "لا توجد توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_one": "توقيع واحد غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_two": "توقيعان غير معروضين: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_few": "{{count}} توقيعات غير معروضة: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_many": "{{count}} توقيعًا غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenWithSections_other": "{{count}} توقيع غير معروض: غير متاح لك: {{sections}}.",
+      "signaturesHiddenUnlinked_zero": "لا توجد توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_one": "توقيع واحد غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_two": "توقيعان غير معروضين: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_few": "{{count}} توقيعات غير معروضة: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_many": "{{count}} توقيعًا غير معروض: غير مرتبط بأي مختبر.",
+      "signaturesHiddenUnlinked_other": "{{count}} توقيع غير معروض: غير مرتبط بأي مختبر.",
+      "partialNotice": "عرض جزئي: بعض المختبرات غير متاحة لك."
     },
     "decisions": {
       "Approve": "اعتماد: النتائج مطابقة للمواصفات",
@@ -312,7 +338,12 @@
       "noLifecycleEvents": "لا توجد أحداث دورة حياة بعد.",
       "openPrintableReport": "فتح التقرير القابل للطباعة",
       "viewCertificateOfAnalysis": "عرض شهادة التحليل",
-      "footer": "مرجع العينة: <strong><ltr>{{ref}}</ltr></strong> · حالة السجل: <strong><ltr>{{status}}</ltr></strong> · العرض التشغيلي لـ MicroLIMS"
+      "footer": "مرجع العينة: <strong><ltr>{{ref}}</ltr></strong> · حالة السجل: <strong><ltr>{{status}}</ltr></strong> · العرض التشغيلي لـ MicroLIMS",
+      "partialView": "عرض جزئي",
+      "detailsHidden": "التفاصيل مخفية: هذا المختبر غير متاح لك",
+      "detailsHiddenNoSection": "التفاصيل غير معروضة: لم يُسجَّل المختبر",
+      "partialReportNotice": "تقرير جزئي: بعض التفاصيل أو التوقيعات غير معروضة.",
+      "partialReportNoticeWithSections": "تقرير جزئي: غير متاح لك: {{sections}}. تفاصيل وتوقيعات المختبرات غير المتاحة لك مخفية."
     }
   },
   "pathogenSteps": {
@@ -663,6 +694,8 @@
     "selectStage2IncubatorNote": "اختر حاضنة للمرحلة 2 للمتابعة.",
     "back": "رجوع",
     "startStage2Incubation": "بدء حضانة المرحلة 2",
+    "startingIncubation": "جارٍ بدء الحضانة...",
+    "startingStage2Incubation": "جارٍ بدء حضانة المرحلة 2...",
     "nextLabelStage2": "النقل للمرحلة 2",
     "nextLabelWindow": "نافذة الحضانة التالية",
     "nextLabelPlate": "قراءة الطبق",
@@ -837,7 +870,6 @@
       "approved": "✓ معتمد ومكتمل",
       "reviewed": "✓ تمت المراجعة، بانتظار الاعتماد",
       "pendingReview": "سُجّلت النتيجة، بانتظار المراجعة",
-      "mediaFallback": "أوساط زرعية",
       "incubatorFallback": "الحاضنة",
       "incubationCompleteDownstream": "✓ {{summary}} · اكتملت حضانة وجاهز للإعداد اللاحق{{incSuffix}}",
       "incubationComplete": "⏳ {{summary}} · اكتملت حضانة{{incSuffix}}",
@@ -846,13 +878,13 @@
       "readyGrowthObservation": "جاهز لملاحظة النمو ({{stepName}})",
       "readyColonyCount": "جاهز لقراءات عدّ مستعمرة (CFU)",
       "nextWithSummary": "التالي: {{stepName}}{{summary}}",
-      "readyConfirmatoryReadings": "جاهز للقراءات التأكيدية",
       "readyConfirmatoryPlating": "جاهز للزرع التأكيدي ({{stepName}})",
       "readyBiochemical": "جاهز لنتيجة الاختبار الكيميائي الحيوي",
       "readySelectivePlating": "جاهز للزرع الانتقائي",
       "readyResultEntry": "جاهز لإدخال نتيجة",
       "incubationFallback": "حضانة",
-      "nextStep": "التالي: {{stepLabel}}"
+      "nextStep": "التالي: {{stepLabel}}",
+      "incubationNeutral": "حضانة جارية"
     },
     "prepTooltip": "أكمل تحضير العينة ووقّع عليه قبل بدء اختبار المختبر.",
     "openWorkflow": "فتح سير العمل",
@@ -868,7 +900,9 @@
     "noMatchingIncubator": "لا توجد حاضنة مطابقة",
     "starting": "جارٍ البدء...",
     "requiresFullWorkflow": "تتطلب الخطوة التفاعل مع سير العمل الكامل.",
-    "openWorkflowArrow": "فتح سير العمل ←"
+    "openWorkflowArrow": "فتح سير العمل ←",
+    "quickSetupAria": "إعداد سريع لاختبار {{testCode}}، طلب رقم {{orderId}}",
+    "quickSetupBusyAria": "إعداد سريع لاختبار {{testCode}}، طلب رقم {{orderId}}: لا يمكن الإغلاق أثناء تنفيذ طلب بدء الحضانة"
   },
   "groupedActions": {
     "noTestsStarted": "لم يبدأ أي اختبار (اختبارات). {{reasons}}",
@@ -1461,6 +1495,10 @@
       "sessionSubtitle": "الجلسة: <strong><ltr>{{sessionId}}</ltr></strong> · العينة: <strong><ltr>{{sampleRef}}</ltr></strong> ({{department}})",
       "resetSession": "إعادة تعيين الجلسة",
       "naSuffix": "(غير منطبق)",
+      "unsavedReadingsTitle": "تجاهل القراءات؟",
+      "unsavedReadingsMessage": "لديك قراءات تأكيدية غير محفوظة. المغادرة الآن تتجاهلها.",
+      "unsavedReadingsConfirm": "تجاهل القراءات",
+      "unsavedReadingsKeep": "متابعة التعديل",
       "resetConfirmTitle": "إعادة تعيين جلسة الاختبار والخطوات؟",
       "resetConfirmBody": "سيؤدي هذا إلى إعادة تعيين جميع سجلات خطوات سير العمل وعمليات الحضانة والملاحظات الأولية والنتائج التأكيدية للعينة <strong><ltr>{{sampleRef}}</ltr></strong> إلى الحالة الأولية \"لم تبدأ\".",
       "resetReasonLabel": "سبب إعادة التعيين *",
@@ -1615,6 +1653,25 @@
       "loadEligibleError": "تعذّر تحميل المواقع المؤهلة للتأكيد.",
       "selectMediaValidation": "يرجى اختيار جميع تشغيلات أوساط زرعية المطلوبة ({{count}}) وحاضنة.",
       "startSetupError": "تعذّر بدء إعداد الزرع التأكيدي.",
+      "waitingForOpenStart": "لا يمكن البدء بعد: {{waiting}}. الحضانة التأكيدية لـ {{covered}} ما زالت مفتوحة وتُغلق عند قراءة جميع مواقعها.",
+      "allLocationsCovered": "جميع المواقع المؤهلة موجودة بالفعل في حضانة تأكيدية. اقرأها في شاشة القراءة.",
+      "waitingForOldStart": "لا يمكن البدء بعد: {{waiting}}. توجد حضانة تأكيدية سابقة لهذا الاختبار ما زالت مفتوحة. بدأت قبل تسجيل مواقعها، فلا تذكرها، ولا يمكن بدء حضانة جديدة لهذا الاختبار ما دامت مفتوحة.",
+      "duplicateMaterial": "تم اختيار الوسط الزرعي نفسه لأكثر من موضع. اختر تشغيلة من وسط زرعي مختلف للموضع {{number}}.",
+      "openStartCoversAll": "جميع المواقع المؤهلة موجودة بالفعل في الحضانة التأكيدية المفتوحة. اقرأها في شاشة القراءة؛ يمكن بدء حضانة جديدة عند إغلاقها.",
+      "oldStartMediumTitle": "الوسط الزرعي الذي استخدمته حضانة سابقة",
+      "oldStartMediumLabel": "الوسط الزرعي {{number}} للاختبار {{test}}",
+      "oldStartMediumHint": "بدأت هذه الحضانة قبل تسجيل الأوساط الزرعية المستخدمة فيها. اختر الوسط الزرعي الذي استُخدم.",
+      "mediumNotRecorded": "لم يُسجَّل الوسط الزرعي للقراءة في بعض المواقع، فلا يمكن حفظها. اختر الوسط الزرعي الذي استُخدم لكل موضع أعلاه.",
+      "nothingNewComplete": "لا يوجد جديد للحفظ. اقرأ كل وسط زرعي في الموقع أولا؛ يمكن حفظ المواقع التي ما زالت في الحضانة لاحقا.",
+      "mediumLabel": "الوسط الزرعي {{number}}: {{name}}",
+      "mediumUnknown": "الوسط الزرعي {{number}}: غير مسجل",
+      "radioGroupLabel": "{{location}}، {{test}}: {{medium}}",
+      "tabsLabel": "الاختبارات التي لها مواقع تحتاج إلى تأكيد",
+      "tableLabel": "قراءات الأطباق التأكيدية حسب الموقع والوسط الزرعي",
+      "commentNeedsReading": "تُحفظ الملاحظة مع قراءة. أدخل قراءة لموقع أولا، أو امسح الملاحظة.",
+      "savingReadings": "جار حفظ القراءات...",
+      "startingIncubation": "جار بدء الحضانة...",
+      "notStartedYet": "مواقع ليست في حضانة تأكيدية بعد: {{locations}}.",
       "completePendingError": "يرجى إكمال قراءات الأطباق لجميع المواقع المعلقة ({{count}}).",
       "saveReadingsError": "تعذّر حفظ قراءات الأطباق التأكيدية.",
       "notRequiredTitle": "الزرع التأكيدي غير مطلوب",
@@ -1808,7 +1865,18 @@
     "startBrothIncubation": "بدء حضانة المرق",
     "startPlatingIncubation": "بدء حضانة الأطباق",
     "selectMediaAndIncubator": "يرجى اختيار تشغيلة أوساط زرعية وحاضنة.",
-    "startFailed": "تعذّر بدء الحضانة."
+    "startFailed": "تعذّر بدء الحضانة.",
+    "pendingStatus": "جارٍ بدء الحضانة. بانتظار تأكيد الخادم.",
+    "notRecordedYet": "لم يؤكد الخادم البدء، ولم تُسجَّل أي حضانة حتى الآن. قد يكون الطلب الأول لا يزال قيد المعالجة. تحقق مرة أخرى قبل البدء.",
+    "stillNotRecorded": "تم التحقق مرة أخرى: لا توجد حضانة مسجلة حتى الآن. تم الاحتفاظ باختياراتك. يمكنك البدء من جديد.",
+    "differentStart": "توجد حضانة جارية بالفعل بدأت باختيارات مختلفة: تشغيلة {{lot}}، الحاضنة {{incubator}}.",
+    "checkingStatus": "جارٍ التحقق من الحالة الحالية لدى الخادم.",
+    "dismiss": "إخفاء الرسالة",
+    "retry": "إعادة المحاولة",
+    "savedNotRefreshed": "تم حفظ بدء الحضانة، لكن تعذّر تحديث حالتها. اضغط «تحديث» لعرض الحالة الحالية.",
+    "unconfirmed": "تعذّر التأكد من بدء الحضانة. تحقق مرة أخرى قبل البدء.",
+    "refresh": "تحديث",
+    "checkAgain": "التحقق مرة أخرى"
   },
   "coa": {
     "loadFailed": "تعذّر تحميل شهادة التحليل."

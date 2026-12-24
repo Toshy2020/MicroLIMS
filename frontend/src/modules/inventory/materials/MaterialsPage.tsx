@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Button, Alert, Typography, useTheme } from "@mui/material";
+import { Box, Button, Alert, AlertTitle, Typography, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { LabPage, RegisterTable, NumericCell } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
@@ -13,8 +13,16 @@ import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { useLaboratorySections } from "../../../hooks/useLaboratorySections";
+import { useMyLabs } from "../../../hooks/useMyLabs";
+import { useLabSwitchGuard } from "../../../hooks/useLabSwitchGuard";
+import { useFocusPageHeading } from "../../../hooks/useFocusHeading";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
+import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
+import { LabScopeNotice } from "../../../components/LabScopeNotice";
+import { LabScopeSelect } from "../../../components/LabScopeSelect";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { serverMessage } from "../../../utils/errorMessage";
 import { useTranslation } from "../../../i18n";
 import { MaterialService } from "./services/MaterialService";
 import {
@@ -67,30 +75,152 @@ export function MaterialsPage() {
   const { permissions } = useAuth();
   const canSeeHistory = permissions.includes(PERMISSIONS.AUDIT_VIEW);
   const canRelease = permissions.includes(PERMISSIONS.MATERIALS_RELEASE);
+  const viewsEverySection = permissions.includes(PERMISSIONS.SECTIONS_VIEW_ALL);
 
-  // Menu links from each lab workspace (Task 11) append ?lab=MICRO|FP -
-  // Material.SectionId is required server-side, so every row carries one
-  // (unlike EquipmentInventory's still-nullable column); this is a
-  // client-side filter on top of the already section-scoped list.
-  const [searchParams] = useSearchParams();
-  const labParam = searchParams.get("lab");
-  const { sections } = useLaboratorySections();
+  // Menu links from each lab workspace (Task 11) append ?lab=MICRO|FP.
+  // An explicit ?lab= must be in the caller's authorised sections; otherwise we
+  // never fall back silently and never fetch rows for another scope.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawLabParam = searchParams.get("lab")?.trim() ?? "";
+  const urlRequestedLab = rawLabParam.length > 0 ? rawLabParam.toUpperCase() : null;
+  const myLabs = useMyLabs();
+  const { sections, loading: sectionsLoading, error: sectionsError, refreshError: sectionsRefreshError, reload: reloadSections } = useLaboratorySections();
+
+  // Dialog states
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<MaterialItem | null>(null);
+  const [wizardDirty, setWizardDirty] = useState(false);
+  const [historyFor, setHistoryFor] = useState<number | null>(null);
+  const [lotDetailsFor, setLotDetailsFor] = useState<MaterialItem | null>(null);
+  const [lotDetailsDirty, setLotDetailsDirty] = useState(false);
+  const [releaseFor, setReleaseFor] = useState<MaterialItem | null>(null);
+  const [releaseDirty, setReleaseDirty] = useState(false);
+
+  const closeAddDialog = useCallback(() => {
+    setIsAddOpen(false);
+    setEditingItem(null);
+    setWizardDirty(false);
+  }, []);
+
+  const closeLotDetailsDialog = useCallback(() => {
+    setLotDetailsFor(null);
+    setLotDetailsDirty(false);
+  }, []);
+
+  const closeReleaseDialog = useCallback(() => {
+    setReleaseFor(null);
+    setReleaseDirty(false);
+  }, []);
+
+  const closeAllDialogs = useCallback(() => {
+    closeAddDialog();
+    closeLotDetailsDialog();
+    closeReleaseDialog();
+    setHistoryFor(null);
+  }, [closeAddDialog, closeLotDetailsDialog, closeReleaseDialog]);
+
+  const anyDialogOpen = isAddOpen || lotDetailsFor != null || releaseFor != null;
+  const anyDialogDirty =
+    (isAddOpen && wizardDirty) ||
+    (lotDetailsFor != null && lotDetailsDirty) ||
+    (releaseFor != null && releaseDirty);
+
+  const switchGuard = useLabSwitchGuard({
+    requestedLab: urlRequestedLab,
+    dialogOpen: anyDialogOpen,
+    dialogDirty: anyDialogDirty,
+    onCloseDialog: closeAllDialogs,
+    setSearchParams
+  });
+  const requestedLab = switchGuard.effectiveRequestedLab;
+
+  const availableCodes = myLabs.codes;
+  const scopeLoading = myLabs.loading || sectionsLoading;
+  const scopeError = myLabs.error || sectionsError;
+  const scopeRefreshError = myLabs.refreshError || sectionsRefreshError;
+  const labParam = requestedLab && availableCodes.some((c) => c.toUpperCase() === requestedLab)
+    ? availableCodes.find((c) => c.toUpperCase() === requestedLab) ?? null
+    : null;
+  const scopeUnavailable = !scopeLoading && !scopeError && availableCodes.length > 0 && requestedLab !== null && labParam === null;
+  const scopeEmpty = !scopeLoading && !scopeError && availableCodes.length === 0;
+  const scopeReady = !scopeLoading && !scopeError && !scopeUnavailable && !scopeEmpty;
+  const showScopeNotice = !anyDialogDirty && (scopeError || scopeUnavailable || scopeEmpty);
+
+  const focusKey = scopeLoading
+    ? "loading"
+    : scopeError
+      ? "error"
+      : scopeUnavailable
+        ? `unavailable:${requestedLab ?? ""}`
+        : scopeEmpty
+          ? "empty"
+          : `ready:${labParam ?? "all"}`;
+  const requestFocusHeading = useFocusPageHeading(focusKey);
+
   const sectionCodeById = useMemo(
     () => new Map(sections.map((s) => [s.sectionId, s.sectionCode])),
     [sections]
   );
-
-  const activeSectionId = useMemo(() => {
+  const activeScopeName = useMemo(() => {
     if (labParam) {
-      const found = sections.find((s) => s.sectionCode === labParam);
-      if (found) return found.sectionId;
+      return sections.find((s) => s.sectionCode === labParam)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === labParam)?.sectionName
+        ?? labParam;
     }
-    return undefined;
-  }, [labParam, sections]);
+    if (viewsEverySection) {
+      return t("scope.allLabs", { ns: "common" });
+    }
+    if (availableCodes.length === 1) {
+      const only = availableCodes[0];
+      return sections.find((s) => s.sectionCode === only)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === only)?.sectionName
+        ?? only;
+    }
+    return t("scope.allAssigned", { ns: "common" });
+  }, [labParam, viewsEverySection, sections, myLabs.labs, availableCodes, t]);
+  const scopeOptions = useMemo(
+    () => availableCodes.map((code) => ({
+      code,
+      name: sections.find((s) => s.sectionCode === code)?.sectionName
+        ?? myLabs.labs.find((s) => s.sectionCode === code)?.sectionName
+        ?? code
+    })),
+    [availableCodes, sections, myLabs.labs]
+  );
+  const sectionNameById = useMemo(
+    () => new Map(sections.map((s) => [s.sectionId, s.sectionName])),
+    [sections]
+  );
+  // A choice is a step the Back button undoes; correcting an address that names an unavailable
+  // laboratory replaces it, so Back does not return to the refusal.
+  const selectScope = (nextCode: string | null, replace = false) => {
+    requestFocusHeading();
+    setSearchParams((prev) => {
+      const copy = new URLSearchParams(prev);
+      if (nextCode) {
+        copy.set("lab", nextCode);
+      } else {
+        copy.delete("lab");
+      }
+      return copy;
+    }, { replace });
+  };
+  const retryScope = () => {
+    requestFocusHeading();
+    if (myLabs.error) myLabs.reload();
+    if (sectionsError) reloadSections();
+  };
+
+  // The laboratories whose material types the Type filter offers: the chosen one, or all of the user's.
+  const typeSectionIds = useMemo(() => {
+    const codes = labParam ? [labParam] : availableCodes;
+    return sections.filter((s) => codes.includes(s.sectionCode)).map((s) => s.sectionId);
+  }, [labParam, availableCodes, sections]);
 
   const [items, setItems] = useState<MaterialItem[] | null>(null);
   const [printList, setPrintList] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scopeRefused, setScopeRefused] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
   const printableTableTitle = useMemo(() => {
@@ -149,12 +279,6 @@ export function MaterialsPage() {
     };
   }, [stateFilters, stateSearch]);
 
-  // Dialog states
-  const [isAddOpen, setIsAddOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<MaterialItem | null>(null);
-  const [historyFor, setHistoryFor] = useState<number | null>(null);
-  const [lotDetailsFor, setLotDetailsFor] = useState<MaterialItem | null>(null);
-
   // ?materialId= (from Recent / Ctrl+K) opens that lot's details once the list is loaded.
   const deepLinkedMaterial = useRef(false);
   const materialIdParam = searchParams.get("materialId");
@@ -164,28 +288,77 @@ export function MaterialsPage() {
     const found = items.find((m) => m.id === Number(materialIdParam));
     if (found) setLotDetailsFor(found);
   }, [items, materialIdParam]);
-  const [releaseFor, setReleaseFor] = useState<MaterialItem | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
 
+  const loadControllerRef = useRef<AbortController | null>(null);
+
   const loadData = async () => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     try {
       setLoading(true);
       const [allMaterials, printMaterials] = await Promise.all([
         MaterialService.getAll(),
         MaterialService.getForPrint()
       ]);
+      if (controller.signal.aborted) return;
+      setScopeRefused(null);
       setItems(allMaterials);
       setPrintList(printMaterials);
-    } catch {
-      setMessage({ text: t("materials.page.loadError"), ok: false });
+    } catch (err: unknown) {
+      if (controller.signal.aborted) return;
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 403) {
+        setScopeRefused(serverMessage(err) || t("scope.refusedFallback", { ns: "common" }));
+        setItems([]);
+        setPrintList([]);
+        setLotDetailsFor(null);
+        setReleaseFor(null);
+        setHistoryFor(null);
+      } else {
+        setMessage({ text: t("materials.page.loadError"), ok: false });
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
+  const handleRefresh = () => {
+    myLabs.reload({ silent: true });
+    reloadSections({ silent: true });
+    void loadData();
+  };
+
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!scopeReady) {
+      loadControllerRef.current?.abort();
+      if (!scopeLoading) {
+        if (!anyDialogDirty) {
+          setItems(null);
+          setPrintList([]);
+        }
+        if (isAddOpen && !wizardDirty) closeAddDialog();
+        if (lotDetailsFor != null && !lotDetailsDirty) closeLotDetailsDialog();
+        if (releaseFor != null && !releaseDirty) closeReleaseDialog();
+        if (!anyDialogDirty) setHistoryFor(null);
+      }
+      return;
+    }
+    setItems(null);
+    setLotDetailsFor(null);
+    setLotDetailsDirty(false);
+    setReleaseFor(null);
+    setReleaseDirty(false);
+    setHistoryFor(null);
+    setScopeRefused(null);
+    if (!isAddOpen) setEditingItem(null);
+    void loadData();
+    return () => {
+      loadControllerRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeReady, scopeLoading, labParam]);
 
   const handleReset = () => {
     applyState(
@@ -208,13 +381,20 @@ export function MaterialsPage() {
     if (changed) setFilter(changed, newFilters[changed]);
   };
 
+  const scopeItems = useMemo(() => {
+    if (!items) return [];
+    if (!labParam) return items;
+    return items.filter((item) => sectionCodeById.get(item.sectionId) === labParam);
+  }, [items, labParam, sectionCodeById]);
+
+  const printableHasMultipleLabs = useMemo(
+    () => new Set(printList.map((m) => m.sectionId)).size > 1,
+    [printList]
+  );
+
   // Filtered dataset combining KPI shortcuts + form filters
   const filteredItems = useMemo(() => {
-    if (!items) return [];
-
-    return items.filter((item) => {
-      if (labParam && sectionCodeById.get(item.sectionId) !== labParam) return false;
-
+    return scopeItems.filter((item) => {
       // 1. KPI Shortcut Filter
       if (kpiFilter === "in_stock" && !isMaterialInStock(item)) return false;
       if (kpiFilter === "low_stock" && !isMaterialLowStock(item)) return false;
@@ -280,7 +460,11 @@ export function MaterialsPage() {
 
       return true;
     });
-  }, [items, kpiFilter, filters, labParam, sectionCodeById]);
+  }, [scopeItems, kpiFilter, filters]);
+
+  // Shown for the whole "all laboratories" scope, not only while the filtered rows
+  // happen to mix: a single remaining row must still say whose stock it is.
+  const showLaboratoryColumn = !labParam && scopeOptions.length > 1;
 
   const openEdit = (m: MaterialItem) => {
     setEditingItem(m);
@@ -301,10 +485,10 @@ export function MaterialsPage() {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", fontWeight: 600 }}>
               <span>{m.materialName}</span>
               {m.materialType === "DehydratedMedia" && m.mediaProductId == null && (
-                <StatusBadge status="OnHold" label={t("materials.page.notLinked")} />
+                <StatusBadge status="OnHold" shape="warning" label={t("materials.page.notLinked")} />
               )}
               {(m.materialType === "ReferenceStandard" || m.materialType === "PrimaryStandard") && m.purity != null && (
-                <StatusBadge status="Assigned" label={t("materials.page.purity", { value: m.purity })} />
+                <StatusBadge status="Assigned" label={t("materials.page.purity", { value: m.purity })} icon={null} />
               )}
             </Box>
             {(organism || canonicalAtcc) && (
@@ -385,6 +569,7 @@ export function MaterialsPage() {
       variant="contained"
       color="primary"
       startIcon={<AddIcon />}
+      disabled={!scopeReady || Boolean(scopeRefused)}
       onClick={() => {
         setEditingItem(null);
         setIsAddOpen(true);
@@ -396,6 +581,18 @@ export function MaterialsPage() {
   );
 
   const isFiltered = kpiFilter !== "all" || Object.values(filters).some((v) => v !== "");
+
+  if (showScopeNotice) {
+    return (
+      <LabPage title={t("materials.page.title")} subtitle={t("materials.page.subtitle")}>
+        {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
+        {scopeUnavailable && requestedLab && (
+          <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={(code) => selectScope(code, true)} />
+        )}
+        {scopeEmpty && <LabScopeNotice kind="empty" />}
+      </LabPage>
+    );
+  }
 
   return (
     <>
@@ -409,21 +606,47 @@ export function MaterialsPage() {
               {addButton}
             </>
           }
-          kpis={<MaterialKpiCards items={items ?? []} activeFilter={kpiFilter} onFilterSelect={handleKpiSelect} loading={loading || !items} />}
+          kpis={
+            <>
+              {scopeReady && (
+                <Box sx={{ mb: 1, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
+                  <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />
+                  <LabScopeSelect
+                    value={labParam}
+                    options={scopeOptions}
+                    allLabel={t(viewsEverySection ? "scope.allLabs" : "scope.allAssigned", { ns: "common" })}
+                    onChange={(code) => selectScope(code)}
+                  />
+                </Box>
+              )}
+              <MaterialKpiCards items={scopeItems} activeFilter={kpiFilter} onFilterSelect={handleKpiSelect} loading={loading || !items} />
+            </>
+          }
           filters={
             <MaterialFilterBar
-              items={items ?? []}
+              items={scopeItems}
               filters={filters}
               onFilterChange={handleFilterChange}
               onReset={handleReset}
               extraActive={kpiFilter !== "all"}
               resultCount={filteredItems.length}
-              onRefresh={loadData}
+              onRefresh={handleRefresh}
               refreshing={loading}
-              sectionId={activeSectionId}
+              sectionIds={typeSectionIds}
             />
           }
         >
+          {scopeRefreshError && !scopeRefused && (
+            <Alert severity="error">
+              {t("scope.refreshError", { ns: "common" })}
+            </Alert>
+          )}
+          {scopeRefused && (
+            <Alert severity="error">
+              <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
+              {scopeRefused}
+            </Alert>
+          )}
           {message && (
             <Alert severity={message.ok ? "success" : "error"} onClose={() => setMessage(null)}>
               {message.text}
@@ -438,6 +661,14 @@ export function MaterialsPage() {
             tableState={tableState}
             toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
             loading={loading || !items}
+            leadingCell={
+              showLaboratoryColumn
+                ? {
+                    label: t("equipment.page.columns.laboratory"),
+                    render: (m) => sectionNameById.get(m.sectionId) ?? "—"
+                  }
+                : undefined
+            }
             onRowClick={(m) => setLotDetailsFor(m)}
             rowTone={(m) => (m.status === "Expired" ? "detected" : isMaterialLowStock(m) ? "inconclusive" : undefined)}
             rowActions={(m) => [
@@ -458,10 +689,7 @@ export function MaterialsPage() {
       {/* Add / Edit Modal Dialog */}
       <MaterialWizard
         open={isAddOpen}
-        onClose={() => {
-          setIsAddOpen(false);
-          setEditingItem(null);
-        }}
+        onClose={closeAddDialog}
         onSuccess={(msg, created) => {
           setMessage({ text: msg, ok: true });
           loadData();
@@ -477,6 +705,18 @@ export function MaterialsPage() {
           }
         }}
         editingItem={editingItem}
+        onDirtyChange={setWizardDirty}
+        guardSearch={false}
+      />
+
+      <ConfirmationDialog
+        open={switchGuard.confirmDiscardOpen}
+        onCancel={switchGuard.cancelSwitch}
+        onConfirm={switchGuard.confirmSwitch}
+        title={t("scope.discardTitle", { ns: "common" })}
+        message={t("scope.discardMessage", { ns: "common" })}
+        confirmText={t("scope.discardConfirm", { ns: "common" })}
+        destructive
       />
 
       <PrintLabelsDialog
@@ -489,14 +729,16 @@ export function MaterialsPage() {
       <MaterialLotDetailsDialog
         open={lotDetailsFor != null}
         material={lotDetailsFor}
-        onClose={() => setLotDetailsFor(null)}
+        onClose={closeLotDetailsDialog}
+        onDirtyChange={setLotDetailsDirty}
       />
 
       {/* Release gate (approve / reject) */}
       <MaterialReleaseDialog
         open={releaseFor != null}
         material={releaseFor}
-        onClose={() => setReleaseFor(null)}
+        onClose={closeReleaseDialog}
+        onDirtyChange={setReleaseDirty}
         onSuccess={(msg) => {
           setMessage({ text: msg, ok: true });
           loadData();
@@ -519,6 +761,9 @@ export function MaterialsPage() {
           { label: "Expiry", render: (m) => (m.expiryDate ? formatLabCalendarDate(m.expiryDate, { english: true }) : "—") },
           { label: "Code", render: (m) => m.code ?? "—" },
           { label: "Location", render: (m) => m.location },
+          ...(printableHasMultipleLabs
+            ? [{ label: "Laboratory", render: (m: MaterialItem) => sectionNameById.get(m.sectionId) ?? "—" }]
+            : []),
           { label: "Storage Condition", render: (m) => m.storageCondition || "—" },
           { label: "Qty Remaining", render: (m) => `${m.quantityRemaining} ${m.unit}` }
         ]}

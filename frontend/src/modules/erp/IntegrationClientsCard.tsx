@@ -107,7 +107,7 @@ export function IntegrationClientsCard() {
           danger: true,
         })),
       ] : []} />
-    {action && <FloatingDialog open title={actionTitle} onClose={() => { if (!busy) setAction(undefined); }} actions={<>
+    {action && <FloatingDialog open busy={busy} title={actionTitle} onClose={() => { if (!busy) setAction(undefined); }} actions={<>
       <Button autoFocus disabled={busy} onClick={() => setAction(undefined)}>{common("actions.cancel")}</Button>
       <Button loading={busy} form="erp-client-action" type="submit" variant="contained" color={action.kind === "revoke" ? "error" : "primary"}>
         {actionTitle}

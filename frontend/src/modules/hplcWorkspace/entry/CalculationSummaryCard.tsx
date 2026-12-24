@@ -34,7 +34,7 @@ export function OfficialResultsCard({
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-        {basis && <StatusBadge status="Prepared" label={t("entry.calcSummary.basis", { basis })} />}
+        {basis && <StatusBadge status="Prepared" label={t("entry.calcSummary.basis", { basis })} icon={null} />}
         <StatusBadge status="Completed" label={t("entry.calcSummary.officialBadge")} />
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {t("entry.calcSummary.officialSubtitle")}
@@ -88,7 +88,7 @@ export function OfficialResultsCard({
                     <TableCell>{quantityLabel}</TableCell>
                     <TableCell>
                       {isReported ? (
-                        <StatusBadge status="Assigned" label={t("entry.calcSummary.reportedResult")} />
+                        <StatusBadge status="Assigned" label={t("entry.calcSummary.reportedResult")} icon={null} />
                       ) : (
                         t("entry.calcSummary.replicateNumber", { num: o.replicateNo })
                       )}
@@ -141,7 +141,7 @@ export function CalculationSummaryCard({
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-        <StatusBadge status="Prepared" label={t("entry.calcSummary.basis", { basis })} />
+        <StatusBadge status="Prepared" label={t("entry.calcSummary.basis", { basis })} icon={null} />
         <StatusBadge status="Pending Review" label={t("entry.calcSummary.previewBadge")} />
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {t("entry.calcSummary.previewSubtitle")}
@@ -212,7 +212,7 @@ export function CalculationSummaryCard({
                     <TableCell>{quantityLabel}</TableCell>
                     <TableCell>
                       {isReported ? (
-                        <StatusBadge status="Assigned" label={t("entry.calcSummary.reportedResult")} />
+                        <StatusBadge status="Assigned" label={t("entry.calcSummary.reportedResult")} icon={null} />
                       ) : (
                         t("entry.calcSummary.replicateNumber", { num: p.replicateNo })
                       )}

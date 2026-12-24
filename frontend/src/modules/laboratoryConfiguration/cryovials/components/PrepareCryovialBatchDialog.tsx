@@ -190,13 +190,15 @@ export function PrepareCryovialBatchDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={() => { if (!submitting) onClose(); }}
       maxWidth="md"
       paperSx={{ borderRadius: 2, p: 0.5 }}
       titleSx={{ pb: 1 }}
       title={
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
+            component="span"
             sx={{
               width: 34,
               height: 34,
@@ -204,13 +206,14 @@ export function PrepareCryovialBatchDialog({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
               bgcolor: theme.custom.status.purple.bg,
               color: theme.palette.primary.main
             }}
           >
             <ScienceIcon fontSize="small" />
           </Box>
-          <Typography sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
+          <Typography component="span" sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
             {t("cryovials.prepare.title")}
           </Typography>
         </Box>

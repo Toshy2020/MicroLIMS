@@ -1,17 +1,8 @@
-import {
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableContainer,
-  Paper,
-  Typography,
-  useTheme
-} from "@mui/material";
+import { useMemo } from "react";
+import { Typography } from "@mui/material";
+import { DetailTable, type DetailColumn } from "../../../components/lab";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { tableHeadSx } from "../../../theme";
 import type { SolutionPreparationComponentResponse } from "../types";
 
 interface Props {
@@ -20,72 +11,84 @@ interface Props {
 
 export function PreparationComponentsTable({ components }: Props) {
   const { t } = useTranslation("solutionPreparation");
-  const theme = useTheme();
+
+  const columns = useMemo<DetailColumn<SolutionPreparationComponentResponse>[]>(() => [
+    {
+      key: "order",
+      label: t("componentsTable.columns.order"),
+      width: 40,
+      render: (c) => <Ltr>{c.order}</Ltr>
+    },
+    {
+      key: "reagentMaterial",
+      label: t("componentsTable.columns.reagentMaterial"),
+      colSpan: (c) => (c.kind === "Text" ? 4 : 1),
+      render: (c) =>
+        c.kind === "Text" ? (
+          <Typography variant="body2" sx={{ fontStyle: "italic" }}>{c.text}</Typography>
+        ) : (
+          <>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.entryName}</Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {c.kind === "PreparedSolution" ? t("componentsTable.preparedSolution") : <Ltr>{c.entryCode}</Ltr>}
+            </Typography>
+          </>
+        )
+    },
+    {
+      key: "targetQuantity",
+      label: t("componentsTable.columns.targetQuantity"),
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
+      render: (c) => <Ltr>{c.recipeQuantity} {c.recipeUnit}</Ltr>
+    },
+    {
+      key: "consumedLot",
+      label: t("componentsTable.columns.consumedLot"),
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
+      render: (c) =>
+        c.kind === "PreparedSolution" ? (
+          c.sourcePreparationCode ? (
+            <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
+              <Ltr>{c.sourcePreparationCode}</Ltr>
+            </Typography>
+          ) : (
+            <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+              {t("componentsTable.none")}
+            </Typography>
+          )
+        ) : c.lotBatchNumber ? (
+          <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
+            <Ltr>{c.lotBatchNumber}</Ltr>
+          </Typography>
+        ) : (
+          <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+            {t("componentsTable.none")}
+          </Typography>
+        )
+    },
+    {
+      key: "quantityUsed",
+      label: t("componentsTable.columns.quantityUsed"),
+      numeric: true,
+      colSpan: (c) => (c.kind === "Text" ? 0 : 1),
+      render: (c) =>
+        c.quantityUsed != null ? (
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+            <Ltr>{c.quantityUsed} {c.kind === "PreparedSolution" ? c.recipeUnit ?? "" : c.lotUnit ?? ""}</Ltr>
+          </Typography>
+        ) : (
+          "—"
+        )
+    }
+  ], [t]);
 
   return (
-    <TableContainer component={Paper} variant="outlined">
-      <Table size="small">
-        <TableHead sx={tableHeadSx(theme)}>
-          <TableRow>
-            <TableCell sx={{ width: 40, fontWeight: 700 }}>{t("componentsTable.columns.order")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("componentsTable.columns.reagentMaterial")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("componentsTable.columns.targetQuantity")}</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>{t("componentsTable.columns.consumedLot")}</TableCell>
-            <TableCell sx={{ fontWeight: 700, textAlign: "right" }}>{t("componentsTable.columns.quantityUsed")}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {components.map((c) =>
-            c.kind === "Text" ? (
-              <TableRow key={c.id}>
-                <TableCell><Ltr>{c.order}</Ltr></TableCell>
-                <TableCell colSpan={4}>
-                  <Typography variant="body2" sx={{ fontStyle: "italic" }}>{c.text}</Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              <TableRow key={c.id}>
-                <TableCell><Ltr>{c.order}</Ltr></TableCell>
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.entryName}</Typography>
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {c.kind === "PreparedSolution" ? t("componentsTable.preparedSolution") : <Ltr>{c.entryCode}</Ltr>}
-                  </Typography>
-                </TableCell>
-                <TableCell><Ltr>{c.recipeQuantity} {c.recipeUnit}</Ltr></TableCell>
-                <TableCell>
-                  {c.kind === "PreparedSolution" ? (
-                    c.sourcePreparationCode ? (
-                      <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
-                        <Ltr>{c.sourcePreparationCode}</Ltr>
-                      </Typography>
-                    ) : (
-                      <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
-                        {t("componentsTable.none")}
-                      </Typography>
-                    )
-                  ) : c.lotBatchNumber ? (
-                    <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
-                      <Ltr>{c.lotBatchNumber}</Ltr>
-                    </Typography>
-                  ) : (
-                    <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
-                      {t("componentsTable.none")}
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell sx={{ textAlign: "right" }}>
-                  {c.quantityUsed != null ? (
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                      <Ltr>{c.quantityUsed} {c.kind === "PreparedSolution" ? c.recipeUnit ?? "" : c.lotUnit ?? ""}</Ltr>
-                    </Typography>
-                  ) : "—"}
-                </TableCell>
-              </TableRow>
-            )
-          )}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <DetailTable
+      label={t("record.componentsHeading")}
+      columns={columns}
+      rows={components}
+      getRowId={(c) => c.id}
+      hover={false}
+    />
   );
 }

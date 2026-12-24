@@ -50,7 +50,7 @@ export function RelatedSubstancesReview({ calc, testOrderId }: { calc: RelatedSu
               components={{ ltr: <Ltr>{null}</Ltr> }}
             />
           </Typography>
-          <StatusBadge status="Prepared" label={t("review.relatedSubstances.referenceBadge", { percent: calc.referenceSolutionPercent })} />
+          <StatusBadge status="Prepared" label={t("review.relatedSubstances.referenceBadge", { percent: calc.referenceSolutionPercent })} icon={null} />
           <StatusBadge
             status="Prepared"
             label={

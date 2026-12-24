@@ -16,14 +16,14 @@ Hold the periodic QA dashboard scheduling decision (CONF-187). Qualification and
 
 **Objective:** Verify controlled user administration and attributable audit history.
 
-**Preconditions and test data:** A Users administrator, a user without management rights, a disposable active account, a locked account, continuity fixtures and permission to view Audit Trail.
+**Preconditions and test data:** A Users administrator, a user without management rights, a disposable active account, a locked account, continuity fixtures and permission to view System Audit Trail.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | In Users attempt a duplicate username and a policy-rejected password, then create a valid account with a reason. Begin the new user's first sign-in and challenge create using the unauthorized account. | Only the valid authorized creation succeeds and the new account is required to change its password at first use. | | | |
 | 2 | From Users challenge Change Role with an incorrect signer password, on the acting account and on the last active holder of an administration permission. Then complete a valid signed role change. | Invalid actions leave the role unchanged. The valid change has a signature bound to the user action. | | | |
 | 3 | Challenge disabling the acting account and the last active holder, then disable and re-enable a separate account with reasons. Unlock a locked fixture, force a password change, and initiate a password reset. | Protected disables are refused and valid disabling ends affected sessions. The other permitted actions update the fixture state or initiate the requested reset. | | | |
-| 4 | In Audit Trail reconcile the authorized actions and representative Roles and Settings changes with the original inputs. | The audit evidence identifies the administrator, timestamp, reason and applicable previous and new values. | | | |
+| 4 | In System Audit Trail reconcile the authorized actions and representative Roles and Settings changes with the original inputs. | The audit evidence identifies the administrator, timestamp, reason and applicable previous and new values. | | | |
 
 **Actual result:**
 

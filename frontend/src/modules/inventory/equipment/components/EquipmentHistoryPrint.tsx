@@ -1,3 +1,4 @@
+import { PrintTypography } from "../../../../theme/PrintTypography";
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -141,6 +142,7 @@ export function EquipmentHistoryPrint({
         </Box>
       </Box>
 
+      <PrintTypography>
       {/* Printable Report Header */}
       <Box sx={{ mb: 2.5, pb: 2, borderBottom: 2, borderColor: "text.secondary" }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 0.5 }}>
@@ -447,6 +449,7 @@ export function EquipmentHistoryPrint({
           </TableContainer>
         )}
       </Box>
+      </PrintTypography>
     </Box>
   );
 }

@@ -59,6 +59,10 @@ public sealed class PostDecisionCorrectionGate(
         if (sample is null)
             return;
 
+        // G88: before a password is asked for, a voided sample refuses every change but its own void.
+        if (kind != PostDecisionChangeKind.Void)
+            ClosedSampleGuard.EnsureNotVoided(sample.Status);
+
         // Non-SAP fast path: gate applies only to SAP-linked samples.
         if (sample.ExpectedSampleId is null)
             return;

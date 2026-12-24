@@ -11,7 +11,6 @@ import {
   TableHead,
   TableRow,
   Paper,
-  Chip,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -32,6 +31,7 @@ import { PERMISSIONS } from "../../../../routes/routes";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import type { SignatureMeaningCode } from "../../../../services/signatureMeaningService";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
+import { ToneBadge } from "../../../../components/StatusBadge";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 
 export interface NotApplicableTestsSectionProps {
@@ -198,14 +198,14 @@ export function NotApplicableTestsSection({
   const getStatusChip = (status: NotApplicableStatus) => {
     switch (status) {
       case "Approved":
-        return <Chip label={t("items.notApplicable.statuses.Approved")} size="small" color="success" sx={{ fontWeight: 600 }} />;
+        return <ToneBadge tone="notDetected" label={t("items.notApplicable.statuses.Approved")} />;
       case "HeadApproved":
-        return <Chip label={t("items.notApplicable.statuses.HeadApproved")} size="small" color="warning" sx={{ fontWeight: 600 }} />;
+        return <ToneBadge tone="inconclusive" shape="waiting" label={t("items.notApplicable.statuses.HeadApproved")} />;
       case "Withdrawn":
-        return <Chip label={t("items.notApplicable.statuses.Withdrawn")} size="small" color="default" sx={{ fontWeight: 600 }} />;
+        return <ToneBadge tone="pending" shape="ended" label={t("items.notApplicable.statuses.Withdrawn")} />;
       case "Draft":
       default:
-        return <Chip label={t("items.notApplicable.statuses.Draft")} size="small" color="info" sx={{ fontWeight: 600 }} />;
+        return <ToneBadge tone="info" shape="waiting" label={t("items.notApplicable.statuses.Draft")} />;
     }
   };
 

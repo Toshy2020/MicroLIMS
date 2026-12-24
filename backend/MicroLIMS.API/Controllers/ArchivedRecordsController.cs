@@ -16,32 +16,32 @@ namespace MicroLIMS.API.Controllers;
 [Authorize]
 public class ArchivedRecordsController : ControllerBase
 {
-    private readonly RecordArchiveService _archive;
+    private readonly ArchivedRecordAccessService _access;
 
-    public ArchivedRecordsController(RecordArchiveService archive)
+    public ArchivedRecordsController(ArchivedRecordAccessService access)
     {
-        _archive = archive;
+        _access = access;
     }
 
+    private int CurrentUserId => int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+
+    // Archived Sample copies follow laboratory scope: a viewer of only some of the sample's
+    // laboratories sees that a copy exists (canDownload = false), a viewer of none sees nothing.
     [HttpGet]
-    public async Task<IActionResult> GetForEntity([FromQuery] string entityType, [FromQuery] int entityId)
+    public async Task<IActionResult> GetForEntity([FromQuery] string entityType, [FromQuery] int entityId, CancellationToken ct = default)
     {
-        var records = await _archive.GetForEntityAsync(entityType, entityId);
-        return Ok(ApiResponse<object>.Ok(records.Select(r => new
-        {
-            r.Id, r.EntityType, r.EntityId, r.DocumentId, r.FileName,
-            r.SizeBytes, r.ContentSha256, r.Reason,
-            r.GeneratedByNameSnapshot, r.GeneratedAt
-        })));
+        var records = await _access.ListAsync(entityType, entityId, CurrentUserId, ct);
+        return Ok(ApiResponse<object>.Ok(records));
     }
 
     // Serves the archived bytes. The integrity check runs on every read;
     // a mismatch is surfaced in a response header rather than silently
     // handing back a file that no longer matches what was signed for.
+    // An unknown id and a copy the viewer has no right to know about answer the same 404.
     [HttpGet("{id}/download")]
-    public async Task<IActionResult> Download(int id)
+    public async Task<IActionResult> Download(int id, CancellationToken ct = default)
     {
-        var result = await _archive.ReadAsync(id);
+        var result = await _access.OpenAsync(id, CurrentUserId, ct);
         if (result is null) return NotFound(ApiResponse<object>.Fail($"Archived record {id} not found."));
 
         var (record, bytes, integrityOk) = result.Value;

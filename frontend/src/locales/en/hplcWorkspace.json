@@ -427,6 +427,7 @@
       },
       "wsQualification": "WS qualification",
       "submitted": "Submitted",
+      "sampleVoided": "Sample voided - read only",
       "viewEntry": "View Entry",
       "enterDissolution": "Enter Dissolution",
       "enterReplicates": "Enter Replicates",

@@ -49,6 +49,7 @@ export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
   return (
     <FloatingDialog
       open
+      busy={submitting}
       maxWidth="sm"
       onClose={() => { if (!submitting) onClose(); }}
       title={t("cryovials.move.title")}

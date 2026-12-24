@@ -149,6 +149,7 @@ describe("MaterialsPage register", () => {
       { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
     ];
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue(sections);
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue(sections);
     vi.mocked(getMySections).mockResolvedValue(sections);
     vi.mocked(tableViewService.list).mockResolvedValue([]);
   });
@@ -164,7 +165,8 @@ describe("MaterialsPage register", () => {
     expect(MaterialService.getAll).toHaveBeenCalledTimes(1);
     expect(MaterialService.getAll).toHaveBeenCalledWith();
     expect(MaterialService.getForPrint).toHaveBeenCalledTimes(1);
-    expect(MaterialService.getTypeOptions).toHaveBeenCalledWith(undefined);
+    // Changed in W5-1.5: one request per laboratory. Asking without one is refused (400) for a user with two.
+    await waitFor(() => expect(vi.mocked(MaterialService.getTypeOptions).mock.calls).toEqual([[1], [2]]));
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim());
     expect(headers).toEqual(expect.arrayContaining([
       "Type", "Material Name", "Manufacturer", "Stock ID", "Batch/Lot No.", "Received", "Expiry", "Code",

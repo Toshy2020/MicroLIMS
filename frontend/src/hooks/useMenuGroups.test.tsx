@@ -15,7 +15,9 @@ describe("useMenuGroups", () => {
   it("does not offer the FP Workspace to an rmpm-only user", async () => {
     const { result } = renderHook(() => useMenuGroups());
     const labels = () =>
-      result.current.flatMap((g) => g.items.flatMap((i) => i.children?.map((c) => c.label) ?? []));
+      result.current.flatMap((g) =>
+        g.items.flatMap((i) => [i.label, ...(i.children?.map((c) => c.label) ?? [])])
+      );
     await waitFor(() => expect(labels()).toContain("RM & PM Workspace"));
     expect(labels()).not.toContain("FP Workspace");
   });

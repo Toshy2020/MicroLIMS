@@ -27,7 +27,7 @@ The **Document Control Dashboard** presents:
 - **Recent Audit Trail Events** panel:
   - Lists up to 5 recent audit entries displaying action code, event time, actor identification ("By: {user or System}"), category chip, and reason description.
   - Empty state displays: "No recent audit events."
-  - Header button: **All Events** (navigates to the Document Control Audit Trail).
+  - Header button: **All Events** (navigates to the Document Audit Trail; shown only to Reviewers, Section Heads, and users holding the `Audit.View` permission).
 
 > **Note for reviewers:** The six counts cover only the first 100 documents in the catalog. The page also asks for recent audit trail events in the same request, so users whose role type cannot query the audit trail (for example Analysts) may see an error message instead of the figures; this was read from the code and has not been observed in the running application. (GAP-811, GAP-812)
 
@@ -73,7 +73,7 @@ The **Document Library** page presents:
 - Empty state displays: "No controlled documents match the selected filters".
 
 #### How to use it
-1. Navigate to **Document Control** and select **Document Library**.
+1. Open **DOCUMENTS** and select **Document Library**.
 2. Enter search keywords, select a **Document Type** or **Department**, or filter by **Status**.
 3. To view only documents requiring periodic re-evaluation, enable the **Review Overdue Only** switch.
 4. Click **View Document Details** to open the governance and workflow workspace for any record.
@@ -401,6 +401,7 @@ Clicking **Open approval workspace** launches the **Approval Workspace** dialog:
   - **Return for Correction**: requires mandatory return notes (minimum 10 characters).
   - **Decline / Cancel**: requires mandatory decline justification (minimum 10 characters).
 - Clicking **Approve** opens the **Electronic Signature** dialog:
+  - The dialog names you (full name, username and role) as the signer, because the signature is recorded for the account that signs. If the task was assigned to another approver, a note reads "Assigned to {name} ({username}); you are signing as {name} ({username})." and no note appears when you are the assigned approver.
   - The signature meaning (Approved) and the signature statement text shown on screen (see the note below)
   - Password input field: "Re-enter Your Password to Authenticate"
   - Button: **Sign & Approve**
@@ -575,7 +576,7 @@ Clicking **Acknowledge** opens the **Controlled Document Training Acknowledgemen
 - Action buttons: **Cancel** and **Submit acknowledgement**.
 
 #### How to use it
-1. Navigate to **Document Control** and select **My Reading List**.
+1. Open **DOCUMENTS** and select **My Reading List**.
 2. Review pending assignments in the **To read** or **Overdue** tabs.
 3. Click **Read** to open the controlled document in the PDF viewer. Review the full procedure and instructions.
 4. When finished reading, close the viewer and click **Acknowledge**.
@@ -646,7 +647,7 @@ The **Training Matrix** page presents:
   - Empty state: "No personnel records matched your filter criteria."
 
 #### How to use it
-1. Navigate to **Document Control** and select **Training Matrix**.
+1. Open **DOCUMENTS** and select **Training Matrix**.
 2. Filter by **Department** or **Qualification Status**, or search for a specific analyst by name.
 3. Review qualification states across matrix cells.
 4. Drill down into profiles:
@@ -694,14 +695,14 @@ The **Training Compliance Dashboard** presents:
   - Empty state displays: "Zero overdue documents! All assignments are on schedule."
 
 #### How to use it
-1. Navigate to **Document Control** and select **Compliance Dashboard**.
+1. Open **DOCUMENTS** and select **Compliance Dashboard**.
 2. Review the organization-wide **OVERALL COMPLIANCE RATE**.
 3. Inspect the **Departmental Compliance Ranking** table to identify departments requiring training follow-up.
 4. Click **OVERDUE EXCEPTIONS** (caption "Action required. Click to filter matrix") to open the Training Matrix, or **View Full Matrix** to see all personnel.
 
 ---
 
-### 38.12 Document Control Audit Trail
+### 38.12 Document Audit Trail
 
 <!-- MOD-DC-003 -->
 #### Purpose
@@ -711,9 +712,9 @@ Search, trace, and export the audit log of all document control lifecycle action
 Restricted by the server to users whose base role type is Reviewer, Section Head, or System Administrator. Users with other role types receive the refusal: "You do not have permission to query the global audit trail."
 
 #### What you see
-![SS-389: Document Control Audit Trail](../../Screenshots/ss-389-dc-audit-trail.png)
-The **Document Control Audit Trail** page presents:
-- Header title **Document Control Audit Trail** with subtitle "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes".
+![SS-389: Document Audit Trail](../../Screenshots/ss-389-dc-audit-trail.png)
+The **Document Audit Trail** page presents:
+- Header title **Document Audit Trail** with subtitle "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes".
 - Header button: **Export Audit Trail (CSV)** (displays "Exporting CSV..." during file generation).
 - Filter bar:
   - **Search** box (placeholder "Search Event UID, Action, Reason, Entity...")
@@ -735,7 +736,7 @@ The **Document Control Audit Trail** page presents:
   - Empty state displays: "No audit records match the selected criteria".
 
 #### How to use it
-1. Navigate to **Document Control** and select **Audit Trail**.
+1. Open **DOCUMENTS** and select **Document Audit Trail**.
 2. Filter by search keyword, action category, or date range.
 3. Read the event rows; the **Field Changes** column shows what was modified.
 4. To export audit records:
@@ -783,6 +784,8 @@ The **Document Control Configuration** page presents:
      - Edit dialog: **Edit Configuration Setting** with field **Setting Value \***.
 
 #### How to use it
+Open **ADMINISTRATION** > **System** > **Document Control Configuration**.
+
 1. Adding or editing a Document Type:
    a. In the **Document Types** tab, click **Add Document Type** or click the edit icon on an existing row.
    b. Enter the Type Code, Type Name, and Default Review Cycle in months (must be between 1 and 120).

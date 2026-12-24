@@ -60,7 +60,7 @@
 - Purpose: list electronic signatures for an entity. Status: NOT-EXPOSED-IN-UI (endpoint `GET /api/signatures`, no frontend caller). Lab scope: none [src: backend/MicroLIMS.API/Controllers/SignaturesController.cs:L15, L25]. Per-record signature list is also loaded by the entity-level endpoint in ElectronicSignatureService [src: backend/MicroLIMS.Application/Services/ElectronicSignatureService.cs:L101-L106].
 
 ### MOD-ARCHIVE-001 Archived records
-- Purpose: frozen PDF copies generated at a final decision (sample approval or rejection, media release, cryovial approval); listed in the sample report "archived copies" block; download. Status: IMPLEMENTED. Lab scope: none in the controller [src: backend/MicroLIMS.API/Controllers/ArchivedRecordsController.cs:L16-L50].
+- Purpose: frozen PDF copies generated at a final decision (sample approval or rejection, media release, cryovial approval); listed in the sample report "archived copies" block; download. Status: IMPLEMENTED. Lab scope: sample copies follow laboratory scope (all of the sample's laboratories or Sections.ViewAll to download, some to list only, none to see nothing); media and cryovial copies have none [src: backend/MicroLIMS.Application/Services/ArchivedRecordAccessService.cs].
 - Creation points: sample approval [src: backend/MicroLIMS.Application/Services/SampleApprovalService.cs:L535, L639]; media release [src: backend/MicroLIMS.Application/Services/MediaReleaseService.cs:L112]; cryovial approval [src: backend/MicroLIMS.Application/Services/CryovialService.cs:L173].
 
 ### MOD-LEGACY-001 Legacy and redirect routes

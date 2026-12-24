@@ -79,6 +79,7 @@ public static partial class MessageCodes
     public const string MonitoringOccurrenceWrongWaterDepartment = "Monitoring.OccurrenceWrongWaterDepartment";
     public const string MonitoringOccurrencesNotFound = "Monitoring.OccurrencesNotFound";
     public const string MonitoringOnlyDraftRevisionCanBeApproved = "Monitoring.OnlyDraftRevisionCanBeApproved";
+    public const string MonitoringPlanApprovalRequiresDifferentUser = "Monitoring.PlanApprovalRequiresDifferentUser";
     public const string MonitoringOnlySectionHeadCanSkip = "Monitoring.OnlySectionHeadCanSkip";
     public const string MonitoringPartTestTechniqueNotChosen = "Monitoring.PartTestTechniqueNotChosen";
     public const string MonitoringPartTestWrongLab = "Monitoring.PartTestWrongLab";
@@ -222,6 +223,7 @@ public static partial class MessageCodes
         [MonitoringOccurrenceWrongWaterDepartment] = ["label"],
         [MonitoringOccurrencesNotFound] = ["ids"],
         [MonitoringOnlyDraftRevisionCanBeApproved] = [],
+        [MonitoringPlanApprovalRequiresDifferentUser] = [],
         [MonitoringOnlySectionHeadCanSkip] = [],
         [MonitoringPartTestTechniqueNotChosen] = ["testCode", "technique"],
         [MonitoringPartTestWrongLab] = ["testCode"],

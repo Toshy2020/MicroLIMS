@@ -42,7 +42,8 @@ Before asking the user about a scientific or workflow rule (Rule 3.2, Rule 7.2),
    - Permission, section-scope, and Segregation of Duties (SoD) enforcement
    Every consequential input received from the frontend must be re-validated server-side.
 3. **End-to-End Segregation of Duties (SoD):**
-   - System Administration (`SystemAdministrator`) and Laboratory Administration (`SectionHead`) remain strictly separated.
+   - Administration (`Users.Manage`, `Roles.Manage`: user accounts, roles and permission grants) and GxP execution and approval remain strictly separated. No role may hold an administration code together with a code in `SegregationOfDutiesRules.GxpExecutionAndApprovalCodes`, and the backend refuses such a role (`SegregationOfDutiesRules.FindConflicts`, enforced by `RoleService` on the Roles screen).
+   - Configuration and master data (`MasterData.Manage`, `Items.Manage`, `Kpi.ConfigureProfiles`, `Documents.ConfigManage`, `Sections.ConfigureAll`, `System.ConfigureSettings`) are administered jointly by the System Administrator (`SystemAdministrator`) and the Section Head (`SectionHead`) by site decision (`documents/Conflicts.md` CONF-040). These codes sit outside both SoD lists, and every configuration change stays audited.
    - Across the regulated record lifecycle (sample registration, test preparation, result entry/modification, technical review, QA/Section Head approval, OOS investigation, and retesting), an actor who performs or records a step **cannot** review or approve their own work.
    - Frontend button hiding/disabling is a usability aid only; the backend must reject unauthorized or self-approving requests.
 

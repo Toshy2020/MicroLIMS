@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { laboratorySectionService, LaboratorySection } from "../services/laboratorySectionService";
 import { PERMISSIONS } from "../routes/routes";
@@ -19,34 +19,66 @@ const VIEW_ALL_PHYSCHEM_AREAS: ("fp" | "rmpm")[] = ["fp", "rmpm"];
 // arrive while a request for the same user is in flight share it; nothing is kept after it settles,
 // so the next load always asks the server again.
 const SHARE_WINDOW_MS = 15_000;
-const inFlight = new Map<string, { startedAt: number; request: Promise<LaboratorySection[]> }>();
+const inFlight = new Map<string, { seq: number; startedAt: number; request: Promise<LaboratorySection[]> }>();
 
-/** Test hook: forget any request still being shared. */
+// Requests are numbered in the order they start. An older request that finishes late (after the share
+// window let a newer one start) must not overwrite the answer of a newer request that already succeeded.
+// A newer request that failed, or is still pending, never discards an older good answer.
+let lastRequestSeq = 0;
+const newestSucceededSeq = new Map<string, number>();
+
+// Subscribers within the current tab so a successful Retry (or Refresh) in one
+// component (e.g. a page) updates every other mounted caller (e.g. the sidebar
+// menu) without issuing duplicate HTTP requests or triggering reload loops.
+// Only successes are broadcast: a failed lookup or silent refresh stays local
+// to the caller that asked for it.
+interface SharedLabsUpdate {
+  key: string;
+  session: number;
+  labs: LaboratorySection[];
+}
+type LabsListener = (update: SharedLabsUpdate) => void;
+const listeners = new Set<LabsListener>();
+
+function notifyListeners(update: SharedLabsUpdate) {
+  listeners.forEach((listener) => listener(update));
+}
+
+/** Test hook: forget any request still being shared and clear subscribers. */
 export function resetSharedMyLabsRequests() {
   inFlight.clear();
-  newestRequest.clear();
+  newestSucceededSeq.clear();
+  listeners.clear();
 }
 
-// The newest request started per user. An older request that finishes late (after the share window
-// let a newer one start) must not overwrite the cache the newer answer wrote.
-const newestRequest = new Map<string, Promise<LaboratorySection[]>>();
-
-function fetchMySectionsShared(username: string | null | undefined): { request: Promise<LaboratorySection[]>; isNewest: () => boolean } {
+function fetchMySectionsShared(
+  username: string | null | undefined
+): { request: Promise<LaboratorySection[]>; isSuperseded: () => boolean; markSucceeded: () => void; key: string } {
   const key = `${currentLabsSession()}:${username ?? ""}`;
-  const request = startOrJoin(key);
-  return { request, isNewest: () => newestRequest.get(key) === request };
+  const { request, seq } = startOrJoin(key);
+  return {
+    request,
+    isSuperseded: () => (newestSucceededSeq.get(key) ?? 0) > seq,
+    markSucceeded: () => newestSucceededSeq.set(key, seq),
+    key
+  };
 }
 
-function startOrJoin(key: string): Promise<LaboratorySection[]> {
+function startOrJoin(key: string): { seq: number; request: Promise<LaboratorySection[]> } {
   const running = inFlight.get(key);
   // A request that has hung for a long time is not shared with a newer caller.
-  if (running && Date.now() - running.startedAt < SHARE_WINDOW_MS) return running.request;
+  if (running && Date.now() - running.startedAt < SHARE_WINDOW_MS) return running;
   const request: Promise<LaboratorySection[]> = Promise.resolve(laboratorySectionService.getMySections()).finally(() => {
     if (inFlight.get(key)?.request === request) inFlight.delete(key);
   });
-  inFlight.set(key, { startedAt: Date.now(), request });
-  newestRequest.set(key, request);
-  return request;
+  const started = { seq: ++lastRequestSeq, startedAt: Date.now(), request };
+  inFlight.set(key, started);
+  return started;
+}
+
+export interface MyLabsReloadOptions {
+  /** When true, keep the current labs displayed while re-reading from the server. */
+  silent?: boolean;
 }
 
 export function useMyLabs(): {
@@ -54,35 +86,92 @@ export function useMyLabs(): {
   codes: string[];
   physchemAreas: ("fp" | "rmpm")[];
   loading: boolean;
+  error: boolean;
+  refreshError: boolean;
+  reload: (options?: MyLabsReloadOptions) => void;
 } {
   const { permissions, username } = useAuth();
   const viewsEverySection = permissions.includes(PERMISSIONS.SECTIONS_VIEW_ALL);
   const [labs, setLabs] = useState<LaboratorySection[]>(() => readCachedLabs(username) ?? []);
   const [loading, setLoading] = useState(true);
-  // Bumped when an answer arrives for an older sign-in session: re-runs the load for the current one.
+  const [error, setError] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  // Bumped when an answer arrives for an older sign-in session or when the caller retries.
   const [reloadKey, setReloadKey] = useState(0);
+  const silentReloadRef = useRef(false);
+  const lastUsernameRef = useRef(username);
+
+  const reload = useMemo(
+    () => (options?: MyLabsReloadOptions) => {
+      const key = `${currentLabsSession()}:${username ?? ""}`;
+      inFlight.delete(key);
+      silentReloadRef.current = Boolean(options?.silent);
+      if (!options?.silent) {
+        setError(false);
+        setRefreshError(false);
+        setLoading(true);
+      }
+      setReloadKey((k) => k + 1);
+    },
+    [username]
+  );
+
+  // Listen to successful fetches started by sibling useMyLabs hooks in this tab.
+  useEffect(() => {
+    const listener: LabsListener = (update) => {
+      const myKey = `${currentLabsSession()}:${username ?? ""}`;
+      if (update.session !== currentLabsSession() || update.key !== myKey) return;
+      setLabs(update.labs);
+      setError(false);
+      setRefreshError(false);
+      setLoading(false);
+    };
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, [username]);
 
   useEffect(() => {
     let cancelled = false;
-    // A different user signed in on this page: never keep the previous user's laboratories.
-    setLabs(readCachedLabs(username) ?? []);
-    // The new user's answer is still to come: show skeletons, not the previous user's "loaded" state.
-    setLoading(true);
+    const userChanged = lastUsernameRef.current !== username;
+    lastUsernameRef.current = username;
+    const isSilent = silentReloadRef.current && !userChanged;
+    silentReloadRef.current = false;
+
+    if (!isSilent) {
+      // A different user signed in on this page: never keep the previous user's laboratories.
+      setLabs(readCachedLabs(username) ?? []);
+      // The new user's answer is still to come: show skeletons, not the previous user's "loaded" state.
+      setLoading(true);
+      setError(false);
+      setRefreshError(false);
+    }
+
     const session = currentLabsSession();
-    const { request, isNewest } = fetchMySectionsShared(username);
+    const { request, isSuperseded, markSucceeded, key } = fetchMySectionsShared(username);
     const sameSession = () => session === currentLabsSession();
     request
       .then((data) => {
-        if (cancelled) return;
         if (!sameSession()) {
+          if (cancelled) return;
           // A sign-in or sign-out happened while this request was in flight: its answer is not
           // for the current session. Ask again instead of leaving the menu loading forever.
           setReloadKey((k) => k + 1);
           return;
         }
-        setLabs(data ?? []);
-        if (isNewest()) writeCachedLabs(username, data ?? []);
-        setLoading(false);
+        // The user changed or signed out while this was in flight: never store or share the answer.
+        if (lastUsernameRef.current !== username) return;
+        // Never let an older slower answer overwrite a newer one, even for its own caller.
+        if (isSuperseded()) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        // Even if the page that asked has closed, the answer still serves the other mounted callers.
+        markSucceeded();
+        const resolved = data ?? [];
+        writeCachedLabs(username, resolved);
+        notifyListeners({ key, session, labs: resolved });
       })
       .catch(() => {
         if (cancelled) return;
@@ -90,8 +179,18 @@ export function useMyLabs(): {
           setReloadKey((k) => k + 1);
           return;
         }
-        clearCachedLabs(username);
-        setLabs([]);
+        if (isSuperseded()) {
+          setLoading(false);
+          return;
+        }
+        // Failures are never broadcast: other mounted callers keep their last good list.
+        if (isSilent) {
+          setRefreshError(true);
+        } else {
+          clearCachedLabs(username);
+          setLabs([]);
+          setError(true);
+        }
         setLoading(false);
       });
     return () => {
@@ -100,10 +199,11 @@ export function useMyLabs(): {
   }, [username, reloadKey]);
 
   // Memoized so callers can use it as a hook dependency.
+  // For Sections.ViewAll, always keep MICRO and FP plus every active section the server returned.
   const codes = useMemo(
     () =>
       viewsEverySection
-        ? VIEW_ALL_LAB_CODES
+        ? Array.from(new Set([...VIEW_ALL_LAB_CODES, ...labs.map((s) => s.sectionCode)]))
         : Array.from(new Set(labs.map((s) => s.sectionCode))),
     [viewsEverySection, labs]
   );
@@ -119,5 +219,5 @@ export function useMyLabs(): {
     [viewsEverySection, labs]
   );
 
-  return { labs, codes, physchemAreas, loading };
+  return { labs, codes, physchemAreas, loading, error, refreshError, reload };
 }

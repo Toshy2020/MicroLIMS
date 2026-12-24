@@ -98,8 +98,8 @@
         "body": "Select My Work in the sidebar to return to your review queue and check the live task count."
       },
       {
-        "title": "Document Control",
-        "body": "Open Document Control to review and approve controlled documents, inspect the training matrix, and read SOPs."
+        "title": "Document Control Dashboard",
+        "body": "Open Document Control Dashboard to review and approve controlled documents, inspect the training matrix, and read SOPs."
       },
       {
         "title": "Search MicroLIMS (Ctrl+K)",
@@ -199,11 +199,11 @@
       },
       {
         "title": "Users",
-        "body": "Open Users to create accounts, manage laboratory section memberships, and handle lockouts or password resets."
+        "body": "Open People & Access, then Users to create accounts, manage laboratory section memberships, and handle lockouts or password resets."
       },
       {
         "title": "Settings",
-        "body": "Use Settings to configure password policies, session timeouts, and system operating parameters."
+        "body": "Use System, then Settings to configure password policies, session timeouts, and system operating parameters."
       },
       {
         "title": "Search MicroLIMS (Ctrl+K)",

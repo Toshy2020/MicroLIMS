@@ -177,6 +177,23 @@ public class SampleDocumentPostgresTests
         Assert.Single(await service.ListAsync(w.Sample.Id, _fixture.SeededUserId));
     }
 
+    // S3 (G88), guard: the document upload already runs in one transaction; a void must not slip between its two saves.
+    [PostgresFact]
+    public async Task A_void_racing_an_upload_waits_for_the_upload_and_leaves_no_pending_record()
+    {
+        var w = await ReceiveAsync();
+        await using var db = w.Db;
+        var storage = new VoidingStorage(_fixture, w.Sample.Id, new InMemoryFileStorageService());
+
+        var dto = await Service(db, storage).UploadAsync(w.Sample.Id, "CoA.pdf", "application/pdf", Pdf, SampleDocumentType.SupplierCoa, w.MicroHead.Id);
+        Assert.True(await storage.VoidFinished.WaitAsync(TimeSpan.FromSeconds(60)));
+
+        await using var read = _fixture.CreateDbContext();
+        var row = await read.SampleDocuments.AsNoTracking().SingleAsync(d => d.Id == dto.Id);
+        Assert.Equal($"sample-documents/{w.Sample.Id}/{dto.Id}.pdf", row.StorageKey);
+        Assert.Equal(SampleStatus.Voided, await read.Samples.AsNoTracking().Where(x => x.Id == w.Sample.Id).Select(x => x.Status).SingleAsync());
+    }
+
     [PostgresFact]
     public async Task VoidedOrCancelledSample_RefusesUploadAndVoid_ButStillLists()
     {
@@ -185,7 +202,8 @@ public class SampleDocumentPostgresTests
         var service = Service(db, new InMemoryFileStorageService());
         var dto = await service.UploadAsync(w.Sample.Id, "CoA.pdf", "application/pdf", Pdf, SampleDocumentType.SupplierCoa, w.MicroHead.Id);
 
-        foreach (var status in new[] { SampleStatus.Voided, SampleStatus.Cancelled })
+        // Cancelled first: a voided sample is read only (G88), so the test cannot move it on to Cancelled.
+        foreach (var status in new[] { SampleStatus.Cancelled, SampleStatus.Voided })
         {
             w.Sample.Status = status;
             await db.SaveChangesAsync();

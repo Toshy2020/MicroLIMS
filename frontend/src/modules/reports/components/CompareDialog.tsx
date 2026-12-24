@@ -54,22 +54,24 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
       open={open}
       onClose={onClose}
       title={
-        <Box>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>
+        <Box component="span" sx={{ display: "block" }}>
+          <Typography component="span" sx={{ display: "block", fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>
             {t("compare.title")}
           </Typography>
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
             {result ? t("compare.subtitleWithTest", { test: result.testDisplayName }) : t("compare.subtitleDefault")}
           </Typography>
-          <Tabs
-            value={mode}
-            onChange={(_, v) => setMode(v)}
-            sx={{ mt: 1, minHeight: 36, "& .MuiTab-root": { minHeight: 36, py: 0.5 } }}
-          >
-            <Tab label={t("compare.tabProducts")} value="products" />
-            <Tab label={t("compare.tabLocations")} value="locations" />
-          </Tabs>
         </Box>
+      }
+      subHeader={
+        <Tabs
+          value={mode}
+          onChange={(_, v) => setMode(v)}
+          sx={{ px: 3, minHeight: 36, "& .MuiTab-root": { minHeight: 36, py: 0.5 } }}
+        >
+          <Tab label={t("compare.tabProducts")} value="products" />
+          <Tab label={t("compare.tabLocations")} value="locations" />
+        </Tabs>
       }
       actions={<Button onClick={onClose}>{t("compare.close")}</Button>}
     >

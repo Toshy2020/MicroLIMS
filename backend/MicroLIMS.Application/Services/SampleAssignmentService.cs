@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
@@ -70,6 +71,9 @@ public class SampleAssignmentService
         Sample sample,
         IReadOnlyList<int>? actingScope)
     {
+        var voided = ClosedSampleGuard.VoidedCheck(sample.Status);
+        if (!voided.Allowed) return ([], voided);
+
         var inScope = sample.TestOrders
             .Where(t => !IsClosed(t) && InScope(actingScope, t.SectionId))
             .ToList();

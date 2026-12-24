@@ -50,6 +50,7 @@ interface Props {
   onClose: () => void;
   onEditEquipment: (equipment: EquipmentItem) => void;
   onEquipmentUpdated: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -70,7 +71,8 @@ export function EquipmentDetailsDialog({
   equipment,
   onClose,
   onEditEquipment,
-  onEquipmentUpdated
+  onEquipmentUpdated,
+  onDirtyChange
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("inventory");
@@ -81,9 +83,21 @@ export function EquipmentDetailsDialog({
   const [docRefreshKey, setDocRefreshKey] = useState(0);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isRecordCalibrationOpen, setIsRecordCalibrationOpen] = useState(false);
+  const [uploadDirty, setUploadDirty] = useState(false);
+  const [calibrationDirty, setCalibrationDirty] = useState(false);
+  const [scheduleDirty, setScheduleDirty] = useState(false);
+  const [maintenanceDirty, setMaintenanceDirty] = useState(false);
+  const [docsDirty, setDocsDirty] = useState(false);
+  const [deviationDirty, setDeviationDirty] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [notification, setNotification] = useState<{ text: string; severity: "success" | "error" } | null>(null);
   const [qualityRefreshKey, setQualityRefreshKey] = useState(0);
+
+  const isDirty = open && (uploadDirty || calibrationDirty || scheduleDirty || maintenanceDirty || docsDirty || deviationDirty);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const prevOpenRef = useRef(false);
   const prevIdRef = useRef<number | null>(null);
@@ -115,6 +129,14 @@ export function EquipmentDetailsDialog({
     } else if (!open) {
       prevOpenRef.current = false;
       prevIdRef.current = null;
+      setIsUploadOpen(false);
+      setIsRecordCalibrationOpen(false);
+      setUploadDirty(false);
+      setCalibrationDirty(false);
+      setScheduleDirty(false);
+      setMaintenanceDirty(false);
+      setDocsDirty(false);
+      setDeviationDirty(false);
     }
   }, [equipment, open]);
 
@@ -131,11 +153,11 @@ export function EquipmentDetailsDialog({
         maxWidth="md"
         titleSx={{ pb: 1.5 }}
         title={
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
+          <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+            <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
               <Ltr>{equipment.code}</Ltr>
             </Typography>
-            <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
+            <Typography component="span" sx={{ fontSize: 14, color: "text.secondary" }}>
               · {equipment.instrumentType}
             </Typography>
             <StatusBadge status={equipment.status} label={t(`equipment.status.${equipment.status}`)} />
@@ -147,6 +169,7 @@ export function EquipmentDetailsDialog({
               targetType="Equipment"
               targetId={equipment.id}
               onRaised={() => setQualityRefreshKey((k) => k + 1)}
+              onDirtyChange={setDeviationDirty}
             />
             <PrintLabelButton
               target={{
@@ -360,6 +383,7 @@ export function EquipmentDetailsDialog({
               <EquipmentDocumentList
                 equipmentId={equipment.id}
                 refreshKey={docRefreshKey}
+                onDirtyChange={setDocsDirty}
                 onDocumentChanged={() => {
                   setDocRefreshKey((k) => k + 1);
                   onEquipmentUpdated();
@@ -372,6 +396,7 @@ export function EquipmentDetailsDialog({
         {activeTab === 1 && (
           <EquipmentScheduleSection
             equipment={equipment}
+            onDirtyChange={setScheduleDirty}
             onSaved={() => {
               setNotification({ text: t("equipment.details.scheduleSaved"), severity: "success" });
               onEquipmentUpdated();
@@ -384,6 +409,7 @@ export function EquipmentDetailsDialog({
           <MaintenanceLogSection
             equipmentId={equipment.id}
             equipmentCode={equipment.code}
+            onDirtyChange={setMaintenanceDirty}
             onLogChanged={() => {
               onEquipmentUpdated();
             }}
@@ -414,6 +440,7 @@ export function EquipmentDetailsDialog({
         open={isUploadOpen}
         equipmentId={equipment.id}
         onClose={() => setIsUploadOpen(false)}
+        onDirtyChange={setUploadDirty}
         onSuccess={() => {
           setIsUploadOpen(false);
           setDocRefreshKey((k) => k + 1);
@@ -428,6 +455,7 @@ export function EquipmentDetailsDialog({
         equipmentId={equipment.id}
         equipmentCode={equipment.code}
         onClose={() => setIsRecordCalibrationOpen(false)}
+        onDirtyChange={setCalibrationDirty}
         onSuccess={() => {
           setIsRecordCalibrationOpen(false);
           setDocRefreshKey((k) => k + 1);

@@ -170,6 +170,7 @@ try {
             $steps = @(
                 @('lint',  'npm', @('run', 'lint')),
                 @('debt',  'npm', @('run', 'debt:check')),
+                @('contrast', 'npm', @('run', 'contrast:check')),
                 @('i18n',  'npm', @('run', 'i18n:check')),
                 @('tsc',   'npx', @('tsc', '-b')),
                 @('vitest','npx', @('vitest', 'run', "--maxWorkers=$Workers")),

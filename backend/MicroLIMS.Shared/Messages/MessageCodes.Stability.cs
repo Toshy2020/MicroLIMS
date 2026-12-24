@@ -35,6 +35,12 @@ public static partial class MessageCodes
     public const string StabilityChamberSectionMismatch = "Stability.ChamberSectionMismatch";
     public const string StabilityReportOpenPulls = "Stability.ReportOpenPulls";
     public const string StabilityMixedLimitStages = "Stability.MixedLimitStages";
+    public const string StabilityPullNotVoided = "Stability.PullNotVoided";
+    public const string StabilityPullAlreadyReplaced = "Stability.PullAlreadyReplaced";
+    public const string StabilityReplacementSignatureRequired = "Stability.ReplacementSignatureRequired";
+    public const string StabilityReportIssued = "Stability.ReportIssued";
+    public const string StabilityReasonTooLong = "Stability.ReasonTooLong";
+    public const string StabilityReleaseSampleAlreadyLinked = "Stability.ReleaseSampleAlreadyLinked";
 
     private static Dictionary<string, string[]> StabilityParameters() => new()
     {
@@ -67,6 +73,12 @@ public static partial class MessageCodes
         [StabilityChamberSectionMismatch] = [],
         [StabilityReportOpenPulls] = ["pulls"],
         [StabilityMixedLimitStages] = [],
+        [StabilityPullNotVoided] = [],
+        [StabilityPullAlreadyReplaced] = [],
+        [StabilityReplacementSignatureRequired] = [],
+        [StabilityReportIssued] = [],
+        [StabilityReasonTooLong] = ["max"],
+        [StabilityReleaseSampleAlreadyLinked] = [],
         [ItemCannotDeleteStabilityProtocol] = ["name"]
     };
 }

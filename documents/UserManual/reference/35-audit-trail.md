@@ -20,7 +20,7 @@ Nine kinds of technical records are not written to the audit trail: the audit re
 > **Note for reviewers:** Some records are not audited (incidents, error log entries, refresh tokens, notification state). (GAP-111)
 
 #### Protection of audit records
-The Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
+The System Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
 
 #### Security trail and export
 - **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, inactive account) is recorded with the IP address.
@@ -44,8 +44,8 @@ Requires the *View audit trail* permission (by default: Section Head, System Adm
 
 #### What you see
 ![SS-351: Audit Trail Search & Results](../../Screenshots/ss-351-audit-trail-search.png)
-The **Audit Trail** screen presents:
-- Heading: **Audit Trail**
+The **System Audit Trail** screen presents:
+- Heading: **System Audit Trail**
 - Subtitle: "Search and trace immutable change events, actor identities, and laboratory records across MicroLIMS."
 - Filter bar:
   - **From Date** and **To Date**
@@ -65,7 +65,7 @@ The **Audit Trail** screen presents:
   - Row button: **Inspect Event & Traceability Chain**
 
 #### How to use it
-1. Open the **AUDIT & COMPLIANCE** menu group and select **Audit Search**.
+1. Open **ADMINISTRATION** and select **System Audit Trail**.
 2. Select the search filters:
    - Enter **From Date** and **To Date** to set a time window.
    - Choose an **Action** or **Entity Category** to narrow by type of change.

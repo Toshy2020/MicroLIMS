@@ -32,8 +32,8 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
         public Task CaptureIfNeededAsync(TestOrder order, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    private sealed record Sop(string Code, int MasterId, int RevisionId);
-    private sealed record Ctx(TitrationScenario S, Sop Sop, int? OwnSectionId = null)
+    internal sealed record Sop(string Code, int MasterId, int RevisionId);
+    internal sealed record Ctx(TitrationScenario S, Sop Sop, int? OwnSectionId = null)
     {
         public int UserId => S.UserId;
         public int SampleId => S.Order.SampleId;
@@ -41,7 +41,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     }
 
     // The gate is switched on per section, so a test that turns it on works in a section of its own.
-    private async Task<Ctx> WithOwnSectionAsync(Ctx c)
+    internal async Task<Ctx> WithOwnSectionAsync(Ctx c)
     {
         await using var db = fixture.CreateDbContext();
         var section = new DocumentSection
@@ -67,7 +67,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
     private PathogenSessionService Session(MicroLimsDbContext db) =>
         TestServiceFactory.PathogenSession(db, new FixedTimeProvider(CapturedAt));
 
-    private async Task<Ctx> NewScenarioAsync(Action<TitrationScenario.Options>? options = null, bool link = true)
+    internal async Task<Ctx> NewScenarioAsync(Action<TitrationScenario.Options>? options = null, bool link = true)
     {
         await using var db = fixture.CreateDbContext();
         var o = new TitrationScenario.Options { ExistingUserId = fixture.SeededUserId };
@@ -401,10 +401,10 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
 
     // ------------------------------------------------------------------ count, pathogen and preparation steps
 
-    private sealed record Count(int OrderId, string StepName, int MediaId, int IncubatorId);
+    internal sealed record Count(int OrderId, string StepName, int MediaId, int IncubatorId);
 
     // A count test of the scenario's sample whose preparation is confirmed, ready for its media selection.
-    private async Task<Count> AddCountOrderAsync(Ctx c)
+    internal async Task<Count> AddCountOrderAsync(Ctx c)
     {
         await using var db = fixture.CreateDbContext();
         var uid = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -681,6 +681,23 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
         var p = await AddPathogenOrdersAsync(c, confirmatory: true);
         var (location, observation) = await AddPathogenLocationAsync(c, p.OrderIds[0], withGrowth: true);
         var (untouchedLocation, _) = await AddPathogenLocationAsync(c, p.OrderIds[1], withGrowth: true);
+
+        // The readings are for a location a confirmatory start covers; only the first order is started. The start is
+        // seeded as rows, so the SOP capture the readings cause is not already done by a start in the setup.
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            arrange.Incubations.Add(new Incubation
+            {
+                TestOrderId = p.OrderIds[0], StepNumber = 1, StepName = "Confirmatory Plating", MediaId = p.MediaId, IncubatorEquipmentId = p.IncubatorId,
+                StartedAt = CapturedAt.UtcDateTime.AddDays(-2), IncubationStartUtc = CapturedAt.UtcDateTime.AddDays(-2), IncubationEndUtc = CapturedAt.UtcDateTime.AddDays(-1),
+                StartedByUserId = c.UserId,
+                CoveredLocations = { new IncubationLocation { SampleLocationId = location } },
+                ConfirmatoryMedia = { new IncubationMedium { MediumIndex = 0, MaterialId = p.MaterialId, MediaId = p.MediaId } },
+            });
+            await arrange.SaveChangesAsync();
+        }
+        await AssertNotCapturedAsync(p.OrderIds[0]);
+        await AssertNotCapturedAsync(p.OrderIds[1]);
 
         await using (var act = fixture.CreateDbContext())
         {

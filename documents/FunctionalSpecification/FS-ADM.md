@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ADM |
 | Title | System administration functional specification |
-| Version | 0.6 |
+| Version | 0.7 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -21,6 +21,7 @@
 | 0.4 | 2026-11-17 | AI coding agent, draft from code | Added About dialog and version endpoint specification (FS-ADM-014). |
 | 0.5 | 2026-11-19 | AI coding agent, draft from code | Added interface language selection, direction and English-only record rules (FS-ADM-015). |
 | 0.6 | 2026-11-25 | AI coding agent, draft from code | Added analyst competency qualification, matrix, gate switch, and override specifications (FS-ADM-016, FS-ADM-017). Draft — pending approval. |
+| 0.7 | 2026-12-22 | AI coding agent, draft from code | Updated FS-ADM-011 for the nine-group sidebar with folders, the group pages and the renamed pages (W5-1.5). |
 
 ## Scope and reading notes
 
@@ -100,8 +101,8 @@
 
 ### FS-ADM-011
 **Satisfies:** URS-ADM-011
-**Function:** QA dashboard routing and permission-filtered menu (`DashboardPage`, `QaDashboardPage`, `menuConfig`). When `role === "Qa"`, `DashboardPage` renders `QaDashboardPage` ("Quality Assurance Command Center") without waiting for laboratory dashboard data. `QaDashboardPage` queries `auditTrailReviewService.list(1, 100)` and `documentApprovalService.getApprovalTasks({ approverUserId: userId, status: "Pending" })` to populate three tiles (`Audit trail reviews in progress`, `Open findings`, `Documents waiting for my approval`), showing `PartialOutageBanner` if either call fails. Sidebar items in `menuConfig` are filtered by user permissions (`visibleItems`), exposing `Audit Trail`, `Audit Trail Reviews`, `Access Review`, and `Document Control` screens according to grants.
-**Code:** `frontend/src/modules/dashboard/DashboardPage.tsx`; `frontend/src/modules/dashboard/QaDashboardPage.tsx`; `frontend/src/routes/menuConfig.ts` — `visibleItems`, `getGroupedMenu`
+**Function:** QA dashboard routing and permission-filtered menu (`DashboardPage`, `QaDashboardPage`, `menuConfig`). When `role === "Qa"`, `DashboardPage` renders `QaDashboardPage` ("Quality Assurance Command Center") without waiting for laboratory dashboard data. `QaDashboardPage` queries `auditTrailReviewService.list(1, 100)` and `documentApprovalService.getApprovalTasks({ approverUserId: userId, status: "Pending" })` to populate three tiles (`Audit trail reviews in progress`, `Open findings`, `Documents waiting for my approval`), showing `PartialOutageBanner` if either call fails. The sidebar in `menuConfig` has nine groups (`HOME`, `SAMPLES`, `LABORATORY`, `REVIEW & QUALITY`, `DOCUMENTS`, `INVENTORY`, `REPORTS & ANALYTICS`, `LABORATORY CONFIGURATION`, `ADMINISTRATION`) with folders inside some of them (for example `Retention`, `Workspaces`, `Master Data`, `People & Access`). Items are filtered by user permissions, laboratory membership and physicochemical area (`visibleItems`); a folder with no visible page is hidden, and a folder with exactly one visible page is replaced in the sidebar by that page. `LABORATORY CONFIGURATION` and `ADMINISTRATION` stay separate groups. Grants expose `System Audit Trail` (`ADMINISTRATION`), `Audit Trail Reviews` (`REVIEW & QUALITY`), `Access Review` (`ADMINISTRATION` > `People & Access`) and the Document Control pages (`DOCUMENTS`, including `Document Audit Trail`) according to those grants; `Document Control Configuration` is under `ADMINISTRATION` > `System`. Each group has a page of cards at `/groups/<group name>` (`SectionPage`) that lists the pages the user may open, with folders as headings; the pages `/sections/document-control`, `/sections/microbiology-configuration` and `/sections/physicochemical-configuration` are linked from the group pages under "Overview pages". Old group addresses (`/groups/overview`, `/groups/receiving`, `/groups/laboratories`, `/groups/general-laboratory-configuration`, `/groups/quality-compliance`, `/groups/stability`, `/groups/retention`) redirect to the group that now holds their content (`LEGACY_GROUP_REDIRECTS`).
+**Code:** `frontend/src/modules/dashboard/DashboardPage.tsx`; `frontend/src/modules/dashboard/QaDashboardPage.tsx`; `frontend/src/routes/menuConfig.ts` — `visibleItems`, `getGroupedMenu`, `getLandingSections`; `frontend/src/routes/navigation.ts` — `LEGACY_GROUP_REDIRECTS`, `DETACHED_LANDING_GROUPS`; `frontend/src/pages/Section.tsx`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-187
 

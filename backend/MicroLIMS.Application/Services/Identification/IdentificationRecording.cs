@@ -32,6 +32,9 @@ public sealed class IdentificationRecording(
             .Select(i => new { i.TestOrderId, i.WorkflowStepResultId }).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(MessageCodes.IdentificationIsolateNotFound, "The isolate was not found.");
         await EnsureOrderAccessAsync(scope, userId, source.TestOrderId, SectionAccess.Write, ct);
+        // The order first, then the plate (the order biochemical entry and session reset use); the other way round
+        // waits on them in a circle.
+        await TestOrderLocks.LockOrdersAsync(db, [source.TestOrderId], ct);
         if (source.WorkflowStepResultId is int plateId)
             await LockSourcePlateAsync(db, plateId, ct);
 

@@ -9,7 +9,7 @@ import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
-import { PageHeader } from "../../components/PageHeader";
+import { RecordHeader } from "../../components/lab/RecordHeader";
 import { SourceBadge } from "../../components/instruments";
 import { useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../utils/errorMessage";
@@ -200,77 +200,118 @@ export function PreparationRecordPage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1100, mx: "auto" }}>
-      <PageHeader
-        title={preparation.code || preparation.solutionMasterName}
-        subtitle={subtitle}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-          <PreparationStatusBadge status={preparation.effectiveStatus} size="medium" />
-          <PrintLabelButton
-            target={{
-              entityType: "SolutionPreparation",
-              entityId: preparation.id,
-              code: preparation.code ?? "",
-              displayName: preparation.solutionMasterName || preparation.code || t("record.defaultPrintName")
-            }}
-          />
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<ArrowBackIcon />}
-            onClick={() => navigate("/preparation")}
-          >
-            {t("record.backToList")}
-          </Button>
-        </Box>
-      </PageHeader>
-
       {/* Main Metadata Panel */}
       <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(4, 1fr)" }, gap: 2, mb: 3 }}>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("record.codeLabel")}</Typography>
-            <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
-              {preparation.code ? <Ltr>{preparation.code}</Ltr> : t("record.noCodeYet")}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("record.startedByAt")}</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {preparation.startedByUserName || "—"}
-            </Typography>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              <Ltr>{formatDateTimeWithTimeZone(preparation.startedAt)}</Ltr>
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("record.preparedByAt")}</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {preparation.preparedByUserName || "—"}
-            </Typography>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {preparation.preparedAt ? <Ltr>{formatDateTimeWithTimeZone(preparation.preparedAt)}</Ltr> : t("record.notYetPrepared")}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("record.expiresAt")}</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: preparation.effectiveStatus === "Expired" ? "error.main" : "text.primary" }}>
-              {preparation.expiresAt ? <Ltr>{formatDateTimeWithTimeZone(preparation.expiresAt)}</Ltr> : "—"}
-            </Typography>
-            {recipe && (
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                <Trans
-                  i18nKey="record.shelfLife"
-                  ns="solutionPreparation"
-                  values={{ value: recipe.shelfLifeValue, unit: recipe.shelfLifeUnit }}
-                  components={{ ltr: <Ltr>{null}</Ltr> }}
+        <RecordHeader
+          identifier={preparation.code}
+          title={preparation.solutionMasterName}
+          name={subtitle}
+          headingLevel="h1"
+          badges={[
+            <PreparationStatusBadge key="status" status={preparation.effectiveStatus} size="medium" />
+          ]}
+          actions={[
+            {
+              key: "print",
+              element: (
+                <PrintLabelButton
+                  target={{
+                    entityType: "SolutionPreparation",
+                    entityId: preparation.id,
+                    code: preparation.code ?? "",
+                    displayName: preparation.solutionMasterName || preparation.code || t("record.defaultPrintName")
+                  }}
                 />
-              </Typography>
-            )}
-          </Box>
-        </Box>
+              )
+            },
+            {
+              key: "back",
+              element: (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<ArrowBackIcon />}
+                  onClick={() => navigate("/preparation")}
+                >
+                  {t("record.backToList")}
+                </Button>
+              )
+            }
+          ]}
+          meta={[
+            {
+              key: "code",
+              label: t("record.codeLabel"),
+              value: (
+                <Box component="span" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
+                  {preparation.code ? <Ltr>{preparation.code}</Ltr> : t("record.noCodeYet")}
+                </Box>
+              )
+            },
+            {
+              key: "startedByAt",
+              label: t("record.startedByAt"),
+              value: (
+                <>
+                  <Box component="span" sx={{ fontWeight: 600 }}>
+                    {preparation.startedByUserName || "—"}
+                  </Box>
+                  {" "}
+                  <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
+                    <Ltr>{formatDateTimeWithTimeZone(preparation.startedAt)}</Ltr>
+                  </Typography>
+                </>
+              )
+            },
+            {
+              key: "preparedByAt",
+              label: t("record.preparedByAt"),
+              value: (
+                <>
+                  <Box component="span" sx={{ fontWeight: 600 }}>
+                    {preparation.preparedByUserName || "—"}
+                  </Box>
+                  {" "}
+                  <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
+                    {preparation.preparedAt ? <Ltr>{formatDateTimeWithTimeZone(preparation.preparedAt)}</Ltr> : t("record.notYetPrepared")}
+                  </Typography>
+                </>
+              )
+            },
+            {
+              key: "expiresAt",
+              label: t("record.expiresAt"),
+              value: (
+                <>
+                  <Box component="span" sx={{ fontWeight: 700, color: preparation.effectiveStatus === "Expired" ? "error.main" : "text.primary" }}>
+                    {preparation.expiresAt ? <Ltr>{formatDateTimeWithTimeZone(preparation.expiresAt)}</Ltr> : "—"}
+                  </Box>
+                  {recipe && (
+                    <Typography component="span" variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                      <Trans
+                        i18nKey="record.shelfLife"
+                        ns="solutionPreparation"
+                        values={{ value: recipe.shelfLifeValue, unit: recipe.shelfLifeUnit }}
+                        components={{ ltr: <Ltr>{null}</Ltr> }}
+                      />
+                    </Typography>
+                  )}
+                </>
+              )
+            }
+          ]}
+          banner={
+            releaseText ? (
+              <Alert
+                severity={preparation.approvalStatus === "Approved" ? "success" : preparation.approvalStatus === "Rejected" ? "error" : "warning"}
+              >
+                {releaseText}
+              </Alert>
+            ) : undefined
+          }
+        />
 
-        <Divider sx={{ mb: 2 }} />
+        <Divider sx={{ my: 2 }} />
 
         {/* Quantities & Parameters */}
         <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 2 }}>
@@ -324,15 +365,6 @@ export function PreparationRecordPage() {
             />
           )}
         </Box>
-
-        {releaseText && (
-          <Alert
-            severity={preparation.approvalStatus === "Approved" ? "success" : preparation.approvalStatus === "Rejected" ? "error" : "warning"}
-            sx={{ mt: 1 }}
-          >
-            {releaseText}
-          </Alert>
-        )}
 
         {recipe?.instructions && (
           <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 1, mt: 1 }}>

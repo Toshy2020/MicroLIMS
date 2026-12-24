@@ -1,4 +1,4 @@
-import { OverviewDashboardData, SampleCategory } from "../types/reportingTypes";
+import { OverviewDashboardData, SampleCategory, SampleStatus } from "../types/reportingTypes";
 import { ReportingService } from "./ReportingService";
 import { chartPalette as defaultChartPalette } from "../../../theme";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
@@ -69,139 +69,121 @@ function assignDistinctColors(keys: string[], palette: string[]): Map<string, st
   return assigned;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 export const OverviewService = {
-  async getOverviewData(fromDate?: string, toDate?: string, palette?: string[]): Promise<OverviewDashboardData> {
+  async getOverviewData(fromDate?: string, toDate?: string, palette?: string[], signal?: AbortSignal): Promise<OverviewDashboardData> {
     const activePalette = palette && palette.length > 0 ? palette : defaultChartPalette;
-    try {
-      // Query SQL-level aggregates across all matching records from the backend
-      const res = await ReportingService.getOverview(fromDate, toDate);
+    // Query SQL-level aggregates across all matching records from the backend
+    const res = await ReportingService.getOverview(fromDate, toDate, signal);
 
-      const totalCount = res.totalTests;
-      const approvedCount = res.approvedCount;
-      const pendingReviewCount = res.pendingReviewCount;
-      const pendingApprovalCount = res.pendingApprovalCount;
-      const outOfSpecCount = res.outOfSpecCount;
-      const alertActionCount = res.alertActionCount;
-
-      const categoryDistribution = (res.categoryDistribution ?? []).map((c, idx) => ({
-        category: c.category as SampleCategory,
-        label: CATEGORY_LABELS[c.category] ?? c.category,
-        count: c.count,
-        percentage: c.percentage,
-        color: activePalette[(CATEGORY_COLOR_SLOT[c.category] ?? 0) % activePalette.length]
-      }));
-
-      const testDistribution = (res.testDistribution ?? []).map((t) => ({
-        testCode: t.testCode,
-        testName: t.testName || t.testCode,
-        count: t.count
-      }));
-
-      const locationColors = assignDistinctColors(
-        (res.locationDistribution ?? []).map((l) => l.location || "Other"),
-        activePalette
-      );
-
-      const locationDistribution = (res.locationDistribution ?? []).map((l) => ({
-        location: l.location || "Other",
-        count: l.count,
-        percentage: l.percentage,
-        color: locationColors.get(l.location || "Other") ?? activePalette[0]
-      }));
-
-      const recentResults = (res.recentResults ?? []).map((r) => ({
-        id: r.id,
-        referenceNumber: r.referenceNumber,
-        subjectName: r.subjectName,
-        subjectDetail: r.subjectDetail,
-        category: r.category as SampleCategory,
-        testCode: r.testCode,
-        testDisplayName: r.testDisplayName || r.testCode,
-        dateEntered: r.resultEnteredAt
-          ? formatDateTimeWithTimeZone(r.resultEnteredAt)
-          : "—",
-        enteredBy: r.resultEnteredByName || "Analyst",
-        sampleStatus: r.sampleStatus as any,
-        approvalStatus: r.approvalStatus
-      }));
-
-      return {
-        totalTests: {
-          title: "Total Tests",
-          value: formatCount(totalCount),
-          deltaPercent: totalCount > 0 ? 100 : 0,
-          deltaDirection: "up",
-          comparisonLabel: "live database records",
-          caption: { key: "liveRecords" }
-        },
-        approvedResults: {
-          title: "Approved Results",
-          value: formatCount(approvedCount),
-          deltaPercent: totalCount > 0 ? Math.round((approvedCount / totalCount) * 100) : 0,
-          deltaDirection: "up",
-          comparisonLabel: `${approvedCount} of ${totalCount} approved`,
-          caption: { key: "approved", approved: approvedCount, total: totalCount }
-        },
-        pendingReview: {
-          title: "Pending Review",
-          value: pendingReviewCount,
-          deltaPercent: pendingReviewCount > 0 ? 100 : 0,
-          deltaDirection: pendingReviewCount > 0 ? "up" : "down",
-          comparisonLabel: "active in testing/review queue",
-          caption: { key: "reviewQueue" }
-        },
-        pendingApproval: {
-          title: "Pending Approval",
-          value: pendingApprovalCount,
-          deltaPercent: pendingApprovalCount > 0 ? 100 : 0,
-          deltaDirection: pendingApprovalCount > 0 ? "up" : "down",
-          comparisonLabel: "awaiting section head release",
-          caption: { key: "awaitingRelease" }
-        },
-        outOfSpec: {
-          title: "Out of Spec",
-          value: outOfSpecCount,
-          deltaPercent: outOfSpecCount,
-          deltaDirection: outOfSpecCount > 0 ? "up" : "down",
-          comparisonLabel: "quality signal (independent of analyst)",
-          caption: { key: "qualitySignal" },
-          variant: outOfSpecCount > 0 ? "error" : "default",
-          tooltip: "Laboratory Quality Metric: Evaluated independently of analyst performance"
-        },
-        alertActionLevel: {
-          title: "Alert / Action Level",
-          value: alertActionCount,
-          deltaPercent: alertActionCount,
-          deltaDirection: alertActionCount > 0 ? "up" : "down",
-          comparisonLabel: "exceeded alert or action thresholds",
-          caption: { key: "exceeded" },
-          variant: alertActionCount > 0 ? "warning" : "default"
-        },
-        categoryDistribution,
-        testDistribution,
-        locationDistribution,
-        recentResults,
-        qualitySignals: {
-          outOfSpecCount,
-          alertActionCount,
-          pendingReviewCount,
-          pendingApprovalCount
-        }
-      };
-    } catch {
-      return {
-        totalTests: { title: "Total Tests", value: "0", deltaPercent: 0, deltaDirection: "up", comparisonLabel: "no data", caption: { key: "noData" } },
-        approvedResults: { title: "Approved Results", value: "0", deltaPercent: 0, deltaDirection: "up", comparisonLabel: "no data", caption: { key: "noData" } },
-        pendingReview: { title: "Pending Review", value: 0, deltaPercent: 0, deltaDirection: "down", comparisonLabel: "no data", caption: { key: "noData" } },
-        pendingApproval: { title: "Pending Approval", value: 0, deltaPercent: 0, deltaDirection: "down", comparisonLabel: "no data", caption: { key: "noData" } },
-        outOfSpec: { title: "Out of Spec", value: 0, deltaPercent: 0, deltaDirection: "down", comparisonLabel: "no data", caption: { key: "noData" }, variant: "error" },
-        alertActionLevel: { title: "Alert / Action Level", value: 0, deltaPercent: 0, deltaDirection: "down", comparisonLabel: "no data", caption: { key: "noData" }, variant: "warning" },
-        categoryDistribution: [],
-        testDistribution: [],
-        locationDistribution: [],
-        recentResults: [],
-        qualitySignals: { outOfSpecCount: 0, alertActionCount: 0, pendingReviewCount: 0, pendingApprovalCount: 0 }
-      };
+    if (
+      !res ||
+      !isFiniteNumber(res.totalTests) ||
+      !isFiniteNumber(res.approvedCount) ||
+      !isFiniteNumber(res.pendingReviewCount) ||
+      !isFiniteNumber(res.pendingApprovalCount) ||
+      !isFiniteNumber(res.outOfSpecCount) ||
+      !isFiniteNumber(res.alertActionCount)
+    ) {
+      throw new Error("Invalid overview response");
     }
+
+    const totalCount = res.totalTests;
+    const approvedCount = res.approvedCount;
+    const pendingReviewCount = res.pendingReviewCount;
+    const pendingApprovalCount = res.pendingApprovalCount;
+    const outOfSpecCount = res.outOfSpecCount;
+    const alertActionCount = res.alertActionCount;
+
+    const categoryDistribution = (res.categoryDistribution ?? []).map((c) => ({
+      category: c.category as SampleCategory,
+      label: CATEGORY_LABELS[c.category] ?? c.category,
+      count: c.count,
+      percentage: c.percentage,
+      color: activePalette[(CATEGORY_COLOR_SLOT[c.category] ?? 0) % activePalette.length]
+    }));
+
+    const testDistribution = (res.testDistribution ?? []).map((t) => ({
+      testCode: t.testCode,
+      testName: t.testName || t.testCode,
+      count: t.count
+    }));
+
+    const locationColors = assignDistinctColors(
+      (res.locationDistribution ?? []).map((l) => l.location || "Other"),
+      activePalette
+    );
+
+    const locationDistribution = (res.locationDistribution ?? []).map((l) => ({
+      location: l.location || "Other",
+      count: l.count,
+      percentage: l.percentage,
+      color: locationColors.get(l.location || "Other") ?? activePalette[0]
+    }));
+
+    const recentResults = (res.recentResults ?? []).map((r) => ({
+      id: r.id,
+      referenceNumber: r.referenceNumber,
+      subjectName: r.subjectName,
+      subjectDetail: r.subjectDetail,
+      category: r.category as SampleCategory,
+      testCode: r.testCode,
+      testDisplayName: r.testDisplayName || r.testCode,
+      dateEntered: r.resultEnteredAt
+        ? formatDateTimeWithTimeZone(r.resultEnteredAt)
+        : "—",
+      enteredBy: r.resultEnteredByName || "Analyst",
+      sampleStatus: r.sampleStatus as SampleStatus,
+      approvalStatus: r.approvalStatus
+    }));
+
+    return {
+      totalTests: {
+        title: "Total Tests",
+        value: formatCount(totalCount),
+        caption: { key: "liveRecords" }
+      },
+      approvedResults: {
+        title: "Approved Results",
+        value: formatCount(approvedCount),
+        caption: { key: "approved", approved: approvedCount, total: totalCount }
+      },
+      pendingReview: {
+        title: "Pending Review",
+        value: pendingReviewCount,
+        caption: { key: "reviewQueue" }
+      },
+      pendingApproval: {
+        title: "Pending Approval",
+        value: pendingApprovalCount,
+        caption: { key: "awaitingRelease" }
+      },
+      outOfSpec: {
+        title: "Out of Spec",
+        value: outOfSpecCount,
+        caption: { key: "qualitySignal" },
+        variant: outOfSpecCount > 0 ? "error" : "default",
+        tooltip: "Laboratory Quality Metric: Evaluated independently of analyst performance"
+      },
+      alertActionLevel: {
+        title: "Alert / Action Level",
+        value: alertActionCount,
+        caption: { key: "exceeded" },
+        variant: alertActionCount > 0 ? "warning" : "default"
+      },
+      categoryDistribution,
+      testDistribution,
+      locationDistribution,
+      recentResults,
+      qualitySignals: {
+        outOfSpecCount,
+        alertActionCount,
+        pendingReviewCount,
+        pendingApprovalCount
+      }
+    };
   }
 };

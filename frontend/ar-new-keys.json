@@ -1,0 +1,19 @@
+{
+  "serverMessages": {
+    "Sample.BeingVoided": "This sample is being voided. Reload it and try again.",
+    "Stability.PullNotVoided": "Only a pull whose sample was voided can be replaced.",
+    "Stability.PullAlreadyReplaced": "This pull has already been replaced. Reload the study.",
+    "Stability.ReplacementSignatureRequired": "The pull window has closed. Give the reason for the late replacement and sign it with your password.",
+    "Stability.ReportIssued": "The study report has been issued. A voided sample can no longer be replaced or closed as missed.",
+    "Stability.ReasonTooLong": "The reason is too long. Use at most {{max}} characters.",
+    "Stability.ReleaseSampleAlreadyLinked": "This release sample was already linked to this time point. Choose another approved release sample."
+  },
+  "stability": {
+    "replacedByPull": "Sample voided, replaced by pull {{pull}}",
+    "retestVoided": "Retest sample {{sample}} was voided",
+    "retestReplacedByPull": "Retest sample {{sample}} was voided, replaced by pull {{pull}}",
+    "replacesVoidedRetest": "Replaces a pull whose retest sample {{sample}} was voided",
+    "reasonLimit": "At most {{max}} characters",
+    "gate.ReportIssued": "The study report has been issued, so this can no longer be changed."
+  }
+}

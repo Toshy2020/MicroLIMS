@@ -1,8 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
   Box,
   Typography,
   Stack,
@@ -13,7 +10,6 @@ import {
   Alert,
   Button,
   TextField,
-  DialogActions,
   CircularProgress
 } from "@mui/material";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
@@ -37,7 +33,10 @@ import { hints } from "../hints";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { AppDialog } from "../../../components/AppDialog";
 import { PhotoRecordingContext } from "../../../components/photos/PhotoRecordingContext";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../../components/DialogBusyContext";
 
 interface Props {
   open: boolean;
@@ -69,6 +68,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleStatus, onClose, onSessionUpdated, onSessionCompleted }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const { permissions } = useAuth();
+  const dialogBusy = useDialogBusyCounter();
   // Reset discards every step record and result for the sample - Section Head only.
   const canResetSession = permissions.includes(PERMISSIONS.TEST_WORKFLOW_SUPERVISE);
   const [activeStep, setActiveStep] = useState(0);
@@ -120,12 +120,23 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
     onClose();
   };
 
+  // Confirmatory readings typed but not saved: leaving the screen (closing, another step, back) asks first.
+  const [readingsDirty, setReadingsDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leaveOrAsk = (leave: () => void) => {
+    if (readingsDirty) setPendingLeave(() => leave);
+    else leave();
+  };
+
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetReason, setResetReason] = useState("");
   const [resetting, setResetting] = useState(false);
+  const resetCancelRef = useRef<HTMLButtonElement | null>(null);
+  const resetInFlightRef = useRef(false);
 
   const handleResetSession = async () => {
-    if (!sampleId) return;
+    if (!sampleId || resetInFlightRef.current || resetting || !resetReason.trim()) return;
+    resetInFlightRef.current = true;
     setResetting(true);
     setError(null);
     try {
@@ -140,6 +151,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
     } catch (e: unknown) {
       setError(getErrorMessage(e, t("pathogenSession.dialog.resetFailed")));
     } finally {
+      resetInFlightRef.current = false;
       setResetting(false);
     }
   };
@@ -165,7 +177,8 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
   return (
     <FloatingDialog
       open={open}
-      onClose={onClose}
+      busy={dialogBusy.busy || resetting}
+      onClose={() => { if (!dialogBusy.busy && !resetting) leaveOrAsk(onClose); }}
       maxWidth="xl"
       paperSx={{
         borderRadius: 2.5,
@@ -180,89 +193,82 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
         px: 3
       }}
       title={
-        <Stack
-          direction="row"
-          sx={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            flex: 1,
-            minWidth: 0
-          }}>
-          <Stack direction="row" spacing={1.5} sx={{
-            alignItems: "center"
-          }}>
-            <Box
+        <Stack component="span" direction="row" spacing={1.5} sx={{
+          alignItems: "center"
+        }}>
+          <Box
+            component="span"
+            sx={{
+              width: 38,
+              height: 38,
+              borderRadius: 2,
+              flexShrink: 0,
+              bgcolor: "rgba(255,255,255,0.15)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}
+          >
+            <ScienceOutlinedIcon sx={{ fontSize: 24, color: "common.white" }} />
+          </Box>
+          <Box component="span" sx={{ display: "block" }}>
+            <Typography component="span" sx={{ display: "block", fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
+              {t("pathogenSession.dialog.title")}
+            </Typography>
+            {session && (
+              <Typography component="span" sx={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
+                <Trans
+                  i18nKey="pathogenSession.dialog.sessionSubtitle"
+                  ns="testingWorkspace"
+                  values={{
+                    sessionId: session.sessionId,
+                    sampleRef: session.sampleReferenceNumber,
+                    department: session.departmentOrAreaName
+                  }}
+                  components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
+                />
+              </Typography>
+            )}
+          </Box>
+        </Stack>
+      }
+      titleActions={
+        <>
+          {session && (
+            <Chip
+              label={session.overallSessionStatusDisplay ?? session.overallSessionStatus}
+              size="small"
               sx={{
-                width: 38,
-                height: 38,
-                borderRadius: 2,
-                bgcolor: "rgba(255,255,255,0.15)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center"
+                bgcolor: "rgba(255,255,255,0.2)",
+                color: "common.white",
+                fontWeight: 700,
+                fontSize: 12
+              }}
+            />
+          )}
+          {session && canResetSession && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<RestartAltIcon />}
+              disabled={dialogBusy.busy}
+              onClick={() => setResetDialogOpen(true)}
+              sx={{
+                color: "common.white",
+                borderColor: "rgba(255,255,255,0.4)",
+                fontSize: 12,
+                fontWeight: 600,
+                "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.1)" }
               }}
             >
-              <ScienceOutlinedIcon sx={{ fontSize: 24, color: "common.white" }} />
-            </Box>
-            <Box>
-              <Typography sx={{ fontSize: 17, fontWeight: 800, color: "common.white", lineHeight: 1.2 }}>
-                {t("pathogenSession.dialog.title")}
-              </Typography>
-              {session && (
-                <Typography sx={{ fontSize: 12, color: "rgba(255,255,255,0.85)", mt: 0.25 }}>
-                  <Trans
-                    i18nKey="pathogenSession.dialog.sessionSubtitle"
-                    ns="testingWorkspace"
-                    values={{
-                      sessionId: session.sessionId,
-                      sampleRef: session.sampleReferenceNumber,
-                      department: session.departmentOrAreaName
-                    }}
-                    components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
-                  />
-                </Typography>
-              )}
-            </Box>
-          </Stack>
-
-          <Stack direction="row" spacing={1.5} sx={{
-            alignItems: "center"
-          }}>
-            {session && (
-              <Chip
-                label={session.overallSessionStatusDisplay ?? session.overallSessionStatus}
-                size="small"
-                sx={{
-                  bgcolor: "rgba(255,255,255,0.2)",
-                  color: "common.white",
-                  fontWeight: 700,
-                  fontSize: 12
-                }}
-              />
-            )}
-            {session && canResetSession && (
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<RestartAltIcon />}
-                onClick={() => setResetDialogOpen(true)}
-                sx={{
-                  color: "common.white",
-                  borderColor: "rgba(255,255,255,0.4)",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.1)" }
-                }}
-              >
-                {t("pathogenSession.dialog.resetSession")}
-              </Button>
-            )}
-          </Stack>
-        </Stack>
+              {t("pathogenSession.dialog.resetSession")}
+            </Button>
+          )}
+        </>
       }
       subHeader={
         session && (
-          <Box sx={{ px: 4, pt: 2.5, pb: 1.5, bgcolor: "background.paper" }}>
+          <Box sx={{ px: { xs: 2, sm: 4 }, overflowX: "auto", pt: 2.5, pb: 1.5, bgcolor: "background.paper" }}>
             <Stepper nonLinear activeStep={activeStep}>
               {STEP_KEYS.map((stepKey, index) => {
                 const isTsbStep = index === 1;
@@ -271,7 +277,8 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
                 const isConfDisabled = isConfirmatoryStep && !hasEligibleConfirmations;
                 const isReviewStep = index === 5;
                 const isReviewDisabled = isReviewStep && !canReview;
-                const isStepDisabled = isConfDisabled || isReviewDisabled;
+                const isNaturallyDisabled = isConfDisabled || isReviewDisabled;
+                const isStepDisabled = isNaturallyDisabled || dialogBusy.busy;
 
                 let stepLabelSuffix = "";
                 if (isTsbStep && !hasTsb) stepLabelSuffix = t("pathogenSession.dialog.naSuffix");
@@ -280,9 +287,10 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
                 return (
                   <Step key={stepKey} disabled={isStepDisabled}>
                     <StepButton
+                      disabled={isStepDisabled}
                       onClick={() => {
-                        if (!isStepDisabled) {
-                          setActiveStep(index);
+                        if (!isStepDisabled && index !== activeStep) {
+                          leaveOrAsk(() => setActiveStep(index));
                         }
                       }}
                       sx={{
@@ -296,7 +304,7 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
                         alignItems: "center"
                       }}>
                         <span>{t(`pathogenSession.dialog.steps.${stepKey}`)} {stepLabelSuffix}</span>
-                        {isStepDisabled && <LockOutlinedIcon sx={{ fontSize: 12, color: "text.secondary" }} />}
+                        {isNaturallyDisabled && <LockOutlinedIcon sx={{ fontSize: 12, color: "text.secondary" }} />}
                       </Stack>
                     </StepButton>
                   </Step>
@@ -311,6 +319,8 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
       {error && !session && <Alert severity="error">{error}</Alert>}
 
       {session && (
+        <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+        <DialogBusyStateContext.Provider value={dialogBusy.busy}>
         <PhotoRecordingContext.Provider
           value={{
             locked: ["Approved", "Rejected", "Cancelled", "Voided"].includes(sampleStatus ?? "")
@@ -361,9 +371,10 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
           {activeStep === 4 && (
             <BatchConfirmatoryPlatingPanel
               session={session}
-              onBack={() => setActiveStep(3)}
+              onBack={() => leaveOrAsk(() => setActiveStep(3))}
               onNext={() => setActiveStep(5)}
               onUpdated={handleSessionUpdated}
+              onDirtyChange={setReadingsDirty}
             />
           )}
 
@@ -376,56 +387,76 @@ export function PathogenSessionDialog({ open, sampleId, labTimeZoneId, sampleSta
           )}
         </Box>
         </PhotoRecordingContext.Provider>
+        </DialogBusyStateContext.Provider>
+        </DialogBusyContext.Provider>
       )}
 
-      {/* Reset Confirmation Dialog */}
-      <Dialog
-        open={resetDialogOpen}
-        onClose={() => !resetting && setResetDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-        slotProps={{
-          paper: { sx: { borderRadius: 2 } }
+      <ConfirmationDialog
+        open={pendingLeave !== null}
+        destructive
+        title={t("pathogenSession.dialog.unsavedReadingsTitle")}
+        message={t("pathogenSession.dialog.unsavedReadingsMessage")}
+        confirmText={t("pathogenSession.dialog.unsavedReadingsConfirm")}
+        cancelText={t("pathogenSession.dialog.unsavedReadingsKeep")}
+        onConfirm={() => {
+          const leave = pendingLeave;
+          setPendingLeave(null);
+          setReadingsDirty(false);
+          leave?.();
         }}
+        onCancel={() => setPendingLeave(null)}
+      />
+
+      {/* Reset Confirmation Dialog */}
+      <AppDialog
+        open={resetDialogOpen}
+        title={t("pathogenSession.dialog.resetConfirmTitle")}
+        titleSx={{ fontWeight: 700 }}
+        busy={resetting}
+        showClose={false}
+        mobileFullScreen={false}
+        maxWidth="sm"
+        initialFocusRef={resetCancelRef}
+        onClose={() => { if (!resetting) setResetDialogOpen(false); }}
+        paperSx={{ borderRadius: 2 }}
+        actions={
+          <Box sx={{ px: 2, pb: 1, display: "flex", gap: 1 }}>
+            <Button ref={resetCancelRef} autoFocus onClick={() => setResetDialogOpen(false)} disabled={resetting}>{t("pathogenSession.dialog.cancel")}</Button>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={handleResetSession}
+              disabled={resetting || !resetReason.trim()}
+              startIcon={resetting ? <CircularProgress size={16} color="inherit" /> : <RestartAltIcon />}
+            >
+              {resetting ? t("pathogenSession.dialog.resetting") : t("pathogenSession.dialog.confirmReset")}
+            </Button>
+          </Box>
+        }
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>{t("pathogenSession.dialog.resetConfirmTitle")}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>
-            <Trans
-              i18nKey="pathogenSession.dialog.resetConfirmBody"
-              ns="testingWorkspace"
-              values={{ sampleRef: session?.sampleReferenceNumber ?? "" }}
-              components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
-            />
-          </Typography>
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start", minWidth: 0 }}>
-            <TextField
-              slotProps={{ input: { "aria-describedby": hintDescribedBy("pathogen-reason-for-reset") } }}
-              label={t("pathogenSession.dialog.resetReasonLabel")}
-              fullWidth
-              size="small"
-              value={resetReason}
-              onChange={(e) => setResetReason(e.target.value)}
-              placeholder={t("pathogenSession.dialog.resetReasonPlaceholder")}
-              multiline
-              rows={2}
-            />
-            <FieldHint id="pathogen-reason-for-reset" label={t("pathogenSession.dialog.resetReasonHintLabel")} hint={hints.reasonForReset} />
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setResetDialogOpen(false)} disabled={resetting}>{t("pathogenSession.dialog.cancel")}</Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={handleResetSession}
-            disabled={resetting || !resetReason.trim()}
-            startIcon={resetting ? <CircularProgress size={16} color="inherit" /> : <RestartAltIcon />}
-          >
-            {resetting ? t("pathogenSession.dialog.resetting") : t("pathogenSession.dialog.confirmReset")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          <Trans
+            i18nKey="pathogenSession.dialog.resetConfirmBody"
+            ns="testingWorkspace"
+            values={{ sampleRef: session?.sampleReferenceNumber ?? "" }}
+            components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
+          />
+        </Typography>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start", minWidth: 0 }}>
+          <TextField
+            slotProps={{ input: { "aria-describedby": hintDescribedBy("pathogen-reason-for-reset") } }}
+            label={t("pathogenSession.dialog.resetReasonLabel")}
+            fullWidth
+            size="small"
+            value={resetReason}
+            onChange={(e) => setResetReason(e.target.value)}
+            placeholder={t("pathogenSession.dialog.resetReasonPlaceholder")}
+            multiline
+            rows={2}
+          />
+          <FieldHint id="pathogen-reason-for-reset" label={t("pathogenSession.dialog.resetReasonHintLabel")} hint={hints.reasonForReset} />
+        </Stack>
+      </AppDialog>
     </FloatingDialog>
   );
 }

@@ -12,7 +12,7 @@ export type ProtocolStatus = typeof protocolStatuses[number];
 export type PullStatus = "Scheduled" | "Pulled" | "Missed" | "Cancelled" | "LinkedTimeZero";
 export type Meaning = "StabilityProtocolAuthored" | "StabilityProtocolApproved" | "StabilityAmendmentAuthored"
   | "StabilityAmendmentApproved" | "StabilityDiscontinued" | "StabilityTimeZeroLinked"
-  | "StabilityPullJustified" | "StabilityConclusionSigned" | "StabilityReportApproved";
+  | "StabilityPullJustified" | "StabilityPullReplacedLate" | "StabilityPullClosedMissed" | "StabilityConclusionSigned" | "StabilityReportApproved";
 
 export interface SampleStability {
   protocolId: number; protocolNumber: string; conditionCode: string; conditionLabel: string;
@@ -91,6 +91,7 @@ export interface ChamberAssignment {
 export interface MoveInput { fromEquipmentId: number; toEquipmentId: number; units: number; reason: string }
 export interface UnitMove extends MoveInput { id: number; placementId: number; movedByUserId: number; movedAtUtc: string; placementVersion: number }
 export interface PullInput { equipmentId: number; unitsTaken: number; justification?: string; password?: string }
+export interface ReplaceVoidedInput extends PullInput { lateReason?: string }
 export interface ExcursionInput { equipmentId: number; fromUtc: string; toUtc: string; extremeValue: number; description: string }
 export interface Pull {
   id: number; placementId: number; timePointId: number; targetDate: string; windowStart: string; windowEnd: string;
@@ -98,6 +99,12 @@ export interface Pull {
   unitsTaken: number | null; equipmentId: number | null; calibrationJustification: string | null;
   justificationSignatureId: number | null; timeZeroSignatureId: number | null; deviationRecordId: number | null; version: number;
   canPullNow: boolean; pullBlockedReason: string | null;
+  // Replacement of a voided sample (G89). The server decides every flag; the screen only shows what it is told.
+  replacesPullId?: number | null; replacementReason?: string | null; replacementSignatureId?: number | null; replacedLate?: boolean;
+  sampleReference?: string | null; sampleVoided?: boolean; isReplaced?: boolean; replacedByPullId?: number | null;
+  retestSampleVoided?: boolean; voidedRetestReference?: string | null; replacesRetestReference?: string | null;
+  replacesSampleId?: number | null; replacesSampleReference?: string | null;
+  canReplaceVoided?: boolean; replaceNeedsLateReason?: boolean; canCloseMissed?: boolean; replaceBlockedReason?: string | null;
 }
 export interface Inventory {
   placementId: number; version: number; batchId: number; studyConditionId: number;
@@ -178,6 +185,11 @@ export const stabilityService = {
   pull: (id: number, version: number, input: PullInput) => post<Pull>(`${pull(id)}/pull`, input, version),
   linkTimeZero: (id: number, version: number, sampleId: number, password: string) =>
     post<Pull>(`${pull(id)}/link-time-zero`, { sampleId, password }, version),
+  replaceVoided: (id: number, version: number, input: ReplaceVoidedInput) => post<Pull>(`${pull(id)}/replace-voided`, input, version),
+  replaceTimeZero: (id: number, version: number, sampleId: number, password: string) =>
+    post<Pull>(`${pull(id)}/replace-time-zero`, { sampleId, password }, version),
+  closeMissed: (id: number, version: number, reason: string, password: string) =>
+    post<Pull>(`${pull(id)}/close-missed`, { reason, password }, version),
   excursion: (input: ExcursionInput) => post<{ id: number; deviationRecordId: number; protocolIds: number[] }>("/stability/chambers/excursions", input),
   conditions: (signal?: AbortSignal) => get<StorageCondition[]>(conditions, signal),
   createCondition: (input: StorageConditionInput) => post<StorageCondition>(conditions, input),

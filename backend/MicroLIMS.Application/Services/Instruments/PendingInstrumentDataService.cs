@@ -219,6 +219,10 @@ public class PendingInstrumentDataService
             list.Add((conf.ReplicateNo, analyte.Id, row.Result!.Value));
         }
 
+        // G88: a voided sample is read only. After the section check and the match with the run's tests (so nobody
+        // outside the section learns that a sample is voided), and before the password is asked for.
+        await ClosedSampleGuard.EnsureOrdersNotVoidedAsync(_db, confirmations.Select(c => c.TestOrderId), ct);
+
         return await UnitOfWork.RunAsync(_db, async () =>
         {
             _db.CurrentUserId = userId;
@@ -320,6 +324,10 @@ public class PendingInstrumentDataService
             }
             list.Add((element.Id, row.Result!.Value));
         }
+
+        // G88: a voided sample is read only. After the section check and the match with the run's tests (so nobody
+        // outside the section learns that a sample is voided), and before the password is asked for.
+        await ClosedSampleGuard.EnsureOrdersNotVoidedAsync(_db, confirmations.Select(c => c.TestOrderId), ct);
 
         return await UnitOfWork.RunAsync(_db, async () =>
         {

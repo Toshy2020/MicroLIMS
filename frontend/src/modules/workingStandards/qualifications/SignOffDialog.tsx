@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Box,
   Button,
@@ -7,8 +7,9 @@ import {
   Typography,
   Alert
 } from "@mui/material";
+import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { toast } from "sonner";
-import { FloatingDialog } from "../../../components/FloatingDialog";
+import { AppDialog } from "../../../components/AppDialog";
 import { useAuth } from "../../../contexts/AuthContext";
 import { i18n, useTranslation } from "../../../i18n";
 import { serverMessage } from "../../../utils/errorMessage";
@@ -43,6 +44,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     if (open) {
@@ -50,6 +52,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
       setComment("");
       setReason("");
       setError(null);
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }, [open, actionType]);
@@ -101,7 +104,8 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
     (!isReasonRequired || reason.trim().length > 0);
 
   const handleConfirm = async () => {
-    if (!isValid || submitting) return;
+    if (!isValid || submitting || inFlightRef.current) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -145,16 +149,21 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
       setError(msg);
       setPassword("");
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <FloatingDialog
+    <AppDialog
       open={open}
       title={title}
+      titleIcon={isPasswordRequired ? <VerifiedUserIcon color="primary" /> : undefined}
+      titleSx={{ fontWeight: 700 }}
       onClose={onClose}
       maxWidth="xs"
+      dividers
+      busy={submitting}
       actions={
         <>
           <Button onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
@@ -169,7 +178,7 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
         </>
       }
     >
-      <Stack spacing={2} sx={{ mt: 1 }}>
+      <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
 
         <Box>
@@ -225,11 +234,11 @@ export const SignOffDialog: React.FC<SignOffDialogProps> = ({
             required
             autoFocus={!isReasonRequired}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && isValid) handleConfirm();
+              if (e.key === "Enter" && isValid && !submitting && !inFlightRef.current) void handleConfirm();
             }}
           />
         )}
       </Stack>
-    </FloatingDialog>
+    </AppDialog>
   );
 };

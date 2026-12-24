@@ -767,7 +767,8 @@ public class ReportBuilderDatasetsPostgresTests(PostgresTestFixture fixture)
             // S4: in-progress (Section B approved, Section A not submitted -> Sample.ApprovedAt = null) -> OnTime = null, SampleTatDays = null for both labs.
             var s4 = MakeSample("S4", SampleStatus.InTesting, null, null, "B4");
             // S5: voided after approval -> excluded by default, shown with HistoryState.Voided when IncludeHistory = true.
-            var s5 = MakeSample("S5", SampleStatus.Voided, ApprovalDecision.Approve, t0.AddDays(2), "B5");
+            // A voided sample is read only (G88): seeded Approved, voided with the last save below.
+            var s5 = MakeSample("S5", SampleStatus.Approved, ApprovalDecision.Approve, t0.AddDays(2), "B5");
             // S6: retest-superseded in section A (all orders IsSuperseded = true) -> excluded by default, shown as Superseded with IncludeHistory = true.
             var s6 = MakeSample("S6", SampleStatus.Approved, ApprovalDecision.Approve, t0.AddDays(3), "B6");
             // S7: section B only -> never returned to userAId.
@@ -853,6 +854,9 @@ public class ReportBuilderDatasetsPostgresTests(PostgresTestFixture fixture)
                 // S2 Section A: 96336s = 1.115d -> 1.12m (ToEven).
                 new Incubation { TestOrderId = o2a.Id, StepNumber = 1, StepName = "IncS2", StageNumber = 1, StartedAt = t0, CompletedAt = t0.AddSeconds(96336) });
 
+            await arrangeDb.SaveChangesAsync();
+
+            (await arrangeDb.Samples.SingleAsync(x => x.Id == s5Id)).Status = SampleStatus.Voided;
             await arrangeDb.SaveChangesAsync();
         }
 

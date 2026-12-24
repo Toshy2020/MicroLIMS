@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Box,
   Typography,
@@ -110,6 +111,7 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
   const [searchQuery, setSearchQuery] = useState("");
   const [filterPendingOnly, setFilterPendingOnly] = useState(false);
   const [saving, setSaving] = useState(false);
+  useReportDialogWrite(saving);
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [fillConfirmation, setFillConfirmation] = useState<{
@@ -597,7 +599,7 @@ export function PrimaryObservationMatrixPanel({ session, onUpdated, onNext }: Pr
               color="success"
               endIcon={<ArrowForwardIcon />}
               onClick={() => onNext(!hasEligibleConfirmations)}
-              disabled={completedCount < totalCount || isTsbIncubating}
+              disabled={saving || completedCount < totalCount || isTsbIncubating}
               sx={{ px: 2.5, fontWeight: 700 }}
             >
               {hasEligibleConfirmations ? t("pathogenSession.primaryMatrix.proceedToConfirmation") : t("pathogenSession.primaryMatrix.reviewAndComplete")}

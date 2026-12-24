@@ -8,7 +8,8 @@ import { GatedAction } from "../../../components/GatedAction";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { useActionAvailability } from "../../../hooks/useActionAvailability";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
+import { isKnownStatus } from "../../../theme/statusTokens";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import type { EvidencePhotoItem } from "../../../services/evidencePhotoService";
@@ -78,6 +79,7 @@ export function TestResultsSection({
   samplePhotos,
   onPhotosChanged,
   onReturnTest,
+  readOnly = false,
   exceptionTestOrderIds
 }: {
   testOrders: TestOrderSummaryDetail[];
@@ -90,6 +92,8 @@ export function TestResultsSection({
   samplePhotos?: EvidencePhotoItem[];
   onPhotosChanged?: () => void;
   onReturnTest?: (order: TestOrderSummaryDetail) => void;
+  /** When true, hides all write controls (photo upload/void, return to analyst, isolate actions). Default false. */
+  readOnly?: boolean;
   // During a review by exception: the tests that have an exception. Only these start expanded; the others show
   // their one-line header and open with its button. Undefined keeps the usual layout.
   exceptionTestOrderIds?: ReadonlySet<number>;
@@ -140,7 +144,7 @@ export function TestResultsSection({
               (order.results.length > 0 && order.biochemicalResults.length === 0 && order.locations.length === 0)) &&
             order.pathogenObservations.length === 0;
           // Only a count test's result can be returned; whether it can be now, and by this user, is the server's answer.
-          const canReturnOrder = !order.isSuperseded && isCountTest;
+          const canReturnOrder = !readOnly && !order.isSuperseded && isCountTest;
           const sectionStatus = sections?.find((s) => s.sectionId === order.sectionId)?.status;
           const isSectionClosed =
             sectionStatus === "Approved" ||
@@ -152,7 +156,7 @@ export function TestResultsSection({
             order.status === "Rejected" ||
             order.status === "Cancelled" ||
             order.status === "Voided";
-          const orderReadOnly = !canExecuteWorkflow || isSampleClosed || isSectionClosed || isOrderClosed || order.isSuperseded;
+          const orderReadOnly = readOnly || !canExecuteWorkflow || isSampleClosed || isSectionClosed || isOrderClosed || order.isSuperseded;
 
           return (
             <Accordion
@@ -194,7 +198,15 @@ export function TestResultsSection({
                       sx={{ fontSize: 12, height: 20 }}
                     />
                   )}
-                  <StatusBadge status={order.workflowStateDisplay || order.status} />
+                  {order.workflowStateDisplay ? (
+                    isKnownStatus(order.workflowStateDisplay) ? (
+                      <StatusBadge status={order.workflowStateDisplay} />
+                    ) : (
+                      <ToneBadge tone="pending" icon={null} wrap label={order.workflowStateDisplay} />
+                    )
+                  ) : (
+                    <StatusBadge status={order.status} />
+                  )}
                   {order.isSuperseded && <StatusBadge status="Superseded" />}
                   {order.provenanceSummary && order.provenanceSummary.manualCount > 0 && (
                     <Chip
@@ -263,6 +275,7 @@ export function TestResultsSection({
                     order={order}
                     samplePhotos={samplePhotos}
                     readOnly={orderReadOnly}
+                    showIsolates={!readOnly}
                     labTimeZoneId={labTimeZoneId}
                     onPhotosChanged={onPhotosChanged}
                   />

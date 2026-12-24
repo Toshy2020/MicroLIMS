@@ -194,11 +194,12 @@ export function ReplicateEntryTable({
                 label={t("entry.replicateTable.requiredBadge", { count: requiredReplicates })}
               />
             )}
-            <StatusBadge status="Pending" label={t("entry.replicateTable.enteredBadge", { count: replicates.length })} />
+            <StatusBadge status="Pending" label={t("entry.replicateTable.enteredBadge", { count: replicates.length })} icon={null} />
             {hasInternalStandard && (
               <StatusBadge
                 status="Assigned"
                 label={internalStandardName ? t("entry.replicateTable.isBadge", { name: internalStandardName }) : t("entry.replicateTable.isBadgeFallback")}
+                icon={null}
               />
             )}
           </Box>

@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { Select, MenuItem, FormControl, InputLabel, Button } from "@mui/material";
-import RotateLeftIcon from "@mui/icons-material/RotateLeft";
+import { Select, MenuItem, FormControl, InputLabel } from "@mui/material";
 import { EquipmentItem, EquipmentFilterState } from "../types/equipmentTypes";
 import { FilterBar } from "../../../../components/lab";
 import { useTranslation } from "../../../../i18n";
@@ -44,14 +43,18 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
 
   return (
     <FilterBar
+      label={t("equipment.page.title")}
       search={filters.search}
       onSearch={(value) => updateField("search", value)}
       placeholder={t("equipment.filters.searchPlaceholder")}
       resultCount={resultCount}
       onRefresh={onRefresh}
       refreshing={refreshing}
+      onReset={onReset}
+      resetVisible={hasActiveFilters || Boolean(extraActive)}
+      resetLabel={t("equipment.filters.reset")}
     >
-      <FormControl size="small" sx={{ minWidth: 160 }}>
+      <FormControl size="small" sx={{ minWidth: 160, maxWidth: "100%" }}>
         <InputLabel id="equip-type-filter-label">{t("equipment.filters.instrumentType")}</InputLabel>
         <Select
           labelId="equip-type-filter-label"
@@ -70,7 +73,7 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
         </Select>
       </FormControl>
 
-      <FormControl size="small" sx={{ minWidth: 140 }}>
+      <FormControl size="small" sx={{ minWidth: 140, maxWidth: "100%" }}>
         <InputLabel id="equip-status-filter-label">{t("equipment.filters.status")}</InputLabel>
         <Select
           labelId="equip-status-filter-label"
@@ -87,7 +90,7 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
         </Select>
       </FormControl>
 
-      <FormControl size="small" sx={{ minWidth: 140 }}>
+      <FormControl size="small" sx={{ minWidth: 140, maxWidth: "100%" }}>
         <InputLabel id="equip-loc-filter-label">{t("equipment.filters.location")}</InputLabel>
         <Select
           labelId="equip-loc-filter-label"
@@ -106,7 +109,7 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
         </Select>
       </FormControl>
 
-      <FormControl size="small" sx={{ minWidth: 160 }}>
+      <FormControl size="small" sx={{ minWidth: 160, maxWidth: "100%" }}>
         <InputLabel id="equip-calib-filter-label">{t("equipment.filters.calibrationDue")}</InputLabel>
         <Select
           labelId="equip-calib-filter-label"
@@ -123,18 +126,6 @@ export function EquipmentFilterBar({ items, filters, onFilterChange, onReset, ex
           <MenuItem value="valid">{t("equipment.filters.valid")}</MenuItem>
         </Select>
       </FormControl>
-
-      {(hasActiveFilters || extraActive) && (
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onReset}
-          startIcon={<RotateLeftIcon fontSize="small" />}
-          sx={{ borderColor: "divider", color: "text.secondary" }}
-        >
-          {t("equipment.filters.reset")}
-        </Button>
-      )}
     </FilterBar>
   );
 }

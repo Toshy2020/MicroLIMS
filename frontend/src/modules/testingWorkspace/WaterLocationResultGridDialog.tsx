@@ -403,7 +403,7 @@ export function WaterLocationResultGridDialog({ open, testOrderId, testCode, dis
   }
 
   return withPaste(
-    <FloatingDialog open={open} title={dialogTitle} onClose={onClose}>
+    <FloatingDialog open={open} busy={submitting} title={dialogTitle} onClose={onClose}>
       {content}
     </FloatingDialog>
   );

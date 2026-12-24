@@ -5,11 +5,13 @@ import PrintIcon from "@mui/icons-material/Print";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import TimelineOutlinedIcon from "@mui/icons-material/TimelineOutlined";
 import { Link } from "react-router-dom";
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../components/DialogBusyContext";
 import { RecordChangedBanner } from "../../components/RecordChangedBanner";
 import { noteOwnSave } from "../../hooks/useRecordChanged";
 import { Ltr } from "../../components/Ltr";
@@ -37,6 +39,7 @@ import { CloseTestingDialog } from "./dialogs/CloseTestingDialog";
 import { formatDate, formatSectionStatus, isTestOrderNonPassing } from "./sampleSummary/summaryFormatting";
 import { SampleIdentityCard, SamplePreparationCard } from "./sampleSummary/SummaryCards";
 import { TestResultsSection } from "./sampleSummary/TestResultsSection";
+import { liveOverallStatus } from "./sampleSummary/liveOverallStatus";
 import { ApprovalSignaturesCard } from "./sampleSummary/ApprovalSignaturesCard";
 import { PrintLabelButton } from "../../components/labels/PrintLabelButton";
 import { RegisterRetainedPortionDialog } from "../retention/RegisterRetainedPortionDialog";
@@ -105,26 +108,54 @@ function WorkflowHistoryStrip({ summary }: { summary: SampleSummary }) {
               <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: 160, textAlign: "center", px: 1 }}>
                 <Box
                   sx={{
-                    color: e.decision === "Reject" ? brandColors.err : brandColors.ok,
+                    color: e.detailsHidden
+                      ? "text.secondary"
+                      : e.decision === "Reject"
+                        ? brandColors.err
+                        : brandColors.ok,
                     display: "flex",
                     alignItems: "center"
                   }}
                 >
-                  <CheckCircleOutlineIcon sx={{ fontSize: 18 }} />
+                  {e.detailsHidden ? (
+                    <VisibilityOffOutlinedIcon sx={{ fontSize: 18 }} />
+                  ) : (
+                    <CheckCircleOutlineIcon sx={{ fontSize: 18 }} />
+                  )}
                 </Box>
                 <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.primary", mt: 0.5 }}>
-                  {workflowEventLabel(e.eventType, e.decision, t)}
+                  {workflowEventLabel(e.eventType, e.detailsHidden ? null : e.decision, t)}
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                  <Ltr>{e.performedByName}</Ltr>
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                  <Ltr>{formatDate(e.timestamp)}</Ltr>
-                </Typography>
-                {e.comment && (
-                  <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.25 }}>
-                    "{e.comment}"
-                  </Typography>
+                {e.detailsHidden ? (
+                  <>
+                    {e.sectionName && (
+                      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                        {e.sectionName}
+                      </Typography>
+                    )}
+                    <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic" }}>
+                      {e.sectionName
+                        ? t("sampleSummary.dialog.detailsHidden")
+                        : t("sampleSummary.dialog.detailsHiddenNoSection")}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{formatDate(e.timestamp)}</Ltr>
+                    </Typography>
+                  </>
+                ) : (
+                  <>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{e.performedByName}</Ltr>
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      <Ltr>{formatDate(e.timestamp)}</Ltr>
+                    </Typography>
+                    {e.comment && (
+                      <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic", mt: 0.25 }}>
+                        "{e.comment}"
+                      </Typography>
+                    )}
+                  </>
                 )}
               </Box>
             </Box>
@@ -170,6 +201,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [confirmingClose, setConfirmingClose] = useState(false);
   const [investigations, setInvestigations] = useState<OosInvestigationListItemDto[]>([]);
   const [openingInvestigation, setOpeningInvestigation] = useState(false);
+  const dialogBusy = useDialogBusyCounter();
   const [openInvestigationError, setOpenInvestigationError] = useState<string | null>(null);
   const [retainedSample, setRetainedSample] = useState<RetainedSampleSummaryDto | null>(null);
   const [retainedLoadError, setRetainedLoadError] = useState<string | null>(null);
@@ -573,33 +605,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     }
   };
 
-  // Compute live overall status across all tests
-  const overallStatus = useMemo(() => {
-    if (!summary) return "—";
-    if (summary.status === "Approved") return "Approved";
-    if (summary.status === "Rejected") return "Rejected";
-
-    const allLocations = summary.testOrders.flatMap((t) => t.locations);
-    if (allLocations.length > 0) {
-      const nonConforming = allLocations.some((l) => l.status && l.status !== "WithinLimits" && l.status !== "Absent");
-      if (nonConforming) return "OutOfSpecification";
-    }
-
-    const allReadings = summary.testOrders.flatMap((t) => t.countTestReadings);
-    if (allReadings.some((r) => r.status === "OutOfSpecification")) return "OutOfSpecification";
-
-    // Biochemical identification's explicit call overrides selective-plating
-    // morphology alone when present - same override as ReportDocumentMapper
-    // and TestResultCards apply, so this banner can't disagree with either.
-    const allBiochemical = summary.testOrders.flatMap((t) => t.biochemicalResults);
-    if (allBiochemical.some((b) => b.organismDetected === true)) return "Detected";
-    const allPathogens = summary.testOrders.flatMap((t) => t.pathogenObservations);
-    const anyConforming = allPathogens.some((p) => p.observation === "GrowthConforming");
-    const biochemicalRulesOutAll = allBiochemical.length > 0 && allBiochemical.every((b) => b.organismDetected === false);
-    if (anyConforming && !biochemicalRulesOutAll) return "Detected";
-
-    return summary.status || "WithinLimits";
-  }, [summary]);
+  // Live overall status across all tests (shared with the receiving pilot, so the two cannot disagree)
+  const overallStatus = useMemo(() => liveOverallStatus(summary), [summary]);
 
   // COA is only meaningful once the sample has a final disposition
   // (Approved or Rejected - matches SampleCoaPage.tsx's own gate) and
@@ -632,13 +639,18 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     return isCombinedEligible || hasEligibleSection;
   }, [summary]);
 
+  const isBusy = openingInvestigation || dialogBusy.busy || exceptions.pending.size > 0;
+
   return (
     <>
       <FloatingDialog
         open={open && !confirmingReview && !confirmingDecision}
+        busy={isBusy}
         title={t("sampleSummary.dialog.title")}
-        onClose={requestClose}
+        onClose={() => { if (!isBusy) requestClose(); }}
       >
+        <DialogBusyContext.Provider value={dialogBusy.contextValue}>
+        <DialogBusyStateContext.Provider value={isBusy}>
         {open && summary?.sampleId === sampleId && (
           <RecordChangedBanner type="sample" id={sampleId} dirty={dirty} onReload={() => {
             setReloadCount((count) => count + 1);
@@ -668,6 +680,17 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
                     {t("sampleSummary.dialog.overallStatus")}
                   </Typography>
                   <StatusBadge status={summary.overallStatus} />
+                  {(summary.allSectionsVisible === false ||
+                    summary.timeline.some((e) => e.detailsHidden) ||
+                    (summary.hiddenSignatureCount ?? 0) > 0 ||
+                    (summary.hiddenUnlinkedSignatureCount ?? 0) > 0) && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      icon={<VisibilityOffOutlinedIcon sx={{ fontSize: "14px !important" }} />}
+                      label={t("sampleSummary.dialog.partialView")}
+                    />
+                  )}
                   {summary.manualEntryCount != null && summary.manualEntryCount > 0 && (
                     <Chip
                       size="small"
@@ -993,6 +1016,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             </Box>
           </Stack>
         )}
+        </DialogBusyStateContext.Provider>
+        </DialogBusyContext.Provider>
       </FloatingDialog>
 
       <ConfirmationDialog

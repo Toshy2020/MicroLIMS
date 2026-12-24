@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-05 | AI coding agent | First draft from the approved E4 design and user decisions. |
+| 0.2 | 2026-12-23 | AI coding agent | A voided sample is read only (G88): FS-IDN-002. |
 
 ## Functions
 
@@ -27,9 +28,9 @@
 
 ### FS-IDN-002
 **Satisfies:** URS-IDN-002
-**Function:** An isolate derives its test order from exactly one source. Decision D (2026-12-05) allows a SelectivePlating or ConfirmatoryPlating result after its plate reading is recorded. The recorded incubation step number, step name and exact result type must match the configured step, which must have a BiochemicalTest step before the next configured plating step. The other eligible source is an entered SampleLocation of any LocationType, including Room, WaterSamplingPoint and MachinePart, regardless of result status. Its advisory-locked number uses the laboratory year. Sub-cultures inherit the parent source. Voiding requires a reason and current version. Writes enforce TestWorkflow.Execute and section scope, and recording captures competency and SOP context.
+**Function:** An isolate derives its test order from exactly one source. Decision D (2026-12-05) allows a SelectivePlating or ConfirmatoryPlating result after its plate reading is recorded. The recorded incubation step number, step name and exact result type must match the configured step, which must have a BiochemicalTest step before the next configured plating step. The other eligible source is an entered SampleLocation of any LocationType, including Room, WaterSamplingPoint and MachinePart, regardless of result status. Its advisory-locked number uses the laboratory year. Sub-cultures inherit the parent source. Voiding requires a reason and current version. Writes enforce TestWorkflow.Execute and section scope, and recording captures competency and SOP context. An isolate cannot be created, changed or voided on a voided sample (`Sample.ClosedForChanges`, G88); its identification attempts and results are bound to it through the route map and are covered by the architecture test, not by a write test of their own; reading is unchanged.
 **Code:** `backend/MicroLIMS.Application/Services/Identification/IsolateService.cs`
-**Verified by:** IsolatePostgresTests, AppendOnlyTriggerCatalogPostgresTests, OQ-IDN-02
+**Verified by:** IsolatePostgresTests, AppendOnlyTriggerCatalogPostgresTests, OQ-IDN-02, VoidedSampleReadOnlyPostgresTests, VoidedSampleBoundTypesTests
 
 ### FS-IDN-003
 **Satisfies:** URS-IDN-003

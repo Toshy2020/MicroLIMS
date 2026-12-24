@@ -166,13 +166,14 @@ Record any failed step on the deviation form and retain the original result.
 
 **Objective:** Create one traceable sample per pull.
 
-**Preconditions and test data:** An in-window pull, a future pull, a closed window and approved release samples for the correct and an unrelated batch. Prepare a placed batch whose chamber calibration expires before its pull. Provide Analyst and Section Head accounts. Set up an OOS case with a study limit that differs from the current routine specification.
+**Preconditions and test data:** An in-window pull, a future pull, a closed window and approved release samples for the correct and an unrelated batch. Prepare a placed batch whose chamber calibration expires before its pull. Provide Analyst and Section Head accounts. Provide a pulled time point whose sample can be voided and a month-zero link to a release sample that can be voided. Set up an OOS case with a study limit that differs from the current routine specification.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | Attempt the future and late pulls. Record and repeat the valid pull. Exercise a failed receipt, a valid time-zero link and an unrelated release sample. | Only the valid pull creates its one sample with the specified tests and study context. A failed receipt leaves stock and pull unchanged. Only a valid time-zero link succeeds with a signature. | | | |
 | 2 | As Analyst, attempt the in-window pull from the expired chamber. As Section Head, submit the required justification with an electronic signature. Open the resulting sample. | The Analyst cannot execute the pull. The signed Section Head justification is retained and the resulting sample shows the expired-calibration warning. | | | |
-| 3 | Create and execute an authorized OOS retest of a stability pull sample. Inspect the retest's study context, applied specification and recorded result. | The retest inherits the original pull and its protocol limit set. The saved result is judged against those limits and its study context identifies the original pull. | | | |
+| 3 | Void the sample of a pulled time point. As Analyst, replace it inside the window. Repeat after the window as Analyst (refused) and as Section Head with a reason and password. Void a time-zero release sample and link another approved release sample. | The voided pull row is unchanged and read only. The replacement is a new row with a new sample and units; a late replacement keeps the real pull date, is marked late and has a linked deviation. The new time-zero link is signed. | | | |
+| 4 | Create and execute an authorized OOS retest of a stability pull sample. Inspect the retest's study context, applied specification and recorded result. | The retest inherits the original pull and its protocol limit set. The saved result is judged against those limits and its study context identifies the original pull. | | | |
 
 **Actual result:**
 
@@ -199,6 +200,7 @@ Record any failed step on the deviation form and retain the original result.
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | Run the missed-pull worker twice and record a chamber excursion across both studies. | The missed pull retains its stock and generates one linked deviation. The excursion opens one deviation referencing both affected studies. Notifications go to the responsible roles. | | | |
+| 2 | For a voided stability sample with no units left, close the time point as missed as Section Head with a reason and password. Attempt it as Analyst and with a wrong password. | The time point is closed with a new Missed row, a signature and a linked deviation, no sample and no units. The Analyst and the wrong password are refused and change nothing. A reason longer than 3000 characters is refused with its own message and nothing is saved. | | | |
 
 **Actual result:**
 
@@ -225,6 +227,7 @@ Record any failed step on the deviation form and retain the original result.
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | Inspect the grid and CSV audit, attempt report approval with an unresolved pull, resolve it, sign the conclusion and approve. Try to change the issued report. | The grid and export follow reportable results. Approval is first refused, then creates a fixed report. Printed name, UTC time and meaning appear for each signer. | | | |
+| 2 | Void the sample of a pull and attempt report approval. Replace the voided sample (or close the time point as missed), decide the new sample, and approve. | Approval is refused while the voided pull is open, for a voided pull and for a voided time-zero link. After the replacement is decided or the time point is closed as missed, the report is approved, shows the replacement or the gap and never uses the voided results. Repeat with the reportable retest sample of an investigated pull voided: approval is refused naming the retest sample until the pull is replaced or closed as missed, the report then lists the investigation of the voided sample without its values. Once the report is issued, replacing or closing as missed is refused. | | | |
 
 **Actual result:**
 

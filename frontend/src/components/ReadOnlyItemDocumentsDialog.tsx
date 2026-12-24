@@ -93,11 +93,12 @@ export function ReadOnlyItemDocumentsDialog({
       maxWidth="sm"
       titleSx={{ pb: 1 }}
       title={
-        <Box>
+        <Box component="span" sx={{ display: "block" }}>
           <Typography component="span" variant="h6" sx={{ fontWeight: 700, fontSize: 16 }}>
             {t("components.readOnlyItemDocuments.title")}
           </Typography>
           <Stack
+            component="span"
             direction="row"
             spacing={1}
             sx={{
@@ -105,11 +106,11 @@ export function ReadOnlyItemDocumentsDialog({
               mt: 0.5,
             }}
           >
-            <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 700 }}>
+            <Typography component="span" variant="body2" sx={{ color: "text.primary", fontWeight: 700 }}>
               {itemName}
             </Typography>
             {itemCode && (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
                 ({itemCode})
               </Typography>
             )}

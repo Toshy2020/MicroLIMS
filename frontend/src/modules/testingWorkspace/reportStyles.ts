@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 // Ported verbatim from the approved report design. Kept as a raw CSS
 // string rather than converted to MUI `sx` on purpose: the @media print
 // block is carefully tuned (A4 portrait, pt-based type scale,
@@ -7,17 +8,17 @@
 export const reportStyles = `
 :root {
   --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
-  --color-text-primary: #111;
-  --color-text-secondary: #444;
-  --color-text-tertiary: #666;
-  --color-text-quaternary: #888;
-  --color-border: #ddd;
-  --color-surface: #fafafa;
-  --color-surface-muted: #f3f3f3;
-  --color-surface-raised: #fff;
-  --color-positive: #16a34a;
-  --color-danger: #dc2626;
-  --color-warning: #d97706;
+  --color-text-primary: ${printTokens.ink};
+  --color-text-secondary: ${printTokens.secondaryInk};
+  --color-text-tertiary: ${printTokens.tertiaryInk};
+  --color-text-quaternary: ${printTokens.mutedInk};
+  --color-border: ${printTokens.border};
+  --color-surface: ${printTokens.insetSurface};
+  --color-surface-muted: ${printTokens.mutedSurface};
+  --color-surface-raised: ${printTokens.white};
+  --color-positive: ${printTokens.positiveInk};
+  --color-danger: ${printTokens.dangerInk};
+  --color-warning: ${printTokens.warningInk};
 }
 
 .report-root * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,7 +27,7 @@ export const reportStyles = `
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
-  background: #f5f5f5;
+  background: ${printTokens.reportBackdrop};
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
@@ -36,7 +37,7 @@ export const reportStyles = `
   max-width: 800px;
   margin: 32px auto;
   padding: 32px;
-  background: #fff;
+  background: ${printTokens.white};
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.05);
 }
@@ -86,7 +87,7 @@ export const reportStyles = `
 }
 .status-badge.is-danger { background: rgba(220, 38, 38, 0.1); color: var(--color-danger); }
 .status-badge.is-warning { background: rgba(217, 119, 6, 0.1); color: var(--color-warning); }
-.status-badge.is-neutral { background: #eee; color: var(--color-text-secondary); }
+.status-badge.is-neutral { background: ${printTokens.neutralBadgeFill}; color: var(--color-text-secondary); }
 .status-badge svg { width: 14px; height: 14px; }
 
 .header-date { font-size: 12px; color: var(--color-text-quaternary); margin-top: 8px; }
@@ -96,7 +97,7 @@ export const reportStyles = `
   border: 1px solid var(--color-border);
   border-radius: 10px;
   margin-bottom: 16px;
-  background: #fff;
+  background: ${printTokens.white};
 }
 
 .section-label {
@@ -129,7 +130,7 @@ export const reportStyles = `
 .section-divider .section-label { margin-bottom: 0; }
 .section-divider .line { flex: 1; height: 1px; background: var(--color-border); }
 
-.matrix-section { border: 1px solid var(--color-border); border-radius: 10px; margin-bottom: 16px; background: #fff; overflow: hidden; }
+.matrix-section { border: 1px solid var(--color-border); border-radius: 10px; margin-bottom: 16px; background: ${printTokens.white}; overflow: hidden; }
 .matrix-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--color-border); gap: 12px; }
 .matrix-header h3 { font-size: 14px; font-weight: 700; }
 .matrix-header .matrix-sub { font-size: 11.5px; color: var(--color-text-tertiary); margin-top: 2px; }
@@ -176,7 +177,7 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
   flex-shrink: 0;
 }
 .test-icon.is-danger { background: rgba(220, 38, 38, 0.12); color: var(--color-danger); }
-.test-icon.is-neutral { background: #e8e8e8; color: var(--color-text-tertiary); }
+.test-icon.is-neutral { background: ${printTokens.neutralIconFill}; color: var(--color-text-tertiary); }
 .test-icon svg { width: 16px; height: 16px; }
 
 .test-title { font-size: 15px; font-weight: 600; }
@@ -249,7 +250,7 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .location-table .loc-cfu, .location-table .loc-reported { font-variant-numeric: tabular-nums; }
 .location-status-chip {
   display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 5px;
-  font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap;
+  font-size: 11px; font-weight: 700; color: ${printTokens.white}; white-space: nowrap;
 }
 
 .test-footer {
@@ -306,18 +307,18 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .timeline-step { flex: 1; text-align: center; position: relative; z-index: 1; }
 .timeline-step .step-dot {
   width: 28px; height: 28px; border-radius: 50%;
-  background: var(--color-positive); color: #fff;
+  background: var(--color-positive); color: ${printTokens.white};
   display: flex; align-items: center; justify-content: center;
   margin: 0 auto 6px;
 }
-.timeline-step .step-dot.is-pending { background: #d4d4d4; color: #fff; }
+.timeline-step .step-dot.is-pending { background: ${printTokens.pendingTimeline}; color: ${printTokens.white}; }
 .timeline-step .step-dot.is-danger { background: var(--color-danger); }
 .timeline-step .step-dot svg { width: 14px; height: 14px; }
 .timeline-step .step-label { font-size: 12px; font-weight: 600; }
 .timeline-step .step-label.is-pending { color: var(--color-text-quaternary); font-weight: 500; }
 .timeline-step .step-time { font-size: 11px; color: var(--color-text-quaternary); font-variant-numeric: tabular-nums; }
 .timeline-connector { flex: 1; height: 2px; background: var(--color-positive); position: relative; top: -14px; z-index: 0; }
-.timeline-connector.is-pending { background: #d4d4d4; }
+.timeline-connector.is-pending { background: ${printTokens.pendingTimeline}; }
 
 .signature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .signature-card { padding: 16px; border: 1px solid var(--color-border); border-radius: 10px; }
@@ -343,7 +344,7 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .print-btn {
   position: fixed; bottom: 24px; right: 24px;
   padding: 12px 20px;
-  background: #111; color: #fff; border: none; border-radius: 8px;
+  background: ${printTokens.ink}; color: ${printTokens.white}; border: none; border-radius: 8px;
   font-family: var(--font-sans); font-size: 14px; font-weight: 500;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
@@ -356,53 +357,53 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 
   @page { size: A4 portrait; margin: 18mm 16mm 22mm 16mm; }
 
-  .report-root { background: #fff !important; font-size: 10pt; line-height: 1.45; min-height: 0; }
+  .report-root { background: ${printTokens.white} !important; font-size: 10pt; line-height: 1.45; min-height: 0; }
   .print-btn { display: none !important; }
   .no-print { display: none !important; }
 
   .report-wrapper {
     max-width: 100% !important; margin: 0 !important; padding: 0 !important;
     box-shadow: none !important; border: none !important; border-radius: 0 !important;
-    background: #fff !important;
+    background: ${printTokens.white} !important;
   }
 
-  .report-header { border-bottom: 1.5pt solid #000 !important; padding-bottom: 10pt !important; margin-bottom: 14pt !important; }
-  .report-header-left .label { font-size: 7pt !important; color: #555 !important; }
-  .report-header-left .sample-id { font-size: 22pt !important; color: #000 !important; }
-  .report-header-left .subtitle { font-size: 9pt !important; color: #333 !important; }
-  .report-header-left .subtitle strong { color: #000 !important; }
+  .report-header { border-bottom: 1.5pt solid ${printTokens.black} !important; padding-bottom: 10pt !important; margin-bottom: 14pt !important; }
+  .report-header-left .label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .report-header-left .sample-id { font-size: 22pt !important; color: ${printTokens.black} !important; }
+  .report-header-left .subtitle { font-size: 9pt !important; color: ${printTokens.printSecondaryInk} !important; }
+  .report-header-left .subtitle strong { color: ${printTokens.black} !important; }
 
-  .status-badge { border: 1pt solid #000 !important; background: #e8e8e8 !important; color: #000 !important; font-size: 9pt !important; }
-  .status-badge svg { stroke: #000 !important; }
-  .header-date { font-size: 8pt !important; color: #555 !important; }
+  .status-badge { border: 1pt solid ${printTokens.black} !important; background: ${printTokens.neutralIconFill} !important; color: ${printTokens.black} !important; font-size: 9pt !important; }
+  .status-badge svg { stroke: ${printTokens.black} !important; }
+  .header-date { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
 
   .section-card {
-    border: 0.75pt solid #bbb !important; border-radius: 4pt !important;
+    border: 0.75pt solid ${printTokens.printBorder} !important; border-radius: 4pt !important;
     padding: 10pt !important; margin-bottom: 10pt !important;
     page-break-inside: avoid !important;
   }
-  .section-label { font-size: 7pt !important; color: #555 !important; margin-bottom: 6pt !important; }
+  .section-label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; margin-bottom: 6pt !important; }
 
   .data-grid { font-size: 9pt !important; }
-  .data-grid .key { color: #555 !important; }
-  .data-grid .value { color: #000 !important; }
+  .data-grid .key { color: ${printTokens.printLabelInk} !important; }
+  .data-grid .value { color: ${printTokens.black} !important; }
 
   .prep-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 10pt !important; }
-  .prep-item .prep-label { font-size: 7pt !important; color: #555 !important; }
-  .prep-item .prep-value { font-size: 9pt !important; color: #000 !important; }
-  .prep-item .prep-sub { font-size: 7pt !important; color: #555 !important; }
+  .prep-item .prep-label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .prep-item .prep-value { font-size: 9pt !important; color: ${printTokens.black} !important; }
+  .prep-item .prep-sub { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
 
-  .section-divider .line { background: #bbb !important; }
+  .section-divider .line { background: ${printTokens.printBorder} !important; }
 
-  .test-card { border: 0.75pt solid #000 !important; border-radius: 4pt !important; page-break-inside: avoid !important; margin-bottom: 8pt !important; }
+  .test-card { border: 0.75pt solid ${printTokens.black} !important; border-radius: 4pt !important; page-break-inside: avoid !important; margin-bottom: 8pt !important; }
   .test-card.is-superseded { opacity: 1 !important; border-style: dashed !important; }
-  .test-header { background: #f0f0f0 !important; border-bottom: 0.75pt solid #bbb !important; padding: 8pt 10pt !important; }
-  .test-icon { background: #e8e8e8 !important; border: 0.5pt solid #000 !important; color: #000 !important; width: 22pt !important; height: 22pt !important; border-radius: 3pt !important; }
-  .test-icon svg { stroke: #000 !important; width: 12pt !important; height: 12pt !important; }
-  .test-title { font-size: 11pt !important; color: #000 !important; }
-  .test-subtitle { font-size: 8pt !important; color: #555 !important; }
-  .test-result-value { font-size: 18pt !important; color: #000 !important; }
-  .test-result-unit { font-size: 8pt !important; color: #555 !important; }
+  .test-header { background: ${printTokens.printHeaderFill} !important; border-bottom: 0.75pt solid ${printTokens.printBorder} !important; padding: 8pt 10pt !important; }
+  .test-icon { background: ${printTokens.neutralIconFill} !important; border: 0.5pt solid ${printTokens.black} !important; color: ${printTokens.black} !important; width: 22pt !important; height: 22pt !important; border-radius: 3pt !important; }
+  .test-icon svg { stroke: ${printTokens.black} !important; width: 12pt !important; height: 12pt !important; }
+  .test-title { font-size: 11pt !important; color: ${printTokens.black} !important; }
+  .test-subtitle { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
+  .test-result-value { font-size: 18pt !important; color: ${printTokens.black} !important; }
+  .test-result-unit { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
 
   /* Collapsible card shell: the interactive header/toggles are .no-print
      (hidden above); force every collapsed body open and swap in the
@@ -413,61 +414,61 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
      needs. Stage-details toggles have no collapsedContent, so they still
      force open per the rule above. */
   .print-only { display: flex !important; }
-  .test-card-print-header { background: #f0f0f0 !important; border-bottom: 0.75pt solid #bbb !important; padding: 8pt 10pt !important; }
-  .test-card-body { display: block !important; border-top: none !important; background: #fff !important; padding: 8pt 10pt !important; }
+  .test-card-print-header { background: ${printTokens.printHeaderFill} !important; border-bottom: 0.75pt solid ${printTokens.printBorder} !important; padding: 8pt 10pt !important; }
+  .test-card-body { display: block !important; border-top: none !important; background: ${printTokens.white} !important; padding: 8pt 10pt !important; }
   .stage-detail-body { display: block !important; }
   .secondary-toggle-collapsed { display: block !important; }
   .secondary-toggle-collapsed + .stage-detail-body { display: none !important; }
   .result-pills { margin-bottom: 8pt !important; }
-  .result-pill { border: 0.5pt solid #000 !important; background: #fff !important; color: #000 !important; font-size: 7pt !important; padding: 2pt 6pt !important; }
-  .result-pill.is-danger { border-color: #000 !important; }
+  .result-pill { border: 0.5pt solid ${printTokens.black} !important; background: ${printTokens.white} !important; color: ${printTokens.black} !important; font-size: 7pt !important; padding: 2pt 6pt !important; }
+  .result-pill.is-danger { border-color: ${printTokens.black} !important; }
 
-  .incubation-row { border-top: 0.5pt solid #bbb !important; padding: 8pt 10pt !important; gap: 10pt !important; }
-  .incubation-item .inc-label { font-size: 7pt !important; color: #555 !important; }
-  .incubation-item .inc-value { font-size: 9pt !important; color: #000 !important; }
+  .incubation-row { border-top: 0.5pt solid ${printTokens.printBorder} !important; padding: 8pt 10pt !important; gap: 10pt !important; }
+  .incubation-item .inc-label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .incubation-item .inc-value { font-size: 9pt !important; color: ${printTokens.black} !important; }
 
-  .plate-readings { border-top: 0.5pt solid #bbb !important; padding: 8pt 10pt !important; background: #fafafa !important; }
-  .plate-readings-label { font-size: 7pt !important; color: #555 !important; }
+  .plate-readings { border-top: 0.5pt solid ${printTokens.printBorder} !important; padding: 8pt 10pt !important; background: ${printTokens.insetSurface} !important; }
+  .plate-readings-label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
   .plate-stats { gap: 8pt !important; }
-  .plate-stat { padding: 6pt !important; border: 0.5pt solid #bbb !important; border-radius: 3pt !important; background: #fff !important; }
-  .plate-stat .stat-label { font-size: 7pt !important; color: #555 !important; }
-  .plate-stat .stat-value { font-size: 14pt !important; color: #000 !important; }
-  .plate-meta { font-size: 8pt !important; color: #333 !important; margin-top: 6pt !important; }
-  .plate-meta strong { color: #000 !important; }
+  .plate-stat { padding: 6pt !important; border: 0.5pt solid ${printTokens.printBorder} !important; border-radius: 3pt !important; background: ${printTokens.white} !important; }
+  .plate-stat .stat-label { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .plate-stat .stat-value { font-size: 14pt !important; color: ${printTokens.black} !important; }
+  .plate-meta { font-size: 8pt !important; color: ${printTokens.printSecondaryInk} !important; margin-top: 6pt !important; }
+  .plate-meta strong { color: ${printTokens.black} !important; }
 
-  .observation-row { border-top: 0.5pt solid #bbb !important; padding: 8pt 10pt !important; background: #fafafa !important; }
-  .observation-item { font-size: 8pt !important; color: #000 !important; }
-  .observation-item .obs-meta { font-size: 7pt !important; color: #555 !important; }
+  .observation-row { border-top: 0.5pt solid ${printTokens.printBorder} !important; padding: 8pt 10pt !important; background: ${printTokens.insetSurface} !important; }
+  .observation-item { font-size: 8pt !important; color: ${printTokens.black} !important; }
+  .observation-item .obs-meta { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
 
-  .test-footer { border-top: 0.5pt solid #bbb !important; background: #f0f0f0 !important; padding: 5pt 10pt !important; font-size: 8pt !important; color: #333 !important; }
-  .test-footer strong { color: #000 !important; }
-  .test-footer .pass-tag { color: #000 !important; }
-  .test-footer .pass-tag svg { stroke: #000 !important; width: 9pt !important; height: 9pt !important; }
+  .test-footer { border-top: 0.5pt solid ${printTokens.printBorder} !important; background: ${printTokens.printHeaderFill} !important; padding: 5pt 10pt !important; font-size: 8pt !important; color: ${printTokens.printSecondaryInk} !important; }
+  .test-footer strong { color: ${printTokens.black} !important; }
+  .test-footer .pass-tag { color: ${printTokens.black} !important; }
+  .test-footer .pass-tag svg { stroke: ${printTokens.black} !important; width: 9pt !important; height: 9pt !important; }
 
-  .timeline-wrap { border: 0.75pt solid #bbb !important; border-radius: 4pt !important; padding: 10pt !important; page-break-inside: avoid !important; }
-  .timeline-step .step-dot { width: 20pt !important; height: 20pt !important; background: #000 !important; color: #fff !important; margin-bottom: 3pt !important; }
-  .timeline-step .step-dot.is-pending { background: #fff !important; border: 0.75pt solid #999 !important; }
-  .timeline-step .step-dot svg { width: 10pt !important; height: 10pt !important; stroke: #fff !important; }
-  .timeline-step .step-dot.is-pending svg { stroke: #999 !important; }
-  .timeline-step .step-label { font-size: 8pt !important; color: #000 !important; }
-  .timeline-step .step-label.is-pending { color: #777 !important; }
-  .timeline-step .step-time { font-size: 7pt !important; color: #555 !important; }
-  .timeline-connector { height: 1pt !important; background: #000 !important; top: -10pt !important; }
-  .timeline-connector.is-pending { background: #ccc !important; }
+  .timeline-wrap { border: 0.75pt solid ${printTokens.printBorder} !important; border-radius: 4pt !important; padding: 10pt !important; page-break-inside: avoid !important; }
+  .timeline-step .step-dot { width: 20pt !important; height: 20pt !important; background: ${printTokens.black} !important; color: ${printTokens.white} !important; margin-bottom: 3pt !important; }
+  .timeline-step .step-dot.is-pending { background: ${printTokens.white} !important; border: 0.75pt solid ${printTokens.printMutedBorder} !important; }
+  .timeline-step .step-dot svg { width: 10pt !important; height: 10pt !important; stroke: ${printTokens.white} !important; }
+  .timeline-step .step-dot.is-pending svg { stroke: ${printTokens.printMutedBorder} !important; }
+  .timeline-step .step-label { font-size: 8pt !important; color: ${printTokens.black} !important; }
+  .timeline-step .step-label.is-pending { color: ${printTokens.printMutedInk} !important; }
+  .timeline-step .step-time { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .timeline-connector { height: 1pt !important; background: ${printTokens.black} !important; top: -10pt !important; }
+  .timeline-connector.is-pending { background: ${printTokens.printPendingConnector} !important; }
 
   .signature-grid { gap: 10pt !important; }
-  .signature-card { border: 0.75pt solid #000 !important; border-radius: 4pt !important; padding: 10pt !important; page-break-inside: avoid !important; }
-  .sig-icon { width: 20pt !important; height: 20pt !important; background: #e8e8e8 !important; border: 0.5pt solid #000 !important; color: #000 !important; }
-  .sig-icon svg { width: 10pt !important; height: 10pt !important; stroke: #000 !important; }
-  .sig-name { font-size: 10pt !important; color: #000 !important; }
-  .sig-username { font-size: 7pt !important; color: #555 !important; }
-  .sig-role { font-size: 8pt !important; color: #555 !important; }
-  .sig-time { font-size: 8pt !important; color: #555 !important; }
-  .sig-meaning { font-size: 7pt !important; color: #777 !important; }
-  .sig-comment { font-size: 7pt !important; color: #333 !important; }
+  .signature-card { border: 0.75pt solid ${printTokens.black} !important; border-radius: 4pt !important; padding: 10pt !important; page-break-inside: avoid !important; }
+  .sig-icon { width: 20pt !important; height: 20pt !important; background: ${printTokens.neutralIconFill} !important; border: 0.5pt solid ${printTokens.black} !important; color: ${printTokens.black} !important; }
+  .sig-icon svg { width: 10pt !important; height: 10pt !important; stroke: ${printTokens.black} !important; }
+  .sig-name { font-size: 10pt !important; color: ${printTokens.black} !important; }
+  .sig-username { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .sig-role { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
+  .sig-time { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
+  .sig-meaning { font-size: 7pt !important; color: ${printTokens.printMutedInk} !important; }
+  .sig-comment { font-size: 7pt !important; color: ${printTokens.printSecondaryInk} !important; }
 
-  .report-footer { border-top: 0.75pt solid #000 !important; padding-top: 8pt !important; margin-top: 12pt !important; }
-  .report-footer div { font-size: 7pt !important; color: #555 !important; }
+  .report-footer { border-top: 0.75pt solid ${printTokens.black} !important; padding-top: 8pt !important; margin-top: 12pt !important; }
+  .report-footer div { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
 }
 
 /* Growth Promotion challenge cards - one card per organism, reorganized
@@ -475,7 +476,7 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
    so it never collides with the plain .observation-item rows the other
    three evaluation types (Inhibition/Indication/EnrichmentCharacteristics)
    still use unchanged. */
-.gp-card { background: #fff; border: 1px solid var(--color-border); border-radius: 9px; padding: 13px 16px; }
+.gp-card { background: ${printTokens.white}; border: 1px solid var(--color-border); border-radius: 9px; padding: 13px 16px; }
 .gp-card + .gp-card { margin-top: 8px; }
 .gp-row1 { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gp-name { font-size: 13.5px; font-weight: 800; font-style: italic; }
@@ -483,7 +484,7 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .gp-inoc b { color: var(--color-text-primary); font-weight: 700; }
 .gp-cryo {
   margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11.5px;
-  color: #5B21B6; background: #F3EEFC; padding: 2px 9px; border-radius: 5px; white-space: nowrap;
+  color: ${printTokens.cryovialBadgeInk}; background: ${printTokens.cryovialBadgeFill}; padding: 2px 9px; border-radius: 5px; white-space: nowrap;
 }
 .gp-row2 {
   display: flex; align-items: center; gap: 10px; margin-top: 9px; padding-top: 9px;
@@ -509,20 +510,20 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .gp-meta { font-size: 10.5px; color: var(--color-text-quaternary); margin-top: 6px; }
 
 @media print {
-  .gp-card { border: 0.75pt solid #bbb !important; border-radius: 4pt !important; padding: 8pt 10pt !important; page-break-inside: avoid !important; }
+  .gp-card { border: 0.75pt solid ${printTokens.printBorder} !important; border-radius: 4pt !important; padding: 8pt 10pt !important; page-break-inside: avoid !important; }
   .gp-card + .gp-card { margin-top: 5pt !important; }
-  .gp-name { font-size: 9.5pt !important; color: #000 !important; }
-  .gp-inoc { font-size: 8pt !important; color: #333 !important; }
-  .gp-inoc b { color: #000 !important; }
-  .gp-cryo { color: #000 !important; background: #eee !important; border: 0.5pt solid #999 !important; font-size: 8pt !important; }
-  .gp-row2 { border-top: 0.5pt dashed #bbb !important; margin-top: 6pt !important; padding-top: 6pt !important; }
-  .gp-lot-pill { background: #fafafa !important; border: 0.5pt solid #bbb !important; }
-  .gp-lot-pill .lc { color: #000 !important; }
-  .gp-lot-pill .lv { color: #555 !important; }
-  .gp-recovery { color: #000 !important; }
-  .gp-conform-badge { border: 0.5pt solid #000 !important; background: #fff !important; color: #000 !important; font-size: 7.5pt !important; }
-  .gp-flag { color: #000 !important; background: #eee !important; border: 0.5pt solid #999 !important; font-size: 7pt !important; }
-  .gp-meta { font-size: 7pt !important; color: #555 !important; }
+  .gp-name { font-size: 9.5pt !important; color: ${printTokens.black} !important; }
+  .gp-inoc { font-size: 8pt !important; color: ${printTokens.printSecondaryInk} !important; }
+  .gp-inoc b { color: ${printTokens.black} !important; }
+  .gp-cryo { color: ${printTokens.black} !important; background: ${printTokens.neutralBadgeFill} !important; border: 0.5pt solid ${printTokens.printMutedBorder} !important; font-size: 8pt !important; }
+  .gp-row2 { border-top: 0.5pt dashed ${printTokens.printBorder} !important; margin-top: 6pt !important; padding-top: 6pt !important; }
+  .gp-lot-pill { background: ${printTokens.insetSurface} !important; border: 0.5pt solid ${printTokens.printBorder} !important; }
+  .gp-lot-pill .lc { color: ${printTokens.black} !important; }
+  .gp-lot-pill .lv { color: ${printTokens.printLabelInk} !important; }
+  .gp-recovery { color: ${printTokens.black} !important; }
+  .gp-conform-badge { border: 0.5pt solid ${printTokens.black} !important; background: ${printTokens.white} !important; color: ${printTokens.black} !important; font-size: 7.5pt !important; }
+  .gp-flag { color: ${printTokens.black} !important; background: ${printTokens.neutralBadgeFill} !important; border: 0.5pt solid ${printTokens.printMutedBorder} !important; font-size: 7pt !important; }
+  .gp-meta { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
 }
 
 /* Certificate of Analysis - ported from the approved COA mockup. Scoped
@@ -530,16 +531,16 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
    Sample Summary Report styles above, even though the two pages never
    render at the same time. */
 .coa-root {
-  --coa-header: #0B3B2E; --coa-green: #0F6B3F; --coa-green-bg: #E4F5EB;
-  --coa-red: #B3261E; --coa-red-bg: #FCEBEA;
-  --coa-border: #D7DBE0; --coa-ink: #111827; --coa-ink2: #4B5563; --coa-ink3: #8A93A0;
+  --coa-header: ${printTokens.coaHeaderInk}; --coa-green: ${printTokens.coaPassingInk}; --coa-green-bg: ${printTokens.coaPassingFill};
+  --coa-red: ${printTokens.coaFailingInk}; --coa-red-bg: ${printTokens.coaFailingFill};
+  --coa-border: ${printTokens.coaBorder}; --coa-ink: ${printTokens.tableInk}; --coa-ink2: ${printTokens.coaSecondaryInk}; --coa-ink3: ${printTokens.coaMutedInk};
   font-family: var(--font-sans);
   font-size: 13px;
   color: var(--coa-ink);
-  background: #F7F8F9;
+  background: ${printTokens.coaBackdrop};
   min-height: 100vh;
 }
-.coa-page { max-width: 760px; margin: 0 auto; padding: 36px 40px; background: #fff; }
+.coa-page { max-width: 760px; margin: 0 auto; padding: 36px 40px; background: ${printTokens.white}; }
 
 .coa-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid var(--coa-header); padding-bottom: 16px; margin-bottom: 20px; }
 .coa-title { font-size: 20px; font-weight: 800; letter-spacing: .3px; }
@@ -564,11 +565,11 @@ table.result-matrix td:first-child { text-align: left; padding-left: 16px; font-
 .coa-dates-grid .il { font-size: 10.5px; color: var(--coa-ink3); text-transform: uppercase; letter-spacing: .4px; }
 .coa-dates-grid .iv { font-size: 13px; font-weight: 700; margin-top: 2px; }
 
-.coa-remarks-box { font-size: 12.5px; color: var(--coa-ink); background: #F7F8F9; border: 1px solid var(--coa-border); border-radius: 8px; padding: 12px 14px; margin-bottom: 22px; white-space: pre-wrap; }
+.coa-remarks-box { font-size: 12.5px; color: var(--coa-ink); background: ${printTokens.coaBackdrop}; border: 1px solid var(--coa-border); border-radius: 8px; padding: 12px 14px; margin-bottom: 22px; white-space: pre-wrap; }
 .coa-remarks-box.is-empty { color: var(--coa-ink3); font-style: italic; }
 
 table.coa-simple { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-table.coa-simple th { text-align: left; font-size: 10.5px; font-weight: 800; color: var(--coa-ink); padding: 8px 10px; border: 1px solid var(--coa-border); background: #F0F2F4; }
+table.coa-simple th { text-align: left; font-size: 10.5px; font-weight: 800; color: var(--coa-ink); padding: 8px 10px; border: 1px solid var(--coa-border); background: ${printTokens.coaTableHeaderFill}; }
 table.coa-simple td { padding: 8px 10px; border: 1px solid var(--coa-border); font-size: 12px; }
 table.coa-simple td.r-pass { color: var(--coa-green); font-weight: 700; }
 table.coa-simple td.r-fail { color: var(--coa-red); font-weight: 700; background: var(--coa-red-bg); }
@@ -578,11 +579,11 @@ table.coa-simple td.r-fail { color: var(--coa-red); font-weight: 700; background
 table.coa-matrix { width: 100%; min-width: 620px; border-collapse: collapse; margin-bottom: 6px; }
 table.coa-matrix th {
   text-align: center; font-size: 10.5px; font-weight: 800; color: var(--coa-ink);
-  padding: 8px 6px; border: 1px solid var(--coa-border); white-space: normal; background: #F0F2F4;
+  padding: 8px 6px; border: 1px solid var(--coa-border); white-space: normal; background: ${printTokens.coaTableHeaderFill};
 }
-table.coa-matrix th.grp { font-size: 11.5px; background: #E4E7EB; }
-table.coa-matrix th.loc-col { text-align: left; background: #F0F2F4; white-space: nowrap; }
-table.coa-matrix th.sub { font-size: 9.5px; font-weight: 700; color: var(--coa-ink2); text-transform: none; background: #F7F8F9; }
+table.coa-matrix th.grp { font-size: 11.5px; background: ${printTokens.coaGroupedHeaderFill}; }
+table.coa-matrix th.loc-col { text-align: left; background: ${printTokens.coaTableHeaderFill}; white-space: nowrap; }
+table.coa-matrix th.sub { font-size: 9.5px; font-weight: 700; color: var(--coa-ink2); text-transform: none; background: ${printTokens.coaBackdrop}; }
 table.coa-matrix th.sub.spec-req { color: var(--coa-ink3); font-style: italic; font-weight: 600; }
 table.coa-matrix td { padding: 8px 6px; border: 1px solid var(--coa-border); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 table.coa-matrix td.loc-col { text-align: left; font-family: var(--font-sans); font-weight: 700; font-size: 12px; }
@@ -593,8 +594,8 @@ table.coa-matrix .coa-unit-sub { font-family: var(--font-sans); font-size: 9px; 
 
 .coa-footnote { font-size: 11px; color: var(--coa-ink3); margin: 8px 0 22px; }
 
-.coa-overall { background: var(--coa-green-bg); border: 1px solid #7FCBA0; border-radius: 8px; padding: 16px 18px; margin-bottom: 26px; }
-.coa-overall.is-fail { background: var(--coa-red-bg); border-color: #E7A19C; }
+.coa-overall { background: var(--coa-green-bg); border: 1px solid ${printTokens.coaPassingBorder}; border-radius: 8px; padding: 16px 18px; margin-bottom: 26px; }
+.coa-overall.is-fail { background: var(--coa-red-bg); border-color: ${printTokens.coaFailingBorder}; }
 .coa-overall .ot { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--coa-green); margin-bottom: 5px; }
 .coa-overall.is-fail .ot { color: var(--coa-red); }
 .coa-overall .od { font-size: 13.5px; font-weight: 600; color: var(--coa-ink); }
@@ -608,50 +609,50 @@ table.coa-matrix .coa-unit-sub { font-family: var(--font-sans); font-size: 9px; 
 .coa-footer-note { font-size: 9.5px; color: var(--coa-ink3); text-align: center; margin-top: 30px; line-height: 1.6; }
 
 @media print {
-  .coa-root { background: #fff !important; min-height: 0; font-size: 10pt; }
+  .coa-root { background: ${printTokens.white} !important; min-height: 0; font-size: 10pt; }
   .coa-page { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
 
-  .coa-head { border-bottom: 2pt solid #000 !important; padding-bottom: 10pt !important; margin-bottom: 14pt !important; }
-  .coa-title { font-size: 16pt !important; color: #000 !important; }
-  .coa-sub { font-size: 8pt !important; color: #555 !important; }
-  .coa-doc-id { font-size: 9pt !important; color: #333 !important; }
+  .coa-head { border-bottom: 2pt solid ${printTokens.black} !important; padding-bottom: 10pt !important; margin-bottom: 14pt !important; }
+  .coa-title { font-size: 16pt !important; color: ${printTokens.black} !important; }
+  .coa-sub { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
+  .coa-doc-id { font-size: 9pt !important; color: ${printTokens.printSecondaryInk} !important; }
 
   .coa-id-strip { gap: 10pt !important; margin-bottom: 14pt !important; padding-bottom: 10pt !important; }
-  .coa-id-strip .il { font-size: 7pt !important; color: #555 !important; }
-  .coa-id-strip .iv { font-size: 9pt !important; color: #000 !important; }
+  .coa-id-strip .il { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .coa-id-strip .iv { font-size: 9pt !important; color: ${printTokens.black} !important; }
 
   .coa-item-strip { margin-bottom: 14pt !important; padding-bottom: 10pt !important; }
   .coa-item-name { font-size: 13pt !important; }
-  .coa-item-sub { font-size: 8pt !important; color: #555 !important; }
-  .coa-item-qty { font-size: 9.5pt !important; color: #333 !important; }
+  .coa-item-sub { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; }
+  .coa-item-qty { font-size: 9.5pt !important; color: ${printTokens.printSecondaryInk} !important; }
   .coa-dates-grid { gap: 10pt !important; }
-  .coa-dates-grid .il { font-size: 7pt !important; color: #555 !important; }
-  .coa-dates-grid .iv { font-size: 9pt !important; color: #000 !important; }
-  .coa-remarks-box { font-size: 9pt !important; padding: 8pt 10pt !important; margin-bottom: 14pt !important; border-color: #999 !important; }
-  table.coa-simple th { font-size: 7pt !important; padding: 5pt 4pt !important; border-color: #999 !important; background: #eee !important; }
-  table.coa-simple td { font-size: 8pt !important; padding: 5pt 4pt !important; border-color: #999 !important; }
-  table.coa-simple td.r-fail { background: #f5d9d7 !important; }
+  .coa-dates-grid .il { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .coa-dates-grid .iv { font-size: 9pt !important; color: ${printTokens.black} !important; }
+  .coa-remarks-box { font-size: 9pt !important; padding: 8pt 10pt !important; margin-bottom: 14pt !important; border-color: ${printTokens.printMutedBorder} !important; }
+  table.coa-simple th { font-size: 7pt !important; padding: 5pt 4pt !important; border-color: ${printTokens.printMutedBorder} !important; background: ${printTokens.neutralBadgeFill} !important; }
+  table.coa-simple td { font-size: 8pt !important; padding: 5pt 4pt !important; border-color: ${printTokens.printMutedBorder} !important; }
+  table.coa-simple td.r-fail { background: ${printTokens.coaPrintFailingFill} !important; }
 
-  .coa-section-h { font-size: 8pt !important; color: #555 !important; margin-bottom: 6pt !important; }
+  .coa-section-h { font-size: 8pt !important; color: ${printTokens.printLabelInk} !important; margin-bottom: 6pt !important; }
 
-  table.coa-matrix th { font-size: 7pt !important; padding: 5pt 4pt !important; border-color: #999 !important; background: #eee !important; }
-  table.coa-matrix th.grp { font-size: 7.5pt !important; background: #ddd !important; }
-  table.coa-matrix th.loc-col { background: #eee !important; }
-  table.coa-matrix td { font-size: 8pt !important; padding: 5pt 4pt !important; border-color: #999 !important; }
-  table.coa-matrix .r-fail { background: #f5d9d7 !important; }
-  table.coa-matrix .coa-unit-sub { font-size: 6.5pt !important; color: #666 !important; }
+  table.coa-matrix th { font-size: 7pt !important; padding: 5pt 4pt !important; border-color: ${printTokens.printMutedBorder} !important; background: ${printTokens.neutralBadgeFill} !important; }
+  table.coa-matrix th.grp { font-size: 7.5pt !important; background: ${printTokens.border} !important; }
+  table.coa-matrix th.loc-col { background: ${printTokens.neutralBadgeFill} !important; }
+  table.coa-matrix td { font-size: 8pt !important; padding: 5pt 4pt !important; border-color: ${printTokens.printMutedBorder} !important; }
+  table.coa-matrix .r-fail { background: ${printTokens.coaPrintFailingFill} !important; }
+  table.coa-matrix .coa-unit-sub { font-size: 6.5pt !important; color: ${printTokens.tertiaryInk} !important; }
 
   .coa-footnote { font-size: 7pt !important; margin: 5pt 0 14pt !important; }
 
-  .coa-overall { border: 0.75pt solid #000 !important; border-radius: 3pt !important; padding: 10pt !important; margin-bottom: 16pt !important; page-break-inside: avoid !important; }
+  .coa-overall { border: 0.75pt solid ${printTokens.black} !important; border-radius: 3pt !important; padding: 10pt !important; margin-bottom: 16pt !important; page-break-inside: avoid !important; }
   .coa-overall .ot { font-size: 7pt !important; }
-  .coa-overall .od { font-size: 9pt !important; color: #000 !important; }
+  .coa-overall .od { font-size: 9pt !important; color: ${printTokens.black} !important; }
 
   .coa-sig-strip { gap: 14pt !important; margin-top: 16pt !important; padding-top: 12pt !important; }
-  .coa-sig-block .sn { font-size: 9pt !important; color: #000 !important; }
-  .coa-sig-block .sr { font-size: 7pt !important; color: #555 !important; }
-  .coa-sig-block .sm { font-size: 7pt !important; color: #333 !important; }
-  .coa-sig-block .st { font-size: 7pt !important; color: #555 !important; }
+  .coa-sig-block .sn { font-size: 9pt !important; color: ${printTokens.black} !important; }
+  .coa-sig-block .sr { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
+  .coa-sig-block .sm { font-size: 7pt !important; color: ${printTokens.printSecondaryInk} !important; }
+  .coa-sig-block .st { font-size: 7pt !important; color: ${printTokens.printLabelInk} !important; }
 
   .coa-footer-note { font-size: 6.5pt !important; margin-top: 18pt !important; }
 }

@@ -412,6 +412,11 @@ public partial class IcpRunService
             throw new BusinessRuleException(MessageCodes.IcpRunClosed, "The run is closed.");
 
         var orderIds = run.Samples.Where(s => s.Status == IcpRunSampleStatus.Assigned).Select(s => s.TestOrderId).ToList();
+        // G88: a row of a voided sample is read only (it can be neither submitted nor removed), so it must not block the run.
+        var voidedOrderIds = await _db.TestOrders.AsNoTracking()
+            .Where(o => orderIds.Contains(o.Id) && o.Sample!.Status == SampleStatus.Voided)
+            .Select(o => o.Id).ToListAsync(ct);
+        orderIds = orderIds.Except(voidedOrderIds).ToList();
         var submitted = await _db.TestAnalyses
             .Where(a => orderIds.Contains(a.TestOrderId) && a.IsActive)
             .Select(a => a.TestOrderId).Distinct().ToListAsync(ct);

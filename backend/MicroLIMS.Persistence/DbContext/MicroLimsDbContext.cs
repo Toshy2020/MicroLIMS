@@ -42,6 +42,33 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
 
     public void SetNextAuditReason(object entity, string reason) => _nextAuditReasons[entity] = reason;
 
+    // G88: the void of a sample writes to the sample after it holds Voided in the database (signature, review event,
+    // audit event). Only the void opens this scope, for the one sample it voids; every other writer is refused.
+    private readonly HashSet<int> _voidScopeSampleIds = new();
+
+    // G88: the void takes the exclusive lock of its sample, as the first statement of its transaction, before the
+    // sample row and the test locks. It waits for every writer of the sample that already passed the backstop; a writer
+    // that comes later is refused at once (VoidedSampleBackstop). Nothing is locked on a provider without advisory locks.
+    public async Task LockSampleForVoidAsync(int sampleId, CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsNpgsql()) return;
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("The void of a sample must run inside its own transaction.");
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({MicroLIMS.Application.Helpers.AdvisoryLockKeys.SampleVoidClass}, {sampleId})", cancellationToken);
+    }
+
+    public IDisposable OpenVoidedSampleScope(int sampleId)
+    {
+        _voidScopeSampleIds.Add(sampleId);
+        return new VoidScope(() => _voidScopeSampleIds.Remove(sampleId));
+    }
+
+    private sealed class VoidScope(Action close) : IDisposable
+    {
+        public void Dispose() => close();
+    }
+
     // Set by DraftContextMiddleware; copied to AuditLog.SourceContext for the
     // rows the automatic capture builds. Never changes the audit timestamp.
     public string? CurrentSourceContext { get; set; }
@@ -352,6 +379,8 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<WorkflowStepResult> WorkflowStepResults => Set<WorkflowStepResult>();
     public DbSet<ConfirmatoryMediaSelection> ConfirmatoryMediaSelections => Set<ConfirmatoryMediaSelection>();
     public DbSet<ConfirmatoryPlateObservation> ConfirmatoryPlateObservations => Set<ConfirmatoryPlateObservation>();
+    public DbSet<IncubationLocation> IncubationLocations => Set<IncubationLocation>();
+    public DbSet<IncubationMedium> IncubationMedia => Set<IncubationMedium>();
     public DbSet<LocationPathogenObservation> LocationPathogenObservations => Set<LocationPathogenObservation>();
 
     // Discussions & Messages module (V1)
@@ -758,6 +787,19 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         }
     }
 
+    // G45: the unique index on open incubations is the backstop behind the start paths' lock-and-check. A violation of
+    // that index (and only that one) is a conflict the analyst can act on - another start got there first - not a
+    // server error. The failed save wrote nothing; when an outer transaction owns the commit (UnitOfWork),
+    // that owner rolls it back, so the refused start leaves nothing behind.
+    private static bool IsOpenIncubationViolation(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } postgres
+        && postgres.ConstraintName == IncubationConfiguration.OpenPerOrderStepIndex;
+
+    private static MicroLIMS.Shared.Exceptions.CodedConflictException OpenIncubationConflict(DbUpdateException ex) =>
+        new(MicroLIMS.Shared.Messages.MessageCodes.IncubationStartedByAnotherRequest,
+            "Another request has just started an incubation for this step. Reload the test and check its state before starting again.",
+            innerException: ex);
+
     // Frozen Principle #5 - Traceability. Captures every insert/update/
     // delete automatically so no service can forget to log a change.
     //
@@ -769,6 +811,18 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     // has assigned the real keys. Both saves share one transaction, so a
     // change is never committed without its audit rows.
     public override int SaveChanges()
+    {
+        try
+        {
+            return SaveChangesCore();
+        }
+        catch (DbUpdateException ex) when (IsOpenIncubationViolation(ex))
+        {
+            throw OpenIncubationConflict(ex);
+        }
+    }
+
+    private int SaveChangesCore()
     {
         var pending = CapturePendingAuditEntries();
         var recordChanges = CaptureRecordChanges();
@@ -794,6 +848,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         using var tx = ownsTransaction ? Database.BeginTransaction() : null;
         try
         {
+            VoidedSampleBackstop.EnsureNoVoidedSampleAsync(this, _voidScopeSampleIds, CancellationToken.None).GetAwaiter().GetResult();
             var written = base.SaveChanges();
             QueueRecordSignals(recordChanges);
             AddAuditLogs(pending);
@@ -812,6 +867,18 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await SaveChangesCoreAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsOpenIncubationViolation(ex))
+        {
+            throw OpenIncubationConflict(ex);
+        }
+    }
+
+    private async Task<int> SaveChangesCoreAsync(CancellationToken cancellationToken)
     {
         var pending = CapturePendingAuditEntries();
         var recordChanges = CaptureRecordChanges();
@@ -837,6 +904,7 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
         await using var tx = ownsTransaction ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
+            await VoidedSampleBackstop.EnsureNoVoidedSampleAsync(this, _voidScopeSampleIds, cancellationToken);
             var written = await base.SaveChangesAsync(cancellationToken);
             QueueRecordSignals(recordChanges);
             AddAuditLogs(pending);

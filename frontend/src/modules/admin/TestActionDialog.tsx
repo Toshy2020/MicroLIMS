@@ -44,11 +44,12 @@ export function TestActionDialog({ open, title, description, confirmLabel, addre
     <FloatingDialog
       open={open}
       onClose={close}
+      busy={busy}
       maxWidth="xs"
       title={title}
       actions={
         <>
-          <Button onClick={close}>{tc("actions.close")}</Button>
+          <Button onClick={close} disabled={busy}>{tc("actions.close")}</Button>
           <Button variant="contained" onClick={submit} disabled={busy || !reason.trim() || (addressLabel !== undefined && !address.trim())}>
             {confirmLabel}
           </Button>

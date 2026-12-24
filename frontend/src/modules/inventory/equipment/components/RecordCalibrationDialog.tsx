@@ -32,6 +32,7 @@ interface Props {
   equipmentCode?: string;
   onClose: () => void;
   onSuccess: (task: EquipmentTaskResponse) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function RecordCalibrationDialog({
@@ -39,7 +40,8 @@ export function RecordCalibrationDialog({
   equipmentId,
   equipmentCode = "",
   onClose,
-  onSuccess
+  onSuccess,
+  onDirtyChange
 }: Props) {
   const { t } = useTranslation("inventory");
   const [documents, setDocuments] = useState<EquipmentDocument[]>([]);
@@ -51,6 +53,13 @@ export function RecordCalibrationDialog({
   const meaning = useSignatureMeaning(open && signing ? "CalibrationRecorded" : null);
   const [error, setError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadDirty, setUploadDirty] = useState(false);
+
+  const isDirty = open && (Boolean(selectedDocId || calibratedOn || certificateNextDue || signing) || uploadDirty);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const loadDocuments = async (autoSelectNewest = false) => {
     try {
@@ -244,6 +253,7 @@ export function RecordCalibrationDialog({
         open={uploadOpen}
         equipmentId={equipmentId}
         onClose={() => setUploadOpen(false)}
+        onDirtyChange={setUploadDirty}
         onSuccess={() => {
           setUploadOpen(false);
           loadDocuments(true);

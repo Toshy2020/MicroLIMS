@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Routes, useLocation } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
 import { ItemService } from "../modules/laboratoryConfiguration/items/services/ItemService";
@@ -30,8 +30,8 @@ function renderRealRetentionRoutes(path: string, permissions: string[]) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             {retentionRoutes()}
-            <Route path="/my-work" element={<Where />} />
           </Routes>
+          <Where />
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -49,15 +49,19 @@ describe("retention route guards match menu permissions", () => {
     vi.spyOn(laboratorySectionService, "getSections").mockResolvedValue([]);
     vi.spyOn(ItemService, "getAll").mockResolvedValue([]);
 
-    const menuItems = getGroupedMenu({
+    const groups = getGroupedMenu({
       role: "SectionHead",
       permissions: Object.values(PERMISSIONS),
       labCodes: []
-    })
-      .find((g) => g.groupName === "RETENTION")
-      ?.items ?? [];
-
-    const byPath = new Map(menuItems.map((i) => [i.path, i.permission]));
+    });
+    const byPath = new Map<string, string | string[] | undefined>();
+    const walk = (items: typeof groups[number]["items"]) => {
+      for (const item of items) {
+        if (item.path) byPath.set(item.path, item.permission);
+        if (item.children) walk(item.children);
+      }
+    };
+    groups.forEach((g) => walk(g.items));
     expect(byPath.get("/retention/samples")).toBe(PERMISSIONS.RETENTION_VIEW);
     expect(byPath.get("/retention/locations")).toBe(PERMISSIONS.RETENTION_VIEW);
     expect(byPath.get("/retention/disposal")).toBe(PERMISSIONS.RETENTION_VIEW);
@@ -69,7 +73,8 @@ describe("retention route guards match menu permissions", () => {
     cleanup();
 
     renderRealRetentionRoutes("/retention/samples", [PERMISSIONS.RETENTION_MANAGE]);
-    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.getByTestId("where").textContent).toBe("/retention/samples");
     cleanup();
 
     // Retention.View without Retention.Manage reaches View pages and is denied /retention/rules
@@ -86,6 +91,7 @@ describe("retention route guards match menu permissions", () => {
     cleanup();
 
     renderRealRetentionRoutes("/retention/rules", [PERMISSIONS.RETENTION_VIEW]);
-    expect(screen.getByTestId("where").textContent).toBe("/my-work");
+    expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+    expect(screen.getByTestId("where").textContent).toBe("/retention/rules");
   });
 });

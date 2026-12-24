@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
 import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined";
 import { toast } from "sonner";
@@ -30,6 +30,8 @@ export interface RaiseDeviationButtonProps {
   size?: "small" | "medium";
   variant?: "text" | "outlined" | "contained";
   onRaised?: (deviation: DeviationDto) => void;
+  // Reports whether the open form holds unsaved input, for a parent that can close it.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function defaultOccurredAtInput(): string {
@@ -57,7 +59,8 @@ export function RaiseDeviationButton({
   ariaLabel,
   size = "small",
   variant = "outlined",
-  onRaised
+  onRaised,
+  onDirtyChange
 }: RaiseDeviationButtonProps) {
   const { t } = useTranslation("qualityConfig");
 
@@ -79,10 +82,23 @@ export function RaiseDeviationButton({
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [occurredAt, setOccurredAt] = useState(defaultOccurredAtInput);
+  const [openedOccurredAt, setOpenedOccurredAt] = useState(occurredAt);
   const [location, setLocation] = useState("");
   const [immediateAction, setImmediateAction] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty =
+    open &&
+    (title !== initialTitle ||
+      description !== initialDescription ||
+      occurredAt !== openedOccurredAt ||
+      location !== "" ||
+      immediateAction !== "");
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   if (!allowed) return null;
 
@@ -91,7 +107,9 @@ export function RaiseDeviationButton({
   const handleOpen = () => {
     setTitle(initialTitle);
     setDescription(initialDescription);
-    setOccurredAt(defaultOccurredAtInput());
+    const now = defaultOccurredAtInput();
+    setOccurredAt(now);
+    setOpenedOccurredAt(now);
     setLocation("");
     setImmediateAction("");
     setError(null);
@@ -181,6 +199,7 @@ export function RaiseDeviationButton({
 
       <FloatingDialog
         open={open}
+        busy={submitting}
         onClose={handleClose}
         title={t("raiseDeviation.dialogTitle")}
         maxWidth="sm"

@@ -20,7 +20,7 @@ Requires the *Cryovial Management* permission (by default: Section Head, Reviewe
 Make sure the reference organisms exist in the Organisms list (§32).
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Laboratory**, then **Reference Cryovials**. The page title is **Cryovials** and the subtitle is "Prepare working cryovial batches from an approved lyophilized microorganism material."
+- In the menu, open **LABORATORY**, then **Preparation**, then **Reference Cryovials**. The page title is **Cryovials** and the subtitle is "Prepare working cryovial batches from an approved lyophilized microorganism material."
 - The button **Prepare Cryovial Batch**, summary tiles, and a filter bar (Organism, Status, Expiry).
 - Tabs **Cryovials** and **Approved Cryovials**.
 - The **Cryovials** table has the columns **Code** (with the storage place), **Organism & Source** (organism, ATCC number, source material and batch), **Status**, **Vials Stock** (for example "9 of 10 vials", with **Depleted** at zero), **Prepared** (date and preparer) and **Expiry** (with **Expired** or **Expiring soon**), and a row action menu.

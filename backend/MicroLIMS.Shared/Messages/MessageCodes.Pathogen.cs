@@ -5,6 +5,19 @@ public static partial class MessageCodes
 {
     public const string PathogenAnalystDecisionNotAvailable = "Pathogen.AnalystDecisionNotAvailable";
     public const string PathogenBiochemicalNeedsConformingResult = "Pathogen.BiochemicalNeedsConformingResult";
+    public const string PathogenConfirmatoryLocationAlreadyRead = "Pathogen.ConfirmatoryLocationAlreadyRead";
+    public const string PathogenConfirmatoryMediumIndexInvalid = "Pathogen.ConfirmatoryMediumIndexInvalid";
+    public const string PathogenConfirmatoryMaterialDuplicated = "Pathogen.ConfirmatoryMaterialDuplicated";
+    public const string PathogenConfirmatoryLotNotOfMaterial = "Pathogen.ConfirmatoryLotNotOfMaterial";
+    public const string PathogenConfirmatoryLotNotFound = "Pathogen.ConfirmatoryLotNotFound";
+    public const string PathogenConfirmatoryLotRequired = "Pathogen.ConfirmatoryLotRequired";
+    public const string PathogenConfirmatoryMediumMismatch = "Pathogen.ConfirmatoryMediumMismatch";
+    public const string PathogenSharedStartAlreadyStarted = "Pathogen.SharedStartAlreadyStarted";
+    public const string PathogenConfirmatoryLocationAlreadyCovered = "Pathogen.ConfirmatoryLocationAlreadyCovered";
+    public const string PathogenConfirmatoryLocationNotCovered = "Pathogen.ConfirmatoryLocationNotCovered";
+    public const string PathogenConfirmatoryLocationNotOnSample = "Pathogen.ConfirmatoryLocationNotOnSample";
+    public const string PathogenConfirmatoryLocationsDuplicated = "Pathogen.ConfirmatoryLocationsDuplicated";
+    public const string PathogenConfirmatoryLocationsRequired = "Pathogen.ConfirmatoryLocationsRequired";
     public const string PathogenConfirmatoryObservationCountMismatch = "Pathogen.ConfirmatoryObservationCountMismatch";
     public const string PathogenConfirmatoryPlatingNotCompleted = "Pathogen.ConfirmatoryPlatingNotCompleted";
     public const string PathogenConfirmatoryPrimaryObservationNotFound = "Pathogen.ConfirmatoryPrimaryObservationNotFound";
@@ -38,6 +51,19 @@ public static partial class MessageCodes
     {
         [PathogenAnalystDecisionNotAvailable] = [],
         [PathogenBiochemicalNeedsConformingResult] = ["step"],
+        [PathogenConfirmatoryLocationAlreadyRead] = ["locations"],
+        [PathogenConfirmatoryMediumIndexInvalid] = ["index", "count"],
+        [PathogenConfirmatoryMaterialDuplicated] = [],
+        [PathogenConfirmatoryLotNotOfMaterial] = ["position"],
+        [PathogenConfirmatoryLotNotFound] = ["position"],
+        [PathogenConfirmatoryLotRequired] = ["position"],
+        [PathogenConfirmatoryMediumMismatch] = ["index", "locations"],
+        [PathogenSharedStartAlreadyStarted] = ["step", "testOrderId"],
+        [PathogenConfirmatoryLocationAlreadyCovered] = ["step", "locations"],
+        [PathogenConfirmatoryLocationNotCovered] = ["locations"],
+        [PathogenConfirmatoryLocationNotOnSample] = ["locations"],
+        [PathogenConfirmatoryLocationsDuplicated] = [],
+        [PathogenConfirmatoryLocationsRequired] = [],
         [PathogenConfirmatoryObservationCountMismatch] = ["expected", "received"],
         [PathogenConfirmatoryPlatingNotCompleted] = [],
         [PathogenConfirmatoryPrimaryObservationNotFound] = [],

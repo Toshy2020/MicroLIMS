@@ -6,21 +6,14 @@ import {
   Paper,
   Skeleton,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography
 } from "@mui/material";
-import { LabPage, EmptyState, PartialOutageBanner } from "../../components/lab";
+import { LabPage, EmptyState, PartialOutageBanner, DetailTable, type DetailColumn } from "../../components/lab";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 import { APP_ROUTES } from "../../routes/routes";
-import { tableHeadSx } from "../../theme";
 import {
   competencyService,
   type CompetencyMatrixDto
@@ -30,6 +23,15 @@ import type { DocumentTrainingAssignmentDto } from "../documentControl/types/tra
 import { formatLabCalendarDate } from "../../utils/formatDate";
 
 const PENDING_SOP_STATUSES = new Set(["Assigned", "Reading", "Overdue", "KafPending"]);
+
+interface QualificationRow {
+  testDefinitionId: number;
+  code: string;
+  displayName: string;
+  status: string;
+  expiresOn: string | null;
+  sop: CompetencyMatrixDto["tests"][number]["sop"];
+}
 
 export function MyQualificationsPage() {
   const { t } = useTranslation("competency");
@@ -76,7 +78,7 @@ export function MyQualificationsPage() {
 
   const isNonAnalyst = matrix !== null && matrix.analysts.length === 0;
 
-  const qualificationRows = useMemo(() => {
+  const qualificationRows = useMemo<QualificationRow[]>(() => {
     if (!matrix || matrix.analysts.length === 0) return [];
     const ownRow = matrix.analysts[0];
     const cellsByTest = new Map((ownRow?.cells ?? []).map((c) => [c.testDefinitionId, c]));
@@ -105,6 +107,84 @@ export function MyQualificationsPage() {
     return sources;
   }, [matrixFailed, sopsFailed, t]);
 
+  const qualificationColumns = useMemo<DetailColumn<QualificationRow>[]>(() => [
+    {
+      key: "test",
+      label: t("my.testColumn"),
+      rowHeader: true,
+      render: (row) => (
+        <>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+            <Ltr>{row.code}</Ltr>
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {row.displayName}
+          </Typography>
+        </>
+      )
+    },
+    {
+      key: "status",
+      label: t("my.statusColumn"),
+      render: (row) => <StatusBadge status={row.status} />
+    },
+    {
+      key: "expiry",
+      label: t("my.expiryColumn"),
+      render: (row) => (
+        <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {row.expiresOn ? formatLabCalendarDate(row.expiresOn) : t("matrix.noExpiry")}
+        </Box>
+      )
+    },
+    {
+      key: "sop",
+      label: t("my.sopColumn"),
+      render: (row) =>
+        row.sop
+          ? t("matrix.sopPrefix", {
+              code: row.sop.documentCode,
+              rev: row.sop.revisionNumber
+            })
+          : "—"
+    }
+  ], [t]);
+
+  const sopColumns = useMemo<DetailColumn<DocumentTrainingAssignmentDto>[]>(() => [
+    {
+      key: "sop",
+      label: t("my.sopShortColumn"),
+      rowHeader: true,
+      render: (sop) => (
+        <>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            <Ltr>{sop.companyDocumentCode}</Ltr> — {sop.documentTitle}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {t("matrix.sopPrefix", {
+              code: sop.companyDocumentCode,
+              rev: sop.revisionNumber
+            })}
+          </Typography>
+        </>
+      )
+    },
+    {
+      key: "status",
+      label: t("my.statusColumn"),
+      render: (sop) => <StatusBadge status={sop.isOverdue ? "Overdue" : sop.status} />
+    },
+    {
+      key: "dueDate",
+      label: t("my.dueDateColumn"),
+      render: (sop) => (
+        <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {sop.dueDateUtc ? t("my.dueDate", { date: formatLabCalendarDate(sop.dueDateUtc) }) : "—"}
+        </Box>
+      )
+    }
+  ], [t]);
+
   return (
     <LabPage title={t("my.title")} subtitle={t("my.subtitle")}>
       <PartialOutageBanner sources={outageSources} onRetry={() => void loadAll()} />
@@ -131,48 +211,14 @@ export function MyQualificationsPage() {
               />
             </Paper>
           ) : (
-            <Paper variant="outlined" sx={{ mt: 1 }}>
-              <TableContainer>
-                <Table size="small" aria-label={t("my.qualificationsHeading")}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={tableHeadSx}>{t("my.testColumn")}</TableCell>
-                      <TableCell sx={tableHeadSx}>{t("my.statusColumn")}</TableCell>
-                      <TableCell sx={tableHeadSx}>{t("my.expiryColumn")}</TableCell>
-                      <TableCell sx={tableHeadSx}>{t("my.sopColumn")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {qualificationRows.map((row) => (
-                      <TableRow key={row.testDefinitionId} hover>
-                        <TableCell component="th" scope="row">
-                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                            <Ltr>{row.code}</Ltr>
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {row.displayName}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={row.status} />
-                        </TableCell>
-                        <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-                          {row.expiresOn ? formatLabCalendarDate(row.expiresOn) : t("matrix.noExpiry")}
-                        </TableCell>
-                        <TableCell>
-                          {row.sop
-                            ? t("matrix.sopPrefix", {
-                                code: row.sop.documentCode,
-                                rev: row.sop.revisionNumber
-                              })
-                            : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Paper>
+            <Box sx={{ mt: 1 }}>
+              <DetailTable
+                label={t("my.qualificationsHeading")}
+                columns={qualificationColumns}
+                rows={qualificationRows}
+                getRowId={(row) => row.testDefinitionId}
+              />
+            </Box>
           )}
         </Box>
 
@@ -198,35 +244,15 @@ export function MyQualificationsPage() {
               <EmptyState title={t("my.noSopsTitle")} description={t("my.noSopsDescription")} />
             </Paper>
           ) : (
-            <Paper variant="outlined" sx={{ mt: 1 }}>
-              <TableContainer>
-                <Table size="small" aria-label={t("my.sopsHeading")}>
-                  <TableBody>
-                    {pendingSops.map((sop) => (
-                      <TableRow key={sop.id} hover>
-                        <TableCell component="th" scope="row">
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            <Ltr>{sop.companyDocumentCode}</Ltr> — {sop.documentTitle}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {t("matrix.sopPrefix", {
-                              code: sop.companyDocumentCode,
-                              rev: sop.revisionNumber
-                            })}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={sop.isOverdue ? "Overdue" : sop.status} />
-                        </TableCell>
-                        <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-                          {sop.dueDateUtc ? t("my.dueDate", { date: formatLabCalendarDate(sop.dueDateUtc) }) : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Paper>
+            <Box sx={{ mt: 1 }}>
+              <DetailTable
+                label={t("my.sopsHeading")}
+                columns={sopColumns}
+                rows={pendingSops}
+                getRowId={(sop) => sop.id}
+                hideHeader
+              />
+            </Box>
           )}
         </Box>
       </Stack>

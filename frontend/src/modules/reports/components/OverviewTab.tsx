@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Grid, Paper, Typography, Box, Stack, Button, Table, TableHead, TableRow, TableCell, TableBody, Chip, Tooltip, useTheme, TableContainer } from "@mui/material";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import { Grid, Paper, Typography, Box, Stack, Button, Table, TableHead, TableRow, TableCell, TableBody, Chip, useTheme, TableContainer } from "@mui/material";
+import { KpiStrip, type SummaryTile } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import SearchIcon from "@mui/icons-material/Search";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import AssessmentIcon from "@mui/icons-material/Assessment";
@@ -17,6 +17,8 @@ import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 import { Ltr } from "../../../components/Ltr";
 import { formatCount } from "../../../utils/formatCount";
+import { getErrorMessage } from "../../../utils/errorMessage";
+import { useFocusPageHeading } from "../../../hooks/useFocusHeading";
 
 // "Results by Test" y-axis ticks.
 //
@@ -39,7 +41,14 @@ function truncateTestName(name: string) {
   return `${name.slice(0, TEST_TICK_MAX_CHARS - 1).trimEnd()}\u2026`;
 }
 
-function TestNameTick({ x, y, payload, fill }: any) {
+interface TestNameTickProps {
+  x?: number | string;
+  y?: number | string;
+  payload?: { value?: string | number };
+  fill?: string;
+}
+
+function TestNameTick({ x, y, payload, fill }: TestNameTickProps) {
   const fullName = String(payload?.value ?? "");
   return (
     <g transform={`translate(${x},${y})`}>
@@ -60,105 +69,117 @@ interface OverviewTabProps {
 
 type KpiSlot = "totalTests" | "approvedResults" | "pendingReview" | "pendingApproval" | "outOfSpec" | "alertActionLevel";
 
-function KpiCard({ data, slot }: { data: OverviewKpiCardData; slot: KpiSlot }) {
-  const theme = useTheme();
-  const { t } = useTranslation("reports");
-  const isUp = data.deltaDirection === "up";
+const KPI_SLOTS: KpiSlot[] = [
+  "totalTests",
+  "approvedResults",
+  "pendingReview",
+  "pendingApproval",
+  "outOfSpec",
+  "alertActionLevel"
+];
+
+const LOADING_TILES: SummaryTile[] = KPI_SLOTS.map((slot) => ({
+  id: slot,
+  label: "",
+  value: null
+}));
+
+function buildOverviewTile(
+  data: OverviewKpiCardData,
+  slot: KpiSlot,
+  t: (key: string) => string
+): SummaryTile {
   const isError = data.variant === "error";
   const isWarning = data.variant === "warning";
 
-  let deltaColor = isUp ? theme.custom.status.notDetected.text : theme.custom.status.detected.text;
-  if (isError) deltaColor = theme.custom.status.detected.text;
-  if (isWarning) deltaColor = theme.custom.status.inconclusive.text;
-
-  const content = (
-    <Paper
-      elevation={0}
-      sx={{
-        p: 2,
-        height: "100%",
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 2,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        transition: "border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "&:hover": {
-          borderColor: "primary.main",
-          boxShadow: "0 4px 12px rgba(31, 35, 53, 0.06)"
-        }
-      }}
-    >
-      <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>
-        {t(`overview.kpi.${slot}`)}
+  return {
+    id: slot,
+    label: t(`overview.kpi.${slot}`),
+    value: data.value,
+    tone: isError ? "detected" : isWarning ? "inconclusive" : undefined,
+    alarm: isError || isWarning,
+    tooltip: data.tooltip ? (slot === "outOfSpec" ? t("overview.kpi.outOfSpecTooltip") : data.tooltip) : undefined,
+    delta: (
+      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+        {data.caption ? (
+          <Trans
+            i18nKey={`overview.kpi.caption.${data.caption.key}`}
+            ns="reports"
+            values={{ approved: formatCount(data.caption.approved ?? 0), total: formatCount(data.caption.total ?? 0) }}
+            components={{ ltr: <Ltr>{null}</Ltr> }}
+          />
+        ) : (
+          data.comparisonLabel
+        )}
       </Typography>
-      <Typography
-        sx={{
-          fontSize: 26,
-          fontWeight: 700,
-          letterSpacing: "-0.02em",
-          fontVariantNumeric: "tabular-nums",
-          color: isError ? theme.custom.status.detected.text : "text.primary",
-          my: 0.5
-        }}
-      >
-        {data.value}
-      </Typography>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            color: deltaColor,
-            fontSize: 12,
-            fontWeight: 700,
-            fontVariantNumeric: "tabular-nums"
-          }}
-        >
-          {isUp ? <ArrowUpwardIcon sx={{ fontSize: 13 }} /> : <ArrowDownwardIcon sx={{ fontSize: 13 }} />}
-          <Ltr>{Math.abs(data.deltaPercent)}%</Ltr>
-        </Box>
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {data.caption ? (
-            <Trans
-              i18nKey={`overview.kpi.caption.${data.caption.key}`}
-              ns="reports"
-              values={{ approved: formatCount(data.caption.approved ?? 0), total: formatCount(data.caption.total ?? 0) }}
-              components={{ ltr: <Ltr>{null}</Ltr> }}
-            />
-          ) : (
-            data.comparisonLabel
-          )}
-        </Typography>
-      </Box>
-    </Paper>
-  );
-
-  return data.tooltip ? (
-    <Tooltip title={slot === "outOfSpec" ? t("overview.kpi.outOfSpecTooltip") : data.tooltip} arrow>
-      {content}
-    </Tooltip>
-  ) : (
-    content
-  );
+    )
+  };
 }
 
 export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = false }: OverviewTabProps) {
   const { t } = useTranslation("reports");
   const theme = useTheme();
   const chartPalette = theme.custom.chartPalette;
-  const [data, setData] = useState<OverviewDashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const rangeKey = `${fromDate ?? ""}|${toDate ?? ""}`;
+  const [result, setResult] = useState<{ key: string; data: OverviewDashboardData } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; err: unknown } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const data = result !== null && result.key === rangeKey ? result.data : null;
+  const hasError = errorState !== null && errorState.key === rangeKey;
+  const isLoading = !hasError && data === null;
+
+  const readyKey = isLoading ? "loading" : hasError ? `error:${rangeKey}:${reloadKey}` : `ready:${rangeKey}:${reloadKey}`;
+  const requestFocusHeading = useFocusPageHeading(readyKey);
 
   useEffect(() => {
-    setLoading(true);
-    OverviewService.getOverviewData(fromDate, toDate, chartPalette)
-      .then(setData)
-      .finally(() => setLoading(false));
-  }, [fromDate, toDate, chartPalette]);
+    const controller = new AbortController();
+    let active = true;
+
+    OverviewService.getOverviewData(fromDate, toDate, chartPalette, controller.signal)
+      .then((nextData) => {
+        if (!active || controller.signal.aborted) return;
+        setResult({ key: rangeKey, data: nextData });
+        setErrorState(null);
+      })
+      .catch((err: unknown) => {
+        if (!active || controller.signal.aborted) return;
+        setResult(null);
+        setErrorState({ key: rangeKey, err });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [fromDate, toDate, chartPalette, reloadKey, rangeKey]);
+
+  const handleRetry = () => {
+    requestFocusHeading();
+    setResult(null);
+    setErrorState(null);
+    setReloadKey((k) => k + 1);
+  };
+
+  if (isLoading) {
+    return (
+      <Box sx={{ pb: 3 }}>
+        <KpiStrip loading columns={{ xs: 1, sm: 2, md: 6 }} tiles={LOADING_TILES} />
+      </Box>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <Box sx={{ pb: 3 }}>
+        <LoadErrorAlert message={getErrorMessage(errorState.err, t("overview.loadError"))} onRetry={handleRetry} />
+      </Box>
+    );
+  }
 
   if (!data) return null;
+
+  const hasOutOfSpec = data.qualitySignals.outOfSpecCount > 0;
 
   return (
     <Box sx={{ pb: 3 }}>
@@ -178,56 +199,10 @@ export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = fals
       </Box>
 
       {/* Top 6 KPI Cards */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.totalTests} slot="totalTests" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.approvedResults} slot="approvedResults" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.pendingReview} slot="pendingReview" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.pendingApproval} slot="pendingApproval" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.outOfSpec} slot="outOfSpec" />
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            sm: 6,
-            md: 2
-          }}>
-          <KpiCard data={data.alertActionLevel} slot="alertActionLevel" />
-        </Grid>
-      </Grid>
+      <KpiStrip
+        columns={{ xs: 1, sm: 2, md: 6 }}
+        tiles={KPI_SLOTS.map((slot) => buildOverviewTile(data[slot], slot, t))}
+      />
 
       {/* Middle Row: 3 Visualizations */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
@@ -284,7 +259,7 @@ export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = fals
                 </Box>
                 <Box sx={{ width: "50%", pl: 1 }}>
                   <Stack spacing={0.75}>
-                    {data.categoryDistribution.map((cat: any) => (
+                    {data.categoryDistribution.map((cat) => (
                       <Box key={cat.category} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
                           <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: cat.color }} />
@@ -483,12 +458,23 @@ export function OverviewTab({ fromDate, toDate, onNavigateTab, canViewKpi = fals
               {t("overview.qualitySignals")}
             </Typography>
             <Stack spacing={1.5}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", p: 1, bgcolor: theme.custom.status.detected.bg, borderRadius: 1 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  p: 1,
+                  bgcolor: hasOutOfSpec ? theme.custom.status.detected.bg : "action.hover",
+                  borderRadius: 1
+                }}
+              >
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <ErrorOutlineIcon sx={{ color: brandColors.err, fontSize: 18 }} />
-                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: theme.custom.status.detected.text }}>{t("overview.outOfSpec")}</Typography>
+                  <ErrorOutlineIcon sx={{ color: hasOutOfSpec ? brandColors.err : theme.palette.text.secondary, fontSize: 18 }} />
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: hasOutOfSpec ? theme.custom.status.detected.text : "text.secondary" }}>
+                    {t("overview.outOfSpec")}
+                  </Typography>
                 </Box>
-                <Typography sx={{ fontSize: 16, fontWeight: 800, color: brandColors.err }}>
+                <Typography sx={{ fontSize: 16, fontWeight: 800, color: hasOutOfSpec ? brandColors.err : "text.secondary" }}>
                   {data.qualitySignals.outOfSpecCount}
                 </Typography>
               </Box>

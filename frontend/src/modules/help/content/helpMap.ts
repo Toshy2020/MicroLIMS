@@ -23,6 +23,7 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/sections/microbiology-laboratory": { chapterId: "14-testing-workspace" },
   "/microbiology/workspace": { chapterId: "14-testing-workspace" },
   "/laboratory-configuration/media": { chapterId: "22-gpt-media" },
+  "/laboratory-configuration/media-evaluation": { chapterId: "22-gpt-media" },
   "/preparation?lab=MICRO": { chapterId: "28-solution-standard-preparation" },
   "/laboratory-configuration/cryovials": { chapterId: "26-reference-strains" },
   "/laboratory-configuration/biological-waste": { chapterId: "26-reference-strains" },
@@ -62,6 +63,7 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   // General laboratory configuration
   "/laboratory-configuration/items": { chapterId: "31-items-test-master-specifications" },
   "/laboratory-configuration/master-testing-materials": { chapterId: "32-laboratory-configuration" },
+  "/laboratory-configuration/organisms": { chapterId: "32-laboratory-configuration" },
   "/laboratory-configuration/receiving-configuration": { chapterId: "32-laboratory-configuration" },
   "/laboratory-configuration/master-data-workbook": { chapterId: "32-laboratory-configuration" },
   "/laboratory-configuration/water": { chapterId: "24-water-monitoring" },
@@ -85,7 +87,9 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/reports": { chapterId: "34-reports-kpis" },
   "/monitoring-plan": { chapterId: "23-environmental-monitoring" },
   "/oos-tracking": { chapterId: "20-oos-tracking" },
+  "/oos-tracking/trends": { chapterId: "20-oos-tracking" },
   "/quality": { chapterId: "46-quality-events" },
+  "/quality/trends": { chapterId: "46-quality-events" },
   "/quality/config": { chapterId: "46-quality-events" },
   "/stability/studies": { chapterId: "47-stability-studies" },
   "/stability/dashboard": { chapterId: "47-stability-studies" },
@@ -112,6 +116,9 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/admin/organization": { chapterId: "39-users-roles-administration" },
   "/admin/jobs": { chapterId: "41-integrations" },
   "/admin/access-review": { chapterId: "39-users-roles-administration" },
+  "/admin/company-sign-in": { chapterId: "39-users-roles-administration" },
+  "/admin/overview": { chapterId: "40-error-monitoring" },
+  "/admin/integrations": { chapterId: "41-integrations" },
 
   // Not in the menu: bare variants of query-string menu paths, account pages
   "/inventory/materials": { chapterId: "29-material-stock" },
@@ -133,6 +140,7 @@ const SECTION_FALLBACKS: [string, string][] = [
   ["/oos-tracking", "20-oos-tracking"],
   ["/laboratory-configuration", "32-laboratory-configuration"],
   ["/sections", "07-navigation"],
+  ["/groups", "07-navigation"],
   ["/admin", "39-users-roles-administration"],
   ["/document-control", "38-document-control"],
   ["/physicochemical", "27-physicochemical-testing"],

@@ -218,7 +218,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
             storage, png, env.ActorId,
             () => RunSession(s => s.SaveBatchConfirmatoryPlateReadingsAsync(
                 env.SessionSampleId,
-                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 1, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
+                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 0, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
                 env.ActorId)),
             new PhotoTarget.Location(env.SessionPathogenLocId, "Session Confirmatory"),
             async db =>
@@ -445,7 +445,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             RunSession(s => s.SaveBatchConfirmatoryPlateReadingsAsync(
                 env.SessionSampleId,
-                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 1, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
+                new SaveBatchConfirmatoryPlateReadingsRequest([new BatchConfirmatoryPlateReadingInput(primaryObsId, 0, env.MediaMaterialId, GrowthObservation.GrowthConforming)]),
                 env.ActorId)));
         Assert.Equal(MessageCodes.EvidencePhotoRequired, ex.Code);
     }
@@ -807,13 +807,13 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         await verifyBound(assertDb);
     }
 
-    private async Task RunWorkflow(Func<ITestWorkflowEngine, Task> action)
+    internal async Task RunWorkflow(Func<ITestWorkflowEngine, Task> action)
     {
         await using var db = fixture.CreateDbContext(FixedTime);
         await action(CreateWorkflow(db));
     }
 
-    private async Task RunSession(Func<PathogenSessionService, Task> action)
+    internal async Task RunSession(Func<PathogenSessionService, Task> action)
     {
         await using var db = fixture.CreateDbContext(FixedTime);
         var svc = new PathogenSessionService(
@@ -867,7 +867,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         return data.ToArray();
     }
 
-    private sealed record RecordersEnvironment(
+    internal sealed record RecordersEnvironment(
         int ActorId,
         int SectionId,
         int MediaLotId,
@@ -895,7 +895,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         int SessionMatrixLocId,
         int MediaChallengeId);
 
-    private async Task<RecordersEnvironment> SeedRecordersEnvironmentAsync()
+    internal async Task<RecordersEnvironment> SeedRecordersEnvironmentAsync()
     {
         await using var db = fixture.CreateDbContext(FixedTime);
         var token = Guid.NewGuid().ToString("N")[..8];

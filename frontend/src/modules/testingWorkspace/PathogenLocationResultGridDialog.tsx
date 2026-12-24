@@ -371,7 +371,7 @@ export function PathogenLocationResultGridDialog({ open, testOrderId, testCode, 
   }
 
   return (
-    <FloatingDialog open={open} title={dialogTitle} onClose={onClose}>
+    <FloatingDialog open={open} busy={submitting} title={dialogTitle} onClose={onClose}>
       {content}
     </FloatingDialog>
   );

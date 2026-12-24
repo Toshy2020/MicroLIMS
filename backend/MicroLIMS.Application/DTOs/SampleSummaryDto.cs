@@ -76,6 +76,22 @@ public class SampleSummaryDto
     public List<TestOrderSummaryDetailDto> TestOrders { get; set; } = new();
     public List<SampleWorkflowEventDto> Timeline { get; set; } = new();
     public List<SignatureDto> Signatures { get; set; } = new();
+    // Server-side count of signatures withheld because the viewer cannot see
+    // their laboratory section (G42). Null when all sections are visible
+    // (omitted on JSON so full-viewer payloads stay byte-for-byte unchanged);
+    // always populated (0, 1, ...) when any section is hidden so clients know
+    // the server filtered the list.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HiddenSignatureCount { get; set; }
+    // Server-side count of signatures not shown because they are not linked
+    // to a laboratory section while any section is hidden (G42). Omitted on
+    // JSON when null so full-viewer payloads stay unchanged.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HiddenUnlinkedSignatureCount { get; set; }
+    // Distinct names of laboratory sections whose signatures were withheld.
+    // Omitted on JSON when null so full-viewer payloads stay unchanged.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? HiddenSignatureSections { get; set; }
 
     // Every laboratory section with tests on this sample and its own
     // review/approval state. TestOrders only lists the tests of sections the
@@ -129,6 +145,13 @@ public class SampleSectionSummaryDto
     public string? ClosedByName { get; set; }
     public DateTime? ClosedAt { get; set; }
     public string? CloseReason { get; set; }
+
+    // The signatures given for THIS laboratory only, in signing order: every
+    // review (a repeated review included), the approval/rejection/retest
+    // decision and the testing closure. Bound on the server through the
+    // section sign-off and the signed review record; empty when the caller
+    // cannot view the section. Another laboratory's signature never appears.
+    public List<SignatureDto> Signatures { get; set; } = new();
 }
 
 public class SamplePreparationSummaryDto
@@ -413,4 +436,10 @@ public class SampleWorkflowEventDto
     public DateTime Timestamp { get; set; }
     public string? Comment { get; set; }
     public string? Decision { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SectionId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SectionName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DetailsHidden { get; set; }
 }

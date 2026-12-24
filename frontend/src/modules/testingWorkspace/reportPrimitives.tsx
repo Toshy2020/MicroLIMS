@@ -1,3 +1,5 @@
+import { printTokens } from "../../theme/printTokens";
+import { useTranslation } from "../../i18n";
 // Shared building blocks for every printable record (sample, media lot,
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
 // cryovial batch) so the three reports stay one visual language rather
@@ -110,7 +112,7 @@ export function EventTimelineSection({ events }: { events: TimelineEventLike[] }
       </div>
       <div className="timeline-wrap">
         {events.length === 0 ? (
-          <span style={{ fontSize: 13, color: "#888" }}>No lifecycle events recorded.</span>
+          <span style={{ fontSize: 13, color: printTokens.mutedInk }}>No lifecycle events recorded.</span>
         ) : (
           events.map((e, i) => (
             <div className="observation-item" key={i}>
@@ -130,13 +132,16 @@ export function EventTimelineSection({ events }: { events: TimelineEventLike[] }
   );
 }
 
+// canDownload === false: the server lists the copy for a viewer who may not open it and sends
+// only id and generatedAt, so the other fields are optional.
 export interface ArchivedCopyLike {
   id: number;
-  fileName: string;
-  sizeBytes: number;
-  reason: string;
-  generatedByNameSnapshot: string;
+  fileName?: string;
+  sizeBytes?: number;
+  reason?: string;
+  generatedByNameSnapshot?: string;
   generatedAt: string;
+  canDownload?: boolean;
 }
 
 function formatBytes(n: number): string {
@@ -158,9 +163,10 @@ export function ArchivedCopiesSection({
   // without this a failure looked exactly like "no copy was ever issued".
   error?: string | null;
 }) {
+  const { t } = useTranslation("testingWorkspace");
   if (error) {
     return (
-      <div className="no-print" role="alert" style={{ marginBottom: 24, padding: "10px 14px", border: "1px solid #E8B9B9", background: "#FCEAEA", color: "#A21C1C", borderRadius: 6, fontSize: 13 }}>
+      <div className="no-print" role="alert" style={{ marginBottom: 24, padding: "10px 14px", border: `1px solid ${printTokens.archiveErrorBorder}`, background: printTokens.archiveErrorFill, color: printTokens.archiveErrorInk, borderRadius: 6, fontSize: 13 }}>
         {error}
       </div>
     );
@@ -173,25 +179,36 @@ export function ArchivedCopiesSection({
         <div className="line" />
       </div>
       <div className="timeline-wrap">
-        <div style={{ fontSize: 11, color: "#888", marginBottom: 8 }}>
+        <div style={{ fontSize: 11, color: printTokens.mutedInk, marginBottom: 8 }}>
           Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view.
         </div>
-        {copies.map((c) => (
-          <div className="observation-item" key={c.id}>
-            <span className="obs-step">
-              {c.reason}
-              <span className="obs-meta"> · {c.generatedByNameSnapshot} · {dt(c.generatedAt)} · {formatBytes(c.sizeBytes)}</span>
-            </span>
-            <button
-              type="button"
-              style={{ cursor: "pointer", color: "#2563eb", fontWeight: 600, background: "none", border: "none", padding: 0, font: "inherit" }}
-              onClick={() => onDownload(c.id, c.fileName)}
-              aria-label={`Download ${c.fileName}`}
-            >
-              Download
-            </button>
-          </div>
-        ))}
+        {copies.map((c) =>
+          c.canDownload === false ? (
+            <div className="observation-item" key={c.id} data-testid="archived-copy-restricted">
+              <span className="obs-step">
+                {t("archivedCopies.restricted")}
+                {/* printTokens.ink on white is far above 4.5:1; the shared obs-meta grey is not. */}
+                <span className="obs-meta" style={{ color: printTokens.ink }}> · {dt(c.generatedAt)}</span>
+                <span className="obs-meta" style={{ color: printTokens.ink }}> · {t("archivedCopies.restrictedHint")}</span>
+              </span>
+            </div>
+          ) : (
+            <div className="observation-item" key={c.id}>
+              <span className="obs-step">
+                {c.reason}
+                <span className="obs-meta"> · {c.generatedByNameSnapshot} · {dt(c.generatedAt)} · {formatBytes(c.sizeBytes ?? 0)}</span>
+              </span>
+              <button
+                type="button"
+                style={{ cursor: "pointer", color: printTokens.linkInk, fontWeight: 600, background: "none", border: "none", padding: 0, font: "inherit" }}
+                onClick={() => onDownload(c.id, c.fileName ?? `archived-copy-${c.id}.pdf`)}
+                aria-label={t("archivedCopies.downloadLabel", { name: c.fileName ?? t("archivedCopies.unnamedCopy", { id: c.id }) })}
+              >
+                {t("archivedCopies.download")}
+              </button>
+            </div>
+          )
+        )}
       </div>
     </div>
   );

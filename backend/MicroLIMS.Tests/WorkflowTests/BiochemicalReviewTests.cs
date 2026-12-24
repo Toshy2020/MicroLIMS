@@ -124,8 +124,13 @@ public class BiochemicalReviewTests
         await engine.RecordBiochemicalReviewDecisionAsync(resultId, approve: true, "Evidence sufficient.", ReviewerId);
 
         var stored = await db.WorkflowStepResults.SingleAsync(r => r.Id == resultId);
+        var order = await db.TestOrders.SingleAsync(t => t.Id == orderId);
         Assert.False(stored.RequiresBiochemical);
         Assert.Null(stored.ReturnedAtUtc);
+        var ev = Assert.Single(await db.ReviewWorkflowEvents.AsNoTracking()
+            .Where(e => e.EntityType == MicroLIMS.Application.Services.ReviewEntityTypes.Sample && e.EntityId == order.SampleId && e.EventType == ReviewWorkflowEventType.ReviewCompleted)
+            .ToListAsync());
+        Assert.Equal(order.SectionId, ev.SectionId);
     }
 
     [Fact]
@@ -160,6 +165,11 @@ public class BiochemicalReviewTests
         Assert.False(logged.IsRead);
         Assert.Equal(order.SampleId, logged.SampleId);
         Assert.Equal(orderId, logged.TestOrderId);
+
+        var ev = Assert.Single(await db.ReviewWorkflowEvents.AsNoTracking()
+            .Where(e => e.EntityType == MicroLIMS.Application.Services.ReviewEntityTypes.Sample && e.EntityId == order.SampleId && e.EventType == ReviewWorkflowEventType.ReviewCompleted)
+            .ToListAsync());
+        Assert.Equal(order.SectionId, ev.SectionId);
     }
 
     [Fact]

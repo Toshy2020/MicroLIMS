@@ -33,7 +33,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 Testing frequency is only a label. It does not schedule or remind anything.
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Environmental Monitoring**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **Environmental Monitoring**.
 - Title **Environmental Monitoring**; subtitle "Departments, their rooms and grades, and per-room test limits."; buttons **Add department** and **Add room**.
 - Tiles: **Departments**, **Rooms**, **Tests configured**, **Rooms without tests**.
 - Left: a search box **Find a department or room** and the department list. Right: "Select a department" until you pick one; then **Edit department**, a delete icon, and the room cards.
@@ -118,7 +118,7 @@ The department must exist in the Environmental Monitoring configuration (§23.1)
 > **Note for reviewers:** The server does not check a permission or laboratory section when an EM sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **Environmental Monitoring**, then **Next**.
 - The entry grid has **Department \***, **Cause of Testing \***, **Sampled By \*** and **Control No.** There is no quantity for EM.
 

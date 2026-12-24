@@ -21,7 +21,7 @@ Hold exact record-version binding and signing clock policy (CONF-030, CONF-031) 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | In Settings, start a signed change and enter an invalid password in the Electronic Signature dialog, then retry with the correct password and a reason. | The first attempt leaves no signed change. The successful attempt creates one linked signature and one change. | | | |
-| 2 | Inspect the change and its signature in Audit Trail. Change the signer profile or role through Users and inspect the prior signature again. | The saved identity, role and meaning remain those at signing. The signature identifies the signed record and carries the UTC time and captured comment. | | | |
+| 2 | Inspect the change and its signature in System Audit Trail. Change the signer profile or role through Users and inspect the prior signature again. | The saved identity, role and meaning remain those at signing. The signature identifies the signed record and carries the UTC time and captured comment. | | | |
 
 **Actual result:**
 
@@ -47,8 +47,8 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Through Settings and its Electronic Signature dialog make the configured number of wrong-password attempts and retry with the correct password inside the window. Check sign-in separately. | Signing is refused after the threshold. Separate sign-in remains available, and the failed and refused signing attempts are retained in Audit Trail. | | | |
-| 2 | Inspect the same record through Audit Trail and use the documented signature trail read for both permission fixtures. Attach approved append-only qualification evidence for the linked signature. | The permitted read returns that record's signatures oldest first. The permission-negative read is refused, and the qualification evidence demonstrates that stored signatures cannot be changed or deleted. | | | |
+| 1 | Through Settings and its Electronic Signature dialog make the configured number of wrong-password attempts and retry with the correct password inside the window. Check sign-in separately. | Signing is refused after the threshold. Separate sign-in remains available, and the failed and refused signing attempts are retained in System Audit Trail. | | | |
+| 2 | Inspect the same record through System Audit Trail and use the documented signature trail read for both permission fixtures. Attach approved append-only qualification evidence for the linked signature. | The permitted read returns that record's signatures oldest first. The permission-negative read is refused, and the qualification evidence demonstrates that stored signatures cannot be changed or deleted. | | | |
 
 **Actual result:**
 

@@ -125,10 +125,17 @@ internal sealed class ActionGuardScenarios
             RetentionQuantity = 10m, RetentionQuantityUnit = "g",
             ReviewedByUserId = signoff is null ? reviewedBy : null, ReviewedAt = signoff is null && reviewedBy is not null ? Now.AddHours(-1) : null
         };
+        // A voided sample is read only (G88): it is written open, receives its tests, and is voided last.
+        sample.Status = status == SampleStatus.Voided ? SampleStatus.InTesting : status;
         db.Samples.Add(sample);
         await db.SaveChangesAsync();
         var seed = new SampleSeed(sample, new List<TestOrder>());
         await AddOrdersAsync(db, seed, section, orderStatus, step, signoff, reviewedBy, orders, analystId, testCode);
+        if (status == SampleStatus.Voided)
+        {
+            sample.Status = SampleStatus.Voided;
+            await db.SaveChangesAsync();
+        }
         return seed;
     }
 

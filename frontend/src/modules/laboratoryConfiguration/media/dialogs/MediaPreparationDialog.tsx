@@ -507,14 +507,14 @@ export function MediaPreparationDialog({ open, onClose, onSuccess }: Props) {
     : undefined;
 
   const dialogTitle = (
-    <Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+    <Box component="span" sx={{ display: "block" }}>
+      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <ScienceOutlinedIcon sx={{ color: theme.palette.primary.main }} />
-        <Typography sx={{ fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
+        <Typography component="span" sx={{ fontSize: 18, fontWeight: 700, color: theme.palette.primary.main }}>
           {t("media.preparationDialog.title")}
         </Typography>
       </Box>
-      <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
+      <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary", mt: 0.5 }}>
         {t("media.preparationDialog.subtitle")}
       </Typography>
     </Box>

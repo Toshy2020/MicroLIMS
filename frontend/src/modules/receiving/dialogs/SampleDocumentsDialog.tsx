@@ -98,6 +98,7 @@ export function SampleDocumentsDialog({ sample, onClose }: Props) {
   return (
     <FloatingDialog
       open
+      busy={busy}
       title={t("documents.title", { reference: sample.referenceNumber })}
       onClose={() => { if (!busy) onClose(); }}
       maxWidth="sm"

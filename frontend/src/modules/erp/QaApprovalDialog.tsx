@@ -41,7 +41,7 @@ export function QaApprovalDialog({ title, meaning, context, onCancel, onConfirm 
     }
   }
 
-  return <FloatingDialog open title={title} onClose={() => { if (!busy) onCancel(); }} actions={<>
+  return <FloatingDialog open busy={busy} title={title} onClose={() => { if (!busy) onCancel(); }} actions={<>
     <Button autoFocus disabled={busy} onClick={onCancel}>{t("common:actions.cancel")}</Button>
     <Button form="qa-approval-form" type="submit" loading={busy} variant="contained" disabled={!meaning.trim() || !username.trim() || !password || !reason.trim()}>
       {t("common:actions.sign")}

@@ -63,7 +63,7 @@ const base = {
 const section = (sectionId: number, sectionName: string) => ({
   sectionId, sectionCode: sectionName, sectionName, status: "Approved", canView: true, coaAvailable: true,
   reviewedByName: null, reviewedAt: null, approvedByName: null, approvedAt: null, approvalDecision: null,
-  certificateRemarks: null, closedByName: null, closedAt: null, closeReason: null
+  certificateRemarks: null, closedByName: null, closedAt: null, closeReason: null, signatures: []
 });
 
 const testOrder = (testOrderId: number, sectionId: number, name: string) => ({

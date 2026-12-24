@@ -55,6 +55,8 @@ public static class ReportVocabulary
         ["StabilityDiscontinued"] = "Stability study discontinued",
         ["StabilityTimeZeroLinked"] = "Stability time zero linked",
         ["StabilityPullJustified"] = "Stability pull justified",
+        ["StabilityPullReplacedLate"] = "Stability replacement pull taken after its window, reason signed",
+        ["StabilityPullClosedMissed"] = "Stability time point closed as missed, no replacement possible",
         ["StabilityConclusionSigned"] = "Stability conclusion signed",
         ["StabilityReportApproved"] = "Stability report approved",
         ["DisposalRequested"] = "Disposal requested",

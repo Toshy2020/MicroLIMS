@@ -1141,6 +1141,7 @@ export function EquipmentPage() {
       {/* DIALOG 1: EDIT INCUBATOR SET POINT */}
       <FloatingDialog
         open={editSetPointDialogOpen}
+        busy={saving}
         onClose={() => setEditSetPointDialogOpen(false)}
         maxWidth="sm"
         titleSx={{ fontWeight: 700 }}
@@ -1215,6 +1216,7 @@ export function EquipmentPage() {
       {/* DIALOG 2: ADD / EDIT AUTOCLAVE PROGRAM */}
       <FloatingDialog
         open={programDialogOpen}
+        busy={saving}
         onClose={() => setProgramDialogOpen(false)}
         maxWidth="sm"
         titleSx={{ fontWeight: 700 }}

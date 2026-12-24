@@ -36,11 +36,11 @@ export function EquipmentKpiCards({ items, activeFilter, onFilterSelect, loading
     activeFilter === key && key !== "all" ? t("equipment.kpi.filtered", { label: text }) : text;
 
   const tiles: SummaryTile[] = [
-    { label: label(t("equipment.kpi.total"), "all"), value: items.length, tone: "purple", onClick: pick("all") },
-    { label: label(t("equipment.kpi.inService"), "in_service"), value: items.filter((e) => e.status === "InService").length, tone: "notDetected", onClick: pick("in_service") },
-    { label: label(t("equipment.kpi.outOfService"), "out_of_service"), value: items.filter((e) => e.status === "OutOfService" || e.status === "Retired").length, tone: "action", onClick: pick("out_of_service") },
-    { label: label(t("equipment.kpi.calibrationOverdue"), "calibration_overdue"), value: items.filter((e) => isEquipmentCalibrationOverdue(e)).length, tone: "detected", onClick: pick("calibration_overdue") },
-    { label: label(t("equipment.kpi.calibrationDueSoon"), "calibration_due_soon"), value: items.filter((e) => isEquipmentCalibrationDueSoon(e)).length, tone: "inconclusive", onClick: pick("calibration_due_soon") }
+    { id: "all", label: label(t("equipment.kpi.total"), "all"), value: items.length, tone: "purple", onClick: pick("all") },
+    { id: "in_service", label: label(t("equipment.kpi.inService"), "in_service"), value: items.filter((e) => e.status === "InService").length, tone: "notDetected", onClick: pick("in_service") },
+    { id: "out_of_service", label: label(t("equipment.kpi.outOfService"), "out_of_service"), value: items.filter((e) => e.status === "OutOfService" || e.status === "Retired").length, tone: "action", onClick: pick("out_of_service") },
+    { id: "calibration_overdue", label: label(t("equipment.kpi.calibrationOverdue"), "calibration_overdue"), value: items.filter((e) => isEquipmentCalibrationOverdue(e)).length, tone: "detected", onClick: pick("calibration_overdue") },
+    { id: "calibration_due_soon", label: label(t("equipment.kpi.calibrationDueSoon"), "calibration_due_soon"), value: items.filter((e) => isEquipmentCalibrationDueSoon(e)).length, tone: "inconclusive", onClick: pick("calibration_due_soon") }
   ];
 
   return <KpiStrip tiles={tiles} loading={loading} />;

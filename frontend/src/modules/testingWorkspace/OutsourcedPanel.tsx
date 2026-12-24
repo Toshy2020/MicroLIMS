@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useReportDialogWrite } from "../../components/DialogBusyContext";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
@@ -121,6 +122,8 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
   const [rows, setRows] = useState<Record<number, RowState>>({});
   const [report, setReport] = useState<ExternalReportDocument | null>(null);
   const [uploading, setUploading] = useState(false);
+  useReportDialogWrite(uploading);
+  const uploadInFlightRef = useRef(false);
   const [reportNumber, setReportNumber] = useState("");
   const [reportDate, setReportDate] = useState("");
   const [comment, setComment] = useState("");
@@ -158,7 +161,8 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
   const setRow = (id: number, patch: Partial<RowState>) => setRows((r) => ({ ...r, [id]: { ...(r[id] ?? emptyRow), ...patch } }));
 
   const upload = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || uploadInFlightRef.current) return;
+    uploadInFlightRef.current = true;
     setUploading(true);
     setError(null);
     try {
@@ -166,6 +170,7 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
     } catch (e) {
       setError(errorText(e, t("outsourced.uploadFailed")));
     } finally {
+      uploadInFlightRef.current = false;
       setUploading(false);
     }
   };

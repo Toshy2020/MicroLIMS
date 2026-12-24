@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import {
   Box,
   Typography,
@@ -67,6 +68,7 @@ export function SharedTsbEnrichmentPanel({ session, onUpdated, onNext }: Props) 
   const [selectedMediaId, setSelectedMediaId] = useState<number | "">("");
   const [selectedIncubatorId, setSelectedIncubatorId] = useState<number | "">("");
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -393,6 +395,7 @@ export function SharedTsbEnrichmentPanel({ session, onUpdated, onNext }: Props) 
           <Button
             variant="outlined"
             endIcon={<ArrowForwardIcon />}
+            disabled={submitting}
             onClick={onNext}
             sx={{ px: 3, fontWeight: 600 }}
           >

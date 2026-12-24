@@ -288,6 +288,9 @@ jobs:
       - name: Test and typing debt ratchet
         run: npm run debt:check
 
+      - name: Theme contrast ratchet
+        run: npm run contrast:check
+
       # F4 (Arabic/RTL): hard-coded interface text per module is pinned in
       # i18n-debt-baseline.json. Fails if any module's count rises; lower the
       # baseline with `npm run i18n:update` after converting a module to keys.

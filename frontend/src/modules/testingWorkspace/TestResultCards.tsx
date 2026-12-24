@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 import { useEffect, useState } from "react";
 import { SopMethodDetails } from "./components/SopMethodDetails";
 import { useTranslation } from "../../i18n";
@@ -14,7 +15,6 @@ import { UvReviewPanel, isUvCalculation } from "./uv/UvReviewPanel";
 import { decimalsOf, withoutUnit } from "./utils/resultDisplay";
 import { ReceiveService } from "../receiving/services/ReceiveService";
 import { SourceBadge, findReadingProvenances } from "../../components/instruments";
-import { PhotoViewer } from "../../components/photos/PhotoViewer";
 import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
 import {
   matchBiochemicalPhotos,
@@ -53,7 +53,7 @@ export function externalReportId(a: NonNullable<TestOrderSummaryDetail["analysis
   return null;
 }
 
-export function ExternalLabSubtitle({ lab, reportId }: { lab: string; reportId: number | null }) {
+export function ExternalLabSubtitle({ lab, reportId, badgeBackground = "#6b7280" }: { lab: string; reportId: number | null; badgeBackground?: string }) {
   const { t } = useTranslation("testingWorkspace");
   const open = async (e: React.MouseEvent) => {
     e.stopPropagation(); // the card header toggles on click
@@ -63,7 +63,7 @@ export function ExternalLabSubtitle({ lab, reportId }: { lab: string; reportId: 
   };
   return (
     <>
-      <span className="location-status-chip" style={{ background: "#6b7280" }}>{t("externalLab.badge", { lab })}</span>
+      <span className="location-status-chip" style={{ background: badgeBackground }}>{t("externalLab.badge", { lab })}</span>
       {reportId != null && <>{" "}<a href="#" onClick={(e) => { e.preventDefault(); void open(e); }}>{t("externalLab.report")}</a></>}
       {" · "}
     </>
@@ -162,12 +162,12 @@ function ReportPhotoThumb({
       </button>
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", fontSize: 10 }}>
         {photo.addedLater && (
-          <span style={{ padding: "1px 4px", borderRadius: 3, background: "#FEF3C7", color: "#92400E" }}>
+          <span style={{ padding: "1px 4px", borderRadius: 3, background: printTokens.overrideActiveFill, color: printTokens.overrideActiveInk }}>
             {t("photos.addedLaterBadge")}
           </span>
         )}
         {photo.voidedAtUtc && (
-          <span style={{ padding: "1px 4px", borderRadius: 3, background: "#F3F4F6", color: "#4B5563" }}>
+          <span style={{ padding: "1px 4px", borderRadius: 3, background: printTokens.overrideEndedFill, color: printTokens.coaSecondaryInk }}>
             {t("photos.voidedBadge")}
           </span>
         )}
@@ -176,15 +176,18 @@ function ReportPhotoThumb({
   );
 }
 
-function ReportPhotoStrip({ photos, timeZone }: { photos: EvidencePhotoItem[]; timeZone?: string }) {
-  const [viewing, setViewing] = useState<EvidencePhotoItem | null>(null);
-  if (photos.length === 0) return null;
+interface ReportPhotoProps {
+  photos?: EvidencePhotoItem[];
+  onViewPhoto?: (photo: EvidencePhotoItem) => void;
+}
+
+function ReportPhotoStrip({ photos, onViewPhoto }: ReportPhotoProps) {
+  if (!photos?.length || !onViewPhoto) return null;
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
       {photos.map((p, i) => (
-        <ReportPhotoThumb key={p.id} photo={p} index={i} onSelect={setViewing} />
+        <ReportPhotoThumb key={p.id} photo={p} index={i} onSelect={onViewPhoto} />
       ))}
-      <PhotoViewer open={Boolean(viewing)} photo={viewing} onClose={() => setViewing(null)} timeZone={timeZone} />
     </div>
   );
 }
@@ -194,20 +197,19 @@ export function TestResultCard({
   showSop,
   labTimeZoneId,
   sopCaptureStartDateUtc,
-  photos
+  ...photoProps
 }: {
   test: TestOrderSummaryDetail;
   showSop?: boolean;
   labTimeZoneId?: string;
   sopCaptureStartDateUtc?: string | null;
-  photos?: EvidencePhotoItem[];
-}) {
+} & ReportPhotoProps) {
   const { t } = useTranslation("testingWorkspace");
   const resultCard = test.analysis
     ? <AnalysisCard test={test} />
     : isQuantitative(test)
-    ? <CountTestCard test={test} photos={photos} labTimeZoneId={labTimeZoneId} />
-    : <DetectionTestCard test={test} photos={photos} labTimeZoneId={labTimeZoneId} />;
+    ? <CountTestCard test={test} {...photoProps} />
+    : <DetectionTestCard test={test} {...photoProps} />;
   return (
     <>
       {resultCard}
@@ -260,7 +262,7 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
       subtitle={
         <>
           {test.isSuperseded && <strong>Superseded by retest · </strong>}
-          {test.outsourcedToLab && <ExternalLabSubtitle lab={test.outsourcedToLab} reportId={externalReportId(a)} />}
+          {test.outsourcedToLab && <ExternalLabSubtitle lab={test.outsourcedToLab} reportId={externalReportId(a)} badgeBackground={printTokens.tableMutedInk} />}
           {a.equipmentCode ? `Instrument: ${a.equipmentCode} · ` : ""}
           Analysed: {dt(a.analysedAt)}
           {test.provenanceSummary && test.provenanceSummary.manualCount > 0 && (
@@ -298,7 +300,7 @@ export function AnalysisCard({ test }: { test: TestOrderSummaryDetail }) {
                   <td className="loc-limits">{p.specLimit ?? "—"}</td>
                   <td>
                     {p.comparisonStatus ? (
-                      <span className="location-status-chip" style={{ background: LOCATION_STATUS_COLOR[p.comparisonStatus] ?? "#6b7280" }}>
+                      <span className="location-status-chip" style={{ background: LOCATION_STATUS_COLOR[p.comparisonStatus] ?? printTokens.tableMutedInk }}>
                         {humanize(p.comparisonStatus)}
                       </span>
                     ) : (
@@ -582,7 +584,7 @@ function FullLocationTable({ locations }: { locations: SampleLocationDetail[] })
               <td className="loc-reported">{l.reportedResult ?? "—"}</td>
               <td>
                 {l.status && (
-                  <span className="location-status-chip" style={{ background: LOCATION_STATUS_COLOR[l.status] ?? "#6b7280" }}>
+                  <span className="location-status-chip" style={{ background: LOCATION_STATUS_COLOR[l.status] ?? printTokens.tableMutedInk }}>
                     {humanize(l.status)}
                   </span>
                 )}
@@ -611,12 +613,10 @@ function CardFooter({ enteredBy, enteredAt }: { enteredBy: string | null | undef
 function DetectionTestCard({
   test,
   photos = [],
-  labTimeZoneId
+  onViewPhoto
 }: {
   test: TestOrderSummaryDetail;
-  photos?: EvidencePhotoItem[];
-  labTimeZoneId?: string;
-}) {
+} & ReportPhotoProps) {
   const { t } = useTranslation("testingWorkspace");
   const cardPhotos = [
     ...test.pathogenObservations.flatMap((obs) => matchPathogenObservationPhotos(photos, test, obs)),
@@ -737,7 +737,7 @@ function DetectionTestCard({
         </SecondaryToggle>
       )}
 
-      <ReportPhotoStrip photos={cardPhotos} timeZone={labTimeZoneId} />
+      <ReportPhotoStrip photos={cardPhotos} onViewPhoto={onViewPhoto} />
 
       <CardFooter enteredBy={enteredBy} enteredAt={enteredAt} />
     </CollapsibleTestCard>
@@ -750,12 +750,10 @@ function DetectionTestCard({
 function CountTestCard({
   test,
   photos = [],
-  labTimeZoneId
+  onViewPhoto
 }: {
   test: TestOrderSummaryDetail;
-  photos?: EvidencePhotoItem[];
-  labTimeZoneId?: string;
-}) {
+} & ReportPhotoProps) {
   const reading = test.countTestReadings[test.countTestReadings.length - 1];
   const cardPhotos = [
     ...test.countTestReadings.flatMap((r) => matchCountReadingPhotos(photos, r)),
@@ -847,7 +845,7 @@ function CountTestCard({
         </SecondaryToggle>
       )}
 
-      <ReportPhotoStrip photos={cardPhotos} timeZone={labTimeZoneId} />
+      <ReportPhotoStrip photos={cardPhotos} onViewPhoto={onViewPhoto} />
 
       <CardFooter enteredBy={enteredBy} enteredAt={enteredAt} />
     </CollapsibleTestCard>

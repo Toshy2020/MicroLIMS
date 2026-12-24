@@ -18,7 +18,11 @@ public static class AssignedTestStepBuilder
         var stepDtos = new List<SessionWorkflowStepDto>();
         foreach (var s in steps)
         {
-            var inc = toIncubations.FirstOrDefault(i => i.StepName == s.StepName || (requiresTsb && s.StepOrder == 1 && i.StepName.Contains("TSB")));
+            // A confirmatory step can have several starts (one per group of locations): show the open one, else the
+            // latest. Every other step keeps the first match.
+            var inc = s.StepType == StepType.ConfirmatoryPlating
+                ? toIncubations.Where(i => i.StepName == s.StepName).OrderByDescending(i => i.CompletedAt == null).ThenByDescending(i => i.Id).FirstOrDefault()
+                : toIncubations.FirstOrDefault(i => i.StepName == s.StepName || (requiresTsb && s.StepOrder == 1 && i.StepName.Contains("TSB")));
             var res = toStepResults.FirstOrDefault(r => r.StepName == s.StepName);
             var isDone = (inc != null && inc.CompletedAt.HasValue) || res != null || (requiresTsb && s.StepOrder == 1 && ownTsbComplete);
             var outcome = inc?.Outcome ?? (res != null ? "Complete" : (isDone ? "Complete" : null));

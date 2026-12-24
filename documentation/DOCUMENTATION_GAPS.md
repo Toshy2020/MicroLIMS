@@ -535,9 +535,9 @@ Numbered by cluster range (C1 GAP-100.., C2 GAP-200.., … C8 GAP-800..). Some e
 ### GAP-108 Traceability coverage and the "General" fallback
 - **Question:** Which entities should have a traceability chain beyond Sample, Media, Material, Cryovial, Equipment and Item?
 - **Affected:** MOD-AUDIT-001; MOD-ARCHIVE-001 (no chain on archived copies).
-- **Facts:** Other entities show a single "General" node [src: backend/MicroLIMS.Application/Services/AuditTraceabilityService.cs:L205-L209]. Archived records have no permission or scope check in the controller [src: backend/MicroLIMS.API/Controllers/ArchivedRecordsController.cs:L16-L50].
-- **Why it matters:** Users cannot trace, for example, a discussion or a user change; archive access may be broader than the sample's laboratory.
-- **Needs confirmation:** Intended trace scope; whether archive download needs the record's laboratory scope.
+- **Facts:** Other entities show a single "General" node [src: backend/MicroLIMS.Application/Services/AuditTraceabilityService.cs:L205-L209]. Archived copies of a sample follow laboratory scope since G47: all of the sample's laboratories (or Sections.ViewAll) to list and download, some to list only, none to see nothing [src: backend/MicroLIMS.Application/Services/ArchivedRecordAccessService.cs]. Archived copies of media and cryovials have no scope check. Download is not audited.
+- **Why it matters:** Users cannot trace, for example, a discussion or a user change.
+- **Needs confirmation:** Intended trace scope; whether media and cryovial archives need laboratory scope and whether archive downloads should be audited.
 - **Who or what:** Product owner; QA.
 
 ### GAP-109 Partly read platform screens and services (RESOLVED in Phase 3: all five items read; see BR-DASH-007, BR-USERS-010, BR-USERS-014, BR-ERR-005 and the Attention Required rows under SCR-DASH-002)

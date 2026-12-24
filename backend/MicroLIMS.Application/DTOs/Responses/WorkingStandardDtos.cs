@@ -25,7 +25,10 @@ public record WorkingStandardQualificationDto(
     string? PreparedByUserName, DateTime? PreparedAt, string? ReviewedByUserName, DateTime? ReviewedAt,
     string? ApprovedByUserName, DateTime? ApprovedAt, string? RejectedByUserName, DateTime? RejectedAt,
     string? RejectReason, string? ReturnReason,
-    WorkingStandardRunLinkDto? Run, List<WorkingStandardDocumentDto> Documents, List<int> RunEvidenceIds);
+    WorkingStandardRunLinkDto? Run, List<WorkingStandardDocumentDto> Documents, List<int> RunEvidenceIds,
+    // The signatures this qualification itself carries (prepared, reviewed, approved, rejected), as recorded at signing
+    // (snapshot printed name, username, role, UTC instant, meaning), in signing order. Never resolved from the current user.
+    List<SignatureDto> Signatures);
 public record WorkingStandardLotDto(
     int MaterialId, string Code, string MaterialName, string BatchNumber, string MasterEntryCode,
     decimal? PotencyPercent, decimal? MoisturePercent, decimal QuantityRemaining, DateTime? ExpiryDate,

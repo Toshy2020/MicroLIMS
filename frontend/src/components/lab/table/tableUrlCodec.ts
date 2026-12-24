@@ -12,6 +12,11 @@ export interface TableState {
 export interface CodecOptions {
   defaults?: Partial<TableState>;
   prefix?: string;
+  /**
+   * URL query parameter names owned by the hosting page (for example, ?sample=<id>)
+   * that decodeState should ignore instead of reporting in `skipped`.
+   */
+  ignoreParams?: readonly string[];
 }
 
 export interface DecodedTableState {
@@ -118,9 +123,10 @@ export function encodeState(
 export function decodeState(
   def: TableDefinition,
   p: URLSearchParams,
-  options?: Pick<CodecOptions, "prefix">
+  options?: Pick<CodecOptions, "prefix" | "ignoreParams">
 ): DecodedTableState {
   const prefix = options?.prefix;
+  const ignored = options?.ignoreParams ? new Set(options.ignoreParams) : null;
   const state: Partial<TableState> = {};
   let page = 1;
   let viewId: number | null = null;
@@ -141,6 +147,10 @@ export function decodeState(
     }
 
     const key = prefix ? rawKey.slice(prefix.length + 1) : rawKey;
+
+    if (ignored && (ignored.has(rawKey) || ignored.has(key))) {
+      continue;
+    }
 
     if (key === "q") {
       const val = p.get(rawKey);

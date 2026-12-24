@@ -274,7 +274,7 @@ export function RoleDetailPage() {
                     primary={u.fullName}
                     secondary={`@${u.username}${u.email ? ` · ${u.email}` : ""}`}
                   />
-                  <ToneBadge tone={u.isActive ? "notDetected" : "pending"} label={u.isActive ? t("common.active") : t("common.disabled")} />
+                  <ToneBadge tone={u.isActive ? "notDetected" : "pending"} shape={u.isActive ? "done" : "ended"} label={u.isActive ? t("common.active") : t("common.disabled")} />
                 </ListItem>
               </Box>
             ))}

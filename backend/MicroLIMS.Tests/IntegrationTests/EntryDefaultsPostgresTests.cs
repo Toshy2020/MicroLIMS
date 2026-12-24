@@ -316,7 +316,8 @@ public class EntryDefaultsPostgresTests
         int startedByUserId,
         int? mediaId,
         int? incubatorEquipmentId,
-        DateTime startedAt)
+        DateTime startedAt,
+        DateTime? completedAt = null)
     {
         var inc = new Incubation
         {
@@ -326,7 +327,8 @@ public class EntryDefaultsPostgresTests
             MediaId = mediaId,
             IncubatorEquipmentId = incubatorEquipmentId,
             StartedByUserId = startedByUserId,
-            StartedAt = startedAt
+            StartedAt = startedAt,
+            CompletedAt = completedAt
         };
         db.Incubations.Add(inc);
         await db.SaveChangesAsync();
@@ -358,7 +360,9 @@ public class EntryDefaultsPostgresTests
             testOrderId = order.Id;
             stepMediaId = stepMedia.Id;
 
-            await NewIncubationRecordAsync(arrange, order.Id, me.Id, myLot.Id, myInc.Id, NowUtc.AddHours(-2));
+            // My start is closed before the other user starts the same step again: an order has at most one open
+            // incubation per step (G45), so two open rows for one step is not a state the application can reach.
+            await NewIncubationRecordAsync(arrange, order.Id, me.Id, myLot.Id, myInc.Id, NowUtc.AddHours(-2), completedAt: NowUtc.AddHours(-1));
             // Another user started an incubation MORE recently with a different incubator & lot:
             await NewIncubationRecordAsync(arrange, order.Id, other.Id, otherLot.Id, otherInc.Id, NowUtc.AddMinutes(-15));
         }

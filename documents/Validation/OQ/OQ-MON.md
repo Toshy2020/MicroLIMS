@@ -6,7 +6,7 @@ Use isolated qualification records and retain evidence under the assigned execut
 
 ## Acceptance criteria on hold
 
-Hold cross-laboratory authority and generator/approver segregation (CONF-072, CONF-073), disposition of rejected or alert-only occurrences (CONF-070), and batch closure under shared signatures (CONF-071).
+Hold cross-laboratory authority (CONF-072, CONF-073), disposition of rejected or alert-only occurrences (CONF-070), and batch closure under shared signatures (CONF-071).
 
 ### OQ-MON-01
 
@@ -23,6 +23,7 @@ Hold cross-laboratory authority and generator/approver segregation (CONF-072, CO
 | 1 | In Monitoring Plan > Plan, compare view-only, manage and approve access. Use Generate draft with the approved frequency, calendar and go-live fixtures. Inspect the draft. | Access follows each permission. The draft lists unplannable targets with reasons and the proposed windows reconcile to the working calendar, tolerances and go-live date. | | | |
 | 2 | For a year with an approved plan, inspect preview changes for added, removed and moved targets, including started and manually adjusted occurrences. Attempt approval without a reason, with invalid credentials and after changing master data that changes which occurrences must be added. | Started and manually adjusted occurrences are preserved. Missing reason, invalid credentials and a stale draft cannot put the revision into effect. | | | |
 | 3 | Generate a fresh draft and approve it as an eligible signer with a reason. Compare the active revision and occurrence history to the preview. | The signed revision takes effect, applies only eligible changes and retains the approval evidence. | | | |
+| 4 | As the user who generated the current draft, who also holds the approve permission, attempt to approve it with valid credentials and a reason. Then, as a different user with the approve permission, approve the same draft. | The generator is refused with "The plan must be approved by someone other than the person who generated it." (`Monitoring.PlanApprovalRequiresDifferentUser`) and the draft stays unapproved with no signature. The different approver succeeds and the signed revision takes effect. (CONF-253) | | | |
 
 **Actual result:**
 

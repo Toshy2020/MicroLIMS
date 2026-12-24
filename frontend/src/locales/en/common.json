@@ -28,12 +28,18 @@
     "chapterNotFound": "Chapter not found"
   },
   "nav": {
-    "sectionNotAvailable": "Section not available"
+    "sectionNotAvailable": "Section not available",
+    "sectionNotAvailableBody": "You have no pages in this section.",
+    "sectionPageCount_one": "{{count}} page you can open here",
+    "sectionPageCount_other": "{{count}} pages you can open here",
+    "overviewPages": "Overview pages"
   },
   "dialog": {
     "close": "Close",
     "closeDialog": "Close dialog",
-    "confirmTitle": "Confirm"
+    "confirmTitle": "Confirm",
+    "noAnswerWarning": "No answer from the server yet. The record may already be saved. You can keep waiting, or reload the page and check the record before you try again.",
+    "reloadPage": "Reload page"
   },
   "table": {
     "sortBy": "Sort by",
@@ -351,7 +357,12 @@
       "clearSearch": "Clear search",
       "resultCount_one": "{{count}} result",
       "resultCount_other": "{{count}} results",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "reset": "Reset",
+      "searchRegion": "Search and filter"
+    },
+    "detailTable": {
+      "emptyTitle": "No records"
     },
     "criteriaCard": {
       "title": "Acceptance criteria",
@@ -970,5 +981,30 @@
     "appendixImageAlt": "Plate photo {{id}}",
     "noRecordedPhotos": "No photos recorded.",
     "readingsWithPhotos": "{{withPhotos}} of {{total}} readings with photos"
+  },
+  "scope": {
+    "laboratoryLabel": "Laboratory: {{name}}",
+    "laboratorySelectLabel": "Laboratory",
+    "areaLabel": "Area: {{area}}",
+    "areas": {
+      "fp": "FP",
+      "rmpm": "RM & PM"
+    },
+    "allAssigned": "All assigned laboratories",
+    "allLabs": "All laboratories",
+    "unavailableTitle": "Laboratory scope not available",
+    "unavailableDescription": "The laboratory \"<ltr>{{code}}</ltr>\" is not available for your account. Choose one of your available laboratories below.",
+    "emptyTitle": "No laboratory sections assigned",
+    "emptyDescription": "Your account is not assigned to any laboratory section. Contact your administrator if you need access.",
+    "errorTitle": "Could not load laboratory sections",
+    "errorDescription": "The list of available laboratories could not be loaded. No data has been requested for a guessed laboratory.",
+    "refreshError": "Could not refresh laboratory sections. Showing the last loaded list.",
+    "retry": "Retry",
+    "chooseLab": "Open {{name}}",
+    "refusedTitle": "Access to this laboratory was refused",
+    "refusedFallback": "You no longer have access to this laboratory. Old rows and actions have been cleared.",
+    "discardTitle": "Discard unsaved changes?",
+    "discardMessage": "Your unsaved changes will be lost if you leave this page.",
+    "discardConfirm": "Discard changes"
   }
 }

@@ -12,6 +12,11 @@ public class Incubation
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }
 
+    // The sample locations a session confirmatory start covers (G45 item 11); empty for every other incubation and for
+    // session confirmatory starts made before this list existed.
+    public List<IncubationLocation> CoveredLocations { get; set; } = new();
+    public List<IncubationMedium> ConfirmatoryMedia { get; set; } = new();
+
     // Who closed this incubation window - the analyst who recorded the
     // reading/result/observation that set CompletedAt above. Distinct from
     // StartedByUserId, since the person reading a plate is often not the

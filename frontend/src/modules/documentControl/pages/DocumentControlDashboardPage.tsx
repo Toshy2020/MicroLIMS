@@ -3,15 +3,14 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { getErrorMessage } from "../../../utils/errorMessage";
+import { useFocusPageHeading } from "../../../hooks/useFocusHeading";
 import {
   Box,
   Typography,
   Paper,
   Button,
-  Card,
-  CardContent,
-  CardActionArea,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -19,10 +18,10 @@ import {
   TableHead,
   TableRow,
   Chip,
-  Alert,
-  CircularProgress,
   useTheme
 } from "@mui/material";
+import { KpiStrip } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import AddIcon from "@mui/icons-material/Add";
 import LibraryBooksOutlinedIcon from "@mui/icons-material/LibraryBooksOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
@@ -42,6 +41,7 @@ import { RegisterDocumentDialog } from "../components/RegisterDocumentDialog";
 import { ReassignmentsButton } from "../components/ReassignmentsButton";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
+import { canQueryDocumentAudit } from "../../../routes/documentAuditAccess";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import type {
   DocumentMasterSummaryDto,
@@ -53,13 +53,19 @@ export function DocumentControlDashboardPage() {
   const { t } = useTranslation("documentControl");
   const theme = useTheme();
   const navigate = useNavigate();
-  const { permissions } = useAuth();
+  const { role, permissions } = useAuth();
   // Mirrors CanRegisterDocumentMasterAsync; the server check is the control.
   // Registration is permission-based on the server (CanRegisterDocumentMasterAsync).
   const canRegister = permissions.includes(PERMISSIONS.DOCUMENTS_REGISTER);
+  const canViewAudit = canQueryDocumentAudit(role, permissions);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [libLoading, setLibLoading] = useState(true);
+  const [libError, setLibError] = useState<{ err: unknown } | null>(null);
+  const [libReloadKey, setLibReloadKey] = useState(0);
+
+  const [auditLoading, setAuditLoading] = useState(canViewAudit);
+  const [auditError, setAuditError] = useState<{ err: unknown } | null>(null);
+  const [auditReloadKey, setAuditReloadKey] = useState(0);
 
   // Stats
   const [totalMasters, setTotalMasters] = useState(0);
@@ -75,15 +81,36 @@ export function DocumentControlDashboardPage() {
 
   const [registerOpen, setRegisterOpen] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
+  const readyKey = libLoading ? "loading" : libError !== null ? `error:${libReloadKey}` : `ready:${libReloadKey}`;
+  const requestFocusHeading = useFocusPageHeading(readyKey);
 
-    Promise.all([
-      documentControlService.getLibrary({ pageSize: 100, includeCancelledAndVoided: true }),
-      documentControlService.searchAudit({ pageSize: 5 })
-    ])
-      .then(([libRes, auditRes]) => {
+  const retryLib = () => {
+    requestFocusHeading();
+    setLibReloadKey((k) => k + 1);
+  };
+
+  const retryAudit = () => setAuditReloadKey((k) => k + 1);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLibLoading(true);
+    setLibError(null);
+    setRecentDocs([]);
+    setTotalMasters(0);
+    setEffectiveCount(0);
+    setDraftCount(0);
+    setVoidCount(0);
+    setFilesPendingCount(0);
+    setOverdueCount(0);
+
+    documentControlService
+      .getLibrary({ pageSize: 100, includeCancelledAndVoided: true })
+      .then((libRes) => {
+        if (cancelled) return;
+        if (!libRes || !Array.isArray(libRes.items)) {
+          setLibError({ err: new Error("Invalid library response") });
+          return;
+        }
         const items = libRes.items;
         const now = new Date();
         // FS-1a-173: cancelled and voided records are excluded by default from
@@ -95,7 +122,6 @@ export function DocumentControlDashboardPage() {
         // documentStatusDisplay.ts), so a master whose newest revision is
         // Cancelled cannot be excluded client-side yet.
         setRecentDocs(items.filter((d) => d.recordStatus === "Active").slice(0, 5));
-        setRecentAudit(auditRes.items);
 
         setTotalMasters(libRes.totalCount);
         setEffectiveCount(items.filter((d) => d.currentEffectiveRevisionId != null && d.recordStatus === "Active").length);
@@ -108,12 +134,55 @@ export function DocumentControlDashboardPage() {
         setOverdueCount(items.filter((d) => d.currentEffectiveRevisionId != null && d.recordStatus === "Active" && d.nextReviewDate != null && new Date(d.nextReviewDate) < now).length);
       })
       .catch((err: unknown) => {
-        setError(serverMessage(err) ?? getErrorMessage(err, t("dashboard.loadError")));
+        if (cancelled) return;
+        setLibError({ err });
       })
       .finally(() => {
-        setLoading(false);
+        if (cancelled) return;
+        setLibLoading(false);
       });
-  }, [t]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [libReloadKey]);
+
+  useEffect(() => {
+    if (!canViewAudit) {
+      setAuditLoading(false);
+      setAuditError(null);
+      setRecentAudit([]);
+      return;
+    }
+
+    let cancelled = false;
+    setAuditLoading(true);
+    setAuditError(null);
+    setRecentAudit([]);
+
+    documentControlService
+      .searchAudit({ pageSize: 5 })
+      .then((auditRes) => {
+        if (cancelled) return;
+        if (!auditRes || !Array.isArray(auditRes.items)) {
+          setAuditError({ err: new Error("Invalid audit response") });
+          return;
+        }
+        setRecentAudit(auditRes.items);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setAuditError({ err });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setAuditLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewAudit, auditReloadKey]);
 
   return (
     <Box sx={{ pb: 4 }}>
@@ -152,174 +221,109 @@ export function DocumentControlDashboardPage() {
         </Box>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {!libLoading && libError !== null && (
+        <LoadErrorAlert
+          message={getErrorMessage(libError.err, t("dashboard.loadError"))}
+          onRetry={retryLib}
+          sx={{ mb: 3 }}
+        />
+      )}
 
       {/* KPI Cards */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(6, 1fr)" }, gap: 2, mb: 4 }}>
-        {/* Total Documents */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.totalDocuments")}
-                </Typography>
-                <LibraryBooksOutlinedIcon color="primary" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "text.primary" }}>
-                {loading ? <CircularProgress size={24} /> : totalMasters}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+      {libError === null && (
+      <KpiStrip
+        loading={libLoading}
+        columns={{ xs: 1, sm: 2, md: 3, lg: 6 }}
+        tiles={[
+          {
+            id: "totalDocuments",
+            label: t("dashboard.kpis.totalDocuments"),
+            value: totalMasters,
+            icon: <LibraryBooksOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.inSystemCatalog")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Effective Documents */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.effectiveRecords")}
-                </Typography>
-                <CheckCircleOutlineOutlinedIcon color="success" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "success.main" }}>
-                {loading ? <CircularProgress size={24} /> : effectiveCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "effectiveRecords",
+            label: t("dashboard.kpis.effectiveRecords"),
+            value: effectiveCount,
+            tone: "notDetected",
+            icon: <CheckCircleOutlineOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.activeAndReleased")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Overdue Reviews */}
-        <Card sx={{ bgcolor: overdueCount > 0 ? "error.50" : "background.paper", border: "1px solid", borderColor: overdueCount > 0 ? "error.main" : "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography variant="caption" color={overdueCount > 0 ? "error.main" : "text.secondary"} sx={{ fontWeight: 700, textTransform: "uppercase" }}>
-                  {t("dashboard.kpis.reviewOverdue")}
-                </Typography>
-                <WarningAmberOutlinedIcon color="error" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "error.main" }}>
-                {loading ? <CircularProgress size={24} /> : overdueCount}
-              </Typography>
-              <Typography variant="caption" color={overdueCount > 0 ? "error.main" : "text.secondary"}>
+            )
+          },
+          {
+            id: "reviewOverdue",
+            label: t("dashboard.kpis.reviewOverdue"),
+            value: overdueCount,
+            tone: "detected",
+            icon: <WarningAmberOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{ color: overdueCount > 0 ? theme.custom.status.detected.text : "text.secondary", display: "block" }}
+              >
                 {overdueCount > 0 ? t("dashboard.kpis.actionRequired") : t("dashboard.kpis.allCurrent")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Draft Revisions */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.draftRevisions")}
-                </Typography>
-                <EditNoteOutlinedIcon color="info" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "info.main" }}>
-                {loading ? <CircularProgress size={24} /> : draftCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "draftRevisions",
+            label: t("dashboard.kpis.draftRevisions"),
+            value: draftCount,
+            tone: "info",
+            icon: <EditNoteOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.pendingPublication")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* File Upload Pending */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.filePending")}
-                </Typography>
-                <PendingActionsOutlinedIcon color="warning" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "warning.main" }}>
-                {loading ? <CircularProgress size={24} /> : filesPendingCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "filePending",
+            label: t("dashboard.kpis.filePending"),
+            value: filesPendingCount,
+            tone: "inconclusive",
+            icon: <PendingActionsOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.noPdfAttached")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-
-        {/* Void Records */}
-        <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-          <CardActionArea onClick={() => navigate("/document-control/library")}>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 700,
-                    textTransform: "uppercase"
-                  }}>
-                  {t("dashboard.kpis.voidedMasters")}
-                </Typography>
-                <BlockOutlinedIcon color="error" fontSize="small" />
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: "error.main" }}>
-                {loading ? <CircularProgress size={24} /> : voidCount}
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+            )
+          },
+          {
+            id: "voidedMasters",
+            label: t("dashboard.kpis.voidedMasters"),
+            value: voidCount,
+            tone: "detected",
+            icon: <BlockOutlinedIcon />,
+            to: "/document-control/library",
+            footer: (
+              <Typography component="span" variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                 {t("dashboard.kpis.retiredRecords")}
               </Typography>
-            </CardContent>
-          </CardActionArea>
-        </Card>
-      </Box>
+            )
+          }
+        ]}
+      />
+      )}
 
       {/* Main Content: Recent Documents & Recent Audit Activity */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "7fr 5fr" }, gap: 3 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: libError === null && !libLoading ? "7fr 5fr" : "1fr" }, gap: 3 }}>
         {/* Recent Documents Table */}
+        {libError === null && !libLoading && (
         <Paper sx={{ p: 2.5 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
@@ -395,9 +399,10 @@ export function DocumentControlDashboardPage() {
             </Table>
           </TableContainer>
         </Paper>
+        )}
 
         {/* Recent Audit Activity */}
-        <Paper sx={{ p: 2.5 }}>
+        <Paper sx={{ p: 2.5 }} aria-busy={auditLoading ? true : undefined}>
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <HistoryOutlinedIcon color="primary" fontSize="small" />
@@ -405,70 +410,91 @@ export function DocumentControlDashboardPage() {
                 {t("dashboard.recentAudit.title")}
               </Typography>
             </Box>
-            <Button
-              size="small"
-              endIcon={<ArrowForwardIcon />}
-              onClick={() => navigate("/document-control/audit")}
-            >
-              {t("dashboard.recentAudit.allEvents")}
-            </Button>
+            {canViewAudit && (
+              <Button
+                size="small"
+                endIcon={<ArrowForwardIcon />}
+                onClick={() => navigate("/document-control/audit")}
+              >
+                {t("dashboard.recentAudit.allEvents")}
+              </Button>
+            )}
           </Box>
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            {recentAudit.map((log) => (
-              <Box
-                key={log.id}
-                sx={{
-                  p: 1.5,
-                  borderRadius: 1,
-                  bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.50",
-                  border: "1px solid",
-                  borderColor: "divider",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 0.5
-                }}
-              >
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
-                    {log.actionCode || log.action}
-                  </Typography>
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {formatDateTimeWithTimeZone(log.timestamp)}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    <Trans
-                      i18nKey="dashboard.recentAudit.byUser"
-                      ns="documentControl"
-                      values={{ user: log.userName || t("common.system") }}
-                      components={{ strong: <strong /> }}
-                    />
-                  </Typography>
-                  <Chip label={log.actionCategory} size="small" variant="outlined" sx={compactChipSx} />
-                </Box>
-                {log.reason && (
-                  <Typography variant="caption" sx={{ fontStyle: "italic", color: "text.secondary" }}>
-                    "{log.reason}"
+            {!canViewAudit ? (
+              <Typography variant="caption" sx={{ color: "text.secondary", py: 3, textAlign: "center" }}>
+                {t("dashboard.recentAudit.restricted")}
+              </Typography>
+            ) : auditLoading ? (
+              <>
+                <Skeleton variant="rounded" height={56} />
+                <Skeleton variant="rounded" height={56} />
+                <Skeleton variant="rounded" height={56} />
+              </>
+            ) : auditError !== null ? (
+              <LoadErrorAlert
+                message={getErrorMessage(auditError.err, t("dashboard.recentAudit.loadError"))}
+                onRetry={retryAudit}
+              />
+            ) : (
+              <>
+                {recentAudit.map((log) => (
+                  <Box
+                    key={log.id}
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 1,
+                      bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.50",
+                      border: "1px solid",
+                      borderColor: "divider",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 0.5
+                    }}
+                  >
+                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
+                        {log.actionCode || log.action}
+                      </Typography>
+                      <Typography variant="caption" sx={{
+                        color: "text.secondary"
+                      }}>
+                        {formatDateTimeWithTimeZone(log.timestamp)}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <Typography variant="caption" sx={{
+                        color: "text.secondary"
+                      }}>
+                        <Trans
+                          i18nKey="dashboard.recentAudit.byUser"
+                          ns="documentControl"
+                          values={{ user: log.userName || t("common.system") }}
+                          components={{ strong: <strong /> }}
+                        />
+                      </Typography>
+                      <Chip label={log.actionCategory} size="small" variant="outlined" sx={compactChipSx} />
+                    </Box>
+                    {log.reason && (
+                      <Typography variant="caption" sx={{ fontStyle: "italic", color: "text.secondary" }}>
+                        "{log.reason}"
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+                {recentAudit.length === 0 && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: "text.secondary",
+                      py: 3,
+                      textAlign: "center"
+                    }}>
+                    {t("dashboard.recentAudit.empty")}
                   </Typography>
                 )}
-              </Box>
-            ))}
-            {recentAudit.length === 0 && (
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  py: 3,
-                  textAlign: "center"
-                }}>
-                {t("dashboard.recentAudit.empty")}
-              </Typography>
+              </>
             )}
           </Box>
         </Paper>

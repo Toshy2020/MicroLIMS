@@ -23,11 +23,12 @@ import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import SubdirectoryArrowRightIcon from "@mui/icons-material/SubdirectoryArrowRight";
 import { Chip } from "@mui/material";
 import { SampleRecord, TestOrderSummary } from "../types/receivingTypes";
-import { CategoryBadge, CauseBadge, categoryLabel } from "../../../components/StatusBadge";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
+import { CategoryBadge, CauseBadge, Pill, ToneBadge, categoryLabel } from "../../../components/StatusBadge";
 import { DirectionalIcon } from "../../../components/DirectionalIcon";
 import { Ltr } from "../../../components/Ltr";
 import { i18n as appI18n, useTranslation } from "../../../i18n";
-import { StatusTone } from "../../../theme/statusTokens";
+import { StatusTone, type StatusShape } from "../../../theme/statusTokens";
 import { TestStatusSummaryCell, testSummaryText } from "./TestStatusSummaryCell";
 import type { TFunction } from "i18next";
 import { SampleActionMenu } from "./SampleActionMenu";
@@ -61,6 +62,8 @@ export interface SampleRegisterTableProps {
   // localStorage key of this register's old column choice, read once into the table state and removed.
   legacyColumnsKey?: string;
   selectedSampleId?: number | null;
+  // Optional override to reveal TableToolbar's search box (default false so existing registers are unchanged).
+  showSearch?: boolean;
   // The checked samples; present only where a selection feeds grouped or bulk actions.
   selection?: RowSelection<number>;
   bulkActions?: BulkAction<string | number>[];
@@ -350,33 +353,31 @@ const SAMPLE_STATUS_TONES: Record<string, StatusTone> = {
   Voided: "pending"
 };
 
-function OverallSampleStatusBadge({ status }: { status: string }) {
-  const theme = useTheme();
-  const { t } = useTranslation("receiving");
-  const tone = SAMPLE_STATUS_TONES[status] ?? "pending";
-  const label = t(`register.sampleStatus.${status}`, { defaultValue: status });
-  const tokens = theme.custom.status[tone];
+const SAMPLE_STATUS_SHAPES: Partial<Record<string, StatusShape>> = {
+  UnderReview: "waiting",
+  UnderApproval: "waiting",
+  PendingReview: "waiting",
+  RetestRequested: "ended",
+  Cancelled: "ended",
+  Voided: "ended"
+};
 
-  return (
-    <Box
-      component="span"
-      sx={{
-        display: "inline-flex",
-        alignItems: "center",
-        px: 1.25,
-        py: 0.35,
-        borderRadius: 5,
-        fontSize: 12,
-        fontWeight: 700,
-        whiteSpace: "nowrap",
-        bgcolor: tokens.bg,
-        color: tokens.text,
-        border: `1px solid ${tokens.border}`
-      }}
-    >
-      {label}
-    </Box>
-  );
+function OverallSampleStatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation("receiving");
+  const label = t(`register.sampleStatus.${status}`, { defaultValue: status });
+  if (!Object.prototype.hasOwnProperty.call(SAMPLE_STATUS_TONES, status)) {
+    return (
+      <Pill
+        tone="pending"
+        outlined
+        wrap
+        icon={<HelpOutlineOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} aria-hidden="true" data-status-shape="unknown" />}
+      >
+        {label}
+      </Pill>
+    );
+  }
+  return <ToneBadge tone={SAMPLE_STATUS_TONES[status]} shape={SAMPLE_STATUS_SHAPES[status]} label={label} />;
 }
 
 export function SampleRegisterTable(props: SampleRegisterTableProps) {
@@ -397,6 +398,7 @@ function SampleRegisterTableInner({
   tableState,
   legacyColumnsKey,
   selectedSampleId,
+  showSearch = false,
   selection,
   bulkActions,
   serverTotal,
@@ -978,7 +980,7 @@ function SampleRegisterTableInner({
         empty={{ title: t("register.emptyTitle") }}
         tableKey={tableKey}
         tableState={tableState}
-        toolbar={<TableToolbar tableKey={tableKey} tableState={tableState} showSearch={false} />}
+        toolbar={<TableToolbar tableKey={tableKey} tableState={tableState} showSearch={showSearch} />}
         onRowClick={handleRowClick}
         rowSx={(sample) => rowSxFor(sample, 0)}
         trailingCell={{ label: t("register.actionsColumn"), render: renderActions }}

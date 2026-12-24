@@ -109,8 +109,8 @@
     "welcome": "Welcome back, {{name}}",
     "subtitleLab": "Your prioritized work in the {{lab}} for today.",
     "subtitle": "Your prioritized work for today.",
-    "partialPhyschem": "Some panels could not be loaded, so the throughput figures below may be incomplete.",
-    "partialMicro": "Some panels could not be loaded, so the incubation and throughput figures below may be incomplete.",
+    "partialPhyschem": "Some panels could not be loaded, so figures on this page may be missing or out of date.",
+    "partialMicro": "Some panels could not be loaded, so figures on this page may be missing or out of date.",
     "openMyWork": "Open My Work",
     "openMyWorkCount": "Open My Work ({{n}})",
     "workspace": "Open Testing Workspace"
@@ -243,12 +243,15 @@
     "title": "My Operational Performance",
     "onTimeRate": "On-Time Reading Rate",
     "completedVolume": "7-Day Completed Volume",
-    "activeOrders": "Active Assigned Orders"
+    "activeOrders": "Active Assigned Orders",
+    "noData": "No data",
+    "loadError": "Could not load performance metrics."
   },
   "completed": {
     "title": "Completed Today",
     "tests": "Tests Completed",
-    "media": "Media Lots Prepared"
+    "media": "Media Lots Prepared",
+    "loadError": "Could not load completed-today counts."
   },
   "gate": {
     "loadFailed": "Dashboard could not be loaded",
@@ -257,6 +260,7 @@
   "observation": {
     "title": "Incubation & Observation",
     "empty": "No active incubations running.",
+    "loadError": "Could not load active incubations.",
     "openWorkspace": "Open Workspace",
     "readyToRead": "{{count}} Ready to Read",
     "incubating": "{{count}} Incubating",

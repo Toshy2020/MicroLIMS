@@ -27,7 +27,7 @@
 
 ## 3. Label formats and configuration
 
-- Configure dimensions (`10` to `150` mm), layout (`Standard` or `Small`), and default copy count (`1` to `50`) in Laboratory Configuration -> Label Formats for each record type using actual site label stock specifications.
+- Configure dimensions (`10` to `150` mm), layout (`Standard` or `Small`), and default copy count (`1` to `50`) in **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Label Formats** for each record type using actual site label stock specifications.
 - Print generated label PDFs at **100% actual size** (no browser "fit to page" scaling) so barcode module widths (`0.25` mm minimum) and quiet zones (`10X` ends for Code 128; `1X` perimeter for Data Matrix) remain scannable.
 - Once a label has been printed for an Equipment asset, its inventory code is locked in MicroLIMS and cannot be edited.
 

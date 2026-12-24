@@ -58,6 +58,11 @@ public class PathogenMultiLocationConfirmationTests
             PreparedAt = DateTime.UtcNow.AddDays(-5)
         };
         db.Media.Add(xldMedia);
+        db.Media.Add(new Media
+        {
+            Id = 22, MaterialId = 102, Material = tsiMat, LotNumber = "TSI-LOT-01", Status = MediaStatus.Prepared, IsReleasedForUse = true,
+            ExpiryDate = DateTime.UtcNow.AddMonths(2), PreparedAt = DateTime.UtcNow.AddDays(-5)
+        });
 
         // Seed Incubator
         // Laboratory Configuration equipment; set point inside the
@@ -287,7 +292,7 @@ public class PathogenMultiLocationConfirmationTests
             TestOrderId: orderId,
             LocationIds: new List<int> { locIds[0] }, // loc0 is NOT eligible
             MediaMaterialIds: new List<int> { 101, 102 },
-            MediaLotIds: null,
+            MediaLotIds: new List<int> { 21, 22 },
             IncubatorEquipmentId: 10,
             IncubationStartUtc: DateTime.UtcNow);
 
@@ -345,7 +350,7 @@ public class PathogenMultiLocationConfirmationTests
             TestOrderId: orderId,
             LocationIds: new List<int> { locIds[1] },
             MediaMaterialIds: new List<int> { 101, 102 },
-            MediaLotIds: null,
+            MediaLotIds: new List<int> { 21, 22 },
             IncubatorEquipmentId: 10,
             IncubationStartUtc: start), userId: 5);
 
@@ -375,7 +380,7 @@ public class PathogenMultiLocationConfirmationTests
                 TestOrderId: orderId,
                 LocationIds: new List<int> { locIds[1] },
                 MediaMaterialIds: new List<int> { 101, 102 },
-                MediaLotIds: null,
+                MediaLotIds: new List<int> { 21, 22 },
                 IncubatorEquipmentId: 10,
                 IncubationStartUtc: DateTime.UtcNow), userId: 5));
 
@@ -406,7 +411,7 @@ public class PathogenMultiLocationConfirmationTests
             TestOrderId: orderId,
             LocationIds: new List<int> { locIds[1], locIds[2] },
             MediaMaterialIds: new List<int> { 101, 102 },
-            MediaLotIds: null,
+            MediaLotIds: new List<int> { 21, 22 },
             IncubatorEquipmentId: 10,
             IncubationStartUtc: DateTime.UtcNow), userId: 5);
 

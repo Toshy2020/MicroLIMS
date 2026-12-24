@@ -55,6 +55,8 @@ public static partial class MessageCodes
     public const string StandardSubmitterCannotRejectAtApproval = "Standard.SubmitterCannotRejectAtApproval";
     public const string StandardSubmitterCannotRejectAtReview = "Standard.SubmitterCannotRejectAtReview";
     public const string StandardSubmitterCannotReview = "Standard.SubmitterCannotReview";
+    public const string StandardSubmitterCannotReturn = "Standard.SubmitterCannotReturn";
+    public const string StandardSubmitterNotRecorded = "Standard.SubmitterNotRecorded";
     public const string StandardTestResponsePositive = "Standard.TestResponsePositive";
 
     private static Dictionary<string, string[]> StandardParameters() => new()
@@ -111,6 +113,8 @@ public static partial class MessageCodes
         [StandardSubmitterCannotRejectAtApproval] = [],
         [StandardSubmitterCannotRejectAtReview] = [],
         [StandardSubmitterCannotReview] = [],
+        [StandardSubmitterCannotReturn] = [],
+        [StandardSubmitterNotRecorded] = [],
         [StandardTestResponsePositive] = [],
     };
 }

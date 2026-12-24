@@ -55,6 +55,7 @@ export function AddMediaProductDialog({ open, onClose, onSuccess }: AddMediaProd
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       title={t("media.addProductDialog.title")}
       onClose={onClose}
       maxWidth="xs"

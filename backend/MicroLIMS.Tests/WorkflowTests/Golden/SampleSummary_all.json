@@ -1136,7 +1136,8 @@
       "CoaAvailable": true,
       "ClosedByName": null,
       "ClosedAt": null,
-      "CloseReason": null
+      "CloseReason": null,
+      "Signatures": []
     },
     {
       "SectionId": 2,
@@ -1153,7 +1154,8 @@
       "CoaAvailable": false,
       "ClosedByName": "Bob Reviewer",
       "ClosedAt": "2026-03-09T15:00:00Z",
-      "CloseReason": "Closed with the sample."
+      "CloseReason": "Closed with the sample.",
+      "Signatures": []
     }
   ],
   "AllSectionsVisible": true,

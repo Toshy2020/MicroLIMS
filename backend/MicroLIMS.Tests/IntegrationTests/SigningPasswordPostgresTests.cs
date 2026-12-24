@@ -39,6 +39,9 @@ public class SigningPasswordPostgresTests
     private const string StrongPassword = "SigningPassword1!";
     private const string SecondStrongPassword = "SigningPassword2!";
     private const string LocalPassword = "LocalUserPass1!";
+    // No sample has this id. The class shares its database with others, where a small id can be a real sample that is
+    // voided, and a voided sample refuses a signature (G88).
+    private const int UnusedSampleId = 2_000_000_042;
     private const string JwtSigningKey =
         "MDEyMzQ1Njc4OUFCQ0RFRjAxMjM0NTY3ODlBQkNERUYwMTIzNDU2Nzg5QUJDREVGMDEyMzQ1Njc4OUFCQ0RFRg==";
 
@@ -319,7 +322,7 @@ public class SigningPasswordPostgresTests
                 StrongPassword,
                 SignatureMeaning.Reviewed,
                 "Sample",
-                42,
+                UnusedSampleId,
                 "Receiving sample",
                 "127.0.0.1");
             await signDb.SaveChangesAsync();
@@ -328,7 +331,7 @@ public class SigningPasswordPostgresTests
 
         await using var assertDb = _fixture.CreateDbContext();
         Assert.True(await assertDb.ElectronicSignatures.AsNoTracking()
-            .AnyAsync(s => s.UserId == dirUser.Id && s.EntityType == "Sample" && s.EntityId == 42));
+            .AnyAsync(s => s.UserId == dirUser.Id && s.EntityType == "Sample" && s.EntityId == UnusedSampleId));
     }
 
     [PostgresFact]
@@ -347,7 +350,7 @@ public class SigningPasswordPostgresTests
                     StrongPassword,
                     SignatureMeaning.Reviewed,
                     "Sample",
-                    99,
+                    UnusedSampleId,
                     "Attempt before signing password set",
                     "127.0.0.1"));
         }
@@ -389,7 +392,7 @@ public class SigningPasswordPostgresTests
             LocalPassword,
             SignatureMeaning.Reviewed,
             "Sample",
-            77,
+            UnusedSampleId,
             "Signed with kept password",
             "127.0.0.1");
         await assertDb.SaveChangesAsync();

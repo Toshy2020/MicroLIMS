@@ -92,7 +92,24 @@ public sealed class OosGate(IMicroLimsDbContext db, OosOpeningRule rule)
                 "A certificate cannot be issued because the signed retest plan does not name the reportable retest.").ThrowIfRefused();
     }
 
-    private IQueryable<OosInvestigation> Covering(int sampleId, int? sectionId)
+    // G88: the number of an open investigation that stops a sample from being voided: one the gate counts as covering
+    // the sample (kind Oos), or an open excursion investigation raised on the sample itself, which could never be
+    // concluded once the sample is read only.
+    internal static async Task<string?> FirstOpenNumberForVoidAsync(IMicroLimsDbContext db, int sampleId, CancellationToken ct)
+    {
+        var number = await FirstOpenNumberAsync(Covering(db, sampleId, sectionId: null), ct);
+        if (number is not null) return number;
+        return await db.OosInvestigations.AsNoTracking()
+            .Where(i => i.SampleId == sampleId && i.Status != OosInvestigationStatus.Concluded)
+            .OrderBy(i => i.Id).Select(i => i.Number).FirstOrDefaultAsync(ct);
+    }
+
+    internal static ActionCheck InvestigationOpenToVoid(string number) =>
+        ActionCheck.No(MessageCodes.OosInvestigationOpen, $"OOS investigation {number} is open.", NumberParameter(number));
+
+    private IQueryable<OosInvestigation> Covering(int sampleId, int? sectionId) => Covering(db, sampleId, sectionId);
+
+    private static IQueryable<OosInvestigation> Covering(IMicroLimsDbContext db, int sampleId, int? sectionId)
     {
         var orders = db.TestOrders.Where(o => o.SampleId == sampleId);
         var investigations = db.OosInvestigations.AsNoTracking().Where(i => i.Kind == OosInvestigationKind.Oos);

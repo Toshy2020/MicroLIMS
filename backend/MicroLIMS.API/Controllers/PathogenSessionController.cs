@@ -1,5 +1,4 @@
 using MicroLIMS.Shared.Exceptions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.Application.Interfaces;
@@ -50,10 +49,6 @@ public class PathogenSessionController : ControllerBase
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
         }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
-        }
     }
 
     [HttpPost("{sampleId:int}/save-matrix")]
@@ -68,10 +63,6 @@ public class PathogenSessionController : ControllerBase
         catch (WorkflowStepException ex)
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
-        }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
         }
     }
 
@@ -88,25 +79,14 @@ public class PathogenSessionController : ControllerBase
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
         }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
-        }
     }
 
     [HttpGet("{sampleId:int}/eligible-confirmations")]
     public async Task<IActionResult> GetEligibleConfirmations(int sampleId, [FromQuery] int? testOrderId = null)
     {
         await _scopeService.EnsurePathogenSampleAccessAsync(CurrentUserId, sampleId, access: SectionAccess.Read);
-        try
-        {
-            var eligible = await _sessionService.GetEligibleLocationsForConfirmationAsync(sampleId, testOrderId);
-            return Ok(ApiResponse<List<EligibleLocationForConfirmationDto>>.Ok(eligible));
-        }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
-        }
+        var eligible = await _sessionService.GetEligibleLocationsForConfirmationAsync(sampleId, testOrderId);
+        return Ok(ApiResponse<List<EligibleLocationForConfirmationDto>>.Ok(eligible));
     }
 
     [HttpPost("{sampleId:int}/start-confirmatory-setup")]
@@ -121,10 +101,6 @@ public class PathogenSessionController : ControllerBase
         catch (WorkflowStepException ex)
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
-        }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
         }
     }
 
@@ -141,10 +117,6 @@ public class PathogenSessionController : ControllerBase
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
         }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
-        }
     }
 
     [HttpPost("{sampleId:int}/complete")]
@@ -159,10 +131,6 @@ public class PathogenSessionController : ControllerBase
         catch (WorkflowStepException ex)
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
-        }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException and not OperationCanceledException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
         }
     }
 
@@ -181,10 +149,6 @@ public class PathogenSessionController : ControllerBase
         catch (WorkflowStepException ex)
         {
             return BadRequest(ApiResponse<string>.Fail(ex.Message, new List<string> { ex.ErrorCode, ex.Message }));
-        }
-        catch (Exception ex) when (ex is not DbUpdateConcurrencyException and not NotFoundException and not BusinessRuleException)
-        {
-            return BadRequest(ApiResponse<string>.Fail(ex.Message));
         }
     }
 }

@@ -78,7 +78,7 @@ const createSample = (over: Partial<SampleSummary> = {}): SampleSummary => ({
       coaAvailable: false,
       closedByName: null,
       closedAt: null,
-      closeReason: null
+      closeReason: null, signatures: []
     }
   ],
   overallStatus: "InProgress",

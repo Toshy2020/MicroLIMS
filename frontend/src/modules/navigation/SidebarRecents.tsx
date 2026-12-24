@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Box, Collapse, List, ListItemButton, ListItemText, Tooltip, Typography } from "@mui/material";
+import { Box, Collapse, List, ListItemButton, ListItemText, Tooltip, Typography, useTheme } from "@mui/material";
 import HistoryIcon from "@mui/icons-material/History";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Ltr } from "../../components/Ltr";
@@ -22,6 +22,11 @@ const headerButtonSx = {
   bgcolor: "transparent",
   border: 0,
   p: 0.25,
+  minWidth: 24,
+  minHeight: 24,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
   color: "rgba(255, 255, 255, 0.85)",
   fontSize: 11,
   cursor: "pointer",
@@ -37,6 +42,8 @@ interface Row {
 // The five most recently opened records, newest first. The section is a display
 // aid: when the list cannot be loaded, or is empty, it is not shown at all.
 export function SidebarRecents({ collapsed, onNavigate }: SidebarRecentsProps) {
+  const theme = useTheme();
+  const rtl = theme.direction === "rtl";
   const { t } = useTranslation("navigation");
   const { items, failed, clear } = useRecentRecords();
   const openState = useUiState(RECENTS_OPEN_KEY);
@@ -97,7 +104,7 @@ export function SidebarRecents({ collapsed, onNavigate }: SidebarRecentsProps) {
             const label = r.title ? `${r.identifier} ${r.title}` : r.identifier;
             return (
               <Box key={`${r.recordType}:${r.recordId}`} component="li" sx={{ listStyle: "none" }}>
-                <Tooltip title={label} placement="right">
+                <Tooltip title={label} placement={rtl ? "left" : "right"}>
                   <ListItemButton
                     component={Link}
                     to={to}

@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 import { Fragment, useEffect, useState, type JSX } from "react";
 import { useParams } from "react-router-dom";
 import { Box, ToggleButtonGroup, ToggleButton, Alert, Stack, Typography } from "@mui/material";
@@ -24,6 +25,7 @@ import { SampleStabilityChip } from "../stability/SampleStabilityChip";
 import { dt, d, humanize } from "./SampleReportPage";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { PrintTypography } from "../../theme/PrintTypography";
 import { OosBanner } from "../oosTracking/components/OosBanner";
 import {
   oosInvestigationService,
@@ -56,12 +58,6 @@ const coaPrintStyles = `
   .no-print { display: none !important; }
 }
 `;
-
-function placeholderMeaning(summary: SampleSummary, meaning: string) {
-  if (meaning === "Closed") return "I am closing this laboratory's testing; it will not be resumed on this sample.";
-  if (meaning === summary.reviewSignature?.meaning) return summary.reviewSignature.meaningText;
-  return Object.values(summary.decisionSignatures ?? {}).find(entry => entry?.meaning === meaning)?.meaningText;
-}
 
 // A lab's section status while it's still in the testing/review/approval
 // pipeline - the "not final yet" set the CoA-unavailable screen reports
@@ -128,39 +124,97 @@ function renderSubHeaderRow(columns: CoaColumn[]) {
   return cells;
 }
 
-function lastSignatureByMeaning(signatures: SignatureTrailItem[], meaning: string): SignatureTrailItem | undefined {
-  for (let i = signatures.length - 1; i >= 0; i--) {
-    if (signatures[i].meaning === meaning) return signatures[i];
-  }
-  return undefined;
+// The decisions the certificate carries (CoA manual: review, approval, rejection, testing closure; a
+// retest or new-sample request is the section's recorded decision). Every recorded signature of these
+// meanings prints, in the server's signing order. Other meanings on the trail (for example
+// Responsibility) are not certificate decisions and stay on the sample report.
+const REVIEW_MEANING = "Reviewed";
+const DECISION_MEANINGS = new Set(["Approved", "Rejected", "TestingClosed", "RetestRequested", "NewSampleRequested"]);
+
+function certificateSignatures(signatures: SignatureTrailItem[]): SignatureTrailItem[] {
+  return signatures.filter((sig) => sig.meaning === REVIEW_MEANING || DECISION_MEANINGS.has(sig.meaning));
 }
 
-function SignatureBlock({
-  summary,
-  fallbackRole,
-  sig,
-  fallbackName,
-  fallbackAt,
-  fallbackMeaning
-}: {
-  summary: SampleSummary;
-  fallbackRole: string;
-  sig: SignatureTrailItem | undefined;
-  fallbackName: string | null;
-  fallbackAt: string | null;
-  fallbackMeaning?: string;
-}) {
-  const name = sig?.printedName ?? fallbackName;
-  const meaning = sig?.meaning ?? fallbackMeaning ?? (fallbackRole === "Reviewer" ? "Reviewed" : "Approved");
-  const statement = sig?.meaningText ?? placeholderMeaning(summary, meaning);
-  const at = sig?.signedAt ?? fallbackAt;
+// Signature time as recorded: UTC with the zone shown, whatever the viewer's zone.
+const signedAtUtc = (value: string) => formatDateTimeWithTimeZone(value, { timeZone: "UTC" });
+
+// One recorded signature, exactly as stored on the server: snapshot printed name, username, role, the
+// server's own meaning sentence and the UTC instant. Nothing here is composed by the client.
+function RecordedSignatureBlock({ sig, context, closeReason }: { sig: SignatureTrailItem; context?: string; closeReason?: string | null }) {
   return (
     <div className="coa-sig-block">
-      <div className="sn">{name ?? "—"}</div>
-      <div className="sr">{sig ? humanize(sig.role) : fallbackRole}</div>
-      {statement && <div className="sm">"{statement}"</div>}
-      <div className="st">{dt(at)}</div>
+      <div className="sn">{sig.printedName}</div>
+      <div className="sr">{[`@${sig.username}`, humanize(sig.role), context].filter(Boolean).join(" · ")}</div>
+      <div className="sm">"{sig.meaningText}"</div>
+      {sig.meaning === "TestingClosed" && closeReason ? <div className="sm">Reason: {closeReason}</div> : null}
+      <div className="st">{signedAtUtc(sig.signedAt)}</div>
     </div>
+  );
+}
+
+// A step the record says happened but whose signature row is missing is "Signature record unavailable"
+// (older record); "Not signed" is only for a step known to be unsigned. Neither invents a name or time.
+function MissingSignatureBlock({ role, state }: { role: string; state: "unavailable" | "notSigned" }) {
+  return (
+    <div className="coa-sig-block">
+      <div className="sn">{state === "unavailable" ? "Signature record unavailable" : "Not signed"}</div>
+      <div className="sr">{role}</div>
+    </div>
+  );
+}
+
+// Whole-sample certificate (one laboratory): the sample's own trail is this laboratory's trail.
+function SampleSignatureBlocks({ summary, isPropagatedOutcome }: { summary: SampleSummary; isPropagatedOutcome: boolean }) {
+  const recorded = certificateSignatures(summary.signatures);
+  const hasReview = recorded.some((sig) => sig.meaning === REVIEW_MEANING);
+  const hasDecision = recorded.some((sig) => DECISION_MEANINGS.has(sig.meaning));
+  const reviewHappened = Boolean(summary.reviewedAt || summary.reviewedByName);
+  // A rejection never sets approvedAt/approvedByName, so the decision is also read from the decision
+  // itself and from the single section row (approved or closed time).
+  const onlySection = summary.sections?.length === 1 ? summary.sections[0] : undefined;
+  const decisionHappened = Boolean(
+    summary.approvedAt || summary.approvedByName || summary.approvalDecision != null
+    || onlySection?.approvedAt || onlySection?.closedAt || onlySection?.approvalDecision != null
+  );
+  return (
+    <>
+      {!hasReview && <MissingSignatureBlock role="Reviewer" state={reviewHappened ? "unavailable" : "notSigned"} />}
+      {recorded.map((sig, index) => <RecordedSignatureBlock key={`${sig.meaning}-${sig.username}-${sig.signedAt}-${index}`} sig={sig} />)}
+      {!hasDecision && !isPropagatedOutcome && (
+        <MissingSignatureBlock role="Approver" state={decisionHappened ? "unavailable" : "notSigned"} />
+      )}
+    </>
+  );
+}
+
+// One laboratory's certificate blocks, from the signatures the server bound to that laboratory.
+function SectionSignatureBlocks({ sec, withContext, isPropagatedOutcome = false }: { sec: SampleSectionSummaryDetail; withContext: boolean; isPropagatedOutcome?: boolean }) {
+  const recorded = certificateSignatures(sec.signatures);
+  const context = withContext ? sec.sectionName : undefined;
+  const hasReview = recorded.some((sig) => sig.meaning === REVIEW_MEANING);
+  const hasDecision = recorded.some((sig) => DECISION_MEANINGS.has(sig.meaning));
+  const reviewHappened = Boolean(sec.reviewedAt || sec.reviewedByName);
+  const decisionHappened = Boolean(sec.approvedAt || sec.approvedByName || sec.closedAt || sec.closedByName);
+  const propagated = isPropagatedOutcome
+    || sec.approvalDecision === "RetestRetainedSample" || sec.approvalDecision === "NewSampleRequest";
+  const roleLabel = (role: string) => (withContext ? `${role}: ${sec.sectionName}` : role);
+  return (
+    <>
+      {!hasReview && reviewHappened && <MissingSignatureBlock role={roleLabel("Reviewer")} state="unavailable" />}
+      {recorded.map((sig, index) => (
+        <RecordedSignatureBlock key={`${sec.sectionId}-${sig.meaning}-${sig.username}-${sig.signedAt}-${index}`}
+          sig={sig} context={context} closeReason={sec.closeReason} />
+      ))}
+      {!hasDecision && !propagated && sec.status === "Voided" && (
+        <div className="coa-sig-block">
+          <div className="sn">{humanize(sec.status)}</div>
+          <div className="sr">{sec.sectionName}</div>
+        </div>
+      )}
+      {!hasDecision && !propagated && sec.status !== "Voided" && (
+        <MissingSignatureBlock role={roleLabel("Approver")} state={decisionHappened ? "unavailable" : "notSigned"} />
+      )}
+    </>
   );
 }
 
@@ -434,7 +488,7 @@ export function SampleCoaPage() {
   if (!summary) {
     return (
       <PinnedLightTheme>
-        <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#666" }}>
+        <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.tertiaryInk }}>
           Loading certificate…
         </div>
       </PinnedLightTheme>
@@ -470,7 +524,7 @@ export function SampleCoaPage() {
     if (!s.combinedCoaAvailable) {
       return (
         <PinnedLightTheme>
-          <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#666" }}>
+          <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.tertiaryInk }}>
             A Certificate of Analysis is only available once this sample has been approved or rejected. Current status: {humanize(s.status)}.
           </div>
         </PinnedLightTheme>
@@ -480,7 +534,7 @@ export function SampleCoaPage() {
     if (!matrix && !simple) {
       return (
         <PinnedLightTheme>
-          <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#666" }}>
+          <div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.tertiaryInk }}>
             A Certificate of Analysis is not available for this sample - none of its tests have recorded results yet.
           </div>
         </PinnedLightTheme>
@@ -521,10 +575,7 @@ export function SampleCoaPage() {
     );
   }
 
-  const reviewerSig = lastSignatureByMeaning(s.signatures, "Reviewed");
   const isPropagatedOutcome = s.approvalDecision === "RetestRetainedSample" || s.approvalDecision === "NewSampleRequest";
-  const approverFallbackMeaning = s.status === "Rejected" ? "Rejected" : "Approved";
-  const approverSig = isPropagatedOutcome ? undefined : lastSignatureByMeaning(s.signatures, approverFallbackMeaning);
   const generatedAt = dt(new Date().toISOString());
 
   const coaTitle = activeSection
@@ -561,7 +612,7 @@ export function SampleCoaPage() {
                 if (val) setSelectedVariant(val);
               }}
               aria-label="Certificate variant"
-              sx={{ bgcolor: "#fff" }}
+              sx={{ bgcolor: printTokens.white }}
             >
               {isCombinedEligible && (
                 <ToggleButton value="combined" sx={{ px: 2, py: 0.5, fontWeight: 600, textTransform: "none" }}>
@@ -581,7 +632,8 @@ export function SampleCoaPage() {
           </Box>
         )}
 
-        <div className="coa-page">
+        <PrintTypography>
+          <div className="coa-page">
           <div className="coa-head">
             <div>
               <div className="coa-title">{coaTitle}</div>
@@ -676,8 +728,7 @@ export function SampleCoaPage() {
               </div>
 
               <div className="coa-sig-strip">
-                <SignatureBlock summary={s} fallbackRole="Reviewer" sig={reviewerSig} fallbackName={s.reviewedByName} fallbackAt={s.reviewedAt} />
-                <SignatureBlock summary={s} fallbackRole="Approver" sig={approverSig} fallbackName={s.approvedByName} fallbackAt={s.approvedAt} fallbackMeaning={approverFallbackMeaning} />
+                <SampleSignatureBlocks summary={s} isPropagatedOutcome={isPropagatedOutcome} />
               </div>
             </>
           ) : activeVariant === "combined" ? (
@@ -800,30 +851,7 @@ export function SampleCoaPage() {
                         gridTemplateColumns: sections.length > 2 ? "repeat(auto-fit, minmax(200px, 1fr))" : "1fr 1fr"
                       }}
                     >
-                      {sections.map((sec) => {
-                        const isRejected = sec.status === "Rejected";
-                        const isClosed = sec.status === "Closed";
-                        const name = isClosed ? (sec.closedByName ?? "—") : (sec.approvedByName ?? "—");
-                        const role = isRejected
-                          ? `Rejected by ${sec.sectionName}`
-                          : isClosed
-                          ? `Testing closed by ${sec.sectionName}`
-                          : `Approver: ${sec.sectionName}`;
-                        const meaning = isClosed || isRejected ? placeholderMeaning(s, sec.status) : s.decisionSignatures?.Approve?.meaningText;
-                        const at = isClosed ? sec.closedAt : sec.approvedAt;
-
-                        return (
-                          <div className="coa-sig-block" key={sec.sectionId}>
-                            <div className="sn">{name}</div>
-                            <div className="sr">{role}</div>
-                            {meaning && <div className="sm">"{meaning}"</div>}
-                            {isClosed && sec.closeReason ? (
-                              <div className="sm">Reason: {sec.closeReason}</div>
-                            ) : null}
-                            <div className="st">{dt(at)}</div>
-                          </div>
-                        );
-                      })}
+                      {sections.map((sec) => <SectionSignatureBlocks key={sec.sectionId} sec={sec} withContext isPropagatedOutcome={isPropagatedOutcome} />)}
                     </div>
                   </>
                 );
@@ -897,29 +925,8 @@ export function SampleCoaPage() {
                     <div className="od">{conclusion}</div>
                   </div>
 
-                  <div
-                    className="coa-sig-strip"
-                    style={{
-                      gridTemplateColumns: activeSection.reviewedByName ? "1fr 1fr" : "1fr",
-                      maxWidth: activeSection.reviewedByName ? undefined : 320
-                    }}
-                  >
-                    {activeSection.reviewedByName && (
-                      <SignatureBlock summary={s}
-                        fallbackRole="Reviewer"
-                        sig={undefined}
-                        fallbackName={activeSection.reviewedByName}
-                        fallbackAt={activeSection.reviewedAt}
-                        fallbackMeaning="Reviewed"
-                      />
-                    )}
-                    <SignatureBlock summary={s}
-                      fallbackRole="Approver"
-                      sig={undefined}
-                      fallbackName={activeSection.approvedByName}
-                      fallbackAt={activeSection.approvedAt}
-                      fallbackMeaning="Approved"
-                    />
+                  <div className="coa-sig-strip">
+                    <SectionSignatureBlocks sec={activeSection} withContext={false} isPropagatedOutcome={isPropagatedOutcome} />
                   </div>
                 </>
               );
@@ -930,7 +937,8 @@ export function SampleCoaPage() {
             This Certificate of Analysis is a controlled document generated by MicroLIMS. Any printed copy is uncontrolled.<br />
             Full test detail, per-location results, and incubation records are retained in the Sample Summary Report (Document ID: {s.referenceNumber}).
           </div>
-        </div>
+          </div>
+        </PrintTypography>
 
         <button className="print-btn no-print" onClick={() => window.print()}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

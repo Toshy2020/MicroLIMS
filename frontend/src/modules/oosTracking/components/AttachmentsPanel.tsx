@@ -212,7 +212,11 @@ export function AttachmentsPanel({ oosGroupCode, canManage }: AttachmentsPanelPr
                     return (
                       <TableRow key={doc.id}>
                         <TableCell>
-                          <ToneBadge tone={STATE_TONE[state]} label={t(`docs.statuses.${state.toLowerCase()}`)} />
+                          <ToneBadge
+                            tone={STATE_TONE[state]}
+                            shape={state === "Current" ? "done" : "ended"}
+                            label={t(`docs.statuses.${state.toLowerCase()}`)}
+                          />
                         </TableCell>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: "break-all" }}>

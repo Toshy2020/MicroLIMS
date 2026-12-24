@@ -9,6 +9,7 @@ import type { MaterialItem } from "../../../inventory/materials/types/materialTy
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
+import { useReportDialogWrite } from "../../../../components/DialogBusyContext";
 
 interface Props {
   challenge: MediaEvaluationChallenge;
@@ -21,6 +22,7 @@ interface Props {
   // re-reads the thawed vials (a vial thawed for one challenge is then
   // offered to all the others).
   refreshKey: number;
+  canManageCryovials?: boolean;
   onAssigned: (text: string) => void | Promise<void>;
   onError: (text: string) => void;
 }
@@ -32,7 +34,7 @@ const dt = (v: string) => formatDateTimeWithTimeZone(v);
 // the vial used. One thawed vial can serve any media that needs the
 // organism for 24 hours after thawing; when none is available the
 // analyst thaws one here.
-export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], refreshKey, onAssigned, onError }: Props) {
+export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], refreshKey, canManageCryovials = true, onAssigned, onError }: Props) {
   const { t } = useTranslation("labConfig");
   const [thawedVials, setThawedVials] = useState<ThawedVialOption[] | null>(null);
   const [selection, setSelection] = useState("");
@@ -40,6 +42,8 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
   const [thawBatchId, setThawBatchId] = useState<number | "">("");
   const [thawNotes, setThawNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  useReportDialogWrite(busy);
+  const inFlightRef = useRef(false);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -95,7 +99,8 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
 
   // value is "thaw:<thawEventId>" or "disk:<materialId>".
   const assign = async () => {
-    if (!selection) return;
+    if (!selection || inFlightRef.current || busy) return;
+    inFlightRef.current = true;
     setBusy(true);
     try {
       if (selection.startsWith("thaw:")) {
@@ -108,12 +113,14 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
     } catch (e) {
       onError(serverMessage(e) ?? t("mediaEvaluation.sourcePicker.errors.assign"));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const thawAndUse = async () => {
-    if (thawBatchId === "") return;
+    if (thawBatchId === "" || inFlightRef.current || busy) return;
+    inFlightRef.current = true;
     setBusy(true);
     try {
       await MediaEvaluationService.thawAndSelectVial(challenge.id, Number(thawBatchId), thawNotes.trim());
@@ -124,6 +131,7 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
     } catch (e) {
       onError(serverMessage(e) ?? t("mediaEvaluation.sourcePicker.errors.thaw"));
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -189,7 +197,11 @@ export function ChallengeOrganismSourcePicker({ challenge, batches, disks = [], 
       )}
 
       {showThawForm && (
-        thawableBatches.length === 0 ? (
+        !canManageCryovials ? (
+          <Alert severity="info" sx={{ mt: 1 }}>
+            {t("mediaEvaluation.sourcePicker.noCryovialPermission")}
+          </Alert>
+        ) : thawableBatches.length === 0 ? (
           <Alert severity="warning" sx={{ mt: 1 }}>
             {t("mediaEvaluation.sourcePicker.noThawableBatches", { organism })}
           </Alert>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -26,9 +26,10 @@ interface Props {
   materialId: number;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function SupersedeMaterialDocumentDialog({ open, document, materialId, onClose, onSuccess }: Props) {
+export function SupersedeMaterialDocumentDialog({ open, document, materialId, onClose, onSuccess, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -37,6 +38,12 @@ export function SupersedeMaterialDocumentDialog({ open, document, materialId, on
   const [reasonError, setReasonError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = open && (file !== null || reason.length > 0);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] ?? null;
@@ -86,6 +93,7 @@ export function SupersedeMaterialDocumentDialog({ open, document, materialId, on
       open={open}
       title={t("materials.supersede.title")}
       onClose={handleClose}
+      busy={submitting}
       actions={
         <>
           <Button onClick={handleClose} disabled={submitting}>{t("common.cancel")}</Button>

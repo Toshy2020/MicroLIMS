@@ -207,6 +207,23 @@ describe("QualityTrendsPage", () => {
     expect(await screen.findByText("No quality records match these filters.")).toBeTruthy();
   });
 
+  it("hides old rows and numbers while reloading after changing grouping", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Deviation")).toBeTruthy();
+    expect(screen.getByText("11.25")).toBeTruthy();
+
+    vi.mocked(qualityTrendsService.getTrends).mockReturnValueOnce(new Promise(() => {}));
+    await user.click(screen.getByRole("combobox", { name: /Group by/ }));
+    await user.click(await screen.findByRole("option", { name: "Item" }));
+
+    const table = await screen.findByRole("table", { name: "Quality Event Trends" });
+    expect(within(table).getByRole("columnheader", { name: "Item" })).toBeTruthy();
+    expect(within(table).queryByText("Deviation")).toBeNull();
+    expect(within(table).queryByText("11.25")).toBeNull();
+    expect(within(table).queryByText("CAPA")).toBeNull();
+  });
+
   it("renders in Arabic", async () => {
     await renderInArabic(
       <MemoryRouter>

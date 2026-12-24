@@ -41,7 +41,7 @@ Register incoming samples of Finished Product, Raw Material, or Packaging Materi
 [SCREENSHOT SS-122]
 
 #### How to use it
-1. Navigate to **RECEIVING** and click **Receive Sample** from the sidebar navigation (or click **+ New Sample** from within a laboratory workspace).
+1. Navigate to **SAMPLES** and click **Receive Sample** from the sidebar navigation (or click **+ New Sample** from within a laboratory workspace).
 2. Click **Receive** (or **+ New Sample**).
 3. In the **New Sample** dialog, click the tile for **Product**, **Raw Material**, or **Packaging Material**, then click **Next**.
 4. In the multi-sample entry grid, select the **Item** from the dropdown menu.
@@ -121,7 +121,7 @@ Environmental monitoring departments, rooms, and room test configurations must b
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **Environmental Monitoring** category tile and click **Next**.
 4. In the entry row, select the **Department**.
@@ -174,7 +174,7 @@ Water departments and sampling point test configurations must be configured in m
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **Water** category tile and click **Next**.
 4. In the entry row, select the water **Department**.
@@ -228,7 +228,7 @@ Machines and machine part test configurations must be configured in master data.
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **After Cleaning** category tile and click **Next**.
 4. In the entry row, select the **Machine** from the dropdown menu.

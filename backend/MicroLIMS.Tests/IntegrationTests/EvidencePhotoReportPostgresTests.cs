@@ -48,6 +48,18 @@ public sealed class EvidencePhotoReportPostgresTests(PostgresTestFixture fixture
             };
             arrangeDb.ElectronicSignatures.Add(signature);
             await arrangeDb.SaveChangesAsync();
+            // Bind the review signature to Section A via the real sign-off link so a Section A
+            // viewer can see it (G42 hides unattributable signatures when another section is hidden).
+            arrangeDb.SampleSectionSignoffs.Add(new SampleSectionSignoff
+            {
+                SampleId = scenario.SampleId,
+                SectionId = scenario.SectionAId,
+                Status = SectionSignoffStatus.UnderApproval,
+                ReviewedByUserId = signer.Id,
+                ReviewedAt = signature.SignedAt,
+                ReviewSignatureId = signature.Id
+            });
+            await arrangeDb.SaveChangesAsync();
             signatureId = signature.Id;
         }
 

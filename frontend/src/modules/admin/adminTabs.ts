@@ -15,7 +15,7 @@ export const ADMIN_TABS: AdminTab[] = [
   { label: "Company sign-in", path: "/admin/company-sign-in", permission: PERMISSIONS.USERS_MANAGE },
   { label: "Roles", path: "/admin/roles", permission: PERMISSIONS.ROLES_MANAGE },
   { label: "Organization", path: "/admin/organization", permission: PERMISSIONS.DOCUMENTS_CONFIG_MANAGE },
-  { label: "Audit Trail", path: "/admin/audit", permission: PERMISSIONS.AUDIT_VIEW },
+  { label: "System Audit Trail", path: "/admin/audit", permission: PERMISSIONS.AUDIT_VIEW },
   { label: "Error Log", path: "/admin/error-log", permission: PERMISSIONS.SYSTEM_VIEW_ERROR_LOG },
   { label: "Settings", path: "/admin/settings", permission: PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS },
   { label: "Integrations", path: "/admin/integrations", permission: PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS },

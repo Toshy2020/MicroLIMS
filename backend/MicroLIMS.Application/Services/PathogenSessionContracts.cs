@@ -116,7 +116,26 @@ public record SessionAssignedTestDto(
     List<SessionWorkflowStepDto> Steps,
     int ConfirmatoryMediaCount = 1,
     string WorkflowStatus = "Pending",
-    CountResultDto? CountResult = null);
+    CountResultDto? CountResult = null,
+    List<ConfirmatoryStartDto>? ConfirmatoryStarts = null);
+
+// One session confirmatory incubation of a test order, as the screen needs it: which sample locations it covers
+// and whether it is still open. HasLocationList is false for a start made before the list existed; its readings are
+// then accepted for every eligible location, as before, and nothing is guessed.
+public record ConfirmatoryStartDto(
+    int IncubationId,
+    bool IsOpen,
+    bool HasLocationList,
+    List<int> LocationIds,
+    DateTime StartedAtUtc,
+    DateTime? CompletedAtUtc,
+    List<ConfirmatoryStartMediumDto>? Media = null,
+    // The medium of the start's own lot (Incubation.MediaId), for a start made before its media were saved.
+    int? LotMaterialId = null,
+    string? LotMaterialName = null);
+
+// A medium the start was made with (saved by the start; empty for a start made before the media were saved).
+public record ConfirmatoryStartMediumDto(int MediumIndex, int MaterialId, int? MediaLotId, string? MaterialName = null);
 
 // MediaTypeId/MediaTypeName predate the Media Configuration Migration -
 // MediaTypeId is now always null (the old class-level concept no longer

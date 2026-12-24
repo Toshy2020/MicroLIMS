@@ -36,6 +36,7 @@ interface Props {
   equipmentId: number;
   equipmentCode?: string;
   onLogChanged?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const TYPE_COLORS: Record<MaintenanceEntryType, "primary" | "warning" | "default"> = {
@@ -44,12 +45,13 @@ const TYPE_COLORS: Record<MaintenanceEntryType, "primary" | "warning" | "default
   Other: "default"
 };
 
-export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogChanged }: Props) {
+export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogChanged, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const [entries, setEntries] = useState<MaintenanceLogEntryResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addLogDirty, setAddLogDirty] = useState(false);
 
   // Voiding state
   const [voidTarget, setVoidTarget] = useState<MaintenanceLogEntryResponse | null>(null);
@@ -57,6 +59,12 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
   const [voidSigning, setVoidSigning] = useState(false);
   const voidMeaning = useSignatureMeaning(voidTarget && voidSigning ? "MaintenanceEntryVoided" : null);
   const [voidError, setVoidError] = useState<string | null>(null);
+
+  const isDirty = addLogDirty || (Boolean(voidTarget) && (voidReason.length > 0 || voidSigning));
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   const loadEntries = async () => {
     try {
@@ -251,6 +259,7 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
         equipmentId={equipmentId}
         equipmentCode={equipmentCode}
         onClose={() => setIsAddOpen(false)}
+        onDirtyChange={setAddLogDirty}
         onSuccess={() => {
           setIsAddOpen(false);
           loadEntries();

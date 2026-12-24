@@ -1,0 +1,614 @@
+{
+  "routes": [
+    {
+      "path": "/login",
+      "slug": "login",
+      "module": "auth",
+      "roles": ["anon"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin-recovery",
+      "slug": "admin-recovery",
+      "module": "auth",
+      "roles": ["anon"],
+      "states": ["default"]
+    },
+    {
+      "path": "/my-work",
+      "slug": "my-work",
+      "module": "myWork",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"],
+      "smoke": true
+    },
+    {
+      "path": "/dashboard",
+      "slug": "dashboard",
+      "module": "dashboard",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/receiving",
+      "slug": "receiving",
+      "module": "receiving",
+      "roles": ["analyst", "reviewer", "sectionhead"],
+      "states": ["default"],
+      "actions": {
+        "new-sample-wizard": [
+          { "type": "click", "selector": "button:has-text('Receive'), button:has-text('New Sample')" }
+        ]
+      },
+      "smoke": true
+    },
+    {
+      "path": "/receiving/tracking",
+      "slug": "receiving-tracking",
+      "module": "receiving",
+      "roles": ["sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/microbiology/workspace",
+      "slug": "microbiology-workspace",
+      "module": "receivingTesting",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/physicochemical/workspace",
+      "slug": "physicochemical-workspace",
+      "module": "receivingTesting",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/physicochemical/rm-pm-workspace",
+      "slug": "physicochemical-rm-pm-workspace",
+      "module": "receivingTesting",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/preparation",
+      "slug": "preparation",
+      "module": "solutionPreparation",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/working-standards",
+      "slug": "working-standards",
+      "module": "workingStandards",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/hplc-workspace",
+      "slug": "hplc-workspace",
+      "module": "hplcWorkspace",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/gc-workspace",
+      "slug": "gc-workspace",
+      "module": "hplcWorkspace",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/icp-workspace",
+      "slug": "icp-workspace",
+      "module": "icpWorkspace",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/items",
+      "slug": "laboratory-configuration-items",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/test-master",
+      "slug": "laboratory-configuration-test-master",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/fp-test-master",
+      "slug": "laboratory-configuration-fp-test-master",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/master-testing-materials",
+      "slug": "laboratory-configuration-master-testing-materials",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/media",
+      "slug": "laboratory-configuration-media",
+      "module": "laboratoryConfiguration",
+      "roles": ["analyst", "reviewer", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/cryovials",
+      "slug": "laboratory-configuration-cryovials",
+      "module": "laboratoryConfiguration",
+      "roles": ["analyst", "reviewer", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/water",
+      "slug": "laboratory-configuration-water",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/environmental-monitoring",
+      "slug": "laboratory-configuration-environmental-monitoring",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/after-cleaning",
+      "slug": "laboratory-configuration-after-cleaning",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/receiving-configuration",
+      "slug": "laboratory-configuration-receiving-configuration",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/equipment",
+      "slug": "laboratory-configuration-equipment",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/fp-instruments",
+      "slug": "laboratory-configuration-fp-instruments",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/columns",
+      "slug": "laboratory-configuration-columns",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/solution-master",
+      "slug": "laboratory-configuration-solution-master",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/hplc-methods",
+      "slug": "laboratory-configuration-hplc-methods",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/label-formats",
+      "slug": "laboratory-configuration-label-formats",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/working-hours",
+      "slug": "laboratory-configuration-working-hours",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/escalation-rules",
+      "slug": "laboratory-configuration-escalation-rules",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/laboratory-configuration/oos-templates",
+      "slug": "laboratory-configuration-oos-templates",
+      "module": "laboratoryConfiguration",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/inventory/materials?lab=MICRO",
+      "slug": "inventory-materials-lab-micro",
+      "module": "inventory",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/inventory/equipment?lab=MICRO",
+      "slug": "inventory-equipment-lab-micro",
+      "module": "inventory",
+      "roles": ["analyst", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control",
+      "slug": "document-control",
+      "module": "documentControl",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/my-reading-list",
+      "slug": "document-control-my-reading-list",
+      "module": "documentControl",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/training-matrix",
+      "slug": "document-control-training-matrix",
+      "module": "documentControl",
+      "roles": ["reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/compliance-dashboard",
+      "slug": "document-control-compliance-dashboard",
+      "module": "documentControl",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/library",
+      "slug": "document-control-library",
+      "module": "documentControl",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/audit",
+      "slug": "document-control-audit",
+      "module": "documentControl",
+      "roles": ["reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/reassignments",
+      "slug": "document-control-reassignments",
+      "module": "documentControl",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/document-control/configuration",
+      "slug": "document-control-configuration",
+      "module": "documentControl",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/oos-tracking",
+      "slug": "oos-tracking",
+      "module": "oosTracking",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/oos-tracking/trends",
+      "slug": "oos-tracking-trends",
+      "module": "oosTracking",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/quality",
+      "slug": "quality",
+      "module": "quality",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/quality/trends",
+      "slug": "quality-trends",
+      "module": "quality",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/quality/config",
+      "slug": "quality-config",
+      "module": "quality",
+      "roles": ["sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/stability/studies",
+      "slug": "stability-studies",
+      "module": "stability",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/stability/conditions",
+      "slug": "stability-conditions",
+      "module": "stability",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/retention/samples",
+      "slug": "retention-samples",
+      "module": "retention",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/retention/locations",
+      "slug": "retention-locations",
+      "module": "retention",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/retention/disposal",
+      "slug": "retention-disposal",
+      "module": "retention",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/retention/rules",
+      "slug": "retention-rules",
+      "module": "retention",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/identification/open",
+      "slug": "identification-open",
+      "module": "identification",
+      "roles": ["analyst", "reviewer", "sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/identification/queues",
+      "slug": "identification-queues",
+      "module": "identification",
+      "roles": ["sectionhead"],
+      "states": ["default"]
+    },
+    {
+      "path": "/em-analytics",
+      "slug": "em-analytics",
+      "module": "emAnalytics",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/monitoring-plan",
+      "slug": "monitoring-plan",
+      "module": "monitoringPlan",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/competency/matrix",
+      "slug": "competency-matrix",
+      "module": "competency",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/competency/my",
+      "slug": "competency-my",
+      "module": "competency",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa"],
+      "states": ["default"]
+    },
+    {
+      "path": "/reports",
+      "slug": "reports",
+      "module": "reports",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/audit-trail-reviews",
+      "slug": "audit-trail-reviews",
+      "module": "auditReview",
+      "roles": ["sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/users",
+      "slug": "admin-users",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/roles",
+      "slug": "admin-roles",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/audit",
+      "slug": "admin-audit",
+      "module": "admin",
+      "roles": ["sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/error-log",
+      "slug": "admin-error-log",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/settings",
+      "slug": "admin-settings",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/organization",
+      "slug": "admin-organization",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/jobs",
+      "slug": "admin-jobs",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/access-review",
+      "slug": "admin-access-review",
+      "module": "admin",
+      "roles": ["qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/public-api/accounts",
+      "slug": "public-api-accounts",
+      "module": "publicApi",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/public-api/webhooks",
+      "slug": "public-api-webhooks",
+      "module": "publicApi",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/public-api/access-log",
+      "slug": "public-api-access-log",
+      "module": "publicApi",
+      "roles": ["qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/customers",
+      "slug": "customers",
+      "module": "customers",
+      "roles": ["sectionhead", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/erp/messages",
+      "slug": "erp-messages",
+      "module": "erp",
+      "roles": ["sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/erp/mappings",
+      "slug": "erp-mappings",
+      "module": "erp",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/notifications",
+      "slug": "notifications",
+      "module": "notifications",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/messages",
+      "slug": "messages",
+      "module": "messages",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/discussions",
+      "slug": "discussions",
+      "module": "discussions",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/help",
+      "slug": "help",
+      "module": "help",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/profile",
+      "slug": "profile",
+      "module": "profile",
+      "roles": ["analyst", "reviewer", "sectionhead", "qa", "admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/samples/:id/coa",
+      "slug": "samples-id-coa",
+      "module": "print",
+      "roles": ["qa"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "sampleId"
+    },
+    {
+      "path": "/samples/:id/report",
+      "slug": "samples-id-report",
+      "module": "print",
+      "roles": ["qa"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "sampleId"
+    },
+    {
+      "path": "/media/:id/report",
+      "slug": "media-id-report",
+      "module": "print",
+      "roles": ["analyst"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "mediaId"
+    },
+    {
+      "path": "/cryovials/:id/report",
+      "slug": "cryovials-id-report",
+      "module": "print",
+      "roles": ["analyst"],
+      "states": ["default"],
+      "print": true,
+      "seedIdKey": "cryovialId"
+    }
+  ]
+}

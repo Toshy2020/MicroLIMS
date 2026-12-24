@@ -206,6 +206,11 @@ export interface SampleSectionSummaryDetail {
   closedByName: string | null;
   closedAt: string | null;
   closeReason: string | null;
+  // The signatures given for this laboratory only, in signing order, as the
+  // server bound them to the section sign-off (every review, the decision,
+  // the testing closure). Empty when the viewer cannot see the section.
+  // Never match a signature to a section by name, role, position or time.
+  signatures: SignatureTrailItem[];
 }
 
 export interface SamplePreparationSummary {
@@ -229,6 +234,9 @@ export interface SampleWorkflowEvent {
   timestamp: string;
   comment: string | null;
   decision: string | null;
+  sectionId?: number | null;
+  sectionName?: string | null;
+  detailsHidden?: boolean;
 }
 
 export interface SignatureTrailItem {
@@ -310,6 +318,9 @@ export interface SampleSummary {
   testOrders: TestOrderSummaryDetail[];
   timeline: SampleWorkflowEvent[];
   signatures: SignatureTrailItem[];
+  hiddenSignatureCount?: number | null;
+  hiddenUnlinkedSignatureCount?: number | null;
+  hiddenSignatureSections?: string[] | null;
   sections?: SampleSectionSummaryDetail[];
   allSectionsVisible?: boolean;
   // SampleSectionRollup.Overall(sample) from the backend - see

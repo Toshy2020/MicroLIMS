@@ -10,8 +10,8 @@ public class CodedConflictException : InvalidOperationException, ICodedMessage
     public string? Code { get; }
     public IReadOnlyDictionary<string, string>? Parameters { get; }
 
-    public CodedConflictException(string code, string englishMessage, IReadOnlyDictionary<string, string>? parameters = null)
-        : base(englishMessage)
+    public CodedConflictException(string code, string englishMessage, IReadOnlyDictionary<string, string>? parameters = null, Exception? innerException = null)
+        : base(englishMessage, innerException)
     {
         Code = code;
         Parameters = parameters;

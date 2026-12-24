@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
@@ -8,12 +7,11 @@ import { toast } from "sonner";
 import { useTranslation } from "../../i18n";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
-import { PageHeader } from "../../components/PageHeader";
 import { MetaBadge, StatusBadge, ToneBadge } from "../../components/StatusBadge";
+import { RecordHeader } from "../../components/lab/RecordHeader";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { SignedTimeline } from "../../components/SignedTimeline";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
-import { monospaceFontFamily } from "../../theme/palette";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import {
@@ -42,19 +40,6 @@ type SecondaryState = "loading" | "ready" | "failed";
 const SECONDARY_KEYS: readonly SecondaryKey[] = ["links", "comments", "extensions"];
 // The server clamps list sizes to 100.
 const SECONDARY_PAGE_SIZE = 100;
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-        {label}
-      </Typography>
-      <Typography component="div" variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-        {children}
-      </Typography>
-    </Box>
-  );
-}
 
 export function QualityRecordPage() {
   const { id } = useParams<{ id: string }>();
@@ -226,52 +211,66 @@ export function QualityRecordPage() {
   // A panel whose request has not answered yet shows a placeholder, not an "unavailable" message.
   const placeholder = <Skeleton variant="rounded" height={96} aria-busy="true" />;
 
+  const hasBanner = readOnly || detail.isCancelled || failedKeys.length > 0;
+
   return (
     <Stack spacing={2.5}>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5 }}>
-        <Button component={Link} to="/quality" startIcon={<ArrowBackIcon />}>
-          {t("record.backToRegister")}
-        </Button>
-        <Button variant="outlined" startIcon={<PictureAsPdfOutlinedIcon />} disabled={exportingPdf} onClick={() => void exportPdf()}>
-          {t("record.downloadPdf")}
-        </Button>
-      </Box>
-
-      <PageHeader
-        title={
-          <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>
-            {detail.number}
-          </Box>
-        }
-        subtitle={detail.title}
-      />
-
-      {readOnly && <Alert severity="info">{t("record.readOnlyNotice")}</Alert>}
-      {detail.isCancelled && (
-        <Alert severity="warning">{t("record.cancelledNotice", { reason: detail.cancelReason ?? "" })}</Alert>
-      )}
-      {failedKeys.length > 0 && (
-        <PartialOutageBanner sources={failedKeys.map((key) => t(`record.outageSources.${key}`))} onRetry={retryFailed} />
-      )}
-
       <Paper variant="outlined" component="section" aria-label={t("record.summaryLabel")} sx={{ p: 2.5, borderRadius: 1.5 }}>
-        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", rowGap: 1 }}>
-          <MetaBadge label={t(`types.${detail.type}`)} />
-          <StatusBadge status={detail.isCancelled ? "Cancelled" : detail.status} />
-          {detail.classificationName && <MetaBadge label={detail.classificationName} />}
-          {detail.isOverdue && <ToneBadge tone="detected" label={t("record.overdue")} />}
-        </Stack>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={3} sx={{ flexWrap: "wrap", rowGap: 2 }}>
-          <Fact label={t("record.header.section")}>{detail.sectionName ?? t("record.header.none")}</Fact>
-          <Fact label={t("record.header.raisedBy")}>
-            {t("record.header.raisedLine", {
-              name: detail.raisedByName ?? t("record.header.systemProcess"),
-              date: formatDateTimeWithTimeZone(detail.raisedAtUtc)
-            })}
-          </Fact>
-          <Fact label={t("record.header.owner")}>{detail.ownerName ?? t("record.header.none")}</Fact>
-          <Fact label={t("record.header.dueDate")}>{detail.dueDate ?? t("record.header.none")}</Fact>
-        </Stack>
+        <RecordHeader
+          identifier={detail.number}
+          name={detail.title}
+          headingLevel="h1"
+          badges={[
+            <MetaBadge key="type" label={t(`types.${detail.type}`)} />,
+            <StatusBadge key="status" status={detail.isCancelled ? "Cancelled" : detail.status} />,
+            ...(detail.classificationName ? [<MetaBadge key="classification" label={detail.classificationName} />] : []),
+            ...(detail.isOverdue ? [<ToneBadge key="overdue" tone="detected" shape="waiting" label={t("record.overdue")} />] : [])
+          ]}
+          actions={[
+            {
+              key: "back",
+              element: (
+                <Button component={Link} to="/quality" startIcon={<ArrowBackIcon />}>
+                  {t("record.backToRegister")}
+                </Button>
+              )
+            },
+            {
+              key: "pdf",
+              element: (
+                <Button variant="outlined" startIcon={<PictureAsPdfOutlinedIcon />} disabled={exportingPdf} onClick={() => void exportPdf()}>
+                  {t("record.downloadPdf")}
+                </Button>
+              )
+            }
+          ]}
+          meta={[
+            { key: "section", label: t("record.header.section"), value: detail.sectionName ?? t("record.header.none") },
+            {
+              key: "raisedBy",
+              label: t("record.header.raisedBy"),
+              value: t("record.header.raisedLine", {
+                name: detail.raisedByName ?? t("record.header.systemProcess"),
+                date: formatDateTimeWithTimeZone(detail.raisedAtUtc)
+              })
+            },
+            { key: "owner", label: t("record.header.owner"), value: detail.ownerName ?? t("record.header.none") },
+            { key: "dueDate", label: t("record.header.dueDate"), value: detail.dueDate ?? t("record.header.none") }
+          ]}
+          banner={
+            hasBanner ? (
+              <Stack spacing={1.5}>
+                {readOnly && <Alert severity="info">{t("record.readOnlyNotice")}</Alert>}
+                {detail.isCancelled && (
+                  <Alert severity="warning">{t("record.cancelledNotice", { reason: detail.cancelReason ?? "" })}</Alert>
+                )}
+                {failedKeys.length > 0 && (
+                  <PartialOutageBanner sources={failedKeys.map((key) => t(`record.outageSources.${key}`))} onRetry={retryFailed} />
+                )}
+              </Stack>
+            ) : undefined
+          }
+        />
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
           {t("record.description")}
         </Typography>

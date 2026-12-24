@@ -417,7 +417,7 @@ export function LocationResultGridDialog({ open, testOrderId, testCode, displayN
   }
 
   return withPaste(
-    <FloatingDialog open={open} title={dialogTitle} onClose={onClose}>
+    <FloatingDialog open={open} busy={submitting} title={dialogTitle} onClose={onClose}>
       {content}
     </FloatingDialog>
   );

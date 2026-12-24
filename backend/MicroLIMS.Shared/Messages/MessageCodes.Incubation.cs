@@ -14,6 +14,7 @@ public static partial class MessageCodes
     public const string IncubationMediaRequiredBeforeStage2 = "Incubation.MediaRequiredBeforeStage2";
     public const string IncubationMediaRequiredForBatchResults = "Incubation.MediaRequiredForBatchResults";
     public const string IncubationNoOpenWindow = "Incubation.NoOpenWindow";
+    public const string IncubationStartedByAnotherRequest = "Incubation.StartedByAnotherRequest";
     public const string IncubationNoSimpleGrowthObservation = "Incubation.NoSimpleGrowthObservation";
     public const string IncubationNoUnitMappingForLocation = "Incubation.NoUnitMappingForLocation";
     public const string IncubationNotFinalWindow = "Incubation.NotFinalWindow";
@@ -40,6 +41,7 @@ public static partial class MessageCodes
         [IncubationFinalWindowRecordResults] = [],
         [IncubationGrowthObservationRequiredForEveryLocation] = ["step"],
         [IncubationMediaAlreadySelected] = ["step"],
+        [IncubationStartedByAnotherRequest] = [],
         [IncubationMediaLotNotFound] = ["mediaLotId"],
         [IncubationMediaLotNotReleased] = ["lot"],
         [IncubationMediaRequiredBeforeResult] = ["step"],

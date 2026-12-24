@@ -29,3 +29,15 @@ it("shows the recorded meaning and the details of the action", async () => {
   expect((await screen.findByText("Recorded SuitabilityRunPerformed")).closest('[role="alert"]')).toBeTruthy();
   expect(screen.getByText("I confirm the ICP-OES is calibrated and ready for testing.").closest('[role="alert"]')).toBeNull();
 });
+
+it("renders Confirmed calibration as green with a tick via IcpStatusBadge", () => {
+  const run = { id: 1, status: "Open", evidence: [], calibration: { status: "Confirmed", elements: [] }, canConfirmCalibration: false } as unknown as IcpRunDto;
+  render(
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
+      <IcpCalibrationPanel run={run} canOperate onRunUpdated={vi.fn()} />
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
+  );
+  const pill = screen.getByText("Confirmed").closest("[data-status-tone]") as HTMLElement;
+  expect(pill.getAttribute("data-status-tone")).toBe("notDetected");
+  expect(pill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("done");
+});

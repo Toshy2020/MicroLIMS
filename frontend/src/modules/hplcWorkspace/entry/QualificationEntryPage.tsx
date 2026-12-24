@@ -16,7 +16,7 @@ import { PERMISSIONS } from "../../../routes/routes";
 import { HplcWorkspaceService } from "../services/HplcWorkspaceService";
 import { HplcStatusBadge } from "../components/HplcStatusBadge";
 import { NumericCell, ResultSection } from "../../../components/lab";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
 import { ReplicateEntryTable, replicatesComplete } from "./ReplicateEntryTable";
 import { buildReplicatePayload } from "./replicatePayload";
 import { WorkingStandardPreviewCard } from "./WorkingStandardPreviewCard";
@@ -136,7 +136,7 @@ export function QualificationEntryPage() {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1, flexWrap: "wrap" }}>
               <Typography variant="h5" sx={{ fontWeight: 700 }}><Ltr>{entry.qualificationCode}</Ltr></Typography>
               <HplcStatusBadge status={entry.qualificationStatus} />
-              <StatusBadge status="Primary" label={t("entry.qualPage.wsQualificationBadge")} />
+              <ToneBadge tone="pending" icon={null} label={t("entry.qualPage.wsQualificationBadge")} />
               <HplcStatusBadge status={entry.sstStatus} label={t("entry.qualPage.sstBadge", { code: entry.sstCode, status: entry.sstStatus })} />
               {entry.submitted && <StatusBadge status="Completed" label={t("entry.qualPage.submittedBadge")} />}
             </Box>

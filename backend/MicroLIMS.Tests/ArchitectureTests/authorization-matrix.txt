@@ -48,8 +48,8 @@ AfterCleaningMasterDataController.UpdateMachinePart(Int32, UpdateMachinePartRequ
 AfterCleaningMasterDataController.UpdateMachinePartConfiguration(Int32, UpdateMachinePartConfigRequest, CancellationToken): SystemAdministrator,SectionHead
 ApiAccessLogController.Export(DataExportAuditService, TimeProvider, Nullable`1, CancellationToken): SystemAdministrator,Qa
 ApiAccessLogController.List(Nullable`1, Nullable`1, Int32, CancellationToken): SystemAdministrator,Qa
-ArchivedRecordsController.Download(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-ArchivedRecordsController.GetForEntity(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ArchivedRecordsController.Download(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+ArchivedRecordsController.GetForEntity(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 AuditController.Export(AuditSearchRequest, CancellationToken): SystemAdministrator,SectionHead,Qa
 AuditController.Get(String, String): SystemAdministrator,SectionHead,Qa
 AuditController.GetLoginHistory(String, Int32, Nullable`1): SystemAdministrator,Qa
@@ -637,7 +637,7 @@ MonitoringOccurrencesController.GetDue(Nullable`1, Nullable`1): SystemAdministra
 MonitoringOccurrencesController.GetForSession(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.GetYearSummary(Int32, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.Skip(Int32, SkipOccurrenceRequest): SectionHead
-MonitoringPlanController.ApproveRevision(Int32, ApprovePlanRequest): SectionHead
+MonitoringPlanController.ApproveRevision(Int32, ApprovePlanRequest, CancellationToken): SectionHead
 MonitoringPlanController.GenerateRevision(GeneratePlanRequest): SectionHead
 MonitoringPlanController.GetPreview(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringPlanController.GetRevisions(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
@@ -963,6 +963,7 @@ SsoController.Exchange(SsoExchangeRequest, CancellationToken): anonymous
 SsoController.GetMode(CancellationToken): anonymous
 SsoController.Start(CancellationToken): anonymous
 StabilityOperationsController.Assign(Int32, AssignChamberRequest, CancellationToken): SectionHead
+StabilityOperationsController.CloseMissed(Int32, CloseMissedPullRequest, CancellationToken): SectionHead
 StabilityOperationsController.Excursion(ExcursionRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Inventory(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityOperationsController.LinkTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
@@ -970,6 +971,8 @@ StabilityOperationsController.Move(Int32, MoveStabilityUnitsRequest, Cancellatio
 StabilityOperationsController.Place(Int32, PlaceStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Pull(Int32, PullStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Reminder(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityOperationsController.ReplaceTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
+StabilityOperationsController.ReplaceVoided(Int32, ReplaceVoidedPullRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.SaveReminder(Int32, StabilityReminderRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.ApproveAmendment(Int32, StabilityPasswordRequest, CancellationToken): RdManager
@@ -1135,7 +1138,7 @@ WorkingStandardsController.GetLots(): SystemAdministrator,SectionHead,Reviewer,A
 WorkingStandardsController.GetQualifications(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 WorkingStandardsController.RejectAtApproval(Int32, WorkingStandardReasonRequest): SectionHead
 WorkingStandardsController.RejectAtReview(Int32, WorkingStandardReasonRequest): SectionHead,Reviewer
-WorkingStandardsController.Return(Int32, WorkingStandardReturnRequest): SectionHead,Reviewer
+WorkingStandardsController.Return(Int32, WorkingStandardReturnRequest, CancellationToken): SectionHead,Reviewer
 WorkingStandardsController.Review(Int32, WorkingStandardSignRequest): SectionHead,Reviewer
 WorkingStandardsController.UpdateDraft(Int32, UpdateQualificationRequest): SectionHead,Analyst
 WorkingStandardsController.UploadDocument(Int32, IFormFile, WorkingStandardDocumentKind): SectionHead,Analyst

@@ -1,6 +1,6 @@
 ## 29. Material Stock
 
-**Materials Stock** records the lots of reagents, culture media, reference standards, strains, supplies and other consumables that each laboratory section holds. It shows the stock left and the expiry dates, deducts stock when a lot is used in a preparation or test, requires a Certificate of Analysis (COA) for some material types, and keeps the documents of each lot. Each laboratory section sees its own stock: open it from **Laboratories** > **Microbiology Laboratory** > **Materials Stock** or **Laboratories** > **Physicochemical Laboratory** > **Materials Stock**.
+**Materials Stock** records the lots of reagents, culture media, reference standards, strains, supplies and other consumables that each laboratory section holds. It shows the stock left and the expiry dates, deducts stock when a lot is used in a preparation or test, requires a Certificate of Analysis (COA) for some material types, and keeps the documents of each lot. Open it from **INVENTORY** > **Materials Stock**. If you belong to one laboratory, you see its stock. If you belong to two or more, use the field **Laboratory** to choose one laboratory or **All assigned laboratories** (see §7.1).
 
 > **Important notice:** MicroLIMS has no separate release or quarantine step for a received lot and no second-person check at receipt. A lot is available as soon as it is added to stock, subject to the expiry, COA and quantity checks described in section 29.4.
 
@@ -27,7 +27,7 @@ You are assigned to the laboratory section whose stock you want to see.
 ![SS-291: Materials in Stock page](../../Screenshots/ss-291-materials-stock-register.png)
 
 #### How to use it
-1. Open **Materials Stock** from the menu of your laboratory.
+1. Open **INVENTORY** > **Materials Stock**. If you belong to two or more laboratories, choose the laboratory in the field **Laboratory**.
 2. Use the search box, the filters or the summary cards to find a lot.
 3. Check the quantity left, the location and the expiry date.
 

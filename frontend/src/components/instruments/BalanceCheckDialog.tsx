@@ -184,9 +184,10 @@ export function BalanceCheckDialog({
     <FloatingDialog
       open={open}
       onClose={onClose}
+      busy={submitting}
       maxWidth="md"
       title={
-        <Box>
+        <Box component="span" sx={{ display: "block" }}>
           <Typography variant="h6" component="span" sx={{ fontWeight: 700, display: "block" }}>
             {t("balanceCheck.title")}
           </Typography>

@@ -16,7 +16,7 @@ Hold the disputed lockout/reset semantics and recovery exceptions (CONF-036 to C
 
 **Objective:** Verify local sign-in, access revocation and security evidence.
 
-**Preconditions and test data:** Disposable active, disabled and locked accounts, configured authentication settings, separate browser sessions, and an administrator permitted to use Users, Roles and Audit Trail.
+**Preconditions and test data:** Disposable active, disabled and locked accounts, configured authentication settings, separate browser sessions, and an administrator permitted to use Users, Roles and System Audit Trail.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
@@ -133,7 +133,7 @@ Record any failed step on the deviation form and retain the original result.
 |---|---|---|---|---|---|
 | 1 | Use the trusted computer option at sign-in, then revoke it from Profile or Users → Sessions. Repeat with a fixture password change or factor reset. | A currently trusted browser is recognized. After revocation or the account change, that browser must verify the second factor again. | | | |
 | 2 | In Users attempt reset and hardware-token assignment for the acting administrator and for an authorized separate account with a reason. | Self-actions are refused. Authorized actions appear in both audit trails with actor, target and reason. | | | |
-| 3 | Challenge configured second-factor failures and review Security Events, Login History and Audit Trail. Complete the permitted electronic signature in Settings with the MicroLIMS credential. | Failure attempts affect the challenge and applicable lockout and appear in security evidence without secret values. The signature uses its separate password verification. | | | |
+| 3 | Challenge configured second-factor failures and review Security Events, Login History and System Audit Trail. Complete the permitted electronic signature in Settings with the MicroLIMS credential. | Failure attempts affect the challenge and applicable lockout and appear in security evidence without secret values. The signature uses its separate password verification. | | | |
 
 **Actual result:**
 

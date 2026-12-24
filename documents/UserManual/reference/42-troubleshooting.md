@@ -75,9 +75,9 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 > **Note for reviewers:** Idle sign-out happens in the browser only; the server does not time out inactive sessions. (GAP-053)
 
-#### Page opens the Dashboard instead of the page you asked for
-- **What it means:** You opened a page (for example Users, Roles or Error Monitoring) that your role does not have permission for. The application sends you to the Dashboard without a message.
-- **What to do:** Ask a System Administrator to check your role. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
+#### "Access not available" / "You do not have access to this page"
+- **What it means:** You opened a page (for example Users, Roles, Document Audit Trail, or a laboratory workspace) that your role, permissions, or laboratory assignment does not include. The application keeps the requested address and shows **Access not available** with a **Go to My work** link instead of redirecting you or loading the page. It intentionally does not list missing permission codes, required roles, or laboratory memberships.
+- **What to do:** Click **Go to My work** to return to your queue, or ask a System Administrator or Section Head for access. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
 
 ---
 
@@ -191,7 +191,7 @@ For the actions listed in §37.4, MicroLIMS does not let the same person perform
 
 #### "A current Certificate of Analysis (COA) is required before {name} (batch {batch}) can be used. Please upload a valid COA in the Inventory module first."
 - **What it means:** The material lot has no current Certificate of Analysis.
-- **What to do:** Open **Materials Stock** in your laboratory menu, find the lot and upload the Certificate of Analysis.
+- **What to do:** Open **INVENTORY** > **Materials Stock** (choose your laboratory in the field **Laboratory** if you have two or more), find the lot and upload the Certificate of Analysis.
 
 #### "Insufficient stock: {name} (batch {batch}) has {remaining} {unit} remaining, {requested} requested."
 - **What it means:** The quantity you entered is more than the lot has left.
@@ -243,7 +243,7 @@ Old addresses are redirected automatically:
 | Cause of testing (Laboratory Configuration) | Receiving Configuration |
 | Approved media (Inventory) | The Approved tab of Media Preparation & Evaluation |
 | Approved cryovials (Inventory) | The Approved tab of Reference Cryovials |
-| Group pages | The matching section page |
+| Group pages | The page of the group that now holds that content |
 
 #### Retired features
 - The older stand-alone HPLC System Suitability screen and the older calibration-run path for ICP and AAS are retired. System suitability and calibration are done inside the HPLC and ICP runs.

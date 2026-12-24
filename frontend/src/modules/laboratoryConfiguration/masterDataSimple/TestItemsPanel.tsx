@@ -117,7 +117,11 @@ export function TestItemsPanel({ testId }: { testId: number }) {
                   <Typography component="span" variant="caption" sx={{ fontFamily: monospaceFontFamily }}>
                     {r.sopNumber ?? t("testItemsPanel.noSopNumber")}
                   </Typography>
-                  <ToneBadge tone={tone} label={t("testItemsPanel.sopBadge", { label: sopLabel })} />
+                  <ToneBadge
+                    tone={tone}
+                    shape={r.sopStatus === "NoNumber" ? "warning" : undefined}
+                    label={t("testItemsPanel.sopBadge", { label: sopLabel })}
+                  />
                   {r.effectiveRevisionNumber && (
                     <Typography component="span" variant="caption" color="text.secondary">{t("testItemsPanel.revision", { rev: r.effectiveRevisionNumber })}</Typography>
                   )}

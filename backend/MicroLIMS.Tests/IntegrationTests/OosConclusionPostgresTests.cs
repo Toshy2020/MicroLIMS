@@ -18,6 +18,30 @@ public sealed class OosConclusionPostgresTests(PostgresTestFixture fixture) : IC
     private const string Summary = "Investigation findings recorded.";
     private const string Cause = "Documented assignable cause.";
 
+    // G88 (design C): the sample of a concluded investigation is voided; reopening is refused before the password is asked for.
+    [PostgresFact]
+    [Trait("Requirement", "FS-OOS-007")]
+    public async Task Reopening_an_investigation_of_a_voided_sample_is_refused_before_the_password_is_checked()
+    {
+        var world = await ArrangeAsync();
+        await ConcludeAsync(world);
+        var closed = await ReadAsync(world.Id);
+        await using (var voidDb = fixture.CreateDbContext())
+            await TestServiceFactory.SampleCorrection(voidDb).VoidAsync(world.SampleId, "Received in error", ActionGuardScenarios.Password, world.Head, null);
+
+        await using (var act = fixture.CreateDbContext())
+        {
+            act.ExpectedVersion = closed.Version;
+            var refused = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                TestServiceFactory.OosInvestigation(act).ReopenAsync(world.Id, "New evidence", "wrong-password", world.Head, null));
+            Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.SampleClosedForChanges, refused.Code);
+        }
+        await using var verify = fixture.CreateDbContext();
+        Assert.Equal(OosInvestigationStatus.Concluded, (await verify.OosInvestigations.AsNoTracking().SingleAsync(i => i.Id == world.Id)).Status);
+        Assert.False(await verify.OosInvestigationReopenings.AsNoTracking().AnyAsync(r => r.InvestigationId == world.Id));
+        Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(sg => sg.EntityId == world.Id && sg.MeaningOfSignature == SignatureMeaning.OosInvestigationReopened));
+    }
+
     [PostgresFact]
     [Trait("Requirement", "FS-OOS-007")]
     public async Task Conclusion_and_reopening_preserve_signed_history()

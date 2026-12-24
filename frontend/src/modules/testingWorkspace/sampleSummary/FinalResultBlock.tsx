@@ -24,12 +24,14 @@ export function FinalResultBlock({
   order,
   samplePhotos,
   readOnly = true,
+  showIsolates = true,
   labTimeZoneId,
   onPhotosChanged
 }: {
   order: TestOrderSummaryDetail;
   samplePhotos?: EvidencePhotoItem[];
   readOnly?: boolean;
+  showIsolates?: boolean;
   labTimeZoneId?: string;
   onPhotosChanged?: () => void;
 }) {
@@ -79,7 +81,7 @@ export function FinalResultBlock({
       </Typography>
 
       {hasLocations && <LocationResultsTable locations={order.locations} />}
-      {hasLocations && <OrderLocationIsolates testOrderId={order.testOrderId} />}
+      {hasLocations && showIsolates && <OrderLocationIsolates testOrderId={order.testOrderId} />}
       {hasLocations && samplePhotos !== undefined && (
         <Stack spacing={1} sx={{ mt: 1.5 }}>
           {order.locations.map((loc) => {

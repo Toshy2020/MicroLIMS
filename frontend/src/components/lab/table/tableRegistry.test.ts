@@ -3,7 +3,7 @@ import registryJson from "../../../tables/tableRegistry.json";
 import { TABLES, getTable, type TableDefinition } from "./tableRegistry";
 
 const pageSources = import.meta.glob<string>(
-  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/lab/RegisterTable.tsx"],
+  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/lab/RegisterTable.tsx", "!/src/devGallery/**"],
   { query: "?raw", eager: true, import: "default" }
 );
 
@@ -76,6 +76,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/reports/components/ReferenceStrainResultsTable.tsx": ["reports.referenceStrains"],
   "/src/modules/reports/components/ReportResultsTable.tsx": ["reports.results"],
   "/src/modules/receiving/components/SampleRegisterTable.tsx": ["samples.workspace.micro", "samples.workspace.fp", "samples.receiving"],
+  "/src/modules/receiving/pilot/PilotRegister.tsx": ["samples.receivingPilot"],
   "/src/modules/solutionPreparation/PreparationListPage.tsx": ["solutionPrep.preparations"],
   "/src/modules/testingWorkspace/GravimetricPanel.tsx": ["testing.gravimetricWeights"],
   "/src/modules/testingWorkspace/TitrationPanel.tsx": ["testing.titrationReadings"],

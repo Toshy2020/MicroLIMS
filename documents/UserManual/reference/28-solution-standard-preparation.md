@@ -29,7 +29,7 @@ Requires the *Prepare solutions* permission (by default: Analyst, Section Head).
 ![SS-282: Preparation record page](../../Screenshots/ss-282-solution-record-page.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** > **Solution Preparation**.
+1. Open **LABORATORY** > **Preparation** > **Solution Preparation**.
 2. Click **Start Preparation**.
 3. In **Select Recipe & Method** choose the type, the recipe and (for a mobile phase) the HPLC method, then click **Start Preparation**. The preparation is created as **In Progress**. It has no code yet.
 4. In **Lots & Quantities**, select a lot and enter the **Quantity Used** for each component, then enter **Final Volume \*** (mL) and the **Measured pH**. Click **Save Draft** to stop and resume later, or **Continue to Review**.
@@ -160,14 +160,14 @@ The **Working Standards** page can be opened by any signed-in user. Actions need
 #### What you see
 - **Working Standards** (subtitle "Working standard lots, qualifications, moisture verification and sign-off"): tiles **Active Lots**, **Valid**, **Due Soon**, **Expired / Depleted**, **Pending Quals**; tabs **Lots (N)** and **Qualifications (N)**; buttons **Refresh** and **New qualification** (disabled, with a tooltip, without the permission); **Requalify** on each lot.
 - The dialog **New Working Standard Qualification** (or **Requalify Working Standard**): source **Manual** or **Received sample**, **Source Sample**, **Name**, **Batch**, **Master Entry**, **Quantity (g)**, **Location**, **Moisture %** (required for a requalification, optional for an initial one), and the buttons **Cancel** and **Save**.
-- The detail drawer of a qualification with the sections **SOURCE & SPECIFICATIONS** (including **Moisture Content**, read-only), **HPLC RUN & ASSAY RESULTS**, **DOCUMENTS & EVIDENCE** (kinds **Source Report** and **Moisture Report**, button **Upload**) and **WORKFLOW & SIGN-OFF** (**Prepared by:**, **Reviewed by:**, **Approved by:**, **Rejected by:**).
+- The detail drawer of a qualification with the sections **SOURCE & SPECIFICATIONS** (including **Moisture Content**, read-only), **HPLC RUN & ASSAY RESULTS**, **DOCUMENTS & EVIDENCE** (kinds **Source Report** and **Moisture Report**, button **Upload**) and **WORKFLOW & SIGN-OFF**. This section lists every recorded signature in signing order (**Signed by:** with the printed name recorded at signing, @username and role, **Signed** with the UTC date, time and zone, and the recorded **Meaning**). A step that shows as done but has no stored signature (an older record) reads **Signature record unavailable**, followed by a separate line **Workflow record:** with the user and UTC date from the workflow. A qualification with no signatures reads **Not signed**.
 - For a qualification that is **Assayed**, a user who can review sees **Review Actions** with **Review**, **Return to Draft** and **Reject**. For one that is **Reviewed**, a user who can approve sees **Approval Actions** with **Approve** and **Reject**.
 
 ![SS-284: Working standard qualification drawer](../../Screenshots/ss-284-working-standard-signoff.png)
 
 #### How to use it
 ##### 1. Create the qualification
-1. Open **Laboratories** > **Physicochemical Laboratory** > **Working Standards** and click **New qualification** (or **Requalify** on a lot).
+1. Open **LABORATORY** > **Preparation** > **Working Standards** and click **New qualification** (or **Requalify** on a lot).
 2. Enter the source, **Master Entry**, **Quantity (g)**, **Location** and **Moisture %**, and click **Save**. The record is created as **Draft** with a code of the form WSQ-nn/MM/yyyy.
 3. In the drawer upload the **Source Report** (needed for a typed source) and, optionally, the **Moisture Report** (PDF, PNG or JPEG). A new file of the same kind replaces the previous one.
 
@@ -249,7 +249,7 @@ Define the master recipes of mobile phases, diluents and titrants: components, s
 Requires the *Manage master data* permission (by default: Section Head, System Administrator).
 
 #### What you see
-- The page **Solutions Master** under **Physicochemical Configuration** > **Solutions** (subtitle "Manage master recipes for mobile phases, diluents, and volumetric titrants including component stoichiometry, shelf life, pH specifications, and standardization criteria."), with the button **Add Solution**.
+- The page **Solutions Master** under **LABORATORY CONFIGURATION** > **Methods** > **Solutions** (subtitle "Manage master recipes for mobile phases, diluents, and volumetric titrants including component stoichiometry, shelf life, pH specifications, and standardization criteria."), with the button **Add Solution**.
 - The recipe dialog with the sections:
   - **General:** **Solution Name**, **Solution Type**, **Laboratory Section**, **Shelf Life Value** and **Unit** (**Hours** or **Days**), **Final Volume (mL)**, **Storage Condition**, **Preparation Instructions**.
   - **pH:** **pH Target**, **pH Tolerance (±)**, **pH Adjusting Reagent**.
@@ -257,7 +257,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
   - **Components:** **Material Master Entry**, **Quantity**, **Unit**, with the actions Move Up, Move Down and Remove Component.
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **Solutions**.
+1. Open **LABORATORY CONFIGURATION** > **Methods** > **Solutions**.
 2. Click **Add Solution** (**Create Solution** to save), or open an existing recipe (**Save Changes** to save).
 3. Fill in the sections and save. When you change an existing recipe, the dialog **Reason for Modification** asks for the field **Reason for Modification \*** and the button **Confirm & Save**.
 
@@ -280,7 +280,7 @@ Maintain the master definitions of chemicals, indicators, reference standards an
 Requires the *Manage master data* permission (by default: Section Head, System Administrator).
 
 #### What you see
-- The page **Reagents & Reference Standards** under **Physicochemical Configuration** > **Reagents & Standards** (subtitle "Manage master definitions for chemical reagents, indicators, and reference standards across laboratory sections."), with the button **Add Entry**.
+- The page **Reagents & Reference Standards** under **LABORATORY CONFIGURATION** > **Master Data** > **Master Testing Materials** (tabs **Reagents & Indicators** and **Reference & Primary Standards**) (subtitle "Manage master definitions for chemical reagents, indicators, and reference standards across laboratory sections."), with the button **Add Entry**.
 - Fields **Code**, **Name** and **Category** (**Chemical**, **Indicator**, **Reference Standard**, **Primary Standard**). For an indicator: **Transition Range (From)** and **Transition Range (To)**.
 
 #### How to use it

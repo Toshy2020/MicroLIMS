@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using System.Globalization;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Shared.Exceptions;
@@ -75,15 +76,21 @@ public partial class IcpRunService
             UploadedAt = _clock.UtcNow.UtcDateTime,
         };
 
-        _db.IcpEvidences.Add(evidence);
-        await _db.SaveChangesAsync(ct);
+        // Both saves in one transaction (G88): the first save takes the sample's shared void lock, which a void waits for, so
+        // a void cannot commit between them and leave a "pending" record. The file is stored between the saves because its
+        // key needs the record's Id. The retrying strategy that would replay this delegate is not enabled (CLAUDE.md 5.4).
+        return await UnitOfWork.RunAsync(_db, async () =>
+        {
+            _db.IcpEvidences.Add(evidence);
+            await _db.SaveChangesAsync(ct);
 
-        var key = $"icp-evidence/{run.Id}/{evidence.Id}{Path.GetExtension(evidence.FileName)}";
-        evidence.FilePath = await _storage.SaveAsync(key, bytes);
-        await _db.SaveChangesAsync(ct);
+            var key = $"icp-evidence/{run.Id}/{evidence.Id}{Path.GetExtension(evidence.FileName)}";
+            evidence.FilePath = await _storage.SaveAsync(key, bytes);
+            await _db.SaveChangesAsync(ct);
 
-        var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return ToEvidenceDto(evidence, name);
+            var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            return ToEvidenceDto(evidence, name);
+        }, ct);
     }
 
     public async Task<IcpEvidenceDto> SupersedeEvidenceAsync(
@@ -125,19 +132,23 @@ public partial class IcpRunService
             UploadedByUserId = userId,
             UploadedAt = _clock.UtcNow.UtcDateTime,
         };
-        _db.IcpEvidences.Add(newEvidence);
-        old.SupersedeReason = reason.Trim();
+        // One transaction for the saves and the file (G88, see UploadEvidenceAsync).
+        return await UnitOfWork.RunAsync(_db, async () =>
+        {
+            _db.IcpEvidences.Add(newEvidence);
+            old.SupersedeReason = reason.Trim();
 
-        await _db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(ct);
 
-        old.SupersededByEvidenceId = newEvidence.Id;
-        var key = $"icp-evidence/{newEvidence.IcpRunId}/{newEvidence.Id}{Path.GetExtension(newEvidence.FileName)}";
-        newEvidence.FilePath = await _storage.SaveAsync(key, bytes);
+            old.SupersededByEvidenceId = newEvidence.Id;
+            var key = $"icp-evidence/{newEvidence.IcpRunId}/{newEvidence.Id}{Path.GetExtension(newEvidence.FileName)}";
+            newEvidence.FilePath = await _storage.SaveAsync(key, bytes);
 
-        await _db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(ct);
 
-        var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return ToEvidenceDto(newEvidence, name);
+            var name = await _db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            return ToEvidenceDto(newEvidence, name);
+        }, ct);
     }
 
     public async Task<(byte[] Content, string ContentType, string FileName)> DownloadEvidenceAsync(int evidenceId, int userId, CancellationToken ct = default)

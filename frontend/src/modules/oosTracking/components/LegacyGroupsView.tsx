@@ -589,6 +589,7 @@ function OosInvestigationDocumentsDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       title={t("docs.title", { code: group.oosGroupCode })}
       onClose={onClose}
       actions={
@@ -778,12 +779,14 @@ function OosInvestigationDocumentsDialog({
                       {isSuperseded && (
                         <ToneBadge
                           tone="pending"
+                          shape="ended"
                           label={t("docs.statuses.superseded")}
                         />
                       )}
                       {!isCurrent && !isSuperseded && (
                         <ToneBadge
                           tone="detected"
+                          shape="ended"
                           label={t("docs.statuses.voided")}
                         />
                       )}

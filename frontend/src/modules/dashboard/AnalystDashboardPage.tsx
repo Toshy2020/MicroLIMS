@@ -18,23 +18,41 @@ import { CompletedTodayPanel } from "./components/CompletedTodayPanel";
 import { AnalystPerformancePanel } from "./components/AnalystPerformancePanel";
 import { useDashboardLab } from "./DashboardLabContext";
 
+interface AnalystBoardState {
+  key: string;
+  incubations: IncubationOverviewRow[] | null;
+  incError: boolean;
+  metrics: AnalystMetrics | null;
+  metError: boolean;
+  workSummary: MyWorkSummary | null;
+  workError: boolean;
+}
+
 export function AnalystDashboardPage() {
   const { t } = useTranslation("dashboard");
   const { username, fullName } = useAuth();
   const displayName = fullName ?? username ?? t("analyst.fallbackName");
   const lab = useDashboardLab();
+  const labKey = lab.code ?? "";
 
   // useApi already tracks the error; this page used to destructure only
   // `data` and gate on `!summary`, so a failed request left the screen as a
   // spinner forever.
   const { data: summary, loading: summaryLoading, error: summaryError, reload: reloadSummary } = useDashboardSummary(lab.code);
 
-  const [workSummary, setWorkSummary] = useState<MyWorkSummary | null>(null);
-  const [incubations, setIncubations] = useState<IncubationOverviewRow[]>([]);
-  const [metrics, setMetrics] = useState<AnalystMetrics | null>(null);
+  const [board, setBoard] = useState<AnalystBoardState | null>(null);
   const [loading, setLoading] = useState(true);
-  const [partialFailure, setPartialFailure] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const isCurrent = board !== null && board.key === labKey;
+  const currentLoading = loading || !isCurrent;
+  const incubations = isCurrent ? board.incubations : null;
+  const incError = isCurrent ? board.incError : false;
+  const metrics = isCurrent ? board.metrics : null;
+  const metError = isCurrent ? board.metError : false;
+  const workSummary = isCurrent ? board.workSummary : null;
+  const workError = isCurrent ? board.workError : false;
+  const hasPartialFailure = incError || metError || workError || summaryError !== null;
 
   const reload = () => {
     setReloadKey((k) => k + 1);
@@ -53,14 +71,23 @@ export function AnalystDashboardPage() {
     // Incubations are Microbiology work; a Physicochemical view skips them.
     Promise.allSettled([
       lab.isPhyschem ? Promise.resolve([] as IncubationOverviewRow[]) : DashboardService.getIncubationOverview(true, lab.code),
-      DashboardService.getAnalystMetrics(lab.code),
+      DashboardService.getAnalystMetrics(lab.code, controller.signal),
       myWorkService.summary(controller.signal)
     ]).then(([incResult, metResult, workResult]) => {
       if (cancelled || controller.signal.aborted) return;
-      setIncubations(incResult.status === "fulfilled" ? incResult.value : []);
-      setMetrics(metResult.status === "fulfilled" ? metResult.value : null);
-      setWorkSummary(workResult.status === "fulfilled" ? workResult.value : null);
-      setPartialFailure(incResult.status === "rejected" || metResult.status === "rejected");
+      const nextIncOk = incResult.status === "fulfilled" && Array.isArray(incResult.value);
+      const nextMetOk = metResult.status === "fulfilled" && metResult.value != null;
+      const nextWorkOk = workResult.status === "fulfilled" && workResult.value != null;
+
+      setBoard({
+        key: labKey,
+        incubations: nextIncOk ? incResult.value : null,
+        incError: !nextIncOk,
+        metrics: nextMetOk ? metResult.value : null,
+        metError: !nextMetOk,
+        workSummary: nextWorkOk ? workResult.value : null,
+        workError: !nextWorkOk
+      });
       setLoading(false);
     });
 
@@ -68,7 +95,7 @@ export function AnalystDashboardPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [reloadKey, lab.code, lab.isPhyschem]);
+  }, [reloadKey, lab.code, lab.isPhyschem, labKey]);
 
   if (!summary) {
     return (
@@ -87,7 +114,7 @@ export function AnalystDashboardPage() {
         <Button
           variant="outlined"
           onClick={reload}
-          disabled={loading}
+          disabled={currentLoading}
           startIcon={<RefreshIcon />}
         >
           {t("common.refresh")}
@@ -102,7 +129,7 @@ export function AnalystDashboardPage() {
         </Button>
       </PageHeader>
 
-      {partialFailure && (
+      {hasPartialFailure && (
         <Alert
           severity="warning"
           sx={{ mb: 2, borderRadius: 2 }}
@@ -150,7 +177,7 @@ export function AnalystDashboardPage() {
       {!lab.isPhyschem && (
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12 }}>
-            <IncubationObservationPanel rows={incubations} loading={loading} />
+            <IncubationObservationPanel rows={incubations} loading={currentLoading} error={incError} />
           </Grid>
         </Grid>
       )}
@@ -162,14 +189,14 @@ export function AnalystDashboardPage() {
             xs: 12,
             md: 6
           }}>
-          <CompletedTodayPanel metrics={metrics} />
+          <CompletedTodayPanel metrics={metrics} loading={currentLoading} error={metError} />
         </Grid>
         <Grid
           size={{
             xs: 12,
             md: 6
           }}>
-          <AnalystPerformancePanel metrics={metrics} />
+          <AnalystPerformancePanel metrics={metrics} loading={currentLoading} error={metError} />
         </Grid>
       </Grid>
     </>

@@ -50,6 +50,7 @@ export function BenchDialog({ open, title, onClose, children, onSave, onSaveAndN
         onClose={requestClose}
         maxWidth={maxWidth}
         benchFullScreen
+        busy={saving}
         actions={
           <BenchActionBar
             onCancel={requestClose}

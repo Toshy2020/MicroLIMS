@@ -4,9 +4,11 @@ namespace MicroLIMS.Shared.Messages;
 public static partial class MessageCodes
 {
     public const string ReportTrendingNumericOnly = "Report.TrendingNumericOnly";
+    public const string ReportArchiveNeedsAllLaboratories = "Report.ArchiveNeedsAllLaboratories";
 
     private static Dictionary<string, string[]> ReportParameters() => new()
     {
         [ReportTrendingNumericOnly] = ["testCode"],
+        [ReportArchiveNeedsAllLaboratories] = [],
     };
 }

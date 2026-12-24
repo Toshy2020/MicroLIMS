@@ -31,7 +31,7 @@ export function WorkspaceRunHeader({
   const { t } = useTranslation("hplcWorkspace");
   const allSamplesFinished =
     run.samples.length > 0 &&
-    run.samples.every((s) => s.submitted || s.status === "Removed");
+    run.samples.every((s) => s.submitted || s.status === "Removed" || s.sampleVoided === true);
 
   return (
     <Box sx={{ mb: 2 }}>

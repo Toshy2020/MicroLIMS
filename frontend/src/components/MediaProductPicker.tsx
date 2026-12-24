@@ -158,6 +158,7 @@ export function MediaProductPicker({
           open={dialogOpen}
           title={t("components.mediaProductPicker.dialogTitle")}
           onClose={() => setDialogOpen(false)}
+          busy={submitting}
           maxWidth="xs"
           actions={
             <>

@@ -82,10 +82,14 @@ function focusFieldInContainer(container: HTMLElement | null, fieldName?: string
  * review/diff/where-used, audit change reason prompt, and 409 conflict recovery.
  */
 export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
-  const { open = true, title, mode, steps, usage, reasonRequired, extraReview, liveRecord, reloadOriginal } = props;
+  const { open = true, title, mode, steps, usage, reasonRequired, extraReview, liveRecord, reloadOriginal, onDirtyChange } = props;
   const wizard = useWizard(props);
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    onDirtyChange?.(open && wizard.isDirty);
+  }, [open, wizard.isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (wizard.focusRequest.seq === 0) return;
@@ -124,6 +128,7 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
           </Typography>
         }
         onClose={wizard.requestClose}
+        busy={wizard.saving}
         onEntered={() => focusFirstFieldUnlessInOne(bodyRef.current)}
         maxWidth="md"
         subHeader={

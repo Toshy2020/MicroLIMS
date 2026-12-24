@@ -54,7 +54,7 @@ The **Error Monitoring** screen presents:
   - After resolution: "Resolved {time} by {user} - {notes}"
 
 #### How to use it
-1. Open **Error Monitoring** in the **SYSTEM** menu group.
+1. Open **ADMINISTRATION** > **System** > **Error Log**. The page is titled **Error Monitoring**.
 2. Set filters, for example **Severity** = Critical, or search for a correlation id.
 3. Click an incident row to open its details.
 4. Read the captured entries to understand the problem.

@@ -47,6 +47,7 @@ export function RenameMediaProductDialog({ open, product, onClose, onSuccess }: 
   return (
     <FloatingDialog
       open={open && product != null}
+      busy={saving}
       title={t("media.renameProductDialog.title", { name: product?.name ?? "" })}
       onClose={onClose}
       maxWidth="xs"

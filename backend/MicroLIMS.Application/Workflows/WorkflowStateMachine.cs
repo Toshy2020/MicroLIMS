@@ -25,23 +25,34 @@ public static class WorkflowStateMachine
         ApprovalStatus.Cancelled
     };
 
-    public static async Task<WorkflowStep> TransitionAsync(
-        IMicroLimsDbContext db, TestOrder order, WorkflowStep toStep, int performedByUserId, string? note = null)
-    {
-        if (!Enum.IsDefined(toStep))
-            throw new ArgumentOutOfRangeException(nameof(toStep), toStep, "Unknown workflow step.");
+    // The same set for EF queries (copy it to a local array); code uses IsClosedStatus.
+    public static IReadOnlyList<ApprovalStatus> ClosedStatusList => ClosedStatuses;
 
+    public static bool IsClosedStatus(ApprovalStatus status) => ClosedStatuses.Contains(status);
+
+    // Refuses a superseded or closed test before any workflow write.
+    public static void EnsureOpen(TestOrder order)
+    {
         if (order.IsSuperseded)
             throw new BusinessRuleException(
                 MessageCodes.TestReplacedByRetest,
                 $"Test {order.TestCode} has been replaced by a retest; its workflow can no longer change.",
                 new Dictionary<string, string> { ["testCode"] = order.TestCode });
 
-        if (ClosedStatuses.Contains(order.Status))
+        if (IsClosedStatus(order.Status))
             throw new BusinessRuleException(
                 MessageCodes.TestWorkflowLockedByStatus,
                 $"Test {order.TestCode} is {order.Status}; its workflow can no longer change.",
                 new Dictionary<string, string> { ["status"] = order.Status.ToString(), ["testCode"] = order.TestCode });
+    }
+
+    public static async Task<WorkflowStep> TransitionAsync(
+        IMicroLimsDbContext db, TestOrder order, WorkflowStep toStep, int performedByUserId, string? note = null)
+    {
+        if (!Enum.IsDefined(toStep))
+            throw new ArgumentOutOfRangeException(nameof(toStep), toStep, "Unknown workflow step.");
+
+        EnsureOpen(order);
 
         var fromStep = order.CurrentStep;
 

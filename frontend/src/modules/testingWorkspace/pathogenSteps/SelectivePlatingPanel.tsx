@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import { TextField, Button, Stack, Alert, CircularProgress } from "@mui/material";
 import { TestWorkflowService } from "../services/TestWorkflowService";
 import {
@@ -56,6 +57,7 @@ export function SelectivePlatingPanel({ testOrderId, step, current, onSubmitted 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
   // Set by the waiting screen when its countdown reaches zero.
   const [countdownReady, setCountdownReady] = useState(false);
   const handleReady = useCallback(() => setCountdownReady(true), []);

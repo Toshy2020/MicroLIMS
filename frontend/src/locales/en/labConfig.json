@@ -821,6 +821,7 @@
       "assign": "Assign",
       "thawNewVial": "Thaw a new vial",
       "noThawableBatches": "No approved, unexpired cryovial batch of {{organism}} has vials remaining.",
+      "noCryovialPermission": "You do not have permission to manage reference cryovials. Ask a user with Cryovials access to thaw a vial for this organism.",
       "thawHeading": "THAW A VIAL",
       "scanBatchLabel": "Scan cryovial batch",
       "batchAriaLabel": "Cryovial batch to thaw from",

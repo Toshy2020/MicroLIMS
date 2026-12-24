@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import { Typography, TextField, Button, Stack, Alert } from "@mui/material";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
@@ -68,6 +69,8 @@ export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, c
   const [text, setText] = useState("");
   const [detectionReason, setDetectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const decideInFlightRef = useRef(false);
+  useReportDialogWrite(submitting);
   const [formError, setFormError] = useState<string | null>(null);
   // Never inferred from the free-text result - an earlier version of this
   // workflow always finalized as Detected regardless of what the result
@@ -101,7 +104,10 @@ export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, c
   };
 
   const decide = async (decision: AnalystDecision) => {
+    if (decideInFlightRef.current || submitting) return;
+    decideInFlightRef.current = true;
     setDecisionError(null);
+    setSubmitting(true);
     try {
       await TestWorkflowService.recordAnalystDecision(testOrderId, decision);
       if (decision === "SubmitAsDetected") {
@@ -116,6 +122,9 @@ export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, c
         return;
       }
       setDecisionError(workflowErrorDisplayMessage(parsed));
+    } finally {
+      decideInFlightRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -164,10 +173,10 @@ export function BiochemicalTestPanel({ testOrderId, step, sourcePlateResultId, c
           {t("pathogenSteps.biochemical.decisionWarning")}
         </Alert>
         <StepActionBar>
-          <Button variant="outlined" color="warning" onClick={() => decide("SubmitAsDetected")}>
+          <Button variant="outlined" color="warning" disabled={submitting} onClick={() => decide("SubmitAsDetected")}>
             {t("pathogenSteps.biochemical.submitAsDetected")}
           </Button>
-          <Button variant="contained" onClick={() => decide("ProceedToBiochemical")}>
+          <Button variant="contained" disabled={submitting} onClick={() => decide("ProceedToBiochemical")}>
             {t("pathogenSteps.biochemical.proceedToBiochemical")}
           </Button>
         </StepActionBar>

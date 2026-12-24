@@ -541,6 +541,7 @@ function PhotoStripTarget({
         onClose={() => {
           if (!voiding) setVoidTarget(null);
         }}
+        busy={voiding}
         title={t("photos.voidDialogTitle")}
         maxWidth="xs"
         actions={

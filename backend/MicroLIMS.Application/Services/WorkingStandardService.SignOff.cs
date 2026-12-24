@@ -21,6 +21,7 @@ public partial class WorkingStandardService
         var q = await LoadAsync(id, userId, ct);
         if (q.Status != WorkingStandardQualificationStatus.Assayed)
             throw new BusinessRuleException(MessageCodes.StandardOnlyAssayedCanReview, "Only an assayed qualification can be reviewed.");
+        RequireRecordedSubmitter(q);
         if (!q.Passed) throw new BusinessRuleException(MessageCodes.StandardFailedOnlyCanReject, "A failed qualification can only be rejected.");
         if (userId == q.PreparedByUserId)
             throw new BusinessRuleException(MessageCodes.StandardSubmitterCannotReview, "The analyst who submitted the qualification cannot review it.");
@@ -42,6 +43,9 @@ public partial class WorkingStandardService
         var q = await LoadAsync(id, userId, ct);
         if (q.Status != WorkingStandardQualificationStatus.Assayed)
             throw new BusinessRuleException(MessageCodes.StandardOnlyAssayedCanReturn, "Only an assayed qualification can be returned.");
+        RequireRecordedSubmitter(q);
+        if (userId == q.PreparedByUserId)
+            throw new BusinessRuleException(MessageCodes.StandardSubmitterCannotReturn, "The analyst who submitted the qualification cannot return it.");
         var reason = RequireReason(r.Reason);
 
         q.Status = WorkingStandardQualificationStatus.Draft;
@@ -66,6 +70,7 @@ public partial class WorkingStandardService
         var q = await LoadAsync(id, userId, ct);
         if (q.Status != WorkingStandardQualificationStatus.Assayed)
             throw new BusinessRuleException(MessageCodes.StandardOnlyAssayedCanRejectAtReview, "Only an assayed qualification can be rejected at review.");
+        RequireRecordedSubmitter(q);
         if (userId == q.PreparedByUserId)
             throw new BusinessRuleException(MessageCodes.StandardSubmitterCannotRejectAtReview, "The analyst who submitted the qualification cannot reject it at review.");
         return await RejectAsync(q, r, userId, ip, ct);
@@ -156,6 +161,12 @@ public partial class WorkingStandardService
         if (await _db.HplcRunSamples.AnyAsync(s => s.WorkingStandardQualificationId == qualificationId
                 && s.Status == HplcRunSampleStatus.Assigned && s.HplcRun!.Status == HplcRunStatus.Abandoned, ct))
             throw new BusinessRuleException(MessageCodes.StandardAssayRunAbandoned, "The run that carried this assay was abandoned - reject the qualification.");
+    }
+
+    private static void RequireRecordedSubmitter(WorkingStandardQualification qualification)
+    {
+        if (qualification.PreparedByUserId is null)
+            throw new BusinessRuleException(MessageCodes.StandardSubmitterNotRecorded, "The qualification has no recorded assay submitter.");
     }
 
     private static string RequireReason(string? reason)

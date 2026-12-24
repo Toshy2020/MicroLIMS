@@ -112,12 +112,6 @@ public class RecordArchiveService
         return archived;
     }
 
-    public async Task<List<ArchivedRecordResponse>> GetForEntityAsync(string entityType, int entityId) =>
-        (await _db.ArchivedRecords
-            .Where(a => a.EntityType == entityType && a.EntityId == entityId)
-            .OrderByDescending(a => a.GeneratedAt)
-            .ToListAsync()).Select(ArchivedRecordResponse.From).ToList();
-
     // Reads an archived file back and re-hashes it. A mismatch means the
     // stored file no longer matches what was signed for.
     public async Task<(ArchivedRecordResponse Record, byte[] Bytes, bool IntegrityOk)?> ReadAsync(int archivedRecordId, CancellationToken ct = default)

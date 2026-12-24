@@ -36,7 +36,7 @@ Requires the *Manage equipment* permission (by default: Analyst, Section Head). 
 ![SS-301: Equipment Inventory Page](../../Screenshots/ss-301-equipment-inventory-register.png)
 
 #### How to use it
-1. Open **Laboratories** > **Microbiology Laboratory** > **Equipment Inventory** (or **Physicochemical Laboratory** > **Equipment Inventory**).
+1. Open **INVENTORY** > **Equipment Inventory**. If you belong to two or more laboratories, choose the laboratory in the field **Laboratory**.
 2. Review the register for upcoming calibration deadlines, overdue instruments and status values.
 3. Open the **Active Equipment** tab to review the activity linked to test records.
 
@@ -162,7 +162,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Adding equipment
-1. Open **Laboratories** > **Microbiology Configuration** > **Equipment**.
+1. Open **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Equipment**.
 2. To pre-fill from the inventory, click **Select from Inventory**, find the asset in the dialog and click **Configure for Lab**. The **Add Equipment** form opens with the asset's details filled in (assets that are already configured show **Configured** and cannot be selected again). Otherwise click **Add Equipment**.
 3. Enter **Equipment Name \***, **Equipment Code \*** and select **Equipment Type \*** (Incubator, Autoclave, LAF Cabinet, Biological Safety Cabinet, Water Bath or Other).
 4. If your account belongs to more than one laboratory section, select the **Laboratory Section \***. With one section it is used automatically.
@@ -264,7 +264,7 @@ Maintain the chromatography column list: code, name, serial number, USP designat
 ![SS-304: Chromatography Columns Page](../../Screenshots/ss-304-chromatography-columns.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **Chromatography Columns**.
+1. Open **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Chromatography Columns**.
 2. Click **Add Column**.
 3. Enter the **Column Code**, **Column Name**, **Serial Number** and **USP Designation** (for example L1, L7, L11).
 4. Select the **Laboratory Section** if asked, then select the compatible instruments in **Compatible HPLC Instruments**.

@@ -4,6 +4,7 @@ import { useTranslation } from "../i18n";
 import { useRecordChanged, type RecordChangedState } from "../hooks/useRecordChanged";
 import { formatDateTimeWithTimeZone } from "../utils/formatDate";
 import { ConfirmationDialog } from "./ConfirmationDialog";
+import { useDialogIsBusy } from "./DialogBusyContext";
 
 export interface RecordChangedBannerProps {
   type: string;
@@ -30,9 +31,11 @@ export function RecordChangedNotice({ change, dirty, onReload }: {
 }) {
   const { t } = useTranslation();
   const { changed, at, dismiss } = change;
+  const dialogBusy = useDialogIsBusy();
   const [confirming, setConfirming] = useState(false);
 
   const reload = () => {
+    if (dialogBusy) return;
     setConfirming(false);
     dismiss();
     onReload();
@@ -52,6 +55,7 @@ export function RecordChangedNotice({ change, dirty, onReload }: {
             type="button"
             color="inherit"
             size="small"
+            disabled={dialogBusy}
             onClick={() => (dirty ? setConfirming(true) : reload())}
           >
             {t("components.recordChangedBanner.reload")}
@@ -63,6 +67,7 @@ export function RecordChangedNotice({ change, dirty, onReload }: {
       <ConfirmationDialog
         open={confirming}
         destructive
+        confirmDisabled={dialogBusy}
         title={t("components.recordChangedBanner.confirmTitle")}
         message={t("components.recordChangedBanner.confirmMessage")}
         confirmText={t("components.recordChangedBanner.confirmButton")}

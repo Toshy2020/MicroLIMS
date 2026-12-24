@@ -79,14 +79,15 @@ public sealed class StabilityReminders(IMicroLimsDbContext db, StabilityAccess a
                          select new { pull.Id, ProtocolId = protocol.Id, protocol.SectionId, protocol.Number, batch.BatchNumber, point.Months,
                              condition.Code, pull.WindowStart, pull.WindowEnd,
                              Lead = setting == null ? null : setting.StabilityReminderLeadWorkingDays }).ToListAsync(ct);
-        if (due.Count == 0) return [];
+        var awaiting = await AwaitingReplacementAsync(scope, today, now, ct);
+        if (due.Count == 0) return awaiting;
         var weekdays = await db.MonitoringSettings.AsNoTracking().Select(s => (int?)s.WorkingWeekdays).FirstOrDefaultAsync(ct)
             ?? new MonitoringSettings().WorkingWeekdays;
         var max = due.Max(p => p.WindowStart);
         var holidays = await db.LabCalendarDates.AsNoTracking().Where(d => d.Date >= today && d.Date <= max)
             .Select(d => d.Date).ToHashSetAsync(ct);
 
-        return due.Where(p => IsDueForReminder(today, p.WindowStart, p.Lead ?? 0, weekdays, holidays)).Select(p =>
+        return awaiting.Concat(due.Where(p => IsDueForReminder(today, p.WindowStart, p.Lead ?? 0, weekdays, holidays)).Select(p =>
         {
             var end = LabMidnightUtc(p.WindowEnd.AddDays(1), clock.LabTimeZone).AddTicks(-1);
             return new MyTaskDto("StabilityPull", $"Stability pull {p.Number}",
@@ -95,6 +96,39 @@ public sealed class StabilityReminders(IMicroLimsDbContext db, StabilityAccess a
                 end < now ? TaskUrgency.Overdue : p.WindowEnd == today ? TaskUrgency.DueToday :
                 p.WindowEnd == today.AddDays(1) ? TaskUrgency.DueTomorrow : TaskUrgency.DueSoon,
                 SampleId: null, TestOrderId: null, MediaId: null, StabilityProtocolId: p.ProtocolId, StabilityPullId: p.Id, SectionId: p.SectionId);
+        })).ToList();
+    }
+
+    // G89: a pull whose sample was voided (or whose reported retest sample was voided) is a task until it is pulled
+    // again or closed as missed, for the same people as a due pull. Due when the window ends, as for a due pull.
+    private async Task<List<MyTaskDto>> AwaitingReplacementAsync(IReadOnlyCollection<int> scope, DateOnly today, DateTime now, CancellationToken ct)
+    {
+        var rows = await (from pull in db.StabilityPulls.AsNoTracking()
+                          join placement in db.StabilityPlacements.AsNoTracking() on pull.PlacementId equals placement.Id
+                          join protocol in db.StabilityProtocols.AsNoTracking() on placement.ProtocolId equals protocol.Id
+                          join batch in db.StabilityBatches.AsNoTracking() on placement.BatchId equals batch.Id
+                          join point in db.StabilityTimePoints.AsNoTracking() on pull.TimePointId equals point.Id
+                          join study in db.StabilityStudyConditions.AsNoTracking() on placement.StudyConditionId equals study.Id
+                          join condition in db.StorageConditions.AsNoTracking() on study.StorageConditionId equals condition.Id
+                          where scope.Contains(protocol.SectionId) && protocol.Status == StabilityProtocolStatus.Approved
+                              && (pull.Status == StabilityPullStatus.Pulled || pull.Status == StabilityPullStatus.LinkedTimeZero)
+                              && pull.SampleId != null && !db.StabilityPulls.Any(r => r.ReplacesPullId == pull.Id)
+                              && !db.StabilityReports.Any(r => r.ProtocolId == protocol.Id && r.IssuedAtUtc != null)
+                          orderby pull.WindowEnd, pull.Id
+                          select new { pull.Id, pull.TimePointId, SampleId = pull.SampleId.GetValueOrDefault(), ProtocolId = protocol.Id, protocol.SectionId,
+                              protocol.Number, batch.BatchNumber, point.Months, condition.Code, pull.WindowEnd,
+                              Voided = db.Samples.Any(s => s.Id == pull.SampleId && s.Status == SampleStatus.Voided) }).ToListAsync(ct);
+        if (rows.Count == 0) return [];
+        var retests = await StabilityRetests.ResolveAsync(db, rows.Where(r => !r.Voided).Select(r => (r.SampleId, r.TimePointId)).ToList(), ct);
+        return rows.Where(r => r.Voided || retests.GetValueOrDefault((r.SampleId, r.TimePointId))?.VoidedSampleId is not null).Select(r =>
+        {
+            var end = LabMidnightUtc(r.WindowEnd.AddDays(1), clock.LabTimeZone).AddTicks(-1);
+            return new MyTaskDto("StabilityPull", $"Replace voided stability sample {r.Number}",
+                FormattableString.Invariant($"{r.Code}, {r.Months} M, batch {r.BatchNumber}: pull it again or close the time point as missed"),
+                r.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), end,
+                end < now ? TaskUrgency.Overdue : r.WindowEnd == today ? TaskUrgency.DueToday :
+                r.WindowEnd == today.AddDays(1) ? TaskUrgency.DueTomorrow : TaskUrgency.DueSoon,
+                SampleId: null, TestOrderId: null, MediaId: null, StabilityProtocolId: r.ProtocolId, StabilityPullId: r.Id, SectionId: r.SectionId);
         }).ToList();
     }
 

@@ -1,3 +1,4 @@
+import { printTokens } from "../../theme/printTokens";
 import { useState, useEffect, useRef } from "react";
 import { withLot } from "../testPreparation/preparationMaterial";
 import { useParams } from "react-router-dom";
@@ -10,9 +11,11 @@ import { TestResultCard } from "./TestResultCards";
 import { SampleSummary } from "./types/sampleSummaryTypes";
 import { reportStyles } from "./reportStyles";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
+import { PrintTypography } from "../../theme/PrintTypography";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
 import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
 import { Ltr } from "../../components/Ltr";
+import { PhotoViewer } from "../../components/photos/PhotoViewer";
 import { useTranslation } from "../../i18n";
 
 export const CheckIcon = ({ strokeWidth = 2.5 }: { strokeWidth?: number }) => (
@@ -62,38 +65,77 @@ function statusTone(status: string): "" | "is-danger" | "is-warning" | "is-neutr
 // status chip - both the CFU/count severity ladder and the pathogen
 // Detected/Absent call.
 export const LOCATION_STATUS_COLOR: Record<string, string> = {
-  WithinLimits: "#16a34a",
-  LimitsNotConfigured: "#f59e0b",
-  AlertLimitExceeded: "#f59e0b",
-  ActionLimitExceeded: "#ea580c",
-  OutOfSpecification: "#dc2626",
-  Detected: "#dc2626",
-  Absent: "#16a34a"
+  WithinLimits: printTokens.positiveInk,
+  LimitsNotConfigured: printTokens.alertInk,
+  AlertLimitExceeded: printTokens.alertInk,
+  ActionLimitExceeded: printTokens.actionInk,
+  OutOfSpecification: printTokens.dangerInk,
+  Detected: printTokens.dangerInk,
+  Absent: printTokens.positiveInk
 };
+
+function isPartialSummary(s: SampleSummary): boolean {
+  return (
+    s.allSectionsVisible === false ||
+    s.timeline.some((e) => e.detailsHidden) ||
+    (s.hiddenSignatureCount ?? 0) > 0 ||
+    (s.hiddenUnlinkedSignatureCount ?? 0) > 0
+  );
+}
 
 // The sample-level lifecycle track. Per-TestOrder step history stays
 // inside each test card - with several tests running in parallel there is
 // no single step sequence to draw, so this shows only the states the
-// Sample itself passes through.
+// Sample itself passes through. For a limited viewer, steps come strictly
+// from visible events and visible sections (never from a hidden laboratory's
+// event or empty flat fields).
 function buildTimeline(s: SampleSummary) {
-  const eventAt = (type: string) => s.timeline.find((e) => e.eventType === type)?.timestamp ?? null;
+  const partial = isPartialSummary(s);
+  const visibleEvents = s.timeline.filter((e) => !e.detailsHidden);
+  const eventAt = (type: string) => visibleEvents.find((e) => e.eventType === type)?.timestamp ?? null;
   const firstIncubation = s.testOrders
     .flatMap((t) => t.incubations.map((i) => i.startedAt))
     .sort()[0] ?? null;
 
-  const decided = s.status === "Approved" || s.status === "Rejected";
-  // A void is not a decision about the material - it closes the record
-  // under its own label, timed by the SampleVoided event.
   const voided = s.status === "Voided";
-  return [
+  const hasVisibleScope = partial && s.sections && s.sections.length > 0;
+  const visibleSections = hasVisibleScope ? (s.sections ?? []).filter((sec) => sec.canView) : [];
+  const latest = (values: Array<string | null | undefined>) => {
+    const sorted = values.filter((v): v is string => Boolean(v)).sort();
+    return sorted.length > 0 ? sorted[sorted.length - 1] : null;
+  };
+  const decided = s.status === "Approved" || s.status === "Rejected";
+  const anyVisibleRejected = visibleSections.some((sec) => sec.status === "Rejected");
+  const allVisibleApproved = visibleSections.length > 0 && visibleSections.every((sec) => sec.status === "Approved");
+  const allVisibleClosed = visibleSections.length > 0 && visibleSections.every((sec) => sec.status === "Closed");
+
+  const steps: Array<{ label: string; at: string | null; danger?: boolean }> = [
     { label: "Received", at: s.receivedAt },
     { label: "In testing", at: firstIncubation },
     { label: "Under review", at: eventAt("SubmittedForReview") },
-    { label: "Under approval", at: s.reviewedAt },
-    voided
-      ? { label: "Voided", at: eventAt("SampleVoided"), danger: true }
-      : { label: s.status === "Rejected" ? "Rejected" : "Approved", at: decided ? s.approvedAt ?? eventAt("ApprovalDecisionMade") : null, danger: s.status === "Rejected" }
+    { label: "Under approval", at: hasVisibleScope ? latest(visibleSections.map((sec) => sec.reviewedAt)) ?? s.reviewedAt : s.reviewedAt }
   ];
+
+  // A void is not a decision about the material - it closes the record
+  // under its own label, timed by the SampleVoided event.
+  if (voided) {
+    steps.push({ label: "Voided", at: eventAt("SampleVoided"), danger: true });
+  } else if (hasVisibleScope) {
+    if (anyVisibleRejected) {
+      steps.push({ label: "Rejected", at: latest(visibleSections.map((sec) => sec.approvedAt)), danger: true });
+    } else if (allVisibleApproved) {
+      steps.push({ label: "Approved", at: latest(visibleSections.map((sec) => sec.approvedAt)), danger: false });
+    } else if (allVisibleClosed) {
+      steps.push({ label: "Closed", at: latest(visibleSections.map((sec) => sec.closedAt)), danger: false });
+    }
+  } else {
+    steps.push({
+      label: s.status === "Rejected" ? "Rejected" : "Approved",
+      at: decided ? s.approvedAt ?? eventAt("ApprovalDecisionMade") : null,
+      danger: s.status === "Rejected"
+    });
+  }
+  return steps;
 }
 
 function AppendixPhotoImage({ photo, onReady, onFailure }: { photo: EvidencePhotoItem; onReady: () => void; onFailure: () => void }) {
@@ -172,7 +214,8 @@ export function SampleReportPage() {
 }
 
 function SampleReport({ id }: { id: string | undefined }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["testingWorkspace", "common"]);
+  const listSeparator = t("listSeparator", { ns: "common", defaultValue: ", " });
   const [summary, setSummary] = useState<SampleSummary | null>(null);
   const [photoListStatus, setPhotoListStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [listAttempt, setListAttempt] = useState(0);
@@ -181,6 +224,7 @@ function SampleReport({ id }: { id: string | undefined }) {
   const [readyImages, setReadyImages] = useState<ReadonlySet<number>>(new Set());
   const [samplePhotos, setSamplePhotos] = useState<EvidencePhotoItem[]>([]);
   const [includePhotos, setIncludePhotos] = useState(false);
+  const [viewingPhoto, setViewingPhoto] = useState<EvidencePhotoItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [archivedCopies, setArchivedCopies] = useState<ArchivedRecordSummary[]>([]);
   const [archivedCopiesError, setArchivedCopiesError] = useState<string | null>(null);
@@ -223,18 +267,26 @@ function SampleReport({ id }: { id: string | undefined }) {
     if (summary) document.title = `Sample Summary - ${summary.referenceNumber}`;
   }, [summary]);
 
-  if (error) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#dc2626" }}>{error}</div></PinnedLightTheme>;
-  if (!summary) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: "#666" }}>Loading report…</div></PinnedLightTheme>;
+  if (error) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.dangerInk }}>{error}</div></PinnedLightTheme>;
+  if (!summary) return <PinnedLightTheme><div style={{ padding: 32, fontFamily: "Segoe UI, sans-serif", color: printTokens.tertiaryInk }}>Loading report…</div></PinnedLightTheme>;
 
   const s = summary;
   const steps = buildTimeline(s);
+  const partial = isPartialSummary(s);
+  const hiddenLabs = (s.sections ?? []).filter((sec) => !sec.canView).map((sec) => sec.sectionName).filter(Boolean);
+  const hiddenTimelineEntries = s.timeline.filter((e) => e.detailsHidden);
+  const hiddenSignatureCount = s.hiddenSignatureCount ?? 0;
+  const hiddenUnlinkedSignatureCount = s.hiddenUnlinkedSignatureCount ?? 0;
+  const hiddenSignatureSections = s.hiddenSignatureSections ?? [];
   const generatedAt = dt(new Date().toISOString());
 
   return (
+    <>
     <PinnedLightTheme>
     <div className="report-root">
       <style>{reportStyles}</style>
 
+      <PrintTypography>
       <div className="report-wrapper">
         <div className="report-header">
           <div className="report-header-left">
@@ -255,6 +307,17 @@ function SampleReport({ id }: { id: string | undefined }) {
             <div className="header-date">Received {dt(s.receivedAt)}</div>
           </div>
         </div>
+
+        {partial && (
+          <div className="section-card" role="note" style={{ marginBottom: 16 }}>
+            <div className="section-label">{t("sampleSummary.dialog.partialView")}</div>
+            <div style={{ fontSize: 13 }}>
+              {hiddenLabs.length > 0
+                ? t("sampleSummary.dialog.partialReportNoticeWithSections", { sections: hiddenLabs.join(listSeparator) })
+                : t("sampleSummary.dialog.partialReportNotice")}
+            </div>
+          </div>
+        )}
 
         <div className="two-col-grid">
           <div className="section-card">
@@ -339,9 +402,9 @@ function SampleReport({ id }: { id: string | undefined }) {
           </div>
           {s.testOrders.map((t) => <TestResultCard key={t.testOrderId} test={t}
             showSop={s.itemId != null} labTimeZoneId={s.labTimeZoneId} sopCaptureStartDateUtc={s.sopCaptureStartDateUtc}
-            photos={includePhotos ? samplePhotos : undefined} />)}
+            photos={includePhotos ? samplePhotos : undefined} onViewPhoto={setViewingPhoto} />)}
           {s.testOrders.length === 0 && (
-            <div className="section-card"><span style={{ fontSize: 13, color: "#888" }}>No tests recorded.</span></div>
+            <div className="section-card"><span style={{ fontSize: 13, color: printTokens.mutedInk }}>No tests recorded.</span></div>
           )}
         </div>
 
@@ -365,37 +428,69 @@ function SampleReport({ id }: { id: string | undefined }) {
                 </div>
               ))}
             </div>
+            {hiddenTimelineEntries.length > 0 && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--color-border)", fontSize: 12 }}>
+                {hiddenTimelineEntries.map((ev, idx) => (
+                  <div key={`${ev.eventType}-${ev.timestamp}-${idx}`} style={{ marginBottom: 4 }}>
+                    <strong>{humanize(ev.eventType)}{ev.sectionName ? ` (${ev.sectionName})` : ""}</strong>
+                    {" — "}
+                    {ev.sectionName
+                      ? t("sampleSummary.dialog.detailsHidden")
+                      : t("sampleSummary.dialog.detailsHiddenNoSection")}
+                    {" · "}
+                    <span className="mono">{dt(ev.timestamp)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {s.signatures.length > 0 && (
+        {(s.signatures.length > 0 || hiddenSignatureCount > 0 || hiddenUnlinkedSignatureCount > 0) && (
           <div style={{ marginBottom: 24 }}>
             <div className="section-divider">
               <div className="section-label">electronic signatures</div>
               <div className="line" />
             </div>
-            <div className="signature-grid">
-              {s.signatures.map((sig, i) => (
-                <div className="signature-card" key={i}>
-                  <div className="sig-header">
-                    <div className="sig-icon"><CheckIcon /></div>
-                    <div>
-                      <div className="sig-name">{sig.printedName}</div>
-                      {/* Full names collide across accounts in this lab, so the
-                          username is what actually proves reviewer and approver
-                          were different people. */}
-                      <div className="sig-username">@{sig.username}</div>
-                      <div className="sig-role">{humanize(sig.role)}</div>
+            {s.signatures.length > 0 && (
+              <div className="signature-grid">
+                {s.signatures.map((sig, i) => (
+                  <div className="signature-card" key={i}>
+                    <div className="sig-header">
+                      <div className="sig-icon"><CheckIcon /></div>
+                      <div>
+                        <div className="sig-name">{sig.printedName}</div>
+                        {/* Full names collide across accounts in this lab, so the
+                            username is what actually proves reviewer and approver
+                            were different people. */}
+                        <div className="sig-username">@{sig.username}</div>
+                        <div className="sig-role">{humanize(sig.role)}</div>
+                      </div>
                     </div>
+                    <div className="sig-time">{dt(sig.signedAt)}</div>
+                    {/* 11.50(b): the meaning attested to, worded on the server so this
+                        page and the exported PDF state the same thing. */}
+                    <div className="sig-meaning">Meaning: {sig.meaningText}</div>
+                    {sig.comment && <div className="sig-comment">“{sig.comment}”</div>}
                   </div>
-                  <div className="sig-time">{dt(sig.signedAt)}</div>
-                  {/* 11.50(b): the meaning attested to, worded on the server so this
-                      page and the exported PDF state the same thing. */}
-                  <div className="sig-meaning">Meaning: {sig.meaningText}</div>
-                  {sig.comment && <div className="sig-comment">“{sig.comment}”</div>}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+            {hiddenSignatureCount > 0 && (
+              <div style={{ marginTop: 8, fontSize: 12 }}>
+                {hiddenSignatureSections.length > 0
+                  ? t("sampleSummary.approval.signaturesHiddenWithSections", {
+                      count: hiddenSignatureCount,
+                      sections: hiddenSignatureSections.join(listSeparator)
+                    })
+                  : t("sampleSummary.approval.signaturesHidden", { count: hiddenSignatureCount })}
+              </div>
+            )}
+            {hiddenUnlinkedSignatureCount > 0 && (
+              <div style={{ marginTop: 4, fontSize: 12 }}>
+                {t("sampleSummary.approval.signaturesHiddenUnlinked", { count: hiddenUnlinkedSignatureCount })}
+              </div>
+            )}
           </div>
         )}
 
@@ -407,9 +502,9 @@ function SampleReport({ id }: { id: string | undefined }) {
 
         {includePhotos && photoListStatus === "ready" && (
           <div className="section-card" data-testid="report-photos-appendix">
-            <div className="section-label">{t("photos.appendixHeading")}</div>
+            <div className="section-label">{t("photos.appendixHeading", { ns: "common" })}</div>
             {activePhotos.length === 0 ? (
-              <div style={{ fontSize: 13, color: "var(--color-text-tertiary)" }}>{t("photos.noRecordedPhotos")}</div>
+              <div style={{ fontSize: 13, color: "var(--color-text-tertiary)" }}>{t("photos.noRecordedPhotos", { ns: "common" })}</div>
             ) : (
               <div style={{ display: "grid", gap: 16 }}>
                 {activePhotos
@@ -429,7 +524,7 @@ function SampleReport({ id }: { id: string | undefined }) {
                           {p.caption ? ` · ${p.caption}` : ""}
                           {" · "}
                           {p.uploadedByName} · <Ltr>{formatDateTimeWithTimeZone(p.uploadedAtUtc, { timeZone: s.labTimeZoneId ?? "UTC" })}</Ltr>
-                          {p.addedLater && p.addedLaterReason ? ` · ${t("photos.addedLaterBadge")}: ${p.addedLaterReason}` : ""}
+                          {p.addedLater && p.addedLaterReason ? ` · ${t("photos.addedLaterBadge", { ns: "common" })}: ${p.addedLaterReason}` : ""}
                         </div>
                       </div>
                     );
@@ -444,6 +539,7 @@ function SampleReport({ id }: { id: string | undefined }) {
           <div>Document ID: {s.referenceNumber} · Generated: {generatedAt}</div>
         </div>
       </div>
+      </PrintTypography>
 
       <div
         className="no-print"
@@ -454,16 +550,16 @@ function SampleReport({ id }: { id: string | undefined }) {
           display: "flex",
           alignItems: "center",
           gap: 12,
-          background: "#fff",
+          background: printTokens.white,
           padding: "8px 12px",
           borderRadius: 10,
           boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
-          border: "1px solid #ddd"
+          border: `1px solid ${printTokens.border}`
         }}
       >
         {includePhotos && (photoListStatus === "failed" || imageFailed) && (
           <div role="alert">
-            {t(photoListStatus === "failed" ? "photos.loadListFailed" : "photos.appendixImageLoadFailed")}
+            {t(photoListStatus === "failed" ? "photos.loadListFailed" : "photos.appendixImageLoadFailed", { ns: "common" })}
             <button type="button" onClick={() => {
               if (photoListStatus === "failed") {
                 setPhotoListStatus("loading");
@@ -472,11 +568,11 @@ function SampleReport({ id }: { id: string | undefined }) {
               setImageFailed(false);
               setReadyImages(new Set());
               setImageAttempt((attempt) => attempt + 1);
-            }}>{t("actions.retry")}</button>
+            }}>{t("actions.retry", { ns: "common" })}</button>
           </div>
         )}
         {includePhotos && !photosReady && photoListStatus !== "failed" && !imageFailed && (
-          <span role="status">{t("photos.loadingAppendix")}</span>
+          <span role="status">{t("photos.loadingAppendix", { ns: "common" })}</span>
         )}
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
           <input
@@ -488,7 +584,7 @@ function SampleReport({ id }: { id: string | undefined }) {
               setIncludePhotos(e.target.checked);
             }}
           />
-          {t("photos.includePhotosInPdf")}
+          {t("photos.includePhotosInPdf", { ns: "common" })}
         </label>
         <button className="print-btn" style={{ position: "static" }} disabled={includePhotos && !photosReady} onClick={() => window.print()}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -501,6 +597,8 @@ function SampleReport({ id }: { id: string | undefined }) {
       </div>
     </div>
     </PinnedLightTheme>
+    <PhotoViewer open={viewingPhoto !== null} photo={viewingPhoto} onClose={() => setViewingPhoto(null)} timeZone={s.labTimeZoneId} />
+    </>
   );
 }
 

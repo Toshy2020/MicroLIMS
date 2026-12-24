@@ -1,15 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   AlertTitle,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle
+  DialogContentText
 } from "@mui/material";
 import { useTranslation } from "../i18n";
+import { AppDialog } from "./AppDialog";
 import { ChangeControlNumberField, normaliseChangeControlNumber } from "./ChangeControlNumberField";
 
 interface ChangeControlPromptProps {
@@ -29,7 +26,6 @@ interface ChangeControlPromptProps {
 // a person who may not view quality records still types the number, and the server decides.
 export function ChangeControlPrompt({ open, sectionId, refusal, initialNumber, onSubmit, onCancel }: ChangeControlPromptProps) {
   const { t } = useTranslation("changeControl");
-  const titleId = useId();
   const [input, setInput] = useState(initialNumber);
   const fieldRef = useRef<HTMLInputElement>(null);
 
@@ -45,33 +41,33 @@ export function ChangeControlPrompt({ open, sectionId, refusal, initialNumber, o
   };
 
   return (
-    <Dialog
+    <AppDialog
       open={open}
+      title={t("prompt.title")}
       onClose={onCancel}
       maxWidth="sm"
-      fullWidth
-      aria-labelledby={titleId}
-      slotProps={{ transition: { onEntered: () => fieldRef.current?.focus() } }}
+      showClose={false}
+      mobileFullScreen={false}
+      initialFocusRef={fieldRef}
+      actions={
+        <>
+          <Button onClick={onCancel}>{t("prompt.cancel")}</Button>
+          <Button variant="contained" onClick={submit} disabled={!valid}>
+            {submitLabel}
+          </Button>
+        </>
+      }
     >
-      <DialogTitle id={titleId}>{t("prompt.title")}</DialogTitle>
-      <DialogContent>
-        {refusal ? (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            <AlertTitle>{t("prompt.refusalHeading")}</AlertTitle>
-            {refusal}
-          </Alert>
-        ) : (
-          <DialogContentText sx={{ mb: 2 }}>{t("prompt.beforeSave")}</DialogContentText>
-        )}
+      {refusal ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          <AlertTitle>{t("prompt.refusalHeading")}</AlertTitle>
+          {refusal}
+        </Alert>
+      ) : (
+        <DialogContentText sx={{ mb: 2 }}>{t("prompt.beforeSave")}</DialogContentText>
+      )}
 
-        <ChangeControlNumberField sectionId={sectionId} value={input} onChange={setInput} autoFocus inputRef={fieldRef} reloadKey={initialNumber} />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onCancel}>{t("prompt.cancel")}</Button>
-        <Button variant="contained" onClick={submit} disabled={!valid}>
-          {submitLabel}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      <ChangeControlNumberField sectionId={sectionId} value={input} onChange={setInput} autoFocus inputRef={fieldRef} reloadKey={initialNumber} />
+    </AppDialog>
   );
 }

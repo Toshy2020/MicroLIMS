@@ -36,6 +36,9 @@ public sealed record PathogenSessionData(
             .Include(i => i.Media)
                 .ThenInclude(m => m!.Material)
             .Include(i => i.IncubatorEquipment)
+            .Include(i => i.CoveredLocations)
+            .Include(i => i.ConfirmatoryMedia)
+                .ThenInclude(m => m.Material)
             .Where(i => i.TestOrderId.HasValue && toIds.Contains(i.TestOrderId.Value))
             .ToListAsync();
 

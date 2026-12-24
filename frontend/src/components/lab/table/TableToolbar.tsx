@@ -13,6 +13,8 @@ export interface TableToolbarProps {
   tableState: UseTableState;
   searchPlaceholder?: string;
   showSearch?: boolean;
+  /** Optional additional columns that cannot be hidden via ColumnsMenu. */
+  requiredColumns?: readonly string[];
   children?: ReactNode;
   actions?: ReactNode;
 }
@@ -22,6 +24,7 @@ export function TableToolbar({
   tableState,
   searchPlaceholder = "Search...",
   showSearch = true,
+  requiredColumns,
   children,
   actions,
 }: TableToolbarProps) {
@@ -100,6 +103,7 @@ export function TableToolbar({
             columns={def.columns}
             visibleColumns={tableState.state.columns}
             idColumn={def.idColumn}
+            requiredColumns={requiredColumns}
             onChange={tableState.setColumns}
             onReset={() =>
               tableState.setColumns(

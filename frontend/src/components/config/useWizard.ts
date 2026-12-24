@@ -53,6 +53,7 @@ export interface ConfigWizardProps<M> {
   reloadOriginal?(): Promise<M>;
   // The saved record, so the wizard can warn when someone else changes it while it is open.
   liveRecord?: { type: string; id: number | null };
+  onDirtyChange?: (dirty: boolean) => void;
   onSave(model: M, reason: string | null, context: WizardSaveContext<M>): Promise<void>;
   onClose(): void;
   saveAndNext?:

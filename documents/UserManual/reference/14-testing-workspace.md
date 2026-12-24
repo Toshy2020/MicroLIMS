@@ -45,7 +45,7 @@ Users who are members of the relevant laboratory section. The system blocks the 
 ![SS-141: Microbiology Laboratory Workspace](../../Screenshots/ss-141-microbiology-workspace.png)
 
 #### How to use it
-1. Open the workspace of your laboratory from the **Laboratories** area of the sidebar.
+1. Open the workspace of your laboratory from **LABORATORY** > **Workspaces** in the sidebar (**Microbiology Workspace**, **FP Workspace** or **RM & PM Workspace**).
 2. Check the workload tiles for work that needs action, such as **Needs Preparation** or **Ready to Read**.
 3. Filter the register by clicking a tile or using the filters above the list.
 4. Click one sample row to open the selected-sample panel and see its assigned tests.
@@ -53,15 +53,13 @@ Users who are members of the relevant laboratory section. The system blocks the 
 6. To save the current list, click **Export**.
 
 #### System behavior
-- If you are not a member of the laboratory, the workspace is blocked with the messages below.
+- If you do not have access to the laboratory or physicochemical area, the page stays at the requested address and shows **Access not available** / **"You do not have access to this page"** with a **Go to My work** link and a note to ask a System Administrator or Section Head for access.
 - Categories shown: the Microbiology workspace shows all six categories (Product, Raw Material, Packaging Material, Water, Environmental Monitoring, After Cleaning); the FP Workspace shows Product only; the RM & PM Workspace shows Raw Material and Packaging Material only.
 - **Assigned to Me** lists samples that have a test assigned to you.
 - Clicking a sample opens its panel without leaving the workspace.
 
 #### Validation
-- "You are not a member of the {lab name}."
-- "You do not have access to the FP workspace."
-- "You do not have access to the RM & PM workspace."
+- "Access not available" — "You do not have access to this page" (with a **Go to My work** link; shown at the requested address without revealing missing permissions, required roles, or laboratory membership).
 - "Sample #{id} could not be opened. It may not belong to this laboratory, or the server could not be reached."
 
 #### Status

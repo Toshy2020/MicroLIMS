@@ -8,6 +8,9 @@ export type Favourite = { t: "p"; path: string } | { t: "v"; table: string; view
 export interface ResolvedFavourite {
   fav: Favourite;
   label: string;
+  // Optional non-translated suffix (e.g. " (MICRO)") keeping legacy lab-specific
+  // favourites distinguishable even when translated.
+  labelSuffix?: string;
   to: string | null;
   available: boolean;
 }
@@ -100,4 +103,85 @@ export function menuPages(groups: readonly MenuGroup[]): Map<string, MenuPage> {
     }
   }
   return pages;
+}
+
+export interface LabAccess {
+  labCodes: readonly string[];
+  viewsAllSections?: boolean;
+}
+
+// Pages that accept a ?lab= scope query parameter for favourites. Other query
+// parameters (filters, sort, ids) are never stored in favourites.
+export const LAB_FAVOURITE_PATHS = new Set([
+  "/inventory/materials",
+  "/inventory/equipment",
+  "/preparation",
+  "/laboratory-configuration/solution-master"
+]);
+
+export function isLabFavouriteAllowed(labCode: string, labAccess?: LabAccess): boolean {
+  if (!labAccess) return true;
+  const upper = labCode.trim().toUpperCase();
+  return labAccess.labCodes.some((c) => c.trim().toUpperCase() === upper);
+}
+
+// Returns the canonical path stored/matched by favourites for a location.
+// Preserves ?lab= on LAB_FAVOURITE_PATHS and strips all other query parameters.
+// Null when the address names a laboratory the user may not open: the page shows
+// "not available" there, which is neither a favourite nor the bare page.
+export function canonicalFavouritePath(pathname: string, search: string, labAccess?: LabAccess): string | null {
+  if (!LAB_FAVOURITE_PATHS.has(pathname)) return pathname;
+  const lab = new URLSearchParams(search).get("lab")?.trim().toUpperCase();
+  if (!lab) return pathname;
+  if (!isLabFavouriteAllowed(lab, labAccess)) return null;
+  return `${pathname}?lab=${encodeURIComponent(lab)}`;
+}
+
+// Resolves a page favourite against the user's visible menu, plus optional
+// detached landing sections and legacy ?lab= query variants saved before W5-1.5.
+export function resolveFavourite(
+  fav: Favourite,
+  pages: Map<string, MenuPage>,
+  landingSections: readonly MenuPage[] = [],
+  labAccess?: LabAccess
+): ResolvedFavourite {
+  if (fav.t === "p") {
+    const direct = pages.get(fav.path);
+    if (direct) {
+      return { fav, label: direct.label, to: direct.path, available: true };
+    }
+    const landing = landingSections.find((s) => s.path === fav.path);
+    if (landing) {
+      return { fav, label: landing.label, to: landing.path, available: true };
+    }
+    const qIndex = fav.path.indexOf("?");
+    if (qIndex !== -1) {
+      const base = fav.path.slice(0, qIndex);
+      const query = new URLSearchParams(fav.path.slice(qIndex + 1));
+      const basePage = pages.get(base);
+      if (basePage) {
+        const lab = query.get("lab")?.trim().toUpperCase();
+        const suffix = lab ? ` (${lab})` : "";
+        if (lab && !isLabFavouriteAllowed(lab, labAccess)) {
+          return {
+            fav,
+            label: `${basePage.label}${suffix}`,
+            labelSuffix: suffix,
+            to: null,
+            available: false
+          };
+        }
+        return {
+          fav,
+          label: `${basePage.label}${suffix}`,
+          ...(suffix ? { labelSuffix: suffix } : {}),
+          to: fav.path,
+          available: true
+        };
+      }
+    }
+    return { fav, label: fav.path, to: null, available: false };
+  }
+  const to = viewFavouriteTarget(fav.table, fav.view);
+  return { fav, label: "Saved view", to, available: to !== null };
 }

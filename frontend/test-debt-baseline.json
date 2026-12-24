@@ -1,6 +1,6 @@
 {
   "fireEventCalls": 365,
-  "projectModuleMocks": 88,
-  "anyInSource": 93,
+  "projectModuleMocks": 87,
+  "anyInSource": 84,
   "anyInTests": 18
 }

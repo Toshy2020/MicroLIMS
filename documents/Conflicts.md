@@ -153,11 +153,11 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 ### CONF-018
 - **Area:** PAT
 - **Status:** Open
-- **What the code does:** Recorded data is deleted or overwritten in place in the pathogen session. (1) Reset permanently deletes observations, step results, count readings, results and incubations of all the sample's test orders and resets the orders to Waiting, for any sample that is not Voided or Rejected, including an Approved sample, with the reason optional and no signature. Location: `backend/MicroLIMS.Application/Services/PathogenSessionService.cs` — `ResetSessionAsync`. (2) Starting the shared enrichment deletes existing incubations whose step name contains "TSB" or "Enrichment". Location: same file — `StartSharedTsbCoreAsync`. (3) Primary observations, confirmatory plate readings and location results are overwritten in place by later saves, and result entry stays allowed while a test is at Ready (pending review). Location: same file — `UpsertPrimaryObservation`, `SaveBatchConfirmatoryPlateReadingsAsync`, `SaveResultMatrixAsync`; `backend/MicroLIMS.Application/Services/WorkflowStateResolver.cs` — `Resolve`. Whether the automatic audit capture of the database context keeps the old values was not checked in this task.
+- **What the code does:** Recorded data is deleted or overwritten in place in the pathogen session. (1) Reset permanently deletes observations, step results, count readings and incubations (with their saved locations and media) of all the sample's test orders and resets the orders to Waiting. Recorded results are kept and marked invalidated with user, time and reason. A closed sample (approved, rejected, cancelled or voided) is refused, and a reason of 10 to 500 characters is required; no signature is asked. Location: `backend/MicroLIMS.Application/Services/PathogenSessionService.cs` — `ResetSessionAsync`. (2) Resolved 2026-12-22: starting the shared enrichment no longer deletes existing incubations; a second start is refused with Pathogen.SharedStartAlreadyStarted and the first record is kept (FS-PAT-002). Location: same file — `StartSharedTsbCoreAsync`. (3) Primary observations, confirmatory plate readings and location results are overwritten in place by later saves, and result entry stays allowed while a test is at Ready (pending review). Location: same file — `UpsertPrimaryObservation`, `SaveBatchConfirmatoryPlateReadingsAsync`, `SaveResultMatrixAsync`; `backend/MicroLIMS.Application/Services/WorkflowStateResolver.cs` — `Resolve`. Whether the automatic audit capture of the database context keeps the old values was not checked in this task.
 - **What the other source says:** `CLAUDE.md` lines 92 to 94 (Rule 3.1) say corrections, invalidations and retests must append new linked records and preserve the original recorded values, attribution and reason. `CLAUDE.md` line 109 (Rule 3.3 item 2) requires reason and signature linkage where the workflow requires it.
-- **Question:** May a reset delete recorded results, and for which sample statuses? Should overwritten observations be kept as versions?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Question:** May a reset delete recorded observations, readings and incubations, and for which sample statuses? Should overwritten observations be kept as versions?
+- **Decision:** Point (2) decided: refuse a second shared enrichment start and keep the first record (reply to the question of the G45 fixes, recorded in the brief of 2026-12-22). Points (1) and (3) are not decided.
+- **Date:** 2026-12-22 for point (2); not applicable for points (1) and (3)
 
 ### CONF-019
 - **Area:** PAT
@@ -479,10 +479,10 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 ### CONF-073
 - **Area:** MON
 - **Status:** Open
-- **What the code does:** No method of the monitoring plan or deviation services checks the laboratory section of the user. A holder of `MonitoringPlan.View`, `Manage` or `Approve` sees and changes the plan for every laboratory. The approver of a revision is not required to differ from the user who generated the draft. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
-- **What the other source says:** `CLAUDE.md` section 5, item 2 requires section scope checks; Principle 3 requires that a person who performs a step cannot approve their own work across the regulated record lifecycle (monitoring plan revisions are not named there).
-- **Question:** Is plan-wide access intended for these permissions, and must the approver differ from the generator?
-- **Decision:** Not decided.
+- **What the code does:** No method of the monitoring plan or deviation services checks the laboratory section of the user. A holder of `MonitoringPlan.View`, `Manage` or `Approve` sees and changes the plan for every laboratory. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
+- **What the other source says:** `CLAUDE.md` section 5, item 2 requires section scope checks.
+- **Question:** Is plan-wide access intended for these permissions? The generator/approver segregation part of this entry was split out and decided as CONF-253.
+- **Decision:** Not decided (section scope only).
 - **Date:** Not applicable
 
 ### CONF-090
@@ -1474,3 +1474,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Does “all laboratory roles” include the R&D Manager or any other role outside the five named by FS-RPT-017? Which built-in roles should receive `Reports.Build` by default?
 - **Decision:** Every built-in role receives Reports.Build by default; Reports.Share stays with Section Head, QC Manager and QA. User decision, 2026-12-15.
 - **Date:** 2026-12-15
+
+### CONF-253
+- **Area:** MON
+- **Status:** Decided
+- **What the code did:** `MonitoringPlanService.ApproveAsync` did not require the approver of a revision to differ from the user who generated the current draft. Split from CONF-073, whose section-scope question stays open. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringPlanService.cs` — `GenerateDraftAsync`, `ApproveAsync`.
+- **What the other source says:** `CLAUDE.md` Principle 3 requires that a person who performs a step cannot approve their own work across the regulated record lifecycle (monitoring plan revisions are not named there).
+- **Question:** Must the approver of a revision differ from the user who generated the draft?
+- **Decision:** Yes. The approver must differ from the user who generated the current draft; regeneration records the regenerating user, so the original generator may approve a draft that someone else regenerated. The service refuses with `Monitoring.PlanApprovalRequiresDifferentUser`. User decision (G32/G33), 2026-12-18, `docs/ui-modernization/10-execution-plan.md` section 6.
+- **Date:** 2026-12-18

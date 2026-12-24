@@ -24,7 +24,7 @@ import { buildSaveCalibrationPayload, type CalibrationRowInput } from "./calibra
 import { IcpReportUploadPanel } from "../evidence/IcpReportUploadPanel";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { IcpStatusBadge } from "../components/IcpStatusBadge";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import type { IcpRunDto } from "../types";
@@ -240,7 +240,7 @@ export function IcpCalibrationPanel({
             </Typography>
           </Box>
 
-          <StatusBadge status={cal?.status ?? "Pending"} />
+          <IcpStatusBadge status={cal?.status ?? "Pending"} />
         </Box>
 
         {saveError && (

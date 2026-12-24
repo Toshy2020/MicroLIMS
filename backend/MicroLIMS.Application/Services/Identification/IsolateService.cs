@@ -37,6 +37,8 @@ public sealed class IsolateService(IMicroLimsDbContext db, ILabClock clock,
 
         return await UnitOfWork.RunAsync(db, async () =>
         {
+            // The order first, then the plate: biochemical entry and session reset take them in this order.
+            await TestOrderLocks.LockOrdersAsync(db, [source.TestOrderId], ct);
             if (request.WorkflowStepResultId is int plateId)
                 await IdentificationRecording.LockSourcePlateAsync(db, plateId, ct);
             return await InsertAsync(source.TestOrderId, request.WorkflowStepResultId, request.SampleLocationId, null,

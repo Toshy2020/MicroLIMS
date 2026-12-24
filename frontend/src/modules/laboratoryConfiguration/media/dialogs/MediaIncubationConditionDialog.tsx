@@ -98,6 +98,7 @@ export function MediaIncubationConditionDialog(props: MediaIncubationConditionDi
   return (
     <FloatingDialog
       open={open}
+      busy={saving}
       onClose={onClose}
       maxWidth="sm"
       titleSx={{ fontWeight: 700, fontSize: 16 }}

@@ -26,6 +26,31 @@ const defaultFilters: MaterialFilterState = {
 };
 
 describe("MaterialFilterBar", () => {
+  it("asks nothing while the laboratories are still unknown", () => {
+    render(
+      <MaterialFilterBar items={[]} filters={defaultFilters} onFilterChange={vi.fn()} onReset={vi.fn()} sectionIds={[]} />
+    );
+    expect(MaterialService.getTypeOptions).not.toHaveBeenCalled();
+  });
+
+  it("asks for each laboratory in view and offers the types of both, once each", async () => {
+    vi.mocked(MaterialService.getTypeOptions).mockImplementation(async (id) =>
+      id === 1
+        ? { builtIn: ["DehydratedMedia", "Chemical"], custom: [] }
+        : { builtIn: ["Chemical", "PrimaryStandard"], custom: [] }
+    );
+    const user = userEvent.setup();
+    render(
+      <MaterialFilterBar items={[]} filters={defaultFilters} onFilterChange={vi.fn()} onReset={vi.fn()} sectionIds={[1, 2]} />
+    );
+    await waitFor(() => expect(vi.mocked(MaterialService.getTypeOptions).mock.calls).toEqual([[1], [2]]));
+    await user.click(screen.getByRole("combobox", { name: "Type" }));
+    await waitFor(() => expect(screen.queryByRole("option", { name: "Disposable Tool" })).toBeNull());
+    expect(screen.getByRole("option", { name: "Dehydrated Media" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Primary Standard" })).toBeTruthy();
+    expect(screen.getAllByRole("option", { name: "Chemical" })).toHaveLength(1);
+  });
+
   it("shows 'Primary Standard' and not 'Dehydrated Media' when type-options returns the FP list", async () => {
     vi.mocked(MaterialService.getTypeOptions).mockResolvedValue({
       builtIn: [
@@ -45,7 +70,7 @@ describe("MaterialFilterBar", () => {
         filters={defaultFilters}
         onFilterChange={vi.fn()}
         onReset={vi.fn()}
-        sectionId={2}
+        sectionIds={[2]}
       />
     );
 
@@ -72,7 +97,7 @@ describe("MaterialFilterBar", () => {
     ] as MaterialItem[];
 
     render(
-      <MaterialFilterBar items={items} filters={defaultFilters} onFilterChange={vi.fn()} onReset={vi.fn()} sectionId={1} />
+      <MaterialFilterBar items={items} filters={defaultFilters} onFilterChange={vi.fn()} onReset={vi.fn()} sectionIds={[1]} />
     );
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalledWith(1));
     await userEvent.click(screen.getByRole("combobox", { name: "Type" }));

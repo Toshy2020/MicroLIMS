@@ -88,7 +88,7 @@ export interface AnalystMetrics {
   testsCompletedToday: number;
   mediaLotsPreparedToday: number;
   activeAssignedOrders: number;
-  onTimeReadingRate: number;
+  onTimeReadingRate: number | null;
   trailing7DayVolume: number;
 }
 

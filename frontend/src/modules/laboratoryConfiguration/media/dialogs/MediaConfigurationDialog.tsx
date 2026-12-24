@@ -248,6 +248,7 @@ export function MediaConfigurationDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={saving}
       onClose={onClose}
       maxWidth="md"
       titleSx={{ fontWeight: 700, fontSize: 16 }}

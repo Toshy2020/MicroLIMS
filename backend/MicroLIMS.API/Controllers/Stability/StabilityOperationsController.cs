@@ -45,6 +45,21 @@ public sealed class StabilityOperationsController(ChamberService chambers, Stabi
     public Task<IActionResult> LinkTimeZero(int id, LinkTimeZeroRequest request, CancellationToken ct) =>
         RespondAsync(pulls.LinkTimeZeroAsync(id, request, UserId, ct, HttpContext.Connection.RemoteIpAddress?.ToString()));
 
+    [HttpPost("pulls/{id:int}/replace-voided")]
+    [Authorize(Policy = PermissionConstants.StabilityPull)]
+    public Task<IActionResult> ReplaceVoided(int id, ReplaceVoidedPullRequest request, CancellationToken ct) =>
+        RespondAsync(pulls.ReplaceVoidedAsync(id, request, UserId, ct, HttpContext.Connection.RemoteIpAddress?.ToString()));
+
+    [HttpPost("pulls/{id:int}/replace-time-zero")]
+    [Authorize(Policy = PermissionConstants.StabilityManage)]
+    public Task<IActionResult> ReplaceTimeZero(int id, LinkTimeZeroRequest request, CancellationToken ct) =>
+        RespondAsync(pulls.ReplaceTimeZeroAsync(id, request, UserId, ct, HttpContext.Connection.RemoteIpAddress?.ToString()));
+
+    [HttpPost("pulls/{id:int}/close-missed")]
+    [Authorize(Policy = PermissionConstants.StabilityManage)]
+    public Task<IActionResult> CloseMissed(int id, CloseMissedPullRequest request, CancellationToken ct) =>
+        RespondAsync(pulls.CloseMissedAsync(id, request, UserId, ct, HttpContext.Connection.RemoteIpAddress?.ToString()));
+
     [HttpPost("chambers/excursions")]
     [Authorize(Policy = PermissionConstants.StabilityPull)]
     public Task<IActionResult> Excursion(ExcursionRequest request, CancellationToken ct) =>

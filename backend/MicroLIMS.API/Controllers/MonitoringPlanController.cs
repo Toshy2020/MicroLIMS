@@ -42,6 +42,7 @@ public class MonitoringPlanController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MonitoringPlanApprove)]
     [HttpPost("revisions/{id}/approve")]
-    public async Task<IActionResult> ApproveRevision(int id, ApprovePlanRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.ApproveAsync(id, request, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString())));
+    public async Task<IActionResult> ApproveRevision(int id, ApprovePlanRequest request, CancellationToken cancellationToken = default) =>
+        Ok(ApiResponse<object>.Ok(await _service.ApproveAsync(id, request, CurrentUserId,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken)));
 }

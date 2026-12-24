@@ -1247,7 +1247,8 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     public async Task Concurrent_void_requests_commit_one_correction()
     {
         var (sampleId, actor, qa, outboxId) = await ArrangeCorrectionAsync(IntegrationOutboxStatus.Pending);
-        var barrier = new CommandRendezvous(sql => sql.Contains("\"Samples\"") && sql.Contains("FOR UPDATE"), 2);
+        // G88: the void takes the per-sample advisory lock as its first statement; both voids meet there, the second then waits.
+        var barrier = new CommandRendezvous(sql => sql.Contains("pg_advisory_xact_lock(@p0, @p1)"), 2);
         await using var firstDb = fixture.CreateDbContext(barrier);
         await using var secondDb = fixture.CreateDbContext(barrier);
         var first = TryVoidAsync(firstDb);
@@ -1288,8 +1289,9 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                 await VoidAsync(db, sampleId, actor, qa);
                 return true;
             }
-            catch (DbUpdateConcurrencyException)
+            catch (BusinessRuleException ex) when (ex.Message == "Sample is already voided.")
             {
+                // G88: the void locks the sample first, so the loser waits and is refused with the clear reason.
                 return false;
             }
         }

@@ -18,7 +18,7 @@ namespace MicroLIMS.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -7198,7 +7198,80 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("TestOrderId");
 
+                    b.HasIndex("TestOrderId", "StepName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Incubations_OpenPerOrderStep")
+                        .HasFilter("\"TestOrderId\" IS NOT NULL AND \"CompletedAt\" IS NULL");
+
                     b.ToTable("Incubations");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubationLocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("IncubationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SampleLocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SampleLocationId");
+
+                    b.HasIndex("IncubationId", "SampleLocationId")
+                        .IsUnique();
+
+                    b.ToTable("IncubationLocations");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubationMedium", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("IncubationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MediaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MediumIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("MediaId");
+
+                    b.HasIndex("IncubationId", "MediumIndex")
+                        .IsUnique();
+
+                    b.ToTable("IncubationMedia");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubatorSetPointHistory", b =>
@@ -16735,6 +16808,19 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("PulledByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ReplacedLate")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReplacementReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("ReplacementSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReplacesPullId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("SampleId")
                         .HasColumnType("integer");
 
@@ -16778,6 +16864,12 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("PulledByUserId");
 
+                    b.HasIndex("ReplacementSignatureId");
+
+                    b.HasIndex("ReplacesPullId")
+                        .IsUnique()
+                        .HasFilter("\"ReplacesPullId\" IS NOT NULL");
+
                     b.HasIndex("SampleId");
 
                     b.HasIndex("TimePointId");
@@ -16788,7 +16880,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasFilter("\"Status\" = 0");
 
                     b.HasIndex("PlacementId", "TimePointId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"ReplacesPullId\" IS NULL");
 
                     b.ToTable("StabilityPulls");
                 });
@@ -21635,6 +21728,51 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("TestOrder");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubationLocation", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Incubation", "Incubation")
+                        .WithMany("CoveredLocations")
+                        .HasForeignKey("IncubationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.SampleLocation", "SampleLocation")
+                        .WithMany()
+                        .HasForeignKey("SampleLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Incubation");
+
+                    b.Navigation("SampleLocation");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubationMedium", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Incubation", "Incubation")
+                        .WithMany("ConfirmatoryMedia")
+                        .HasForeignKey("IncubationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Media", "Media")
+                        .WithMany()
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Incubation");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("Media");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.IncubatorSetPointHistory", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.Equipment", "Equipment")
@@ -24783,6 +24921,16 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("PulledByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityPull", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesPullId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.Sample", null)
                         .WithMany()
                         .HasForeignKey("SampleId")
@@ -25733,6 +25881,13 @@ namespace MicroLIMS.Persistence.Migrations
             modelBuilder.Entity("MicroLIMS.Domain.Entities.Incident", b =>
                 {
                     b.Navigation("ErrorLogs");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.Incubation", b =>
+                {
+                    b.Navigation("ConfirmatoryMedia");
+
+                    b.Navigation("CoveredLocations");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.InstrumentAgent", b =>

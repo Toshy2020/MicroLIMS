@@ -119,14 +119,20 @@ export function SampleAssignmentPanel({
       label: t("samples.panel.columns.submission"),
       sortable: true,
       sortValue: (s) => (s.submitted ? 1 : 0),
-      render: (s) => (s.submitted ? <StatusBadge status="Completed" label={t("samples.panel.submitted")} /> : <StatusBadge status="Pending" />)
+      render: (s) => (s.submitted
+        ? <StatusBadge status="Completed" label={t("samples.panel.submitted")} />
+        : s.sampleVoided
+          ? <StatusBadge status="Voided" label={t("samples.panel.sampleVoided")} />
+          : <StatusBadge status="Pending" />)
     },
     {
       key: "actions",
       label: t("samples.panel.columns.actions"),
       align: "right",
       render: (s) => {
-        const canRemove = canOperate && run.status === "Open" && s.status === "Assigned" && !s.submitted;
+        // A voided sample is read only: the row only offers to view the entry, never to enter data.
+        const viewOnly = s.submitted || s.sampleVoided === true;
+        const canRemove = canOperate && run.status === "Open" && s.status === "Assigned" && !s.submitted && !s.sampleVoided;
         const entryPath = s.workingStandardQualificationId
           ? `${basePath}/${run.equipmentId}/run/${run.id}/qualification/${s.id}`
           : `${basePath}/${run.equipmentId}/run/${run.id}/sample/${s.id}`;
@@ -134,9 +140,9 @@ export function SampleAssignmentPanel({
           <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
             <Button
               size="small"
-              variant={s.submitted ? "outlined" : "contained"}
+              variant={viewOnly ? "outlined" : "contained"}
               color="primary"
-              startIcon={s.submitted ? <VisibilityIcon fontSize="small" /> : <EditNoteIcon fontSize="small" />}
+              startIcon={viewOnly ? <VisibilityIcon fontSize="small" /> : <EditNoteIcon fontSize="small" />}
               onClick={() =>
                 s.isDissolution
                   ? navigate(`${workspacePathForCategory("FinishedProduct")}?search=${encodeURIComponent(s.sampleNumber)}`)
@@ -144,7 +150,7 @@ export function SampleAssignmentPanel({
               }
               sx={{ textTransform: "none", py: 0.25 }}
             >
-              {s.submitted
+              {viewOnly
                 ? t("samples.panel.viewEntry")
                 : s.isDissolution
                 ? t("samples.panel.enterDissolution")

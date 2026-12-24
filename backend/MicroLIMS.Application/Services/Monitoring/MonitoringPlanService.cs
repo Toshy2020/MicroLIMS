@@ -139,10 +139,11 @@ public class MonitoringPlanService
         return await PreviewAsync(revision, plan, toRetire, toReschedule);
     }
 
-    public async Task<PlanRevisionResponse> ApproveAsync(int revisionId, ApprovePlanRequest request, int userId, string? ipAddress)
+    public async Task<PlanRevisionResponse> ApproveAsync(
+        int revisionId, ApprovePlanRequest request, int userId, string? ipAddress, CancellationToken ct = default)
     {
         var revision = await _db.MonitoringPlanRevisions.Include(r => r.CreatedOccurrences)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, ct)
             ?? throw new NotFoundException(
                 MessageCodes.MonitoringPlanRevisionNotFound,
                 $"Plan revision {revisionId} not found.",
@@ -154,8 +155,11 @@ public class MonitoringPlanService
                 MessageCodes.MonitoringOnlyDraftRevisionCanBeApproved,
                 "Only a draft revision can be approved.");
 
+        if (revision.GeneratedByUserId == userId)
+            throw new BusinessRuleException(MessageCodes.MonitoringPlanApprovalRequiresDifferentUser, "The plan must be approved by someone other than the person who generated it.");
+
         var previous = await _db.MonitoringPlanRevisions
-            .FirstOrDefaultAsync(r => r.Year == revision.Year && r.Status == PlanRevisionStatus.Approved);
+            .FirstOrDefaultAsync(r => r.Year == revision.Year && r.Status == PlanRevisionStatus.Approved, ct);
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         if (previous is not null && reason is null)
             throw new BusinessRuleException(
@@ -163,8 +167,8 @@ public class MonitoringPlanService
                 "A reason is required to approve a revision of a year that already has an approved plan.");
 
         var today = _clock.LabToday;
-        var plan = await BuildPlanAsync(revision.Year, revision.EffectiveFrom);
-        var existingKeys = await AllKeysAsync(revision.Year);
+        var plan = await BuildPlanAsync(revision.Year, revision.EffectiveFrom, ct);
+        var existingKeys = await AllKeysAsync(revision.Year, ct);
         var expectedAdds = plan.Occurrences.Where(o => !existingKeys.Contains(KeyOf(o))).Select(KeyOf).ToHashSet();
         var draftKeys = revision.CreatedOccurrences.Select(KeyOf).ToHashSet();
         if (!expectedAdds.SetEquals(draftKeys))
@@ -172,14 +176,14 @@ public class MonitoringPlanService
                 MessageCodes.MonitoringDraftOutdatedMasterDataChanged,
                 "The master data has changed since this draft was generated. Generate the draft again before approving it.");
 
-        var live = await LiveOccurrencesAsync(revision.Year);
+        var live = await LiveOccurrencesAsync(revision.Year, ct);
         var toRetire = RetirementCandidates(live, plan, today);
-        var toReschedule = await RescheduleCandidatesAsync(live, plan, today);
+        var toReschedule = await RescheduleCandidatesAsync(live, plan, today, ct);
 
         return await UnitOfWork.RunAsync(_db, async () =>
         {
             var signature = await _signatures.SignAsync(userId, request.Password, SignatureMeaning.MonitoringPlanApproved,
-                nameof(MonitoringPlanRevision), revision.Id, reason, ipAddress);
+                nameof(MonitoringPlanRevision), revision.Id, reason, ipAddress, ct);
 
             var now = _clock.UtcNow.UtcDateTime;
             revision.Status = PlanRevisionStatus.Approved;
@@ -191,7 +195,7 @@ public class MonitoringPlanService
             if (toRetire.Count > 0)
             {
                 var ids = toRetire.Select(o => o.Id).ToList();
-                var rows = await _db.MonitoringOccurrences.Where(o => ids.Contains(o.Id)).ToListAsync();
+                var rows = await _db.MonitoringOccurrences.Where(o => ids.Contains(o.Id)).ToListAsync(ct);
                 foreach (var row in rows)
                 {
                     row.RetiredByRevisionId = revision.Id;
@@ -212,7 +216,7 @@ public class MonitoringPlanService
             if (toReschedule.Count > 0)
             {
                 var ids = toReschedule.Select(c => c.Existing.Id).ToList();
-                var rows = await _db.MonitoringOccurrences.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id);
+                var rows = await _db.MonitoringOccurrences.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, ct);
                 foreach (var (existing, desired) in toReschedule)
                 {
                     var row = rows[existing.Id];
@@ -233,11 +237,11 @@ public class MonitoringPlanService
                 }
             }
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             signature.EntityId = revision.Id;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             return PlanRevisionResponse.From(revision, revision.CreatedOccurrences.Count);
-        });
+        }, ct);
     }
 
     // ---- building the plan ----
@@ -250,33 +254,33 @@ public class MonitoringPlanService
                 "Choose a plan year between 2000 and 2100.");
     }
 
-    private async Task<GeneratedPlan> BuildPlanAsync(int year, DateOnly effectiveFrom)
+    private async Task<GeneratedPlan> BuildPlanAsync(int year, DateOnly effectiveFrom, CancellationToken ct = default)
     {
-        var settings = await _db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync() ?? new MonitoringSettings();
+        var settings = await _db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new MonitoringSettings();
         var from = new DateOnly(year - 1, 12, 1);
         var to = new DateOnly(year + 1, 1, 31);
         var nonWorking = (await _db.LabCalendarDates.AsNoTracking()
-                .Where(d => d.Date >= from && d.Date <= to).Select(d => d.Date).ToListAsync())
+                .Where(d => d.Date >= from && d.Date <= to).Select(d => d.Date).ToListAsync(ct))
             .ToHashSet();
 
-        var targets = await WaterTargetsAsync();
-        targets.AddRange(await RoomTargetsAsync());
+        var targets = await WaterTargetsAsync(ct);
+        targets.AddRange(await RoomTargetsAsync(ct));
         return PlanGenerator.Generate(targets, year, effectiveFrom, settings, nonWorking);
     }
 
-    private async Task<List<PlanTarget>> WaterTargetsAsync()
+    private async Task<List<PlanTarget>> WaterTargetsAsync(CancellationToken ct)
     {
         var points = await _db.WaterSamplingPoints.AsNoTracking()
             .Where(p => p.IsActive && (p.WaterDepartment == null || p.WaterDepartment.IsActive))
             .Include(p => p.LabFrequencies)
             .OrderBy(p => p.Code)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         var allCodes = points.SelectMany(p => p.AssignedTestCodes).Distinct().ToList();
         var testDefs = await _db.TestDefinitions.AsNoTracking()
             .Where(t => allCodes.Contains(t.Code))
             .Select(t => new { t.Code, t.SectionId })
-            .ToListAsync();
+            .ToListAsync(ct);
         var sectionByCode = testDefs.ToDictionary(t => t.Code, t => t.SectionId, StringComparer.OrdinalIgnoreCase);
 
         var result = new List<PlanTarget>();
@@ -313,25 +317,25 @@ public class MonitoringPlanService
         return result;
     }
 
-    private async Task<List<PlanTarget>> RoomTargetsAsync()
+    private async Task<List<PlanTarget>> RoomTargetsAsync(CancellationToken ct)
     {
         var rooms = await _db.Rooms.AsNoTracking()
             .Where(r => r.IsActive && r.Department!.IsActive)
             .Include(r => r.Department)
             .OrderBy(r => r.Name)
-            .ToListAsync();
+            .ToListAsync(ct);
         var byId = rooms.ToDictionary(r => r.Id);
         var parentIds = rooms.Where(r => r.ParentRoomId.HasValue && !byId.ContainsKey(r.ParentRoomId.Value))
             .Select(r => r.ParentRoomId!.Value).Distinct().ToList();
         // A parent can be inactive and so missing from the list above; its rule still applies.
         var extraParents = parentIds.Count == 0
             ? new Dictionary<int, Room>()
-            : await _db.Rooms.AsNoTracking().Where(r => parentIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id);
+            : await _db.Rooms.AsNoTracking().Where(r => parentIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
 
         var configs = await _db.RoomTestConfigurations.AsNoTracking()
             .Where(c => c.IsActive)
             .Select(c => new { c.Id, c.RoomId })
-            .ToListAsync();
+            .ToListAsync(ct);
         var configsByRoom = configs.GroupBy(c => c.RoomId).ToDictionary(g => g.Key, g => g.Select(c => c.Id).ToList());
 
         return rooms.Select(r =>
@@ -357,7 +361,7 @@ public class MonitoringPlanService
 
     // ---- existing occurrences ----
 
-    private async Task<List<MonitoringOccurrence>> LiveOccurrencesAsync(int year)
+    private async Task<List<MonitoringOccurrence>> LiveOccurrencesAsync(int year, CancellationToken ct = default)
     {
         var (prefix, dailyPrefix) = PlanKeyPrefixes(year);
         return await _db.MonitoringOccurrences.AsNoTracking()
@@ -368,19 +372,19 @@ public class MonitoringPlanService
                         && o.CreatedByRevision!.Status != PlanRevisionStatus.Draft
                         // Once a session has been started from it, an occurrence stays.
                         && !_db.SampleLocations.Any(l => l.MonitoringOccurrenceId == o.Id))
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     // Every key already taken in the year, retired or not. Drafts are left
     // out: rebuilding a draft replaces its rows.
-    private async Task<HashSet<(MonitoringTargetType, int, int?, string, int)>> AllKeysAsync(int year)
+    private async Task<HashSet<(MonitoringTargetType, int, int?, string, int)>> AllKeysAsync(int year, CancellationToken ct = default)
     {
         var (prefix, dailyPrefix) = PlanKeyPrefixes(year);
         var rows = await _db.MonitoringOccurrences.AsNoTracking()
             .Where(o => (o.PeriodKey.StartsWith(prefix) || o.PeriodKey.StartsWith(dailyPrefix)) && o.TargetType != MonitoringTargetType.Machine
                         && o.CreatedByRevision!.Status != PlanRevisionStatus.Draft)
             .Select(o => new { o.TargetType, o.WaterSamplingPointId, o.RoomId, o.LabSectionId, o.PeriodKey, o.Sequence })
-            .ToListAsync();
+            .ToListAsync(ct);
         return rows.Select(o => (o.TargetType, (o.WaterSamplingPointId ?? o.RoomId)!.Value, o.LabSectionId, o.PeriodKey, o.Sequence)).ToHashSet();
     }
 
@@ -401,7 +405,7 @@ public class MonitoringPlanService
     // today both as they are and as they would become, and never one a person
     // already changed with a signed window change.
     private async Task<List<(MonitoringOccurrence Existing, GeneratedOccurrence Desired)>> RescheduleCandidatesAsync(
-        List<MonitoringOccurrence> live, GeneratedPlan plan, DateOnly today)
+        List<MonitoringOccurrence> live, GeneratedPlan plan, DateOnly today, CancellationToken ct = default)
     {
         var desired = plan.Occurrences.GroupBy(KeyOf).ToDictionary(g => g.Key, g => g.First());
         var candidates = live
@@ -414,7 +418,7 @@ public class MonitoringPlanService
         var changedByPeople = (await _db.MonitoringOccurrenceEvents.AsNoTracking()
                 .Where(e => ids.Contains(e.MonitoringOccurrenceId)
                             && (e.EventType == OccurrenceEventType.TargetDateChanged || e.EventType == OccurrenceEventType.WindowExtended))
-                .Select(e => e.MonitoringOccurrenceId).Distinct().ToListAsync())
+                .Select(e => e.MonitoringOccurrenceId).Distinct().ToListAsync(ct))
             .ToHashSet();
 
         return candidates.Where(o => !changedByPeople.Contains(o.Id)).Select(o => (o, desired[KeyOf(o)])).ToList();

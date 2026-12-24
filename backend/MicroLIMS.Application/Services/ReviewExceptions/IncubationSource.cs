@@ -17,7 +17,7 @@ internal sealed class IncubationSource(IMicroLimsDbContext db) : IReviewExceptio
     private sealed record Row(
         int Id, int TestOrderId, string StepName, int StageNumber, int? MediaId,
         DateTime StartedAt, DateTime? IncubationStartUtc, DateTime CompletedAt,
-        int? OverriddenByUserId, DateTime? OverriddenAt);
+        int? OverriddenByUserId, DateTime? OverriddenAt, bool NoPlateRead);
 
     private sealed record Window(int MinHours, int MaxHours)
     {
@@ -35,7 +35,12 @@ internal sealed class IncubationSource(IMicroLimsDbContext db) : IReviewExceptio
             .Where(i => i.TestOrderId != null && orderIds.Contains(i.TestOrderId.Value) && i.CompletedAt != null)
             .OrderBy(i => i.Id)
             .Select(i => new Row(i.Id, i.TestOrderId!.Value, i.StepName, i.StageNumber, i.MediaId,
-                i.StartedAt, i.IncubationStartUtc, i.CompletedAt!.Value, i.MinimumDurationOverriddenByUserId, i.MinimumDurationOverriddenAt))
+                i.StartedAt, i.IncubationStartUtc, i.CompletedAt!.Value, i.MinimumDurationOverriddenByUserId, i.MinimumDurationOverriddenAt,
+                // A session confirmatory start (it saved its locations) that closed without any plate read for its order
+                // and locations: its close time is not a reading time, so it is not judged against the medium window.
+                i.CoveredLocations.Any() && !db.ConfirmatoryPlateObservations.Any(p =>
+                    p.LocationPathogenObservation!.TestOrderId == i.TestOrderId
+                    && i.CoveredLocations.Any(l => l.SampleLocationId == p.LocationPathogenObservation.SampleLocationId))))
             .ToListAsync(ct);
         if (rows.Count == 0) return Array.Empty<ReviewException>();
 
@@ -55,11 +60,14 @@ internal sealed class IncubationSource(IMicroLimsDbContext db) : IReviewExceptio
             var evidence = $"incubation:{ReviewExceptionKey.Fact(row.Id)}";
             var start = row.IncubationStartUtc ?? row.StartedAt;
 
-            var (window, missing) = Resolve(row, steps.TryGetValue(code, out var list) ? list : null, lots);
-            if (window is null)
-                result.Add(CouldNotBeChecked(row, code, evidence, missing!));
-            else if (OutsideWindow(row, window, start, code, evidence) is { } outside)
-                result.Add(outside);
+            if (!row.NoPlateRead)
+            {
+                var (window, missing) = Resolve(row, steps.TryGetValue(code, out var list) ? list : null, lots);
+                if (window is null)
+                    result.Add(CouldNotBeChecked(row, code, evidence, missing!));
+                else if (OutsideWindow(row, window, start, code, evidence) is { } outside)
+                    result.Add(outside);
+            }
 
             if (row.OverriddenByUserId is int userId)
                 result.Add(Overridden(row, userId, code, evidence, names));

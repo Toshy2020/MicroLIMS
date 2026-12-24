@@ -65,7 +65,7 @@ export function ExpectedSampleRegistration({ expected, onClose, onSuccess }: {
   const readOnly = { input: { readOnly: true } };
   const readOnlyMono = { input: { readOnly: true, sx: { fontFamily: monospaceFontFamily } } };
   const readOnlyTabular = { input: { readOnly: true, sx: { fontVariantNumeric: "tabular-nums" } } };
-  return <FloatingDialog open title={t("erp.registerExpected")} onClose={() => { if (!busy) onClose(); }} actions={<>
+  return <FloatingDialog open busy={busy} title={t("erp.registerExpected")} onClose={() => { if (!busy) onClose(); }} actions={<>
     <Button disabled={busy} onClick={onClose}>{receiving("newSample.cancel")}</Button>
     <Button form="receive-expected-form" type="submit" variant="contained" loading={busy || loading}
       disabled={!options || !sampledBy.trim()}>{t("erp.receive")}</Button>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReportDialogWrite } from "../../../components/DialogBusyContext";
 import { Button, Stack, Alert, CircularProgress } from "@mui/material";
 import { useTranslation } from "../../../i18n";
 import { TestWorkflowService } from "../services/TestWorkflowService";
@@ -20,6 +21,7 @@ export function BrothWaitingPanel({ testOrderId, step, current, onSubmitted }: P
   const { t } = useTranslation("testingWorkspace");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  useReportDialogWrite(submitting);
 
   const nextStep = (current?.allSteps ?? []).find((s) => s.stepOrder > step.stepOrder);
 

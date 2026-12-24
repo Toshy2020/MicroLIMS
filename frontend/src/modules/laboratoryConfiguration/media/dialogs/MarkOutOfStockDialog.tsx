@@ -51,14 +51,15 @@ export function MarkOutOfStockDialog({
   return (
     <FloatingDialog
       open={open}
+      busy={submitting}
       onClose={onClose}
       maxWidth="xs"
       titleSx={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 1 }}
       title={
-        <>
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <InventoryOutlinedIcon color="action" />
           {t("media.markOutOfStock.title")}
-        </>
+        </Box>
       }
       actions={
         <>

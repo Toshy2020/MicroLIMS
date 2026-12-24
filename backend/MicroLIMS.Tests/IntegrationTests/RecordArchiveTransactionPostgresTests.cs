@@ -69,7 +69,7 @@ public sealed class RecordArchiveTransactionPostgresTests(PostgresTestFixture fi
             await using (var transaction = await actDb.Database.BeginTransactionAsync())
             {
                 var result = await archive.ArchiveAsync(
-                    "Sample", 12, new ReportDocument { DocumentId = documentId }, "Approved", userId);
+                    "Sample", 2_000_000_012, /* no such sample: a small id can be a voided one in the shared database (G88) */ new ReportDocument { DocumentId = documentId }, "Approved", userId);
                 archived = Assert.IsType<ArchivedRecord>(result);
                 Assert.True(storage.Files.ContainsKey(archived.StoragePath));
                 Assert.True(await actDb.ArchivedRecords.AsNoTracking().AnyAsync(a => a.Id == archived.Id));

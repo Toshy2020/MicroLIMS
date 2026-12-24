@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { useTranslation } from "../../i18n";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
-import { PageHeader } from "../../components/PageHeader";
+import { RecordHeader } from "../../components/lab/RecordHeader";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
@@ -215,120 +215,114 @@ export function InvestigationPage() {
     );
   }
 
+  const hasBanner = isReadOnly || factsFailed;
+
   return (
     <Stack spacing={2.5}>
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5
-        }}
-      >
-        <Button component={Link} to="/oos-tracking" startIcon={<ArrowBackIcon />}>
-          {t("investigation.backToRegister")}
-        </Button>
-        <Button
-          variant="outlined"
-          startIcon={<PictureAsPdfOutlinedIcon />}
-          disabled={exportingPdf}
-          onClick={() => void handleExportPdf()}
-        >
-          {t("investigation.downloadPdf")}
-        </Button>
-      </Box>
-
-      <PageHeader
-        title={
-          <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>
-            {detail.number}
-          </Box>
-        }
-        subtitle={`${detail.sampleDisplayName} (${detail.sectionName})`}
-      />
-
-      {isReadOnly && (
-        <Alert severity="info">{t("investigation.readOnlyNotice")}</Alert>
-      )}
-
-      {factsFailed && (
-        <PartialOutageBanner
-          sources={[t("facts.sourceName")]}
-          onRetry={() => void loadFacts()}
-        />
-      )}
-
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 1.5 }}>
-        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
-          <StatusBadge status={detail.kind} />
-          <StatusBadge status={detail.status} />
-          {detail.conclusion && <StatusBadge status={detail.conclusion} />}
-          {detail.isOverdue && (
-            <Chip size="small" color="error" label={t("register.overdueChip")} />
-          )}
-        </Stack>
+        <RecordHeader
+          identifier={detail.number}
+          name={`${detail.sampleDisplayName} (${detail.sectionName})`}
+          headingLevel="h1"
+          badges={[
+            <StatusBadge key="kind" status={detail.kind} />,
+            <StatusBadge key="status" status={detail.status} />,
+            ...(detail.conclusion ? [<StatusBadge key="conclusion" status={detail.conclusion} />] : []),
+            ...(detail.isOverdue ? [<Chip key="overdue" size="small" color="error" label={t("register.overdueChip")} />] : [])
+          ]}
+          actions={[
+            {
+              key: "back",
+              element: (
+                <Button component={Link} to="/oos-tracking" startIcon={<ArrowBackIcon />}>
+                  {t("investigation.backToRegister")}
+                </Button>
+              )
+            },
+            {
+              key: "pdf",
+              element: (
+                <Button
+                  variant="outlined"
+                  startIcon={<PictureAsPdfOutlinedIcon />}
+                  disabled={exportingPdf}
+                  onClick={() => void handleExportPdf()}
+                >
+                  {t("investigation.downloadPdf")}
+                </Button>
+              )
+            }
+          ]}
+          meta={[
+            {
+              key: "sample",
+              label: t("investigation.header.sample"),
+              value: (
+                <Box component="span" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}>
+                  {detail.sampleReferenceNumber}
+                </Box>
+              )
+            },
+            ...(detail.batchNumber
+              ? [
+                  {
+                    key: "batch",
+                    label: t("investigation.header.batch"),
+                    value: (
+                      <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>
+                        {detail.batchNumber}
+                      </Box>
+                    )
+                  }
+                ]
+              : []),
+            {
+              key: "section",
+              label: t("investigation.header.section"),
+              value: detail.sectionName
+            },
+            {
+              key: "openedBy",
+              label: t("investigation.header.openedBy"),
+              value: `${detail.openedByName} · ${formatDateTimeWithTimeZone(detail.openedAtUtc)}`
+            },
+            ...(detail.phaseOneDueDate
+              ? [
+                  {
+                    key: "phaseOneDue",
+                    label: t("investigation.header.phaseOneDue"),
+                    value: detail.phaseOneDueDate
+                  }
+                ]
+              : []),
+            ...(detail.dueDate
+              ? [
+                  {
+                    key: "dueDate",
+                    label: t("investigation.header.dueDate"),
+                    value: detail.dueDate
+                  }
+                ]
+              : [])
+          ]}
+          banner={
+            hasBanner ? (
+              <Stack spacing={1.5}>
+                {isReadOnly && (
+                  <Alert severity="info">{t("investigation.readOnlyNotice")}</Alert>
+                )}
+                {factsFailed && (
+                  <PartialOutageBanner
+                    sources={[t("facts.sourceName")]}
+                    onRetry={() => void loadFacts()}
+                  />
+                )}
+              </Stack>
+            ) : undefined
+          }
+        />
 
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          spacing={3}
-          sx={{ mb: 2, flexWrap: "wrap" }}
-        >
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              {t("investigation.header.sample")}
-            </Typography>
-            <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}>
-              {detail.sampleReferenceNumber}
-            </Typography>
-          </Box>
-          {detail.batchNumber && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                {t("investigation.header.batch")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily }}>
-                {detail.batchNumber}
-              </Typography>
-            </Box>
-          )}
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              {t("investigation.header.section")}
-            </Typography>
-            <Typography variant="body2">{detail.sectionName}</Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              {t("investigation.header.openedBy")}
-            </Typography>
-            <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-              {detail.openedByName} · {formatDateTimeWithTimeZone(detail.openedAtUtc)}
-            </Typography>
-          </Box>
-          {detail.phaseOneDueDate && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                {t("investigation.header.phaseOneDue")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                {detail.phaseOneDueDate}
-              </Typography>
-            </Box>
-          )}
-          {detail.dueDate && (
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                {t("investigation.header.dueDate")}
-              </Typography>
-              <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                {detail.dueDate}
-              </Typography>
-            </Box>
-          )}
-        </Stack>
-
-        <Box sx={{ mb: 1 }}>
+        <Box sx={{ mt: 2, mb: 1 }}>
           <SectionTitle>
             {t("investigation.header.resultsTitle")}
           </SectionTitle>

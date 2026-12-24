@@ -1,22 +1,12 @@
-import {
-  Box,
-  Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Alert,
-  useTheme
-} from "@mui/material";
+import { useMemo } from "react";
+import { Box, Typography, Alert, useTheme } from "@mui/material";
 import { Trans } from "react-i18next";
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
+import { DetailTable, type DetailColumn } from "../../../components/lab";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { IcpStatusBadge } from "../components/IcpStatusBadge";
-import { tableHeadSx } from "../../../theme";
 import { formatQuantityLabel } from "./entryMapping";
 import type { IcpPreviewResultDto, IcpOfficialResultDto } from "../types";
 
@@ -34,6 +24,94 @@ export function IcpPreviewCard({
   const { t } = useTranslation("icpWorkspace");
   const theme = useTheme();
 
+  const officialColumns = useMemo<DetailColumn<IcpOfficialResultDto>[]>(() => [
+    {
+      key: "parameter",
+      label: t("entry.preview.columns.parameter"),
+      render: (o) => <Box component="span" sx={{ fontWeight: 600 }}><Ltr>{o.parameterName}</Ltr></Box>
+    },
+    {
+      key: "quantity",
+      label: t("entry.preview.columns.quantity"),
+      render: (o) => formatQuantityLabel(o.quantity)
+    },
+    {
+      key: "result",
+      label: t("entry.preview.columns.result"),
+      numeric: true,
+      render: (o) => <Box component="span" sx={{ fontWeight: 700 }}><Ltr>{o.display}</Ltr></Box>
+    },
+    {
+      key: "specLimit",
+      label: t("entry.preview.columns.specLimit"),
+      render: (o) => (o.specLimit ? <Ltr>{o.specLimit}</Ltr> : "—")
+    },
+    {
+      key: "status",
+      label: t("entry.preview.columns.status"),
+      render: (o) => <IcpStatusBadge status={o.status} />
+    }
+  ], [t]);
+
+  const previewColumns = useMemo<DetailColumn<IcpPreviewResultDto>[]>(() => [
+    {
+      key: "parameter",
+      label: t("entry.preview.columns.parameter"),
+      render: (p) => <Box component="span" sx={{ fontWeight: 600 }}><Ltr>{p.parameterName}</Ltr></Box>
+    },
+    {
+      key: "quantity",
+      label: t("entry.preview.columns.quantity"),
+      render: (p) => formatQuantityLabel(p.quantity)
+    },
+    {
+      key: "result",
+      label: t("entry.preview.columns.result"),
+      numeric: true,
+      render: (p) => <Box component="span" sx={{ fontWeight: 700 }}><Ltr>{p.display}</Ltr></Box>
+    },
+    {
+      key: "unit",
+      label: t("entry.preview.columns.unit"),
+      render: (p) => (p.unit ? <Ltr>{p.unit}</Ltr> : "—")
+    },
+    {
+      key: "specLimit",
+      label: t("entry.preview.columns.specLimit"),
+      render: (p) => (p.specLimit ? <Ltr>{p.specLimit}</Ltr> : "—")
+    },
+    {
+      key: "status",
+      label: t("entry.preview.columns.status"),
+      render: (p) => (p.status ? <IcpStatusBadge status={p.status} /> : "—")
+    },
+    {
+      key: "problem",
+      label: t("entry.preview.columns.problem"),
+      render: (p) =>
+        p.problem ? (
+          <Typography
+            variant="body2"
+            sx={{
+              color: theme.custom.status.detected.text,
+              fontWeight: 600,
+              fontSize: 13,
+              display: "flex",
+              alignItems: "center",
+              gap: 0.5
+            }}
+          >
+            <ErrorOutlinedIcon fontSize="small" sx={{ fontSize: 16 }} />
+            {p.problem}
+          </Typography>
+        ) : (
+          <Typography variant="body2" sx={{ color: "text.disabled" }}>
+            —
+          </Typography>
+        )
+    }
+  ], [t, theme]);
+
   if (submitted) {
     return (
       <Box>
@@ -49,43 +127,13 @@ export function IcpPreviewCard({
             {t("entry.preview.noOfficial")}
           </Alert>
         ) : (
-          <TableContainer
-            sx={{
-              border: `1px solid ${theme.palette.divider}`,
-              borderRadius: 1.5,
-              overflowX: "auto"
-            }}
-          >
-            <Table size="small">
-              <TableHead sx={tableHeadSx(theme)}>
-                <TableRow>
-                  <TableCell>{t("entry.preview.columns.parameter")}</TableCell>
-                  <TableCell>{t("entry.preview.columns.quantity")}</TableCell>
-                  <TableCell align="right">{t("entry.preview.columns.result")}</TableCell>
-                  <TableCell>{t("entry.preview.columns.specLimit")}</TableCell>
-                  <TableCell>{t("entry.preview.columns.status")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {official.map((o, idx) => (
-                  <TableRow key={`${o.parameterName}-${o.quantity}-${idx}`} hover>
-                    <TableCell sx={{ fontWeight: 600 }}><Ltr>{o.parameterName}</Ltr></TableCell>
-                    <TableCell>{formatQuantityLabel(o.quantity)}</TableCell>
-                    <TableCell
-                      align="right"
-                      sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
-                    >
-                      <Ltr>{o.display}</Ltr>
-                    </TableCell>
-                    <TableCell>{o.specLimit ? <Ltr>{o.specLimit}</Ltr> : "—"}</TableCell>
-                    <TableCell>
-                      <IcpStatusBadge status={o.status} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <DetailTable
+            label={t("entry.preview.officialBadge")}
+            columns={officialColumns}
+            rows={official}
+            getRowId={(o, idx) => `${o.parameterName}-${o.quantity}-${idx}`}
+            sx={{ borderRadius: 1.5 }}
+          />
         )}
       </Box>
     );
@@ -121,74 +169,14 @@ export function IcpPreviewCard({
           />
         </Alert>
       ) : (
-        <TableContainer
-          sx={{
-            border: `1px solid ${theme.palette.divider}`,
-            borderRadius: 1.5,
-            overflowX: "auto"
-          }}
-        >
-          <Table size="small">
-            <TableHead sx={tableHeadSx(theme)}>
-              <TableRow>
-                <TableCell>{t("entry.preview.columns.parameter")}</TableCell>
-                <TableCell>{t("entry.preview.columns.quantity")}</TableCell>
-                <TableCell align="right">{t("entry.preview.columns.result")}</TableCell>
-                <TableCell>{t("entry.preview.columns.unit")}</TableCell>
-                <TableCell>{t("entry.preview.columns.specLimit")}</TableCell>
-                <TableCell>{t("entry.preview.columns.status")}</TableCell>
-                <TableCell>{t("entry.preview.columns.problem")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {preview.map((p, idx) => (
-                <TableRow
-                  key={`${p.icpTestElementId}-${p.quantity}-${idx}`}
-                  hover
-                  sx={{
-                    backgroundColor: p.problem ? "rgba(211, 47, 47, 0.04)" : "inherit"
-                  }}
-                >
-                  <TableCell sx={{ fontWeight: 600 }}><Ltr>{p.parameterName}</Ltr></TableCell>
-                  <TableCell>{formatQuantityLabel(p.quantity)}</TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
-                  >
-                    <Ltr>{p.display}</Ltr>
-                  </TableCell>
-                  <TableCell>{p.unit ? <Ltr>{p.unit}</Ltr> : "—"}</TableCell>
-                  <TableCell>{p.specLimit ? <Ltr>{p.specLimit}</Ltr> : "—"}</TableCell>
-                  <TableCell>
-                    {p.status ? <IcpStatusBadge status={p.status} /> : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {p.problem ? (
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          color: "error.main",
-                          fontWeight: 600,
-                          fontSize: 13,
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.5
-                        }}
-                      >
-                        <ErrorOutlinedIcon fontSize="small" sx={{ fontSize: 16 }} />
-                        {p.problem}
-                      </Typography>
-                    ) : (
-                      <Typography variant="body2" sx={{ color: "text.disabled" }}>
-                        —
-                      </Typography>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("entry.preview.draftBadge")}
+          columns={previewColumns}
+          rows={preview}
+          getRowId={(p, idx) => `${p.icpTestElementId}-${p.quantity}-${idx}`}
+          rowTone={(p) => (p.problem ? "detected" : undefined)}
+          sx={{ borderRadius: 1.5 }}
+        />
       )}
     </Box>
   );

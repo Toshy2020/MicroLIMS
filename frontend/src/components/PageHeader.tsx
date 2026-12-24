@@ -2,7 +2,8 @@ import { Typography, Box, useTheme } from "@mui/material";
 import type { ReactNode } from "react";
 import { useInRouterContext, useLocation } from "react-router-dom";
 import { FavouriteStar } from "../modules/navigation/FavouriteStar";
-import { useProvidedMenuGroups } from "../modules/navigation/MenuGroupsContext";
+import { canonicalFavouritePath, LAB_FAVOURITE_PATHS } from "../modules/navigation/favourites";
+import { useProvidedLabAccess, useProvidedLandingSections, useProvidedMenuGroups } from "../modules/navigation/MenuGroupsContext";
 import { findNavTrail } from "../routes/navigation";
 
 /**
@@ -14,26 +15,46 @@ import { findNavTrail } from "../routes/navigation";
  * @tokens Uses `theme.palette.primary.main` (`-0.015em` optical tracking) and `text.secondary` (`maxWidth: 72ch`).
  * @a11y Renders the single page-level `<h1>` landmark heading.
  */
-// The star appears only when the current location is itself a menu page (not a
-// record or wizard below one) in the user's own menu.
-function PageHeaderStar() {
+// The star appears only when the current location is itself a menu page (or a
+// detached landing section page) in the user's own menu. On lab-scoped pages
+// carrying an accepted ?lab= parameter, the star stores that lab address.
+export function PageHeaderStar() {
   const location = useLocation();
   const groups = useProvidedMenuGroups();
+  const landingSections = useProvidedLandingSections();
+  const labAccess = useProvidedLabAccess();
   if (!groups) return null;
   const trail = findNavTrail(groups, location.pathname, location.search);
-  if (!trail || !trail.exact || !trail.item.path) return null;
-  return <FavouriteStar favourite={{ t: "p", path: trail.item.path }} name={trail.item.label} />;
+  if (trail && trail.exact && trail.item.path) {
+    const targetPath = LAB_FAVOURITE_PATHS.has(trail.item.path)
+      ? canonicalFavouritePath(location.pathname, location.search, labAccess)
+      : trail.item.path;
+    if (targetPath === null) return null;
+    const lab = targetPath.includes("?lab=")
+      ? new URLSearchParams(targetPath.slice(targetPath.indexOf("?") + 1)).get("lab")
+      : null;
+    const name = lab ? `${trail.item.label} (${lab})` : trail.item.label;
+    return <FavouriteStar favourite={{ t: "p", path: targetPath }} name={name} />;
+  }
+  const detached = landingSections.find((s) => s.path === location.pathname);
+  if (detached && detached.path) {
+    return <FavouriteStar favourite={{ t: "p", path: detached.path }} name={detached.label} />;
+  }
+  return null;
 }
 
 export function PageHeader({
   title,
   subtitle,
-  children
+  children,
+  hideStar = false
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   // Primary/secondary page actions.
   children?: ReactNode;
+  // Suppress the favourite star on generic fallback pages such as Access not available.
+  hideStar?: boolean;
 }) {
   const theme = useTheme();
   const inRouter = useInRouterContext();
@@ -58,7 +79,7 @@ export function PageHeader({
           >
             {title}
           </Typography>
-          {inRouter && <PageHeaderStar />}
+          {inRouter && !hideStar && <PageHeaderStar />}
         </Box>
         {subtitle && (
           <Typography

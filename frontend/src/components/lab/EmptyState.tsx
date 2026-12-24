@@ -47,7 +47,7 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
       >
         {icon ?? <InboxOutlinedIcon />}
       </Box>
-      <Typography variant="subtitle1" sx={{ fontWeight: 600, letterSpacing: "-0.005em" }}>
+      <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600, letterSpacing: "-0.005em" }}>
         {title}
       </Typography>
       {description && (

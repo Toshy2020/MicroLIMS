@@ -193,3 +193,22 @@ it("locks photo editing and queued Retry when evaluation is Completed or TestWor
   expect(screen.queryByRole("button", { name: "Take / add photo" })).toBeNull();
   expect(await screen.findByRole("button", { name: "Retry" })).toHaveProperty("disabled", true);
 });
+
+it("N3: does not request cryovials when lacking Cryovials.Manage and explains at the source field", async () => {
+  const user = userEvent.setup();
+  const getCryovials = vi.spyOn(CryovialService, "getAll").mockClear();
+  const unassignedEval = makeEvaluation("InProgress");
+  unassignedEval.challenges[0].cryovialId = null;
+  unassignedEval.challenges[0].cryovial = null;
+  unassignedEval.challenges[0].lyophilizedDiskId = null;
+  unassignedEval.challenges[0].lyophilizedDisk = null;
+  vi.spyOn(MediaEvaluationService, "getAll").mockResolvedValue([unassignedEval]);
+  vi.spyOn(MediaEvaluationService, "getById").mockResolvedValue(unassignedEval);
+  vi.spyOn(MediaEvaluationService, "getThawedVials").mockResolvedValue([]);
+  vi.spyOn(evidencePhotoService, "getMediaEvaluationPhotoSettings").mockResolvedValue([]);
+
+  mountPage();
+  await user.click(await screen.findByText("LOT-41"));
+  expect(getCryovials).not.toHaveBeenCalled();
+  expect(await screen.findByText(/permission to manage reference cryovials/i)).toBeTruthy();
+});

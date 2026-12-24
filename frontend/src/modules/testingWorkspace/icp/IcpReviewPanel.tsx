@@ -116,7 +116,7 @@ export function IcpReviewPanel({ parameter, testOrderId }: IcpReviewPanelProps) 
           <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
             {t("icpReview.title", { name: calc.element || parameter.parameterName })}
           </Typography>
-          <StatusBadge status="Draft" label={formatIcpQuantity(calc.quantity)} />
+          <StatusBadge status="Draft" label={formatIcpQuantity(calc.quantity)} icon={null} />
         </Box>
 
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>

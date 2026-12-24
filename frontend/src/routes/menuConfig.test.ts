@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getGroupedMenu, MenuItem } from "./menuConfig";
+import { getGroupedMenu, getLandingSections, MenuItem } from "./menuConfig";
 import { findNavTrail } from "./navigation";
 import { PERMISSIONS } from "./routes";
 
@@ -14,9 +14,9 @@ function findItemByPath(items: MenuItem[], path: string): MenuItem | undefined {
   return undefined;
 }
 
-function getLabItems(groups: ReturnType<typeof getGroupedMenu>): MenuItem[] {
-  const labGroup = groups.find((g) => g.groupName === "LABORATORIES");
-  return labGroup ? labGroup.items : [];
+function getGroupItems(groups: ReturnType<typeof getGroupedMenu>, groupName: string): MenuItem[] {
+  const group = groups.find((g) => g.groupName === groupName);
+  return group ? group.items : [];
 }
 
 describe("menuConfig area filtering", () => {
@@ -30,7 +30,8 @@ describe("menuConfig area filtering", () => {
       physchemAreas: ["fp"]
     });
 
-    const labItems = getLabItems(groups);
+    const labItems = getGroupItems(groups, "LABORATORY");
+    const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
     const fpWorkspace = findItemByPath(labItems, "/physicochemical/workspace");
     const rmpmWorkspace = findItemByPath(labItems, "/physicochemical/rm-pm-workspace");
 
@@ -39,8 +40,8 @@ describe("menuConfig area filtering", () => {
     expect(rmpmWorkspace).toBeUndefined();
 
     // Configuration retains both Test Masters
-    const fpTestMaster = findItemByPath(labItems, "/laboratory-configuration/fp-test-master");
-    const rmpmTestMaster = findItemByPath(labItems, "/laboratory-configuration/rm-pm-test-master");
+    const fpTestMaster = findItemByPath(configItems, "/laboratory-configuration/fp-test-master");
+    const rmpmTestMaster = findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master");
     expect(fpTestMaster).toBeDefined();
     expect(fpTestMaster?.label).toBe("FP Test Master");
     expect(rmpmTestMaster).toBeDefined();
@@ -55,7 +56,8 @@ describe("menuConfig area filtering", () => {
       physchemAreas: ["rmpm"]
     });
 
-    const labItems = getLabItems(groups);
+    const labItems = getGroupItems(groups, "LABORATORY");
+    const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
     const fpWorkspace = findItemByPath(labItems, "/physicochemical/workspace");
     const rmpmWorkspace = findItemByPath(labItems, "/physicochemical/rm-pm-workspace");
 
@@ -63,10 +65,8 @@ describe("menuConfig area filtering", () => {
     expect(rmpmWorkspace).toBeDefined();
     expect(rmpmWorkspace?.label).toBe("RM & PM Workspace");
 
-    const fpTestMaster = findItemByPath(labItems, "/laboratory-configuration/fp-test-master");
-    const rmpmTestMaster = findItemByPath(labItems, "/laboratory-configuration/rm-pm-test-master");
-    expect(fpTestMaster).toBeDefined();
-    expect(rmpmTestMaster).toBeDefined();
+    expect(findItemByPath(configItems, "/laboratory-configuration/fp-test-master")).toBeDefined();
+    expect(findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master")).toBeDefined();
   });
 
   it("shows both FP Workspace and RM & PM Workspace when physchemAreas includes both", () => {
@@ -77,19 +77,12 @@ describe("menuConfig area filtering", () => {
       physchemAreas: ["fp", "rmpm"]
     });
 
-    const labItems = getLabItems(groups);
-    const fpWorkspace = findItemByPath(labItems, "/physicochemical/workspace");
-    const rmpmWorkspace = findItemByPath(labItems, "/physicochemical/rm-pm-workspace");
-
-    expect(fpWorkspace).toBeDefined();
-    expect(fpWorkspace?.label).toBe("FP Workspace");
-    expect(rmpmWorkspace).toBeDefined();
-    expect(rmpmWorkspace?.label).toBe("RM & PM Workspace");
-
-    const fpTestMaster = findItemByPath(labItems, "/laboratory-configuration/fp-test-master");
-    const rmpmTestMaster = findItemByPath(labItems, "/laboratory-configuration/rm-pm-test-master");
-    expect(fpTestMaster).toBeDefined();
-    expect(rmpmTestMaster).toBeDefined();
+    const labItems = getGroupItems(groups, "LABORATORY");
+    const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
+    expect(findItemByPath(labItems, "/physicochemical/workspace")?.label).toBe("FP Workspace");
+    expect(findItemByPath(labItems, "/physicochemical/rm-pm-workspace")?.label).toBe("RM & PM Workspace");
+    expect(findItemByPath(configItems, "/laboratory-configuration/fp-test-master")).toBeDefined();
+    expect(findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master")).toBeDefined();
   });
 
   it("omits both workspaces when physchemAreas is empty", () => {
@@ -100,7 +93,7 @@ describe("menuConfig area filtering", () => {
       physchemAreas: []
     });
 
-    const labItems = getLabItems(groups);
+    const labItems = getGroupItems(groups, "LABORATORY");
     expect(findItemByPath(labItems, "/physicochemical/workspace")).toBeUndefined();
     expect(findItemByPath(labItems, "/physicochemical/rm-pm-workspace")).toBeUndefined();
   });
@@ -114,27 +107,23 @@ describe("menuConfig area filtering", () => {
     });
 
     const fpWorkspaceTrail = findNavTrail(groups, "/physicochemical/workspace", "");
-    expect(fpWorkspaceTrail).not.toBeNull();
     expect(fpWorkspaceTrail?.item.label).toBe("FP Workspace");
     expect(fpWorkspaceTrail?.exact).toBe(true);
 
     const rmpmWorkspaceTrail = findNavTrail(groups, "/physicochemical/rm-pm-workspace", "");
-    expect(rmpmWorkspaceTrail).not.toBeNull();
     expect(rmpmWorkspaceTrail?.item.label).toBe("RM & PM Workspace");
     expect(rmpmWorkspaceTrail?.exact).toBe(true);
 
     const fpTestMasterTrail = findNavTrail(groups, "/laboratory-configuration/fp-test-master", "");
-    expect(fpTestMasterTrail).not.toBeNull();
     expect(fpTestMasterTrail?.item.label).toBe("FP Test Master");
     expect(fpTestMasterTrail?.exact).toBe(true);
 
     const rmpmTestMasterTrail = findNavTrail(groups, "/laboratory-configuration/rm-pm-test-master", "");
-    expect(rmpmTestMasterTrail).not.toBeNull();
     expect(rmpmTestMasterTrail?.item.label).toBe("RM & PM Test Master");
     expect(rmpmTestMasterTrail?.exact).toBe(true);
   });
 
-  it("places Water and After Cleaning in General Laboratory Configuration and removes them from Microbiology Configuration", () => {
+  it("places Water and After Cleaning in Laboratory Configuration > Laboratory Setup and keeps them out of Microbiology Configuration landing page", () => {
     const groups = getGroupedMenu({
       role: "SectionHead",
       permissions: allPermissions,
@@ -142,26 +131,27 @@ describe("menuConfig area filtering", () => {
       physchemAreas: ["fp", "rmpm"]
     });
 
-    const labGroup = groups.find((g) => g.groupName === "LABORATORIES");
-    const microConfig = labGroup?.items.find((i) => i.path === "/sections/microbiology-configuration");
+    const landing = getLandingSections({
+      role: "SectionHead",
+      permissions: allPermissions,
+      labCodes: ["MICRO", "FP"],
+      physchemAreas: ["fp", "rmpm"]
+    });
+    const microConfig = landing.find((i) => i.path === "/sections/microbiology-configuration");
     expect(microConfig).toBeDefined();
+    expect(microConfig?.children?.find((c) => c.path === "/laboratory-configuration/water")).toBeUndefined();
+    expect(microConfig?.children?.find((c) => c.path === "/laboratory-configuration/after-cleaning")).toBeUndefined();
 
-    const microWater = microConfig?.children?.find((c) => c.path === "/laboratory-configuration/water");
-    const microAc = microConfig?.children?.find((c) => c.path === "/laboratory-configuration/after-cleaning");
-    expect(microWater).toBeUndefined();
-    expect(microAc).toBeUndefined();
+    const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
+    const setup = configItems.find((i) => i.label === "Laboratory Setup");
+    expect(setup).toBeDefined();
 
-    const generalConfigGroup = groups.find((g) => g.groupName === "GENERAL LABORATORY CONFIGURATION");
-    expect(generalConfigGroup).toBeDefined();
-
-    const water = generalConfigGroup?.items.find((i) => i.path === "/laboratory-configuration/water");
-    expect(water).toBeDefined();
+    const water = setup?.children?.find((i) => i.path === "/laboratory-configuration/water");
     expect(water?.label).toBe("Water");
     expect(water?.description).toBe("Water systems, sampling points and each lab's tests and limits.");
     expect(water?.permission).toBe(PERMISSIONS.MASTER_DATA_MANAGE);
 
-    const afterCleaning = generalConfigGroup?.items.find((i) => i.path === "/laboratory-configuration/after-cleaning");
-    expect(afterCleaning).toBeDefined();
+    const afterCleaning = setup?.children?.find((i) => i.path === "/laboratory-configuration/after-cleaning");
     expect(afterCleaning?.label).toBe("After Cleaning");
     expect(afterCleaning?.description).toBe("Machines, parts and each lab's after-cleaning tests and limits.");
     expect(afterCleaning?.permission).toBe(PERMISSIONS.MASTER_DATA_MANAGE);
@@ -201,22 +191,46 @@ describe("menuConfig document audit link", () => {
 
 describe("menuConfig Administration group", () => {
   const adminPaths = (permissions: string[]) => {
-    const group = getGroupedMenu({ role: "Analyst", permissions, labCodes: [] }).find((g) => g.groupName === "ADMINISTRATION");
-    return group?.items.map((i) => i.path) ?? [];
+    const items = getGroupItems(getGroupedMenu({ role: "Analyst", permissions, labCodes: [] }), "ADMINISTRATION");
+    const out: string[] = [];
+    const walk = (list: MenuItem[]) => {
+      for (const i of list) {
+        if (i.path) out.push(i.path);
+        if (i.children) walk(i.children);
+      }
+    };
+    walk(items);
+    return out;
   };
 
   it("offers each admin page only to the permission that guards it", () => {
     expect(adminPaths([])).toEqual([]);
-    expect(adminPaths([PERMISSIONS.USERS_MANAGE])).toEqual(["/admin/users"]);
-    expect(adminPaths([PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS])).toEqual(["/admin/settings"]);
+    expect(adminPaths([PERMISSIONS.USERS_MANAGE])).toEqual(["/admin/users", "/admin/company-sign-in"]);
+    expect(adminPaths([PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS])).toEqual(["/admin/settings", "/admin/integrations"]);
     expect(adminPaths([PERMISSIONS.ROLES_MANAGE])).toEqual(["/admin/roles"]);
-    expect(adminPaths([PERMISSIONS.AUDIT_VIEW])).toEqual(["/admin/audit", "/audit-trail-reviews"]);
-    expect(adminPaths([PERMISSIONS.SYSTEM_VIEW_ERROR_LOG])).toEqual(["/admin/error-log"]);
+    expect(adminPaths([PERMISSIONS.AUDIT_VIEW])).toEqual(["/admin/audit"]);
+    expect(adminPaths([PERMISSIONS.SYSTEM_VIEW_ERROR_LOG])).toEqual(["/admin/error-log", "/admin/overview"]);
   });
 
-  it("lists all five pages, in tab order, for a full administrator", () => {
-    expect(adminPaths([PERMISSIONS.USERS_MANAGE, PERMISSIONS.ROLES_MANAGE, PERMISSIONS.AUDIT_VIEW, PERMISSIONS.SYSTEM_VIEW_ERROR_LOG, PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS]))
-      .toEqual(["/admin/users", "/admin/roles", "/admin/audit", "/audit-trail-reviews", "/admin/error-log", "/admin/settings"]);
+  it("lists all admin pages under People & Access, System, Integrations, and System Audit Trail for a full administrator", () => {
+    expect(
+      adminPaths([
+        PERMISSIONS.USERS_MANAGE,
+        PERMISSIONS.ROLES_MANAGE,
+        PERMISSIONS.AUDIT_VIEW,
+        PERMISSIONS.SYSTEM_VIEW_ERROR_LOG,
+        PERMISSIONS.SYSTEM_CONFIGURE_SETTINGS
+      ])
+    ).toEqual([
+      "/admin/users",
+      "/admin/roles",
+      "/admin/company-sign-in",
+      "/admin/settings",
+      "/admin/error-log",
+      "/admin/overview",
+      "/admin/integrations",
+      "/admin/audit"
+    ]);
   });
 
   it("no longer scatters admin entries under the old groups or paths", () => {
@@ -231,7 +245,7 @@ describe("menuConfig Administration group", () => {
   });
 });
 
-describe("Master Testing Materials menu entry", () => {
+describe("Master Testing Materials and Organisms menu entries", () => {
   const labels = (groups: ReturnType<typeof getGroupedMenu>) => {
     const out: string[] = [];
     const walk = (items: MenuItem[]) => items.forEach((i) => { out.push(i.label); if (i.children) walk(i.children); });
@@ -239,15 +253,16 @@ describe("Master Testing Materials menu entry", () => {
     return out;
   };
 
-  it("is one shared entry that replaces Reagents & Standards, Media Configurations and Organisms", () => {
+  it("keeps Master Testing Materials as one shared entry and exposes Organisms under Master Data", () => {
     const groups = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.MASTER_DATA_MANAGE], labCodes: ["MICRO", "FP"] });
     const all = labels(groups);
     expect(all.filter((l) => l === "Master Testing Materials")).toHaveLength(1);
     expect(all).not.toContain("Reagents & Standards");
     expect(all).not.toContain("Media Configurations");
-    expect(all).not.toContain("Organisms");
-    const shared = groups.find((g) => g.groupName === "GENERAL LABORATORY CONFIGURATION");
+    expect(all).toContain("Organisms");
+    const shared = groups.find((g) => g.groupName === "LABORATORY CONFIGURATION");
     expect(findItemByPath(shared?.items ?? [], "/laboratory-configuration/master-testing-materials")).toBeDefined();
+    expect(findItemByPath(shared?.items ?? [], "/laboratory-configuration/organisms")).toBeDefined();
   });
 
   it("is shown to either lab alone, and only with the master data permission", () => {
@@ -260,101 +275,96 @@ describe("Master Testing Materials menu entry", () => {
   });
 });
 
-describe("Microbiology solutions menu entries", () => {
-  const micro = (permissions: string[]) =>
-    getGroupedMenu({ role: "Analyst", permissions, labCodes: ["MICRO"] }).find((g) => g.groupName === "LABORATORIES")?.items ?? [];
-
-  it("offers Solution Preparation in the Microbiology Laboratory area with the prepare permission", () => {
-    const entry = findItemByPath(micro([PERMISSIONS.SOLUTIONS_PREPARE]), "/preparation?lab=MICRO");
-    expect(entry?.label).toBe("Solution Preparation");
-    expect(entry?.permission).toBe(PERMISSIONS.SOLUTIONS_PREPARE);
-    expect(findItemByPath(micro([]), "/preparation?lab=MICRO")).toBeUndefined();
+describe("Consolidated Solutions menu entries", () => {
+  it("offers one bare Solution Preparation entry in LABORATORY for MICRO or FP", () => {
+    for (const lab of ["MICRO", "FP"]) {
+      const groups = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.SOLUTIONS_PREPARE], labCodes: [lab] });
+      const entry = findItemByPath(getGroupItems(groups, "LABORATORY"), "/preparation");
+      expect(entry?.label).toBe("Solution Preparation");
+      expect(entry?.permission).toBe(PERMISSIONS.SOLUTIONS_PREPARE);
+    }
+    expect(findItemByPath(getGroupedMenu({ role: "Analyst", permissions: [], labCodes: ["MICRO"] }).flatMap((g) => g.items), "/preparation")).toBeUndefined();
+    expect(findItemByPath(getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.SOLUTIONS_PREPARE], labCodes: [] }).flatMap((g) => g.items), "/preparation")).toBeUndefined();
   });
 
-  it("offers Solutions in the Microbiology Configuration area next to the physicochemical one", () => {
-    const items = micro([PERMISSIONS.MASTER_DATA_MANAGE]);
-    expect(findItemByPath(items, "/laboratory-configuration/solution-master?lab=MICRO")?.label).toBe("Solutions");
-    const both = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.MASTER_DATA_MANAGE], labCodes: ["MICRO", "FP"] })
-      .find((g) => g.groupName === "LABORATORIES")?.items ?? [];
-    expect(findItemByPath(both, "/laboratory-configuration/solution-master")?.label).toBe("Solutions");
+  it("offers one bare Solutions entry in LABORATORY CONFIGURATION for MICRO or FP", () => {
+    for (const lab of ["MICRO", "FP"]) {
+      const groups = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.MASTER_DATA_MANAGE], labCodes: [lab] });
+      expect(findItemByPath(getGroupItems(groups, "LABORATORY CONFIGURATION"), "/laboratory-configuration/solution-master")?.label).toBe("Solutions");
+    }
+    const both = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.MASTER_DATA_MANAGE], labCodes: ["MICRO", "FP"] });
+    expect(findNavTrail(both, "/preparation", "?lab=MICRO")).toBeNull();
+    expect(findNavTrail(both, "/laboratory-configuration/solution-master", "?lab=MICRO")?.item.label).toBe("Solutions");
+    expect(findNavTrail(both, "/laboratory-configuration/solution-master", "")?.item.label).toBe("Solutions");
   });
 
-  it("highlights the Microbiology entries only when the lab is Microbiology", () => {
-    const groups = getGroupedMenu({ role: "Analyst", permissions: [PERMISSIONS.SOLUTIONS_PREPARE], labCodes: ["MICRO", "FP"] });
-    expect(findNavTrail(groups, "/preparation", "?lab=MICRO")?.parent?.label).toBe("Microbiology Laboratory");
-    expect(findNavTrail(groups, "/preparation", "")?.parent?.label).toBe("Physicochemical Laboratory");
-  });
-
-  it("consolidates Document Control, Reports, Monitoring Plan and OOS Tracking under QUALITY & COMPLIANCE", () => {
+  it("consolidates OOS Tracking, Monitoring Plan and Audit Trail Reviews under REVIEW & QUALITY", () => {
     const groups = getGroupedMenu({
       role: "SectionHead",
-      permissions: [PERMISSIONS.OOS_VIEW, PERMISSIONS.MONITORING_PLAN_VIEW],
+      permissions: [PERMISSIONS.OOS_VIEW, PERMISSIONS.MONITORING_PLAN_VIEW, PERMISSIONS.AUDIT_VIEW],
       labCodes: []
     });
-    const qualityGroup = groups.find((g) => g.groupName === "QUALITY & COMPLIANCE");
-    expect(qualityGroup).toBeDefined();
-    expect(qualityGroup?.items.map((i) => i.label)).toEqual([
-      "Document Control",
-      "Reports",
-      "Monitoring Plan",
-      "OOS Tracking"
+    const reviewGroup = groups.find((g) => g.groupName === "REVIEW & QUALITY");
+    expect(reviewGroup?.items.map((i) => i.label)).toEqual([
+      "OOS Tracking",
+      "OOS Trends",
+      "Audit Trail Reviews",
+      "Monitoring Plan"
     ]);
   });
 });
 
 describe("Quality Events menu entry", () => {
-  const qualityGroupFor = (permissions: string[]) =>
-    getGroupedMenu({ role: "SectionHead", permissions, labCodes: [] }).find((g) => g.groupName === "QUALITY & COMPLIANCE");
+  const reviewGroupFor = (permissions: string[]) =>
+    getGroupedMenu({ role: "SectionHead", permissions, labCodes: [] }).find((g) => g.groupName === "REVIEW & QUALITY");
 
-  it("is shown in QUALITY & COMPLIANCE, after OOS Tracking, to anyone holding Quality.View", () => {
-    const labels = qualityGroupFor([PERMISSIONS.OOS_VIEW, PERMISSIONS.QUALITY_VIEW])?.items.map((i) => i.label);
+  it("is shown in REVIEW & QUALITY, after OOS Trends, to anyone holding Quality.View", () => {
+    const labels = reviewGroupFor([PERMISSIONS.OOS_VIEW, PERMISSIONS.QUALITY_VIEW])?.items.map((i) => i.label);
 
-    expect(labels).toEqual(["Document Control", "Reports", "OOS Tracking", "Quality Events"]);
-    const item = qualityGroupFor([PERMISSIONS.QUALITY_VIEW])?.items.find((i) => i.label === "Quality Events");
+    expect(labels).toEqual(["OOS Tracking", "OOS Trends", "Quality Events", "Quality Trends"]);
+    const item = reviewGroupFor([PERMISSIONS.QUALITY_VIEW])?.items.find((i) => i.label === "Quality Events");
     expect(item?.path).toBe("/quality");
   });
 
   it("is hidden without Quality.View, even with the other quality permissions", () => {
-    const group = qualityGroupFor([PERMISSIONS.QUALITY_RAISE, PERMISSIONS.QUALITY_APPROVE]);
+    const group = reviewGroupFor([PERMISSIONS.QUALITY_RAISE, PERMISSIONS.QUALITY_APPROVE]);
 
     expect(group?.items.map((i) => i.label) ?? []).not.toContain("Quality Events");
   });
 });
 
 describe("Label Formats menu entry", () => {
-  const labItemsFor = (permissions: string[]) =>
-    getGroupedMenu({
+  it("is offered once under LABORATORY CONFIGURATION for MICRO or FP only with Labels.Configure", () => {
+    for (const lab of ["MICRO", "FP"]) {
+      const groups = getGroupedMenu({
+        role: "Analyst",
+        permissions: [PERMISSIONS.LABELS_CONFIGURE],
+        labCodes: [lab],
+        physchemAreas: ["fp", "rmpm"]
+      });
+      const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
+      expect(findItemByPath(configItems, "/laboratory-configuration/label-formats")?.label).toBe("Label Formats");
+    }
+
+    const masterDataOnly = getGroupedMenu({
       role: "Analyst",
-      permissions,
+      permissions: [PERMISSIONS.MASTER_DATA_MANAGE],
       labCodes: ["MICRO", "FP"],
       physchemAreas: ["fp", "rmpm"]
-    }).find((g) => g.groupName === "LABORATORIES")?.items ?? [];
-
-  it("is offered under both Microbiology and Physicochemical Configuration only with Labels.Configure", () => {
-    const withLabelPerm = labItemsFor([PERMISSIONS.LABELS_CONFIGURE]);
-    const microConfig = withLabelPerm.find((i) => i.path === "/sections/microbiology-configuration");
-    const physchemConfig = withLabelPerm.find((i) => i.path === "/sections/physicochemical-configuration");
-
-    expect(microConfig?.children?.find((c) => c.path === "/laboratory-configuration/label-formats")?.label).toBe("Label Formats");
-    expect(physchemConfig?.children?.find((c) => c.path === "/laboratory-configuration/label-formats")?.label).toBe("Label Formats");
-
-    const masterDataOnly = labItemsFor([PERMISSIONS.MASTER_DATA_MANAGE]);
-    const microMasterOnly = masterDataOnly.find((i) => i.path === "/sections/microbiology-configuration");
-    const physchemMasterOnly = masterDataOnly.find((i) => i.path === "/sections/physicochemical-configuration");
-    expect(microMasterOnly?.children?.find((c) => c.path === "/laboratory-configuration/label-formats")).toBeUndefined();
-    expect(physchemMasterOnly?.children?.find((c) => c.path === "/laboratory-configuration/label-formats")).toBeUndefined();
+    });
+    expect(findItemByPath(masterDataOnly.flatMap((g) => g.items), "/laboratory-configuration/label-formats")).toBeUndefined();
   });
 });
 
 describe("Working Hours menu entry", () => {
-  it("is offered under General Laboratory Configuration only with Notifications.Configure", () => {
+  it("is offered under Laboratory Configuration > Rules only with Notifications.Configure", () => {
     const withPerm = getGroupedMenu({
       role: "SectionHead",
       permissions: [PERMISSIONS.NOTIFICATIONS_CONFIGURE],
       labCodes: []
     });
-    const configGroup = withPerm.find((g) => g.groupName === "GENERAL LABORATORY CONFIGURATION");
-    const item = configGroup?.items.find((i) => i.path === "/laboratory-configuration/working-hours");
+    const configGroup = withPerm.find((g) => g.groupName === "LABORATORY CONFIGURATION");
+    const item = findItemByPath(configGroup?.items ?? [], "/laboratory-configuration/working-hours");
     expect(item?.label).toBe("Working Hours");
     expect(item?.permission).toBe(PERMISSIONS.NOTIFICATIONS_CONFIGURE);
     expect(findNavTrail(withPerm, "/laboratory-configuration/working-hours", "")?.item.label).toBe("Working Hours");
@@ -369,14 +379,14 @@ describe("Working Hours menu entry", () => {
 });
 
 describe("Escalation Rules menu entry", () => {
-  it("is offered under General Laboratory Configuration only with Notifications.Configure", () => {
+  it("is offered under Laboratory Configuration > Rules only with Notifications.Configure", () => {
     const withPerm = getGroupedMenu({
       role: "SectionHead",
       permissions: [PERMISSIONS.NOTIFICATIONS_CONFIGURE],
       labCodes: []
     });
-    const configGroup = withPerm.find((g) => g.groupName === "GENERAL LABORATORY CONFIGURATION");
-    const item = configGroup?.items.find((i) => i.path === "/laboratory-configuration/escalation-rules");
+    const configGroup = withPerm.find((g) => g.groupName === "LABORATORY CONFIGURATION");
+    const item = findItemByPath(configGroup?.items ?? [], "/laboratory-configuration/escalation-rules");
     expect(item?.label).toBe("Escalation Rules");
     expect(item?.permission).toBe(PERMISSIONS.NOTIFICATIONS_CONFIGURE);
     expect(findNavTrail(withPerm, "/laboratory-configuration/escalation-rules", "")?.item.label).toBe("Escalation Rules");

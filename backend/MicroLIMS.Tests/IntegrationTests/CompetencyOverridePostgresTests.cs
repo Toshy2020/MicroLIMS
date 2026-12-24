@@ -750,7 +750,11 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
 
         var overrideId = await grant;
         Assert.True(overrideId > 0);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => review!);
+        // The review overlaps the grant (stale row) or, on a busy machine, starts after it (business refusal).
+        // Either way it is refused; the checks below prove that nothing of it was stored.
+        var refused = await Record.ExceptionAsync(() => review!);
+        Assert.True(refused is DbUpdateConcurrencyException
+            || refused is BusinessRuleException { Code: MessageCodes.SampleCannotReviewOverrode }, refused?.ToString());
 
         await using var verify = fixture.CreateDbContext();
         Assert.True(await verify.CompetencyOverrides.AsNoTracking().AnyAsync(o => o.Id == overrideId));

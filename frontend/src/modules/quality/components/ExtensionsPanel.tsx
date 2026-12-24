@@ -74,7 +74,7 @@ export function ExtensionsPanel({
                       label={t(`extensions.${extension.decision as "Approved" | "Refused"}`)}
                     />
                   ) : (
-                    <ToneBadge tone="action" label={t("extensions.pending")} />
+                    <ToneBadge tone="action" shape="waiting" label={t("extensions.pending")} />
                   )}
                   <MetaBadge label={scopeOf(extension)} />
                   <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>

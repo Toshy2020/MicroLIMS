@@ -11,7 +11,7 @@ import { useMenuText } from "../routes/menuText";
 // others: a solid purple card made its plain neighbours look disabled.
 // `counters`: live figures for the page ("3 overdue"), drawn under the
 // description; a figure that needs attention takes its tone's colour.
-export function PageCard({ page, counters }: { page: MenuItem; counters?: SectionCounter[] }) {
+export function PageCard({ page, counters }: { page: MenuItem & { path: string }; counters?: SectionCounter[] }) {
   const menu = useMenuText();
   const Icon = page.icon;
   const featured = !!page.featured;
@@ -19,7 +19,7 @@ export function PageCard({ page, counters }: { page: MenuItem; counters?: Sectio
   return (
     <ButtonBase
       component={Link}
-      to={page.path!}
+      to={page.path}
       focusRipple
       sx={(t) => ({
         flex: 1,

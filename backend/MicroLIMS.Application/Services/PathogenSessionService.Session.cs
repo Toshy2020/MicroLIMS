@@ -108,7 +108,8 @@ public partial class PathogenSessionService
                 stepDtos,
                 confirmatoryMediaCount,
                 workflowStatus,
-                countResultDto));
+                countResultDto,
+                BuildConfirmatoryStarts(def, toIncubations)));
         }
 
         var built = ResultMatrixBuilder.Build(groupedLocations, assignedTestDtos, sample, primaryObsMap, UserName);
@@ -165,6 +166,27 @@ public partial class PathogenSessionService
             sharedTsbDto,
             matrix,
             missingResults);
+    }
+
+    // The session confirmatory starts of one test order (incubations of its confirmatory step), oldest first.
+    private static List<ConfirmatoryStartDto> BuildConfirmatoryStarts(TestDefinition? def, IReadOnlyList<Incubation> toIncubations)
+    {
+        var stepName = ConfirmatoryStepOf(def)?.StepName;
+        if (stepName is null) return new List<ConfirmatoryStartDto>();
+        return toIncubations
+            .Where(i => i.StepName == stepName)
+            .OrderBy(i => i.Id)
+            .Select(i => new ConfirmatoryStartDto(
+                i.Id,
+                i.CompletedAt == null,
+                i.CoveredLocations.Count > 0,
+                i.CoveredLocations.Select(l => l.SampleLocationId).OrderBy(id => id).ToList(),
+                i.IncubationStartUtc ?? i.StartedAt,
+                i.CompletedAt,
+                i.ConfirmatoryMedia.OrderBy(m => m.MediumIndex).Select(m => new ConfirmatoryStartMediumDto(m.MediumIndex, m.MaterialId, m.MediaId, m.Material?.MaterialName)).ToList(),
+                i.Media?.MaterialId,
+                i.Media?.Material?.MaterialName))
+            .ToList();
     }
 
     // The count test's recorded reading with its reporting unit: the

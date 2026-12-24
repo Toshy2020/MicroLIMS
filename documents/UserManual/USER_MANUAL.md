@@ -576,7 +576,7 @@ time window. Check whether you have `Audit.View`.
 1. Review the evidence visible on the record's review
    page.
 
-2. If granted Audit.View, open **Audit Trail** and filter
+2. If granted Audit.View, open **System Audit Trail** (in **ADMINISTRATION**) and filter
    by record.
 
 3. Otherwise, request the record history from
@@ -947,7 +947,7 @@ archived when the sample is approved or rejected.
 
 [Reference chapter](reference/20-oos-tracking.md).
 Your permissions for OOS work come from the seeded Section Head grants: `Oos.View`, `Oos.Contribute` and `Oos.Manage`. You do not hold `Oos.RequestDeviation`; QA requests deviations on an investigation.
-1. Open **OOS Tracking** from the **QUALITY & COMPLIANCE** group in the sidebar (`/oos-tracking`). You see investigations in the laboratory sections you can read.
+1. Open **OOS Tracking** from the **REVIEW & QUALITY** group in the sidebar (`/oos-tracking`). You see investigations in the laboratory sections you can read.
 2. Phase I: record statements and checklist answers (`Oos.Contribute`), then sign Phase I (`Oos.Manage`).
 3. Retest plans are drafted and signed with `Oos.Manage`.
 4. Address a deviation request that QA has raised on an investigation (`Oos.Manage`).
@@ -1532,7 +1532,7 @@ and any correlation identifier.
 
 1. Check the application and server version in **About**.
 
-2. Open **Error Monitoring**.
+2. Open **ADMINISTRATION** > **System** > **Error Log**.
 
 3. Filter to the relevant period or status.
 
@@ -1854,7 +1854,7 @@ reconciliation.
 #### 6.1 Find and open a record
 
 [Reference chapter](reference/46-quality-events.md).
-1. Open **Quality Events** from the **QUALITY & COMPLIANCE** group in the sidebar.
+1. Open **Quality Events** from the **REVIEW & QUALITY** group in the sidebar.
 2. Choose a tab (**All**, **Deviations**, **CAPAs**, **Change controls**, **Complaints**) and set filters if needed. Click **Open** on a row.
 3. The record page shows the path, the current step, the signed timeline and the other panels.
 
@@ -1901,7 +1901,7 @@ reconciliation.
 #### 6.8 Change control gate and quality configuration
 
 [Reference chapter](reference/46-quality-events.md).
-1. Open **Quality Configuration** (sidebar, **QUALITY & COMPLIANCE**).
+1. Open **Quality Configuration** (sidebar, **LABORATORY CONFIGURATION** > **Rules**).
 2. To switch the change-control gate for a laboratory, open **Section settings**, choose the **Laboratory section**, switch **Require an approved change control for master-data changes (change-control gate)**, enter a **Reason for change**, click **Save gate setting** and sign.
 3. **Classifications** and **Due rules** are also changed here by QA only.
 
@@ -1957,6 +1957,16 @@ study-wide totals.
 
 Use pull details to distinguish scheduled work from missed
 and completed work.
+
+A pull whose sample was voided shows "Sample voided". The
+study report cannot be approved until the laboratory has
+replaced the voided sample with a new pull, or closed the
+time point as missed with a linked deviation. The report
+then shows the replacement, its real pull date and any
+late replacement, or shows the gap, and never uses the
+voided results. The same applies when the retest sample whose
+result the report would use was voided; the pull then shows
+which retest sample was voided.
 
 Follow the linked sample to its stored results and
 laboratory decision where the record is available to your
@@ -2612,13 +2622,13 @@ Requires the *Role & Permission Management* permission (by default: System Admin
 Decide which base role type listed in §4.2 fits the role. The base type cannot be changed later and it decides the dashboard and the role-type rules described in §4.2 and §4.4.
 
 #### What you see
-- **ADMINISTRATION** > **Roles**: a list with columns **Role**, **Type**, **Status**, and **Users**, a search field "Search by role name...", and the button **Create Role**.
+- **ADMINISTRATION** > **People & Access** > **Roles**: a list with columns **Role**, **Type**, **Status**, and **Users**, a search field "Search by role name...", and the button **Create Role**.
 - The Create Role wizard with four steps: **Name**, **Base Type**, **Permissions**, and **Review**.
 
 ![SS-041: Roles List](../Screenshots/ss-041-roles-list.png)
 
 #### How to use it
-1. In the sidebar, open **ADMINISTRATION** > **Roles**.
+1. In the sidebar, open **ADMINISTRATION** > **People & Access** > **Roles**.
 2. Click **Create Role**.
 3. On the **Name** step, enter the **Role Name** (required) and an optional **Description**. Click **Next**.
 4. On the **Base Type** step, choose one of the options **System Administrator**, **Section Head**, **Reviewer**, **Analyst**, **QC Manager**, **QA**, or **R&D Manager** (default: Analyst). Click **Next**.
@@ -2937,7 +2947,7 @@ The header contains:
 ---
 
 ### 6.2 Sidebar and Appearance
-- **Sidebar**: the navigation menu on the left. The button **Collapse sidebar** / **Expand sidebar** narrows it to a slim rail of group icons or widens it again. MicroLIMS remembers your choice in your browser.
+- **Sidebar**: the navigation menu on the left. The button **Collapse sidebar** / **Expand sidebar** narrows it to a slim rail of icons or widens it again. MicroLIMS remembers your choice in your browser.
 - **Light and dark appearance**: use the theme switch in the header. MicroLIMS remembers your choice in your browser. If you have not chosen, it follows the dark-mode setting of your operating system.
 - Because these choices are stored in the browser, they apply to that browser and computer only.
 
@@ -2945,7 +2955,7 @@ The header contains:
 
 ### 6.3 Breadcrumbs, Section Pages, and Errors
 - **Breadcrumbs** above each page show where you are in the menu.
-- **Section pages**: opening a group in the sidebar shows a page of cards, one for each page in that group that you are allowed to open.
+- **Group pages**: the group name in the breadcrumb opens a page of cards, one for each page in that group that you are allowed to open (see Section 7.1).
   - The subtitle gives the number of pages you can open in that section, followed by the words "page(s) you can open here".
   - If a section has no page you may open, the screen shows "You have no pages in this section." If the section cannot be found, the title reads "Section not available".
 - **Page not found**: if you follow an outdated or wrong address, the screen shows the heading **Page not found**, the text "There is no page at this address", and the explanation: the address you typed, in quotation marks, followed by "does not match any MicroLIMS page. The link may be outdated, or the page may have moved. Use the navigation menu or return to your dashboard." The button **Go to Dashboard** returns you to your dashboard.
@@ -3037,48 +3047,111 @@ Data entry grid shortcuts:
 ## 7. Navigation
 
 ### 7.1 Sidebar Menu
-The sidebar groups the application into headings. You only see the items you are allowed to use. What you see depends on your permissions, your laboratory assignment, and (for the Physicochemical Laboratory) your assigned area. Permission names are explained in Section 4.
+The sidebar has nine groups. Some groups hold folders, and a folder holds pages. You only see the items you are allowed to use. What you see depends on your permissions, your laboratory assignment, and (for the Physicochemical Laboratory) your assigned area. Permission names are explained in Section 4.
 
-| Heading | Menu item | What you need to see it |
-|---|---|---|
-| **OVERVIEW** | Dashboard | Any signed-in user |
-| **RECEIVING** | Receive Sample | *Global Sample Receiving* or *Own-Lab Sample Receiving* |
-| | Tracking Board | *Cross-Lab Sample Tracking* |
-| **LABORATORIES** | **Microbiology Laboratory** (group) | Assignment to the Microbiology Laboratory |
-| | – Workspace | Assignment to the Microbiology Laboratory |
-| | – Media Preparation & Evaluation | *Media Lot Preparation* |
-| | – Reference Cryovials | *Cryovial Management* |
-| | – Materials Stock | *Material Stock Management* |
-| | – Equipment Inventory | *Equipment Inventory Management* |
-| **LABORATORIES** | **Microbiology Configuration** (group) | Assignment to the Microbiology Laboratory and *Master Data Management* |
-| | – Test Master, Organisms, Media Configurations, Water, Environmental Monitoring, After Cleaning, Equipment | Same as the group |
-| **LABORATORIES** | **Physicochemical Laboratory** (group) | Assignment to the Physicochemical Laboratory |
-| | – FP Workspace | Area **FP** (or no area restriction) |
-| | – RM & PM Workspace | Area **RM & PM** (or no area restriction) |
-| | – Solution Preparation | *Solution Preparation* |
-| | – Working Standards, HPLC Workspace, GC Workspace, ICP Workspace | Assignment to the Physicochemical Laboratory |
-| | – Materials Stock | *Material Stock Management* |
-| | – Equipment Inventory | *Equipment Inventory Management* |
-| **LABORATORIES** | **Physicochemical Configuration** (group) | Assignment to the Physicochemical Laboratory and *Master Data Management* |
-| | – FP Test Master, RM & PM Test Master, Equation Types, Physicochemical Instruments, Chromatography Columns, Reagents & Standards, Solutions, HPLC Methods, ICP Methods | Same as the group |
-| **GENERAL LABORATORY CONFIGURATION** | Items | *Items Master Management* |
-| | Receiving Configuration | *Master Data Management* |
-| | Master Data Workbook | *Master Data Management* |
-| **DOCUMENT CONTROL** | Dashboard, My Reading List, Training Matrix, Compliance Dashboard, Document Library | Any signed-in user |
-| | Audit Trail | Base role type Reviewer, Section Head, or System Administrator |
-| | Configuration | *Document Control Configuration* |
-| **ADMINISTRATION** | Users | *User Account Management* |
-| | Roles | *Role & Permission Management* |
-| **REPORTS** | Reports | Any signed-in user (the KPI / Performance tab needs *KPI Dashboard Viewing*) |
-| **AUDIT & COMPLIANCE** | Audit Search | *Audit Trail Viewing* |
-| | OOS Tracking | *OOS Tracking Management* |
-| **SYSTEM** | Error Monitoring | *Error Log Monitoring* |
+Click a folder to open or close it. A folder with one visible page is not shown. The sidebar shows that page directly.
+
+| Group | Folder | Menu item | What you need to see it |
+|---|---|---|---|
+| **HOME** | | My Work | Any signed-in user |
+| | | Dashboard | Any signed-in user |
+| | | Notifications | Any signed-in user |
+| **SAMPLES** | | Receive Sample | *Global Sample Receiving* or *Own-Lab Sample Receiving* |
+| | | Tracking Board | *Cross-Lab Sample Tracking* |
+| | Retention | Retained samples, Storage locations, Disposal | *Retained Sample Viewing* |
+| | Stability | Stability studies, Storage conditions | *Stability Study Viewing* |
+| | Stability | Stability dashboard | *Stability Study Viewing* and *Stability Approval* |
+| **LABORATORY** | | Microbiology Laboratory | Assignment to the Microbiology Laboratory |
+| | | Physicochemical Laboratory | Assignment to the Physicochemical Laboratory |
+| | Workspaces | Microbiology Workspace | Assignment to the Microbiology Laboratory |
+| | Workspaces | FP Workspace | Assignment to the Physicochemical Laboratory and area **FP** (or no area restriction) |
+| | Workspaces | RM & PM Workspace | Assignment to the Physicochemical Laboratory and area **RM & PM** (or no area restriction) |
+| | Instrument Runs | HPLC Workspace, GC Workspace, ICP Workspace | Assignment to the Physicochemical Laboratory |
+| | Preparation | Media Preparation & Evaluation | Assignment to the Microbiology Laboratory and *Media Lot Preparation* |
+| | Preparation | Media Evaluation | Assignment to the Microbiology Laboratory and *Test Workflow Execution* |
+| | Preparation | Solution Preparation | Assignment to either laboratory and *Solution Preparation* |
+| | Preparation | Working Standards | Assignment to the Physicochemical Laboratory |
+| | Preparation | Reference Cryovials, Biological Waste Destruction | Assignment to the Microbiology Laboratory and *Cryovial Management* |
+| | Identification | Open identifications | *Test Workflow Execution* |
+| | Identification | Identification queues | *Identification Configuration* or *Identification Decision Confirmation* |
+| | | EM Analytics | *Environmental Monitoring Analytics Viewing* |
+| **REVIEW & QUALITY** | | OOS Tracking, OOS Trends | *OOS Investigation Viewing* |
+| | | Quality Events, Quality Trends | *Quality Record Viewing* |
+| | | Audit Trail Reviews | *Audit Trail Viewing* |
+| | | Monitoring Plan | *Monitoring Plan Viewing* |
+| | | Qualification Matrix, My Qualifications | *Analyst Qualification Viewing* |
+| **DOCUMENTS** | | Document Control Dashboard, Document Library, My Reading List, Training Matrix, Compliance Dashboard | Any signed-in user |
+| | | Needs Reassignment | *Document Control Configuration* or *Document Responsibility Reassignment* |
+| | | Document Audit Trail | Base role type Reviewer or Section Head, or *Audit Trail Viewing* |
+| **INVENTORY** | | Materials Stock | Assignment to a laboratory and *Material Stock Management* |
+| | | Equipment Inventory | Assignment to a laboratory and *Equipment Inventory Management* |
+| **REPORTS & ANALYTICS** | | Reports | Any signed-in user (the KPI / Performance tab needs *KPI Dashboard Viewing*) |
+| | | ERP Messages | *ERP Integration Monitoring* |
+| **LABORATORY CONFIGURATION** | Master Data | Items | *Items Master Management* |
+| | Master Data | Test Master | Assignment to the Microbiology Laboratory and *Master Data Management* |
+| | Master Data | FP Test Master, RM & PM Test Master | Assignment to the Physicochemical Laboratory and *Master Data Management* |
+| | Master Data | Organisms, Master Testing Materials, Master Data Workbook | *Master Data Management* |
+| | Methods | HPLC Methods, Equation Types | Assignment to the Physicochemical Laboratory and *Master Data Management* |
+| | Methods | Solutions | Assignment to either laboratory and *Master Data Management* |
+| | Laboratory Setup | Equipment, Environmental Monitoring | Assignment to the Microbiology Laboratory and *Master Data Management* |
+| | Laboratory Setup | Physicochemical Instruments, Chromatography Columns | Assignment to the Physicochemical Laboratory and *Master Data Management* |
+| | Laboratory Setup | Label Formats | Assignment to either laboratory and *Barcode Label Configuration* |
+| | Laboratory Setup | Receiving Configuration, Water, After Cleaning | *Master Data Management* |
+| | Rules | Working Hours, Escalation Rules | *Notification & Escalation Configuration* |
+| | Rules | OOS Templates | *OOS Tracking Management* |
+| | Rules | Quality Configuration | *Quality Record Approval* or *Quality Record Investigation* |
+| | Rules | Retention rules | *Retained Sample Management* |
+| **ADMINISTRATION** | People & Access | Users | *User Account Management* |
+| | People & Access | Roles | *Role & Permission Management* |
+| | People & Access | Access Review | *Periodic Access Review* |
+| | People & Access | Company sign-in | *User Account Management* |
+| | System | Settings | *System Settings Configuration* |
+| | System | Organization, Document Control Configuration | *Document Control Configuration* |
+| | System | Jobs | *Background Job Management* |
+| | System | Error Log, Database overview | *Error Log Monitoring* |
+| | Integrations | Integrations settings | *System Settings Configuration* |
+| | Integrations | Service Accounts, Webhooks | *Public API Management* |
+| | Integrations | API Access Log | *Public API Access Log Viewing* |
+| | Integrations | ERP Mappings | *ERP Integration Configuration* |
+| | | Customers | *Customer Master Data Management* |
+| | | System Audit Trail | *Audit Trail Viewing* |
+
+The names on screen are the names in this table. Two audit pages exist: **System Audit Trail** (in **ADMINISTRATION**) searches the audit trail of every record, and **Document Audit Trail** (in **DOCUMENTS**) shows the audit trail of controlled documents. **Document Control Dashboard** and **Document Control Configuration** are the old Dashboard and Configuration pages of Document Control. **Microbiology Workspace** is the old Workspace page of the Microbiology Laboratory.
 
 ![SS-071: Main Navigation Sidebar](../Screenshots/ss-071-sidebar-navigation.png)
 
 > **Note for reviewers:** Whether the Training Matrix and Compliance Dashboard pages should be restricted is not established; they are offered to every signed-in user in the menu. (GAP-025)
 
-> **Note for reviewers:** Two pages exist but have no menu link: a stand-alone Specifications page and a Media Evaluation page. Media evaluations are reached from the media lot screen. (GAP-034)
+> **Note for reviewers:** The screenshot SS-071 still shows the menu from before the nine groups. It has to be retaken.
+
+> **Note for reviewers:** The stand-alone Specifications page has no menu link. If you open its old address, MicroLIMS sends you to **Items**. Media evaluations are reached from **Media Evaluation** and from the media lot screen. (GAP-034)
+
+> **Note for reviewers:** The built menu has no entry for ICP Methods. See the note in Section 27.
+
+#### Group pages
+Each group has its own page of cards, one card for each page in the group that you may open. A folder inside the group appears as a heading above its cards. To open it, click the group name in the breadcrumb above a page. The breadcrumb shows the group as a link when the group has more than one page. The address is `/groups/` followed by the group name, for example `/groups/review-quality`.
+
+The page of **DOCUMENTS** and the page of **LABORATORY CONFIGURATION** also have a heading **Overview pages**. It links to the overview pages for **Document Control**, **Microbiology Configuration** and **Physicochemical Configuration**. These overview pages are not in the sidebar.
+
+In **LABORATORY**, **Microbiology Laboratory** and **Physicochemical Laboratory** open the laboratory's own page of cards.
+
+#### Choosing a laboratory
+**Materials Stock**, **Equipment Inventory**, **Solution Preparation** and **Solutions** are one menu item each. They serve both laboratories.
+- If you belong to one laboratory, the page shows that laboratory.
+- If you belong to two or more laboratories, **Materials Stock** and **Equipment Inventory** show a field **Laboratory**. Choose **All assigned laboratories** or one laboratory. Users who may read every section see **All laboratories** instead. **Materials Stock** shows a **Laboratory** column when you have not chosen one laboratory.
+- If a page has unsaved entries, MicroLIMS asks you to confirm before it changes the laboratory.
+
+#### Favourites
+Use the star in the page heading to add a page to **Favourites** in the sidebar. **Manage** opens the list, where you can reorder or remove favourites. You can keep up to 15.
+- For **Materials Stock**, **Equipment Inventory**, **Solution Preparation** and **Solutions**, a favourite remembers the laboratory you had chosen. It shows the laboratory code after the name, for example **Materials Stock (MICRO)**. A favourite without a laboratory opens the page for all your laboratories.
+- A favourite saved before the nine groups still works. It opens the same page.
+- If you no longer belong to the laboratory of a favourite, it shows as no longer available. Users who may read every section can still open it.
+
+#### The narrow sidebar
+**Collapse sidebar** (at the foot of the sidebar) narrows it to a slim rail of icons. **Expand sidebar** widens it again.
+- In the rail, a folder shows its pages in a panel next to the rail. Hover over the icon or click it to open the panel. With the keyboard, move to the icon and press the right arrow key. In a right-to-left language, press the left arrow key.
+- Press Escape to close the panel.
+- Group headings are not shown in the rail. Hover over an icon to see its name.
 
 ---
 
@@ -3087,19 +3160,19 @@ The sidebar groups the application into headings. You only see the items you are
 - **Laboratory assignment**: Microbiology items need assignment to the Microbiology Laboratory, and Physicochemical items need assignment to the Physicochemical Laboratory. Users assigned to area **FP** see the **FP Workspace**, users assigned to area **RM & PM** see the **RM & PM Workspace**, and users with no area restriction see both.
 - **System Administrators** are treated as assigned to both laboratories and both areas, so they see every group they have a permission for.
 - **Hidden items are also protected**: if you open the address of a page you may not use, for example from a bookmark, the system takes you to your dashboard without showing a message. The system also checks your permission each time you save or open data.
-- Some pages, for example Messages, Discussions, and the Document Control dashboard, have no permission check when you open them. The data they show is still checked by the system.
+- Some pages, for example Messages, Discussions, and the Document Control Dashboard, have no permission check when you open them. The data they show is still checked by the system.
 
 ---
 
 ### 7.3 Pages Without a Menu Item
 Some pages are reached from other places:
 - **My Profile**, **Change Password**, **Messages**, and **Discussions**: from the account menu in the header.
-- **Section pages**: by clicking a group heading in the sidebar (see Section 6).
+- **Group pages and overview pages**: from the group name in the breadcrumb, and from the cards on the group page (see Section 7.1 and Section 6).
 - **Sample report and Certificate of Analysis**: from the sample summary dialog.
 - **Media lot report and cryovial report**: from links in the media and cryovial lists.
 - **Create Role and role pages**: from the Roles screen.
 - **Solution preparation pages**: from the Solution Preparation list.
-- **Document pages**: from the Document Library and the Document Control dashboard.
+- **Document pages**: from the Document Library and the Document Control Dashboard.
 
 ---
 
@@ -3109,7 +3182,9 @@ Old bookmarks still work:
 - The old combined receiving-and-testing page opens the first laboratory workspace available to you (Microbiology first, then the Physicochemical areas).
 - The old Cause of Testing page opens **Receiving Configuration**.
 - The old approved media and approved cryovial links open the media and cryovial screens on their **approved** tab.
-- Older "group" page links open the matching section page.
+- Older "group" page links open the page of the group that now holds that content. For example, the old Receiving group opens **SAMPLES**, the old Laboratories group opens **LABORATORY**, and the old Quality & Compliance group opens **REVIEW & QUALITY**.
+- Old bookmarks and favourites for **Materials Stock**, **Equipment Inventory**, **Solution Preparation** and **Solutions** of one laboratory still open that laboratory.
+- The pages of **Retention** and **Stability** are now in **SAMPLES**. **Retention rules** is in **LABORATORY CONFIGURATION** > **Rules**.
 
 <!-- Review log (Sonnet): 12 corrections; invented items removed: route/path column, laboratory codes (MICRO/FP), permission codes outside Section 4, "token claims" wording; callouts added: GAP-025, GAP-034 -->
 
@@ -3420,8 +3495,8 @@ MicroLIMS has no single search box that searches the whole application. Search a
 - **Receive Sample (sample register)** and the laboratory workspaces: find samples, tests, and workloads.
 - **Tracking Board**: find samples across laboratories.
 - **Reports**: search results and see media, reference strain, trending, and KPI figures.
-- **Audit Trail**: search change events.
-- **Document Control**: library, reading list, training matrix, and Document Control audit trail.
+- **System Audit Trail**: search change events.
+- **Document Control**: library, reading list, training matrix, and **Document Audit Trail**.
 - **Error Monitoring**: filter technical incidents.
 - **Discussions** and **Messages**: search posts and conversations (see Section 9).
 - **Roles**: search by role name ("Search by role name...").
@@ -3491,7 +3566,7 @@ Open to every signed-in user. It searches results in your laboratory sections.
 
 ### 10.4 Audit Trail Search
 
-#### Audit Trail (Audit Search)
+#### System Audit Trail
 Needs the *Audit Trail Viewing* permission (by default: System Administrator, Section Head, QA).
 - **From Date** and **To Date**.
 - **Action**: **All Actions**, **Create**, **Update**, **Delete**.
@@ -3501,9 +3576,9 @@ Needs the *Audit Trail Viewing* permission (by default: System Administrator, Se
 - The result heading reads **Audit Events (N)**. When 300 or more events match, it adds ", capped at 300 latest" and only the 300 newest are shown. If nothing matches: "No audit events found". If the search fails: "Failed to fetch audit records from the server."
 - **Inspect Event & Traceability Chain** on a row opens a panel with the differences, the raw data, and the traceability chain.
 
-![SS-102: Audit Trail Search](../Screenshots/ss-102-audit-trail-search.png)
+![SS-102: System Audit Trail Search](../Screenshots/ss-102-audit-trail-search.png)
 
-> **Note for reviewers:** The Audit Trail screen shows at most 300 events, has no export or print function, cannot filter on user and role administration actions, and does not show login history or security events. (GAP-030, GAP-101)
+> **Note for reviewers:** The System Audit Trail screen shows at most 300 events, has no export or print function, cannot filter on user and role administration actions, and does not show login history or security events. (GAP-030, GAP-101)
 
 > **Note for reviewers:** Some record types (for example error log entries, sign-in tokens, and notification read state) are never written to the audit trail, so they cannot be found here. (GAP-111)
 
@@ -3526,7 +3601,7 @@ Open to every signed-in user.
 - **My Reading List**: the search box "Search document title, code, MicroLIMS ID...", the button **Refresh List**, and the tabs **To read**, **Overdue**, **Completed**, **Superseded**, and **All**.
 - **Training Matrix**: the search box "Search personnel name, username, or role...", **Department** (**All Departments**), and **Qualification Status** (**All States**, **Qualified**, **Pending**, **Overdue**, **Trained on Superseded Only**).
 
-#### Document Control Audit Trail
+#### Document Audit Trail
 Only users with the Reviewer, Section Head, or System Administrator base role type get results.
 - **Search**: "Search Event UID, Action, Reason, Entity..."
 - **Action Category**: **All Categories**, **Document**, **Workflow**, **Security**, **Configuration**, **System**.
@@ -3617,7 +3692,7 @@ You must be signed in with an account that holds one of the receiving permission
 ![SS-111: Receive Sample (Sample Register)](../Screenshots/ss-111-sample-register.png)
 
 #### How to use it
-1. Open **RECEIVING** and select **Receive Sample** from the sidebar navigation.
+1. Open **SAMPLES** and select **Receive Sample** from the sidebar navigation.
 2. Review the summary indicator cards at the top of the screen to identify items requiring immediate attention, such as samples requiring preparation, ready incubation readings, or pending reviews.
 3. Use the filter bar to locate specific records:
    - Enter a search term (item name, reference number, control number, or batch number) in the search box.
@@ -3692,7 +3767,7 @@ Samples must be registered in the system with at least one test order created.
 ![SS-112: Tracking Board](../Screenshots/ss-112-tracking-board.png)
 
 #### How to use it
-1. Open **RECEIVING** and select **Tracking Board** from the sidebar navigation.
+1. Open **SAMPLES** and select **Tracking Board** from the sidebar navigation.
 2. Review the cross-laboratory status of all samples.
 3. Filter the board by selecting a specific laboratory, overall status, product/item, or received date range.
 4. Compare progress between the **Microbiology** and **Physicochemical** columns to identify whether testing, review, or approval is pending in either department.
@@ -3887,7 +3962,7 @@ Register incoming samples of Finished Product, Raw Material, or Packaging Materi
 [SCREENSHOT SS-122]
 
 #### How to use it
-1. Navigate to **RECEIVING** and click **Receive Sample** from the sidebar navigation (or click **+ New Sample** from within a laboratory workspace).
+1. Navigate to **SAMPLES** and click **Receive Sample** from the sidebar navigation (or click **+ New Sample** from within a laboratory workspace).
 2. Click **Receive** (or **+ New Sample**).
 3. In the **New Sample** dialog, click the tile for **Product**, **Raw Material**, or **Packaging Material**, then click **Next**.
 4. In the multi-sample entry grid, select the **Item** from the dropdown menu.
@@ -3967,7 +4042,7 @@ Environmental monitoring departments, rooms, and room test configurations must b
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **Environmental Monitoring** category tile and click **Next**.
 4. In the entry row, select the **Department**.
@@ -4020,7 +4095,7 @@ Water departments and sampling point test configurations must be configured in m
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **Water** category tile and click **Next**.
 4. In the entry row, select the water **Department**.
@@ -4074,7 +4149,7 @@ Machines and machine part test configurations must be configured in master data.
 - Action buttons: **Back**, **Add Another Sample**, and **Save All Samples**.
 
 #### How to use it
-1. Navigate to **RECEIVING** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
+1. Navigate to **SAMPLES** and select **Receive Sample** (or open the Microbiology Workspace and click **+ New Sample**).
 2. Click **Receive** (or **+ New Sample**).
 3. Select the **After Cleaning** category tile and click **Next**.
 4. In the entry row, select the **Machine** from the dropdown menu.
@@ -4359,7 +4434,7 @@ Users who are members of the relevant laboratory section. The system blocks the 
 ![SS-141: Microbiology Laboratory Workspace](../Screenshots/ss-141-microbiology-workspace.png)
 
 #### How to use it
-1. Open the workspace of your laboratory from the **Laboratories** area of the sidebar.
+1. Open the workspace of your laboratory from **LABORATORY** > **Workspaces** in the sidebar (**Microbiology Workspace**, **FP Workspace** or **RM & PM Workspace**).
 2. Check the workload tiles for work that needs action, such as **Needs Preparation** or **Ready to Read**.
 3. Filter the register by clicking a tile or using the filters above the list.
 4. Click one sample row to open the selected-sample panel and see its assigned tests.
@@ -4367,15 +4442,13 @@ Users who are members of the relevant laboratory section. The system blocks the 
 6. To save the current list, click **Export**.
 
 #### System behavior
-- If you are not a member of the laboratory, the workspace is blocked with the messages below.
+- If you do not have access to the laboratory or physicochemical area, the page stays at the requested address and shows **Access not available** / **"You do not have access to this page"** with a **Go to My work** link and a note to ask a System Administrator or Section Head for access.
 - Categories shown: the Microbiology workspace shows all six categories (Product, Raw Material, Packaging Material, Water, Environmental Monitoring, After Cleaning); the FP Workspace shows Product only; the RM & PM Workspace shows Raw Material and Packaging Material only.
 - **Assigned to Me** lists samples that have a test assigned to you.
 - Clicking a sample opens its panel without leaving the workspace.
 
 #### Validation
-- "You are not a member of the {lab name}."
-- "You do not have access to the FP workspace."
-- "You do not have access to the RM & PM workspace."
+- "Access not available" — "You do not have access to this page" (with a **Go to My work** link; shown at the requested address without revealing missing permissions, required roles, or laboratory membership).
 - "Sample #{id} could not be opened. It may not belong to this laboratory, or the server could not be reached."
 
 #### Status
@@ -5416,7 +5489,7 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 2. **Shared TSB**: **TSB Media Lot (GPT Passed & Released) \***, **Incubator Equipment (In-Service) \***, read-only **Required Incubation Temperature \*** and **Required Incubation Time \***, button **Start TSB Enrichment**; while running: "LOCKED: Execution in Progress".
 3. **Test Workflows**: **Assigned Test Workflows (N)** and **Go to Result Matrix**.
 4. **Primary Matrix**: a grid with locations as rows and tests as columns. Count tests have CFU number fields (0 to 10000); other tests have a dropdown with "Select Observation", "No Growth (-)", "Growth Non-Conforming", "Growth Conforming (+)". Counts "Recorded: N", "Available: N", "Locked: N" (locked cells: "Locked until upstream workflow step completes"). Buttons **Fill All Unset as No Growth (-)**, **Save Observations**, and **Proceed to Confirmation** or **Review & Complete**. A confirmation message appears after saving.
-5. **Confirmatory Plating**: "Confirmatory Plating (Panel B)" and the chip "N Flagged Locations". Phase 1 "Shared Media Setup": a lot and incubator per medium and **Actual Incubation Start Time \***, button **Start Confirmatory Incubation**. Phase 2 "Plate Observations": per medium **No Growth**, **Non-Conf**, **Conf (+)**; chips **Detected (+): n**, **Not Detected (-): n**, **Inconclusive (Retest): n**, **Pending Reads: n**; buttons **Modify Setup** and **Save Readings & Continue**. If nothing needs it: "Confirmatory Plating Not Required".
+5. **Confirmatory Plating**: "Confirmatory Plating (Panel B)" and the chip "N Flagged Locations". Phase 1 "Shared Media Setup": a lot per medium, one incubator and **Actual Incubation Start Time \***, button **Start Confirmatory Incubation**. Every medium needs a lot, and each position needs a different medium: choosing lots of the same medium for two positions shows "The same medium is chosen for more than one position" at the second position and the button stays off; what you chose is kept. The start covers only the flagged locations that are not yet on a confirmatory incubation, and the system saves which ones. While an incubation is open, locations that are not on it cannot start; the screen always says in words why nothing can be started (locations waiting, every location already on the open incubation, or every location already read). A start has one incubator for all its media and locations. The media saved with a start decide what "read" means for it, not only when it closes: the number of media it was started with decides when a location is complete, how its result (Detected, Not Detected or Inconclusive) is decided, how many choices each row shows and how many positions the system accepts, even if the Test Master count is changed while the plates incubate (a new start uses the count configured at that time). The incubation closes by itself once every location on it is read on every required medium; then the waiting locations can start with their own lot, incubator and times. Phase 2 "Plate Observations": one row per location on a confirmatory incubation, with one choice per required medium (**No Growth**, **Non-Conf**, **Conf (+)**), each row showing the medium as text ("Medium 1: name", the name supplied by the system, so a lot that has since expired or been used up keeps its name). The medium comes from the system, never from a guess on the screen: a plate already saved keeps its own medium, and an earlier incubation started before its media were recorded uses its own lot for a test with one medium; for a test with several media you choose the medium of each position yourself (nothing is preselected). Locations that are on no incubation and have no saved reading are not listed; the screen says "Locations not on a confirmatory incubation yet: ..." (a location that already has a saved reading is still listed so it can be corrected). Readings you type stay on the screen when the session refreshes, and the screen asks before you leave it with unsaved readings. A reading you leave as it was saved is not saved again and is never checked again (for example for a photo that became required later). **Save Readings & Continue** is enabled once at least one location has all its media read, and it saves only the readings that are new or changed, so a location still incubating can be saved later; otherwise the screen says "Nothing new to save". A biochemical note typed without a reading counts as unsaved input and Save stays off with the message "The note is saved together with a reading...". After saving the screen moves on to Review & Complete only when no location is left to start or read; otherwise it stays, and offers the setup for the test whose start just closed (even when another test's tab was active) when, in the state the save returned, waiting locations of it can now start. After a successful start the lots, incubator and start time typed for it are cleared, so the next group does not inherit them; after a refused start they stay as typed. The biochemical supporting note is saved once with the save and then cleared; after a failed save it stays; typed readings and the note count as unsaved input. When the last open incubation of a test closes, the test leaves Incubating and goes back to Running. While saving, the button shows "Saving readings..." and cannot be pressed twice. Chips **Detected (+): n**, **Not Detected (-): n**, **Inconclusive (Retest): n**, **Pending Reads: n**; button **Modify Setup**. A location that already has all its readings is not offered on a new start. A start made before the list existed does not name its locations: the screen then says an earlier incubation is still open and nothing new can be started for that test while it is. If nothing needs it: "Confirmatory Plating Not Required".
 6. **Review & Complete** (locked until all required results exist): **Final Analytical Results Summary** with the evidence "1. Primary Plate Observation", "2. Confirmatory Plating", "3. Agreement Evaluation"; result chips **Detected (+)**, **Not Detected (-)**, **Inconclusive (Retest)** or a count in CFU; button **Complete Testing Session** (then "Session Completed & Submitted"); if results are missing, "There are N missing results. Please complete all Location × Test entries before final completion." with **Edit Matrix**.
 
 [SCREENSHOT SS-163]
@@ -5435,14 +5508,14 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 #### System behavior
 - Starting the TSB starts the incubation of all assigned pathogen tests that use it; the matrix is locked until the TSB incubation ends.
 - **No Growth (-)** gives **Not Detected (-)**. **Growth Conforming (+)** and **Growth Non-Conforming** are pending confirmation and flag the location for confirmatory plating. Count cells are compared with the limits (Specification, Action, Alert).
-- The number of confirmatory media is fixed by the Test Master (if not set: 2 for test codes containing "SALMONELLA", otherwise 1): "Pathogen {code} requires exactly {n} confirmatory media; received {m}."
+- The number of confirmatory media is fixed by the Test Master (if not set, 1) when a start is made, and a start keeps the number it was made with (saved with the start): "Pathogen {code} requires exactly {n} confirmatory media; received {m}."
 - When all media of a location are read, the system evaluates agreement: all **Growth Conforming (+)** gives **Detected (+)**; all No Growth, or all Growth Non-Conforming, gives **Not Detected (-)**; any other mix gives **Inconclusive (Retest)**.
-- Completion is refused while any Location × Test result is missing or a test is still incubating. On success every test of the sample goes to **Ready** (Result Entered), the sample is set directly to **Pending Review**, and the log reads "Testing session completed - submitted for review".
+- Completion is refused while any Location × Test result is missing or a test is still incubating. On success every eligible test of the sample (not superseded, and not voided, cancelled, approved, rejected, reviewed or returned for retest) goes to **Ready** (Result Entered), the sample is set directly to **Pending Review**, and the log reads "Testing session completed - submitted for review".
 - No electronic signature or password is needed.
 
 #### Validation
 - Shared TSB: "Please select a valid released TSB media lot and an in-service incubator."; "Media lot #{lot} expired on {date}."; "None of the assigned tests on this sample require TSB enrichment."; "Media lot #{lot} ({name}) is not the TSB medium of any test on this sample."; "The shared TSB can't start: incubator {code}'s set point is outside the {range} range of \"{medium}\" on test {code}."
-- Matrix and confirmation: "Cannot enter primary observations for {code}: TSB incubation or required workflow steps are still in progress."; "Location #{id} does not have a GrowthConforming or GrowthNonConforming primary observation and cannot proceed to confirmation."; "Pathogen {code} requires exactly {n} confirmatory media; received {m}."; "Material #{id} is not on the permitted media list of step \"{step}\"."; "Incubator {code}'s set point is outside the {range} range of \"{medium}\"."
+- Matrix and confirmation: "The lot chosen for medium {n} was not found. Choose a lot from the list."; "The same medium is chosen for more than one position."; "Cannot enter primary observations for {code}: TSB incubation or required workflow steps are still in progress."; "Location #{id} does not have a GrowthConforming or GrowthNonConforming primary observation and cannot proceed to confirmation."; "Pathogen {code} requires exactly {n} confirmatory media; received {m}."; "Material #{id} is not on the permitted media list of step \"{step}\"."; "Incubator {code}'s set point is outside the {range} range of \"{medium}\"."
 - Completion: "Cannot complete testing session: {n} required Location × Test result(s) are missing ({first 5 as Location (Test)}{, and k more})."; "Cannot complete testing session: Assigned tests {codes} have incomplete workflow prerequisites."
 
 > **Note for reviewers:** The screen and the system judge confirmatory agreement differently when one medium shows No Growth and another shows Non-Conforming growth: the screen shows Not Detected, the system stores Inconclusive. (GAP-223)
@@ -5454,7 +5527,7 @@ Title **Pathogen Testing Session Workspace**, subtitle "Session: {sessionId} · 
 > **Note for reviewers:** In the session, the shared TSB and confirmatory lots are checked for expiry and medium but not for release status. (GAP-220)
 
 #### Status
-Every test of the sample goes to **Ready** (Result Entered); the sample goes to **Pending Review**.
+Every eligible test of the sample goes to **Ready** (Result Entered); the sample goes to **Pending Review**.
 
 #### Errors
 - "Cannot complete session: {n} required results are still missing."
@@ -5472,9 +5545,7 @@ Let a supervisor clear all entries of a sample's testing session so that the tes
 Requires the *Supervise test workflows* permission (by default: Section Head).
 
 #### Before you start
-The sample is not **Voided** or **Rejected**.
-
-> **Warning:** The system does not stop a reset of a sample that is **Under Approval** or **Approved**. Its results are deleted, its tests return to Pending, and an approved sample keeps the status **Approved**. Do not reset a sample that has been reviewed or released.
+The sample is not closed: a sample that is **Approved**, **Rejected**, **Cancelled** or **Voided** cannot be reset.
 
 #### What you see
 In the session workspace header, the button **Reset Session**. The dialog **Reset Testing Session & Steps?** has the field **Reason for Reset \*** (placeholder "e.g. Test configuration error / Wrong media lot selected / Operational error") and the buttons **Cancel** and **Confirm Reset** ("Resetting...").
@@ -5486,8 +5557,8 @@ In the session workspace header, the button **Reset Session**. The dialog **Rese
 4. Check that the workspace returns to its initial state.
 
 #### System behavior
-- A voided or rejected sample cannot be reset.
-- The system permanently deletes, for every test of the sample, the observations, step results, plate readings, results and incubations, including the location results.
+- A closed sample (approved, rejected, cancelled or voided) cannot be reset: "This sample is closed and cannot be changed." The reason is required and must be at least 10 and at most 500 characters after trimming; otherwise the reset is refused and nothing changes. There is no default text.
+- The system permanently deletes, for every test of the sample, the observations, step results, plate readings, count readings and incubations (with the locations and media saved with each confirmatory incubation, each deletion audited), and clears the CFU value of each location. Recorded results (`Result` rows) are not deleted: they are marked invalidated with who, when and why. The reported-result text and status already shown on a location are not cleared.
 - Every test returns to waiting (Pending). A sample that was **Under Testing** or **Pending Review** returns to **Received**; samples in other statuses keep their status.
 - Test orders of every laboratory on the sample are set to Pending.
 - Preparation is kept.
@@ -5495,19 +5566,16 @@ In the session workspace header, the button **Reset Session**. The dialog **Rese
 - No electronic signature or password is needed.
 
 #### Validation
-- "Sample #{ref} has been voided and its testing session cannot be reset."
-- "Sample #{ref} has been rejected and its testing session cannot be reset. A rejection is reversed through the approval workflow by a Section Head."
-
-> **Note for reviewers:** Resetting a session permanently deletes all entered observations, step results, readings, results and incubations for every test order across all laboratories on the sample, and is not refused for samples under approval or approved; the **Reset Session** button is not status-gated and an Approved sample keeps the status Approved while its results are deleted and its test orders return to Pending. (GAP-221)
-
-> **Note for reviewers:** The dialog asks for a reason, but if the reason arrives blank the system uses a default text ("Section Head requested session reset" from the screen, "Analyst requested session workflow reset" from the system). (GAP-217)
+- "This sample is closed and cannot be changed."
+- "Enter a reason of at least 10 characters. Resetting the session invalidates the recorded results."
+- "The reason can be at most 500 characters."
 
 #### Status
 All tests return to waiting (Pending). **Under Testing** or **Pending Review** samples return to **Received**.
 
 #### Errors
-- "Sample #{ref} has been voided and its testing session cannot be reset."
-- "Sample #{ref} has been rejected and its testing session cannot be reset. A rejection is reversed through the approval workflow by a Section Head."
+- "This sample is closed and cannot be changed."
+- "Enter a reason of at least 10 characters. Resetting the session invalidates the recorded results."
 
 #### What happens next
 Analysts must start incubation again and re-enter all observations and counts.
@@ -6137,7 +6205,7 @@ View open and overdue investigations, concluded investigations, excursion review
 Requires the *OOS View* permission (`Oos.View`). Analysts without *OOS Manage* see only investigations containing a test they performed; users limited to specific laboratory sections see only investigations in their readable sections. The **Legacy** tab requires *OOS Manage* (`Oos.Manage`).
 
 #### What you see
-- In the sidebar group **QUALITY & COMPLIANCE**, the entry **OOS Tracking** (`/oos-tracking`).
+- In the sidebar group **REVIEW & QUALITY**, the entry **OOS Tracking** (`/oos-tracking`).
 - Title **Out-of-Specification Tracking** and subtitle "Out-of-specification investigations, excursion reviews, and legacy retest chains."
 - Five tabs:
   - **Open**: open OOS investigations (`PhaseOne`, `AwaitingRetest`, `PhaseTwo`).
@@ -6211,7 +6279,7 @@ MicroLIMS does not have a separate Final Release step. The Section Head's approv
 Show the record of a sample on one printable page: identity, dates and personnel, preparation, test results, timeline, electronic signatures and archived copies.
 
 #### Who can use it
-Any signed-in user who can reach the sample. The report page has no permission check of its own; for a sample that is not yet final, the data shown is limited to the user's laboratory sections.
+Any signed-in user who can reach the sample. The report page has no permission check of its own; for a sample that is not yet final, the data shown is limited to the user's laboratory sections. When you cannot view every laboratory section on a sample, another laboratory's status stays visible while its people, decisions, comments and signatures do not. The summary, web report, PDF, and Word export mark the report as partial, show out-of-scope lifecycle events as **Details hidden: you do not have access to this laboratory** and events without a recorded laboratory as **Details not shown: laboratory not recorded** (with event type, laboratory time with its UTC offset in PDF/Word exports, and section name when recorded — no actor, decision, or comment), keep whole-sample events (void, correction) and whole-sample signatures visible, print the visible sections' own review/decision/closure details in partial PDF/Word reports, and report separate counts for signatures you do not have access to (naming the laboratories) and signatures not linked to a laboratory (**not linked to a laboratory**).
 
 #### Before you start
 Open the **Sample Summary** dialog of the sample and click **Printable Report** (or **Open Printable Report**).
@@ -6236,6 +6304,69 @@ Open the **Sample Summary** dialog of the sample and click **Printable Report** 
   - **workflow timeline**: Received, In testing (earliest incubation start), Under review (when the section was submitted for review), Under approval (when the review was completed), and the final step Approved or Rejected (or Voided).
   - **electronic signatures** (only when signatures exist): for each signature the printed name, @username, role, time, "Meaning: {text}" and any comment in quotation marks. The meaning texts on this page are "I have reviewed the test data and confirm it is complete and accurate.", "I approve the release of this sample for its intended use.", "I reject this sample; the results do not conform to specification." and "I am ordering a retest of the retained sample."; a closing signature shows its meaning name instead of a sentence.
   - **archived copies** (see §21.3).
+- Button **Print / Save PDF** (opens the browser's print dialog) and the footer "This is a controlled document generated by MicroLIMS. Any printed copy is uncontrolled."
+
+![SS-211: Sample Summary Report (page)](../Screenshots/ss-211-sample-summary-report.png)
+
+#### How to use it
+1. In the **Sample Summary** dialog, click **Printable Report** (or **Open Printable Report**).
+2. Read the identity, preparation, test results and timeline.
+3. Check that the review and release signatures appear in the **electronic signatures** block. Generated reports show signing and event times in laboratory time with the UTC offset, for example `12-Dec-2026 14:05 +02:00`.
+4. To print or save a PDF, click **Print / Save PDF** and choose a printer or "Save as PDF" in the browser dialog.
+5. To get a PDF built by the system instead, click **Export PDF** in the **Sample Summary** dialog (the button shows "Exporting…" while working).
+
+#### System behavior
+- The page always uses the light colour theme, whatever theme the application is set to.
+- The page shows the current record of the sample, not a frozen copy.
+- Printed copies are marked uncontrolled in the footer.
+
+#### Errors
+- "Loading report…" is shown while the page loads.
+- "Failed to load the sample report."
+- "The archived copies of this record could not be loaded. Reload the page to try again."
+- "Export failed." (when **Export PDF** fails)
+
+#### What happens next
+When the sample is approved or rejected, the Certificate of Analysis can be opened (§21.2).
+
+---
+
+### 21.2 Certificate of Analysis
+<!-- WF-COA-001 -->
+#### Purpose
+Show and print the Certificate of Analysis of an approved or rejected sample: results against specification, remarks, the overall conclusion and the reviewer and approver blocks.
+
+#### Who can use it
+Any signed-in user who can reach the sample. The certificate page has no permission check of its own.
+
+#### Before you start
+- For a sample tested by one laboratory, the sample must be **Approved** or **Rejected**.
+- Results must have been recorded.
+- Open the certificate from the **Sample Summary** dialog with **View COA** (or **View Certificate of Analysis**). These buttons appear only when certificate results exist and a certificate is available.
+
+> **Note for reviewers:** The certificate page is available only for approved or rejected samples; the underlying system function does not enforce this. (GAP-306)
+
+> **Note for reviewers:** Certificates for samples tested by more than one laboratory print stored names and times rather than signature records. (GAP-307)
+
+> **Note for reviewers:** Approval of out-of-specification results is allowed after a warning, so a certificate can certify them as conforming. (GAP-304)
+
+> **Note for reviewers:** Approval, rejection and close-testing signature statements are worded differently on the certificate, the report and the approval card. (GAP-315)
+
+#### What you see
+- Title **Certificate of Analysis** (or **Certificate of Analysis - {section}**), with category, item name and "Batch: {batch}" below, and the sample reference and "Generated {date time}" on the right.
+- Method document lines in the header (when captured SOP revisions or pre-capture item orders exist in the active scope): each distinct captured method (`Method: {code} rev. {revision} · {title} · Effective {date}`) and `Not recorded (before {date})` for pre-capture item orders, followed by any newer-revision notice (`A newer revision (rev. {revision}) became effective on {date} while this test was running.`) for active non-superseded, non-invalidated tests in scope. *(Draft — pending approval)*
+- For a sample tested by more than one laboratory, **Certificate Variant:** with the buttons **Combined** and one button per section you can see whose status is Approved. The bar is hidden when printing. The default is **Combined** if available, otherwise the first available section.
+- Results, in one of two layouts:
+  - Water, environmental monitoring and After Cleaning samples: an identity strip (Reference, Category, **Batch / Control**, Received), the heading **Test Results by Location**, and a matrix with **Location** and, per test, **Alert**, **Action**, **Spec** and **Result** (qualitative tests share one "Spec: Absent / 10 mL" cell), with a footnote about units and absence.
+  - Other categories: an item strip with **Qty** and a dates grid (**Batch No.**, **Mfg. Date**, **Exp. Date**, **Sampling / Arrival**, **Test Date**, **Result Date**, **QC No.**, **Certificate Date**), the heading **Test Results**, and a table with **Test**, **Specification**, **Sample Result** and **Analyst** (name and time; "via retest {reference}" for tests carried from a retest).
+- Combined variant: headings "{section} Test Results", "No recorded results for this section.", and for cancelled tests "{test}: Not completed, testing closed ({step}, stage {n})."
+- **Remarks** (combined variant: **Remarks ({section})**): the certificate remarks typed at approval, or "No remarks."
+- **Overall Conclusion**: text built by the system, shown in red when the certificate shows non-conformance.
+- Signature blocks: every signature recorded on the server prints as stored, in signing order. The certificate prints each **Reviewed**, **Approved**, **Rejected**, **TestingClosed**, **RetestRequested** and **NewSampleRequested** signature; other meanings stay on the Sample Summary Report. A repeated review prints a second block.
+  - Each block shows the signer's printed full name, **@username**, role (and the section in the combined variant), the sentence the server recorded for the signature meaning (for a closure: "Testing closed", with "Reason: {reason}" on the closed laboratory), and the date and time in UTC with the zone, whatever zone your browser uses.
+  - One laboratory: the signatures of the sample. A step that happened but has no stored signature (an older record) shows **Signature record unavailable**; **Not signed** shows only for a step that has not been signed. A retest or new-sample outcome prints no Approver block unless an approval signature exists.
+  - Combined variant: the signatures bound to each section ("{name} · @username · {role} · {section}"), reviewers included. Unavailable or unsigned steps read "Reviewer: {section}" or "Approver: {section}". A Voided section shows its status (**Voided**), not an Approver block.
+  - Section variant: the signatures of that section only, without the section name in the line.
 - Button **Print / Save PDF** (opens the browser's print dialog) and the footer "This is a controlled document generated by MicroLIMS. Any printed copy is uncontrolled."
 
 ![SS-211: Sample Summary Report (page)](../Screenshots/ss-211-sample-summary-report.png)
@@ -6343,15 +6474,15 @@ Nothing further happens in the system. Printed copies are marked uncontrolled.
 Download the PDF copies saved when a sample became final.
 
 #### Who can use it
-Any signed-in user who opens the sample report. Downloading an archived copy needs only sign-in.
+Any signed-in user who opens the sample report. Whether you can open an archived copy of a sample depends on your laboratories: you need access to **all** of the laboratories the sample was tested in, or the permission to view all laboratory sections. If you have access to only some of them, the copy is listed but cannot be opened. If you have access to none of them, it is not listed.
 
 #### Before you start
 The sample must have reached a final decision, so that an archived copy exists, and you must open its printable sample report (§21.1).
 
-> **Note for reviewers:** Archived-record download has no laboratory scope check; a failed integrity check shows a warning message. (GAP-108, GAP-314)
+> **Note for reviewers:** A failed integrity check shows a warning message, not a block. (GAP-314) Archived copies of media lots and cryovial batches are not limited by laboratory. Opening an archived copy is not written to the audit trail.
 
 #### What you see
-On the sample summary report, the block **archived copies** with the text "Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view." Each row shows the reason (for example "Sample Approve", "Sample Reject", "Laboratory testing closed" or "Sample {outcome} (OOS resolved)") and a download control.
+On the sample summary report, the block **archived copies** with the text "Immutable PDFs frozen at each final decision - what this record looked like when it was issued, not this live view." Each row you may open shows the reason (for example "Sample Approve", "Sample Reject", "Laboratory testing closed" or "Sample {outcome} (OOS resolved)") and a download control. A row you may not open shows only "Archived copy", its date and the text "You need access to all of this sample's laboratories to open it", with no download control.
 
 > **Note for reviewers:** The label names the decision that closed the sample, not its final status. For a sample tested by more than one laboratory, a copy labelled 'Sample Approve' can belong to a sample whose final status is **Rejected**, because another laboratory rejected it earlier. Check the status on the record. (GAP-902)
 
@@ -6361,16 +6492,21 @@ On the sample summary report, the block **archived copies** with the text "Immut
 1. Open the sample's printable report (§21.1).
 2. Go to the **archived copies** block.
 3. Find the row for the decision you need.
-4. Click the download control.
+4. Click the download control. A row that says "You need access to all of this sample's laboratories to open it" has none: ask a person who has access to all of the sample's laboratories (a Section Head of one laboratory may be blocked too).
 5. If a warning appears, read it (see below).
 
 #### System behavior
 - A copy is saved when the sample becomes Approved or Rejected, when closing a laboratory's testing makes the sample final, and when a retest outcome resolves the original sample (see §18).
 - Each copy is saved with a hash, which is checked again on download.
+- The server decides what you may open. The laboratories counted are those the sample touches at the time you ask, not only those at the time the copy was made: laboratories whose tests were later replaced by a retest, laboratories where it was received, and laboratories added after the copy was made all count. A laboratory that is inactive cannot be read by anyone without the permission to view all laboratory sections, so a sample that touches one is limited for everyone else.
+- A laboratory whose only trace on the report is an approved "Not applicable" line does not count as one of the sample's laboratories (a decided exception).
+- If no laboratory of the sample can be determined, only a user with the permission to view all laboratory sections can open the copy.
 - If the check fails, the screen shows: "Warning: this archived copy failed its integrity check - the stored file no longer matches the hash recorded when it was signed. Do not treat it as authoritative; report this to a System Administrator."
 
 #### Errors
 - "The archived copies of this record could not be loaded. Reload the page to try again."
+- "You need access to all of this sample's laboratories to open its archived copy." The download was refused because you have access to only some of the sample's laboratories.
+- "Archived record {id} not found." The copy does not exist, you have no access to any laboratory of the sample, or no laboratory of the sample can be determined (then only a user who can view all laboratory sections can open it). All three look the same on purpose.
 - The integrity warning above.
 
 #### What happens next
@@ -6416,7 +6552,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** For Growth Promotion, entering only a minimum recovery causes every challenge to evaluate as NonConform and the lot to be rejected; leaving the minimum empty causes every challenge to evaluate as Conform. (GAP-505, GAP-903)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Media Configurations**. The page title is **Media Configurations**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Master Data**, then **Master Testing Materials**, and choose the tab **Culture Media**. The page title is **Media Configurations**.
 - Left panel: **Configured Media ({n})**, a search box with a reset control, and the button **Add Media Product**.
 - Product workspace (after you select a product):
   - **Overview** tab: tiles **Media code** (with the button **Change code**, shown to Section Heads only), **Lot number format** (for example 01 and 02 after the code, then the year), **Configurations** and **Stock batches**.
@@ -6517,7 +6653,7 @@ Requires the *Media Lot Preparation* permission (by default: Section Head, Revie
 > **Note for reviewers:** The expiry date, pH, weight, volume and autoclave values are typed by the user. The system checks that they are filled in but does not check ranges or a shelf life. (GAP-509, GAP-515)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Laboratory**, then **Media Preparation & Evaluation**. The page has the tabs **Media Lots** and **Approved Media**, and the button **Prepare New Media Lot**.
+- In the menu, open **LABORATORY**, then **Preparation**, then **Media Preparation & Evaluation**. The page has the tabs **Media Lots** and **Approved Media**, and the button **Prepare New Media Lot**.
 - The dialog **Prepare New Media Lot** has:
   - **Dehydrated Media Stock (Inventory) \*** (only in-stock dehydrated media; items not linked to a media product are disabled);
   - **Total Weight (g) \*** and **Total Volume \***;
@@ -6887,7 +7023,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 Testing frequency is only a label. It does not schedule or remind anything.
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Environmental Monitoring**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **Environmental Monitoring**.
 - Title **Environmental Monitoring**; subtitle "Departments, their rooms and grades, and per-room test limits."; buttons **Add department** and **Add room**.
 - Tiles: **Departments**, **Rooms**, **Tests configured**, **Rooms without tests**.
 - Left: a search box **Find a department or room** and the department list. Right: "Select a department" until you pick one; then **Edit department**, a delete icon, and the room cards.
@@ -6972,7 +7108,7 @@ The department must exist in the Environmental Monitoring configuration (§23.1)
 > **Note for reviewers:** The server does not check a permission or laboratory section when an EM sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **Environmental Monitoring**, then **Next**.
 - The entry grid has **Department \***, **Cause of Testing \***, **Sampled By \*** and **Control No.** There is no quantity for EM.
 
@@ -7202,7 +7338,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** Some deletes fail with the message "An unexpected error occurred." when the record is in use. (GAP-420)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **Water**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **Water**.
 - Title **Water**; subtitle "Water systems, their sample locations, assigned tests and per-location limits."; buttons **Add water system** and **Add sample location** (the second is disabled until a water system exists).
 - Tiles: **Water systems**, **Sample locations**, **Missing limits**, **No tests assigned**.
 - Left: a search box **Find a system or location** and the list of water systems. Right: "Select a water system" until you pick one; then **Rename**, a delete icon, and the filters **All ({n})** and **Needs attention ({n})**.
@@ -7283,7 +7419,7 @@ The water system must exist in the Water configuration (§24.1).
 > **Note for reviewers:** The server does not check a permission or laboratory section when a water sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **Water**, then **Next**.
 - The entry grid has **Department \*** (the water system), **Cause of Testing \***, **Sampled By \***, **Quantity** and **Control No.**
 
@@ -7502,7 +7638,7 @@ Requires the *Master Data Management* permission (by default: Section Head, Syst
 > **Note for reviewers:** A test added through **+ Add "{code}" to Test Master** in the test picker is created at once as an Observation test with no workflow steps. (GAP-416)
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Configuration**, then **After Cleaning**.
+- In the menu, open **LABORATORY CONFIGURATION**, then **Laboratory Setup**, then **After Cleaning**.
 - Title **After Cleaning**; subtitle "Machines, their parts, and the swab, rinse and pathogen tests run on each part."; buttons **Add machine** and **Add machine part** (the second is disabled until a machine exists).
 - Left: a search box and the list of machines. Right: for the selected machine, **Rename**, a delete icon, a card for each part, and a dashed button **Add part to {machine}**.
 - Each part card has **Count tests** (button **Add swab / rinse test**; icons **Edit test** and **Remove test**) and **Pathogen tests** (chips; button **Add pathogen tests** or **Edit pathogen tests**). A part with no tests shows **No tests configured**.
@@ -7588,7 +7724,7 @@ Any signed-in user. The **+ New Sample** button in the Microbiology workspace is
 > **Note for reviewers:** The server does not check a permission or laboratory section when an After Cleaning sample is received or prepared. (GAP-227)
 
 #### What you see
-- Open **RECEIVING**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
+- Open **SAMPLES**, then **Receive Sample**, and click **Receive**. Or click **+ New Sample** in the Microbiology workspace.
 - The dialog **New Sample** shows category tiles; choose **After Cleaning**, then **Next**.
 - The entry grid has **Machine \***, **Previous Product \***, **Previous Batch No. \***, **Cause of Testing \***, **Sampled By \*** and **Control No.** There is no quantity for After Cleaning.
 
@@ -7798,7 +7934,7 @@ Requires the *Cryovial Management* permission (by default: Section Head, Reviewe
 Make sure the reference organisms exist in the Organisms list (§32).
 
 #### What you see
-- In the menu, open **LABORATORIES**, then **Microbiology Laboratory**, then **Reference Cryovials**. The page title is **Cryovials** and the subtitle is "Prepare working cryovial batches from an approved lyophilized microorganism material."
+- In the menu, open **LABORATORY**, then **Preparation**, then **Reference Cryovials**. The page title is **Cryovials** and the subtitle is "Prepare working cryovial batches from an approved lyophilized microorganism material."
 - The button **Prepare Cryovial Batch**, summary tiles, and a filter bar (Organism, Status, Expiry).
 - Tabs **Cryovials** and **Approved Cryovials**.
 - The **Cryovials** table has the columns **Code** (with the storage place), **Organism & Source** (organism, ATCC number, source material and batch), **Status**, **Vials Stock** (for example "9 of 10 vials", with **Depleted** at zero), **Prepared** (date and preparer) and **Expiry** (with **Expired** or **Expiring soon**), and a row action menu.
@@ -8059,7 +8195,7 @@ Requires the *Cryovial Management* permission (by default: Section Head, Reviewe
 
 ## 27. Physicochemical Testing
 
-Physicochemical testing is done from the **Physicochemical Laboratory** group of the **Laboratories** menu. Depending on the physicochemical areas assigned to your account, you see **FP Workspace** (finished products), **RM & PM Workspace** (raw and packaging materials), or both. Results of bench tests are recorded in the test dialog opened from these workspaces. Chromatography and spectroscopy assays are recorded in the instrument workspaces: **HPLC Workspace**, **GC Workspace** and **ICP Workspace** (the ICP page itself is titled **ICP-OES Workspace**).
+Physicochemical testing is done from the **Physicochemical Laboratory** group of the **LABORATORY** menu (the folders **Workspaces** and **Instrument Runs**). Depending on the physicochemical areas assigned to your account, you see **FP Workspace** (finished products), **RM & PM Workspace** (raw and packaging materials), or both. Results of bench tests are recorded in the test dialog opened from these workspaces. Chromatography and spectroscopy assays are recorded in the instrument workspaces: **HPLC Workspace**, **GC Workspace** and **ICP Workspace** (the ICP page itself is titled **ICP-OES Workspace**).
 
 > **Important notice:** MicroLIMS does not import instrument reports. Measured values (peak areas, concentrations and similar) are typed in by the analyst, and the instrument report is uploaded as a PDF, PNG or JPEG evidence file. (GAP-613)
 
@@ -8084,7 +8220,7 @@ Recording results requires the *Execute test workflows* permission (by default: 
 - In the dialog, the panel that matches the test's workflow type in the Test Master: Measurement, Gravimetric, Qualitative, Titration, Dissolution, Disintegration or Weight Variation. HPLC and ICP assays are not recorded in this dialog; they are recorded in their own workspaces (sections 27.5 to 27.7).
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** and choose **FP Workspace** or **RM & PM Workspace**.
+1. Open **LABORATORY** > **Workspaces** and choose **FP Workspace** or **RM & PM Workspace**.
 2. Find the sample and click **Open Workflow** on the test card.
 3. Complete the panel for that test (sections 27.2 to 27.4) and sign the result.
 
@@ -8522,7 +8658,7 @@ Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Ana
 ![SS-278: GC sample entry page (residual solvents)](../Screenshots/ss-278-gc-residual-solvents.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** > **GC Workspace** and click **Start New Run** on an available GC instrument.
+1. Open **LABORATORY** > **Instrument Runs** > **GC Workspace** and click **Start New Run** on an available GC instrument.
 2. Choose the method and the column, review, and click **Start GC Run**.
 3. In the **System Suitability** tab, enter the standard responses for each solvent. For residual solvents no standard weight, purity or moisture is needed.
 4. Upload the standard report and click **Confirm System Suitability...** to sign.
@@ -8696,7 +8832,7 @@ Requires the *Operate HPLC, GC and ICP workstations* permission (by default: Ana
 Show the list of predefined equation types and their formulas. The list is read-only.
 
 #### Who can use it
-Requires the *Manage master data* permission (by default: Section Head, System Administrator). The page is under **Physicochemical Configuration** in the **Laboratories** menu.
+Requires the *Manage master data* permission (by default: Section Head, System Administrator). The page is under **Methods** in the **LABORATORY CONFIGURATION** menu.
 
 #### What you see
 - Title **Equation Types** with the subtitle "Predefined mathematical formulas and required calculation parameters for analytical test methods and system suitability."
@@ -8719,7 +8855,7 @@ Manage analytical method masters:
 Requires the *Master Data Management* permission (by default: Section Head, System Administrator) to create, edit or activate methods. Other signed-in users can view the methods inside the workspaces.
 
 #### Before you start
-Open **Laboratories** > **Physicochemical Configuration** > **HPLC Methods** or **ICP Methods** (see §7.1).
+Open **LABORATORY CONFIGURATION** > **Methods** > **HPLC Methods** (see §7.1). The built menu has no entry for ICP Methods.
 
 #### What you see
 > **Note for reviewers:** REQUIRES CONFIRMATION: field labels to be taken from the screen during the screenshot phase. (GAP-043)
@@ -8775,7 +8911,7 @@ Requires the *Prepare solutions* permission (by default: Analyst, Section Head).
 ![SS-282: Preparation record page](../Screenshots/ss-282-solution-record-page.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Laboratory** > **Solution Preparation**.
+1. Open **LABORATORY** > **Preparation** > **Solution Preparation**.
 2. Click **Start Preparation**.
 3. In **Select Recipe & Method** choose the type, the recipe and (for a mobile phase) the HPLC method, then click **Start Preparation**. The preparation is created as **In Progress**. It has no code yet.
 4. In **Lots & Quantities**, select a lot and enter the **Quantity Used** for each component, then enter **Final Volume \*** (mL) and the **Measured pH**. Click **Save Draft** to stop and resume later, or **Continue to Review**.
@@ -8906,14 +9042,14 @@ The **Working Standards** page can be opened by any signed-in user. Actions need
 #### What you see
 - **Working Standards** (subtitle "Working standard lots, qualifications, moisture verification and sign-off"): tiles **Active Lots**, **Valid**, **Due Soon**, **Expired / Depleted**, **Pending Quals**; tabs **Lots (N)** and **Qualifications (N)**; buttons **Refresh** and **New qualification** (disabled, with a tooltip, without the permission); **Requalify** on each lot.
 - The dialog **New Working Standard Qualification** (or **Requalify Working Standard**): source **Manual** or **Received sample**, **Source Sample**, **Name**, **Batch**, **Master Entry**, **Quantity (g)**, **Location**, **Moisture %** (required for a requalification, optional for an initial one), and the buttons **Cancel** and **Save**.
-- The detail drawer of a qualification with the sections **SOURCE & SPECIFICATIONS** (including **Moisture Content**, read-only), **HPLC RUN & ASSAY RESULTS**, **DOCUMENTS & EVIDENCE** (kinds **Source Report** and **Moisture Report**, button **Upload**) and **WORKFLOW & SIGN-OFF** (**Prepared by:**, **Reviewed by:**, **Approved by:**, **Rejected by:**).
+- The detail drawer of a qualification with the sections **SOURCE & SPECIFICATIONS** (including **Moisture Content**, read-only), **HPLC RUN & ASSAY RESULTS**, **DOCUMENTS & EVIDENCE** (kinds **Source Report** and **Moisture Report**, button **Upload**) and **WORKFLOW & SIGN-OFF**. This section lists every recorded signature in signing order (**Signed by:** with the printed name recorded at signing, @username and role, **Signed** with the UTC date, time and zone, and the recorded **Meaning**). A step that shows as done but has no stored signature (an older record) reads **Signature record unavailable**, followed by a separate line **Workflow record:** with the user and UTC date from the workflow. A qualification with no signatures reads **Not signed**.
 - For a qualification that is **Assayed**, a user who can review sees **Review Actions** with **Review**, **Return to Draft** and **Reject**. For one that is **Reviewed**, a user who can approve sees **Approval Actions** with **Approve** and **Reject**.
 
 ![SS-284: Working standard qualification drawer](../Screenshots/ss-284-working-standard-signoff.png)
 
 #### How to use it
 ##### 1. Create the qualification
-1. Open **Laboratories** > **Physicochemical Laboratory** > **Working Standards** and click **New qualification** (or **Requalify** on a lot).
+1. Open **LABORATORY** > **Preparation** > **Working Standards** and click **New qualification** (or **Requalify** on a lot).
 2. Enter the source, **Master Entry**, **Quantity (g)**, **Location** and **Moisture %**, and click **Save**. The record is created as **Draft** with a code of the form WSQ-nn/MM/yyyy.
 3. In the drawer upload the **Source Report** (needed for a typed source) and, optionally, the **Moisture Report** (PDF, PNG or JPEG). A new file of the same kind replaces the previous one.
 
@@ -8995,7 +9131,7 @@ Define the master recipes of mobile phases, diluents and titrants: components, s
 Requires the *Manage master data* permission (by default: Section Head, System Administrator).
 
 #### What you see
-- The page **Solutions Master** under **Physicochemical Configuration** > **Solutions** (subtitle "Manage master recipes for mobile phases, diluents, and volumetric titrants including component stoichiometry, shelf life, pH specifications, and standardization criteria."), with the button **Add Solution**.
+- The page **Solutions Master** under **LABORATORY CONFIGURATION** > **Methods** > **Solutions** (subtitle "Manage master recipes for mobile phases, diluents, and volumetric titrants including component stoichiometry, shelf life, pH specifications, and standardization criteria."), with the button **Add Solution**.
 - The recipe dialog with the sections:
   - **General:** **Solution Name**, **Solution Type**, **Laboratory Section**, **Shelf Life Value** and **Unit** (**Hours** or **Days**), **Final Volume (mL)**, **Storage Condition**, **Preparation Instructions**.
   - **pH:** **pH Target**, **pH Tolerance (±)**, **pH Adjusting Reagent**.
@@ -9003,7 +9139,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
   - **Components:** **Material Master Entry**, **Quantity**, **Unit**, with the actions Move Up, Move Down and Remove Component.
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **Solutions**.
+1. Open **LABORATORY CONFIGURATION** > **Methods** > **Solutions**.
 2. Click **Add Solution** (**Create Solution** to save), or open an existing recipe (**Save Changes** to save).
 3. Fill in the sections and save. When you change an existing recipe, the dialog **Reason for Modification** asks for the field **Reason for Modification \*** and the button **Confirm & Save**.
 
@@ -9026,7 +9162,7 @@ Maintain the master definitions of chemicals, indicators, reference standards an
 Requires the *Manage master data* permission (by default: Section Head, System Administrator).
 
 #### What you see
-- The page **Reagents & Reference Standards** under **Physicochemical Configuration** > **Reagents & Standards** (subtitle "Manage master definitions for chemical reagents, indicators, and reference standards across laboratory sections."), with the button **Add Entry**.
+- The page **Reagents & Reference Standards** under **LABORATORY CONFIGURATION** > **Master Data** > **Master Testing Materials** (tabs **Reagents & Indicators** and **Reference & Primary Standards**) (subtitle "Manage master definitions for chemical reagents, indicators, and reference standards across laboratory sections."), with the button **Add Entry**.
 - Fields **Code**, **Name** and **Category** (**Chemical**, **Indicator**, **Reference Standard**, **Primary Standard**). For an indicator: **Transition Range (From)** and **Transition Range (To)**.
 
 #### How to use it
@@ -9053,7 +9189,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 ## 29. Material Stock
 
-**Materials Stock** records the lots of reagents, culture media, reference standards, strains, supplies and other consumables that each laboratory section holds. It shows the stock left and the expiry dates, deducts stock when a lot is used in a preparation or test, requires a Certificate of Analysis (COA) for some material types, and keeps the documents of each lot. Each laboratory section sees its own stock: open it from **Laboratories** > **Microbiology Laboratory** > **Materials Stock** or **Laboratories** > **Physicochemical Laboratory** > **Materials Stock**.
+**Materials Stock** records the lots of reagents, culture media, reference standards, strains, supplies and other consumables that each laboratory section holds. It shows the stock left and the expiry dates, deducts stock when a lot is used in a preparation or test, requires a Certificate of Analysis (COA) for some material types, and keeps the documents of each lot. Open it from **INVENTORY** > **Materials Stock**. If you belong to one laboratory, you see its stock. If you belong to two or more, use the field **Laboratory** to choose one laboratory or **All assigned laboratories** (see §7.1).
 
 > **Important notice:** MicroLIMS has no separate release or quarantine step for a received lot and no second-person check at receipt. A lot is available as soon as it is added to stock, subject to the expiry, COA and quantity checks described in section 29.4.
 
@@ -9080,7 +9216,7 @@ You are assigned to the laboratory section whose stock you want to see.
 ![SS-291: Materials in Stock page](../Screenshots/ss-291-materials-stock-register.png)
 
 #### How to use it
-1. Open **Materials Stock** from the menu of your laboratory.
+1. Open **INVENTORY** > **Materials Stock**. If you belong to two or more laboratories, choose the laboratory in the field **Laboratory**.
 2. Use the search box, the filters or the summary cards to find a lot.
 3. Check the quantity left, the location and the expiry date.
 
@@ -9327,7 +9463,7 @@ Requires the *Manage equipment* permission (by default: Analyst, Section Head). 
 ![SS-301: Equipment Inventory Page](../Screenshots/ss-301-equipment-inventory-register.png)
 
 #### How to use it
-1. Open **Laboratories** > **Microbiology Laboratory** > **Equipment Inventory** (or **Physicochemical Laboratory** > **Equipment Inventory**).
+1. Open **INVENTORY** > **Equipment Inventory**. If you belong to two or more laboratories, choose the laboratory in the field **Laboratory**.
 2. Review the register for upcoming calibration deadlines, overdue instruments and status values.
 3. Open the **Active Equipment** tab to review the activity linked to test records.
 
@@ -9453,7 +9589,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Adding equipment
-1. Open **Laboratories** > **Microbiology Configuration** > **Equipment**.
+1. Open **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Equipment**.
 2. To pre-fill from the inventory, click **Select from Inventory**, find the asset in the dialog and click **Configure for Lab**. The **Add Equipment** form opens with the asset's details filled in (assets that are already configured show **Configured** and cannot be selected again). Otherwise click **Add Equipment**.
 3. Enter **Equipment Name \***, **Equipment Code \*** and select **Equipment Type \*** (Incubator, Autoclave, LAF Cabinet, Biological Safety Cabinet, Water Bath or Other).
 4. If your account belongs to more than one laboratory section, select the **Laboratory Section \***. With one section it is used automatically.
@@ -9555,7 +9691,7 @@ Maintain the chromatography column list: code, name, serial number, USP designat
 ![SS-304: Chromatography Columns Page](../Screenshots/ss-304-chromatography-columns.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **Chromatography Columns**.
+1. Open **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Chromatography Columns**.
 2. Click **Add Column**.
 3. Enter the **Column Code**, **Column Name**, **Serial Number** and **USP Designation** (for example L1, L7, L11).
 4. Select the **Laboratory Section** if asked, then select the compatible instruments in **Compatible HPLC Instruments**.
@@ -9633,7 +9769,7 @@ Requires the *Manage items* permission (by default: Section Head, System Adminis
 
 #### How to use it
 ##### Creating an item
-1. Open **General Laboratory Configuration** > **Items**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Items**.
 2. Click **Add Item**.
 3. Enter the **Item Name** and the **Item Code**.
 4. Optionally enter the **SOP Number**.
@@ -9895,7 +10031,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Creating a microbiology test
-1. Open **Laboratories** > **Microbiology Configuration** > **Test Master**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Test Master**.
 2. Click **Add Test**.
 3. Enter the **Code** and **Display Name**.
 4. Select the **Section** and the **Workflow Type** (**Count Test** or **Observation**).
@@ -9988,7 +10124,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 ![SS-314: Physicochemical Test Master Add/Edit Dialog](../Screenshots/ss-314-physchem-test-master.png)
 
 #### How to use it
-1. Open **Laboratories** > **Physicochemical Configuration** > **FP Test Master** (or **RM & PM Test Master**).
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **FP Test Master** (or **RM & PM Test Master**).
 2. Click **Add Test**.
 3. Enter the **Code** and **Display Name** and choose the **Section**.
 4. Choose the **Workflow Type** and check the **Equation Type**.
@@ -10105,7 +10241,7 @@ Maintain the canonical microorganism repository (scientific name, ATCC catalog n
 
 #### How to use it
 ##### Adding an Organism:
-1. Navigate to **Laboratories** > **Microbiology Configuration** > **Organisms**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Master Data** > **Organisms**.
 2. In the inline form, enter the **Scientific Name \***.
 3. Enter the **ATCC No.** (e.g., "25922"), optional **Common Name**, and optional **Description**.
 4. Click **Add Organism**. The system confirms: "Organism \"{name}\" added."
@@ -10177,7 +10313,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 
 #### How to use it
 ##### Adding and Renaming Samplers:
-1. Navigate to **General Laboratory Configuration** > **Receiving Configuration**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Laboratory Setup** > **Receiving Configuration**.
 2. On the **Samplers** card, type the sampler's full name and click **Add** (or press Enter). The system confirms: "\"{name}\" added."
 3. To rename a sampler, click the pencil icon, modify the name, and click **Save**. Samples previously received with this text retain the original text.
 4. To delete a sampler, click the bin icon and confirm the deletion.
@@ -10248,7 +10384,7 @@ Requires the *Manage master data* permission (by default: Section Head, System A
 ![SS-323: Master Data Workbook Page & Validation Report](../Screenshots/ss-323-workbook-validation-report.png)
 
 #### How to use it
-1. Navigate to **General Laboratory Configuration** > **Master Data Workbook**.
+1. Navigate to **LABORATORY CONFIGURATION** > **Master Data** > **Master Data Workbook**.
 2. Click **Download workbook**. The system generates and downloads `MicroLIMS-master-data-{yyyy-MM-dd}.xlsx` containing 12 data sheets populated with the records already in MicroLIMS, an Instructions sheet, and data validation dropdowns.
 3. Open the workbook in Excel and append new records beneath existing rows on sheets 1 through 10. Do not edit existing rows. The Specifications sheets (11 and 12) are filled in a second round, after the test definitions and methods they refer to have been created in their own screens.
 4. Return to MicroLIMS, click **Choose file**, and select the updated `.xlsx` file.
@@ -10314,7 +10450,7 @@ Load checked master data workbooks using an electronic signature, enforce mandat
 6. The screen confirms: "Workbook loaded. A second person must now verify it."
 
 ##### Verifying Master Data (Second Person):
-1. A second qualified user signs in to MicroLIMS and navigates to **General Laboratory Configuration** > **Master Data Workbook**.
+1. A second qualified user signs in to MicroLIMS and navigates to **LABORATORY CONFIGURATION** > **Master Data** > **Master Data Workbook**.
 2. In section **2. Loads and verification**, locate the load showing status **Waiting for verification**.
 3. Click the file name button in the **File** column to download the exact stored `.xlsx` file.
 4. Perform an offline audit comparing the imported rows against approved source documents. If errors are identified, do not verify; correct records individually in their respective screens.
@@ -10361,7 +10497,7 @@ Load checked master data workbooks using an electronic signature, enforce mandat
 Paste Master Testing Materials rows from a spreadsheet (up to 200 rows) and clarify when to use configuration screen paste instead of the Master Data Workbook.
 
 #### Pasting Master Testing Materials
-1. Open **General Laboratory Configuration** > **Master Testing Materials** and select **Reagents & Indicators**, **Reference & Primary Standards**, or **Other Materials**.
+1. Open **LABORATORY CONFIGURATION** > **Master Data** > **Master Testing Materials** and select **Reagents & Indicators**, **Reference & Primary Standards**, or **Other Materials**.
 2. Click **Paste entries** and paste up to **200** rows copied from a spreadsheet (Code, Category, Material category when applicable, Name, Base Unit, Grade, Source / Pharmacopoeia, Owner Lab when needed, plus Indicator fields when applicable).
 3. Review every row and resolved category in **Paste preview**; fix any flagged issues if **Accept** is disabled, then click **Accept** to move the rows into **Pending material master entries** (nothing is saved yet).
 4. Click **Save** to create the entire batch together in one all-or-nothing save.
@@ -10412,7 +10548,7 @@ Inside the Physicochemical Laboratory an assignment can carry an area: **FP** (F
 
 > **Note for reviewers:** The physicochemical area (FP / RM & PM) is applied in the testing workspaces but not when editing tests or specifications; only section assignment is checked there. (GAP-708)
 
-> **Note for reviewers:** Archived-record download has no laboratory scope check. (GAP-108)
+> **Note for reviewers:** An archived copy of a sample report can be opened only by a user who has access to all of the sample's laboratories or who can view all laboratory sections; a user with access to only some of them sees that a copy exists but cannot open it (§21.3). Archived copies of media lots and cryovial batches are not limited by laboratory.
 
 ---
 
@@ -10437,7 +10573,7 @@ The **Laboratory Sections: {Full Name}** dialog shows:
 - With no sections defined: "No laboratory sections are configured in the system."
 
 #### How to use it
-1. Open **Administration** > **Users**.
+1. Open **ADMINISTRATION** > **People & Access** > **Users**.
 2. On the user's row, choose the action **Laboratory Sections**.
 3. Tick the department, or the individual sections.
 4. For the Physicochemical section choose the **Area**.
@@ -10928,7 +11064,7 @@ Nine kinds of technical records are not written to the audit trail: the audit re
 > **Note for reviewers:** Some records are not audited (incidents, error log entries, refresh tokens, notification state). (GAP-111)
 
 #### Protection of audit records
-The Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
+The System Audit Trail screen is read-only. The system is also set up to refuse changes to and deletion of audit entries and electronic signature records at database level; whether this protection is present in the live database has not been checked.
 
 #### Security trail and export
 - **Login history**: every sign-in attempt (success, unknown user, locked account, wrong password, inactive account) is recorded with the IP address.
@@ -10952,8 +11088,8 @@ Requires the *View audit trail* permission (by default: Section Head, System Adm
 
 #### What you see
 ![SS-351: Audit Trail Search & Results](../Screenshots/ss-351-audit-trail-search.png)
-The **Audit Trail** screen presents:
-- Heading: **Audit Trail**
+The **System Audit Trail** screen presents:
+- Heading: **System Audit Trail**
 - Subtitle: "Search and trace immutable change events, actor identities, and laboratory records across MicroLIMS."
 - Filter bar:
   - **From Date** and **To Date**
@@ -10973,7 +11109,7 @@ The **Audit Trail** screen presents:
   - Row button: **Inspect Event & Traceability Chain**
 
 #### How to use it
-1. Open the **AUDIT & COMPLIANCE** menu group and select **Audit Search**.
+1. Open **ADMINISTRATION** and select **System Audit Trail**.
 2. Select the search filters:
    - Enter **From Date** and **To Date** to set a time window.
    - Choose an **Action** or **Entity Category** to narrow by type of change.
@@ -11313,7 +11449,7 @@ The **Document Control Dashboard** presents:
 - **Recent Audit Trail Events** panel:
   - Lists up to 5 recent audit entries displaying action code, event time, actor identification ("By: {user or System}"), category chip, and reason description.
   - Empty state displays: "No recent audit events."
-  - Header button: **All Events** (navigates to the Document Control Audit Trail).
+  - Header button: **All Events** (navigates to the Document Audit Trail; shown only to Reviewers, Section Heads, and users holding the `Audit.View` permission).
 
 > **Note for reviewers:** The six counts cover only the first 100 documents in the catalog. The page also asks for recent audit trail events in the same request, so users whose role type cannot query the audit trail (for example Analysts) may see an error message instead of the figures; this was read from the code and has not been observed in the running application. (GAP-811, GAP-812)
 
@@ -11359,7 +11495,7 @@ The **Document Library** page presents:
 - Empty state displays: "No controlled documents match the selected filters".
 
 #### How to use it
-1. Navigate to **Document Control** and select **Document Library**.
+1. Open **DOCUMENTS** and select **Document Library**.
 2. Enter search keywords, select a **Document Type** or **Department**, or filter by **Status**.
 3. To view only documents requiring periodic re-evaluation, enable the **Review Overdue Only** switch.
 4. Click **View Document Details** to open the governance and workflow workspace for any record.
@@ -11687,6 +11823,7 @@ Clicking **Open approval workspace** launches the **Approval Workspace** dialog:
   - **Return for Correction**: requires mandatory return notes (minimum 10 characters).
   - **Decline / Cancel**: requires mandatory decline justification (minimum 10 characters).
 - Clicking **Approve** opens the **Electronic Signature** dialog:
+  - The dialog names you (full name, username and role) as the signer, because the signature is recorded for the account that signs. If the task was assigned to another approver, a note reads "Assigned to {name} ({username}); you are signing as {name} ({username})." and no note appears when you are the assigned approver.
   - The signature meaning (Approved) and the signature statement text shown on screen (see the note below)
   - Password input field: "Re-enter Your Password to Authenticate"
   - Button: **Sign & Approve**
@@ -11861,7 +11998,7 @@ Clicking **Acknowledge** opens the **Controlled Document Training Acknowledgemen
 - Action buttons: **Cancel** and **Submit acknowledgement**.
 
 #### How to use it
-1. Navigate to **Document Control** and select **My Reading List**.
+1. Open **DOCUMENTS** and select **My Reading List**.
 2. Review pending assignments in the **To read** or **Overdue** tabs.
 3. Click **Read** to open the controlled document in the PDF viewer. Review the full procedure and instructions.
 4. When finished reading, close the viewer and click **Acknowledge**.
@@ -11932,7 +12069,7 @@ The **Training Matrix** page presents:
   - Empty state: "No personnel records matched your filter criteria."
 
 #### How to use it
-1. Navigate to **Document Control** and select **Training Matrix**.
+1. Open **DOCUMENTS** and select **Training Matrix**.
 2. Filter by **Department** or **Qualification Status**, or search for a specific analyst by name.
 3. Review qualification states across matrix cells.
 4. Drill down into profiles:
@@ -11980,14 +12117,14 @@ The **Training Compliance Dashboard** presents:
   - Empty state displays: "Zero overdue documents! All assignments are on schedule."
 
 #### How to use it
-1. Navigate to **Document Control** and select **Compliance Dashboard**.
+1. Open **DOCUMENTS** and select **Compliance Dashboard**.
 2. Review the organization-wide **OVERALL COMPLIANCE RATE**.
 3. Inspect the **Departmental Compliance Ranking** table to identify departments requiring training follow-up.
 4. Click **OVERDUE EXCEPTIONS** (caption "Action required. Click to filter matrix") to open the Training Matrix, or **View Full Matrix** to see all personnel.
 
 ---
 
-### 38.12 Document Control Audit Trail
+### 38.12 Document Audit Trail
 
 <!-- MOD-DC-003 -->
 #### Purpose
@@ -11997,9 +12134,9 @@ Search, trace, and export the audit log of all document control lifecycle action
 Restricted by the server to users whose base role type is Reviewer, Section Head, or System Administrator. Users with other role types receive the refusal: "You do not have permission to query the global audit trail."
 
 #### What you see
-![SS-389: Document Control Audit Trail](../Screenshots/ss-389-dc-audit-trail.png)
-The **Document Control Audit Trail** page presents:
-- Header title **Document Control Audit Trail** with subtitle "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes".
+![SS-389: Document Audit Trail](../Screenshots/ss-389-dc-audit-trail.png)
+The **Document Audit Trail** page presents:
+- Header title **Document Audit Trail** with subtitle "Chronological, append-only regulatory audit log of document life-cycle actions and configuration changes".
 - Header button: **Export Audit Trail (CSV)** (displays "Exporting CSV..." during file generation).
 - Filter bar:
   - **Search** box (placeholder "Search Event UID, Action, Reason, Entity...")
@@ -12021,7 +12158,7 @@ The **Document Control Audit Trail** page presents:
   - Empty state displays: "No audit records match the selected criteria".
 
 #### How to use it
-1. Navigate to **Document Control** and select **Audit Trail**.
+1. Open **DOCUMENTS** and select **Document Audit Trail**.
 2. Filter by search keyword, action category, or date range.
 3. Read the event rows; the **Field Changes** column shows what was modified.
 4. To export audit records:
@@ -12069,6 +12206,8 @@ The **Document Control Configuration** page presents:
      - Edit dialog: **Edit Configuration Setting** with field **Setting Value \***.
 
 #### How to use it
+Open **ADMINISTRATION** > **System** > **Document Control Configuration**.
+
 1. Adding or editing a Document Type:
    a. In the **Document Types** tab, click **Add Document Type** or click the edit icon on an existing row.
    b. Enter the Type Code, Type Name, and Default Review Cycle in months (must be between 1 and 120).
@@ -12449,7 +12588,7 @@ The **Error Monitoring** screen presents:
   - After resolution: "Resolved {time} by {user} - {notes}"
 
 #### How to use it
-1. Open **Error Monitoring** in the **SYSTEM** menu group.
+1. Open **ADMINISTRATION** > **System** > **Error Log**. The page is titled **Error Monitoring**.
 2. Set filters, for example **Severity** = Critical, or search for a correlation id.
 3. Click an incident row to open its details.
 4. Read the captured entries to understand the problem.
@@ -12577,9 +12716,9 @@ This section explains messages and blocks that users meet in MicroLIMS and what 
 
 > **Note for reviewers:** Idle sign-out happens in the browser only; the server does not time out inactive sessions. (GAP-053)
 
-#### Page opens the Dashboard instead of the page you asked for
-- **What it means:** You opened a page (for example Users, Roles or Error Monitoring) that your role does not have permission for. The application sends you to the Dashboard without a message.
-- **What to do:** Ask a System Administrator to check your role. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
+#### "Access not available" / "You do not have access to this page"
+- **What it means:** You opened a page (for example Users, Roles, Document Audit Trail, or a laboratory workspace) that your role, permissions, or laboratory assignment does not include. The application keeps the requested address and shows **Access not available** with a **Go to My work** link instead of redirecting you or loading the page. It intentionally does not list missing permission codes, required roles, or laboratory memberships.
+- **What to do:** Click **Go to My work** to return to your queue, or ask a System Administrator or Section Head for access. If your permissions were just changed, they can take up to 15 minutes to reach you; signing out and in again also works.
 
 ---
 
@@ -12693,7 +12832,7 @@ For the actions listed in §37.4, MicroLIMS does not let the same person perform
 
 #### "A current Certificate of Analysis (COA) is required before {name} (batch {batch}) can be used. Please upload a valid COA in the Inventory module first."
 - **What it means:** The material lot has no current Certificate of Analysis.
-- **What to do:** Open **Materials Stock** in your laboratory menu, find the lot and upload the Certificate of Analysis.
+- **What to do:** Open **INVENTORY** > **Materials Stock** (choose your laboratory in the field **Laboratory** if you have two or more), find the lot and upload the Certificate of Analysis.
 
 #### "Insufficient stock: {name} (batch {batch}) has {remaining} {unit} remaining, {requested} requested."
 - **What it means:** The quantity you entered is more than the lot has left.
@@ -12745,7 +12884,7 @@ Old addresses are redirected automatically:
 | Cause of testing (Laboratory Configuration) | Receiving Configuration |
 | Approved media (Inventory) | The Approved tab of Media Preparation & Evaluation |
 | Approved cryovials (Inventory) | The Approved tab of Reference Cryovials |
-| Group pages | The matching section page |
+| Group pages | The page of the group that now holds that content |
 
 #### Retired features
 - The older stand-alone HPLC System Suitability screen and the older calibration-run path for ICP and AAS are retired. System suitability and calibration are done inside the HPLC and ICP runs.
@@ -13045,7 +13184,7 @@ Any signed-in user. Each group on the page is limited to your own assignments, y
 
 #### What you see
 - **After sign-in:** **My Work** opens automatically as your home screen. If you have no waiting tasks in **My Work** and your role holds the *Reviewer Dashboard* or *Lab Overview Dashboard* permission, MicroLIMS redirects you to **Dashboard** once per browser session. You can return to **My Work** at any time from the left sidebar or by clicking **Open My Work** on the **Analyst Dashboard**.
-- **Sidebar count badge:** **My Work** is the first link under **OVERVIEW** in the left sidebar. Next to **My Work**, a badge shows your total number of actionable tasks across laboratories:
+- **Sidebar count badge:** **My Work** is the first link under **HOME** in the left sidebar. Next to **My Work**, a badge shows your total number of actionable tasks across laboratories:
   - The badge appears in red when at least one of your tasks is **Overdue**, and in blue otherwise.
   - When the sidebar is collapsed to icons, hovering over **My Work** shows a tooltip with the total task count and any overdue count (for example, "My Work, 7 tasks, 2 overdue").
   - Locked items (which you cannot decide because of segregation of duties) are never included in the badge count.
@@ -13209,7 +13348,7 @@ Find quality records, filter them, and open one.
 Requires the *Quality View* permission (`Quality.View`). By default this is held by Section Head, Reviewer, Analyst, QC Manager and QA. Users only see the records the server allows them to read: site-wide records and records in laboratory sections they may read. An Analyst who holds none of the wider quality permissions sees only the records they raised, own, or hold an action in.
 
 #### What you see
-- In the sidebar group **QUALITY & COMPLIANCE**, the entry **Quality Events** (`/quality`).
+- In the sidebar group **REVIEW & QUALITY**, the entry **Quality Events** (`/quality`).
 - Title **Quality Events** and the subtitle "Deviations, CAPAs, change controls and complaints with their approval path."
 - Two buttons in the page header, shown only to users who may create the record:
   - **Propose change control** (requires *Quality Raise*, `Quality.Raise`).

@@ -46,7 +46,7 @@ it("registers a retained portion from a sample and displays server refusal on du
           coaAvailable: true,
           closedByName: null,
           closedAt: null,
-          closeReason: null
+          closeReason: null, signatures: []
         }
       ]}
       onClose={vi.fn()}
@@ -137,7 +137,7 @@ it("disables registration and explains when a ViewAll non-member has no writable
           coaAvailable: true,
           closedByName: null,
           closedAt: null,
-          closeReason: null
+          closeReason: null, signatures: []
         }
       ]}
       onClose={vi.fn()}

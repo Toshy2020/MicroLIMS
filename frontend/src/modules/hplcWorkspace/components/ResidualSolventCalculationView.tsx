@@ -96,8 +96,8 @@ export function ResidualSolventCalculationView({
               components={{ ltr: <Ltr>{null}</Ltr> }}
             />
           </Typography>
-          <StatusBadge status="Prepared" label={t("residualSolvent.basis", { basis: calc.basis || t("residualSolvent.basisMean") })} />
-          <StatusBadge status="Draft" label={t("residualSolvent.badge")} />
+          <StatusBadge status="Prepared" label={t("residualSolvent.basis", { basis: calc.basis || t("residualSolvent.basisMean") })} icon={null} />
+          <StatusBadge status="Draft" label={t("residualSolvent.badge")} icon={null} />
         </Box>
 
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>

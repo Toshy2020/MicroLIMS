@@ -154,6 +154,7 @@ describe("MaterialsPage on the shared table state", () => {
       { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", departmentId: 1, departmentCode: "QC", departmentName: "QC" }
     ];
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue(sections);
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue(sections);
     vi.mocked(getMySections).mockResolvedValue(sections);
     vi.mocked(tableViewService.list).mockResolvedValue([]);
   });
@@ -198,7 +199,7 @@ describe("MaterialsPage on the shared table state", () => {
     expect(address().get("lab")).toBe("MICRO");
   });
 
-  it("saved view applies: its filters narrow the list and its columns are the only ones shown", async () => {
+  it("saved view applies: its filters narrow the list and its columns are the only ones shown besides the laboratory of a mixed list", async () => {
     vi.mocked(tableViewService.list).mockResolvedValue([
       savedView(JSON.stringify({
         v: 1, filters: { materialType: "DehydratedMedia", kpi: "out_of_stock" }, search: "", sort: null, pageSize: 25,
@@ -211,7 +212,7 @@ describe("MaterialsPage on the shared table state", () => {
       expect(hasLot("Peptone Water")).toBe(true);
     }, { timeout: 5000 });
     expect(registerRoot().getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Type", "Material Name", "Batch/Lot No.", "Actions"
+      "Laboratory", "Type", "Material Name", "Batch/Lot No.", "Actions"
     ]);
   });
 

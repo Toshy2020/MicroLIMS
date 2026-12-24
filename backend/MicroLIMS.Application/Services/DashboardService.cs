@@ -11,7 +11,7 @@ namespace MicroLIMS.Application.Services;
 public record TodaysWorkTestDto(int TestOrderId, string TestCode, string Status, string? TimeRemaining, bool IsReturned = false, string? ReturnReason = null);
 public record TodaysWorkItemDto(int SampleId, string ReferenceNumber, string Category, string DisplayName, DateTime ReceivedAt, string OverallStatus, string NextAction, List<TodaysWorkTestDto> Tests);
 public record IncubationOverviewDto(string TestCode, int ReadyToRead, int Incubating);
-public record AnalystMetricsDto(int TestsCompletedToday, int MediaLotsPreparedToday, int ActiveAssignedOrders, double OnTimeReadingRate, int Trailing7DayVolume);
+public record AnalystMetricsDto(int TestsCompletedToday, int MediaLotsPreparedToday, int ActiveAssignedOrders, double? OnTimeReadingRate, int Trailing7DayVolume);
 
 public record SectionHeadAttentionItemDto(
     int SampleId,
@@ -410,7 +410,7 @@ public class DashboardService
             .Select(i => new { i.CompletedAt, i.ExpectedReadingAt })
             .ToListAsync();
 
-        double onTimeRate = 100.0;
+        double? onTimeRate = null;
         if (completedIncubations.Count > 0)
         {
             // Allow up to 4 hours tolerance past ExpectedReadingAt

@@ -108,7 +108,7 @@ Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; 
 |---|---|---|---|
 | 1a | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead; `AdminControls.tsx` moves with 1c/1d) admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
 | 1b | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead) users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
-| 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d customers · 1e errorMonitoring | Hydrogen | N (A for customers ERP retry) |
+| 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d **customers DONE 2026-12-24** · 1e errorMonitoring | Hydrogen | N (A for customers ERP retry) |
 | 2a-f | notifications (header unread badge N9) · messages · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
 | 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
 | 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |

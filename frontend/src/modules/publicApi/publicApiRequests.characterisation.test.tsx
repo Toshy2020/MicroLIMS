@@ -1,6 +1,6 @@
 // Characterisation of every write the public API pages send, plus cursor paging and the access log
 // filter and export, captured at the apiClient adapter. The pages and services are real.
-// The last block pins that dialogs shared with receiving and customers close without asking.
+// The last block pins that the dialog shared with receiving closes without asking.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { InternalAxiosRequestConfig } from "axios";
@@ -9,7 +9,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../services/apiClient";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
-import { CustomersPage } from "../customers/CustomersPage";
 import { ChangeCustomerDialog } from "../receiving/dialogs/ChangeCustomerDialog";
 import type { SampleRecord } from "../receiving/types/receivingTypes";
 import { AccessLogPage } from "./AccessLogPage";
@@ -306,7 +305,7 @@ describe("cursor paging, filter and export", () => {
   });
 });
 
-describe("receiving and customers dialogs still close without asking", () => {
+describe("receiving dialogs still close without asking", () => {
   const sample = { sampleId: 5, version: 2, customerId: null } as SampleRecord;
 
   it("change customer closes on Cancel and on Escape with a typed reason", async () => {
@@ -319,18 +318,6 @@ describe("receiving and customers dialogs still close without asking", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await user.type(screen.getByRole("textbox", { name: /^Reason/ }), "{Escape}");
     expect(onClose).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-
-  it("the customer form closes on Cancel with a typed code", async () => {
-    const user = userEvent.setup();
-    responses["get /customers"] = [];
-    mount(<CustomersPage />);
-    await user.click(screen.getByRole("button", { name: "Create customer" }));
-    const dialog = await dialogNamed("Create customer");
-    await fill(user, dialog, /^Code/, "acme");
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

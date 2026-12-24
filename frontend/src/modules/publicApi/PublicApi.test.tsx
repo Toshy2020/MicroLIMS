@@ -155,7 +155,7 @@ it("auto-focuses Cancel on destructive customer deactivation and submits deactiv
   vi.mocked(publicApiService.customers).mockResolvedValue([{ id: 4, code: "ACME", name: "Acme Pharma", isActive: true }]);
   vi.mocked(publicApiService.updateCustomer).mockResolvedValue({ id: 4, code: "ACME", name: "Acme Pharma", isActive: false });
   mount(<CustomersPage />);
-  await user.click(await screen.findByRole("button", { name: "Deactivate" }));
+  await user.click(await screen.findByRole("button", { name: "Deactivate: ACME" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer" }));
   await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Cancel" })));
   await user.click(dialog.getByRole("button", { name: "Deactivate" }));

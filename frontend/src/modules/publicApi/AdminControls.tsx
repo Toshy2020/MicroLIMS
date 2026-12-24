@@ -1,13 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, MenuItem, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip } from "@mui/material";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Alert, Button, Stack, TextField, Tooltip } from "@mui/material";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../components/FloatingDialog";
-import { ToneBadge } from "../../components/StatusBadge";
-import { EmptyState } from "../../components/lab/EmptyState";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
-import { pageSize, publicApiService, type Customer } from "../../services/publicApiService";
+import { pageSize } from "../../services/publicApiService";
 import { monospaceFontFamily } from "../../theme/palette";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { formatUtcDateTime } from "../../utils/formatDate";
@@ -15,59 +13,6 @@ import { formatUtcDateTime } from "../../utils/formatDate";
 // A time from the API in UTC with its zone. A value that cannot be read is shown as received.
 export function utcTime(value: string | null | undefined, options?: { seconds?: boolean }) {
   return value && Number.isNaN(Date.parse(value)) ? value : formatUtcDateTime(value, options);
-}
-
-export function useRows<T>(load: (signal: AbortSignal) => Promise<T[]>, revision = 0, enabled = true, announce = true) {
-  const { t } = useTranslation("publicApi");
-  const [result, setResult] = useState<{ load: typeof load; revision: number; rows: T[]; error?: string }>();
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    load(controller.signal).then(rows => {
-      if (!controller.signal.aborted) setResult({ load, revision, rows });
-    }).catch(error => {
-      if (controller.signal.aborted) return;
-      const message = getErrorMessage(error, t("loadFailed"));
-      setResult({ load, revision, rows: [], error: message });
-      if (announce) toast.error(message);
-    });
-    return () => controller.abort();
-  }, [load, revision, t, enabled, announce]);
-  const current = result?.load === load && result.revision === revision ? result : undefined;
-  return { rows: current?.rows ?? [], error: current?.error, loading: enabled && !current };
-}
-
-interface CustomerOptions { rows: Customer[]; loading: boolean; error?: string }
-
-interface CustomerSelectProps {
-  value: number | null;
-  onChange: (value: number | null) => void;
-  required?: boolean;
-  disabled?: boolean;
-  existing?: number | null;
-  clearable?: boolean;
-  row?: number;
-}
-
-export function CustomerSelect(props: CustomerSelectProps) {
-  const options = useRows(publicApiService.activeCustomers);
-  return <CustomerPicker {...props} options={options} />;
-}
-
-export function CustomerPicker({ value, onChange, required, disabled, existing, row, clearable = true, options }: CustomerSelectProps & {
-  options: CustomerOptions;
-}) {
-  const { t } = useTranslation("publicApi");
-  const { rows, error, loading } = options;
-  return <TextField select fullWidth size={row ? "small" : "medium"} label={row ? t("customerRow", { row }) : t("customer")} value={value ?? ""} required={required}
-    disabled={disabled || loading || !!error} error={!!error}
-    helperText={error ?? (loading ? t("loading") : undefined)}
-    onChange={event => onChange(event.target.value ? Number(event.target.value) : null)}>
-    <MenuItem value="" disabled={required || !clearable}>{t("none")}</MenuItem>
-    {existing != null && !rows.some(row => row.id === existing) &&
-      <MenuItem value={existing} disabled>{t("assignedCustomer", { id: existing })}</MenuItem>}
-    {rows.map(row => <MenuItem key={row.id} value={row.id}>{row.code} · {row.name}</MenuItem>)}
-  </TextField>;
 }
 
 // Nothing closes while saving, a failed save keeps every entry, and Cancel is focused when destructive.
@@ -164,25 +109,6 @@ export function CursorPager<T extends { id: number }>({ data, cursor, onNext, on
   </Stack>;
 }
 
-// Kept only for CustomersPage; the public API pages use DetailTable with CursorPager. Remove when
-// that page moves to the shared table.
-export function Register<T extends { id: number }>({ data, columns, cells, cursor, onNext, onBack, onRetry }: {
-  data: { rows: T[]; loading: boolean; error?: string }; columns: string[]; cells: (row: T) => ReactNode;
-  cursor: number; onNext: (cursor: number) => void; onBack: () => void; onRetry: () => void;
-}) {
-  const { t } = useTranslation("publicApi");
-  return <Stack spacing={1}>
-    {data.loading ? <Skeleton variant="rounded" height={120} aria-label={t("loading")} /> :
-      data.error ? <Alert severity="error" action={<Button onClick={onRetry}>{t("retry")}</Button>}>{data.error}</Alert> :
-      data.rows.length === 0 ? <EmptyState title={t("empty")} /> :
-      <TableContainer><Table size="small" sx={{ "& td": { fontVariantNumeric: "tabular-nums" } }}>
-        <TableHead><TableRow>{columns.map(column => <TableCell key={column} scope="col">{column}</TableCell>)}</TableRow></TableHead>
-        <TableBody>{data.rows.map(row => <TableRow key={row.id} hover>{cells(row)}</TableRow>)}</TableBody>
-      </Table></TableContainer>}
-    <CursorPager data={data} cursor={cursor} onNext={onNext} onBack={onBack} />
-  </Stack>;
-}
-
 export function useCursor() {
   const [history, setHistory] = useState([0]);
   return {
@@ -191,10 +117,6 @@ export function useCursor() {
     onBack: () => setHistory(previous => previous.length > 1 ? previous.slice(0, -1) : previous),
     reset: () => setHistory([0]),
   };
-}
-
-export function Status({ label, tone }: { label: string; tone: "notDetected" | "pending" | "action" | "info" }) {
-  return <ToneBadge label={label} tone={tone} />;
 }
 
 // The typed expiry fields are local time; this says which zone that is.

@@ -1,13 +1,16 @@
 import { useCallback, useState } from "react";
 import { Alert, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { toast } from "sonner";
+import { CustomerSelect } from "../../components/CustomerPicker";
+import { ToneBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
+import { useRows } from "../../hooks/useRows";
 import { useTranslation } from "../../i18n";
 import { getSections } from "../../services/laboratorySectionService";
 import { publicApiService, type Account, type AccountSettings, type AccountType } from "../../services/publicApiService";
-import { ActionDialog, CustomerSelect, CursorPager, expiryZoneHelp, OneTimeSecret, Overflow, ReasonDialog, Status, useCursor, useRows } from "./AdminControls";
+import { ActionDialog, CursorPager, expiryZoneHelp, OneTimeSecret, Overflow, ReasonDialog, useCursor } from "./AdminControls";
 import { KeysDialog } from "./KeysDialog";
 import { allowedResources, ScopesEditor } from "./ScopesEditor";
 
@@ -89,7 +92,7 @@ export function ServiceAccountsPage() {
     { key: "name", label: t("name"), render: account => <Overflow value={account.name} /> },
     { key: "accountType", label: t("accountType"), render: account => t(account.accountType === "Customer" ? "customer" : "internal") },
     { key: "status", label: t("status"), render: account =>
-      <Status label={t(account.isActive ? "active" : "revoked")} tone={account.isActive ? "notDetected" : "action"} /> },
+      <ToneBadge label={t(account.isActive ? "active" : "revoked")} tone={account.isActive ? "notDetected" : "action"} /> },
     { key: "actions", label: t("actions"), render: account => <Stack direction="row">
       <Button aria-label={rowLabel(t("keys"), account.code)} onClick={() => setKeys(account)}>{t("keys")}</Button>
       {account.isActive && <>

@@ -3,9 +3,10 @@ import { Button, Stack, TextField } from "@mui/material";
 import { CsvExportButton } from "../../components/lab/CsvExportButton";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
+import { useRows } from "../../hooks/useRows";
 import { useTranslation } from "../../i18n";
 import { publicApiService, type AccessEntry } from "../../services/publicApiService";
-import { CursorPager, Overflow, useCursor, useRows, utcTime } from "./AdminControls";
+import { CursorPager, Overflow, useCursor, utcTime } from "./AdminControls";
 
 export function AccessLogPage() {
   const { t } = useTranslation("publicApi");

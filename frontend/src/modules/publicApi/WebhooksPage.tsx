@@ -2,12 +2,14 @@ import { useCallback, useState } from "react";
 import { Alert, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { SectionTitle } from "../../components/SectionTitle";
+import { ToneBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
+import { useRows } from "../../hooks/useRows";
 import { useTranslation } from "../../i18n";
 import { publicApiService, webhookEvents, type Delivery, type WebhookSettings, type WebhookSubscription } from "../../services/publicApiService";
-import { ActionDialog, CursorPager, OneTimeSecret, Overflow, Status, useCursor, useRows, utcTime } from "./AdminControls";
+import { ActionDialog, CursorPager, OneTimeSecret, Overflow, useCursor, utcTime } from "./AdminControls";
 
 function isHttps(value: string) {
   try {
@@ -95,7 +97,7 @@ export function WebhooksPage() {
     { key: "events", label: t("events"), render: row =>
       <Overflow value={row.events.map(event => t(`webhookEvents.${webhookEvents.indexOf(event)}`, { defaultValue: event })).join(", ")} /> },
     { key: "status", label: t("status"), render: row => <>
-      <Status label={t(!row.isActive ? "inactive" : row.pausedAtUtc ? "paused" : "active")}
+      <ToneBadge label={t(!row.isActive ? "inactive" : row.pausedAtUtc ? "paused" : "active")}
         tone={!row.isActive ? "info" : row.pausedAtUtc ? "action" : "notDetected"} />
       {row.pausedAtUtc && <Typography variant="body2" sx={{ minWidth: 260 }}>{t("pauseReason", { time: utcTime(row.pausedAtUtc) })}</Typography>}
       {row.consecutiveFailuresSinceUtc &&
@@ -110,7 +112,7 @@ export function WebhooksPage() {
   const deliveryColumns: DetailColumn<Delivery>[] = [
     { key: "deliveryId", label: t("deliveryId"), render: row => <Overflow mono value={row.deliveryId} /> },
     { key: "event", label: t("event"), render: row => t(`webhookEvents.${webhookEvents.indexOf(row.event)}`, { defaultValue: row.event }) },
-    { key: "status", label: t("status"), render: row => <Status label={t(`deliveryStatus.${row.status}`)}
+    { key: "status", label: t("status"), render: row => <ToneBadge label={t(`deliveryStatus.${row.status}`)}
       tone={row.status === "Delivered" ? "notDetected" : row.status === "Failed" ? "action" : "pending"} /> },
     { key: "attempts", label: t("attempts"), render: row => row.attempts },
     { key: "timeUtc", label: t("timeUtc"), render: row => utcTime(row.createdAtUtc) },

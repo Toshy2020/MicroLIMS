@@ -5,7 +5,7 @@ import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { erpService, type ExpectedSample } from "../../../services/erpService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
-import { CustomerSelect } from "../../publicApi/AdminControls";
+import { CustomerSelect } from "../../../components/CustomerPicker";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import type { CreatedSampleRef, NamedOption } from "../types/receivingTypes";
 

@@ -42,7 +42,8 @@ import { PastePreviewDialog } from "../../../components/entry/PastePreviewDialog
 import type { PasteAcceptedRow, PasteColumn, PastePlan } from "../../../components/entry/PastePreviewDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { CustomerPicker, useRows } from "../../publicApi/AdminControls";
+import { CustomerPicker } from "../../../components/CustomerPicker";
+import { useRows } from "../../../hooks/useRows";
 import { publicApiService } from "../../../services/publicApiService";
 import { getChoiceColumnLabels, getPasteableColumns, isPasteableKey } from "./receivingPaste";
 

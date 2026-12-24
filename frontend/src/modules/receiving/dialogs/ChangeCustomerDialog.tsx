@@ -5,7 +5,8 @@ import { useTranslation } from "../../../i18n";
 import { publicApiService } from "../../../services/publicApiService";
 import type { QaApproval } from "../../../services/erpService";
 import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
-import { ActionDialog, CustomerSelect } from "../../publicApi/AdminControls";
+import { CustomerSelect } from "../../../components/CustomerPicker";
+import { ActionDialog } from "../../publicApi/AdminControls";
 import type { SampleRecord } from "../types/receivingTypes";
 
 export function ChangeCustomerDialog({ sample, onClose, onSaved }: {

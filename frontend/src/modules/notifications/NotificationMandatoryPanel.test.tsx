@@ -195,7 +195,8 @@ describe("NotificationMandatoryPanel", () => {
 
     renderPanel([PERMISSIONS.NOTIFICATIONS_CONFIGURE]);
 
-    await screen.findByRole("switch", { name: "Out-of-specification raised mandatory" });
+    // Save needs a change.
+    await user.click(await screen.findByRole("switch", { name: "Sample approved mandatory" }));
     await user.click(screen.getByRole("button", { name: "Save mandatory types" }));
 
     const alert = await screen.findByRole("alert");

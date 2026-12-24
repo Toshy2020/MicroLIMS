@@ -3,6 +3,7 @@ import { Paper, Typography, Box, Alert } from "@mui/material";
 import { PageHeader } from "../components/PageHeader";
 import { SectionTitle } from "../components/SectionTitle";
 import { DialogBodySkeleton } from "../components/DialogBodySkeleton";
+import { DraftGuard } from "../components/DraftGuard";
 import { authenticationService } from "../modules/authentication/services/authenticationService";
 import { ProfileSecuritySection } from "../modules/authentication/components/ProfileSecuritySection";
 import { CurrentUserInfo } from "../modules/authentication/types/authTypes";
@@ -29,6 +30,8 @@ export function ProfilePage() {
   const [info, setInfo] = useState<CurrentUserInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prefsRefreshKey, setPrefsRefreshKey] = useState(0);
+  const [prefsDirty, setPrefsDirty] = useState(false);
+  const [mandatoryDirty, setMandatoryDirty] = useState(false);
 
   useEffect(() => {
     authenticationService.me().then(setInfo).catch(() => setError(t("profile.loadFailed")));
@@ -49,8 +52,13 @@ export function ProfilePage() {
         <Field label={t("profile.passwordLastChanged")} value={info.passwordChangedAt ? <Ltr>{formatDateTimeWithTimeZone(info.passwordChangedAt)}</Ltr> : t("profile.never")} />
       </Paper>
       <ProfileSecuritySection />
-      <NotificationPreferences refreshKey={prefsRefreshKey} />
-      <NotificationMandatoryPanel onSaved={() => setPrefsRefreshKey((n) => n + 1)} />
+      <NotificationPreferences refreshKey={prefsRefreshKey} onDirtyChange={setPrefsDirty} />
+      <NotificationMandatoryPanel
+        onSaved={() => setPrefsRefreshKey((n) => n + 1)}
+        onDirtyChange={setMandatoryDirty}
+      />
+      {/* One guard for both panels: the router allows only one blocker at a time. */}
+      <DraftGuard dirty={prefsDirty || mandatoryDirty} />
     </>
   );
 }

@@ -109,7 +109,7 @@ Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; 
 | 1a | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead; `AdminControls.tsx` moves with 1c/1d) admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
 | 1b | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead) users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
 | 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d **customers DONE 2026-12-24** · 1e **errorMonitoring DONE 2026-12-24** | Hydrogen | N (A for customers ERP retry) |
-| 2a-f | notifications (header unread badge N9) · messages · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
+| 2a-f | **notifications page and settings DONE 2026-12-24** (header unread badge N9 still open) · messages · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
 | 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
 | 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |
 | 5 | inventory (remove 3-level dialog nesting) | Hydrogen | A + N |
@@ -252,6 +252,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G95 two rules pinned as they were on users and roles (rows 52, 53) | **Done 2026-12-24** (user OK) | Administrator recovery needs a real reason and sends it trimmed. `RoleDetailPage` marks the codes a QA or R&D Manager role may not hold; one the role already holds stays ticked so it can be removed. The two "GMP RISK (pinned)" tests now test the fixed rule. |
 | G96 customers: reactivation, version check and reason | **DONE 2026-12-24** (approved by the user; built by Sonnet, reviewed by the lead) | Inactive customers can be reactivated. `PUT /customers/{id}` refuses a stale version with 409. Edit, deactivate and reactivate need a reason (1-1000 characters), kept on the audit row; create does not. Migration changes the model snapshot only. |
 | G97 error monitoring: a severity override or reopen asks for no reason or confirmation, and no action sends a record version (found in W5-3.1e; pre-existing) | Low; operational data, not a GxP record. Needs backend work if wanted | `IncidentRowDetail.tsx`, `ErrorMonitoringService.ts` |
+| G98 `RegisterTable`: every row is a tab stop when `onRowClick` is set, also rows that do nothing (found in W5-3.2a) | Shared table, small | Needs a per-row "clickable" option; a notification row now has two tab stops (row and title). |
 
 ## 7. Risks specific to this split
 

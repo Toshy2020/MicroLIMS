@@ -1,5 +1,5 @@
 {
-  "total": 738,
+  "total": 737,
   "modules": {
     "components": 17,
     "modules/admin": 10,
@@ -15,7 +15,6 @@
     "modules/laboratoryConfiguration": 197,
     "modules/messages": 2,
     "modules/navigation": 12,
-    "modules/notifications": 1,
     "modules/reports": 40,
     "modules/roles": 1,
     "modules/testingWorkspace": 300,

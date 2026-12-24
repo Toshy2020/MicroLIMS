@@ -10,18 +10,15 @@ import {
   Select,
   Stack,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography
 } from "@mui/material";
 import { toast } from "sonner";
 import { i18n, useTranslation } from "../../i18n";
 import { useOptionalAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
+import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
+import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { type LaboratorySection, laboratorySectionService } from "../../services/laboratorySectionService";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { getFieldErrors } from "../../utils/fieldErrors";
@@ -29,9 +26,11 @@ import { type MandatoryNotificationTypeDto, notificationService } from "./servic
 
 interface NotificationMandatoryPanelProps {
   onSaved?: () => void;
+  // Told whether there are unsaved choices, so the page can guard leaving.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPanelProps) {
+export function NotificationMandatoryPanel({ onSaved, onDirtyChange }: NotificationMandatoryPanelProps) {
   const { t } = useTranslation("notifications");
   const auth = useOptionalAuth();
   const canConfigure = Boolean(auth?.permissions.includes(PERMISSIONS.NOTIFICATIONS_CONFIGURE));
@@ -53,6 +52,33 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingSectionId, setPendingSectionId] = useState<number | null>(null);
+
+  const dirty =
+    items !== null && items.some((item) => item.mandatory !== selectedTypes.includes(item.type));
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  // The previous section's rows go with it, so nothing of it counts as unsaved.
+  const openSection = (sectionId: number) => {
+    setItems(null);
+    setSelectedTypes([]);
+    setSelectedSectionId(sectionId);
+  };
+  const discardGuard = useDiscardGuard(dirty, () => {
+    if (pendingSectionId !== null) openSection(pendingSectionId);
+  });
+  const changeSection = (sectionId: number) => {
+    if (!dirty) {
+      openSection(sectionId);
+      return;
+    }
+    setPendingSectionId(sectionId);
+    discardGuard.requestClose();
+  };
 
   useEffect(() => {
     if (!canConfigure) return;
@@ -127,7 +153,7 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
   };
 
   const handleSave = async () => {
-    if (typeof selectedSectionId !== "number" || saving) return;
+    if (typeof selectedSectionId !== "number" || saving || !dirty) return;
     setSaving(true);
     setSaveError(null);
 
@@ -147,6 +173,42 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
       setSaving(false);
     }
   };
+
+  const columns: DetailColumn<MandatoryNotificationTypeDto>[] = [
+    {
+      key: "type",
+      label: t("mandatory.colType"),
+      rowHeader: true,
+      render: (item) => (
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          {item.title}
+        </Typography>
+      )
+    },
+    {
+      key: "reason",
+      label: t("mandatory.colReason"),
+      render: (item) =>
+        selectedTypes.includes(item.type) && selectedSection ? (
+          <ToneBadge tone="info" wrap label={t("mandatory.forSection", { section: selectedSection.sectionName })} />
+        ) : (
+          <MetaBadge label={t("mandatory.optional")} />
+        )
+    },
+    {
+      key: "mandatory",
+      label: t("mandatory.colMandatory"),
+      align: "end",
+      render: (item) => (
+        <Switch
+          checked={selectedTypes.includes(item.type)}
+          disabled={saving}
+          onChange={() => toggleType(item.type)}
+          slotProps={{ input: { "aria-label": t("mandatory.switchLabel", { title: item.title }) } }}
+        />
+      )
+    }
+  ];
 
   return (
     <Paper component="section" aria-labelledby={headingId} sx={{ p: 2.5, maxWidth: 760, mb: 2 }}>
@@ -200,7 +262,7 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
               label={t("mandatory.sectionField")}
               value={selectedSectionId}
               disabled={saving}
-              onChange={(event) => setSelectedSectionId(Number(event.target.value))}
+              onChange={(event) => changeSection(Number(event.target.value))}
             >
               {sections.map((section) => (
                 <MenuItem key={section.sectionId} value={section.sectionId}>
@@ -246,52 +308,18 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
                 </Alert>
               )}
 
-              <TableContainer>
-                <Table size="small" aria-label={t("mandatory.tableLabel")}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t("mandatory.colType")}</TableCell>
-                      <TableCell>{t("mandatory.colReason")}</TableCell>
-                      <TableCell align="right">{t("mandatory.colMandatory")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {items.map((item) => {
-                      const isMandatory = selectedTypes.includes(item.type);
-                      return (
-                        <TableRow key={item.type}>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                              {item.title}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="body2" color="text.secondary">
-                              {isMandatory && selectedSection
-                                ? t("mandatory.forSection", { section: selectedSection.sectionName })
-                                : t("mandatory.optional")}
-                            </Typography>
-                          </TableCell>
-                          <TableCell align="right">
-                            <Switch
-                              checked={isMandatory}
-                              disabled={saving}
-                              onChange={() => toggleType(item.type)}
-                              slotProps={{ input: { "aria-label": t("mandatory.switchLabel", { title: item.title }) } }}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <DetailTable
+                label={t("mandatory.tableLabel")}
+                columns={columns}
+                rows={items}
+                getRowId={(item) => item.type}
+              />
 
               <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 2 }}>
                 <Button
                   variant="contained"
                   onClick={handleSave}
-                  disabled={saving || typeof selectedSectionId !== "number"}
+                  disabled={saving || !dirty || typeof selectedSectionId !== "number"}
                 >
                   {saving ? t("actions.saving") : t("actions.saveMandatory")}
                 </Button>
@@ -300,6 +328,7 @@ export function NotificationMandatoryPanel({ onSaved }: NotificationMandatoryPan
           )}
         </>
       )}
+      {discardGuard.confirmation}
     </Paper>
   );
 }

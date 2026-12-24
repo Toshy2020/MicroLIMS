@@ -23,7 +23,8 @@
     "created": "Created"
   },
   "badge": {
-    "done": "Done"
+    "done": "Done",
+    "unread": "Unread"
   },
   "filters": {
     "searchPlaceholder": "Search notifications",
@@ -46,6 +47,7 @@
     "load": "Could not load notifications.",
     "loadTitle": "Could not load notifications",
     "loadDescription": "Try again or check your connection.",
+    "stale": "The list below may be out of date.",
     "markAllRead": "Could not mark all notifications as read.",
     "markRead": "Could not mark notification as read.",
     "sections": "Could not load your laboratory sections.",

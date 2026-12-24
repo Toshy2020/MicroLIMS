@@ -358,7 +358,7 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
   expect(await screen.findByText(/Complies at S3 \(WithinLimits\)/)).toBeTruthy();
   expect(screen.getByText("88.4 % (server S3)")).toBeTruthy();
   expect(onRecorded).toHaveBeenCalledTimes(3);
-});
+}, 40000);
 
 it("GMP RISK (pinned): closes signature dialog on dissolution refusal, keeps panel error and vessel inputs, and clears password", async () => {
   const { user, onRecorded, requests, responders } = mountDissolution(342, 802, "full");

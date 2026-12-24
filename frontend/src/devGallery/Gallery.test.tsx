@@ -100,6 +100,9 @@ describe("Developer state gallery", () => {
   });
 
   it("changes real theme, bench density, dir, and URL via gallery controls", async () => {
+    // One component is enough here (the first test draws them all): redrawing the whole gallery on every
+    // click took this test over its time limit on a slow machine.
+    window.history.replaceState(null, "", "/gallery.html?theme=light&density=office&dir=ltr&component=empty-state");
     const user = userEvent.setup();
     render(<GalleryApp />);
 
@@ -121,6 +124,7 @@ describe("Developer state gallery", () => {
     expect(window.location.search).toContain("theme=dark");
     expect(window.location.search).toContain("density=bench");
     expect(window.location.search).toContain("dir=rtl");
+    expect(window.location.search).toContain("component=empty-state");
 
     expect(document.documentElement.dir).toBe("rtl");
     expect(main.getAttribute("dir")).toBe("rtl");

@@ -48,6 +48,7 @@ export interface RegisterPhoneViewProps<T> {
   onPageChange: (nextZeroBasedPage: number) => void;
   onRowsPerPageChange: (nextSize: number) => void;
   menu: RowActionsMenuState<T> | null;
+  label?: string;
   menuId: string;
   menuActions: RegisterRowAction[];
   onCloseMenu: () => void;
@@ -83,6 +84,7 @@ export function RegisterPhoneView<T>({
   onPageChange,
   onRowsPerPageChange,
   menu,
+  label,
   menuId,
   menuActions,
   onCloseMenu,
@@ -148,7 +150,7 @@ export function RegisterPhoneView<T>({
       ) : rowsLength === 0 ? (
         <EmptyState title={empty.title} description={empty.description} action={empty.action} />
       ) : (
-        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+        <Box component="ul" aria-label={label} sx={{ listStyle: "none", m: 0, p: 0 }}>
           {paged.map((row) => (
             <RegisterPhoneCard
               key={getRowId(row)}

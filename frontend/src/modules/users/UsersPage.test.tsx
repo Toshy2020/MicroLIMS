@@ -97,7 +97,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason to unlock", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Unlock Account");
+    const dialog = await openAction("Unlock Account: janalyst");
     const unlock = within(dialog).getByRole("button", { name: "Unlock Account" }) as HTMLButtonElement;
     expect(unlock.disabled).toBe(true);
 
@@ -110,7 +110,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason for a profile edit and sends it", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Edit Profile");
+    const dialog = await openAction("Edit Profile: janalyst");
     const save = within(dialog).getByRole("button", { name: "Save Profile" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
 
@@ -124,7 +124,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason to force a password change", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Force Password Change at Next Login");
+    const dialog = await openAction("Force Password Change at Next Login: janalyst");
     const force = within(dialog).getByRole("button", { name: "Force Password Change" }) as HTMLButtonElement;
     expect(force.disabled).toBe(true);
 
@@ -137,7 +137,7 @@ describe("UsersPage reasons and signatures", () => {
   it("changes a role only after the reason and the signature password", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Change Role");
+    const dialog = await openAction("Change Role: janalyst");
     const change = within(dialog).getByRole("button", { name: "Change Role" }) as HTMLButtonElement;
     expect(change.disabled).toBe(true);
 
@@ -159,7 +159,7 @@ describe("UsersPage reasons and signatures", () => {
     const user = userEvent.setup();
     vi.mocked(UserService.changeRole).mockRejectedValue({ response: { data: { message: "Password verification failed. The signature was not applied." } } });
     renderPage();
-    const dialog = await openAction("Change Role");
+    const dialog = await openAction("Change Role: janalyst");
     await user.type(within(dialog).getByLabelText(/Reason for Change/), "Promotion");
     await user.click(within(dialog).getByRole("button", { name: "Change Role" }));
     await screen.findByText("Electronic Signature");
@@ -188,9 +188,9 @@ describe("UsersPage reasons and signatures", () => {
     await screen.findByText("Old Timer");
     expect(screen.queryByText("Jane Analyst")).toBeNull();
     expect(UserService.getAll).toHaveBeenCalledWith("inactive");
-    expect(screen.queryByRole("button", { name: "Change Role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change Role/ })).toBeNull();
 
-    const dialog = await openAction("Reactivate Account");
+    const dialog = await openAction("Reactivate Account: oldtimer");
     await user.type(within(dialog).getByLabelText(/Reason for Enabling/), "Returned from leave");
     await user.click(within(dialog).getByRole("button", { name: "Reactivate Account" }));
     await waitFor(() => expect(UserService.setStatus).toHaveBeenCalledWith(3, true, "Returned from leave"));

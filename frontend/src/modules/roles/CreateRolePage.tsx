@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Paper, TextField, Button, Stack, Typography, Alert, Box, Stepper, Step, StepLabel,
@@ -12,7 +12,7 @@ import { RoleService, RoleRecord, PermissionRecord, SodRules } from "./services/
 import { PermissionMatrix } from "./components/PermissionMatrix";
 import { useLoadFailures } from "../../hooks/useLoadFailures";
 import { Role as RoleType } from "../../contexts/AuthContext";
-import { LoadFailuresAlert } from "../../components/LoadErrorAlert";
+import { LoadErrorAlert, LoadFailuresAlert } from "../../components/LoadErrorAlert";
 import { formatRoleName } from "../../utils/userDisplay";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
@@ -49,16 +49,22 @@ export function CreateRolePage() {
 
   const { failed: failedLists, fail } = useLoadFailures();
 
+  const [rolesFailed, setRolesFailed] = useState(false);
+  const loadRoles = useCallback(() => {
+    setRolesFailed(false);
+    RoleService.getAll().then(setExistingRoles).catch(() => setRolesFailed(true));
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    RoleService.getAll().then(setExistingRoles).catch(fail("the existing roles"));
+    loadRoles();
     RoleService.getAllPermissions().then(setAllPermissions).catch(fail("the permission list"));
     RoleService.getSodRules().then(setSodRules).catch(fail("the segregation-of-duties rules"));
     RoleService.getQaForbiddenCodes(controller.signal)
       .then((codes) => { if (!controller.signal.aborted) setQaForbiddenCodes(codes); })
       .catch(() => { if (!controller.signal.aborted) fail("the QA-restricted permissions")(); });
     return () => controller.abort();
-  }, [fail]);
+  }, [fail, loadRoles]);
 
   const qaForbiddenSet = useMemo(
     () => ((baseType === "Qa" || baseType === "RdManager") ? new Set(qaForbiddenCodes) : undefined),
@@ -169,6 +175,7 @@ export function CreateRolePage() {
         {STEP_KEYS.map((key) => <Step key={key}><StepLabel>{t(`create.steps.${key}`)}</StepLabel></Step>)}
       </Stepper>
 
+      {rolesFailed && <LoadErrorAlert message={t("create.rolesLoadError")} onRetry={loadRoles} sx={{ mb: 2 }} />}
       <LoadFailuresAlert failed={failedLists} retryHint={t("common.retryHint")} sx={{ mb: 2 }} />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

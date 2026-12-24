@@ -3,6 +3,7 @@ import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { useTranslation } from "../../i18n";
+import { useDiscardGuard } from "./useDiscardGuard";
 
 interface Props {
   open: boolean;
@@ -26,13 +27,17 @@ export function TestActionDialog({ open, title, description, confirmLabel, addre
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ReactNode>(null);
+  // What has already been sent: closing after a successful run loses nothing.
+  const [sent, setSent] = useState({ reason: "", address: "" });
 
-  const close = () => { setReason(""); setAddress(""); setError(null); setOutcome(null); onClose(); };
+  const close = () => { setReason(""); setAddress(""); setSent({ reason: "", address: "" }); setError(null); setOutcome(null); onClose(); };
+  const guard = useDiscardGuard(reason !== sent.reason || address !== sent.address, close);
 
   const submit = async () => {
     setBusy(true); setError(null); setOutcome(null);
     try {
       setOutcome(await onSubmit(reason.trim(), address.trim()));
+      setSent({ reason, address });
     } catch (e) {
       setError(getErrorMessage(e, t("testAction.failed")));
     } finally {
@@ -41,33 +46,36 @@ export function TestActionDialog({ open, title, description, confirmLabel, addre
   };
 
   return (
-    <FloatingDialog
-      open={open}
-      onClose={close}
-      busy={busy}
-      maxWidth="xs"
-      title={title}
-      actions={
-        <>
-          <Button onClick={close} disabled={busy}>{tc("actions.close")}</Button>
-          <Button variant="contained" onClick={submit} disabled={busy || !reason.trim() || (addressLabel !== undefined && !address.trim())}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <Stack spacing={2} sx={{ pt: 1 }}>
-        <Typography variant="body2">{description}</Typography>
-        {addressLabel && (
-          <TextField label={addressLabel} type="email" size="small" value={address} onChange={(e) => setAddress(e.target.value)} />
-        )}
-        <TextField
-          label={t("common.reason")} size="small" required multiline minRows={2} value={reason}
-          onChange={(e) => setReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
-        />
-        {error && <Alert severity="error">{error}</Alert>}
-        {outcome}
-      </Stack>
-    </FloatingDialog>
+    <>
+      <FloatingDialog
+        open={open}
+        onClose={guard.requestClose}
+        busy={busy}
+        maxWidth="xs"
+        title={title}
+        actions={
+          <>
+            <Button onClick={guard.requestClose} disabled={busy}>{tc("actions.close")}</Button>
+            <Button variant="contained" onClick={submit} disabled={busy || !reason.trim() || (addressLabel !== undefined && !address.trim())}>
+              {confirmLabel}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography variant="body2">{description}</Typography>
+          {addressLabel && (
+            <TextField label={addressLabel} type="email" size="small" value={address} onChange={(e) => setAddress(e.target.value)} />
+          )}
+          <TextField
+            label={t("common.reason")} size="small" required multiline minRows={2} value={reason}
+            onChange={(e) => setReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
+          />
+          {error && <Alert severity="error">{error}</Alert>}
+          {outcome}
+        </Stack>
+      </FloatingDialog>
+      {guard.confirmation}
+    </>
   );
 }

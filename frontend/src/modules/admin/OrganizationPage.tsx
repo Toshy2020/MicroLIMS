@@ -14,7 +14,7 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge } from "../../components/StatusBadge";
-import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
+import { DetailTable, EmptyState, FormDialog, RegisterTable, type DetailColumn, type RegisterColumn } from "../../components/lab";
 import { useDiscardGuard } from "./useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
@@ -243,11 +243,11 @@ export function OrganizationPage() {
     }
   ];
 
-  const userColumns: DetailColumn<UserRecord>[] = [
+  const userColumns: RegisterColumn<UserRecord>[] = [
     { key: "user", label: t("common.user"), render: (u) => <>{u.fullName} <Typography component="span" variant="caption" color="text.secondary">@{u.username}</Typography></> },
     { key: "role", label: t("common.role"), render: (u) => u.role?.name ?? "" },
     {
-      key: "memberships", label: t("org.departmentsAndSections"), align: "end",
+      key: "memberships", label: t("org.departmentsAndSections"), align: "right",
       render: (u) => <Button size="small" aria-label={t("org.editMembershipsOf", { username: u.username })} onClick={() => setMembershipUser(u)}>{t("org.editMemberships")}</Button>
     }
   ];
@@ -302,7 +302,7 @@ export function OrganizationPage() {
       {canManageUsers && usersFailed ? (
         <LoadErrorAlert message={t("org.usersLoadError")} onRetry={() => setUsersAttempt((n) => n + 1)} />
       ) : canManageUsers ? (
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Box>
           <TextField
             size="small"
             label={t("org.findUser")}
@@ -310,15 +310,15 @@ export function OrganizationPage() {
             onChange={(e) => setUserFilter(e.target.value)}
             sx={{ mb: 2, minWidth: 260 }}
           />
-          <DetailTable
+          <RegisterTable
             label={t("org.membershipsTable")}
+            scrollableRegionLabel={t("org.membershipsTable")}
             columns={userColumns}
             rows={visibleUsers}
             getRowId={(u) => u.id}
-            emptyTitle={t("org.noUsers")}
-            hover={false}
+            empty={{ title: t("org.noUsers") }}
           />
-        </Paper>
+        </Box>
       ) : (
         <Alert severity="info">{t("org.needsPermission")}</Alert>
       )}

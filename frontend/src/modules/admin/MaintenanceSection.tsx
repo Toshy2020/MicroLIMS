@@ -9,6 +9,7 @@ import { AnnouncementAlert, MaintenanceNotice } from "../../components/SystemSta
 import { useSystemStatus } from "../../contexts/SystemStatusContext";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
 import { useTranslation } from "../../i18n";
+import { useDiscardGuard } from "./useDiscardGuard";
 
 export const MAINTENANCE_KEYS = {
   mode: "System.MaintenanceMode",
@@ -58,6 +59,7 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
   const anyTextChange = messageChanged || bannerChanged || severityChanged;
 
   const closeToggle = () => { setToggleOpen(false); setSigning(false); };
+  const toggleGuard = useDiscardGuard(toggleReason !== "", closeToggle);
 
   const confirmToggle = async (password?: string) => {
     try {
@@ -159,12 +161,12 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
 
       <FloatingDialog
         open={toggleOpen}
-        onClose={closeToggle}
+        onClose={toggleGuard.requestClose}
         maxWidth="xs"
         title={maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
         actions={
           <>
-            <Button onClick={closeToggle}>{tc("actions.cancel")}</Button>
+            <Button onClick={toggleGuard.requestClose}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={() => { setToggleError(null); setSigning(true); }} disabled={!toggleReason.trim()}>
               {t("settings.continueToSign")}
             </Button>
@@ -184,6 +186,7 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
           {toggleError && <Alert severity="error">{toggleError}</Alert>}
         </Stack>
       </FloatingDialog>
+      {toggleGuard.confirmation}
 
       <SignatureDialog
         open={signing}

@@ -6,12 +6,15 @@
     "reasonPlaceholder": "Mandatory administrative justification",
     "justificationPlaceholder": "Mandatory justification",
     "active": "Active",
+    "unavailable": "Unavailable",
     "disabled": "Disabled"
   },
   "list": {
     "title": "Roles",
     "subtitle": "System Administrator, Section Head, Reviewer, Analyst, QC Manager, Quality Assurance, and any custom roles.",
     "searchPlaceholder": "Search by role name...",
+    "loadError": "The roles could not be loaded.",
+    "usersLoadError": "The member counts could not be loaded.",
     "searchLabel": "Search by role name",
     "create": "Create Role",
     "columns": {
@@ -33,6 +36,7 @@
     "title": "Create Role",
     "subtitle": "Define a new role's identity, base type, and granted permissions.",
     "breadcrumb": "New role",
+    "rolesLoadError": "The existing roles could not be loaded.",
     "steps": {
       "name": "Name",
       "baseType": "Base Type",
@@ -87,6 +91,7 @@
     "assignedUsers": "Assigned Users",
     "assignedUsersCount": "Assigned Users ({{count}})",
     "usersLoadFailed": "The users holding this role could not be loaded.",
+    "usersUnavailable": "The member list is unavailable without permission to manage users.",
     "noUsers": "No users currently hold this role.",
     "deleteTitle": "Delete Role",
     "continueToSign": "Continue to Sign",

@@ -222,12 +222,12 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     await screen.findByText("Jane Analyst");
 
     // Own row change role button is disabled and sends zero writes
-    const ownDisabledBtn = screen.getByRole("button", { name: "System Administrators cannot change their own role" });
+    const ownDisabledBtn = screen.getByRole("button", { name: "System Administrators cannot change their own role: admin.actor" });
     expect(ownDisabledBtn).toHaveProperty("disabled", true);
     expect(ctx.writes).toStrictEqual([]);
 
     // Open Change Role for target user (id: 2)
-    await ctx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     const roleDialog = within(await screen.findByRole("dialog", { name: /Change Role/ }));
 
     // Select Reviewer role first so disabled state isolates whitespace-only reason check
@@ -310,7 +310,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     // First: await GET /signature-meanings resolving without UserRoleChanged before asserting blocked Sign
     const missingCtx = mountUsersPage({ meanings: {}, deferMeaning: true });
     await screen.findByText("Jane Analyst");
-    await missingCtx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await missingCtx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     await missingCtx.user.type(
       within(await screen.findByRole("dialog", { name: /Change Role/ })).getByRole("textbox", { name: /Reason for Change/ }),
       "Valid reason"
@@ -346,7 +346,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     const refusalText = "System Administrators cannot modify their own role.";
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
-    await ctx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     await ctx.user.type(
       within(await screen.findByRole("dialog", { name: /Change Role/ })).getByRole("textbox", { name: /Reason for Change/ }),
       "Keep role reason"
@@ -489,7 +489,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(typeof UserService.updateEmail).toBe("function");
 
     // Row 2 has version: 7 -> sends quoted If-Match: "7"
-    await ctx.user.click(screen.getAllByRole("button", { name: "Edit Profile" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Edit Profile: janalyst" }));
     await screen.findByRole("dialog", { name: /Edit Profile/ });
 
     await ctx.user.clear(within(screen.getByRole("dialog", { name: /Edit Profile/ })).getByRole("textbox", { name: /^Email/ }));
@@ -547,7 +547,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(await within(screen.getByRole("table")).findByText("jane.updated@example.com")).toBeTruthy();
 
     // Row 3 has version: undefined -> omits If-Match; 501-char reason hits server AdminActionReason.Require refusal
-    await ctx.user.click(screen.getAllByRole("button", { name: "Edit Profile" })[2]);
+    await ctx.user.click(screen.getByRole("button", { name: "Edit Profile: noversion" }));
     await screen.findByRole("dialog", { name: /Edit Profile/ });
     const reason501 = "r".repeat(501);
     await ctx.user.click(
@@ -641,10 +641,10 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await screen.findByText("Jane Analyst");
 
     // Own disable button disabled
-    expect(screen.getByRole("button", { name: "System Administrators cannot disable their own account" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "System Administrators cannot disable their own account: admin.actor" })).toHaveProperty("disabled", true);
 
     // 1. Unlock account -> PUT /users/2/unlock
-    await ctx.user.click(screen.getByRole("button", { name: "Unlock Account" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Unlock Account: janalyst" }));
     await screen.findByRole("dialog", { name: "Unlock User Account" });
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("textbox"), "   ");
     expect(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("button", { name: "Unlock Account" })).toHaveProperty(
@@ -683,7 +683,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(within(screen.getByRole("table")).queryByText("Account Locked")).toBeNull());
 
     // 2. Email password reset -> POST /users/2/password-reset
-    await ctx.user.click(screen.getAllByRole("button", { name: "Reset Password via Email" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Reset Password via Email: janalyst" }));
     await screen.findByRole("dialog", { name: "Initiate Email Password Reset" });
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("textbox"), "   ");
     expect(
@@ -726,7 +726,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(ctx.gets.slice(getsBeforeResetSuccess).some((g) => g.url === "/users")).toBe(true));
 
     // 3. Force password change -> PUT /users/2/force-password-change
-    await ctx.user.click(screen.getAllByRole("button", { name: "Force Password Change at Next Login" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Force Password Change at Next Login: janalyst" }));
     await screen.findByRole("dialog", { name: "Force Password Change" });
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("textbox"), "   ");
     expect(
@@ -767,7 +767,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(await within(screen.getByRole("table")).findByText("Must Change Password")).toBeTruthy();
 
     // 4. Disable account -> PUT /users/2/status
-    await ctx.user.click(screen.getByRole("button", { name: "Disable Account" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Disable Account: janalyst" }));
     await screen.findByRole("dialog", { name: "Disable User Account" });
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("textbox"), "   ");
     expect(
@@ -813,7 +813,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
-    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery: janalyst" }));
     await screen.findByRole("dialog", { name: "Administrator-Assisted Password Recovery" });
 
     // Empty string keeps Generate disabled, but whitespace enables it
@@ -896,7 +896,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
-    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery: janalyst" }));
     const recoveryDialog = within(
       await screen.findByRole("dialog", { name: "Administrator-Assisted Password Recovery" })
     );
@@ -933,7 +933,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await screen.findByText("Jane Analyst");
 
     // 1. Revoke sessions -> POST /admin/users/2/sessions/revoke
-    await ctx.user.click(screen.getAllByRole("button", { name: "Sessions" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Sessions: janalyst" }));
     await within(await screen.findByRole("dialog", { name: "Sessions: janalyst" })).findByText("10.0.0.5");
 
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Sessions: janalyst" })).getByRole("textbox"), "   ");

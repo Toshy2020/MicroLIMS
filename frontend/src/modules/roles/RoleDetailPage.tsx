@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Paper, TextField, Button, Stack, Typography, Alert, Box,
-  List, ListItem, ListItemText, Divider
+  List, ListItem, ListItemText
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -15,7 +15,10 @@ import { RoleService, RoleDetail, PermissionRecord, SodRules } from "./services/
 import { UserService, UserRecord } from "../users/services/UserService";
 import { useLoadFailures } from "../../hooks/useLoadFailures";
 import { PermissionMatrix } from "./components/PermissionMatrix";
-import { LoadFailuresAlert } from "../../components/LoadErrorAlert";
+import { LoadErrorAlert, LoadFailuresAlert } from "../../components/LoadErrorAlert";
+import { LoadingSpinner } from "../../components/LoadingSpinner";
+import { useAuth } from "../../contexts/AuthContext";
+import { PERMISSIONS } from "../../routes/routes";
 import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
@@ -31,7 +34,12 @@ export function RoleDetailPage() {
 
   const [role, setRole] = useState<RoleDetail | null>(null);
   const [permissions, setPermissions] = useState<PermissionRecord[]>([]);
-  const [users, setUsers] = useState<UserRecord[]>([]);
+  // The member list is refused by the server without Users.Manage, so it is not asked for.
+  const { permissions: heldPermissions } = useAuth();
+  const canListUsers = Boolean(heldPermissions?.includes(PERMISSIONS.USERS_MANAGE));
+  const [users, setUsers] = useState<UserRecord[] | null>(null);
+  const [usersFailed, setUsersFailed] = useState(false);
+  const usersRequest = useRef(0);
   const [sodRules, setSodRules] = useState<SodRules | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -50,6 +58,15 @@ export function RoleDetailPage() {
 
   const { failed: failedLists, fail, reset: resetFailures } = useLoadFailures();
 
+  const loadUsers = () => {
+    if (!canListUsers) return;
+    const request = ++usersRequest.current;
+    setUsersFailed(false);
+    UserService.getAll()
+      .then((list) => { if (request === usersRequest.current) setUsers(list); })
+      .catch(() => { if (request === usersRequest.current) { setUsers(null); setUsersFailed(true); } });
+  };
+
   const load = () => {
     resetFailures();
     RoleService.getById(roleId).then((r) => {
@@ -59,14 +76,17 @@ export function RoleDetailPage() {
       setCheckedCodes(new Set(r.permissionCodes));
     }).catch(() => setMessage({ text: t("detail.loadError"), ok: false }));
     RoleService.getAllPermissions().then(setPermissions).catch(fail("the permission list"));
-    UserService.getAll().then(setUsers).catch(fail("the users holding this role"));
+    loadUsers();
     RoleService.getSodRules().then(setSodRules).catch(fail("the segregation-of-duties rules"));
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [roleId]);
+  // Reloads when the role changes; load is redefined each render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [roleId]);
 
-  const usersFailed = failedLists.includes("the users holding this role");
-  const assignedUsers = useMemo(() => users.filter((u) => u.roleId === roleId), [users, roleId]);
+  const assignedUsers = useMemo(() => (users ?? []).filter((u) => u.roleId === roleId), [users, roleId]);
+  // Unknown members are never reported as none.
+  const usersUnavailable = !canListUsers || usersFailed;
 
   // Unsaved edits, compared against the role as last loaded - drives the
   // sticky action bar so Save/Discard stay in reach below a long matrix.
@@ -172,7 +192,7 @@ export function RoleDetailPage() {
     return (
       <>
         <PageHeader title={t("detail.title")} />
-        {message && <Alert severity="error">{message.text}</Alert>}
+        {message && <LoadErrorAlert message={message.text} onRetry={() => { setMessage(null); load(); }} />}
       </>
     );
   }
@@ -182,14 +202,7 @@ export function RoleDetailPage() {
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/roles")} sx={{ mb: 1 }}>
         {t("common.backToRoles")}
       </Button>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          mb: 1
-        }}>
-        <PageHeader title={role.name} subtitle={t("detail.subtitle")} />
+      <PageHeader title={role.name} subtitle={t("detail.subtitle")}>
         {!role.isSystemRole && (
           <Button
             startIcon={<DeleteIcon />}
@@ -201,7 +214,7 @@ export function RoleDetailPage() {
             {deleting ? t("detail.deleting") : t("detail.deleteRole")}
           </Button>
         )}
-      </Stack>
+      </PageHeader>
       {message && <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message.text}</Alert>}
       <LoadFailuresAlert failed={failedLists} retryHint={t("common.retryHint")} sx={{ mb: 2 }} />
 
@@ -240,7 +253,7 @@ export function RoleDetailPage() {
       <Box
         sx={{
           position: "sticky", bottom: 0, zIndex: 2, mt: 3, py: 1.25, px: 2,
-          display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 1.5,
+          display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1.5,
           bgcolor: "background.paper", borderTop: "1px solid", borderColor: "divider"
         }}
       >
@@ -248,7 +261,7 @@ export function RoleDetailPage() {
           {isDirty ? t("detail.unsaved") : t("detail.noUnsaved")}
         </Typography>
         {isDirty && (
-          <TextField label={t("common.reasonForChange")} size="small" value={reason} onChange={(e) => setReason(e.target.value)} required sx={{ minWidth: 280 }} />
+          <TextField label={t("common.reasonForChange")} size="small" value={reason} onChange={(e) => setReason(e.target.value)} required sx={{ minWidth: { xs: "100%", sm: 280 } }} />
         )}
         <Button variant="outlined" color="inherit" onClick={handleDiscard} disabled={!isDirty || saving}>
           {t("detail.discard")}
@@ -258,25 +271,26 @@ export function RoleDetailPage() {
         </Button>
       </Box>
 
-      <SectionTitle>{usersFailed ? t("detail.assignedUsers") : t("detail.assignedUsersCount", { count: assignedUsers.length })}</SectionTitle>
+      <SectionTitle>{usersUnavailable || users === null ? t("detail.assignedUsers") : t("detail.assignedUsersCount", { count: assignedUsers.length })}</SectionTitle>
       <Paper>
-        {usersFailed ? (
-          <Typography sx={{ fontSize: 13, color: "error.main", p: 2 }}>{t("detail.usersLoadFailed")}</Typography>
+        {!canListUsers ? (
+          <Typography sx={{ fontSize: 13, color: "text.secondary", p: 2 }}>{t("detail.usersUnavailable")}</Typography>
+        ) : usersFailed ? (
+          <LoadErrorAlert message={t("detail.usersLoadFailed")} onRetry={loadUsers} />
+        ) : users === null ? (
+          <LoadingSpinner />
         ) : assignedUsers.length === 0 ? (
           <Typography sx={{ fontSize: 13, color: "text.secondary", p: 2 }}>{t("detail.noUsers")}</Typography>
         ) : (
           <List dense disablePadding>
             {assignedUsers.map((u, i) => (
-              <Box key={u.id}>
-                {i > 0 && <Divider />}
-                <ListItem>
-                  <ListItemText
-                    primary={u.fullName}
-                    secondary={`@${u.username}${u.email ? ` · ${u.email}` : ""}`}
-                  />
-                  <ToneBadge tone={u.isActive ? "notDetected" : "pending"} shape={u.isActive ? "done" : "ended"} label={u.isActive ? t("common.active") : t("common.disabled")} />
-                </ListItem>
-              </Box>
+              <ListItem key={u.id} divider={i < assignedUsers.length - 1}>
+                <ListItemText
+                  primary={u.fullName}
+                  secondary={`@${u.username}${u.email ? ` · ${u.email}` : ""}`}
+                />
+                <ToneBadge tone={u.isActive ? "notDetected" : "pending"} shape={u.isActive ? "done" : "ended"} label={u.isActive ? t("common.active") : t("common.disabled")} />
+              </ListItem>
             ))}
           </List>
         )}

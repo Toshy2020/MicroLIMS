@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Paper, TextField, Select, MenuItem, Button, Stack, Typography, Alert, Box,
-  Chip, Tooltip, Table, Tabs, Tab,
-  TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton
+  Chip, Tooltip, Tabs, Tab, IconButton, FormControl, InputLabel
 } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 import { Trans } from "react-i18next";
 import { toast } from "sonner";
-import { tableHeadSx } from "../../theme";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { Ltr } from "../../components/Ltr";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
@@ -32,7 +29,7 @@ import { RoleService, RoleRecord } from "../roles/services/RoleService";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
 import { serverMessage } from "../../utils/errorMessage";
-import { useLoadFailures } from "../../hooks/useLoadFailures";
+import { RegisterTable, type RegisterColumn } from "../../components/lab";
 import { UserSectionsDialog } from "./dialogs/UserSectionsDialog";
 import { UserSessionsDialog } from "./dialogs/UserSessionsDialog";
 import { ResetMfaDialog } from "./dialogs/ResetMfaDialog";
@@ -40,18 +37,18 @@ import { AssignHardwareTokenDialog } from "./dialogs/AssignHardwareTokenDialog";
 import DevicesIcon from "@mui/icons-material/Devices";
 import PhonelinkEraseIcon from "@mui/icons-material/PhonelinkErase";
 import HardwareIcon from "@mui/icons-material/Memory";
-import { LoadFailuresAlert } from "../../components/LoadErrorAlert";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import { getMfaStateDisplay } from "../../utils/mfaStateDisplay";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 
 export function UsersPage() {
-  const theme = useTheme();
   const { t } = useTranslation("users");
   const { t: tc } = useTranslation("common");
   const linkStateLabels = getLinkStateLabels(t);
   const { userId: currentUserId } = useAuth();
-  const [users, setUsers] = useState<UserRecord[]>([]);
+  // null until the list for the current tab has arrived.
+  const [users, setUsers] = useState<UserRecord[] | null>(null);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
 
   // New user form state
@@ -120,13 +117,31 @@ export function UsersPage() {
   const [resetMfaUser, setResetMfaUser] = useState<UserRecord | null>(null);
   const [assignTokenUser, setAssignTokenUser] = useState<UserRecord | null>(null);
 
-  // A failed load used to leave the user table (or the role picker) empty
-  // with no explanation.
-  const { failed: failedLists, fail, reset: resetFailures } = useLoadFailures();
-  const load = (which: "active" | "inactive" = view) => {
-    resetFailures();
-    UserService.getAll(which).then(setUsers).catch(fail("users"));
-    RoleService.getAll().then(setRoles).catch(fail("roles"));
+  // A failed load is shown with Retry, never as an empty list. Only the latest
+  // request may fill the page: a late answer belongs to the other tab.
+  const [usersFailed, setUsersFailed] = useState(false);
+  const [rolesFailed, setRolesFailed] = useState(false);
+  const usersRequest = useRef(0);
+  const rolesRequest = useRef(0);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const loadUsers = (which: "active" | "inactive" = viewRef.current) => {
+    const request = ++usersRequest.current;
+    setUsersFailed(false);
+    UserService.getAll(which)
+      .then((list) => { if (request === usersRequest.current) setUsers(list); })
+      .catch(() => { if (request === usersRequest.current) setUsersFailed(true); });
+  };
+  const loadRoles = () => {
+    const request = ++rolesRequest.current;
+    setRolesFailed(false);
+    RoleService.getAll()
+      .then((list) => { if (request === rolesRequest.current) setRoles(list); })
+      .catch(() => { if (request === rolesRequest.current) setRolesFailed(true); });
+  };
+  const load = (which: "active" | "inactive" = viewRef.current) => {
+    loadUsers(which);
+    loadRoles();
   };
 
   // Reloads on mount and when the Active/Inactive tab changes; load is redefined each render and only runs set-state calls.
@@ -391,10 +406,184 @@ export function UsersPage() {
     }
   };
 
+  // Every row action names the person it acts on.
+  const named = (u: UserRecord, action: string) => t("rowActions.named", { action, username: u.username });
+  const rowActionButtons = (u: UserRecord) => {
+    const isSelf = u.id === currentUserId;
+    if (view === "inactive") {
+      return (
+        <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
+          <Tooltip title={t("rowActions.reactivateAccount")}>
+            <IconButton aria-label={named(u, t("rowActions.reactivateAccount"))} size="small" color="success" onClick={() => openStatusDialog(u)}>
+              <BlockIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      );
+    }
+    return (
+      <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end", flexWrap: { xs: "wrap", sm: "nowrap" } }}>
+        <Tooltip title={t("rowActions.editProfile")}>
+          <IconButton aria-label={named(u, t("rowActions.editProfile"))} size="small" onClick={() => openEditProfile(u)}><EditIcon fontSize="small" /></IconButton>
+        </Tooltip>
+
+        <Tooltip title={t("rowActions.laboratorySections")}>
+          <IconButton aria-label={named(u, t("rowActions.laboratorySections"))} size="small" color="info" onClick={() => setSectionsUser(u)}>
+            <AccountTreeIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title={t("rowActions.sessions")}>
+          <IconButton aria-label={named(u, t("rowActions.sessions"))} size="small" onClick={() => setSessionsUser(u)}>
+            <DevicesIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title={isSelf ? t("rowActions.cannotChangeOwnRole") : t("rowActions.changeRole")}>
+          <span>
+            <IconButton aria-label={named(u, isSelf ? t("rowActions.cannotChangeOwnRole") : t("rowActions.changeRole"))} size="small" color="primary" disabled={isSelf} onClick={() => openChangeRole(u)}>
+              <PersonOutlineIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+
+        <Tooltip title={isSelf && u.isActive ? t("rowActions.cannotDisableOwnAccount") : (u.isActive ? t("rowActions.disableAccount") : t("rowActions.enableAccount"))}>
+          <span>
+            <IconButton aria-label={named(u, isSelf && u.isActive ? t("rowActions.cannotDisableOwnAccount") : (u.isActive ? t("rowActions.disableAccount") : t("rowActions.enableAccount")))} size="small" color={u.isActive ? "error" : "success"} disabled={isSelf && u.isActive} onClick={() => openStatusDialog(u)}>
+              <BlockIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+
+        {u.isLocked && (
+          <Tooltip title={t("rowActions.unlockAccount")}>
+            <IconButton aria-label={named(u, t("rowActions.unlockAccount"))} size="small" color="warning" onClick={() => openUnlockDialog(u)}><LockOpenIcon fontSize="small" /></IconButton>
+          </Tooltip>
+        )}
+
+        <Tooltip title={t("rowActions.resetPasswordEmail")}>
+          <IconButton aria-label={named(u, t("rowActions.resetPasswordEmail"))} size="small" color="secondary" onClick={() => openResetDialog(u)}><LockResetIcon fontSize="small" /></IconButton>
+        </Tooltip>
+
+        <Tooltip title={isSelf ? t("rowActions.cannotRecoverOwnAccount") : (!u.isActive ? t("rowActions.enableFirstRecovery") : t("rowActions.adminRecovery"))}>
+          <span>
+            <IconButton aria-label={named(u, isSelf ? t("rowActions.cannotRecoverOwnAccount") : (!u.isActive ? t("rowActions.enableFirstRecovery") : t("rowActions.adminRecovery")))} size="small" color="warning" disabled={isSelf || !u.isActive} onClick={() => openAdminRecoveryDialog(u)}>
+              <KeyIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+
+        <Tooltip title={t("rowActions.forcePasswordChange")}>
+          <IconButton aria-label={named(u, t("rowActions.forcePasswordChange"))} size="small" color="info" onClick={() => openForcePwdDialog(u)}><SecurityIcon fontSize="small" /></IconButton>
+        </Tooltip>
+
+        {u.signInMethod === "Directory" && (
+          <Tooltip title={t("rowActions.relinkCompany")}>
+            <IconButton aria-label={t("rowActions.relinkCompanyFor", { username: u.username })} size="small" color="warning" onClick={() => setRelinkUser(u)}>
+              <LinkIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {!isSelf && (
+          <>
+            <Tooltip title={t("rowActions.resetSecondFactor")}>
+              <IconButton
+                aria-label={t("rowActions.resetSecondFactorFor", { username: u.username })}
+                size="small"
+                color="error"
+                onClick={() => setResetMfaUser(u)}
+              >
+                <PhonelinkEraseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={t("rowActions.assignHardwareToken")}>
+              <IconButton
+                aria-label={t("rowActions.assignHardwareTokenFor", { username: u.username })}
+                size="small"
+                color="primary"
+                onClick={() => setAssignTokenUser(u)}
+              >
+                <HardwareIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      </Stack>
+    );
+  };
+
+  const userColumns: RegisterColumn<UserRecord>[] = [
+    {
+      key: "user", label: t("list.columns.user"),
+      render: (u) => (
+        <>
+          <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{u.fullName}</Typography>
+          <Typography component="div" sx={{ color: "text.secondary", fontSize: 12 }}>@{u.username} {u.id === currentUserId && <Chip label={t("list.youBadge")} size="small" color="primary" variant="outlined" sx={{ height: 20, fontSize: 12 }} />}</Typography>
+        </>
+      )
+    },
+    {
+      key: "email", label: t("list.columns.email"),
+      render: (u) => (
+        <Typography sx={{ fontSize: 13, fontStyle: u.email ? "normal" : "italic", color: u.email ? "text.primary" : "text.secondary" }}>
+          {u.email ?? t("list.noEmail")}
+        </Typography>
+      )
+    },
+    { key: "role", label: t("list.columns.role"), render: (u) => <MetaBadge label={u.role?.name ?? t("list.noRole")} /> },
+    {
+      key: "signIn", label: t("list.columns.signIn"),
+      render: (u) => (
+        <>
+          <Typography sx={{ fontSize: 13 }}>{u.signInMethod === "Directory" ? t("fields.directoryLogin") : t("fields.localLogin")}</Typography>
+          {u.signInMethod === "Directory" && (
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{u.linkState ? (linkStateLabels[u.linkState] ?? u.linkState) : t("linkState.unknown")}</Typography>
+          )}
+          {u.isEmergencyAccount && <Box sx={{ mt: 0.5 }}><ToneBadge tone="action" icon={null} label={t("fields.emergencyAccount")} /></Box>}
+        </>
+      )
+    },
+    {
+      key: "status", label: t("list.columns.status"),
+      render: (u) => (u.isActive
+        ? <ToneBadge tone="notDetected" label={t("list.statusActive")} />
+        : <ToneBadge tone="detected" shape="ended" label={t("list.statusDisabled")} />)
+    },
+    {
+      key: "security", label: t("list.columns.securityPassword"),
+      render: (u) => (
+        <Stack direction="column" spacing={0.5}>
+          {u.isLocked && <Box><ToneBadge tone="action" label={t("list.accountLocked")} /></Box>}
+          {u.mustChangePassword && <Box><ToneBadge tone="info" label={t("list.mustChangePassword")} /></Box>}
+          {!u.isLocked && !u.mustChangePassword && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("list.securityNormal")}</Typography>}
+        </Stack>
+      )
+    },
+    {
+      key: "secondFactor", label: t("list.columns.secondFactor"),
+      render: (u) => {
+        const mfaDisplay = getMfaStateDisplay(u.mfaState, tc);
+        return mfaDisplay
+          ? <ToneBadge tone={mfaDisplay.tone} shape={mfaDisplay.shape} label={mfaDisplay.label} />
+          : <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>—</Typography>;
+      }
+    },
+    {
+      key: "lastLogin", label: t("list.columns.lastLogin"),
+      render: (u) => (
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          {u.lastLoginAt ? formatDateTimeWithTimeZone(u.lastLoginAt) : t("list.neverLoggedIn")}
+        </Typography>
+      )
+    },
+    { key: "actions", label: t("list.columns.actions"), align: "right", render: rowActionButtons }
+  ];
+
   return (
     <>
       <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} />
-      <LoadFailuresAlert failed={failedLists} retryHint={t("page.retryHint")} sx={{ mb: 2 }} />
+      {rolesFailed && <LoadErrorAlert message={t("create.rolesLoadError")} onRetry={loadRoles} sx={{ mb: 2 }} />}
       <SectionTitle>{t("create.sectionTitle")}</SectionTitle>
       <Paper sx={{ p: 2.5, mb: 3 }}>
         <Box
@@ -460,17 +649,21 @@ export function UsersPage() {
               fullWidth
             />
           )}
-          <Select
-            size="small"
-            displayEmpty
-            value={roleId}
-            onChange={(e) => setRoleId(e.target.value)}
-            fullWidth
-            inputProps={{ "aria-label": t("fields.role") }}
-          >
-            <MenuItem value=""><em>{t("create.selectRole")}</em></MenuItem>
-            {roles.map((r) => <MenuItem key={r.id} value={r.id}>{r.name}</MenuItem>)}
-          </Select>
+          <FormControl size="small" fullWidth>
+            <InputLabel id="create-role-label" shrink>{t("fields.role")}</InputLabel>
+            <Select
+              labelId="create-role-label"
+              label={t("fields.role")}
+              notched
+              displayEmpty
+              value={roleId}
+              onChange={(e) => setRoleId(e.target.value)}
+              SelectDisplayProps={{ "aria-labelledby": "create-role-label" }}
+            >
+              <MenuItem value=""><em>{t("create.selectRole")}</em></MenuItem>
+              {roles.map((r) => <MenuItem key={r.id} value={r.id}>{r.name}</MenuItem>)}
+            </Select>
+          </FormControl>
           <TextField
             size="small"
             label={t("fields.reason")}
@@ -502,184 +695,22 @@ export function UsersPage() {
       </Paper>
 
       <SectionTitle>{t("list.sectionTitle")}</SectionTitle>
-      <Tabs value={view} onChange={(_, v) => { setUsers([]); setView(v); }} sx={{ mb: 1 }} aria-label={t("list.tabsLabel")}>
+      <Tabs value={view} onChange={(_, v) => { setUsers(null); setView(v); }} sx={{ mb: 1 }} aria-label={t("list.tabsLabel")}>
         <Tab value="active" label={t("list.tabActive")} />
         <Tab value="inactive" label={t("list.tabInactive")} />
       </Tabs>
-      <TableContainer component={Paper}>
-        <Table size="small">
-          <TableHead>
-            <TableRow sx={tableHeadSx(theme)}>
-              <TableCell>{t("list.columns.user")}</TableCell>
-              <TableCell>{t("list.columns.email")}</TableCell>
-              <TableCell>{t("list.columns.role")}</TableCell>
-              <TableCell>{t("list.columns.signIn")}</TableCell>
-              <TableCell>{t("list.columns.status")}</TableCell>
-              <TableCell>{t("list.columns.securityPassword")}</TableCell>
-              <TableCell>{t("list.columns.secondFactor")}</TableCell>
-              <TableCell>{t("list.columns.lastLogin")}</TableCell>
-              <TableCell align="right">{t("list.columns.actions")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {users.map((u) => {
-              const isSelf = u.id === currentUserId;
-              const mfaDisplay = getMfaStateDisplay(u.mfaState, tc);
-              return (
-                <TableRow key={u.id} hover>
-                  <TableCell>
-                    <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{u.fullName}</Typography>
-                    <Typography sx={{ color: "text.secondary", fontSize: 12 }}>@{u.username} {isSelf && <Chip label={t("list.youBadge")} size="small" color="primary" variant="outlined" sx={{ height: 20, fontSize: 12 }} />}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontSize: 13, fontStyle: u.email ? "normal" : "italic", color: u.email ? "text.primary" : "text.secondary" }}>
-                      {u.email ?? t("list.noEmail")}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <MetaBadge label={u.role?.name ?? t("list.noRole")} />
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontSize: 13 }}>{u.signInMethod === "Directory" ? t("fields.directoryLogin") : t("fields.localLogin")}</Typography>
-                    {u.signInMethod === "Directory" && (
-                      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{u.linkState ? (linkStateLabels[u.linkState] ?? u.linkState) : t("linkState.unknown")}</Typography>
-                    )}
-                    {u.isEmergencyAccount && <Box sx={{ mt: 0.5 }}><ToneBadge tone="action" icon={null} label={t("fields.emergencyAccount")} /></Box>}
-                  </TableCell>
-                  <TableCell>
-                    {u.isActive ? (
-                      <ToneBadge tone="notDetected" label={t("list.statusActive")} />
-                    ) : (
-                      <ToneBadge tone="detected" shape="ended" label={t("list.statusDisabled")} />
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="column" spacing={0.5}>
-                      {u.isLocked && <Box><ToneBadge tone="action" label={t("list.accountLocked")} /></Box>}
-                      {u.mustChangePassword && <Box><ToneBadge tone="info" label={t("list.mustChangePassword")} /></Box>}
-                      {!u.isLocked && !u.mustChangePassword && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("list.securityNormal")}</Typography>}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    {mfaDisplay ? (
-                      <ToneBadge tone={mfaDisplay.tone} shape={mfaDisplay.shape} label={mfaDisplay.label} />
-                    ) : (
-                      <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>—</Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {u.lastLoginAt ? formatDateTimeWithTimeZone(u.lastLoginAt) : t("list.neverLoggedIn")}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    {view === "inactive" ? (
-                      <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
-                        <Tooltip title={t("rowActions.reactivateAccount")}>
-                          <IconButton aria-label={t("rowActions.reactivateAccount")} size="small" color="success" onClick={() => openStatusDialog(u)}>
-                            <BlockIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    ) : (
-                    <Stack direction="row" spacing={0.5} sx={{
-                      justifyContent: "flex-end"
-                    }}>
-                      <Tooltip title={t("rowActions.editProfile")}>
-                        <IconButton aria-label={t("rowActions.editProfile")} size="small" onClick={() => openEditProfile(u)}><EditIcon fontSize="small" /></IconButton>
-                      </Tooltip>
-
-                      <Tooltip title={t("rowActions.laboratorySections")}>
-                        <IconButton aria-label={t("rowActions.laboratorySections")} size="small" color="info" onClick={() => setSectionsUser(u)}>
-                          <AccountTreeIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-
-                      <Tooltip title={t("rowActions.sessions")}>
-                        <IconButton aria-label={t("rowActions.sessions")} size="small" onClick={() => setSessionsUser(u)}>
-                          <DevicesIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-
-                      <Tooltip title={isSelf ? t("rowActions.cannotChangeOwnRole") : t("rowActions.changeRole")}>
-                        <span>
-                          <IconButton aria-label={isSelf ? t("rowActions.cannotChangeOwnRole") : t("rowActions.changeRole")} size="small" color="primary" disabled={isSelf} onClick={() => openChangeRole(u)}>
-                            <PersonOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-
-                      <Tooltip title={isSelf && u.isActive ? t("rowActions.cannotDisableOwnAccount") : (u.isActive ? t("rowActions.disableAccount") : t("rowActions.enableAccount"))}>
-                        <span>
-                          <IconButton aria-label={isSelf && u.isActive ? t("rowActions.cannotDisableOwnAccount") : (u.isActive ? t("rowActions.disableAccount") : t("rowActions.enableAccount"))} size="small" color={u.isActive ? "error" : "success"} disabled={isSelf && u.isActive} onClick={() => openStatusDialog(u)}>
-                            <BlockIcon fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-
-                      {u.isLocked && (
-                        <Tooltip title={t("rowActions.unlockAccount")}>
-                          <IconButton aria-label={t("rowActions.unlockAccount")} size="small" color="warning" onClick={() => openUnlockDialog(u)}><LockOpenIcon fontSize="small" /></IconButton>
-                        </Tooltip>
-                      )}
-
-                      <Tooltip title={t("rowActions.resetPasswordEmail")}>
-                        <IconButton aria-label={t("rowActions.resetPasswordEmail")} size="small" color="secondary" onClick={() => openResetDialog(u)}><LockResetIcon fontSize="small" /></IconButton>
-                      </Tooltip>
-
-                      <Tooltip title={isSelf ? t("rowActions.cannotRecoverOwnAccount") : (!u.isActive ? t("rowActions.enableFirstRecovery") : t("rowActions.adminRecovery"))}>
-                        <span>
-                          <IconButton aria-label={isSelf ? t("rowActions.cannotRecoverOwnAccount") : (!u.isActive ? t("rowActions.enableFirstRecovery") : t("rowActions.adminRecovery"))} size="small" color="warning" disabled={isSelf || !u.isActive} onClick={() => openAdminRecoveryDialog(u)}>
-                            <KeyIcon fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-
-                      <Tooltip title={t("rowActions.forcePasswordChange")}>
-                        <IconButton aria-label={t("rowActions.forcePasswordChange")} size="small" color="info" onClick={() => openForcePwdDialog(u)}><SecurityIcon fontSize="small" /></IconButton>
-                      </Tooltip>
-
-                      {u.signInMethod === "Directory" && (
-                        <Tooltip title={t("rowActions.relinkCompany")}>
-                          <IconButton aria-label={t("rowActions.relinkCompanyFor", { username: u.username })} size="small" color="warning" onClick={() => setRelinkUser(u)}>
-                            <LinkIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-
-                      {!isSelf && (
-                        <>
-                          <Tooltip title={t("rowActions.resetSecondFactor")}>
-                            <IconButton
-                              aria-label={t("rowActions.resetSecondFactorFor", { username: u.username })}
-                              size="small"
-                              color="error"
-                              onClick={() => setResetMfaUser(u)}
-                            >
-                              <PhonelinkEraseIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title={t("rowActions.assignHardwareToken")}>
-                            <IconButton
-                              aria-label={t("rowActions.assignHardwareTokenFor", { username: u.username })}
-                              size="small"
-                              color="primary"
-                              onClick={() => setAssignTokenUser(u)}
-                            >
-                              <HardwareIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </>
-                      )}
-                    </Stack>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      {usersFailed && <LoadErrorAlert message={t("list.loadError")} onRetry={() => loadUsers()} sx={{ mb: 1 }} />}
+      {!(usersFailed && users === null) && (
+        <RegisterTable
+          label={t("list.sectionTitle")}
+          scrollableRegionLabel={t("list.sectionTitle")}
+          columns={userColumns}
+          rows={users ?? []}
+          getRowId={(u) => u.id}
+          loading={users === null}
+          empty={{ title: t("list.empty") }}
+        />
+      )}
 
       {/* Edit Profile Dialog */}
       <FloatingDialog
@@ -897,7 +928,7 @@ export function UsersPage() {
               <Box
                 sx={{
                   p: 2.5,
-                  bgcolor: theme.palette.mode === "dark" ? "action.hover" : "grey.100",
+                  bgcolor: "action.hover",
                   borderRadius: 2,
                   border: "2px dashed",
                   borderColor: "warning.main",

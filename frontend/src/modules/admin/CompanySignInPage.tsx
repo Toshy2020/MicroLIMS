@@ -7,6 +7,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { SectionTitle } from "../../components/SectionTitle";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { DetailTable, type DetailColumn } from "../../components/lab";
+import { useDiscardGuard } from "./useDiscardGuard";
 import { EmptyState } from "../../components/lab/EmptyState";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { FloatingDialog } from "../../components/FloatingDialog";
@@ -51,6 +52,8 @@ export function CompanySignInPage() {
   const [switchReason, setSwitchReason] = useState("");
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const closeSwitch = () => { setSwitchOpen(false); setSigning(false); setSwitchReason(""); setSwitchError(null); };
+  const switchGuard = useDiscardGuard(switchReason !== "", closeSwitch);
 
   const load = useCallback((signal?: AbortSignal) => {
     setLoading(true);
@@ -251,12 +254,12 @@ export function CompanySignInPage() {
 
       <FloatingDialog
         open={switchOpen}
-        onClose={() => { setSwitchOpen(false); setSigning(false); }}
+        onClose={switchGuard.requestClose}
         maxWidth="xs"
         title={t("companySignIn.dialogTitle")}
         actions={
           <>
-            <Button onClick={() => setSwitchOpen(false)} autoFocus>{tc("actions.cancel")}</Button>
+            <Button onClick={switchGuard.requestClose} autoFocus>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={onConfirmSwitch} disabled={!switchReason.trim()}>
               {setting?.requiresSignature ? t("settings.continueToSign") : t("companySignIn.switchOnShort")}
             </Button>
@@ -272,6 +275,7 @@ export function CompanySignInPage() {
           />
         </Stack>
       </FloatingDialog>
+      {switchGuard.confirmation}
 
       <SignatureDialog
         open={signing}

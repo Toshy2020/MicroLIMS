@@ -15,6 +15,7 @@
     "emailHelper": "Password reset destination",
     "passwordHelper": "Min 8 chars",
     "selectRole": "Select Role *",
+    "rolesLoadError": "The role list could not be loaded.",
     "reasonHelper": "Why this account is needed"
   },
   "fields": {
@@ -46,6 +47,8 @@
   },
   "list": {
     "sectionTitle": "System Users",
+    "loadError": "The user list could not be loaded.",
+    "empty": "No users to show.",
     "tabsLabel": "User status",
     "tabActive": "Active",
     "tabInactive": "Inactive",
@@ -72,6 +75,7 @@
   },
   "rowActions": {
     "reactivateAccount": "Reactivate Account",
+    "named": "{{action}}: {{username}}",
     "editProfile": "Edit Profile",
     "laboratorySections": "Laboratory Sections",
     "sessions": "Sessions",

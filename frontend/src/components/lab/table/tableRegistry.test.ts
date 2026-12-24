@@ -82,6 +82,15 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/testingWorkspace/TitrationPanel.tsx": ["testing.titrationReadings"],
 };
 
+// Administration lists that use RegisterTable for paging only: no tableKey, so no saved views, URL state or
+// export, and therefore no registry entry. A keyed table in one of these files still needs one.
+const UNKEYED_FILES = [
+  "/src/modules/admin/AccessReviewPage.tsx",
+  "/src/modules/admin/OrganizationPage.tsx",
+  "/src/modules/roles/RolesPage.tsx",
+  "/src/modules/users/UsersPage.tsx",
+];
+
 describe("tableRegistry", () => {
   it("registry: every key is unique, has an idColumn that exists in columns and is defaultVisible", () => {
     expect(Array.isArray(registryJson)).toBe(true);
@@ -109,6 +118,7 @@ describe("tableRegistry", () => {
     const registerFiles = Object.entries(pageSources)
       .filter(([, source]) => /<RegisterTable\b/.test(source))
       .map(([path]) => path)
+      .filter((path) => !UNKEYED_FILES.includes(path) || pageSources[path].includes("tableKey="))
       .sort();
 
     expect(registerFiles.length).toBe(Object.keys(FILE_TO_TABLE_KEYS).length);

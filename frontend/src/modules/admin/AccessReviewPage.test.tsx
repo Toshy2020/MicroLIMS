@@ -15,7 +15,7 @@ vi.mock("./services/AccessReviewService", async (importOriginal) => {
   };
 });
 vi.mock("../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
-vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Quinn QA", username: "qa", role: "Reviewer" }) }));
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Quinn QA", username: "qa", role: "Reviewer" }), useOptionalAuth: () => undefined }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => {

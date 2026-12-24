@@ -10,6 +10,7 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { DetailTable, EmptyState, type DetailColumn } from "../../components/lab";
+import { useDiscardGuard } from "./useDiscardGuard";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
@@ -61,10 +62,12 @@ export function SettingsPage() {
   }, []);
   useEffect(load, [load]);
 
+  const draftOf = (s: SystemSetting) => (s.valueType === "EmailList" ? s.value.split(",").join("\n") : s.value);
   const openEdit = (s: SystemSetting) => {
-    setEditing(s); setDraft(s.valueType === "EmailList" ? s.value.split(",").join("\n") : s.value); setReason(""); setEditError(null);
+    setEditing(s); setDraft(draftOf(s)); setReason(""); setEditError(null);
   };
   const closeEdit = () => { setEditing(null); setSigning(false); };
+  const editGuard = useDiscardGuard(editing !== null && (reason !== "" || draft !== draftOf(editing)), closeEdit);
 
   const save = async (password?: string) => {
     if (!editing) return;
@@ -197,12 +200,12 @@ export function SettingsPage() {
 
       <FloatingDialog
         open={Boolean(editing)}
-        onClose={closeEdit}
+        onClose={editGuard.requestClose}
         maxWidth="xs"
         title={t("settings.changeTitle", { key: editing?.key ?? t("settings.changeTitleFallback") })}
         actions={
           <>
-            <Button onClick={closeEdit}>{tc("actions.cancel")}</Button>
+            <Button onClick={editGuard.requestClose}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={onSaveClick} disabled={(editing?.valueType !== "EmailList" && !draft.trim()) || !reason.trim()}>
               {editing?.requiresSignature ? t("settings.continueToSign") : t("common.save")}
             </Button>
@@ -246,6 +249,7 @@ export function SettingsPage() {
           </Stack>
         )}
       </FloatingDialog>
+      {editGuard.confirmation}
 
       <TestActionDialog
         open={testAlertOpen}

@@ -8,9 +8,10 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge, ToneBadge } from "../../components/StatusBadge";
-import { DetailTable, type DetailColumn } from "../../components/lab";
+import { DetailTable, RegisterTable, type DetailColumn, type RegisterColumn } from "../../components/lab";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
+import { useDiscardGuard } from "./useDiscardGuard";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import {
   AccessReviewDetail, AccessReviewFinding, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry, FINDING_KINDS, FindingAction
@@ -106,10 +107,21 @@ export function AccessReviewPage() {
       && (!q || u.username.toLowerCase().includes(q) || u.fullName.toLowerCase().includes(q) || u.roleName.toLowerCase().includes(q)));
   }, [detail, search, statusFilter, flaggedOnly]);
 
+  const defaultKind = (u: AccessReviewUserEntry) =>
+    u.sodConflicts.length > 0 ? "SodConflict" : u.dormant ? "Dormant" : u.neverLoggedIn ? "NeverLoggedIn" : "Other";
+
   const openFinding = (u: AccessReviewUserEntry) => {
     setFindingFor(u); setFindingError(null); setFindingDetail(""); setNote(""); setAction("NoChange");
-    setKind(u.sodConflicts.length > 0 ? "SodConflict" : u.dormant ? "Dormant" : u.neverLoggedIn ? "NeverLoggedIn" : "Other");
+    setKind(defaultKind(u));
   };
+
+  const generateGuard = useDiscardGuard(periodLabel !== "" || reason !== "", () => {
+    setGenerating(false); setPeriodLabel(""); setReason(""); setGenerateError(null);
+  });
+  const findingGuard = useDiscardGuard(
+    findingFor !== null && (findingDetail !== "" || note !== "" || action !== "NoChange" || kind !== defaultKind(findingFor)),
+    () => setFindingFor(null)
+  );
 
   const saveFinding = async () => {
     if (!detail || !findingFor || findingInFlightRef.current || findingSaving) return;
@@ -169,7 +181,7 @@ export function AccessReviewPage() {
     }
   ];
 
-  const accountColumns: DetailColumn<AccessReviewUserEntry>[] = [
+  const accountColumns: RegisterColumn<AccessReviewUserEntry>[] = [
     {
       key: "account", label: t("accessReview.account"),
       render: (u) => (
@@ -223,7 +235,7 @@ export function AccessReviewPage() {
       )
     },
     {
-      key: "findings", label: t("accessReview.findings"), align: "end",
+      key: "findings", label: t("accessReview.findings"), align: "right",
       render: (u) => (
         <>
           {detail?.findings.filter((f) => f.userId === u.userId).length ?? 0}
@@ -325,12 +337,13 @@ export function AccessReviewPage() {
             <FormControlLabel control={<Switch checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />} label={t("accessReview.flaggedOnly")} />
           </Stack>
 
-          <DetailTable
+          <RegisterTable
             label={t("accessReview.accountsTable")}
+            scrollableRegionLabel={t("accessReview.accountsTable")}
             columns={accountColumns}
             rows={visibleUsers}
             getRowId={(u) => u.userId}
-            hover={false}
+            empty={{ title: tc("components.detailTable.emptyTitle") }}
           />
 
           <Box sx={{ mt: 2 }}>
@@ -350,12 +363,12 @@ export function AccessReviewPage() {
       <FloatingDialog
         open={generating}
         busy={generateSaving}
-        onClose={() => { if (!generateSaving) setGenerating(false); }}
+        onClose={() => { if (!generateSaving) generateGuard.requestClose(); }}
         maxWidth="xs"
         title={t("accessReview.generateTitle")}
         actions={
           <>
-            <Button onClick={() => setGenerating(false)} disabled={generateSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={generateGuard.requestClose} disabled={generateSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={generate} disabled={generateSaving || !reason.trim()}>{t("accessReview.generateButton")}</Button>
           </>
         }
@@ -371,12 +384,12 @@ export function AccessReviewPage() {
       <FloatingDialog
         open={Boolean(findingFor)}
         busy={findingSaving}
-        onClose={() => { if (!findingSaving) setFindingFor(null); }}
+        onClose={() => { if (!findingSaving) findingGuard.requestClose(); }}
         maxWidth="xs"
         title={t("accessReview.findingFor", { username: findingFor?.username ?? "" })}
         actions={
           <>
-            <Button onClick={() => setFindingFor(null)} disabled={findingSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={findingGuard.requestClose} disabled={findingSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={saveFinding} disabled={findingSaving || !findingDetail.trim() || (action === "ChangeRequested" && !note.trim())}>{t("accessReview.recordFinding")}</Button>
           </>
         }
@@ -395,6 +408,8 @@ export function AccessReviewPage() {
             helperText={action === "ChangeRequested" ? t("accessReview.noteHelper") : undefined} />
         </Stack>
       </FloatingDialog>
+      {generateGuard.confirmation}
+      {findingGuard.confirmation}
 
       <SignatureDialog
         open={signing}

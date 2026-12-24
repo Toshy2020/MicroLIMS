@@ -12,7 +12,7 @@ using Xunit;
 namespace MicroLIMS.Tests.Fixtures;
 
 // Shared PostgreSQL database for the [Collection("PostgresDatabaseCollection")]
-// integration tests.
+// integration tests: one per part of that collection (PostgresCollectionFactory).
 //
 // Safety model (see PostgresTestConfiguration for the detail):
 //   - No credential in source. The server comes from MICROLIMS_TEST_POSTGRES.
@@ -30,8 +30,8 @@ public class PostgresTestFixture : IAsyncLifetime
 {
     private readonly string? _adminConnectionString = PostgresTestConfiguration.AdminConnectionString;
 
-    // Generated per fixture instance - one per test run, shared by every
-    // class in the collection.
+    // Generated per fixture instance, shared by every class in the same part
+    // of the collection.
     private readonly string _testDatabaseName = PostgresTestConfiguration.NewTestDatabaseName();
 
     private string? _testConnectionString;

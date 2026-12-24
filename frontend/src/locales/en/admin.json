@@ -188,6 +188,7 @@
     "editMemberships": "Edit memberships",
     "editMembershipsOf": "Edit memberships of {{username}}",
     "noUsers": "No users found.",
+    "usersLoadError": "Could not load the users.",
     "needsPermission": "Editing who belongs to which department needs the Users.Manage permission."
   },
   "settings": {
@@ -226,6 +227,7 @@
     "signatureMeaning": "I am changing the system setting {{key}} from {{oldValue}} to {{newValue}}. Reason: {{reason}}",
     "historyRegion": "Setting history",
     "noHistory": "No changes recorded. The value has never been changed here.",
+    "historyError": "Could not load the change history.",
     "userFallback": "User {{id}}",
     "changedBy": "{{name}} on {{date}}",
     "eSigned": " (e-signed)",

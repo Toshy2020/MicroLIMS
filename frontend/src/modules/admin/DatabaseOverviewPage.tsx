@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Alert, Box, Paper, Stack, Typography } from "@mui/material";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { SectionTitle } from "../../components/SectionTitle";
+import { DetailTable, type DetailColumn } from "../../components/lab";
 import { PageHeader } from "../../components/PageHeader";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import {
@@ -64,48 +67,43 @@ export function DatabaseOverviewPage() {
     };
   }, []);
 
+  const tableColumns: DetailColumn<DatabaseOverview["topTables"][number]>[] = [
+    { key: "table", label: t("dbOverview.table"), render: (tbl) => `${tbl.schema}.${tbl.name}` },
+    { key: "totalSize", label: t("dbOverview.totalSize"), numeric: true, render: (tbl) => tbl.totalSizePretty },
+    { key: "estimatedRows", label: t("dbOverview.estimatedRows"), numeric: true, render: (tbl) => formatRows(tbl.estimatedRows, t("dbOverview.notAnalyzed")) }
+  ];
+
   return (
     <>
       <PageHeader title={t("dbOverview.title")} subtitle={t("dbOverview.subtitle")} />
 
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <LoadErrorAlert message={error} />}
       {loading && <TableSkeleton rows={6} cols={3} />}
 
       {overview && (
         <Stack spacing={2}>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>{t("dbOverview.size")}</Typography>
-            <Typography variant="h5" component="p">{overview.databaseSizePretty}</Typography>
-            <Typography variant="body2" color="text.secondary">{t("dbOverview.bytes", { bytes: formatCount(overview.databaseSizeBytes) })}</Typography>
-          </Paper>
+          <Box component="section" aria-label={t("dbOverview.size")}>
+            <SectionTitle>{t("dbOverview.size")}</SectionTitle>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="h5" component="p" sx={{ fontVariantNumeric: "tabular-nums" }}>{overview.databaseSizePretty}</Typography>
+              <Typography variant="body2" color="text.secondary">{t("dbOverview.bytes", { bytes: formatCount(overview.databaseSizeBytes) })}</Typography>
+            </Paper>
+          </Box>
 
           <Alert severity={backupStatusTone(overview.latestBackup, new Date()) === "success" ? "success" : "warning"}>
             {backupMessage(overview.latestBackup, new Date(), t)}
           </Alert>
 
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, mb: 1 }}>{t("dbOverview.largestTables")}</Typography>
-            <Box sx={{ overflowX: "auto" }}>
-              <Table size="small" aria-label={t("dbOverview.largestTables")}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t("dbOverview.table")}</TableCell>
-                    <TableCell align="right">{t("dbOverview.totalSize")}</TableCell>
-                    <TableCell align="right">{t("dbOverview.estimatedRows")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {overview.topTables.map((tbl) => (
-                    <TableRow key={`${tbl.schema}.${tbl.name}`}>
-                      <TableCell>{tbl.schema}.{tbl.name}</TableCell>
-                      <TableCell align="right">{tbl.totalSizePretty}</TableCell>
-                      <TableCell align="right">{formatRows(tbl.estimatedRows, t("dbOverview.notAnalyzed"))}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
-          </Paper>
+          <Box component="section" aria-label={t("dbOverview.largestTables")}>
+            <SectionTitle>{t("dbOverview.largestTables")}</SectionTitle>
+            <DetailTable
+              label={t("dbOverview.largestTables")}
+              columns={tableColumns}
+              rows={overview.topTables}
+              getRowId={(tbl) => `${tbl.schema}.${tbl.name}`}
+              hover={false}
+            />
+          </Box>
         </Stack>
       )}
     </>

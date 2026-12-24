@@ -1,8 +1,8 @@
 {
-  "total": 743,
+  "total": 740,
   "modules": {
     "components": 17,
-    "modules/admin": 13,
+    "modules/admin": 10,
     "modules/auditReview": 2,
     "modules/auditSearch": 10,
     "modules/authentication": 3,

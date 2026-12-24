@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
-  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, Stack, TextField, Typography
 } from "@mui/material";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { SectionTitle } from "../../components/SectionTitle";
+import { ToneBadge } from "../../components/StatusBadge";
+import { FloatingDialog } from "../../components/FloatingDialog";
+import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
+import type { StatusTone } from "../../theme/statusTokens";
+import { useDiscardGuard } from "./useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
@@ -27,18 +33,18 @@ const formatBytes = (bytes: number | null, notReported: string) => {
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 };
 
-const agentColor = (status: string): "success" | "warning" | "error" | "default" => {
+const agentTone = (status: string): StatusTone => {
   switch (status) {
     case "Online":
     case "Active":
-      return "success";
+      return "notDetected";
     case "Late":
     case "Never seen":
-      return "warning";
+      return "inconclusive";
     case "Offline":
-      return "error";
+      return "detected";
     default:
-      return "default";
+      return "pending";
   }
 };
 
@@ -59,11 +65,13 @@ const agentStatusKey = (status: string): string | null => {
   }
 };
 
+// A label and its value, one per row of a configuration table.
+interface Fact { key: string; label: string; value: ReactNode }
+
 // What the system talks to: instrument agents, SMTP and file storage. Status is read-only;
 // the checks (test email, storage probe) need a reason and are audited and rate limited on the server.
 export function IntegrationsPage() {
   const { t } = useTranslation("admin");
-  const { t: tc } = useTranslation("common");
   const when = (v: string | null) => (v ? formatDateTimeWithTimeZone(v) : t("common.never"));
   const { permissions } = useAuth();
   const canManageAgents = permissions.includes(PERMISSIONS.MASTER_DATA_MANAGE);
@@ -80,6 +88,8 @@ export function IntegrationsPage() {
   const [revokeTarget, setRevokeTarget] = useState<IntegrationAgent | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [newKey, setNewKey] = useState<{ code: string; key: string } | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const revokeGuard = useDiscardGuard(revokeReason !== "", () => setRevokeTarget(null));
 
   const load = useCallback(() => {
     Promise.all([IntegrationsService.agents(), IntegrationsService.smtp(), IntegrationsService.storage()])
@@ -100,6 +110,7 @@ export function IntegrationsPage() {
 
   const revoke = async () => {
     if (!revokeTarget || !revokeReason.trim()) return;
+    setRevoking(true);
     try {
       await IntegrationsService.revokeAgent(revokeTarget.id, revokeReason.trim());
       toast.success(t("integrations.revoked", { code: revokeTarget.code }));
@@ -107,6 +118,8 @@ export function IntegrationsPage() {
       load();
     } catch (e) {
       toast.error(getErrorMessage(e, t("integrations.revokeError")));
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -124,140 +137,148 @@ export function IntegrationsPage() {
     </Stack>
   );
 
+  const equipmentCodesOf = (a: IntegrationAgent) => (a.linkedEquipmentCodes && a.linkedEquipmentCodes.length > 0
+    ? a.linkedEquipmentCodes
+    : [a.equipmentCode ?? `#${a.equipmentId}`]);
+
+  const agentColumns: DetailColumn<IntegrationAgent>[] = [
+    {
+      key: "agent", label: t("integrations.agent"),
+      render: (a) => (
+        <>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{a.code}</Typography>
+          <Typography variant="caption" color="text.secondary">{a.name}</Typography>
+        </>
+      )
+    },
+    {
+      key: "equipment", label: t("integrations.equipment"),
+      render: (a) => {
+        const codes = equipmentCodesOf(a);
+        return (
+          <>
+            <Typography variant="body2">{codes.join(", ")}</Typography>
+            {codes.length > 1 && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                {t("integrations.linkedEquipmentCount", { count: codes.length })}
+              </Typography>
+            )}
+          </>
+        );
+      }
+    },
+    {
+      key: "status", label: t("common.status"),
+      render: (a) => {
+        const statusKey = agentStatusKey(a.status);
+        return (
+          <>
+            <ToneBadge tone={agentTone(a.status)} label={statusKey ? t(statusKey) : a.status} />
+            {a.revokeReason && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                {a.revokeReason}
+              </Typography>
+            )}
+          </>
+        );
+      }
+    },
+    { key: "lastSeen", label: t("integrations.lastSeen"), render: (a) => when(a.lastSeenAt) },
+    { key: "key", label: t("integrations.key"), render: (a) => <>{a.keyPrefix}...</> },
+    ...(canManageAgents ? [{
+      key: "actions", label: t("common.actions"), align: "end" as const,
+      render: (a: IntegrationAgent) => a.status !== "Revoked" && (
+        <>
+          <Button size="small" onClick={() => rotate(a)} aria-label={t("integrations.rotateKeyOf", { code: a.code })}>{t("integrations.rotateKey")}</Button>
+          <Button size="small" color="error" onClick={() => { setRevokeTarget(a); setRevokeReason(""); }} aria-label={t("integrations.revokeOf", { code: a.code })}>{t("integrations.revoke")}</Button>
+        </>
+      )
+    }] : [])
+  ];
+
+  const factColumns: DetailColumn<Fact>[] = [
+    { key: "label", label: t("settings.setting"), rowHeader: true, render: (f) => f.label },
+    { key: "value", label: t("common.value"), render: (f) => f.value }
+  ];
+
+  const smtpFacts: Fact[] = smtp ? [
+    { key: "host", label: t("integrations.host"), value: smtp.host || t("integrations.notSet") },
+    { key: "port", label: t("integrations.port"), value: smtp.port },
+    { key: "from", label: t("integrations.from"), value: smtp.fromAddress },
+    { key: "tls", label: "TLS", value: smtp.enableSsl ? t("integrations.on") : t("integrations.off") },
+    { key: "password", label: t("integrations.password"), value: smtp.authenticationConfigured ? smtp.password : t("integrations.notSet") },
+    {
+      key: "lastSend", label: t("integrations.lastSend"),
+      value: (
+        <>
+          {smtp.lastSendOutcome ? t("integrations.lastSendLine", { outcome: smtp.lastSendOutcome, time: when(smtp.lastSendAtUtc) }) : t("integrations.noEmailSent")}
+          {smtp.lastSendError && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{smtp.lastSendError}</Typography>
+          )}
+        </>
+      )
+    }
+  ] : [];
+
+  const storageFacts: Fact[] = storage ? [
+    { key: "provider", label: t("integrations.provider"), value: storage.provider },
+    { key: "location", label: t("integrations.location"), value: storage.location },
+    ...(storage.provider === "Local" ? [{
+      key: "freeSpace", label: t("integrations.freeSpace"),
+      value: t("integrations.freeOf", { free: formatBytes(storage.freeBytes, t("integrations.notReported")), total: formatBytes(storage.totalBytes, t("integrations.notReported")) })
+    }] : [])
+  ] : [];
+
   return (
     <>
       <PageHeader title={t("integrations.title")} subtitle={t("integrations.subtitle")} />
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
       {!error && (!agents || !smtp || !storage) && <LoadingSpinner />}
 
       {agents && (
-        <Paper sx={{ mb: 2, p: 2 }}>
-          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t("integrations.agents")}</Typography>
+        <Box component="section" aria-label={t("integrations.agents")} sx={{ mb: 2 }}>
+          <SectionTitle>{t("integrations.agents")}</SectionTitle>
           {agents.length === 0 ? (
-            <Typography variant="body2">{t("integrations.noAgents")}</Typography>
+            <EmptyState title={t("integrations.noAgents")} />
           ) : (
-            <TableContainer>
-              <Table size="small" aria-label={t("integrations.agents")}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t("integrations.agent")}</TableCell>
-                    <TableCell>{t("integrations.equipment")}</TableCell>
-                    <TableCell>{t("common.status")}</TableCell>
-                    <TableCell>{t("integrations.lastSeen")}</TableCell>
-                    <TableCell>{t("integrations.key")}</TableCell>
-                    {canManageAgents && <TableCell align="right">{t("common.actions")}</TableCell>}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {agents.map((a) => {
-                    const equipmentCodes = a.linkedEquipmentCodes && a.linkedEquipmentCodes.length > 0
-                      ? a.linkedEquipmentCodes
-                      : [a.equipmentCode ?? `#${a.equipmentId}`];
-                    const statusKey = agentStatusKey(a.status);
-                    const statusLabel = statusKey ? t(statusKey) : a.status;
-
-                    return (
-                      <TableRow key={a.id}>
-                        <TableCell>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{a.code}</Typography>
-                          <Typography variant="caption" color="text.secondary">{a.name}</Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2">{equipmentCodes.join(", ")}</Typography>
-                          {equipmentCodes.length > 1 && (
-                            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                              {t("integrations.linkedEquipmentCount", { count: equipmentCodes.length })}
-                            </Typography>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Chip size="small" color={agentColor(a.status)} label={statusLabel} />
-                          {a.revokeReason && (
-                            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                              {a.revokeReason}
-                            </Typography>
-                          )}
-                        </TableCell>
-                        <TableCell>{when(a.lastSeenAt)}</TableCell>
-                        <TableCell>{a.keyPrefix}...</TableCell>
-                        {canManageAgents && (
-                          <TableCell align="right">
-                            {a.status !== "Revoked" && (
-                              <>
-                                <Button size="small" onClick={() => rotate(a)} aria-label={t("integrations.rotateKeyOf", { code: a.code })}>{t("integrations.rotateKey")}</Button>
-                                <Button size="small" color="error" onClick={() => { setRevokeTarget(a); setRevokeReason(""); }} aria-label={t("integrations.revokeOf", { code: a.code })}>{t("integrations.revoke")}</Button>
-                              </>
-                            )}
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DetailTable
+              label={t("integrations.agents")}
+              columns={agentColumns}
+              rows={agents}
+              getRowId={(a) => a.id}
+              hover={false}
+            />
           )}
           {!canManageAgents && (
             <Typography variant="caption" color="text.secondary">
               {t("integrations.needsMasterData")}
             </Typography>
           )}
-        </Paper>
+        </Box>
       )}
 
       {smtp && (
-        <Paper sx={{ mb: 2, p: 2 }}>
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-            <Typography variant="h6" component="h2">{t("integrations.smtp")}</Typography>
+        <Box component="section" aria-label={t("integrations.smtp")} sx={{ mb: 2 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+            <SectionTitle>{t("integrations.smtp")}</SectionTitle>
             <Button variant="outlined" size="small" onClick={() => setEmailOpen(true)}>{t("integrations.sendTestEmail")}</Button>
-          </Stack>
+          </Box>
           {!smtp.isConfigured && <Alert severity="warning" sx={{ mb: 1 }}>{t("integrations.smtpNotConfigured")}</Alert>}
-          <Table size="small" aria-label={t("integrations.smtpConfig")}>
-            <TableBody>
-              <TableRow><TableCell>{t("integrations.host")}</TableCell><TableCell>{smtp.host || t("integrations.notSet")}</TableCell></TableRow>
-              <TableRow><TableCell>{t("integrations.port")}</TableCell><TableCell>{smtp.port}</TableCell></TableRow>
-              <TableRow><TableCell>{t("integrations.from")}</TableCell><TableCell>{smtp.fromAddress}</TableCell></TableRow>
-              <TableRow><TableCell>TLS</TableCell><TableCell>{smtp.enableSsl ? t("integrations.on") : t("integrations.off")}</TableCell></TableRow>
-              <TableRow>
-                <TableCell>{t("integrations.password")}</TableCell>
-                <TableCell>{smtp.authenticationConfigured ? smtp.password : t("integrations.notSet")}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>{t("integrations.lastSend")}</TableCell>
-                <TableCell>
-                  {smtp.lastSendOutcome ? t("integrations.lastSendLine", { outcome: smtp.lastSendOutcome, time: when(smtp.lastSendAtUtc) }) : t("integrations.noEmailSent")}
-                  {smtp.lastSendError && (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{smtp.lastSendError}</Typography>
-                  )}
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </Paper>
+          <DetailTable label={t("integrations.smtpConfig")} columns={factColumns} rows={smtpFacts} getRowId={(f) => f.key} hideHeader hover={false} />
+        </Box>
       )}
 
       {permissions.includes(PERMISSIONS.ERP_CONFIGURE) && <IntegrationClientsCard />}
       {canManageUsers && <EmailDeliveryCard />}
 
       {storage && (
-        <Paper sx={{ mb: 2, p: 2 }}>
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-            <Typography variant="h6" component="h2">{t("integrations.fileStorage")}</Typography>
+        <Box component="section" aria-label={t("integrations.fileStorage")} sx={{ mb: 2 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+            <SectionTitle>{t("integrations.fileStorage")}</SectionTitle>
             <Button variant="outlined" size="small" onClick={() => setProbeOpen(true)}>{t("integrations.runProbe")}</Button>
-          </Stack>
-          <Table size="small" aria-label={t("integrations.storageConfig")}>
-            <TableBody>
-              <TableRow><TableCell>{t("integrations.provider")}</TableCell><TableCell>{storage.provider}</TableCell></TableRow>
-              <TableRow><TableCell>{t("integrations.location")}</TableCell><TableCell>{storage.location}</TableCell></TableRow>
-              {storage.provider === "Local" && (
-                <TableRow>
-                  <TableCell>{t("integrations.freeSpace")}</TableCell>
-                  <TableCell>{t("integrations.freeOf", { free: formatBytes(storage.freeBytes, t("integrations.notReported")), total: formatBytes(storage.totalBytes, t("integrations.notReported")) })}</TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Paper>
+          </Box>
+          <DetailTable label={t("integrations.storageConfig")} columns={factColumns} rows={storageFacts} getRowId={(f) => f.key} hideHeader hover={false} />
+        </Box>
       )}
 
       <TestActionDialog
@@ -278,26 +299,32 @@ export function IntegrationsPage() {
         onSubmit={async (reason) => probeOutcome(await IntegrationsService.probeStorage(reason))}
       />
 
-      <Dialog open={Boolean(revokeTarget)} onClose={() => setRevokeTarget(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{t("integrations.revokeTitle", { code: revokeTarget?.code ?? "" })}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>{t("integrations.revokeIntro")}</Typography>
-          <TextField label={t("common.reason")} size="small" fullWidth required multiline minRows={2} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRevokeTarget(null)}>{tc("actions.cancel")}</Button>
-          <Button color="error" variant="contained" disabled={!revokeReason.trim()} onClick={revoke}>{t("integrations.revoke")}</Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={Boolean(revokeTarget)}
+        title={t("integrations.revokeTitle", { code: revokeTarget?.code ?? "" })}
+        onClose={revokeGuard.requestClose}
+        onSubmit={revoke}
+        submitLabel={t("integrations.revoke")}
+        submitting={revoking}
+        submitDisabled={!revokeReason.trim()}
+        maxWidth="xs"
+        destructive
+      >
+        <Typography variant="body2">{t("integrations.revokeIntro")}</Typography>
+        <TextField label={t("common.reason")} size="small" fullWidth required multiline minRows={2} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
+      </FormDialog>
+      {revokeGuard.confirmation}
 
-      <Dialog open={Boolean(newKey)} onClose={() => setNewKey(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>{t("integrations.newKeyTitle", { code: newKey?.code ?? "" })}</DialogTitle>
-        <DialogContent>
-          <Alert severity="warning" sx={{ mb: 2 }}>{t("integrations.copyNow")}</Alert>
-          <TextField fullWidth size="small" value={newKey?.key ?? ""} slotProps={{ htmlInput: { readOnly: true, "aria-label": t("integrations.newKeyAria") } }} />
-        </DialogContent>
-        <DialogActions><Button onClick={() => setNewKey(null)}>{t("common.done")}</Button></DialogActions>
-      </Dialog>
+      <FloatingDialog
+        open={Boolean(newKey)}
+        onClose={() => setNewKey(null)}
+        maxWidth="sm"
+        title={t("integrations.newKeyTitle", { code: newKey?.code ?? "" })}
+        actions={<Button onClick={() => setNewKey(null)}>{t("common.done")}</Button>}
+      >
+        <Alert severity="warning" sx={{ mb: 2 }}>{t("integrations.copyNow")}</Alert>
+        <TextField fullWidth size="small" value={newKey?.key ?? ""} slotProps={{ htmlInput: { readOnly: true, "aria-label": t("integrations.newKeyAria") } }} />
+      </FloatingDialog>
     </>
   );
 }

@@ -387,8 +387,9 @@ describe("RegisterTable characterization", () => {
 
       await waitFor(() => {
         expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Code", "Status"]);
+        // The sort goes through the URL, so it can land one render after the columns.
+        expect(screen.getByRole("columnheader", { name: "Code" }).getAttribute("aria-sort")).toBe("descending");
       });
-      expect(screen.getByRole("columnheader", { name: "Code" }).getAttribute("aria-sort")).toBe("descending");
       const firstRowCode = within(screen.getAllByRole("row")[1]).getAllByRole("cell")[0].textContent;
       expect(firstRowCode).toBe("EQ-003");
       const saved = JSON.parse(localStorage.getItem("microlims.table.inventory.equipment") ?? "{}");

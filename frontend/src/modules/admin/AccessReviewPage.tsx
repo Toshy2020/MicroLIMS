@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Chip, FormControlLabel, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, Chip, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography
 } from "@mui/material";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { SectionTitle } from "../../components/SectionTitle";
+import { StatusBadge, ToneBadge } from "../../components/StatusBadge";
+import { DetailTable, type DetailColumn } from "../../components/lab";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import {
-  AccessReviewDetail, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry, FINDING_KINDS, FindingAction
+  AccessReviewDetail, AccessReviewFinding, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry, FINDING_KINDS, FindingAction
 } from "./services/AccessReviewService";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { formatAccessReviewMfaState } from "../../utils/mfaStateDisplay";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
@@ -31,7 +34,8 @@ type StatusFilter = "All" | "Active" | "Inactive";
 export function AccessReviewPage() {
   const { t } = useTranslation("admin");
   const { t: tc } = useTranslation("common");
-  const formatDate = (iso: string | null) => (iso ? formatDateTimeWithTimeZone(iso) : t("common.never"));
+  // Every time on this page is a signature or audit-trail time, shown in UTC.
+  const formatDate = (iso: string | null) => (iso ? formatUtcDateTime(iso) : t("common.never"));
   const dateBy = (iso: string | null, name: string | null | undefined) => (name ? t("accessReview.dateBy", { date: formatDate(iso), name }) : formatDate(iso));
   const [reviews, setReviews] = useState<AccessReviewListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,68 +150,138 @@ export function AccessReviewPage() {
   const isDraft = detail?.status === "Draft";
   const canDecide = Boolean(isDraft && detail?.canDecide);
 
+  const reviewColumns: DetailColumn<AccessReviewListItem>[] = [
+    { key: "period", label: t("accessReview.period"), render: (r) => r.periodLabel },
+    { key: "generated", label: t("accessReview.generatedCol"), render: (r) => dateBy(r.generatedAt, r.generatedByName) },
+    { key: "status", label: t("common.status"), render: (r) => <StatusBadge status={r.status} /> },
+    {
+      key: "flags", label: t("accessReview.flags"),
+      render: (r) => t("accessReview.flagsSummary", { dormant: r.summary.dormantUsers, never: r.summary.neverLoggedInUsers, sod: r.summary.sodConflictUsers })
+    },
+    { key: "findings", label: t("accessReview.findings"), render: (r) => r.findingCount },
+    {
+      key: "signedBy", label: t("accessReview.signedBy"),
+      render: (r) => (r.reviewerName ? t("accessReview.signedByLine", { name: r.reviewerName, date: formatDate(r.signedAt) }) : "")
+    },
+    {
+      key: "actions", label: t("common.actions"), align: "end",
+      render: (r) => <Button size="small" aria-label={t("accessReview.openAria", { period: r.periodLabel })} onClick={() => open(r.id)}>{t("accessReview.open")}</Button>
+    }
+  ];
+
+  const accountColumns: DetailColumn<AccessReviewUserEntry>[] = [
+    {
+      key: "account", label: t("accessReview.account"),
+      render: (u) => (
+        <>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{u.username}</Typography>
+          <Typography variant="caption" color="text.secondary">{u.fullName}</Typography>
+          {u.signInMethod && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {u.signInMethod === "Directory" ? t("accessReview.companyLogin") : t("accessReview.laboratoryLogin")}{u.isEmergencyAccount ? t("accessReview.emergencySuffix") : ""}
+            </Typography>
+          )}
+        </>
+      )
+    },
+    {
+      key: "status", label: t("common.status"),
+      render: (u) => (u.isActive ? t("common.active") : u.deactivatedAt ? t("accessReview.inactiveSince", { date: formatDate(u.deactivatedAt) }) : t("common.inactive"))
+    },
+    {
+      key: "role", label: t("common.role"),
+      render: (u) => <>{u.roleName} <Typography variant="caption" color="text.secondary" component="span">({u.roleType})</Typography></>
+    },
+    { key: "secondFactor", label: t("accessReview.secondFactor"), render: (u) => formatAccessReviewMfaState(u.mfaState, tc) },
+    {
+      key: "permissions", label: t("accessReview.permissions"),
+      render: (u) => (
+        <Box sx={{ maxWidth: 280 }}>
+          <Typography variant="caption">
+            {u.permissions.map((p) => (p.hidden ? t("accessReview.hidden", { code: p.code }) : p.code)).join(", ") || t("common.none")}
+          </Typography>
+        </Box>
+      )
+    },
+    {
+      key: "sections", label: t("accessReview.sections"),
+      render: (u) => u.sections.map((s) => (s.sectionName ? t("accessReview.sectionOf", { department: s.departmentName, section: s.sectionName }) : t("accessReview.sectionAll", { department: s.departmentName }))).join(", ") || t("common.none")
+    },
+    { key: "lastSignIn", label: t("accessReview.lastSignIn"), render: (u) => formatDate(u.lastSuccessfulLogin) },
+    {
+      key: "statusChanges", label: t("accessReview.statusChanges"),
+      render: (u) => (u.statusHistory.length === 0 ? t("common.none") : u.statusHistory.map((h) => `${formatDate(h.timestamp)} ${h.action}`).join("; "))
+    },
+    {
+      key: "flags", label: t("accessReview.flags"),
+      render: (u) => (
+        <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
+          {u.sodConflicts.map((conflict) => <ToneBadge key={conflict} tone="detected" wrap label={t("accessReview.sodFlag", { conflict })} />)}
+          {u.dormant && <ToneBadge tone="inconclusive" label={t("accessReview.dormant")} />}
+          {u.neverLoggedIn && <ToneBadge tone="inconclusive" label={t("accessReview.neverSignedIn")} />}
+        </Stack>
+      )
+    },
+    {
+      key: "findings", label: t("accessReview.findings"), align: "end",
+      render: (u) => (
+        <>
+          {detail?.findings.filter((f) => f.userId === u.userId).length ?? 0}
+          {canDecide && (
+            <Button size="small" aria-label={t("accessReview.addFindingFor", { username: u.username })} onClick={() => openFinding(u)}>{t("accessReview.addFinding")}</Button>
+          )}
+        </>
+      )
+    }
+  ];
+
+  const findingColumns: DetailColumn<AccessReviewFinding>[] = [
+    { key: "account", label: t("accessReview.account"), render: (f) => f.username },
+    { key: "kind", label: t("accessReview.kind"), render: (f) => f.kind },
+    { key: "detail", label: t("accessReview.detail"), render: (f) => f.detail },
+    { key: "action", label: t("accessReview.action"), render: (f) => (f.action === "ChangeRequested" ? t("accessReview.changeRequested") : t("accessReview.noChange")) },
+    { key: "note", label: t("accessReview.note"), render: (f) => f.note }
+  ];
+
   return (
     <>
       <PageHeader
         title={t("accessReview.title")}
         subtitle={t("accessReview.subtitle")}
       />
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
 
-      <Paper sx={{ mb: 2, p: 2 }}>
-        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6" component="h2">{t("accessReview.reviews")}</Typography>
+      <Box component="section" aria-label={t("accessReview.reviews")} sx={{ mb: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+          <SectionTitle>{t("accessReview.reviews")}</SectionTitle>
           <Button variant="contained" onClick={() => { setGenerating(true); setGenerateError(null); }}>{t("accessReview.generate")}</Button>
-        </Stack>
+        </Box>
         {!reviews && !error && <LoadingSpinner />}
-        {reviews && reviews.length === 0 && <Typography variant="body2" color="text.secondary">{t("accessReview.noReviews")}</Typography>}
-        {reviews && reviews.length > 0 && (
-          <TableContainer>
-            <Table size="small" aria-label={t("accessReview.reviewsTable")}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("accessReview.period")}</TableCell>
-                  <TableCell>{t("accessReview.generatedCol")}</TableCell>
-                  <TableCell>{t("common.status")}</TableCell>
-                  <TableCell>{t("accessReview.flags")}</TableCell>
-                  <TableCell>{t("accessReview.findings")}</TableCell>
-                  <TableCell>{t("accessReview.signedBy")}</TableCell>
-                  <TableCell align="right">{t("common.actions")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {reviews.map((r) => (
-                  <TableRow key={r.id} selected={detail?.id === r.id}>
-                    <TableCell>{r.periodLabel}</TableCell>
-                    <TableCell>{dateBy(r.generatedAt, r.generatedByName)}</TableCell>
-                    <TableCell><Chip size="small" color={r.status === "Signed" ? "success" : "warning"} label={r.status} /></TableCell>
-                    <TableCell>
-                      {t("accessReview.flagsSummary", { dormant: r.summary.dormantUsers, never: r.summary.neverLoggedInUsers, sod: r.summary.sodConflictUsers })}
-                    </TableCell>
-                    <TableCell>{r.findingCount}</TableCell>
-                    <TableCell>{r.reviewerName ? t("accessReview.signedByLine", { name: r.reviewerName, date: formatDate(r.signedAt) }) : ""}</TableCell>
-                    <TableCell align="right">
-                      <Button size="small" aria-label={t("accessReview.openAria", { period: r.periodLabel })} onClick={() => open(r.id)}>{t("accessReview.open")}</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+        {reviews && (
+          <DetailTable
+            label={t("accessReview.reviewsTable")}
+            columns={reviewColumns}
+            rows={reviews}
+            getRowId={(r) => r.id}
+            selectedRowId={detail?.id ?? null}
+            emptyTitle={t("accessReview.noReviews")}
+            hover={false}
+          />
         )}
-      </Paper>
+      </Box>
 
       {detail && (
-        <Paper sx={{ mb: 2, p: 2 }}>
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1 }}>
-            <Typography variant="h6" component="h2">
-              {detail.periodLabel} <Chip size="small" color={isDraft ? "warning" : "success"} label={detail.status} sx={{ ml: 1 }} />
-            </Typography>
+        <Box sx={{ mb: 2 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+              <SectionTitle>{detail.periodLabel}</SectionTitle>
+              <Box component="span" sx={{ mt: 1.75 }}><StatusBadge status={detail.status} /></Box>
+            </Box>
             <Stack direction="row" spacing={1}>
               <Button variant="outlined" onClick={exportCsv}>{t("accessReview.exportCsv")}</Button>
               {canDecide && <Button variant="contained" onClick={() => setSigning(true)}>{t("accessReview.signReview")}</Button>}
             </Stack>
-          </Stack>
+          </Box>
 
           {isDraft && !detail.canDecide && (
             <Alert severity="info" sx={{ mb: 1 }}>
@@ -251,97 +325,26 @@ export function AccessReviewPage() {
             <FormControlLabel control={<Switch checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />} label={t("accessReview.flaggedOnly")} />
           </Stack>
 
-          <TableContainer>
-            <Table size="small" aria-label={t("accessReview.accountsTable")}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("accessReview.account")}</TableCell>
-                  <TableCell>{t("common.status")}</TableCell>
-                  <TableCell>{t("common.role")}</TableCell>
-                  <TableCell>{t("accessReview.secondFactor")}</TableCell>
-                  <TableCell>{t("accessReview.permissions")}</TableCell>
-                  <TableCell>{t("accessReview.sections")}</TableCell>
-                  <TableCell>{t("accessReview.lastSignIn")}</TableCell>
-                  <TableCell>{t("accessReview.statusChanges")}</TableCell>
-                  <TableCell>{t("accessReview.flags")}</TableCell>
-                  <TableCell align="right">{t("accessReview.findings")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {visibleUsers.map((u) => {
-                  const own = detail.findings.filter((f) => f.userId === u.userId);
-                  return (
-                    <TableRow key={u.userId}>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{u.username}</Typography>
-                        <Typography variant="caption" color="text.secondary">{u.fullName}</Typography>
-                        {u.signInMethod && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                            {u.signInMethod === "Directory" ? t("accessReview.companyLogin") : t("accessReview.laboratoryLogin")}{u.isEmergencyAccount ? t("accessReview.emergencySuffix") : ""}
-                          </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>{u.isActive ? t("common.active") : u.deactivatedAt ? t("accessReview.inactiveSince", { date: formatDate(u.deactivatedAt) }) : t("common.inactive")}</TableCell>
-                      <TableCell>{u.roleName} <Typography variant="caption" color="text.secondary" component="span">({u.roleType})</Typography></TableCell>
-                      <TableCell>{formatAccessReviewMfaState(u.mfaState, tc)}</TableCell>
-                      <TableCell sx={{ maxWidth: 280 }}>
-                        <Typography variant="caption">
-                          {u.permissions.map((p) => (p.hidden ? t("accessReview.hidden", { code: p.code }) : p.code)).join(", ") || t("common.none")}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        {u.sections.map((s) => (s.sectionName ? t("accessReview.sectionOf", { department: s.departmentName, section: s.sectionName }) : t("accessReview.sectionAll", { department: s.departmentName }))).join(", ") || t("common.none")}
-                      </TableCell>
-                      <TableCell>{formatDate(u.lastSuccessfulLogin)}</TableCell>
-                      <TableCell>
-                        {u.statusHistory.length === 0 ? t("common.none") : u.statusHistory.map((h) => `${formatDateTimeWithTimeZone(h.timestamp)} ${h.action}`).join("; ")}
-                      </TableCell>
-                      <TableCell>
-                        <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                          {u.sodConflicts.map((c) => <Chip key={c} size="small" color="error" label={t("accessReview.sodFlag", { conflict: c })} />)}
-                          {u.dormant && <Chip size="small" color="warning" label={t("accessReview.dormant")} />}
-                          {u.neverLoggedIn && <Chip size="small" color="warning" label={t("accessReview.neverSignedIn")} />}
-                        </Stack>
-                      </TableCell>
-                      <TableCell align="right">
-                        {own.length}
-                        {canDecide && (
-                          <Button size="small" aria-label={t("accessReview.addFindingFor", { username: u.username })} onClick={() => openFinding(u)}>{t("accessReview.addFinding")}</Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <DetailTable
+            label={t("accessReview.accountsTable")}
+            columns={accountColumns}
+            rows={visibleUsers}
+            getRowId={(u) => u.userId}
+            hover={false}
+          />
 
           <Box sx={{ mt: 2 }}>
             <Typography variant="subtitle1" component="h3">{t("accessReview.findings")}</Typography>
-            {detail.findings.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">{t("accessReview.noFindings")}</Typography>
-            ) : (
-              <Table size="small" aria-label={t("accessReview.findings")}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t("accessReview.account")}</TableCell><TableCell>{t("accessReview.kind")}</TableCell><TableCell>{t("accessReview.detail")}</TableCell><TableCell>{t("accessReview.action")}</TableCell><TableCell>{t("accessReview.note")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {detail.findings.map((f) => (
-                    <TableRow key={f.id}>
-                      <TableCell>{f.username}</TableCell>
-                      <TableCell>{f.kind}</TableCell>
-                      <TableCell>{f.detail}</TableCell>
-                      <TableCell>{f.action === "ChangeRequested" ? t("accessReview.changeRequested") : t("accessReview.noChange")}</TableCell>
-                      <TableCell>{f.note}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+            <DetailTable
+              label={t("accessReview.findings")}
+              columns={findingColumns}
+              rows={detail.findings}
+              getRowId={(f) => f.id}
+              emptyTitle={t("accessReview.noFindings")}
+              hover={false}
+            />
           </Box>
-        </Paper>
+        </Box>
       )}
 
       <FloatingDialog

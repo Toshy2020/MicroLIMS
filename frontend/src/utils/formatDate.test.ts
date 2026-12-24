@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { forceLanguage, i18n } from "../i18n";
-import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatLabDate, formatLabDateTime } from "./formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatLabDate, formatLabDateTime, formatUtcDateTime } from "./formatDate";
 
 const INSTANT = "2026-12-05T14:30:00Z";
 
@@ -77,5 +77,34 @@ describe("formatDate", () => {
     expect(formatLabDateTime(INSTANT, { english: true })).toMatch(/^05 Dec 2026 \d{2}:\d{2}$/);
     expect(formatLabCalendarDate("2026-12-05", { english: true })).toBe("05 Dec 2026");
     expect(formatDateTimeWithTimeZone(INSTANT, { english: true })).toMatch(/^05 Dec 2026, /);
+  });
+});
+
+describe("formatUtcDateTime", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("prints the UTC date and clock with the zone label, not the Tokyo date, for an instant that crosses midnight", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    // Proves the browser zone is active: the same instant is 18 Nov locally.
+    expect(formatDateTimeWithTimeZone("2026-11-17T20:30:00Z")).toBe("18 Nov 2026, 05:30 GMT+9");
+    expect(formatUtcDateTime("2026-11-17T20:30:00Z")).toBe("17 Nov 2026, 20:30 UTC");
+  });
+
+  it("shows a dash for empty input", () => {
+    expect(formatUtcDateTime(null)).toBe("\u2014");
+    expect(formatUtcDateTime(undefined)).toBe("\u2014");
+    expect(formatUtcDateTime("")).toBe("\u2014");
+  });
+
+  it("keeps UTC and Latin digits in Arabic", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    await i18n.changeLanguage("ar");
+    const text = formatUtcDateTime("2026-11-17T20:30:00Z");
+    expect(text).toContain("17");
+    expect(text).toContain("20:30");
+    expect(text).toMatch(/UTC/);
+    expect(text).not.toContain("18");
   });
 });

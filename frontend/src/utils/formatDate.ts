@@ -63,6 +63,14 @@ export function formatDateTimeWithTimeZone(date: string | Date, options: { secon
 }
 
 /**
+ * Formats an instant in UTC with the zone label ("17 Nov 2026, 20:30 UTC"). Regulated times
+ * (signatures, audit trail) use this so every viewer reads the same value. Empty input gives a dash.
+ */
+export function formatUtcDateTime(value: string | null | undefined): string {
+  return value ? formatDateTimeWithTimeZone(value, { timeZone: "UTC" }) : "—";
+}
+
+/**
  * Formats a date-only value (expiry, manufacture) as the same calendar day for every viewer.
  * The API sends these as a date at midnight, so the date part is read as written and formatted
  * in UTC; the browser's time zone must never move it to the neighbouring day or add a clock time.

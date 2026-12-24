@@ -6,19 +6,12 @@ import {
   Checkbox,
   FormControlLabel,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography
 } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { ToneBadge } from "../../components/StatusBadge";
-import { tableHeadSx } from "../../theme";
+import { DetailTable, type DetailColumn } from "../../components/lab";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../i18n";
@@ -61,7 +54,6 @@ function parseCsvRows(raw: string): DirectoryLinkCsvRow[] {
 }
 
 export function ImportDirectoryLinksDialog({ open, onClose, onImported }: ImportDirectoryLinksDialogProps) {
-  const theme = useTheme();
   const { t } = useTranslation("admin");
   const { t: tc } = useTranslation("common");
   const [csvText, setCsvText] = useState("");
@@ -150,6 +142,13 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
     }
   };
 
+  const previewColumns: DetailColumn<DirectoryLinkPreviewRow>[] = [
+    { key: "row", label: t("importLinks.row"), render: (row) => row.row },
+    { key: "username", label: t("companySignIn.username"), render: (row) => row.username },
+    { key: "status", label: t("common.status"), render: (row) => <ToneBadge tone={row.status === "Ok" ? "notDetected" : "action"} label={row.status} /> },
+    { key: "message", label: t("importLinks.message"), render: (row) => row.message }
+  ];
+
   return (
     <FloatingDialog
       open={open}
@@ -213,30 +212,15 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
 
         {previewRows.length > 0 && (
           <>
-            <TableContainer sx={{ maxHeight: 260 }}>
-              <Table size="small" aria-label={t("importLinks.previewTable")}>
-                <TableHead>
-                  <TableRow sx={tableHeadSx(theme)}>
-                    <TableCell>{t("importLinks.row")}</TableCell>
-                    <TableCell>{t("companySignIn.username")}</TableCell>
-                    <TableCell>{t("common.status")}</TableCell>
-                    <TableCell>{t("importLinks.message")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {previewRows.map((row) => (
-                    <TableRow key={`${row.row}-${row.username}`}>
-                      <TableCell>{row.row}</TableCell>
-                      <TableCell>{row.username}</TableCell>
-                      <TableCell>
-                        <ToneBadge tone={row.status === "Ok" ? "notDetected" : "action"} label={row.status} />
-                      </TableCell>
-                      <TableCell>{row.message}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DetailTable
+              label={t("importLinks.previewTable")}
+              columns={previewColumns}
+              rows={previewRows}
+              getRowId={(row) => `${row.row}-${row.username}`}
+              stickyHeader
+              maxHeight={260}
+              hover={false}
+            />
 
             {hasInvalidRows && (
               <FormControlLabel

@@ -3,26 +3,19 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
-import { tableHeadSx } from "../../theme";
+import { LoadingSpinner } from "../../components/LoadingSpinner";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { SectionTitle } from "../../components/SectionTitle";
+import { StatusBadge } from "../../components/StatusBadge";
+import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
+import { useDiscardGuard } from "./useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { getErrorMessage } from "../../utils/errorMessage";
@@ -72,13 +65,14 @@ function ImpactWarning({ impact, subject }: { impact: OrganizationImpactDto; sub
 
 function ChangeDialog({ action, onClose, onDone }: { action: Action | null; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation("admin");
-  const { t: tc } = useTranslation("common");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [reason, setReason] = useState("");
   const [impact, setImpact] = useState<OrganizationImpactDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialName = action?.kind === "renameDepartment" ? action.department.name : action?.kind === "renameSection" ? action.section.name : "";
+  const guard = useDiscardGuard(Boolean(action) && (code !== "" || reason !== "" || name !== initialName), onClose);
 
   useEffect(() => {
     setCode("");
@@ -144,10 +138,19 @@ function ChangeDialog({ action, onClose, onDone }: { action: Action | null; onCl
   const subject = action.kind === "toggleDepartment" ? t("org.subjectDepartment", { name: action.department.name }) : action.kind === "toggleSection" ? t("org.subjectSection", { name: action.section.name }) : "";
 
   return (
-    <Dialog open onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{titleOf(action, t)}</DialogTitle>
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {error && <Alert severity="error">{error}</Alert>}
+    <>
+      <FormDialog
+        open
+        title={titleOf(action, t)}
+        onClose={guard.requestClose}
+        onSubmit={save}
+        submitLabel={saving ? t("common.saving") : isDeactivation && impact?.hasReferences ? t("org.deactivateAnyway") : isDeactivation ? t("org.deactivate") : t("common.save")}
+        submitting={saving}
+        submitDisabled={!ready}
+        error={error}
+        maxWidth="xs"
+        destructive={isDeactivation}
+      >
         {isDeactivation && impact?.hasReferences && <ImpactWarning impact={impact} subject={subject} />}
         {isDeactivation && impact && !impact.hasReferences && <Alert severity="info">{t("org.nothingRefers")}</Alert>}
         {needsCode && <TextField label={t("common.code")} size="small" required fullWidth value={code} onChange={(e) => setCode(e.target.value)} />}
@@ -163,25 +166,15 @@ function ChangeDialog({ action, onClose, onDone }: { action: Action | null; onCl
           onChange={(e) => setReason(e.target.value)}
           placeholder={t("common.reasonPlaceholder")}
         />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={saving} color="inherit">{tc("actions.cancel")}</Button>
-        <Button
-          variant="contained"
-          color={isDeactivation ? "warning" : "primary"}
-          onClick={save}
-          disabled={!ready || saving}
-        >
-          {saving ? t("common.saving") : isDeactivation && impact?.hasReferences ? t("org.deactivateAnyway") : isDeactivation ? t("org.deactivate") : t("common.save")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </FormDialog>
+      {guard.confirmation}
+    </>
   );
 }
 
-function ActiveChip({ active }: { active: boolean }) {
+function ActiveBadge({ active }: { active: boolean }) {
   const { t } = useTranslation("admin");
-  return <Chip size="small" color={active ? "success" : "default"} variant={active ? "filled" : "outlined"} label={active ? t("common.active") : t("common.inactive")} />;
+  return <StatusBadge status={active ? "Active" : "Inactive"} label={active ? t("common.active") : t("common.inactive")} />;
 }
 
 // Administration > Organization: the departments and sections that scope documents and laboratory data, and
@@ -197,6 +190,8 @@ export function OrganizationPage() {
   const [action, setAction] = useState<Action | null>(null);
 
   const [users, setUsers] = useState<UserRecord[]>([]);
+  const [usersFailed, setUsersFailed] = useState(false);
+  const [usersAttempt, setUsersAttempt] = useState(0);
   const [userFilter, setUserFilter] = useState("");
   const [membershipUser, setMembershipUser] = useState<UserRecord | null>(null);
 
@@ -216,14 +211,46 @@ export function OrganizationPage() {
   useEffect(() => {
     if (!canManageUsers) return;
     let live = true;
-    UserService.getAll("active").then((list) => { if (live) setUsers(list); }).catch(() => { if (live) setUsers([]); });
+    UserService.getAll("active")
+      .then((list) => { if (live) { setUsers(list); setUsersFailed(false); } })
+      .catch(() => { if (live) setUsersFailed(true); });
     return () => { live = false; };
-  }, [canManageUsers]);
+  }, [canManageUsers, usersAttempt]);
 
   const visibleUsers = useMemo(() => {
     const q = userFilter.trim().toLowerCase();
     return q ? users.filter((u) => u.fullName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : users;
   }, [users, userFilter]);
+
+  const sectionColumns: DetailColumn<DocumentSectionDto>[] = [
+    { key: "section", label: t("org.section"), render: (s) => s.name },
+    { key: "status", label: t("common.status"), render: (s) => <ActiveBadge active={s.isActive} /> },
+    {
+      key: "actions", label: t("common.actions"), align: "end",
+      render: (s) => (
+        <>
+          <Button size="small" aria-label={t("org.actions.renameSection", { name: s.name })} onClick={() => setAction({ kind: "renameSection", section: s })}>{t("org.rename")}</Button>
+          <Button
+            size="small"
+            color={s.isActive ? "warning" : "success"}
+            aria-label={s.isActive ? t("org.actions.deactivateSection", { name: s.name }) : t("org.actions.activateSection", { name: s.name })}
+            onClick={() => setAction({ kind: "toggleSection", section: s })}
+          >
+            {s.isActive ? t("org.deactivate") : t("org.activate")}
+          </Button>
+        </>
+      )
+    }
+  ];
+
+  const userColumns: DetailColumn<UserRecord>[] = [
+    { key: "user", label: t("common.user"), render: (u) => <>{u.fullName} <Typography component="span" variant="caption" color="text.secondary">@{u.username}</Typography></> },
+    { key: "role", label: t("common.role"), render: (u) => u.role?.name ?? "" },
+    {
+      key: "memberships", label: t("org.departmentsAndSections"), align: "end",
+      render: (u) => <Button size="small" aria-label={t("org.editMembershipsOf", { username: u.username })} onClick={() => setMembershipUser(u)}>{t("org.editMemberships")}</Button>
+    }
+  ];
 
   return (
     <Box>
@@ -234,17 +261,17 @@ export function OrganizationPage() {
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAction({ kind: "addDepartment" })}>{t("org.addDepartment")}</Button>
       </PageHeader>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
 
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress aria-label={t("common.loading")} /></Box>
+        <LoadingSpinner label={t("common.loading")} />
       ) : (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 4 }}>
           {departments.map((d) => (
             <Paper key={d.id} variant="outlined" sx={{ p: 2, opacity: d.isActive ? 1 : 0.7 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{d.code}: {d.name}</Typography>
-                <ActiveChip active={d.isActive} />
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{d.code}: {d.name}</Typography>
+                <ActiveBadge active={d.isActive} />
                 <Box sx={{ flexGrow: 1 }} />
                 <Button size="small" onClick={() => setAction({ kind: "addSection", department: d })}>{t("org.addSection")}</Button>
                 <Button size="small" aria-label={t("org.actions.renameDepartment", { code: d.code })} onClick={() => setAction({ kind: "renameDepartment", department: d })}>{t("org.rename")}</Button>
@@ -257,47 +284,24 @@ export function OrganizationPage() {
                   {d.isActive ? t("org.deactivate") : t("org.activate")}
                 </Button>
               </Box>
-              <TableContainer>
-                <Table size="small" aria-label={t("org.sectionsOf", { name: d.name })}>
-                  <TableHead sx={tableHeadSx}>
-                    <TableRow>
-                      <TableCell>{t("org.section")}</TableCell>
-                      <TableCell>{t("common.status")}</TableCell>
-                      <TableCell align="right">{t("common.actions")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {d.sections.map((s) => (
-                      <TableRow key={s.id} sx={{ opacity: s.isActive ? 1 : 0.7 }}>
-                        <TableCell>{s.name}</TableCell>
-                        <TableCell><ActiveChip active={s.isActive} /></TableCell>
-                        <TableCell align="right">
-                          <Button size="small" aria-label={t("org.actions.renameSection", { name: s.name })} onClick={() => setAction({ kind: "renameSection", section: s })}>{t("org.rename")}</Button>
-                          <Button
-                            size="small"
-                            color={s.isActive ? "warning" : "success"}
-                            aria-label={s.isActive ? t("org.actions.deactivateSection", { name: s.name }) : t("org.actions.activateSection", { name: s.name })}
-                            onClick={() => setAction({ kind: "toggleSection", section: s })}
-                          >
-                            {s.isActive ? t("org.deactivate") : t("org.activate")}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {d.sections.length === 0 && (
-                      <TableRow><TableCell colSpan={3} align="center" sx={{ color: "text.secondary" }}>{t("org.noSections")}</TableCell></TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <DetailTable
+                label={t("org.sectionsOf", { name: d.name })}
+                columns={sectionColumns}
+                rows={d.sections}
+                getRowId={(s) => s.id}
+                emptyTitle={t("org.noSections")}
+                hover={false}
+              />
             </Paper>
           ))}
-          {departments.length === 0 && <Alert severity="info">{t("org.noDepartments")}</Alert>}
+          {departments.length === 0 && !error && <EmptyState title={t("org.noDepartments")} />}
         </Box>
       )}
 
-      <Typography variant="h6" sx={{ mb: 1 }}>{t("org.memberships")}</Typography>
-      {canManageUsers ? (
+      <SectionTitle>{t("org.memberships")}</SectionTitle>
+      {canManageUsers && usersFailed ? (
+        <LoadErrorAlert message={t("org.usersLoadError")} onRetry={() => setUsersAttempt((n) => n + 1)} />
+      ) : canManageUsers ? (
         <Paper variant="outlined" sx={{ p: 2 }}>
           <TextField
             size="small"
@@ -306,31 +310,14 @@ export function OrganizationPage() {
             onChange={(e) => setUserFilter(e.target.value)}
             sx={{ mb: 2, minWidth: 260 }}
           />
-          <TableContainer>
-            <Table size="small" aria-label={t("org.membershipsTable")}>
-              <TableHead sx={tableHeadSx}>
-                <TableRow>
-                  <TableCell>{t("common.user")}</TableCell>
-                  <TableCell>{t("common.role")}</TableCell>
-                  <TableCell align="right">{t("org.departmentsAndSections")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {visibleUsers.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>{u.fullName} <Typography component="span" variant="caption" color="text.secondary">@{u.username}</Typography></TableCell>
-                    <TableCell>{u.role?.name ?? ""}</TableCell>
-                    <TableCell align="right">
-                      <Button size="small" aria-label={t("org.editMembershipsOf", { username: u.username })} onClick={() => setMembershipUser(u)}>{t("org.editMemberships")}</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {visibleUsers.length === 0 && (
-                  <TableRow><TableCell colSpan={3} align="center" sx={{ color: "text.secondary" }}>{t("org.noUsers")}</TableCell></TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <DetailTable
+            label={t("org.membershipsTable")}
+            columns={userColumns}
+            rows={visibleUsers}
+            getRowId={(u) => u.id}
+            emptyTitle={t("org.noUsers")}
+            hover={false}
+          />
         </Paper>
       ) : (
         <Alert severity="info">{t("org.needsPermission")}</Alert>

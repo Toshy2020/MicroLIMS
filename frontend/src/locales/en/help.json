@@ -36,7 +36,15 @@
     "closeAria": "Close help",
     "version": "Version {{version}}",
     "search": "Search the guide",
-    "openFullGuide": "Open the full guide"
+    "openFullGuide": "Open the full guide",
+    "loadingHelp": "Loading help",
+    "loadFailed": "Help could not be loaded."
+  },
+  "content": {
+    "codeAria": "Code sample",
+    "tableAria": "Table: {{columns}}",
+    "tableUnnamedAria": "Table",
+    "opensNewTab": "(opens in a new tab)"
   },
   "page": {
     "userGuide": "User guide",
@@ -45,7 +53,10 @@
     "chaptersAria": "Guide chapters",
     "notFoundTitle": "Chapter not found",
     "notFoundMessage": "There is no guide chapter called \"{{id}}\".",
-    "backToChapters": "Back to all chapters"
+    "backToChapters": "Back to all chapters",
+    "pagerAria": "Chapter navigation",
+    "previous": "Previous: {{title}}",
+    "next": "Next: {{title}}"
   },
   "whatsNew": {
     "title": "What's new",

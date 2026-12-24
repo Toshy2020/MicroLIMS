@@ -1,16 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  List,
-  ListItem,
-  Typography
-} from "@mui/material";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Box, Button, Divider, List, ListItem, Typography } from "@mui/material";
+import { FloatingDialog } from "../../../components/FloatingDialog";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { useHelpPanel, type HelpTarget } from "../HelpPanelContext";
 import type { RoleType } from "../tour/tourSteps";
@@ -44,7 +35,6 @@ export function WhatsNewDialog({
 }: WhatsNewDialogProps) {
   const { t } = useTranslation("help");
   const { openPanel } = useHelpPanel();
-  const titleId = useId();
   const [suppressRestoreFocus, setSuppressRestoreFocus] = useState(false);
   const openedGuideRef = useRef(false);
 
@@ -82,21 +72,23 @@ export function WhatsNewDialog({
   };
 
   return (
-    <Dialog
+    <FloatingDialog
       open={open}
-      onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      aria-labelledby={titleId}
-      disableRestoreFocus={Boolean(onExited) || suppressRestoreFocus}
-      slotProps={{ transition: { onExited: handleExited } }}
-    >
-      <DialogTitle id={titleId}>
+      title={
         <Typography component="span" variant="h6">
           {t("whatsNew.title")}
         </Typography>
-      </DialogTitle>
-      <DialogContent dividers>
+      }
+      onClose={onClose}
+      maxWidth="sm"
+      disableRestoreFocus={Boolean(onExited) || suppressRestoreFocus}
+      onExited={handleExited}
+      actions={
+        <Button onClick={onClose} autoFocus>
+          {t("shared.close")}
+        </Button>
+      }
+    >
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
           {t("shared.guidance")}
         </Typography>
@@ -121,7 +113,7 @@ export function WhatsNewDialog({
                   color="text.secondary"
                   sx={{ fontVariantNumeric: "tabular-nums" }}
                 >
-                  {section.date}
+                  {formatLabCalendarDate(section.date)}
                 </Typography>
               </Box>
               <List dense disablePadding>
@@ -152,12 +144,6 @@ export function WhatsNewDialog({
             </Box>
           ))
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} autoFocus>
-          {t("shared.close")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </FloatingDialog>
   );
 }

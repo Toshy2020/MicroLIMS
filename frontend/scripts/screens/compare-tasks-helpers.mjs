@@ -1,6 +1,7 @@
+import os from "node:os";
 import path from "node:path";
 
-export const DEFAULT_COMPARE_OUT_DIR = "C:/Users/moham/AppData/Local/Temp/microlims-shots/w5p-compare";
+export const DEFAULT_COMPARE_OUT_DIR = path.join(os.tmpdir(), "microlims-shots", "w5p-compare");
 
 export const SERIOUS_OR_CRITICAL = new Set(["serious", "critical"]);
 

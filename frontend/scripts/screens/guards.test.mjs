@@ -176,12 +176,13 @@ describe("guards", () => {
   });
 
   it("allows output directories outside any git repo including sibling names sharing prefix", () => {
-    const repoRoot = path.resolve("I:/MicroLIMS-wt-r4/w5-0-5-screens");
-    const siblingOut = path.resolve("I:/MicroLIMS-wt-r4/w5-0-5-screens-out");
+    const sandbox = makeTempDir("microlims-sibling-");
+    const repoRoot = path.join(sandbox, "w5-0-5-screens");
+    const siblingOut = path.join(sandbox, "w5-0-5-screens-out");
     expect(assertOutDirOutsideRepo(siblingOut, repoRoot)).toBe(siblingOut);
 
-    const tempOut = defaultOutDir("run-20261217", path.resolve("C:/Temp"));
-    expect(tempOut).toBe(path.resolve("C:/Temp/microlims-shots/run-20261217"));
+    const tempOut = defaultOutDir("run-20261217", sandbox);
+    expect(tempOut).toBe(path.join(sandbox, "microlims-shots", "run-20261217"));
     expect(assertOutDirOutsideRepo(tempOut, repoRoot)).toBe(tempOut);
   });
 });

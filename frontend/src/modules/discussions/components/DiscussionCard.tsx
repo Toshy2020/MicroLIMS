@@ -1,12 +1,11 @@
-import { useState, MouseEvent } from "react";
+import { useState } from "react";
 import { useTranslation } from "../../../i18n";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Card,
   CardContent,
   Box,
   Typography,
-  Avatar,
   IconButton,
   Menu,
   MenuItem,
@@ -21,12 +20,13 @@ import AttachFileIcon from "@mui/icons-material/AttachFile";
 import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import HistoryIcon from "@mui/icons-material/History";
-import EditIcon from "@mui/icons-material/Edit";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import { DiscussionPostSummary } from "../types/discussionTypes";
 import { DiscussionCategoryBadge } from "./DiscussionCategoryBadge";
-import { brandColors } from "../../../theme";
-import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { ImportantBadge } from "./ImportantBadge";
+import { AuthorAvatar } from "./AuthorAvatar";
+import { formatDateTimeWithTimeZone, formatLabDate } from "../../../utils/formatDate";
 
 interface Props {
   post: DiscussionPostSummary;
@@ -46,143 +46,69 @@ export function DiscussionCard({
   onOpenHistory
 }: Props) {
   const { t } = useTranslation("discussions");
-  const navigate = useNavigate();
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
-
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const isAuthor = currentUserId === post.authorUserId;
-  const canModify = isAuthor || canEditAny;
-
-  const handleMenuOpen = (e: MouseEvent<HTMLElement>) => {
-    e.stopPropagation();
-    setMenuAnchor(e.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setMenuAnchor(null);
-  };
-
-  const handleToggleImportant = (e: MouseEvent) => {
-    e.stopPropagation();
-    handleMenuClose();
-    onToggleImportant(post.id);
-  };
-
-  const handleDelete = (e: MouseEvent) => {
-    e.stopPropagation();
-    handleMenuClose();
-    setConfirmDeleteOpen(true);
-  };
-
-  const authorInitial = (post.authorName || "U").charAt(0).toUpperCase();
+  const canModify = currentUserId === post.authorUserId || canEditAny;
+  const handleMenuClose = () => setMenuAnchor(null);
+  const meta = { display: "flex", alignItems: "center", gap: 0.5, fontSize: 12.5, fontWeight: 500, color: "text.secondary" };
 
   return (
     <Card
       variant="outlined"
-      sx={{
-        borderRadius: 2.5,
-        transition: "transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease",
-        borderColor: post.isImportant ? "warning.main" : "divider",
-        bgcolor: (theme) =>
-          post.isImportant
-            ? theme.palette.mode === "dark"
-              ? "rgba(234, 179, 8, 0.04)"
-              : "rgba(254, 249, 195, 0.25)"
-            : "background.paper",
-        "&:hover": {
-          boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-          borderColor: post.isImportant ? "warning.dark" : "primary.main"
-        }
-      }}
+      sx={{ borderRadius: 2.5, borderColor: post.isImportant ? "warning.main" : "divider", "&:hover": { borderColor: "primary.main" } }}
     >
       <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-        {/* Header Row */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1.5, mb: 1.5 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            <Avatar
-              sx={{
-                width: 38,
-                height: 38,
-                bgcolor: brandColors.sectionTitle,
-                color: "common.white",
-                fontWeight: 700,
-                fontSize: 14
-              }}
-            >
-              {authorInitial}
-            </Avatar>
-            <Box>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 1.5, mb: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+            <AuthorAvatar name={post.authorName} size={38} />
+            <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <Typography sx={{ fontWeight: 700, fontSize: 13.5, color: "text.primary", lineHeight: 1.2 }}>
                 {post.authorName}
               </Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.2 }}>
-                {post.authorRole} • {new Date(post.createdAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric"
-                })}
+              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                {post.authorRole} • {formatLabDate(post.createdAt)}
               </Typography>
+              {post.isEdited && post.lastEditedAt && (
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  {t("card.editedAt", { date: formatDateTimeWithTimeZone(post.lastEditedAt) })}
+                </Typography>
+              )}
             </Box>
           </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {post.isImportant && (
-              <Chip
-                icon={<StarIcon sx={{ fontSize: "14px !important", color: "warning.main" }} />}
-                label={t("card.important")}
-                size="small"
-                sx={{
-                  fontWeight: 700,
-                  fontSize: 12,
-                  bgcolor: (theme) => theme.custom.status.pale.bg,
-                  color: "warning.dark",
-                  border: "1px solid",
-                  borderColor: "warning.light"
-                }}
-              />
-            )}
-
-            <DiscussionCategoryBadge category={post.category} categoryName={post.categoryName} />
-
+          <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+            {post.isImportant && <ImportantBadge label={t("card.important")} />}
+            <DiscussionCategoryBadge categoryName={post.categoryName} />
             {post.isEdited && (
-              <Tooltip title={t("card.editedTooltip", { version: post.currentVersion })}>
+              <Tooltip describeChild title={t("card.editedTooltip", { version: post.currentVersion })}>
                 <Chip
                   icon={<HistoryIcon sx={{ fontSize: "13px !important" }} />}
                   label={t("card.editedChip", { version: post.currentVersion })}
                   size="small"
                   variant="outlined"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenHistory(post.id, post.title);
-                  }}
-                  sx={{ fontSize: 12, cursor: "pointer" }}
+                  onClick={() => onOpenHistory(post.id, post.title)}
+                  sx={{ fontSize: 12 }}
                 />
               </Tooltip>
             )}
-
             {canModify && (
               <>
-                <IconButton aria-label={t("actions.postActions", { title: post.title })} size="small" onClick={handleMenuOpen}>
+                <IconButton aria-label={t("actions.postActions", { title: post.title })} size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}>
                   <MoreVertIcon fontSize="small" />
                 </IconButton>
                 <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={handleMenuClose}>
-                  <MenuItem
-                    component={Link}
-                    to={`/discussions/${post.id}`}
-                    onClick={handleMenuClose}
-                  >
+                  <MenuItem component={Link} to={`/discussions/${post.id}`} onClick={handleMenuClose}>
                     <ListItemIcon>
-                      <EditIcon fontSize="small" />
+                      <ArrowForwardIcon fontSize="small" />
                     </ListItemIcon>
-                    <ListItemText primary={t("actions.viewEdit")} />
+                    <ListItemText primary={t("actions.openDiscussion")} />
                   </MenuItem>
-                  <MenuItem onClick={handleToggleImportant}>
+                  <MenuItem onClick={() => { handleMenuClose(); onToggleImportant(post.id); }}>
                     <ListItemIcon>
                       {post.isImportant ? <StarBorderIcon fontSize="small" /> : <StarIcon fontSize="small" />}
                     </ListItemIcon>
                     <ListItemText primary={post.isImportant ? t("actions.unmarkImportant") : t("actions.markImportant")} />
                   </MenuItem>
-                  <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
+                  <MenuItem onClick={() => { handleMenuClose(); onDelete(post.id); }} sx={{ color: "error.main" }}>
                     <ListItemIcon sx={{ color: "error.main" }}>
                       <DeleteOutlineIcon fontSize="small" />
                     </ListItemIcon>
@@ -194,24 +120,16 @@ export function DiscussionCard({
           </Box>
         </Box>
 
-        {/* Title */}
-        <Typography
-          component={Link}
-          to={`/discussions/${post.id}`}
-          sx={{
-            fontWeight: 700,
-            fontSize: 16,
-            color: "text.primary",
-            textDecoration: "none",
-            display: "block",
-            mb: 1,
-            "&:hover": { color: "primary.main", textDecoration: "underline" }
-          }}
-        >
-          {post.title}
+        <Typography component="h2" sx={{ fontWeight: 700, fontSize: 16, mb: 1, overflowWrap: "anywhere" }}>
+          <Box
+            component={Link}
+            to={`/discussions/${post.id}`}
+            sx={{ color: "text.primary", textDecoration: "none", display: "inline-block", minHeight: 24, "&:hover": { color: "primary.main", textDecoration: "underline" } }}
+          >
+            {post.title}
+          </Box>
         </Typography>
 
-        {/* Content Preview */}
         <Typography
           variant="body2"
           sx={{
@@ -219,6 +137,7 @@ export function DiscussionCard({
             fontSize: 13.5,
             mb: 2,
             lineHeight: 1.5,
+            overflowWrap: "anywhere",
             display: "-webkit-box",
             WebkitLineClamp: 3,
             WebkitBoxOrient: "vertical",
@@ -228,75 +147,19 @@ export function DiscussionCard({
           {post.contentPreview}
         </Typography>
 
-        {/* Footer Meta */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Box
-              component={Link}
-              to={`/discussions/${post.id}`}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.6,
-                color: "text.secondary",
-                textDecoration: "none",
-                fontSize: 12.5,
-                fontWeight: 500,
-                "&:hover": { color: "primary.main" }
-              }}
-            >
-              <ChatBubbleOutlineIcon sx={{ fontSize: 16 }} />
-              {t("card.comment", { count: post.commentCount })}
-            </Box>
-
-            {post.attachmentCount > 0 && (
-              <Box
-                component={Link}
-                to={`/discussions/${post.id}`}
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  color: "text.secondary",
-                  textDecoration: "none",
-                  fontSize: 12.5,
-                  fontWeight: 500,
-                  "&:hover": { color: "primary.main" }
-                }}
-              >
-                <AttachFileIcon sx={{ fontSize: 16 }} />
-                {t("card.attachment", { count: post.attachmentCount })}
-              </Box>
-            )}
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2, pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
+          <Box component="span" sx={meta}>
+            <ChatBubbleOutlineIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+            {t("card.comment", { count: post.commentCount })}
           </Box>
-
-          <Typography
-            component={Link}
-            to={`/discussions/${post.id}`}
-            sx={{
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: "primary.main",
-              textDecoration: "none",
-              "&:hover": { textDecoration: "underline" }
-            }}
-          >
-            {t("card.open")}
-          </Typography>
+          {post.attachmentCount > 0 && (
+            <Box component="span" sx={meta}>
+              <AttachFileIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+              {t("card.attachment", { count: post.attachmentCount })}
+            </Box>
+          )}
         </Box>
       </CardContent>
-      <ConfirmationDialog
-        open={confirmDeleteOpen}
-        title={t("card.deleteTitle")}
-        message={t("card.deleteMessage")}
-        confirmText={t("card.deleteConfirm")}
-        destructive
-        onConfirm={() => {
-          setConfirmDeleteOpen(false);
-          onDelete(post.id);
-        }}
-        onCancel={() => setConfirmDeleteOpen(false)}
-      />
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { i18n, useTranslation } from "../../i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -6,9 +6,7 @@ import {
   Typography,
   Paper,
   Button,
-  Avatar,
   Chip,
-  TextField,
   IconButton,
   CircularProgress,
   Alert,
@@ -22,31 +20,60 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import AttachFileIcon from "@mui/icons-material/AttachFile";
 import DownloadIcon from "@mui/icons-material/Download";
-import SendIcon from "@mui/icons-material/Send";
 import StarIcon from "@mui/icons-material/Star";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
-import CheckIcon from "@mui/icons-material/Check";
-import CloseIcon from "@mui/icons-material/Close";
+import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
-import { DiscussionPostDetail, DiscussionComment } from "./types/discussionTypes";
+import { DiscussionAttachment, DiscussionComment, DiscussionPostDetail } from "./types/discussionTypes";
 import { discussionService } from "./services/discussionService";
 import { DiscussionCategoryBadge } from "./components/DiscussionCategoryBadge";
+import { ImportantBadge } from "./components/ImportantBadge";
+import { AuthorAvatar } from "./components/AuthorAvatar";
+import { CommentThread } from "./components/CommentThread";
 import { EditDiscussionDialog } from "./components/EditDiscussionDialog";
 import { DiscussionHistoryDialog } from "./components/DiscussionHistoryDialog";
-import { brandColors } from "../../theme";
+import { explain } from "./components/explain";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
-import { toast } from "sonner";
+import { DraftGuard } from "../../components/DraftGuard";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { SectionTitle } from "../../components/SectionTitle";
+import { LabPage } from "../../components/lab/LabPage";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 
+function BackLink() {
+  const { t } = useTranslation("discussions");
+  return (
+    <Button component={Link} to="/discussions" startIcon={<ArrowBackIcon />} sx={{ mb: 2, fontWeight: 600 }}>
+      {t("actions.backToDiscussions")}
+    </Button>
+  );
+}
+
 export function DiscussionDetailPage() {
   const { t } = useTranslation("discussions");
-  const { id } = useParams<{ id: string }>();
-  const postId = Number(id);
+  const { id = "" } = useParams<{ id: string }>();
+  const postId = /^\d+$/.test(id) ? Number(id) : 0;
+
+  if (postId <= 0) {
+    return (
+      <Box sx={{ maxWidth: 900, mx: "auto", py: 4 }}>
+        <BackLink />
+        <LabPage title={t("detail.unavailable")} hideStar>
+          <Alert severity="error">{t("detail.notFound")}</Alert>
+        </LabPage>
+      </Box>
+    );
+  }
+  // Keyed by post: a draft, an editor or a late answer of one post never reaches another.
+  return <PostView key={postId} postId={postId} />;
+}
+
+function PostView({ postId }: { postId: number }) {
+  const { t } = useTranslation("discussions");
   const navigate = useNavigate();
   const { userId, permissions } = useAuth();
   const currentUserId = userId ?? undefined;
@@ -54,132 +81,131 @@ export function DiscussionDetailPage() {
 
   const [post, setPost] = useState<DiscussionPostDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  useBreadcrumb(post?.title ?? (error ? t("detail.unavailable") : null));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useBreadcrumb(post?.title ?? (loadError ? t("detail.unavailable") : null));
 
-  // New comment state
-  const [newCommentText, setNewCommentText] = useState<string>("");
-  const [submittingComment, setSubmittingComment] = useState<boolean>(false);
-
-  // Editing comment state
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
-  const [editingCommentText, setEditingCommentText] = useState<string>("");
-
-  // Modals
-  const [editDialogOpen, setEditDialogOpen] = useState<boolean>(false);
+  const [editSession, setEditSession] = useState(0);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
+  const [commentsDirty, setCommentsDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
-  const [confirmDeletePostOpen, setConfirmDeletePostOpen] = useState<boolean>(false);
-  const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
+  const [marking, setMarking] = useState(false);
+  const [markError, setMarkError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
+  const aliveRef = useRef(true);
+  const requestRef = useRef(0);
+  const pendingRef = useRef(0);
+  const markingRef = useRef(false);
+  const deletingRef = useRef(false);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  // Never blanks a post that is already shown, so nothing typed is lost by a reload.
   const loadPost = useCallback(async () => {
-    if (isNaN(postId)) return;
-    setLoading(true);
-    setError(null);
+    const request = ++requestRef.current;
+    pendingRef.current += 1;
     try {
       const res = await discussionService.getById(postId);
+      if (request !== requestRef.current) return;
       setPost(res);
-    } catch (err: any) {
-      setError(err.response?.data?.message || err.message || i18n.t("detail.loadError", { ns: "discussions" }));
-    } finally {
+      setLoadError(null);
       setLoading(false);
+    } catch (err: unknown) {
+      if (request !== requestRef.current) return;
+      setLoadError(explain(err, i18n.t("detail.loadError", { ns: "discussions" })));
+      setLoading(false);
+    } finally {
+      pendingRef.current -= 1;
     }
   }, [postId]);
 
   useEffect(() => {
-    loadPost();
+    void loadPost();
   }, [loadPost]);
 
+  // A copy just fetched on request is newer than any load still on its way.
+  const accept = useCallback((fresh: DiscussionPostDetail) => {
+    requestRef.current += 1;
+    setPost(fresh);
+    setLoadError(null);
+    setLoading(false);
+  }, []);
+
+  const changeComments = useCallback(
+    (change: (comments: DiscussionComment[]) => DiscussionComment[]) => {
+      setPost((p) => (p ? { ...p, comments: change(p.comments) } : p));
+      // A load already on its way was asked before this change: ask again.
+      if (pendingRef.current > 0) void loadPost();
+    },
+    [loadPost]
+  );
+
+  // Leaving is done after the guard has been told there is nothing left to keep.
+  useEffect(() => {
+    if (deleted) navigate("/discussions");
+  }, [deleted, navigate]);
+
   const handleToggleImportant = async () => {
-    if (!post) return;
+    if (!post || markingRef.current) return;
+    markingRef.current = true;
+    setMarking(true);
+    setMarkError(null);
     try {
       const isImportant = await discussionService.toggleImportant(post.id);
-      setPost((prev) => (prev ? { ...prev, isImportant } : null));
+      setPost((p) => (p ? { ...p, isImportant } : p));
       toast.success(isImportant ? t("toast.markedImportant") : t("toast.unmarkedImportant"));
-    } catch {
-      toast.error(t("toast.toggleImportantError"));
+      // The server saved the post, so it has a new row version: an edit must start from it.
+      if (aliveRef.current) await loadPost();
+    } catch (err: unknown) {
+      setMarkError(explain(err, t("toast.toggleImportantError")));
+    } finally {
+      markingRef.current = false;
+      setMarking(false);
     }
   };
 
-  const handleDeletePost = () => {
-    if (!post) return;
-    setConfirmDeletePostOpen(true);
-  };
-
-  const confirmDeletePost = async () => {
-    if (!post) return;
+  const handleConfirmDelete = async () => {
+    if (!post || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    setDeleteError(null);
     try {
       await discussionService.deletePost(post.id);
       toast.success(t("toast.postDeleted"));
-      navigate("/discussions");
-    } catch {
-      toast.error(t("toast.deleteError"));
+      if (aliveRef.current) {
+        setConfirmDelete(false);
+        setDeleted(true);
+      }
+    } catch (err: unknown) {
+      const message = explain(err, t("toast.deleteError"));
+      if (aliveRef.current) setDeleteError(message);
+      else toast.error(message, { duration: Infinity });
     } finally {
-      setConfirmDeletePostOpen(false);
+      deletingRef.current = false;
+      setDeleting(false);
     }
   };
 
-  const handleAddComment = async () => {
-    if (!post || !newCommentText.trim()) return;
-    setSubmittingComment(true);
+  const handleDownload = async (att: DiscussionAttachment) => {
+    setDownloadError(null);
     try {
-      const created = await discussionService.addComment(post.id, newCommentText.trim());
-      setPost((prev) => (prev ? { ...prev, comments: [...prev.comments, created] } : null));
-      setNewCommentText("");
-      toast.success(t("toast.commentAdded"));
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || t("toast.commentError"));
-    } finally {
-      setSubmittingComment(false);
-    }
-  };
-
-  const handleStartEditComment = (comment: DiscussionComment) => {
-    setEditingCommentId(comment.id);
-    setEditingCommentText(comment.content);
-  };
-
-  const handleSaveEditComment = async (commentId: number) => {
-    if (!post || !editingCommentText.trim()) return;
-    try {
-      const updated = await discussionService.updateComment(post.id, commentId, editingCommentText.trim(), post.comments.find((c) => c.id === commentId)?.version);
-      setPost((prev) =>
-        prev
-          ? {
-              ...prev,
-              comments: prev.comments.map((c) => (c.id === commentId ? updated : c))
-            }
-          : null
-      );
-      setEditingCommentId(null);
-      toast.success(t("toast.commentUpdated"));
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || t("toast.commentSaveError"));
-    }
-  };
-
-  const handleDeleteComment = (commentId: number) => {
-    setCommentToDelete(commentId);
-  };
-
-  const confirmDeleteComment = async () => {
-    if (!post || commentToDelete === null) return;
-    const targetId = commentToDelete;
-    try {
-      await discussionService.deleteComment(post.id, targetId);
-      setPost((prev) =>
-        prev
-          ? {
-              ...prev,
-              comments: prev.comments.filter((c) => c.id !== targetId)
-            }
-          : null
-      );
-      toast.success(t("toast.commentDeleted"));
-    } catch {
-      toast.error(t("toast.commentDeleteError"));
-    } finally {
-      setCommentToDelete(null);
+      await discussionService.downloadAttachment(postId, att.id, att.fileName);
+    } catch (err: unknown) {
+      const reason = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+      const message = [t("detail.downloadError", { name: att.fileName }), reason].filter(Boolean).join(" ");
+      if (aliveRef.current) setDownloadError(message);
+      else toast.error(message, { duration: Infinity });
     }
   };
 
@@ -191,184 +217,150 @@ export function DiscussionDetailPage() {
     );
   }
 
-  if (error || !post) {
+  if (!post) {
     return (
       <Box sx={{ maxWidth: 900, mx: "auto", py: 4 }}>
-        <Button component={Link} to="/discussions" startIcon={<ArrowBackIcon />} sx={{ mb: 2 }}>
-          {t("actions.backToDiscussions")}
-        </Button>
-        <Alert severity="error">{error || t("detail.notFound")}</Alert>
+        <BackLink />
+        <LabPage title={t("detail.unavailable")} hideStar>
+          <LoadErrorAlert message={loadError ?? t("detail.notFound")} onRetry={() => void loadPost()} />
+        </LabPage>
       </Box>
     );
   }
 
-  const isAuthor = currentUserId === post.authorUserId;
-  const canModify = isAuthor || canEditAny;
-  const authorInitial = (post.authorName || "U").charAt(0).toUpperCase();
+  const canModify = currentUserId === post.authorUserId || canEditAny;
 
   return (
     <Box sx={{ maxWidth: 960, mx: "auto", pb: 8 }}>
-      {/* Navigation Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2.5 }}>
-        <Button
-          component={Link}
-          to="/discussions"
-          startIcon={<ArrowBackIcon />}
-          sx={{ fontWeight: 600, color: "text.secondary" }}
-        >
-          {t("actions.backToDiscussions")}
-        </Button>
-
-        {canModify && (
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<EditIcon />}
-              onClick={() => setEditDialogOpen(true)}
-            >
-              {t("actions.editPost")}
-            </Button>
-            <IconButton aria-label={t("actions.postActions", { title: post.title })} size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}>
-              <MoreVertIcon fontSize="small" />
-            </IconButton>
-            <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-              <MenuItem
+      <BackLink />
+      <LabPage
+        title={post.title}
+        hideStar
+        actions={
+          canModify ? (
+            <>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<EditIcon />}
+                disabled={marking}
                 onClick={() => {
-                  setMenuAnchor(null);
-                  handleToggleImportant();
+                  setEditSession((n) => n + 1);
+                  setEditOpen(true);
                 }}
               >
-                <ListItemIcon>
-                  {post.isImportant ? <StarBorderIcon fontSize="small" /> : <StarIcon fontSize="small" />}
-                </ListItemIcon>
-                <ListItemText primary={post.isImportant ? t("actions.unmarkImportant") : t("actions.markImportant")} />
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setMenuAnchor(null);
-                  handleDeletePost();
-                }}
-                sx={{ color: "error.main" }}
-              >
-                <ListItemIcon sx={{ color: "error.main" }}>
-                  <DeleteOutlineIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary={t("actions.deleteDiscussion")} />
-              </MenuItem>
-            </Menu>
-          </Box>
+                {t("actions.editPost")}
+              </Button>
+              <IconButton aria-label={t("actions.postActions", { title: post.title })} size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+                <MoreVertIcon fontSize="small" />
+              </IconButton>
+              <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+                <MenuItem
+                  disabled={marking}
+                  onClick={() => {
+                    setMenuAnchor(null);
+                    void handleToggleImportant();
+                  }}
+                >
+                  <ListItemIcon>
+                    {post.isImportant ? <StarBorderIcon fontSize="small" /> : <StarIcon fontSize="small" />}
+                  </ListItemIcon>
+                  <ListItemText primary={post.isImportant ? t("actions.unmarkImportant") : t("actions.markImportant")} />
+                </MenuItem>
+                <MenuItem
+                  disabled={marking}
+                  onClick={() => {
+                    setMenuAnchor(null);
+                    setDeleteError(null);
+                    setConfirmDelete(true);
+                  }}
+                  sx={{ color: "error.main" }}
+                >
+                  <ListItemIcon sx={{ color: "error.main" }}>
+                    <DeleteOutlineIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText primary={t("actions.deleteDiscussion")} />
+                </MenuItem>
+              </Menu>
+            </>
+          ) : undefined
+        }
+      >
+        {markError && (
+          <Alert severity="error" onClose={() => setMarkError(null)}>
+            {markError}
+          </Alert>
         )}
-      </Box>
+        {loadError && <LoadErrorAlert message={`${t("detail.refreshError")} ${loadError}`} onRetry={() => void loadPost()} />}
 
-      {/* Main Discussion Card */}
-      <Paper variant="outlined" sx={{ p: 3.5, borderRadius: 2.5, mb: 3 }}>
-        {/* Header with Author and Badges */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, mb: 2.5, flexWrap: "wrap" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            <Avatar
-              sx={{
-                width: 44,
-                height: 44,
-                bgcolor: brandColors.sectionTitle,
-                color: "common.white",
-                fontWeight: 700,
-                fontSize: 16
-              }}
-            >
-              {authorInitial}
-            </Avatar>
-            <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>{post.authorName}</Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {post.authorRole} • {t("detail.posted", { date: formatDateTimeWithTimeZone(post.createdAt) })}
-              </Typography>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3.5 }, borderRadius: 2.5, overflowWrap: "anywhere" }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, mb: 2.5, flexWrap: "wrap" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+              <AuthorAvatar name={post.authorName} size={44} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>{post.authorName}</Typography>
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  {post.authorRole} • {t("detail.posted", { date: formatDateTimeWithTimeZone(post.createdAt) })}
+                </Typography>
+                {post.isEdited && post.lastEditedAt && (
+                  <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                    {t("detail.editedAt", { date: formatDateTimeWithTimeZone(post.lastEditedAt) })}
+                  </Typography>
+                )}
+              </Box>
+            </Box>
+
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+              {post.isImportant && <ImportantBadge label={t("detail.important")} />}
+              <DiscussionCategoryBadge categoryName={post.categoryName} />
+              {post.isEdited && (
+                <Tooltip describeChild title={t("detail.historyTooltip")}>
+                  <Chip
+                    icon={<HistoryIcon sx={{ fontSize: "13px !important" }} />}
+                    label={t("card.editedChip", { version: post.currentVersion })}
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setHistoryOpen(true)}
+                    sx={{ fontSize: 12 }}
+                  />
+                </Tooltip>
+              )}
             </Box>
           </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {post.isImportant && (
-              <Chip
-                icon={<StarIcon sx={{ fontSize: "14px !important", color: "warning.main" }} />}
-                label={t("detail.important")}
-                size="small"
-                sx={{
-                  fontWeight: 700,
-                  fontSize: 12,
-                  bgcolor: (theme) => theme.custom.status.pale.bg,
-                  color: "warning.dark"
-                }}
-              />
+          <Typography variant="body1" sx={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "text.primary", fontSize: 14.5 }}>
+            {post.content}
+          </Typography>
+        </Paper>
+
+        {post.attachments.length > 0 && (
+          <Box component="section" aria-label={t("detail.attachments", { n: post.attachments.length })}>
+            <SectionTitle>{t("detail.attachments", { n: post.attachments.length })}</SectionTitle>
+            {downloadError && (
+              <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setDownloadError(null)}>
+                {downloadError}
+              </Alert>
             )}
-            <DiscussionCategoryBadge category={post.category} categoryName={post.categoryName} />
-            {post.isEdited && (
-              <Tooltip title={t("detail.historyTooltip")}>
-                <Chip
-                  icon={<HistoryIcon sx={{ fontSize: "13px !important" }} />}
-                  label={t("card.editedChip", { version: post.currentVersion })}
-                  size="small"
-                  variant="outlined"
-                  onClick={() => setHistoryOpen(true)}
-                  sx={{ cursor: "pointer", fontSize: 12 }}
-                />
-              </Tooltip>
-            )}
-          </Box>
-        </Box>
-
-        {/* Discussion Title */}
-        <Typography variant="h5" sx={{ fontWeight: 800, mb: 2, color: "text.primary", lineHeight: 1.3 }}>
-          {post.title}
-        </Typography>
-
-        {/* Content Body */}
-        <Typography
-          variant="body1"
-          sx={{
-            whiteSpace: "pre-wrap",
-            lineHeight: 1.7,
-            color: "text.primary",
-            fontSize: 14.5,
-            mb: 3
-          }}
-        >
-          {post.content}
-        </Typography>
-
-        {/* Attachments Section */}
-        {post.attachments && post.attachments.length > 0 && (
-          <Box sx={{ mt: 3, pt: 2.5, borderTop: "1px solid", borderColor: "divider" }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}>
-              <AttachFileIcon fontSize="small" />
-              {t("detail.attachments", { n: post.attachments.length })}
-            </Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
               {post.attachments.map((att) => (
                 <Paper
                   key={att.id}
                   variant="outlined"
-                  sx={{
-                    p: 1.25,
-                    px: 1.75,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1.5,
-                    borderRadius: 2,
-                    bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)")
-                  }}
+                  sx={{ p: 1.25, px: 1.75, display: "flex", alignItems: "center", gap: 1.5, borderRadius: 2, maxWidth: "100%" }}
                 >
-                  <Box>
-                    <Typography sx={{ fontWeight: 600, fontSize: 13, color: "text.primary" }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 600, fontSize: 13, color: "text.primary", overflowWrap: "anywhere" }}>
                       {att.fileName}
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                    <Typography sx={{ fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
                       {(att.fileSizeBytes / 1024).toFixed(1)} KB
                     </Typography>
                   </Box>
-                  <IconButton aria-label={t("detail.download", { name: att.fileName })}
+                  <IconButton
+                    aria-label={t("detail.download", { name: att.fileName })}
                     size="small"
                     color="primary"
-                    onClick={() => discussionService.downloadAttachment(post.id, att.id, att.fileName)}
+                    onClick={() => void handleDownload(att)}
                     title={t("detail.downloadTitle")}
                   >
                     <DownloadIcon fontSize="small" />
@@ -378,159 +370,33 @@ export function DiscussionDetailPage() {
             </Box>
           </Box>
         )}
-      </Paper>
 
-      {/* Comments Thread */}
-      <Box sx={{ mt: 4 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 2.5 }}>
-          {t("detail.comments", { n: post.comments.length })}
-        </Typography>
+        <CommentThread
+          post={post}
+          currentUserId={currentUserId}
+          canEditAny={canEditAny}
+          onComments={changeComments}
+          onReloaded={accept}
+          onDirtyChange={setCommentsDirty}
+        />
+      </LabPage>
 
-        {/* Add Comment Input */}
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, mb: 3 }}>
-          <TextField
-            placeholder={t("detail.commentPlaceholder")}
-            value={newCommentText}
-            onChange={(e) => setNewCommentText(e.target.value)}
-            fullWidth
-            multiline
-            minRows={2}
-            maxRows={8}
-            disabled={submittingComment}
-            sx={{ mb: 1.5 }}
-            slotProps={{ htmlInput: { "aria-label": t("detail.commentLabel") } }}
-          />
-          <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button
-              variant="contained"
-              color="primary"
-              size="small"
-              startIcon={submittingComment ? <CircularProgress size={14} color="inherit" /> : <SendIcon />}
-              onClick={handleAddComment}
-              disabled={submittingComment || !newCommentText.trim()}
-              sx={{ fontWeight: 600 }}
-            >
-              {submittingComment ? t("detail.posting") : t("detail.postComment")}
-            </Button>
-          </Box>
-        </Paper>
+      {editSession > 0 && (
+        <EditDiscussionDialog
+          key={editSession}
+          open={editOpen}
+          post={post}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updated) => {
+            setEditOpen(false);
+            accept(updated);
+          }}
+          onReloaded={accept}
+          onDirtyChange={setEditDirty}
+        />
+      )}
+      <DraftGuard dirty={!deleted && (editDirty || commentsDirty)} />
 
-        {/* Flat Comments List */}
-        {post.comments.length === 0 ? (
-          <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center", py: 4 }}>
-            {t("detail.noComments")}
-          </Typography>
-        ) : (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            {post.comments.map((comment) => {
-              const isCommentAuthor = currentUserId === comment.authorUserId;
-              const canEditThisComment = isCommentAuthor || canEditAny;
-              const isInlineEditing = editingCommentId === comment.id;
-              const commentAuthorInitial = (comment.authorName || "U").charAt(0).toUpperCase();
-
-              return (
-                <Paper
-                  key={comment.id}
-                  variant="outlined"
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgba(255,255,255,0.02)" : "background.paper")
-                  }}
-                >
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                      <Avatar sx={{ width: 30, height: 30, fontSize: 12, bgcolor: brandColors.sectionTitle, color: "common.white" }}>
-                        {commentAuthorInitial}
-                      </Avatar>
-                      <Box>
-                        <Typography sx={{ fontWeight: 700, fontSize: 13, color: "text.primary", lineHeight: 1.1 }}>
-                          {comment.authorName}
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.1 }}>
-                          {comment.authorRole} • {formatDateTimeWithTimeZone(comment.createdAt)}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                      {comment.isEdited && (
-                        <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic", mr: 0.5 }}>
-                          {t("detail.edited")}
-                        </Typography>
-                      )}
-                      {canEditThisComment && !isInlineEditing && (
-                        <>
-                          <IconButton aria-label={t("detail.editComment")} size="small" onClick={() => handleStartEditComment(comment)}>
-                            <EditIcon sx={{ fontSize: 15 }} />
-                          </IconButton>
-                          <IconButton aria-label={t("detail.deleteComment")} size="small" color="error" onClick={() => handleDeleteComment(comment.id)}>
-                            <DeleteOutlineIcon sx={{ fontSize: 15 }} />
-                          </IconButton>
-                        </>
-                      )}
-                    </Box>
-                  </Box>
-
-                  {/* Comment Content or Inline Editor */}
-                  {isInlineEditing ? (
-                    <Box sx={{ mt: 1.5 }}>
-                      <TextField
-                        fullWidth
-                        multiline
-                        size="small"
-                        value={editingCommentText}
-                        onChange={(e) => setEditingCommentText(e.target.value)}
-                        sx={{ mb: 1 }}
-                        slotProps={{ htmlInput: { "aria-label": t("detail.editComment") } }}
-                      />
-                      <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
-                        <IconButton aria-label={t("detail.cancelEdit")} size="small" onClick={() => setEditingCommentId(null)}>
-                          <CloseIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton aria-label={t("detail.saveComment")}
-                          size="small"
-                          color="primary"
-                          onClick={() => handleSaveEditComment(comment.id)}
-                          disabled={!editingCommentText.trim()}
-                        >
-                          <CheckIcon fontSize="small" />
-                        </IconButton>
-                      </Box>
-                    </Box>
-                  ) : (
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        whiteSpace: "pre-wrap",
-                        color: "text.primary",
-                        fontSize: 13.5,
-                        lineHeight: 1.5,
-                        pl: 4.75
-                      }}
-                    >
-                      {comment.content}
-                    </Typography>
-                  )}
-                </Paper>
-              );
-            })}
-          </Box>
-        )}
-      </Box>
-
-      {/* Edit Post Dialog */}
-      <EditDiscussionDialog
-        open={editDialogOpen}
-        post={post}
-        onClose={() => setEditDialogOpen(false)}
-        onSaved={(updated) => {
-          setEditDialogOpen(false);
-          setPost(updated);
-        }}
-      />
-
-      {/* History Dialog */}
       <DiscussionHistoryDialog
         open={historyOpen}
         postId={post.id}
@@ -539,23 +405,19 @@ export function DiscussionDetailPage() {
       />
 
       <ConfirmationDialog
-        open={confirmDeletePostOpen}
+        open={confirmDelete}
         title={t("card.deleteTitle")}
-        message={t("card.deleteMessage")}
+        message={
+          <>
+            {deleteError && <Alert severity="error" sx={{ mb: 1.5 }}>{deleteError}</Alert>}
+            {t("card.deleteMessage")}
+          </>
+        }
         confirmText={t("card.deleteConfirm")}
         destructive
-        onConfirm={confirmDeletePost}
-        onCancel={() => setConfirmDeletePostOpen(false)}
-      />
-
-      <ConfirmationDialog
-        open={commentToDelete !== null}
-        title={t("detail.deleteCommentTitle")}
-        message={t("detail.deleteCommentMessage")}
-        confirmText={t("detail.deleteCommentConfirm")}
-        destructive
-        onConfirm={confirmDeleteComment}
-        onCancel={() => setCommentToDelete(null)}
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDelete(false)}
       />
     </Box>
   );

@@ -1,10 +1,6 @@
-import { useState, ChangeEvent } from "react";
+import { useEffect, useState, ChangeEvent } from "react";
 import { useTranslation } from "../../../i18n";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   TextField,
   FormControl,
@@ -15,22 +11,25 @@ import {
   Checkbox,
   Box,
   Typography,
-  Chip,
-  Alert,
-  CircularProgress
+  Chip
 } from "@mui/material";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
-import AddCommentIcon from "@mui/icons-material/AddComment";
 import { DISCUSSION_CATEGORIES, DiscussionCategory } from "../types/discussionTypes";
 import { discussionService } from "../services/discussionService";
+import { FormDialog } from "../../../components/lab/FormDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
+import { explain } from "./explain";
+import { noImplicitSubmit } from "./formKeys";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: (createdId: number) => void;
+  // Lets the page ask before it is left with a half written post.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
+export function NewDiscussionDialog({ open, onClose, onCreated, onDirtyChange }: Props) {
   const { t } = useTranslation("discussions");
   const [title, setTitle] = useState<string>("");
   const [content, setContent] = useState<string>("");
@@ -45,6 +44,8 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
       const selected = Array.from(e.target.files);
       setFiles((prev) => [...prev, ...selected]);
     }
+    // Without this, choosing a removed file again raises no change event.
+    e.target.value = "";
   };
 
   const handleRemoveFile = (index: number) => {
@@ -78,8 +79,8 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
       const res = await discussionService.createPost(formData);
       handleReset();
       onCreated(res.id);
-    } catch (err: any) {
-      setError(err.response?.data?.message || err.message || t("newDialog.createError"));
+    } catch (err: unknown) {
+      setError(explain(err, t("newDialog.createError")));
     } finally {
       setLoading(false);
     }
@@ -94,15 +95,30 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
     setError(null);
   };
 
-  return (
-    <Dialog open={open} onClose={loading ? undefined : onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}>
-        <AddCommentIcon color="primary" />
-        {t("newDialog.title")}
-      </DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-        {error && <Alert severity="error">{error}</Alert>}
+  const dirty = Boolean(title.trim() || content.trim() || files.length || isImportant || category !== DiscussionCategory.Water);
+  const { requestClose, confirmation } = useDiscardGuard(dirty, () => {
+    handleReset();
+    onClose();
+  });
 
+  useEffect(() => {
+    onDirtyChange?.(open && dirty);
+  }, [open, dirty, onDirtyChange]);
+
+  return (
+    <>
+      <FormDialog
+        open={open}
+        title={t("newDialog.title")}
+        onClose={requestClose}
+        onSubmit={handleSubmit}
+        submitLabel={loading ? t("newDialog.publishing") : t("newDialog.publish")}
+        submitting={loading}
+        submitDisabled={!title.trim() || !content.trim()}
+        error={error}
+        maxWidth="md"
+      >
+        <Box onKeyDown={noImplicitSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <TextField
           label={t("fields.title")}
           value={title}
@@ -115,7 +131,7 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
         />
 
         <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-          <FormControl sx={{ minWidth: 260 }}>
+          <FormControl sx={{ flex: "1 1 200px", maxWidth: { sm: 320 }, minWidth: 0 }}>
             <InputLabel id="category-label">{t("fields.category")}</InputLabel>
             <Select
               labelId="category-label"
@@ -160,7 +176,7 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
 
         {/* Attachments Picker */}
         <Box sx={{ border: "1px dashed", borderColor: "divider", p: 2, borderRadius: 2 }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
               {t("newDialog.attachments")}
             </Typography>
@@ -195,26 +211,20 @@ export function NewDiscussionDialog({ open, onClose, onCreated }: Props) {
                   onDelete={loading ? undefined : () => handleRemoveFile(idx)}
                   variant="outlined"
                   size="small"
+                  sx={{ maxWidth: "100%", height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere" } }}
                 />
               ))}
             </Box>
           )}
+          {files.length > 0 && (
+            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 1 }}>
+              {t("newDialog.limits")}
+            </Typography>
+          )}
         </Box>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={loading} color="inherit">
-          {t("actions.cancel")}
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          color="primary"
-          disabled={loading || !title.trim() || !content.trim()}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <AddCommentIcon />}
-        >
-          {loading ? t("newDialog.publishing") : t("newDialog.publish")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </Box>
+      </FormDialog>
+      {confirmation}
+    </>
   );
 }

@@ -16,7 +16,7 @@ export const discussionService = {
     page: number = 1,
     pageSize: number = 20
   ): Promise<PagedResult<DiscussionPostSummary>> {
-    const params: Record<string, any> = { page, pageSize };
+    const params: Record<string, string | number | boolean> = { page, pageSize };
     if (categoryId) params.categoryId = categoryId;
     if (search?.trim()) params.search = search.trim();
     if (importantOnly) params.importantOnly = true;

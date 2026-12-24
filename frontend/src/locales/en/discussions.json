@@ -14,7 +14,8 @@
     "deleteDiscussion": "Delete Discussion",
     "viewEdit": "View / Edit",
     "editPost": "Edit Post",
-    "postActions": "Post actions for {{title}}"
+    "postActions": "Post actions for {{title}}",
+    "openDiscussion": "Open discussion"
   },
   "feed": {
     "loadError": "Failed to load discussions.",
@@ -52,7 +53,8 @@
     "open": "Open discussion →",
     "deleteTitle": "Delete Discussion Post",
     "deleteMessage": "Are you sure you want to delete this discussion post? This action cannot be undone.",
-    "deleteConfirm": "Delete Post"
+    "deleteConfirm": "Delete Post",
+    "editedAt": "Edited {{date}}"
   },
   "fields": {
     "title": "Title",
@@ -73,7 +75,8 @@
     "noFiles": "No files attached yet. Supported: PDF, Word, Excel, PowerPoint, images, text files - up to 5 files, 10 MB each.",
     "publishing": "Publishing...",
     "publish": "Publish Discussion",
-    "createError": "Failed to create discussion."
+    "createError": "Failed to create discussion.",
+    "limits": "Up to 5 files, 10 MB each."
   },
   "editDialog": {
     "title": "Edit Discussion (Version {{version}})",
@@ -115,6 +118,27 @@
     "saveComment": "Save comment",
     "deleteCommentTitle": "Delete Comment",
     "deleteCommentMessage": "Are you sure you want to delete this comment? This action cannot be undone.",
-    "deleteCommentConfirm": "Delete Comment"
+    "deleteCommentConfirm": "Delete Comment",
+    "editedAt": "Edited {{date}}",
+    "commentList": "Discussion comments",
+    "editCommentBy": "Edit comment by {{name}}",
+    "deleteCommentBy": "Delete comment by {{name}}",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "saving": "Saving...",
+    "refreshError": "The discussion could not be refreshed. What you see may be out of date.",
+    "downloadError": "Could not download {{name}}."
+  },
+  "conflict": {
+    "load": "Load the current version",
+    "loaded": "The current version is now shown. Your unsaved text is kept below so you can copy it.",
+    "yourTitle": "Your unsaved title",
+    "yourCategory": "Your unsaved category",
+    "yourText": "Your unsaved text",
+    "yourImportant": "Your unsaved edit marked this discussion as important.",
+    "yourNotImportant": "Your unsaved edit did not mark this discussion as important.",
+    "loadError": "The current version could not be loaded.",
+    "commentGone": "This comment has been deleted. Copy your text if you still need it."
   }
 }

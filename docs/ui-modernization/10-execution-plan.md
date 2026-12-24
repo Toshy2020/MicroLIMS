@@ -102,6 +102,8 @@ Parallel pairs only on disjoint files: 2.2 ∥ 2.1, 2.4 ∥ 2.3 (Lead edits the 
 
 ### Phase 3 — modules, low → high risk, one module per PR [N9]
 
+**User rule, 2026-12-24:** from the first batch with GMP rows still to build (2e profile), each build is preceded by a design review with the frontend skill: suggestions only, nothing changed, and the user chooses what is built.
+
 Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; Astra brief review if it has GMP rows. Restored audit items in brackets [N10].
 
 | Order | Module | Builder | Adv |
@@ -109,7 +111,7 @@ Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; 
 | 1a | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead; `AdminControls.tsx` moves with 1c/1d) admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
 | 1b | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead) users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
 | 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d **customers DONE 2026-12-24** · 1e **errorMonitoring DONE 2026-12-24** | Hydrogen | N (A for customers ERP retry) |
-| 2a-f | **notifications page and settings DONE 2026-12-24** (header unread badge N9 still open) · **messages DONE 2026-12-24** · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
+| 2a-f | **notifications page and settings DONE 2026-12-24** (header unread badge N9 still open) · **messages DONE 2026-12-24** · **discussions DONE 2026-12-24** · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
 | 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
 | 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |
 | 5 | inventory (remove 3-level dialog nesting) | Hydrogen | A + N |
@@ -254,6 +256,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G97 error monitoring: a severity override or reopen asks for no reason or confirmation, and no action sends a record version (found in W5-3.1e; pre-existing) | Low; operational data, not a GxP record. Needs backend work if wanted | `IncidentRowDetail.tsx`, `ErrorMonitoringService.ts` |
 | G98 `RegisterTable`: every row is a tab stop when `onRowClick` is set, also rows that do nothing (found in W5-3.2a) | Shared table, small | Needs a per-row "clickable" option; a notification row now has two tab stops (row and title). |
 | G99 messages API: only the last 50 messages of a conversation can be read; a send whose answer is lost can be sent twice (found in W5-3.2b) | Backend, later, user decision | Needs paging and a client message id; both are API changes. |
+| G100 discussions API (read from the code in W5-3.2c, not tested): `Discussions.View` / `Discussions.Create` are seeded but not enforced, the controller only asks for sign-in; history, attachments and comment edit do not check for a deleted post; important and delete send no version; empty files are dropped silently | Backend, user decision | Server changes with their own tests. |
 
 ## 7. Risks specific to this split
 

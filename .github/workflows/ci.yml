@@ -32,10 +32,72 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------
-  # Backend: build, then the test suite twice - once without a database so
-  # the PostgreSQL tests report as skipped, and once with one so they
-  # actually execute. The second run is the one that gates.
+  # Backend: build, then the test suite twice, in two jobs that run side by
+  # side - once without a database so the PostgreSQL tests report as skipped,
+  # and once with one so they actually execute. The second run is the one
+  # that gates. The "traceability" job compares the two results.
   # ---------------------------------------------------------------------
+  backend-no-database:
+    name: Backend tests without a database
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # The instrument-report OCR tests shell out to the tesseract CLI.
+      - name: Install Tesseract OCR
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+
+      # Packages only - never bin/obj, which would risk a stale build
+      # passing the gate.
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/Directory.Packages.props', 'backend/Directory.Build.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore backend/MicroLIMS.sln
+
+      - name: Build (Release)
+        run: dotnet build backend/MicroLIMS.sln --configuration Release --no-restore
+
+      # The application fails closed without a signing key, so the test
+      # host needs one. Generated per run and masked: nothing is committed,
+      # no repository secret has to be configured, and the value never
+      # appears in a log.
+      - name: Generate a test-only JWT signing key
+        run: |
+          KEY="$(openssl rand -base64 48)"
+          echo "::add-mask::${KEY}"
+          echo "Jwt__Key=${KEY}" >> "$GITHUB_ENV"
+
+      # ---- Run 1: no database configured ----
+      # PostgresTestFixture stays unavailable and [PostgresFact] reports
+      # every integration test as SKIPPED. Classification comes from the
+      # attribute, not from a name filter that could silently re-include a
+      # test that touches a real database.
+      - name: Test - no database available (integration tests must skip)
+        run: |
+          dotnet test backend/MicroLIMS.Tests/MicroLIMS.Tests.csproj \
+            --configuration Release --no-build \
+            --logger "trx;LogFileName=unit.trx" \
+            --results-directory backend/TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-no-database-test-results
+          path: backend/TestResults/*.trx
+          retention-days: 7
+
   backend:
     name: Backend build and tests
     runs-on: ubuntu-latest
@@ -107,17 +169,16 @@ jobs:
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -c "SELECT rolname, rolcreatedb, rolsuper FROM pg_roles WHERE rolname = 'microlims_ci';"
 
-      # ---- Run 1: no database configured ----
-      # PostgresTestFixture stays unavailable and [PostgresFact] reports
-      # every integration test as SKIPPED. Classification comes from the
-      # attribute, not from a name filter that could silently re-include a
-      # test that touches a real database.
-      - name: Test - no database available (integration tests must skip)
+      # These three settings only decide whether data survives a crash of the
+      # server or the machine. This server is thrown away with the job, so
+      # waiting for the disk on every commit protects nothing. Constraints,
+      # triggers, locking and transactions behave exactly the same.
+      - name: Do not wait for the disk on the throwaway database server
         run: |
-          dotnet test backend/MicroLIMS.Tests/MicroLIMS.Tests.csproj \
-            --configuration Release --no-build \
-            --logger "trx;LogFileName=unit.trx" \
-            --results-directory backend/TestResults
+          for setting in fsync synchronous_commit full_page_writes; do
+            psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ${setting} = off;"
+          done
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_reload_conf();"
 
       # A real LDAP directory for LdapDirectoryContainerTests (OpenLDAP with its generated
       # self-signed certificate on 636 and a plain listener on 389). Started with docker run rather than
@@ -152,12 +213,6 @@ jobs:
             --configuration Release --no-build \
             --logger "trx;LogFileName=integration.trx" \
             --results-directory backend/TestResults
-
-      # A green run full of skipped integration tests is not a green run.
-      # This fails the job if run 2 skipped anything, or executed fewer
-      # tests than run 1 did.
-      - name: Verify the integration tests actually executed
-        run: python3 .github/scripts/verify_test_results.py backend/TestResults/unit.trx backend/TestResults/integration.trx
 
       - name: Confirm the CI database was cleaned up
         if: always()
@@ -249,6 +304,48 @@ jobs:
             }
 
   # ---------------------------------------------------------------------
+  # Frontend tests, split into jobs that run side by side. Each job runs its
+  # own share of the test files (Vitest's --shard); the "traceability" job
+  # joins the reports and fails if any test file was left out. To change the
+  # number of jobs, change the list and the "/4" below.
+  # ---------------------------------------------------------------------
+  frontend-tests:
+    name: Frontend tests (${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Runs `vitest run` via the package.json test script.
+      - name: Unit tests (Vitest)
+        run: npm test -- --shard=${{ matrix.shard }}/4
+
+      - name: Upload frontend test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-test-results-${{ matrix.shard }}
+          path: frontend/test-results/vitest-junit.xml
+          retention-days: 7
+
+  # ---------------------------------------------------------------------
   # Frontend: lint, type-check and production build.
   #
   # The lint step is back: frontend/eslint.config.js now exists, so eslint
@@ -300,18 +397,6 @@ jobs:
       - name: TypeScript
         run: npx tsc -b
 
-      # Runs `vitest run` via the package.json test script.
-      - name: Unit tests (Vitest)
-        run: npm test
-
-      - name: Upload frontend test results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: frontend-test-results
-          path: frontend/test-results/vitest-junit.xml
-          retention-days: 7
-
       - name: Build
         run: npm run build
 
@@ -354,11 +439,13 @@ jobs:
           npm test
 
   # ---------------------------------------------------------------------
-  # Traceability check and release test evidence.
+  # Checks that need the results of several test jobs: the PostgreSQL tests
+  # really ran, every frontend test file ran, traceability, and the release
+  # test evidence.
   # ---------------------------------------------------------------------
   traceability:
     name: Requirements traceability
-    needs: [backend, frontend]
+    needs: [backend-no-database, backend, frontend-tests, frontend]
     runs-on: ubuntu-latest
 
     steps:
@@ -374,8 +461,22 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: frontend-test-results
-          path: frontend/test-results
+          name: backend-no-database-test-results
+          path: backend/TestResults
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: frontend-test-results-*
+          path: frontend/test-results/shards
+
+      # A green run full of skipped integration tests is not a green run.
+      # This fails the job if run 2 skipped anything, or executed fewer
+      # tests than run 1 did.
+      - name: Verify the integration tests actually executed
+        run: python3 .github/scripts/verify_test_results.py backend/TestResults/unit.trx backend/TestResults/integration.trx
+
+      - name: Join the frontend test reports
+        run: python3 .github/scripts/merge_vitest_shards.py frontend frontend/test-results/vitest-junit.xml frontend/test-results/shards/*/vitest-junit.xml
 
       - name: Verify traceability
         run: |

@@ -28,6 +28,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
@@ -212,7 +213,16 @@ public class LiveSignalsPostgresTests
         var jwtSettings = JwtConfiguration.Resolve(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(jwtSettings);
         builder.Services.AddMicroLimsDbContext(opt => opt.UseNpgsql(_fixture.TestConnectionString));
+        // Leave out the application's background workers. Some sweep the database as soon as the host starts and publish
+        // signals for whatever other classes left there, while these tests assert exactly which signals go out.
+        var frameworkHostedServices = builder.Services.Where(d => d.ServiceType == typeof(IHostedService)).ToHashSet();
         builder.Services.AddApplicationServices(builder.Configuration);
+        for (var i = builder.Services.Count - 1; i >= 0; i--)
+        {
+            var descriptor = builder.Services[i];
+            if (descriptor.ServiceType == typeof(IHostedService) && !frameworkHostedServices.Contains(descriptor))
+                builder.Services.RemoveAt(i);
+        }
 
         if (timeProvider is not null)
         {

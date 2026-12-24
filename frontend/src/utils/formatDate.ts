@@ -66,8 +66,8 @@ export function formatDateTimeWithTimeZone(date: string | Date, options: { secon
  * Formats an instant in UTC with the zone label ("17 Nov 2026, 20:30 UTC"). Regulated times
  * (signatures, audit trail) use this so every viewer reads the same value. Empty input gives a dash.
  */
-export function formatUtcDateTime(value: string | null | undefined): string {
-  return value ? formatDateTimeWithTimeZone(value, { timeZone: "UTC" }) : "—";
+export function formatUtcDateTime(value: string | null | undefined, options: { seconds?: boolean } = {}): string {
+  return value ? formatDateTimeWithTimeZone(value, { timeZone: "UTC", seconds: options.seconds }) : "—";
 }
 
 /**

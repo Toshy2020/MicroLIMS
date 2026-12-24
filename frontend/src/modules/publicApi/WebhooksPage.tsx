@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { Alert, Button, Checkbox, FormControlLabel, MenuItem, Stack, TableCell, TextField, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { SectionTitle } from "../../components/SectionTitle";
+import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { useTranslation } from "../../i18n";
 import { publicApiService, webhookEvents, type Delivery, type WebhookSettings, type WebhookSubscription } from "../../services/publicApiService";
-import { ActionDialog, OneTimeSecret, Overflow, Register, Status, useCursor, useRows } from "./AdminControls";
+import { ActionDialog, CursorPager, OneTimeSecret, Overflow, Status, useCursor, useRows, utcTime } from "./AdminControls";
 
 function isHttps(value: string) {
   try {
@@ -20,12 +21,13 @@ function WebhookForm({ subscription, accountId, onClose, onSaved }: {
   subscription?: WebhookSubscription; accountId: number; onClose: () => void; onSaved: (secret?: string) => void;
 }) {
   const { t } = useTranslation("publicApi");
-  const [settings, setSettings] = useState<WebhookSettings>(subscription
+  const [initial] = useState<WebhookSettings>(() => subscription
     ? { url: subscription.url, events: subscription.events, isActive: subscription.isActive }
     : { url: "", events: [], isActive: true });
+  const [settings, setSettings] = useState(initial);
   const valid = isHttps(settings.url);
   return <ActionDialog title={t(subscription ? "editWebhook" : "createWebhook")} onClose={onClose}
-    disabled={!valid || !settings.events.length} onSave={async () => {
+    disabled={!valid || !settings.events.length} dirty={JSON.stringify(settings) !== JSON.stringify(initial)} onSave={async () => {
       if (subscription) {
         await publicApiService.updateSubscription(subscription.id, settings);
         onSaved();
@@ -69,25 +71,61 @@ export function WebhooksPage() {
     ? publicApiService.subscriptions(accountId, subscriptionCursor, signal) : Promise.resolve(noSubscriptions),
   [accountId, subscriptionCursor]);
   const loadDeliveries = useCallback((signal: AbortSignal) => publicApiService.deliveries(deliveryCursor, signal), [deliveryCursor]);
-  const accounts = useRows(loadAccounts, accountRevision);
-  const subscriptions = useRows(loadSubscriptions, revision);
-  const deliveries = useRows(loadDeliveries, revision);
+  // Failures are reported once, by the banner below, so these lists raise no toast of their own.
+  const accounts = useRows(loadAccounts, accountRevision, true, false);
+  const subscriptions = useRows(loadSubscriptions, revision, true, false);
+  const deliveries = useRows(loadDeliveries, revision, true, false);
   const account = accounts.rows.find(row => row.id === accountId);
   const refresh = () => setRevision(i => i + 1);
+  // The server's own sentence goes with the list it belongs to.
+  const failed = (name: string, error?: string) => error && (error === t("loadFailed") ? name : `${name} (${error})`);
   const outage = [
-    accounts.error && t("accounts"), subscriptions.error && t("subscriptions"), deliveries.error && t("deliveries"),
+    failed(t("accounts"), accounts.error), failed(t("subscriptions"), subscriptions.error), failed(t("deliveries"), deliveries.error),
   ].filter((source): source is string => !!source);
+  const notLoaded = <Typography variant="body2" color="text.secondary">{t("notLoaded")}</Typography>;
+  const rowLabel = (action: string, record: string) => t("rowAction", { action, record });
 
   function selectAccount(id?: number) {
     setAccountId(id);
     subscriptionsPage.reset();
   }
 
+  const subscriptionColumns: DetailColumn<WebhookSubscription>[] = [
+    { key: "url", label: t("url"), render: row => <Overflow value={row.url} /> },
+    { key: "events", label: t("events"), render: row =>
+      <Overflow value={row.events.map(event => t(`webhookEvents.${webhookEvents.indexOf(event)}`, { defaultValue: event })).join(", ")} /> },
+    { key: "status", label: t("status"), render: row => <>
+      <Status label={t(!row.isActive ? "inactive" : row.pausedAtUtc ? "paused" : "active")}
+        tone={!row.isActive ? "info" : row.pausedAtUtc ? "action" : "notDetected"} />
+      {row.pausedAtUtc && <Typography variant="body2" sx={{ minWidth: 260 }}>{t("pauseReason", { time: utcTime(row.pausedAtUtc) })}</Typography>}
+      {row.consecutiveFailuresSinceUtc &&
+        <Typography variant="body2" sx={{ minWidth: 260 }}>{t("failuresSince", { time: utcTime(row.consecutiveFailuresSinceUtc) })}</Typography>}
+    </> },
+    { key: "actions", label: t("actions"), render: row => <Stack direction="row">
+      <Button aria-label={rowLabel(t("edit"), row.url)} onClick={() => setForm(row)}>{t("edit")}</Button>
+      {row.pausedAtUtc && row.isActive &&
+        <Button aria-label={rowLabel(t("resume"), row.url)} onClick={() => setConfirm({ kind: "resume", id: row.id })}>{t("resume")}</Button>}
+    </Stack> },
+  ];
+  const deliveryColumns: DetailColumn<Delivery>[] = [
+    { key: "deliveryId", label: t("deliveryId"), render: row => <Overflow mono value={row.deliveryId} /> },
+    { key: "event", label: t("event"), render: row => t(`webhookEvents.${webhookEvents.indexOf(row.event)}`, { defaultValue: row.event }) },
+    { key: "status", label: t("status"), render: row => <Status label={t(`deliveryStatus.${row.status}`)}
+      tone={row.status === "Delivered" ? "notDetected" : row.status === "Failed" ? "action" : "pending"} /> },
+    { key: "attempts", label: t("attempts"), render: row => row.attempts },
+    { key: "timeUtc", label: t("timeUtc"), render: row => utcTime(row.createdAtUtc) },
+    { key: "deliveredAt", label: t("deliveredAt"), render: row => utcTime(row.deliveredAtUtc) },
+    { key: "lastError", label: t("lastError"), render: row => <Overflow value={row.lastError ?? ""} /> },
+    { key: "actions", label: t("actions"), render: row => row.status === "Delivered" || row.status === "Failed"
+      ? <Button aria-label={rowLabel(t("resend"), row.deliveryId)} onClick={() => setConfirm({ kind: "resend", id: row.id })}>{t("resend")}</Button>
+      : <Typography variant="body2">{t("resendUnavailable")}</Typography> },
+  ];
+
   return <LabPage title={t("webhooks")}>
     <PartialOutageBanner sources={outage} onRetry={() => { setAccountRevision(i => i + 1); refresh(); }} />
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
       <TextField select label={t("account")} value={account?.id ?? ""} disabled={accounts.loading || !!accounts.error}
-        helperText={accounts.error ?? (accounts.loading ? t("loading") : undefined)} sx={{ minWidth: 220 }}
+        error={!!accounts.error} helperText={accounts.error ? t("notLoaded") : accounts.loading ? t("loading") : undefined} sx={{ minWidth: 220 }}
         onChange={e => selectAccount(e.target.value ? Number(e.target.value) : undefined)}>
         <MenuItem value="">{t("none")}</MenuItem>
         {accounts.rows.map(row => <MenuItem key={row.id} value={row.id}>{row.code} · {row.name}</MenuItem>)}
@@ -104,38 +142,18 @@ export function WebhooksPage() {
     {account && !account.isActive && <Alert severity="info">{t("accountInactive")}</Alert>}
     {account && <>
       <SectionTitle>{t("subscriptions")}</SectionTitle>
-      <Register {...subscriptionsPage} data={subscriptions} onRetry={refresh}
-        columns={["url", "events", "status", "actions"].map(key => t(key))}
-        cells={row => <>
-          <TableCell><Overflow value={row.url} /></TableCell>
-          <TableCell><Overflow value={row.events.map(event => t(`webhookEvents.${webhookEvents.indexOf(event)}`, { defaultValue: event })).join(", ")} /></TableCell>
-          <TableCell>
-            <Status label={t(!row.isActive ? "inactive" : row.pausedAtUtc ? "paused" : "active")}
-              tone={!row.isActive ? "info" : row.pausedAtUtc ? "action" : "notDetected"} />
-            {row.pausedAtUtc && <Typography variant="body2">{t("pauseReason", { time: row.pausedAtUtc })}</Typography>}
-            {row.consecutiveFailuresSinceUtc && <Typography variant="body2">
-              {t("failuresSince", { time: row.consecutiveFailuresSinceUtc })}
-            </Typography>}
-          </TableCell>
-          <TableCell><Stack direction="row">
-            <Button onClick={() => setForm(row)}>{t("edit")}</Button>
-            {row.pausedAtUtc && row.isActive && <Button onClick={() => setConfirm({ kind: "resume", id: row.id })}>{t("resume")}</Button>}
-          </Stack></TableCell>
-        </>} />
+      <Stack spacing={1}>
+        {subscriptions.error ? notLoaded : <DetailTable label={t("subscriptions")} columns={subscriptionColumns} rows={subscriptions.rows}
+          getRowId={row => row.id} loading={subscriptions.loading} emptyTitle={t("empty")} sx={{ "& td": { fontVariantNumeric: "tabular-nums" } }} />}
+        <CursorPager {...subscriptionsPage} data={subscriptions} />
+      </Stack>
     </>}
     <SectionTitle>{t("deliveries")}</SectionTitle>
-    <Register {...deliveriesPage} data={deliveries} onRetry={refresh}
-      columns={["deliveryId", "event", "status", "attempts", "timeUtc", "deliveredAt", "lastError", "actions"].map(key => t(key))}
-      cells={(row: Delivery) => <>
-        <TableCell><Overflow mono value={row.deliveryId} /></TableCell>
-        <TableCell>{t(`webhookEvents.${webhookEvents.indexOf(row.event)}`, { defaultValue: row.event })}</TableCell>
-        <TableCell><Status label={t(`deliveryStatus.${row.status}`)} tone={row.status === "Delivered" ? "notDetected" : row.status === "Failed" ? "action" : "pending"} /></TableCell>
-        <TableCell>{row.attempts}</TableCell><TableCell>{row.createdAtUtc}</TableCell><TableCell>{row.deliveredAtUtc}</TableCell>
-        <TableCell><Overflow value={row.lastError ?? ""} /></TableCell>
-        <TableCell>{row.status === "Delivered" || row.status === "Failed"
-          ? <Button onClick={() => setConfirm({ kind: "resend", id: row.id })}>{t("resend")}</Button>
-          : <Typography variant="body2">{t("resendUnavailable")}</Typography>}</TableCell>
-      </>} />
+    <Stack spacing={1}>
+      {deliveries.error ? notLoaded : <DetailTable label={t("deliveries")} columns={deliveryColumns} rows={deliveries.rows}
+        getRowId={row => row.id} loading={deliveries.loading} emptyTitle={t("empty")} sx={{ "& td": { fontVariantNumeric: "tabular-nums" } }} />}
+      <CursorPager {...deliveriesPage} data={deliveries} />
+    </Stack>
     {form && account && <WebhookForm subscription={form === "new" ? undefined : form} accountId={account.id}
       onClose={() => setForm(undefined)} onSaved={value => {
         setForm(undefined); setSecret(value); refresh(); toast.success(t("saved"));

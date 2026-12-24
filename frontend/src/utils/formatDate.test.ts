@@ -108,3 +108,11 @@ describe("formatUtcDateTime", () => {
     expect(text).not.toContain("18");
   });
 });
+
+describe("formatUtcDateTime with seconds", () => {
+  it("adds seconds only when asked, keeping the zone label", () => {
+    expect(formatUtcDateTime("2026-11-17T20:30:45Z", { seconds: true })).toBe("17 Nov 2026, 20:30:45 UTC");
+    expect(formatUtcDateTime("2026-11-17T20:30:45Z")).toBe("17 Nov 2026, 20:30 UTC");
+    expect(formatUtcDateTime(null, { seconds: true })).toBe("\u2014");
+  });
+});

@@ -11,7 +11,7 @@ import { StatusBadge, ToneBadge } from "../../components/StatusBadge";
 import { DetailTable, RegisterTable, type DetailColumn, type RegisterColumn } from "../../components/lab";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import {
   AccessReviewDetail, AccessReviewFinding, AccessReviewListItem, AccessReviewService, AccessReviewUserEntry, FINDING_KINDS, FindingAction

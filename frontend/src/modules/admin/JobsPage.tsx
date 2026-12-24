@@ -11,7 +11,7 @@ import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { ToneBadge } from "../../components/StatusBadge";
 import { DetailTable, FormDialog, type DetailColumn } from "../../components/lab";
 import type { StatusTone } from "../../theme/statusTokens";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { i18n, useTranslation } from "../../i18n";

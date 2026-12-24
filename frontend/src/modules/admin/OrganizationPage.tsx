@@ -15,7 +15,7 @@ import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, EmptyState, FormDialog, RegisterTable, type DetailColumn, type RegisterColumn } from "../../components/lab";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { getErrorMessage } from "../../utils/errorMessage";

@@ -142,10 +142,10 @@ it("resumes a paused subscription and resends a failed delivery after confirmati
   });
   mount(<WebhooksPage />);
   await selectAccount(user);
-  await user.click(await screen.findByRole("button", { name: "Resume" }));
+  await user.click(await screen.findByRole("button", { name: `Resume: ${subscription.url}` }));
   await user.click(within(screen.getByRole("dialog", { name: "Resume subscription" })).getByRole("button", { name: "Resume" }));
   await waitFor(() => expect(publicApiService.resume).toHaveBeenCalledWith(3));
-  await user.click(await screen.findByRole("button", { name: "Resend" }));
+  await user.click(await screen.findByRole("button", { name: `Resend: ${delivery.deliveryId}` }));
   await user.click(within(screen.getByRole("dialog", { name: "Resend delivery" })).getByRole("button", { name: "Resend" }));
   await waitFor(() => expect(publicApiService.resend).toHaveBeenCalledWith(9));
 });

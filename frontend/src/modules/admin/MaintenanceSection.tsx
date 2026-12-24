@@ -9,7 +9,7 @@ import { AnnouncementAlert, MaintenanceNotice } from "../../components/SystemSta
 import { useSystemStatus } from "../../contexts/SystemStatusContext";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
 import { useTranslation } from "../../i18n";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 
 export const MAINTENANCE_KEYS = {
   mode: "System.MaintenanceMode",

@@ -4,7 +4,7 @@ import { Trans } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { Ltr } from "../../../components/Ltr";
-import { useDiscardGuard } from "../../admin/useDiscardGuard";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 import { UserRecord, UserService } from "../services/UserService";

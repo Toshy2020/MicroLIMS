@@ -3,7 +3,7 @@ import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { useTranslation } from "../../i18n";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 
 interface Props {
   open: boolean;

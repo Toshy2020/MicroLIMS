@@ -7,7 +7,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { SectionTitle } from "../../components/SectionTitle";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { DetailTable, type DetailColumn } from "../../components/lab";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { EmptyState } from "../../components/lab/EmptyState";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { FloatingDialog } from "../../components/FloatingDialog";

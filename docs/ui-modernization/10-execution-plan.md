@@ -108,7 +108,7 @@ Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; 
 |---|---|---|---|
 | 1a | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead; `AdminControls.tsx` moves with 1c/1d) admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
 | 1b | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead) users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
-| 1c | publicApi · 1d customers · 1e errorMonitoring | Hydrogen | N (A for customers ERP retry) |
+| 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d customers · 1e errorMonitoring | Hydrogen | N (A for customers ERP retry) |
 | 2a-f | notifications (header unread badge N9) · messages · discussions · help · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
 | 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
 | 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |
@@ -250,6 +250,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G93 audit and signature times still in the browser zone on other screens | **Done 2026-12-24, local only** (user OK) | The V1/G34 fix (2405058a) is brought onto the Phase 3 stack: audit search, document audit, sample report and media/cryovial report signatures, and the retest signature on the CoA, in UTC. The CoA blocks keep the rule of `main`: only recorded signatures print a name and time. Still local time: the screens listed under G37, plus `ApprovalSignaturesCard`, OOS `PhaseOneSection` and `RetestPlanSection`, `NotApplicableTestsSection` and `SelectedMediaLotWorkspace`; each moves with its module. |
 | G94 user actions need sideways scrolling at 1440 px (W5-3.1b browser check; pre-existing) | Phase 4 | Ten icons per row end outside the table frame. Move them to the row action menu of `RegisterTable`; the icons on phones are fine. |
 | G95 two rules pinned as they were on users and roles (rows 52, 53) | **Done 2026-12-24** (user OK) | Administrator recovery needs a real reason and sends it trimmed. `RoleDetailPage` marks the codes a QA or R&D Manager role may not hold; one the role already holds stays ticked so it can be removed. The two "GMP RISK (pinned)" tests now test the fixed rule. |
+| G96 customers have no way back, no version check and no reason (found while preparing W5-3.1d; pre-existing) | Needs a decision, backend work | The page cannot make an inactive customer active again (the API can). `PUT /customers/{id}` takes no version, so the last save wins. Create, change and deactivate ask for no reason. |
 
 ## 7. Risks specific to this split
 

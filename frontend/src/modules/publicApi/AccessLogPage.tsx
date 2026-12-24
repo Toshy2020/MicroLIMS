@@ -1,10 +1,11 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { Button, Stack, TableCell, TextField } from "@mui/material";
+import { Button, Stack, TextField } from "@mui/material";
 import { CsvExportButton } from "../../components/lab/CsvExportButton";
+import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { useTranslation } from "../../i18n";
-import { publicApiService } from "../../services/publicApiService";
-import { Overflow, Register, useCursor, useRows } from "./AdminControls";
+import { publicApiService, type AccessEntry } from "../../services/publicApiService";
+import { CursorPager, Overflow, useCursor, useRows, utcTime } from "./AdminControls";
 
 export function AccessLogPage() {
   const { t } = useTranslation("publicApi");
@@ -23,23 +24,32 @@ export function AccessLogPage() {
     setRevision(i => i + 1);
   }
 
-  return <LabPage title={t("accessLog")} filters={<Stack component="form" onSubmit={filter} direction="row" spacing={1}>
+  const columns: DetailColumn<AccessEntry>[] = [
+    { key: "timeUtc", label: t("timeUtc"), render: entry =>
+      <span style={{ whiteSpace: "nowrap" }}>{utcTime(entry.occurredAtUtc, { seconds: true })}</span> },
+    { key: "accountId", label: t("accountId"), render: entry => <Overflow mono value={String(entry.clientId)} /> },
+    { key: "keyPrefix", label: t("keyPrefix"), render: entry => <Overflow mono value={entry.keyPrefix} /> },
+    { key: "request", label: t("request"), render: entry => <Overflow mono value={`${entry.method} ${entry.path}`} /> },
+    { key: "query", label: t("query"), render: entry => <Overflow mono value={entry.queryParamsJson ?? ""} /> },
+    { key: "status", label: t("status"), render: entry => entry.statusCode },
+    { key: "resultCount", label: t("resultCount"), render: entry => entry.resultCount },
+    { key: "duration", label: t("duration"), render: entry => entry.durationMs },
+    { key: "ip", label: t("ip"), render: entry => <Overflow mono value={entry.clientIp ?? ""} /> },
+    { key: "correlation", label: t("correlation"), render: entry => <Overflow mono value={entry.correlationId ?? ""} /> },
+  ];
+
+  return <LabPage title={t("accessLog")} filters={<Stack component="form" onSubmit={filter}
+    direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: "flex-start" }}>
     <TextField label={t("accountId")} type="number" value={input} onChange={e => setInput(e.target.value)}
       slotProps={{ htmlInput: { min: 1, max: 2147483647, step: 1 } }} />
     <Button type="submit" variant="outlined">{t("applyFilters")}</Button>
     <CsvExportButton loading={data.loading} exportCsv={() => publicApiService.exportAccessLogCsv(clientId)} />
   </Stack>}>
-    <Register {...page} data={data} onRetry={() => setRevision(i => i + 1)}
-      columns={["timeUtc", "accountId", "keyPrefix", "request", "query", "status", "resultCount", "duration", "ip", "correlation"].map(key => t(key))}
-      cells={entry => <>
-        <TableCell>{entry.occurredAtUtc}</TableCell>
-        <TableCell><Overflow mono value={String(entry.clientId)} /></TableCell>
-        <TableCell><Overflow mono value={entry.keyPrefix} /></TableCell>
-        <TableCell><Overflow mono value={`${entry.method} ${entry.path}`} /></TableCell>
-        <TableCell><Overflow mono value={entry.queryParamsJson ?? ""} /></TableCell>
-        <TableCell>{entry.statusCode}</TableCell><TableCell>{entry.resultCount}</TableCell><TableCell>{entry.durationMs}</TableCell>
-        <TableCell><Overflow mono value={entry.clientIp ?? ""} /></TableCell>
-        <TableCell><Overflow mono value={entry.correlationId ?? ""} /></TableCell>
-      </>} />
+    <Stack spacing={1}>
+      <DetailTable label={t("accessLog")} columns={columns} rows={data.rows} getRowId={row => row.id} loading={data.loading}
+        error={data.error} onRetry={() => setRevision(i => i + 1)} emptyTitle={t("empty")}
+        sx={{ "& td": { fontVariantNumeric: "tabular-nums" } }} />
+      <CursorPager {...page} data={data} />
+    </Stack>
   </LabPage>;
 }

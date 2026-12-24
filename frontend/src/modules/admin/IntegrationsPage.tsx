@@ -11,7 +11,7 @@ import { ToneBadge } from "../../components/StatusBadge";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
 import type { StatusTone } from "../../theme/statusTokens";
-import { useDiscardGuard } from "./useDiscardGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";

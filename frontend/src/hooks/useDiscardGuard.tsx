@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ConfirmationDialog } from "../../components/ConfirmationDialog";
-import { useTranslation } from "../../i18n";
+import { ConfirmationDialog } from "../components/ConfirmationDialog";
+import { useTranslation } from "../i18n";
 
 // Asks before a dialog with typed entries is closed. `requestClose` is the dialog's
 // onClose; `confirmation` is rendered beside the dialog.

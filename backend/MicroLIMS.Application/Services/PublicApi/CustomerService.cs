@@ -9,14 +9,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.PublicApi;
 
-public sealed record CustomerDto(int Id, string Code, string Name, bool IsActive);
-public sealed record SaveCustomerRequest(string Code, string Name, bool IsActive = true);
+public sealed record CustomerDto(int Id, string Code, string Name, bool IsActive, uint Version);
+public sealed record SaveCustomerRequest(string Code, string Name, bool IsActive = true, string? Reason = null);
 
 public sealed class CustomerService(IMicroLimsDbContext db)
 {
     private const string CodeIndex = "IX_Customers_Code";
+    private const int MaxReasonLength = 1000;
     private static readonly Expression<Func<Customer, CustomerDto>> Project =
-        c => new CustomerDto(c.Id, c.Code, c.Name, c.IsActive);
+        c => new CustomerDto(c.Id, c.Code, c.Name, c.IsActive, c.Version);
 
     public async Task<IReadOnlyList<CustomerDto>> ListAsync(
         int afterId = 0, int pageSize = 25, CancellationToken ct = default) =>
@@ -42,6 +43,15 @@ public sealed class CustomerService(IMicroLimsDbContext db)
     public async Task<CustomerDto> UpdateAsync(int id, SaveCustomerRequest request, int userId, CancellationToken ct = default)
     {
         var customer = await db.Customers.SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw NotFound();
+        RecordVersion.EnsureCurrent(db, customer);
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason))
+            throw new BusinessRuleException(MessageCodes.CustomerReasonRequired, "Enter the reason for this change.");
+        if (reason.Length > MaxReasonLength)
+            throw new BusinessRuleException(MessageCodes.CustomerReasonTooLong, "The reason cannot be longer than 1000 characters.");
+
+        db.SetNextAuditReason(customer, reason);
         return await SaveAsync(customer, request, userId, ct);
     }
 
@@ -65,7 +75,7 @@ public sealed class CustomerService(IMicroLimsDbContext db)
             throw new BusinessRuleException(MessageCodes.CustomerDuplicateCode, "A customer with this code already exists.");
         }
 
-        return new CustomerDto(customer.Id, customer.Code, customer.Name, customer.IsActive);
+        return new CustomerDto(customer.Id, customer.Code, customer.Name, customer.IsActive, customer.Version);
     }
 
     internal static async Task EnsureActiveAsync(IMicroLimsDbContext db, int? customerId, CancellationToken ct)

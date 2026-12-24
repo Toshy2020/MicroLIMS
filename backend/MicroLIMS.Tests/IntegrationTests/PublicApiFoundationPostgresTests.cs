@@ -384,6 +384,182 @@ public class PublicApiFoundationPostgresTests(PostgresTestFixture fixture)
         Assert.True(permission.IsEnforced);
     }
 
+    private async Task<int> ArrangeCustomerAsync()
+    {
+        await using var db = fixture.CreateDbContext();
+        var customer = new Customer { Code = $"G96-{Guid.NewGuid():N}".ToUpperInvariant(), Name = $"Before {Guid.NewGuid():N}" };
+        db.CurrentUserId = fixture.SeededUserId;
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        return customer.Id;
+    }
+
+    private async Task<Customer> ReadCustomerAsync(int id)
+    {
+        await using var db = fixture.CreateDbContext();
+        return await db.Customers.AsNoTracking().SingleAsync(c => c.Id == id);
+    }
+
+    private async Task<List<AuditLog>> CustomerUpdateAuditsAsync(int id)
+    {
+        await using var db = fixture.CreateDbContext();
+        var recordId = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return await db.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityName == nameof(Customer) && a.EntityId == recordId && a.Action == "Update")
+            .OrderBy(a => a.Id).ToListAsync();
+    }
+
+    private static async Task<uint> CustomerVersionAsync(HttpClient http, string token, int id)
+    {
+        using var response = await SendAsync(http, HttpMethod.Get, $"/api/customers/{id}", bearer: token);
+        return (await DataAsync<JsonElement>(response)).GetProperty("version").GetUInt32();
+    }
+
+    [PostgresFact]
+    public async Task Customer_edit_deactivate_and_reactivate_persist_with_reason_in_the_audit_row()
+    {
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
+        await using var host = app;
+        using var client = http;
+        var head = await _host.IssueTokenForRoleAsync(app, RoleType.SectionHead);
+        var id = await ArrangeCustomerAsync();
+        var arranged = await ReadCustomerAsync(id);
+        var code = arranged.Code;
+
+        var steps = new[]
+        {
+            (Name: "After", Active: true, Reason: "Legal name changed"),
+            (Name: "After", Active: false, Reason: "Contract ended"),
+            (Name: "After", Active: true, Reason: "Contract renewed"),
+        };
+        var previousName = arranged.Name;
+        var previousActive = true;
+        foreach (var step in steps)
+        {
+            var version = await CustomerVersionAsync(http, head, id);
+            using (var response = await SendAsync(http, HttpMethod.Put, $"/api/customers/{id}", bearer: head,
+                body: new SaveCustomerRequest(code, step.Name, step.Active, $"  {step.Reason}  "), version: version))
+            {
+                var returned = await DataAsync<JsonElement>(response);
+                Assert.NotEqual(version, returned.GetProperty("version").GetUInt32());
+            }
+
+            var persisted = await ReadCustomerAsync(id);
+            Assert.Equal(step.Name, persisted.Name);
+            Assert.Equal(step.Active, persisted.IsActive);
+            var audit = (await CustomerUpdateAuditsAsync(id))[^1];
+            Assert.Equal(Actor(head), audit.UserId);
+            Assert.Equal("Update", audit.Action);
+            Assert.Equal(id.ToString(System.Globalization.CultureInfo.InvariantCulture), audit.EntityId);
+            Assert.Equal(step.Reason, audit.Reason);
+            if (previousName != step.Name)
+            {
+                Assert.Contains($"\"Name\":\"{previousName}\"", audit.PreviousValue);
+                Assert.Contains($"\"Name\":\"{step.Name}\"", audit.NewValue);
+            }
+            if (previousActive != step.Active)
+            {
+                Assert.Contains($"\"IsActive\":{(previousActive ? "true" : "false")}", audit.PreviousValue);
+                Assert.Contains($"\"IsActive\":{(step.Active ? "true" : "false")}", audit.NewValue);
+            }
+            previousName = step.Name;
+            previousActive = step.Active;
+        }
+        Assert.Equal(3, (await CustomerUpdateAuditsAsync(id)).Count);
+    }
+
+    [PostgresFact]
+    public async Task Customer_update_without_a_usable_reason_is_refused_and_writes_nothing()
+    {
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
+        await using var host = app;
+        using var client = http;
+        var head = await _host.IssueTokenForRoleAsync(app, RoleType.SectionHead);
+        var id = await ArrangeCustomerAsync();
+        var url = $"/api/customers/{id}";
+        var arranged = await ReadCustomerAsync(id);
+        var code = arranged.Code;
+
+        await AssertCodeAsync(await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new { code, name = "Refused", isActive = false }), "Customers.ReasonRequired");
+        await AssertCodeAsync(await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new SaveCustomerRequest(code, "Refused", false, "   ")), "Customers.ReasonRequired");
+        await AssertCodeAsync(await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new SaveCustomerRequest(code, "Refused", false, new string('r', 1001))), "Customers.ReasonTooLong");
+
+        var persisted = await ReadCustomerAsync(id);
+        Assert.Equal(arranged.Name, persisted.Name);
+        Assert.True(persisted.IsActive);
+        Assert.Empty(await CustomerUpdateAuditsAsync(id));
+
+        using var accepted = await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new SaveCustomerRequest(code, "Accepted", true, new string('r', 1000)));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal(1000, Assert.Single(await CustomerUpdateAuditsAsync(id)).Reason?.Length);
+    }
+
+    [PostgresFact]
+    public async Task Customer_update_from_a_stale_form_is_refused_and_writes_nothing()
+    {
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
+        await using var host = app;
+        using var client = http;
+        var head = await _host.IssueTokenForRoleAsync(app, RoleType.SectionHead);
+        var id = await ArrangeCustomerAsync();
+        var url = $"/api/customers/{id}";
+        var code = (await ReadCustomerAsync(id)).Code;
+        var version = await CustomerVersionAsync(http, head, id);
+        using (var first = await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new SaveCustomerRequest(code, "First", true, "First edit"), version: version))
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var stale = await SendAsync(http, HttpMethod.Put, url, bearer: head,
+            body: new SaveCustomerRequest(code, "Second", false, "Second edit"), version: version);
+
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var persisted = await ReadCustomerAsync(id);
+        Assert.Equal("First", persisted.Name);
+        Assert.True(persisted.IsActive);
+        Assert.Equal("First edit", Assert.Single(await CustomerUpdateAuditsAsync(id)).Reason);
+    }
+
+    [PostgresFact]
+    public async Task Customer_saves_that_race_let_only_the_first_one_write()
+    {
+        var id = await ArrangeCustomerAsync();
+        var code = (await ReadCustomerAsync(id)).Code;
+        await using var loser = fixture.CreateDbContext();
+        await loser.Customers.SingleAsync(c => c.Id == id); // read before the other save
+        await using (var winner = fixture.CreateDbContext())
+            await new CustomerService(winner).UpdateAsync(id, new(code, "Winner", true, "Winner edit"), fixture.SeededUserId);
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            new CustomerService(loser).UpdateAsync(id, new(code, "Loser", false, "Loser edit"), fixture.SeededUserId));
+
+        var persisted = await ReadCustomerAsync(id);
+        Assert.Equal("Winner", persisted.Name);
+        Assert.True(persisted.IsActive);
+        Assert.Equal("Winner edit", Assert.Single(await CustomerUpdateAuditsAsync(id)).Reason);
+    }
+
+    [PostgresFact]
+    public async Task Customer_update_is_refused_for_an_analyst()
+    {
+        var (app, http) = await _host.StartHostAsync(new ErpClientAndSchemaPostgresTests.MutableTimeProvider(T0), MapProbe);
+        await using var host = app;
+        using var client = http;
+        var analyst = await _host.IssueTokenForRoleAsync(app, RoleType.Analyst);
+        var id = await ArrangeCustomerAsync();
+        var arranged = await ReadCustomerAsync(id);
+
+        using var denied = await SendAsync(http, HttpMethod.Put, $"/api/customers/{id}", bearer: analyst,
+            body: new SaveCustomerRequest(arranged.Code, "Denied", false, "Not allowed"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(arranged.Name, (await ReadCustomerAsync(id)).Name);
+        Assert.Empty(await CustomerUpdateAuditsAsync(id));
+    }
+
     [PostgresFact]
     public async Task Customer_scopes_and_rate_limit_are_validated_before_persistence()
     {

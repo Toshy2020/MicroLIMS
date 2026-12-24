@@ -151,7 +151,7 @@ describe("ReceivingPage label printing offer", () => {
       { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical", testCount: 1 }
     ]);
     vi.mocked(ReceiveService.itemGrades).mockResolvedValue([]);
-    vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true }]);
+    vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true, version: 1 }]);
 
     vi.mocked(masterDataOptions.getCausesOfTesting).mockResolvedValue([{ id: 1, name: "Routine" }]);
     vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([{ id: 1, name: "Analyst Alice" }]);

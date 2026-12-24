@@ -11,11 +11,11 @@ import { CustomersPage } from "./CustomersPage";
 
 const originalAdapter = apiClient.defaults.adapter;
 const log: Record<string, unknown>[] = [];
-let rows: { id: number; code: string; name: string; isActive: boolean }[] = [];
+let rows: { id: number; code: string; name: string; isActive: boolean; version?: number }[] = [];
 
 beforeEach(() => {
   log.length = 0;
-  rows = [{ id: 4, code: "ACME", name: "Acme Pharma", isActive: true }];
+  rows = [{ id: 4, code: "ACME", name: "Acme Pharma", isActive: true, version: 7 }];
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const sent: Record<string, unknown> = { method: config.method, url: config.url };
     if (config.params !== undefined) sent.params = config.params;
@@ -80,11 +80,12 @@ describe("customers page requests", () => {
     const name = dialog.getByRole("textbox", { name: /^Name/ });
     await user.clear(name);
     await user.type(name, "Acme Two");
+    await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), " Renamed ");
     await user.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(log).toHaveLength(3));
     expect(log).toEqual([
       list(0),
-      { method: "put", url: "/customers/4", body: '{"code":"ACME","name":"Acme Two","isActive":true}' },
+      { method: "put", url: "/customers/4", body: '{"code":"ACME","name":"Acme Two","isActive":true,"reason":"Renamed"}', "If-Match": '"7"' },
       list(0),
     ]);
   });
@@ -94,11 +95,28 @@ describe("customers page requests", () => {
     mount();
     await user.click(await rowButton(/^Deactivate/));
     const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer" }));
+    await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Contract ended");
     await user.click(dialog.getByRole("button", { name: "Deactivate" }));
     await waitFor(() => expect(log).toHaveLength(3));
     expect(log).toEqual([
       list(0),
-      { method: "put", url: "/customers/4", body: '{"code":"ACME","name":"Acme Pharma","isActive":false}' },
+      { method: "put", url: "/customers/4", body: '{"code":"ACME","name":"Acme Pharma","isActive":false,"reason":"Contract ended"}', "If-Match": '"7"' },
+      list(0),
+    ]);
+  });
+
+  it("reactivates, then reloads", async () => {
+    const user = userEvent.setup();
+    rows = [{ ...rows[0], isActive: false }];
+    mount();
+    await user.click(await rowButton(/^Reactivate/));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reactivate customer" }));
+    await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Contract renewed");
+    await user.click(dialog.getByRole("button", { name: "Reactivate" }));
+    await waitFor(() => expect(log).toHaveLength(3));
+    expect(log).toEqual([
+      list(0),
+      { method: "put", url: "/customers/4", body: '{"code":"ACME","name":"Acme Pharma","isActive":true,"reason":"Contract renewed"}', "If-Match": '"7"' },
       list(0),
     ]);
   });

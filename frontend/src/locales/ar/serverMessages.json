@@ -149,6 +149,8 @@
   "Customers.DuplicateCode": "يوجد عميل بهذا الرمز بالفعل.",
   "Customers.Unavailable": "اختر عميلًا نشطًا.",
   "Customers.ChangeSectionHeadRequired": "يجب أن يُجري رئيس القسم تصحيح العميل بعد القرار النهائي.",
+  "Customers.ReasonRequired": "أدخل سبب هذا التغيير.",
+  "Customers.ReasonTooLong": "لا يمكن أن يزيد السبب على 1000 حرف.",
   "PublicApi.RateLimited": "تم تجاوز الحد المسموح به لطلبات واجهة برمجة التطبيقات العامة. أعد المحاولة بعد المهلة المحددة.",
   "PublicApi.InvalidAccount": "أدخل نوعًا صالحًا لحساب الخدمة واسمه ومالكه والغرض منه وبيانات التواصل.",
   "PublicApi.InvalidCustomer": "تتطلب حسابات العملاء معرّف عميل موجبًا، ويجب تركه فارغًا للحسابات الداخلية.",

@@ -33,7 +33,7 @@ it("opens registration with the SAP values and submits the expected-sample recei
   vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([]);
   vi.mocked(masterDataOptions.getProductionStages).mockResolvedValue([]);
   vi.mocked(ReceiveService.getRecordsPaged).mockRejectedValue(new Error("Register unavailable"));
-  vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true }]);
+  vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true, version: 1 }]);
   vi.mocked(labelService.getStatus).mockResolvedValue([]);
   localStorage.setItem("microlims_permissions", JSON.stringify(["Samples.ReceiveOwnLab"]));
   render(<PinnedLightTheme><MemoryRouter><AuthProvider><ReceivingPage /></AuthProvider></MemoryRouter></PinnedLightTheme>);

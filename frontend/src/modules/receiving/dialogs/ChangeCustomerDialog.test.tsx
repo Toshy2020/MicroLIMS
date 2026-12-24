@@ -19,8 +19,8 @@ it("uses the original reason and row version when QA approves an SAP-linked corr
     sampleId: 7, version: 12, status: "Approved", customerId: 11, referenceNumber: "RM-7",
   } as SampleRecord;
   vi.mocked(publicApiService.activeCustomers).mockResolvedValue([
-    { id: 11, code: "A", name: "Customer A", isActive: true },
-    { id: 22, code: "B", name: "Customer B", isActive: true },
+    { id: 11, code: "A", name: "Customer A", isActive: true, version: 1 },
+    { id: 22, code: "B", name: "Customer B", isActive: true, version: 1 },
   ]);
   vi.mocked(publicApiService.changeSampleCustomer)
     .mockRejectedValueOnce({ response: { data: { errorDetails: [{ code: "Erp.CorrectionApprovalRequired" }] } } })

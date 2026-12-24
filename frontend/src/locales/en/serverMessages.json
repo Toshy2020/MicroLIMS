@@ -148,6 +148,8 @@
   "Customers.DuplicateCode": "A customer with this code already exists.",
   "Customers.Unavailable": "Select an active customer.",
   "Customers.ChangeSectionHeadRequired": "A Section Head must make a post-decision customer correction.",
+  "Customers.ReasonRequired": "Enter the reason for this change.",
+  "Customers.ReasonTooLong": "The reason cannot be longer than 1000 characters.",
   "PublicApi.RateLimited": "Too many public API requests. Retry after the indicated delay.",
   "PublicApi.InvalidAccount": "Provide a valid service account type, name, owner, purpose, and contact.",
   "PublicApi.InvalidCustomer": "Customer accounts require a positive customer ID. Internal accounts must leave it blank.",

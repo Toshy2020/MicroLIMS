@@ -7,6 +7,8 @@ public static partial class MessageCodes
     public const string CustomerInvalid = "Customers.Invalid";
     public const string CustomerDuplicateCode = "Customers.DuplicateCode";
     public const string CustomerUnavailable = "Customers.Unavailable";
+    public const string CustomerReasonRequired = "Customers.ReasonRequired";
+    public const string CustomerReasonTooLong = "Customers.ReasonTooLong";
     public const string CustomerChangeSectionHeadRequired = "Customers.ChangeSectionHeadRequired";
     public const string PublicApiInvalidCustomer = "PublicApi.InvalidCustomer";
     public const string PublicApiInvalidRate = "PublicApi.InvalidRate";
@@ -55,6 +57,8 @@ public static partial class MessageCodes
         [CustomerInvalid] = [],
         [CustomerDuplicateCode] = [],
         [CustomerUnavailable] = [],
+        [CustomerReasonRequired] = [],
+        [CustomerReasonTooLong] = [],
         [CustomerChangeSectionHeadRequired] = [],
         [PublicApiInvalidCustomer] = [],
         [PublicApiInvalidRate] = [],

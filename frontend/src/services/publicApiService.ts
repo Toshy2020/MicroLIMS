@@ -48,7 +48,7 @@ export interface Account extends Omit<AccountSettings, "owner" | "purpose" | "co
 }
 export interface IssuedKey { account: Account; keyId: number; plainKey: string }
 export interface CustomerSettings { code: string; name: string; isActive: boolean }
-export interface Customer extends CustomerSettings { id: number }
+export interface Customer extends CustomerSettings { id: number; version: number }
 export interface AccessEntry {
   id: number;
   clientId: number;
@@ -133,7 +133,8 @@ export const publicApiService = {
     }
   },
   createCustomer: (settings: CustomerSettings) => save<Customer>(customers, settings),
-  updateCustomer: (id: number, settings: CustomerSettings) => update<Customer>(`${customers}/${id}`, settings),
+  updateCustomer: (customer: Customer, settings: CustomerSettings, reason: string) =>
+    update<Customer>(`${customers}/${customer.id}`, { ...settings, reason }, customer.version),
   changeSampleCustomer: (id: number, version: number | undefined, customerId: number | null, reason: string, qaApproval?: QaApproval) =>
     update<{ sampleId: number; customerId: number | null; version: number }>(
       `/samples/${id}/customer`, { customerId, reason, qaApproval }, version),

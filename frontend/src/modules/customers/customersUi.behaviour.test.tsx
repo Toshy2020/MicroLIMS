@@ -10,18 +10,29 @@ import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { CustomersPage } from "./CustomersPage";
 
 const originalAdapter = apiClient.defaults.adapter;
-const acme = { id: 4, code: "ACME", name: "Acme Pharma", isActive: true };
+const acme = { id: 4, code: "ACME", name: "Acme Pharma", isActive: true, version: 7 };
 let rows = [acme];
 let failing: Record<string, string> = {};
 let held: Promise<void> | undefined;
+let conflict = false;
+let sentVersions: string[] = [];
 
 beforeEach(() => {
   rows = [acme];
   failing = {};
   held = undefined;
+  conflict = false;
+  sentVersions = [];
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     if (config.method !== "get") await held;
     const at = `${config.method} ${config.url}`;
+    if (config.method === "put") sentVersions.push(String(config.headers["If-Match"]));
+    if (conflict && config.method === "put") {
+      // Someone else saved first: the list now holds their version.
+      rows = [{ ...rows[0], name: "Acme Theirs", version: 9 }];
+      throw new AxiosError("failed", "ERR_BAD_REQUEST", config, undefined,
+        { data: { message: "This record was changed by someone else." }, status: 409, statusText: "Conflict", headers: {}, config });
+    }
     if (at in failing) {
       throw new AxiosError("failed", "ERR_BAD_RESPONSE", config, undefined,
         { data: { message: failing[at] }, status: 500, statusText: "Error", headers: {}, config });
@@ -104,6 +115,7 @@ describe("saving", () => {
     await user.click(await rowButton(/^Edit/));
     const dialog = await dialogNamed("Edit customer");
     await user.type(field(dialog, /^Name/), " Two");
+    await user.type(field(dialog, /^Reason/), "Renamed");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
     await user.keyboard("{Escape}");
@@ -125,12 +137,86 @@ describe("saving", () => {
   });
 });
 
+describe("reason for a change", () => {
+  it("is not asked for on create", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Create customer" }));
+    const dialog = within(await dialogNamed("Create customer"));
+    expect(dialog.queryByRole("textbox", { name: /^Reason/ })).toBeNull();
+  });
+
+  it.each([
+    ["Edit customer", /^Edit/, "Save", true],
+    ["Deactivate customer", /^Deactivate/, "Deactivate", true],
+    ["Reactivate customer", /^Reactivate/, "Reactivate", false],
+  ] as const)("is required by %s, limited to 1000, and asked about before closing", async (title, opener, action, isActive) => {
+    const user = userEvent.setup();
+    rows = [{ ...acme, isActive }];
+    mount();
+    await user.click(await rowButton(opener));
+    const dialog = await dialogNamed(title);
+    const submit = () => within(dialog).getByRole<HTMLButtonElement>("button", { name: action });
+    const reason = field(dialog, /^Reason/);
+    expect(reason.required).toBe(true);
+    expect(reason.maxLength).toBe(1000);
+    expect(submit().disabled).toBe(true);
+    await user.type(reason, "   ");
+    expect(submit().disabled).toBe(true);
+    await user.type(reason, "why");
+    expect(submit().disabled).toBe(false);
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const question = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(asking()).toBeNull());
+    expect(field(dialog, /^Reason/).value).toBe("   why");
+    expect(sentVersions).toEqual([]);
+  });
+});
+
+describe("a save refused because someone else saved first", () => {
+  it.each([
+    ["Edit customer", /^Edit/, "Save", true],
+    ["Deactivate customer", /^Deactivate/, "Deactivate", true],
+    ["Reactivate customer", /^Reactivate/, "Reactivate", false],
+  ] as const)("%s keeps the dialog and entries, and reloads the list", async (title, opener, action, isActive) => {
+    const user = userEvent.setup();
+    rows = [{ ...acme, isActive }];
+    conflict = true;
+    mount();
+    await user.click(await rowButton(opener));
+    const dialog = await dialogNamed(title);
+    await user.type(field(dialog, /^Reason/), "why");
+    await user.click(within(dialog).getByRole("button", { name: action }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("changed by someone else");
+    expect(field(dialog, /^Reason/).value).toBe("why");
+    expect(sentVersions).toEqual(['"7"']);
+    // the list behind the dialog was reloaded
+    expect(await screen.findByText("Acme Theirs")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+
+    // closing and opening again takes the current version
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    await gone(title);
+    conflict = false;
+    await user.click(await screen.findByRole("button", { name: new RegExp(`${opener.source}.*ACME`) }));
+    const again = await dialogNamed(title);
+    await user.type(field(again, /^Reason/), "why");
+    await user.click(within(again).getByRole("button", { name: action }));
+    await waitFor(() => expect(sentVersions).toEqual(['"7"', '"9"']));
+  });
+});
+
 describe("page and table", () => {
   it("has one h1, a named table and row actions that name the customer", async () => {
     mount();
     expect(await screen.findByRole("table", { name: "Customers" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit: ACME" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Deactivate: ACME" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Reactivate/ })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
@@ -139,6 +225,7 @@ describe("page and table", () => {
     mount();
     expect(await screen.findByText("Inactive")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Deactivate/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reactivate: ACME" })).toBeTruthy();
   });
 
   it("announces loading, then shows the empty state", async () => {

@@ -43,8 +43,12 @@ export function ActionDialog({ title, onClose, onSave, children, disabled, actio
       setBusy(false);
     }
   }
+  // Cancel takes the focus when a destructive dialog opens, but not from someone already typing in it.
+  const focusCancel = () => {
+    if (!document.activeElement?.matches("input, textarea")) cancelRef.current?.focus();
+  };
   return <><FloatingDialog open busy={busy} title={title} onClose={() => { if (!busy) close(); }}
-    onEntered={destructive ? () => cancelRef.current?.focus() : undefined} actions={<>
+    onEntered={destructive ? focusCancel : undefined} actions={<>
     <Button ref={cancelRef} autoFocus={destructive} disabled={busy} onClick={close}>{t("cancel")}</Button>
     <Button form={id} type="submit" variant="contained" color={destructive ? "error" : "primary"} disabled={disabled} loading={busy}>{action ?? t("save")}</Button>
   </>}>

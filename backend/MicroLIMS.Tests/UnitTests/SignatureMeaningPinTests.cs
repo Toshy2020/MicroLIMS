@@ -91,6 +91,8 @@ public class SignatureMeaningPinTests
             ("DisposalRequested", 75),
             ("DisposalApproved", 76),
             ("IdentificationConfirmed", 77),
+            ("StabilityPullReplacedLate", 78),
+            ("StabilityPullClosedMissed", 79),
         };
 
         var actual = Enum.GetValues<SignatureMeaning>()

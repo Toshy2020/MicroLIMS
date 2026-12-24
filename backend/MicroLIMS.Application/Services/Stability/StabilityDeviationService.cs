@@ -1,3 +1,6 @@
+using System.Globalization;
+using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
@@ -75,6 +78,50 @@ public sealed class StabilityDeviationService(IMicroLimsDbContext db, StabilityA
             db.CurrentSystemProcessName = oldProcess;
         }
     }
+
+    // G89: the deviation of a replacement pulled after its window, or of a time point closed as missed because no
+    // replacement is possible. Raised in the caller's transaction like the missed-pull deviation; the caller links it.
+    internal async Task<int> RaiseReplacementAsync(StabilityPull voided, bool closedAsMissed, string reason, int actor, CancellationToken ct)
+    {
+        var row = await (from placement in db.StabilityPlacements.AsNoTracking()
+                         join protocol in db.StabilityProtocols.AsNoTracking() on placement.ProtocolId equals protocol.Id
+                         join batch in db.StabilityBatches.AsNoTracking() on placement.BatchId equals batch.Id
+                         join point in db.StabilityTimePoints.AsNoTracking() on voided.TimePointId equals point.Id
+                         join study in db.StabilityStudyConditions.AsNoTracking() on placement.StudyConditionId equals study.Id
+                         join condition in db.StorageConditions.AsNoTracking() on study.StorageConditionId equals condition.Id
+                         where placement.Id == voided.PlacementId
+                         select new { placement.EquipmentId, protocol.Id, protocol.Number, protocol.ItemId, protocol.SectionId,
+                             batch.BatchNumber, point.Months, condition.Code }).SingleAsync(ct);
+        var sample = voided.SampleId is int sampleId
+            ? await db.Samples.AsNoTracking().Where(s => s.Id == sampleId).Select(s => s.ReferenceNumber).SingleOrDefaultAsync(ct)
+            : null;
+        // Say which sample was really voided: the pulled sample, or the retest the report would use.
+        var ownVoided = voided.SampleId is int own && await db.Samples.AsNoTracking().IgnoreQueryFilters()
+            .AnyAsync(s => s.Id == own && s.Status == SampleStatus.Voided, ct);
+        var retest = ownVoided || voided.SampleId is not int origin ? null
+            : (await StabilityRetests.ResolveAsync(db, [(origin, voided.TimePointId)], ct)).GetValueOrDefault((origin, voided.TimePointId))?.VoidedSampleReference;
+        var now = clock.UtcNow.UtcDateTime;
+        var what = FormattableString.Invariant(
+            $"{row.Number}, {row.Code}, {row.Months} M, batch {row.BatchNumber} (pull {voided.Id}, sample {sample})");
+        var title = closedAsMissed
+            ? FormattableString.Invariant($"Stability time point closed as missed {row.Number} {row.Code} {row.Months} M, batch {row.BatchNumber}")
+            : FormattableString.Invariant($"Late replacement of a voided stability sample {row.Number} {row.Code} {row.Months} M, batch {row.BatchNumber}");
+        if (reason.Length > StabilityPullService.MaxReasonLength)
+            throw new BusinessRuleException(MessageCodes.StabilityReasonTooLong, "The reason is too long.",
+                new Dictionary<string, string> { ["max"] = StabilityPullService.MaxReasonLength.ToString(CultureInfo.InvariantCulture) });
+        var description = closedAsMissed
+            ? $"{VoidedText(what, retest, sample)} and no replacement is possible. The time point is closed as missed. Reason: {reason}"
+            : FormattableString.Invariant($"{VoidedText(what, retest, sample)}. The replacement was pulled after the window ended on {voided.WindowEnd:yyyy-MM-dd}. Reason: {reason}");
+        var deviation = await RaiseAsync(title, description, row.SectionId, now, now, actor, null,
+            [(QualityLinkTargetType.Item, row.ItemId), (QualityLinkTargetType.StabilityProtocol, row.Id),
+                (QualityLinkTargetType.Equipment, row.EquipmentId)], ct);
+        db.AfterCommit(() => notifier.NotifyAsync(deviation.Id));
+        return deviation.Id;
+    }
+
+    private static string VoidedText(string what, string? retest, string? sample) =>
+        retest is null ? $"The sample of stability pull {what} was voided"
+            : $"Retest sample {retest} of sample {sample} of stability pull {what} was voided";
 
     public Task<StabilityExcursionResponse> RecordExcursionAsync(ExcursionRequest request, int actor, CancellationToken ct = default) =>
         access.WriteAsync(actor, PermissionConstants.StabilityPull, async () =>

@@ -41,6 +41,16 @@ study-wide totals.
 Use pull details to distinguish scheduled work from missed
 and completed work.
 
+A pull whose sample was voided shows "Sample voided". The
+study report cannot be approved until the laboratory has
+replaced the voided sample with a new pull, or closed the
+time point as missed with a linked deviation. The report
+then shows the replacement, its real pull date and any
+late replacement, or shows the gap, and never uses the
+voided results. The same applies when the retest sample whose
+result the report would use was voided; the pull then shows
+which retest sample was voided.
+
 Follow the linked sample to its stored results and
 laboratory decision where the record is available to your
 account.

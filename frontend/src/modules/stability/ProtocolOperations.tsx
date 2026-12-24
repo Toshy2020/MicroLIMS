@@ -44,15 +44,18 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
   </StabilityForm>;
 }
 
-export function LinkTimeZeroDialog({ pull, meaning, changed, close }: {
-  pull: Pull; meaning: string; changed: () => void; close: () => void;
+export function LinkTimeZeroDialog({ pull, meaning, replace = false, changed, close }: {
+  pull: Pull; meaning: string; replace?: boolean; changed: () => void; close: () => void;
 }) {
   const { t } = useTranslation("stability");
   const [sample, setSample] = useState<number | null>(null);
   const [sign, setSign] = useState(false);
   if (sign && sample !== null) return <SignatureDialog open meaningStatement={meaning} onCancel={() => setSign(false)}
-    onConfirm={async password => { await stabilityService.linkTimeZero(pull.id, pull.version, sample, password); changed(); }} />;
-  return <StabilityForm title={t("linkTimeZero")} close={close} submitLabel={t("continue")} disabled={sample === null}
+    onConfirm={async password => {
+      await (replace ? stabilityService.replaceTimeZero : stabilityService.linkTimeZero)(pull.id, pull.version, sample, password);
+      changed();
+    }} />;
+  return <StabilityForm title={t(replace ? "replaceVoided" : "linkTimeZero")} close={close} submitLabel={t("continue")} disabled={sample === null}
     submit={async () => setSign(true)}>
     <NumberField label={t("sampleId")} value={sample} onChange={setSample} />
   </StabilityForm>;

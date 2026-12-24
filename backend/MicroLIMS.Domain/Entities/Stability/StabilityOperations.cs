@@ -34,5 +34,12 @@ public sealed class StabilityPull : IVersionedEntity
     public int? JustificationSignatureId { get; set; }
     public int? TimeZeroSignatureId { get; set; }
     public int? DeviationRecordId { get; set; }
+    // G89: the voided pull this row replaces. The earlier row is never changed. A pull is replaced at most once;
+    // a voided replacement can itself be replaced, which gives a chain. The current row is the one nobody replaces.
+    public int? ReplacesPullId { get; set; }
+    // Reason and password signature of a late replacement (after WindowEnd) or of closing the time point as missed.
+    public string? ReplacementReason { get; set; }
+    public int? ReplacementSignatureId { get; set; }
+    public bool ReplacedLate { get; set; }
     public uint Version { get; set; }
 }

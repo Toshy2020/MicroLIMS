@@ -103,6 +103,7 @@ public static class VoidedSampleBoundTypes
         [(typeof(Sample), "StabilityPullId")] = "the pull a sample belongs to is bound by its own SampleId; this key only points back at it",
         [(typeof(Sample), "ExpectedSampleId")] = "the expected sample (ERP) the sample was received against; the expected sample is bound by its own SampleId",
         [(typeof(Sample), "OosGroupCode")] = "the sample's own group code; documents of a group are decided by VoidedSampleBackstop.GroupIsVoidedAsync",
+        [(typeof(StabilityPull), "ReplacesPullId")] = "the earlier, voided pull this row replaces; it stays read only and is only named here, the new row is bound by its own SampleId",
         [(typeof(Incubation), "ParentIncubationId")] = "self reference; the same test order is followed",
         [(typeof(Isolate), "ParentIsolateId")] = "self reference; the same test order is followed",
         [(typeof(Isolate), "FinalAttemptId")] = "the isolate's own final attempt; the isolate is followed by its test order",

@@ -16808,6 +16808,19 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("PulledByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ReplacedLate")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReplacementReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("ReplacementSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReplacesPullId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("SampleId")
                         .HasColumnType("integer");
 
@@ -16851,6 +16864,12 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("PulledByUserId");
 
+                    b.HasIndex("ReplacementSignatureId");
+
+                    b.HasIndex("ReplacesPullId")
+                        .IsUnique()
+                        .HasFilter("\"ReplacesPullId\" IS NOT NULL");
+
                     b.HasIndex("SampleId");
 
                     b.HasIndex("TimePointId");
@@ -16861,7 +16880,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasFilter("\"Status\" = 0");
 
                     b.HasIndex("PlacementId", "TimePointId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"ReplacesPullId\" IS NULL");
 
                     b.ToTable("StabilityPulls");
                 });
@@ -24899,6 +24919,16 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("PulledByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Stability.StabilityPull", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesPullId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.Sample", null)

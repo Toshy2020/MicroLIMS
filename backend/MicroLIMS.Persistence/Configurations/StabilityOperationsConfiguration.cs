@@ -20,7 +20,12 @@ public sealed class StabilityOperationsConfiguration :
 
     public void Configure(EntityTypeBuilder<StabilityPull> b)
     {
-        b.HasIndex(p => new { p.PlacementId, p.TimePointId }).IsUnique();
+        // One original row per placement and time point; a replacement of a voided pull (G89) carries ReplacesPullId.
+        b.HasIndex(p => new { p.PlacementId, p.TimePointId }).IsUnique().HasFilter("\"ReplacesPullId\" IS NULL");
+        b.HasIndex(p => p.ReplacesPullId).IsUnique().HasFilter("\"ReplacesPullId\" IS NOT NULL");
+        b.Property(p => p.ReplacementReason).HasMaxLength(4000);
+        b.HasOne<StabilityPull>().WithMany().HasForeignKey(p => p.ReplacesPullId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ElectronicSignature>().WithMany().HasForeignKey(p => p.ReplacementSignatureId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(p => p.WindowEnd).HasFilter($"\"Status\" = {(int)Domain.Enums.StabilityPullStatus.Scheduled}");
         b.HasIndex(p => p.DeviationRecordId).IsUnique();
         b.Property(p => p.CalibrationJustification).HasMaxLength(4000);

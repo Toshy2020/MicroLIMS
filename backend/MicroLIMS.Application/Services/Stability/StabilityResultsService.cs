@@ -152,7 +152,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
         var batches = await db.StabilityBatches.AsNoTracking().Where(b => b.ProtocolId == protocolId).OrderBy(b => b.Id)
             .Select(b => new { b.Id, b.BatchNumber }).ToListAsync(ct);
         var pullRows = await (from placement in db.StabilityPlacements.AsNoTracking()
-                              join pull in db.StabilityPulls.AsNoTracking() on placement.Id equals pull.PlacementId
+                              join pull in db.StabilityPulls.AsNoTracking().Current(db.StabilityPulls) on placement.Id equals pull.PlacementId
                               where placement.ProtocolId == protocolId
                               select new PullRow(placement.BatchId, pull.Id, pull.TimePointId, pull.Status, pull.SampleId, pull.LimitSetId))
             .ToListAsync(ct);
@@ -167,6 +167,10 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
         var sampleIds = pullRows.Where(p => p.SampleId.HasValue).Select(p => p.SampleId.GetValueOrDefault()).Distinct().ToArray();
         var testCodes = tests.Select(t => t.TestCode).Distinct().ToArray();
         var reported = await ReadSampleCellsAsync(sampleIds, testCodes, ct);
+        // G89: before it is replaced, a voided sample is shown as voided: no values, no result status, no OOS number.
+        var voidedSamples = sampleIds.Length == 0 ? new HashSet<int>()
+            : await db.Samples.AsNoTracking().IgnoreQueryFilters().Where(s => sampleIds.Contains(s.Id) && s.Status == SampleStatus.Voided)
+                .Select(s => s.Id).ToHashSetAsync(ct);
         var limitSets = pullRows.Select(p => p.LimitSetId).OfType<int>().Distinct().ToArray();
         var specRows = await db.Specifications.AllScopes().AsNoTracking()
             .Where(s => s.StabilityLimitSetId.HasValue && limitSets.Contains(s.StabilityLimitSetId.Value)
@@ -199,6 +203,9 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                 .Select(g => new StabilityResultRow(g.Key, g.First().DisplayName, g.Select(test =>
                 {
                     var pull = pulls.GetValueOrDefault((batch.Id, test.TimePointId));
+                    if (pull?.SampleId is int voidedId && voidedSamples.Contains(voidedId))
+                        return new StabilityResultCell(test.TimePointId, pull.Id, pull.Status, voidedId, pull.LimitSetId,
+                            VoidedStatus, null, false, [], null);
                     var row = pull?.SampleId is int sampleId ? reported.GetValueOrDefault((sampleId, g.Key)) : null;
                     var specs = specByTest[(pull?.LimitSetId, g.Key)].ToList();
                     var values = row?.Values.Select(value => value.LimitText is not null ? value
@@ -256,6 +263,9 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                 .Select(o => o.Id)
                 .ToHashSetAsync(ct);
 
+        var retestSampleIds = resolved.SelectMany(r => r.Effective).Select(o => o.SampleId).Distinct().ToArray();
+        var voidedRetests = await db.Samples.AsNoTracking().IgnoreQueryFilters()
+            .Where(s => retestSampleIds.Contains(s.Id) && s.Status == SampleStatus.Voided).Select(s => s.Id).ToHashSetAsync(ct);
         var selections = new List<OrderSelection>();
         foreach (var (sample, effective, reportable) in resolved)
         {
@@ -281,9 +291,8 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                     continue;
                 }
 
-                var candidates = originOos is not null
-                    ? effective.Where(o => o.Id != order.Id && o.TestCode == order.TestCode && !o.IsSuperseded && reportable.ContainsKey(o.Id)).ToList()
-                    : effective.Where(o => o.Id != order.Id && o.TestCode == order.TestCode && !o.IsSuperseded).ToList();
+                // G89: the same selection the "retest sample was voided" rule uses (StabilityRetests).
+                var candidates = StabilityRetests.Candidates(order, originOos is not null, effective, reportable);
 
                 if (candidates.Count == 0)
                 {
@@ -294,6 +303,12 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                 foreach (var replacement in candidates)
                 {
                     var plan = reportable.GetValueOrDefault(replacement.Id);
+                    // M6: a voided retest is shown as voided, without its own investigation number.
+                    if (voidedRetests.Contains(replacement.SampleId))
+                    {
+                        selections.Add(new(sample.Id, order.TestCode, null, replacement.SampleId, null, plan, false, VoidedStatus));
+                        continue;
+                    }
                     var repOos = oosByOrder[replacement.Id].FirstOrDefault(r => r.IsOpen) ?? oosByOrder[replacement.Id].FirstOrDefault();
                     if (repOos is not null)
                     {
@@ -348,6 +363,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
         });
     }
 
+    internal const string VoidedStatus = "Voided";
     internal const string UnderInvestigation = "OosUnderInvestigation";
     internal const string RetestPending = "RetestPending";
 

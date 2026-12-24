@@ -115,6 +115,16 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
                            select new { Pull = p, point.UnitsRequired }).ToListAsync(ct);
         var moves = await db.StabilityUnitMoves.AsNoTracking().Where(m => ids.Contains(m.PlacementId)).ToListAsync(ct);
         var pullIds = pulls.Select(p => p.Pull.Id).ToList();
+        // G89: the sample of every pull (is it voided?) and, for a replacement, the sample it replaces.
+        var sampleIds = pulls.SelectMany(p => new[] { p.Pull.SampleId }).OfType<int>().Distinct().ToArray();
+        var samples = await db.Samples.AsNoTracking().IgnoreQueryFilters().Where(s => sampleIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.ReferenceNumber, s.Status }).ToDictionaryAsync(s => s.Id, ct);
+        var stops = await db.StabilityDiscontinuations.AsNoTracking().Where(s => s.ProtocolId == protocolId)
+            .Select(s => new { s.BatchId, s.StudyConditionId }).ToListAsync(ct);
+        var reportIssued = await db.StabilityReports.AsNoTracking().AnyAsync(r => r.ProtocolId == protocolId && r.IssuedAtUtc != null, ct);
+        // D2: a pull is also awaiting replacement when the retest sample its result would use was voided.
+        var retestUse = await StabilityRetests.ResolveAsync(db,
+            pulls.Where(p => p.Pull.SampleId.HasValue).Select(p => (p.Pull.SampleId.GetValueOrDefault(), p.Pull.TimePointId)).ToList(), ct);
         var signed = await db.ElectronicSignatures.AsNoTracking()
             .Where(s => s.EntityType == nameof(StabilityPull) && pullIds.Contains(s.EntityId))
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
@@ -139,12 +149,51 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
                 var moved = placementMoves.Where(m => m.FromEquipmentId == id).Sum(m => (long)m.Units);
                 return new ChamberStock(id, placed, pulled, received, moved, placed + received - moved - pulled);
             }).ToList();
-            var required = placementPulls.Where(p => p.Pull.Status == StabilityPullStatus.Scheduled)
+            var discontinued = stops.Any(s => (s.BatchId == null || s.BatchId == placement.BatchId)
+                && (s.StudyConditionId == null || s.StudyConditionId == placement.StudyConditionId));
+            var awaiting = placementPulls.Where(p => !discontinued && p.Pull.Status == StabilityPullStatus.Pulled
+                && !placementPulls.Any(r => r.Pull.ReplacesPullId == p.Pull.Id)
+                && (samples.GetValueOrDefault(p.Pull.SampleId ?? 0)?.Status == SampleStatus.Voided
+                    || (p.Pull.SampleId is int origin && retestUse.GetValueOrDefault((origin, p.Pull.TimePointId))?.VoidedSampleId is not null)));
+            // M3: a voided pull awaiting replacement still needs its units (a time-zero link takes none); a discontinued
+            // placement refuses the replacement, so it needs none.
+            var required = placementPulls.Where(p => p.Pull.Status == StabilityPullStatus.Scheduled).Concat(awaiting)
                 .Sum(p => (long)p.UnitsRequired + entry.UnitsPerPullSpare);
             var left = stock.Sum(s => s.UnitsLeft);
+            var byId = placementPulls.ToDictionary(p => p.Pull.Id);
             return new StabilityInventory(placement.Id, placement.Version, placement.BatchId, placement.StudyConditionId,
                 placement.Units, stock.Sum(s => s.UnitsPulled), stock.Sum(s => s.UnitsMovedOut), left, required,
-                Math.Max(0, required - left), stock, placementPulls.Select(p => StabilityPullResponse.From(p.Pull, protocol.Status, today)).ToList(),
+                Math.Max(0, required - left), stock, placementPulls.Select(p =>
+                {
+                    var response = StabilityPullResponse.From(p.Pull, protocol.Status, today);
+                    var own = p.Pull.SampleId is int sampleId ? samples.GetValueOrDefault(sampleId) : null;
+                    var earlier = p.Pull.ReplacesPullId is int replaced && byId.TryGetValue(replaced, out var before)
+                        ? before.Pull.SampleId is int earlierId ? samples.GetValueOrDefault(earlierId) : null : null;
+                    var replacedByOther = placementPulls.Any(r => r.Pull.ReplacesPullId == p.Pull.Id);
+                    var ownVoided = own?.Status == SampleStatus.Voided
+                        && p.Pull.Status is StabilityPullStatus.Pulled or StabilityPullStatus.LinkedTimeZero;
+                    var retest = !ownVoided && p.Pull.Status is StabilityPullStatus.Pulled or StabilityPullStatus.LinkedTimeZero
+                        && p.Pull.SampleId is int originId ? retestUse.GetValueOrDefault((originId, p.Pull.TimePointId)) : null;
+                    var retestVoided = retest?.VoidedSampleId is not null;
+                    var voided = ownVoided;
+                    var eligible = (ownVoided || retestVoided) && !replacedByOther;
+                    var blocked = eligible
+                        ? StabilityPullEligibility.ReplaceBlockedReason(p.Pull, protocol.Status, discontinued, reportIssued, today) : null;
+                    return response with
+                    {
+                        SampleReference = own?.ReferenceNumber, SampleVoided = voided, IsReplaced = replacedByOther,
+                        RetestSampleVoided = retestVoided, VoidedRetestReference = retest?.VoidedSampleReference,
+                        ReplacedByPullId = placementPulls.FirstOrDefault(r => r.Pull.ReplacesPullId == p.Pull.Id)?.Pull.Id,
+                        ReplacesRetestReference = p.Pull.ReplacesPullId is int before2 && byId.TryGetValue(before2, out var prior)
+                            && earlier?.Status != SampleStatus.Voided && prior.Pull.SampleId is int priorSample
+                            ? retestUse.GetValueOrDefault((priorSample, prior.Pull.TimePointId))?.VoidedSampleReference : null,
+                        ReplacesSampleId = earlier?.Id, ReplacesSampleReference = earlier?.ReferenceNumber,
+                        CanReplaceVoided = eligible && blocked is null,
+                        ReplaceNeedsLateReason = eligible && blocked is null && p.Pull.Status == StabilityPullStatus.Pulled && today > p.Pull.WindowEnd,
+                        CanCloseMissed = eligible && StabilityPullEligibility.CloseMissedBlockedReason(protocol.Status, reportIssued) is null,
+                        ReplaceBlockedReason = blocked
+                    };
+                }).ToList(),
                 placementPulls.SelectMany(p => signatures[p.Pull.Id]).ToList()) { PlacementDate = placement.PlacementDate };
         }).ToList();
     }
@@ -162,6 +211,9 @@ public sealed class StabilityPlacementService(IMicroLimsDbContext db, StabilityA
             throw new BusinessRuleException(MessageCodes.StabilityChamberSectionMismatch,
                 "Choose a chamber in the protocol's laboratory section.");
     }
+
+    internal Task<bool> IsDiscontinuedAsync(StabilityPlacement placement, CancellationToken ct) =>
+        protocols.IsDiscontinuedAsync(placement.ProtocolId, placement.BatchId, placement.StudyConditionId, ct);
 
     internal void TouchInventory(StabilityPlacement placement) =>
         db.Entry(placement).Property(p => p.Units).IsModified = true;

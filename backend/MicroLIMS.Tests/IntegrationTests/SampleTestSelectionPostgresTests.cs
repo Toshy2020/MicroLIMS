@@ -133,7 +133,7 @@ public class SampleTestSelectionPostgresTests
         var single = await workspace.GetSampleAsync(w.Sample.Id, w.Head.Id);
         Assert.True(single!.AwaitingTestSelection);
 
-        var tracking = await TestServiceFactory.SampleTracking(read).GetTrackingAsync(new SampleTrackingFilterDto { PageSize = 200 });
+        var tracking = await TestServiceFactory.SampleTracking(read).GetTrackingAsync(new SampleTrackingFilterDto { ItemId = w.Sample.ItemId, PageSize = 200 });
         var trackingRow = Assert.Single(tracking.Items, r => r.ReferenceNumber == w.Sample.ReferenceNumber);
         Assert.Equal("InProgress", trackingRow.OverallStatus);
         Assert.Equal("Awaiting test selection", Assert.Single(trackingRow.Labs).Stage);
@@ -311,7 +311,7 @@ public class SampleTestSelectionPostgresTests
             Assert.True(fpRow.AwaitingTestSelection);
             Assert.Empty(fpRow.AssignedTests);
 
-            var tracking = await TestServiceFactory.SampleTracking(read).GetTrackingAsync(new SampleTrackingFilterDto { PageSize = 200 });
+            var tracking = await TestServiceFactory.SampleTracking(read).GetTrackingAsync(new SampleTrackingFilterDto { ItemId = w.Sample.ItemId, PageSize = 200 });
             Assert.Equal("InProgress", Assert.Single(tracking.Items, r => r.ReferenceNumber == w.Sample.ReferenceNumber).OverallStatus);
 
             var eligibleB = await TestServiceFactory.SampleTestSelection(read).GetEligibleAsync(w.Sample.Id, w.OutsideHead.Id);

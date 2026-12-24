@@ -83,5 +83,7 @@ public enum SignatureMeaning
     StabilityReportApproved,
     DisposalRequested,
     DisposalApproved,
-    IdentificationConfirmed
+    IdentificationConfirmed,
+    StabilityPullReplacedLate,
+    StabilityPullClosedMissed
 }

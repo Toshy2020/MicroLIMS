@@ -74,6 +74,8 @@ export type SignatureMeaningCode =
   | "StabilityDiscontinued"
   | "StabilityTimeZeroLinked"
   | "StabilityPullJustified"
+  | "StabilityPullReplacedLate"
+  | "StabilityPullClosedMissed"
   | "StabilityConclusionSigned"
   | "StabilityReportApproved"
   | "DisposalRequested"

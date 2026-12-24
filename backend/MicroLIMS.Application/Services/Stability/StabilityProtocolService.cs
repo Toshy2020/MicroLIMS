@@ -39,7 +39,8 @@ public sealed record StabilitySignature(int Id, string EntityType, int EntityId,
         SignatureMeaning.StabilityProtocolAuthored, SignatureMeaning.StabilityProtocolApproved,
         SignatureMeaning.StabilityAmendmentAuthored, SignatureMeaning.StabilityAmendmentApproved,
         SignatureMeaning.StabilityDiscontinued, SignatureMeaning.StabilityTimeZeroLinked,
-        SignatureMeaning.StabilityPullJustified, SignatureMeaning.StabilityConclusionSigned, SignatureMeaning.StabilityReportApproved
+        SignatureMeaning.StabilityPullJustified, SignatureMeaning.StabilityPullReplacedLate, SignatureMeaning.StabilityPullClosedMissed,
+        SignatureMeaning.StabilityConclusionSigned, SignatureMeaning.StabilityReportApproved
     }.ToDictionary(meaning => meaning.ToString(), meaning => ReportVocabulary.SignatureMeaning(meaning.ToString()));
 }
 public sealed record StabilityStudyRow(int Id, string Number, string Title, int ItemId, string ItemName,

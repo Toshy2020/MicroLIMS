@@ -963,6 +963,7 @@ SsoController.Exchange(SsoExchangeRequest, CancellationToken): anonymous
 SsoController.GetMode(CancellationToken): anonymous
 SsoController.Start(CancellationToken): anonymous
 StabilityOperationsController.Assign(Int32, AssignChamberRequest, CancellationToken): SectionHead
+StabilityOperationsController.CloseMissed(Int32, CloseMissedPullRequest, CancellationToken): SectionHead
 StabilityOperationsController.Excursion(ExcursionRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Inventory(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 StabilityOperationsController.LinkTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
@@ -970,6 +971,8 @@ StabilityOperationsController.Move(Int32, MoveStabilityUnitsRequest, Cancellatio
 StabilityOperationsController.Place(Int32, PlaceStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Pull(Int32, PullStabilityRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.Reminder(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+StabilityOperationsController.ReplaceTimeZero(Int32, LinkTimeZeroRequest, CancellationToken): SectionHead
+StabilityOperationsController.ReplaceVoided(Int32, ReplaceVoidedPullRequest, CancellationToken): SectionHead,Analyst
 StabilityOperationsController.SaveReminder(Int32, StabilityReminderRequest, CancellationToken): SectionHead
 StabilityProtocolsController.Approve(Int32, StabilityPasswordRequest, CancellationToken): RdManager
 StabilityProtocolsController.ApproveAmendment(Int32, StabilityPasswordRequest, CancellationToken): RdManager

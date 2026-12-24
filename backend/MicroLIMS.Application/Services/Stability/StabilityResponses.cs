@@ -71,11 +71,36 @@ public sealed record StabilityPullResponse(int Id, int PlacementId, int TimePoin
     string? CalibrationJustification, int? JustificationSignatureId, int? TimeZeroSignatureId, int? DeviationRecordId, uint Version,
     bool CanPullNow, string? PullBlockedReason)
 {
+    // G89: replacement of a pull whose sample was voided. The earlier row is never changed; this row names it.
+    public int? ReplacesPullId { get; init; }
+    public string? ReplacementReason { get; init; }
+    public int? ReplacementSignatureId { get; init; }
+    public bool ReplacedLate { get; init; }
+    public string? SampleReference { get; init; }
+    public bool SampleVoided { get; init; }
+    public bool IsReplaced { get; init; }
+    // D2: the pull's own sample is fine, but the retest sample its result would use was voided.
+    public bool RetestSampleVoided { get; init; }
+    public string? VoidedRetestReference { get; init; }
+    public string? ReplacesRetestReference { get; init; }
+    public int? ReplacedByPullId { get; init; }
+    public int? ReplacesSampleId { get; init; }
+    public string? ReplacesSampleReference { get; init; }
+    // Decided by the server; the screen shows the action only from these flags.
+    public bool CanReplaceVoided { get; init; }
+    public bool ReplaceNeedsLateReason { get; init; }
+    public bool CanCloseMissed { get; init; }
+    public string? ReplaceBlockedReason { get; init; }
+
     internal static StabilityPullResponse From(StabilityPull p, StabilityProtocolStatus protocol, DateOnly today)
     {
         var reason = StabilityPullEligibility.BlockedReason(p, protocol, today);
         return new(p.Id, p.PlacementId, p.TimePointId, p.TargetDate, p.WindowStart, p.WindowEnd, p.Status, p.LimitSetId, p.SampleId,
             p.PulledByUserId, p.PulledAtUtc, p.UnitsTaken, p.EquipmentId, p.CalibrationJustification, p.JustificationSignatureId,
-            p.TimeZeroSignatureId, p.DeviationRecordId, p.Version, reason is null, reason);
+            p.TimeZeroSignatureId, p.DeviationRecordId, p.Version, reason is null, reason)
+        {
+            ReplacesPullId = p.ReplacesPullId, ReplacementReason = p.ReplacementReason,
+            ReplacementSignatureId = p.ReplacementSignatureId, ReplacedLate = p.ReplacedLate
+        };
     }
 }

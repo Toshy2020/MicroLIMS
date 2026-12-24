@@ -20,7 +20,7 @@ using static MicroLIMS.Tests.IntegrationTests.StabilityWorkflowScenario;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
-public sealed class StabilityResultsAndReportPostgresTests(PostgresTestFixture fixture)
+public sealed partial class StabilityResultsAndReportPostgresTests(PostgresTestFixture fixture)
 {
     private readonly StabilityWorkflowScenario _scenario = new(fixture);
     private readonly ActionGuardScenarios _seed = new(fixture);
@@ -690,6 +690,91 @@ public sealed class StabilityResultsAndReportPostgresTests(PostgresTestFixture f
         await using var check = fixture.CreateDbContext();
         Assert.False(await check.DataExportLogs.AsNoTracking().AnyAsync(x => x.UserId == outsider.Id));
         Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(x => x.UserId == outsider.Id && x.EntityName == nameof(StabilityReport)));
+    }
+
+    // After an invalidated OOS the origin sample is decided; the arranged fixture leaves it under approval.
+    private async Task DecideOriginAsync(int sampleId)
+    {
+        await using var db = fixture.CreateDbContext();
+        (await db.Samples.AsTracking().SingleAsync(s => s.Id == sampleId)).Status = SampleStatus.Approved;
+        await db.SaveChangesAsync();
+    }
+
+    private async Task VoidDirectAsync(int sampleId)
+    {
+        await using var db = fixture.CreateDbContext();
+        (await db.Samples.AsTracking().SingleAsync(s => s.Id == sampleId)).Status = SampleStatus.Voided;
+        await db.SaveChangesAsync();
+    }
+
+    // G89 D2: the retest sample whose result the report would use is voided -> the report is blocked like a voided pulled
+    // sample, the pull can be replaced, and nothing of the old sample or its retests is used afterwards.
+    [PostgresFact]
+    [Trait("Requirement", "FS-STB-009")]
+    public async Task A_voided_reportable_retest_blocks_the_report_until_the_pull_is_replaced()
+    {
+        var (world, protocol, oos, retestId) = await ArrangeOosAsync(approveRetests: true);
+        await ConcludeAsync(world, oos, OosConclusion.Invalidated);
+        Assert.Equal("4", Assert.Single((await CellAsync(world, protocol)).Values).Value);
+        await DecideOriginAsync(oos.SampleId);
+        await VoidDirectAsync(retestId);
+
+        var pullRow = Assert.Single(Assert.Single(await _scenario.ActAsync(null, s => s.Placements.GetInventoryAsync(protocol.Protocol.Id, world.Head.Id))).Pulls);
+        Assert.False(pullRow.SampleVoided);
+        Assert.True(pullRow.RetestSampleVoided);
+        Assert.True(pullRow.CanReplaceVoided);
+        Assert.True(pullRow.CanCloseMissed);
+        var signed = await SignAsync(world, protocol);
+        var blocked = await Assert.ThrowsAsync<BusinessRuleException>(() => _scenario.ActAsync(signed.Version,
+            s => s.Reports.ApproveAsync(protocol.Protocol.Id, Password, world.Approver.Id)));
+        Assert.Equal(MessageCodes.StabilityReportOpenPulls, blocked.Code);
+        Assert.Contains("retest sample", blocked.Message);
+        Assert.Contains("was voided", blocked.Message);
+        await AssertUnissuedAsync(world, protocol, signed);
+
+        var replacement = await _scenario.ActAsync(pullRow.Version, s => s.Pulls.ReplaceVoidedAsync(pullRow.Id,
+            new(world.Chamber.Id, 1), world.Analyst.Id), When.AddDays(1));
+        await RecordAsync(Assert.IsType<int>(replacement.SampleId), world.Analyst.Id, "5");
+        var after = await _scenario.ActAsync(null, s => s.Placements.GetInventoryAsync(protocol.Protocol.Id, world.Head.Id));
+        var rows = Assert.Single(after).Pulls;
+        Assert.Equal(replacement.Id, rows.Single(p => p.Id == pullRow.Id).ReplacedByPullId);
+        Assert.False(rows.Single(p => p.Id == pullRow.Id).CanReplaceVoided);
+        var cell = await CellAsync(world, protocol);
+        Assert.Equal("5", Assert.Single(cell.Values).Value);
+        Assert.Equal(replacement.SampleId, cell.SampleId);
+        Assert.Null(cell.OosNumber);
+        var issued = await _scenario.ActAsync(signed.Version, s => s.Reports.ApproveAsync(protocol.Protocol.Id, Password, world.Approver.Id));
+        Assert.NotNull(issued.IssuedAtUtc);
+        // D1: the investigation of the old sample is still listed, with its number.
+        Assert.Contains(issued.Snapshot.Investigations, i => i.Number == oos.Number);
+        var text = string.Join(" ", StabilityReportDocument.Build(issued).Blocks.OfType<MicroLIMS.Application.Abstractions.Pdf.ListBlock>()
+            .SelectMany(b => b.Rows).Select(r => r.Left + " " + r.Right));
+        Assert.Contains("Retest sample", text);
+        Assert.Contains("was voided and the pull replaced", text);
+        Assert.Equal(pullRow.VoidedRetestReference, issued.Snapshot.Investigations.Single(i => i.Number == oos.Number).VoidedRetestReference);
+        var values = issued.Snapshot.Results.SelectMany(g => g.Rows).SelectMany(r => r.Cells).SelectMany(c => c.Values).Select(v => v.Value).ToList();
+        Assert.Equal(["5"], values);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-STB-009")]
+    public async Task A_voided_retest_the_report_would_not_use_does_not_block_while_a_valid_reportable_one_exists()
+    {
+        var (world, protocol, oos, retestId) = await ArrangeOosAsync(approveRetests: true);
+        await ConcludeAsync(world, oos, OosConclusion.Invalidated);
+        int other;
+        await using (var read = fixture.CreateDbContext())
+            other = await read.Samples.AsNoTracking().Where(s => s.OriginSampleId == oos.SampleId && s.Id != retestId).Select(s => s.Id).SingleAsync();
+        await DecideOriginAsync(oos.SampleId);
+        await VoidDirectAsync(other);
+
+        var row = Assert.Single(Assert.Single(await _scenario.ActAsync(null, s => s.Placements.GetInventoryAsync(protocol.Protocol.Id, world.Head.Id))).Pulls);
+        Assert.False(row.RetestSampleVoided);
+        Assert.False(row.CanReplaceVoided);
+        Assert.Equal("4", Assert.Single((await CellAsync(world, protocol)).Values).Value);
+        var signed = await SignAsync(world, protocol);
+        var issued = await _scenario.ActAsync(signed.Version, s => s.Reports.ApproveAsync(protocol.Protocol.Id, Password, world.Approver.Id));
+        Assert.NotNull(issued.IssuedAtUtc);
     }
 
     private async Task<(World World, StabilityProtocolDetail Protocol, StabilityPull[] Pulls)> PlaceAsync(params int[] months)

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-STB |
 | Title | Stability study functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent, draft from D3 design |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-03 | AI coding agent | First draft from the approved D3 design. |
+| 0.2 | 2026-12-23 | AI coding agent | G89: a voided stability sample is replaced by a new pull or the time point is closed as missed (FS-STB-007, FS-STB-008, FS-STB-009). |
 
 ## Functions
 
@@ -58,18 +59,22 @@
 ### FS-STB-007
 **Satisfies:** URS-STB-007
 **Function:** An in-window pull atomically records units and receives one sample with the approved tests, batch details, stability stage, cause and assigned limits. It checks available units and calibration for the selected chamber. An expired calibration requires a signed Section Head justification and a sample warning. An approved release sample of the same item and batch can be linked at time zero with a signature. New and retained-sample OOS retests share the stability pull and its assigned limits. The pull allows one original sample.
+
+A voided sample can never be used for the study report. When the sample of a pull (or the release sample linked at time zero) is voided, the pull row is left unchanged and read only, and a new pull row of the same placement and time point replaces it. The replacement takes new units from a chamber with the same unit, chamber and calibration checks as a normal pull, and receives a new sample. Inside the pull window the replacement needs Stability.Pull. After the window the replacement also needs Stability.Manage, a reason and the signer's password; a deviation is raised and linked to the new row, and the real pull date is kept and shown as late. When the calibration has also expired, one password covers both signatures and both reasons are recorded. At time zero another approved release sample of the same item and batch is linked on a new row with a signature. A pull is replaced at most once, and a voided replacement can itself be replaced. Only the row that nobody replaces counts for the results grid, trends, export, report, reminders and units; the units of a voided pull stay counted as taken. The server decides whether the replacement action is offered. The same applies when the retest sample whose result the report would use (the signed retest plan's reportable retest, the same selection the results grid uses) is voided: the pull is replaceable and blocks the report until it is pulled again or closed as missed, and the old sample and its retests are no longer used. A voided retest that the report would not use, while a valid reportable retest exists, does not block. Only the tests of the pull's own time point count, so a release sample linked at time zero in several storage conditions is judged for each condition separately. Once the study report is issued nothing can be replaced, re-linked or closed as missed any more, also for a discontinued study. The reason of a late replacement and of closing as missed is at most 3000 characters, longer text is refused and never cut. Report approval locks every sample whose decision it relies on (pulled samples, time-zero release samples and all retest samples made from them) in one descending order, the order in which a retest decision takes them, so a void and an approval cannot run past each other. A voided sample still awaiting replacement is shown as voided in the grid, counts its units as needed and is a My Work task for the people who record pulls.
 **Code:** `backend/MicroLIMS.Application/Services/Stability/StabilityPullService.cs`, `backend/MicroLIMS.Application/Workflows/ProductWorkflowEngine.cs`, `backend/MicroLIMS.Application/Services/RetestSampleFactory.cs`
 **Verified by:** OQ-STB-07 and FS-STB-007 automated tests
 
 ### FS-STB-008
 **Satisfies:** URS-STB-008
 **Function:** A missed-window pull is closed to execution and creates one linked deviation. Its units remain in inventory. My Work uses the laboratory's working-day reminder setting. The Section Head, R&D Manager and QA receive notifications. A chamber excursion links affected studies to a deviation, whose disposition governs whether pulls proceed.
+
+When no replacement can be pulled for a voided sample (for example because no units are left in the chamber), a Section Head with Stability.Manage closes the time point as missed with a reason and a password signature. A new row with status Missed is created with a linked deviation; it has no sample and takes no units. This is also allowed while the protocol is discontinued, so that its report can still be completed. A late replacement after the pull window raises a linked deviation in the same way.
 **Code:** `backend/MicroLIMS.API/BackgroundServices/StabilityPullWorker.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityDeviationService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityReminders.cs`, `backend/MicroLIMS.Application/Services/MyWork/Sources/StabilityPullSource.cs`
 **Verified by:** OQ-STB-08 and FS-STB-008 automated tests
 
 ### FS-STB-009
 **Satisfies:** URS-STB-009
-**Function:** The study reports effective results by condition, batch, time point and test, with trends and a logged CSV export. The report captures the protocol, amendments, inventory, linked investigations and attachments. Completion requires resolved pulls, a signed Section Head conclusion and approval by a different R&D Manager. Issuance freezes the snapshot and displays each signer's printed name, time with zone and signature meaning. External shelf-life evaluations can be attached.
+**Function:** The study reports effective results by condition, batch, time point and test, with trends and a logged CSV export. The report captures the protocol, amendments, inventory, linked investigations and attachments. Completion requires resolved pulls (a pull whose sample is voided, or a time-zero link whose release sample is voided, is not resolved until it is replaced and decided or closed as missed; a time point closed as missed is resolved and the report shows the gap), a signed Section Head conclusion and approval by a different R&D Manager. Issuance freezes the snapshot and displays each signer's printed name, time with zone and signature meaning. The report lists each replaced voided sample with its number, the replacement, the real pull date, late status and the linked deviation, and never uses voided results. The report still lists the OOS investigations of a voided and replaced sample, with their number and outcome and the statement that the sample was voided and replaced, but none of its values. External shelf-life evaluations can be attached.
 **Code:** `backend/MicroLIMS.Application/Services/Stability/StabilityResultsService.cs`, `backend/MicroLIMS.Application/Services/Stability/StabilityReportService.cs`, `backend/MicroLIMS.API/Controllers/Stability/StabilityReportsController.cs`
 **Verified by:** OQ-STB-09 and FS-STB-009 automated tests
 

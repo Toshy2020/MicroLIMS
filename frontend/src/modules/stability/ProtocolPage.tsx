@@ -16,6 +16,7 @@ import { AmendmentDialog } from "./AmendmentDialog";
 import { ExcursionDialog } from "./ExcursionDialog";
 import { PlacementDialog } from "./PlacementDialog";
 import { PullDialog } from "./PullDialog";
+import { CloseMissedDialog, ReplaceVoidedDialog } from "./ReplaceVoidedDialog";
 import { AssignChamberDialog, DiscontinueDialog, LinkTimeZeroDialog, MoveUnitsDialog, ReturnDialog } from "./ProtocolOperations";
 import { Choice, idStyle, numericStyle, protocolPath, ReadState, Signatures, Status, studyConditionLabel } from "./StabilityFields";
 import { ResultsGrid } from "./ResultsGrid";
@@ -26,7 +27,7 @@ type Action =
   | { kind: "sign"; meaning: Meaning; submit: (password: string) => Promise<unknown> }
   | { kind: "return"; submit: (comment: string) => Promise<unknown> }
   | { kind: "amend"; amendment?: Amendment }
-  | { kind: "pull" | "timeZero"; pull: Pull; entry: Inventory }
+  | { kind: "pull" | "timeZero" | "replace" | "replaceTimeZero" | "closeMissed"; pull: Pull; entry: Inventory }
   | { kind: "move"; entry: Inventory }
   | { kind: "place" | "excursion" | "discontinue" | "assign" };
 
@@ -111,7 +112,21 @@ export function InventoryView({ detail, inventory, onAction }: {
           { key: "timePointId", label: t("timePoint"), render: row => t("monthValue", { months: detail.timePoints.find(p => p.id === row.timePointId)?.months }) },
           { key: "targetDate", label: t("targetDate"), numeric: true, sortable: true },
           { key: "window", label: t("window"), render: row => <Box sx={numericStyle}>{t("pullWindow", { from: row.windowStart, to: row.windowEnd })}</Box> },
-          { key: "status", label: t("protocolStatus"), render: row => <Status value={row.status} /> },
+          { key: "status", label: t("protocolStatus"), render: row => <Stack>
+            <Status value={row.status} />
+            {row.sampleVoided && <Typography variant="body2">
+              {row.isReplaced && row.replacedByPullId != null ? t("replacedByPull", { pull: row.replacedByPullId }) : t(row.isReplaced ? "replacedByLater" : "sampleVoided")}
+            </Typography>}
+            {row.retestSampleVoided && <Typography variant="body2">
+              {row.isReplaced && row.replacedByPullId != null ? t("retestReplacedByPull", { sample: row.voidedRetestReference ?? "", pull: row.replacedByPullId })
+                : t("retestVoided", { sample: row.voidedRetestReference ?? "" })}
+            </Typography>}
+            {row.replacesPullId != null && <Typography variant="body2">
+              {row.replacesRetestReference ? t("replacesVoidedRetest", { sample: row.replacesRetestReference })
+                : t("replacesVoided", { sample: row.replacesSampleReference ?? row.replacesPullId })}
+            </Typography>}
+            {row.replacedLate && <Typography variant="body2">{t("replacedLate")}</Typography>}
+          </Stack> },
           { key: "sampleId", label: t("sample"), render: row => row.sampleId != null &&
             <MuiLink component={Link} to={`/samples/${row.sampleId}/report`}>{t("openSample")}</MuiLink> },
           { key: "deviationRecordId", label: t("deviation"), render: row => row.deviationRecordId != null &&
@@ -122,6 +137,14 @@ export function InventoryView({ detail, inventory, onAction }: {
             </Button>}
             {canManage && row.status === "Scheduled" && detail.timePoints.some(p => p.id === row.timePointId && p.months === 0) &&
               <Button onClick={() => onAction({ kind: "timeZero", pull: row, entry })}>{t("linkTimeZero")}</Button>}
+            {row.canReplaceVoided && (row.status === "LinkedTimeZero" ? canManage : canPull) &&
+              <Button onClick={() => onAction?.({ kind: row.status === "LinkedTimeZero" ? "replaceTimeZero" : "replace", pull: row, entry })}>
+                {t("replaceVoided")}
+              </Button>}
+            {row.canCloseMissed && canManage &&
+              <Button onClick={() => onAction({ kind: "closeMissed", pull: row, entry })}>{t("closeMissed")}</Button>}
+            {(row.sampleVoided || row.retestSampleVoided) && !row.isReplaced && !row.canReplaceVoided && row.replaceBlockedReason &&
+              <Typography variant="body2">{t(`gate.${row.replaceBlockedReason.split(".").pop()}`, { defaultValue: t("replacementBlocked") })}</Typography>}
           </Stack> }
         ]} />
         {entry.signatures.length > 0 && <Signatures signatures={entry.signatures} />}
@@ -264,6 +287,14 @@ export function ProtocolPage() {
       onPull={async input => { await stabilityService.pull(active.pull.id, active.pull.version, input); changed(); }} />}
     {active?.kind === "timeZero" && <LinkTimeZeroDialog pull={active.pull} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
       close={close} changed={changed} />}
+    {active?.kind === "replaceTimeZero" && <LinkTimeZeroDialog pull={active.pull} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
+      replace close={close} changed={changed} />}
+    {active?.kind === "replace" && <ReplaceVoidedDialog pull={active.pull} canManage={manage} onClose={close}
+      chambers={detail.chambers.filter(c => active.entry.chambers.some(stock => stock.equipmentId === c.id))}
+      lateMeaning={detail.signatureMeanings.StabilityPullReplacedLate} justificationMeaning={detail.signatureMeanings.StabilityPullJustified}
+      onReplace={async input => { await stabilityService.replaceVoided(active.pull.id, active.pull.version, input); changed(); }} />}
+    {active?.kind === "closeMissed" && <CloseMissedDialog meaning={detail.signatureMeanings.StabilityPullClosedMissed} onClose={close}
+      onConfirm={async (reason, password) => { await stabilityService.closeMissed(active.pull.id, active.pull.version, reason, password); changed(); }} />}
     {active?.kind === "excursion" && <ExcursionDialog chambers={detail.chambers} onClose={close}
       onRecord={async input => {
         const outcome = await stabilityService.excursion(input);

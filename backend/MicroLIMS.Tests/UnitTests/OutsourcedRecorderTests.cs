@@ -49,8 +49,8 @@ public class OutsourcedRecorderTests
             ?? db.Roles.Add(new Role { Name = "Section Head", Type = RoleType.SectionHead, IsActive = true }).Entity;
         db.SaveChanges();
 
-        sc.Analyst = new User { Username = $"analyst_{uid}", FullName = "Analyst User", PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), RoleId = analystRole.Id, IsActive = true };
-        sc.SectionHead = new User { Username = $"head_{uid}", FullName = "Section Head User", PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), RoleId = headRole.Id, IsActive = true };
+        sc.Analyst = new User { Username = $"analyst_{uid}", FullName = "Analyst User", PasswordHash = TestPasswords.Hash(Password), RoleId = analystRole.Id, IsActive = true };
+        sc.SectionHead = new User { Username = $"head_{uid}", FullName = "Section Head User", PasswordHash = TestPasswords.Hash(Password), RoleId = headRole.Id, IsActive = true };
         db.Users.AddRange(sc.Analyst, sc.SectionHead);
         db.SaveChanges();
 

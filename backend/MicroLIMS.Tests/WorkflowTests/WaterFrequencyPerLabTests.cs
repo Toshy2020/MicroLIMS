@@ -51,9 +51,9 @@ public class WaterFrequencyPerLabTests
         db.Roles.AddRange(adminRole, headRole, analystRole);
         db.SaveChanges();
 
-        var adminUser = new User { Username = "admin", FullName = "Admin", RoleId = adminRole.Id, Role = adminRole, IsActive = true, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password) };
-        var microUser = new User { Username = "micro_user", FullName = "Micro User", RoleId = headRole.Id, Role = headRole, IsActive = true, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password) };
-        var fpUser = new User { Username = "fp_user", FullName = "FP User", RoleId = headRole.Id, Role = headRole, IsActive = true, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password) };
+        var adminUser = new User { Username = "admin", FullName = "Admin", RoleId = adminRole.Id, Role = adminRole, IsActive = true, PasswordHash = TestPasswords.Hash(Password) };
+        var microUser = new User { Username = "micro_user", FullName = "Micro User", RoleId = headRole.Id, Role = headRole, IsActive = true, PasswordHash = TestPasswords.Hash(Password) };
+        var fpUser = new User { Username = "fp_user", FullName = "FP User", RoleId = headRole.Id, Role = headRole, IsActive = true, PasswordHash = TestPasswords.Hash(Password) };
         db.Users.AddRange(adminUser, microUser, fpUser);
         db.SaveChanges();
 

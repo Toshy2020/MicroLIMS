@@ -191,7 +191,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
             var qa = await new ActionGuardScenarios(fixture).UserAsync(RoleType.Qa,
                 [PermissionConstants.ErpApproveCorrection], member ? [section] : []);
             var qaUser = await db.Users.SingleAsync(row => row.Id == qa.Id);
-            qaUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+            qaUser.PasswordHash = TestPasswords.Hash(Password);
             await db.SaveChangesAsync();
             return qaUser.Id;
         }
@@ -201,7 +201,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         var user = new User
         {
             Username = $"idn_{Guid.NewGuid():N}", FullName = "Identification fixture actor",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), RoleId = role.Id, IsActive = true
+            PasswordHash = TestPasswords.Hash(Password), RoleId = role.Id, IsActive = true
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

@@ -46,7 +46,7 @@ public class WorkingStandardSignOffTests
             var u = new User
             {
                 Username = n + "_" + Guid.NewGuid().ToString("N")[..6], FullName = "User " + n, RoleId = role.Id,
-                IsActive = true, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+                IsActive = true, PasswordHash = TestPasswords.Hash(Password),
             };
             db.Users.Add(u);
             await db.SaveChangesAsync();

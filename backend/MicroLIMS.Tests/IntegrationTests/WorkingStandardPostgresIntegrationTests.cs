@@ -101,7 +101,7 @@ public class WorkingStandardPostgresIntegrationTests
         await using var db = _fixture.CreateDbContext();
 
         var approver = await db.Users.FirstAsync(u => u.Id == _fixture.SeededUserId);
-        approver.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+        approver.PasswordHash = TestPasswords.Hash(Password);
         approver.IsActive = true;
 
         var role = await db.Roles.FirstAsync(r => r.Type == RoleType.Analyst);

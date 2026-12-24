@@ -354,7 +354,7 @@ public class LiveSignalsPostgresTests
         var user = new User
         {
             Username = $"ls_{suffix}",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(TestPassword),
+            PasswordHash = TestPasswords.Hash(TestPassword),
             FullName = $"Live User {suffix}",
             Email = $"ls_{suffix}@example.test",
             RoleId = roleId,
@@ -717,7 +717,7 @@ public class LiveSignalsPostgresTests
             await db.SaveChangesAsync();
             bare = new User
             {
-                Username = $"ls_bare_{suffix}", PasswordHash = BCrypt.Net.BCrypt.HashPassword(TestPassword),
+                Username = $"ls_bare_{suffix}", PasswordHash = TestPasswords.Hash(TestPassword),
                 FullName = $"Bare {suffix}", Email = $"ls_bare_{suffix}@example.test", RoleId = bareRole.Id,
                 IsActive = true, MustChangePassword = false
             };

@@ -57,7 +57,7 @@ public class SolutionPreparationServiceTests
             FullName = "Test Analyst",
             RoleId = role.Id,
             IsActive = true,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();
@@ -635,7 +635,7 @@ public class SolutionPreparationServiceTests
             FullName = "Test Reviewer",
             RoleId = role.Id,
             IsActive = true,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

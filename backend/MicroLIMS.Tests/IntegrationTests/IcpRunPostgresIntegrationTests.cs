@@ -30,7 +30,7 @@ public class IcpRunPostgresIntegrationTests
         var user = new User
         {
             Username = "icp_" + tag, FullName = "ICP Analyst", RoleId = role.Id, IsActive = true,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

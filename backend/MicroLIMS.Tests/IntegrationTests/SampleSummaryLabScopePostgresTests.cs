@@ -119,7 +119,7 @@ public class SampleSummaryLabScopePostgresTests(PostgresTestFixture fixture)
             Username = TestData.Unique(usernamePrefix),
             FullName = fullName,
             RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
             IsActive = true
         }).Entity;
         await db.SaveChangesAsync();

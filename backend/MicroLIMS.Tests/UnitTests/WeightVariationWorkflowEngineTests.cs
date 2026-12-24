@@ -51,7 +51,7 @@ public class WeightVariationWorkflowEngineTests
             FullName = "FP Analyst",
             RoleId = analystRole.Id,
             Role = analystRole,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            PasswordHash = TestPasswords.Hash("Password123!"),
             IsActive = true
         };
         var head = new User
@@ -60,7 +60,7 @@ public class WeightVariationWorkflowEngineTests
             FullName = "FP Head",
             RoleId = headRole.Id,
             Role = headRole,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            PasswordHash = TestPasswords.Hash("Password123!"),
             IsActive = true
         };
         db.Users.AddRange(analyst, head);

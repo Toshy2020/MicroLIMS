@@ -55,7 +55,7 @@ public class AddLaboratoryTests
         db.Roles.Add(role);
         await db.SaveChangesAsync();
 
-        var user = new User { FullName = "Receiver", Username = "receiver", RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), IsActive = true };
+        var user = new User { FullName = "Receiver", Username = "receiver", RoleId = role.Id, PasswordHash = TestPasswords.Hash(Password), IsActive = true };
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
@@ -183,7 +183,7 @@ public class AddLaboratoryTests
         var role = new Role { Type = RoleType.SystemAdministrator, Name = "SystemAdministrator" };
         db.Roles.Add(role);
         await db.SaveChangesAsync();
-        var user = new User { FullName = "Receiver", Username = "receiver2", RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), IsActive = true };
+        var user = new User { FullName = "Receiver", Username = "receiver2", RoleId = role.Id, PasswordHash = TestPasswords.Hash(Password), IsActive = true };
         db.Users.Add(user);
         await db.SaveChangesAsync();
 

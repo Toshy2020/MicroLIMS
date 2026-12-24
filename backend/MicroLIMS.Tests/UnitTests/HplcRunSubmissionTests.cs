@@ -224,7 +224,7 @@ public partial class HplcRunServiceTests
         var head = new User
         {
             Username = "head_" + Guid.NewGuid().ToString("N")[..6], FullName = "Head", RoleId = role.Id, IsActive = true,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(head);
         await db.SaveChangesAsync();

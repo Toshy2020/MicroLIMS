@@ -86,7 +86,7 @@ public class ArchivedRecordsLabScopePostgresTests(PostgresTestFixture fixture)
         var user = db.Users.Add(new User
         {
             Username = TestData.Unique($"as_{prefix}"), FullName = $"Archive {prefix}", RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), IsActive = true
+            PasswordHash = TestPasswords.Hash(Password), IsActive = true
         }).Entity;
         await db.SaveChangesAsync();
         foreach (var s in sections)

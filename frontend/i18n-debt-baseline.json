@@ -1,5 +1,5 @@
 {
-  "total": 737,
+  "total": 735,
   "modules": {
     "components": 17,
     "modules/admin": 10,
@@ -13,7 +13,6 @@
     "modules/icpWorkspace": 10,
     "modules/inventory": 73,
     "modules/laboratoryConfiguration": 197,
-    "modules/messages": 2,
     "modules/navigation": 12,
     "modules/reports": 40,
     "modules/roles": 1,

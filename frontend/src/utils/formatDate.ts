@@ -81,3 +81,12 @@ export function formatLabCalendarDate(value: string, options: { english?: boolea
   const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   return mark(d.toLocaleDateString(tagFor(options.english), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }), options.english);
 }
+
+/** The time of day of an instant with its local time zone name ("14:05 GMT+3"), for dense lists and threads. */
+export function formatLabTime(date: string | Date, options: { english?: boolean } = {}): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return mark(
+    d.toLocaleTimeString(tagFor(options.english), { hour: "2-digit", minute: "2-digit", ...CLOCK, timeZoneName: "short" }),
+    options.english
+  );
+}

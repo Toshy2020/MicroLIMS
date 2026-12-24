@@ -105,6 +105,23 @@ export function RoleDetailPage() {
     setMessage(null);
   };
 
+  // Same rule as the create page and the server: a QA or R&D Manager role may not hold these.
+  const isQaRole = role?.type === "Qa" || role?.type === "RdManager";
+  const [qaForbiddenCodes, setQaForbiddenCodes] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isQaRole) return;
+    const controller = new AbortController();
+    RoleService.getQaForbiddenCodes(controller.signal)
+      .then((codes) => { if (!controller.signal.aborted) setQaForbiddenCodes(codes); })
+      .catch(() => { if (!controller.signal.aborted) fail("the QA-restricted permissions")(); });
+    return () => controller.abort();
+  }, [isQaRole, fail]);
+  // A code the role already holds stays ticked and enabled, so it is seen and can be removed.
+  const qaForbiddenSet = useMemo(
+    () => (isQaRole ? new Set(qaForbiddenCodes.filter((code) => !checkedCodes.has(code))) : undefined),
+    [isQaRole, qaForbiddenCodes, checkedCodes]
+  );
+
   const handleToggle = (code: string, checked: boolean) => {
     setCheckedCodes((prev) => {
       const next = new Set(prev);
@@ -248,7 +265,7 @@ export function RoleDetailPage() {
       )}
 
       <SectionTitle>{t("detail.permissions")}</SectionTitle>
-      <PermissionMatrix permissions={permissions} checkedCodes={checkedCodes} onToggle={handleToggle} sodRules={sodRules} />
+      <PermissionMatrix permissions={permissions} checkedCodes={checkedCodes} onToggle={handleToggle} sodRules={sodRules} qaForbiddenCodes={qaForbiddenSet} />
 
       <Box
         sx={{

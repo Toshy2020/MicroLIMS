@@ -392,6 +392,20 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
   });
 });
 
+function renderRoleDetail(id: number) {
+  render(
+    <PinnedLightTheme>
+      <MemoryRouter initialEntries={[`/roles/${id}`]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/roles/:id" element={<RoleDetailPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </PinnedLightTheme>
+  );
+}
+
 describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-role refusal, and signed delete", () => {
   it("blocks permission and delete signing after GET /signature-meanings resolves without RolePermissionsChanged or RoleDeleted", async () => {
     const missingPermCtx = setupRolesAdapter({ meanings: {}, deferMeaning: true });
@@ -608,74 +622,35 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(sodMsg)).toBeTruthy();
   });
 
-  it("GMP RISK (pinned): RoleDetailPage.tsx:238 omits qaForbiddenCodes on Qa/RdManager roles, allowing forbidden submission until server refuses (RoleService.cs:241-243)", async () => {
-    useRefusalClock();
-    const qaCustomRole: RoleDetail = {
-      ...CUSTOM_ROLE_DETAIL,
-      id: 11,
-      name: "Custom QA Role",
-      type: "Qa",
-      permissionCodes: ["Audit.View"]
-    };
-    const ctx = setupRolesAdapter({ roleDetail: qaCustomRole, deferWrites: true });
-    render(
-      <PinnedLightTheme>
-        <MemoryRouter initialEntries={["/roles/11"]}>
-          <AuthProvider>
-            <Routes>
-              <Route path="/roles/:id" element={<RoleDetailPage />} />
-            </Routes>
-          </AuthProvider>
-        </MemoryRouter>
-      </PinnedLightTheme>
-    );
-
+  it.each(["Qa", "RdManager"] as const)("marks the codes a %s role may not hold, and keeps a held one ticked so it can be removed (G95)", async (type) => {
+    const ctx = setupRolesAdapter({
+      roleDetail: { ...CUSTOM_ROLE_DETAIL, id: 11, name: "Custom QA Role", type, permissionCodes: ["Audit.View", "Samples.Approve"] }
+    });
+    renderRoleDetail(11);
     await screen.findByRole("heading", { name: "Custom QA Role" });
-    // RoleDetailPage omits GET /roles/qa-forbidden-codes and leaves Samples.Approve enabled
+
+    const held = screen.getByRole("checkbox", { name: /Samples\.Approve/ });
+    expect(held).toHaveProperty("checked", true);
+    const other = QA_FORBIDDEN.find((code) => code !== "Samples.Approve" && screen.queryByRole("checkbox", { name: new RegExp(code.replace(".", "\\.")) }));
+    expect(other).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: new RegExp(other!.replace(".", "\\.")) })).toHaveProperty("disabled", true)
+    );
+    expect(held).toHaveProperty("disabled", false);
+
+    await ctx.user.click(held);
+    expect(screen.getByRole("checkbox", { name: /Samples\.Approve/ })).toHaveProperty("checked", false);
+    expect(screen.getByRole("checkbox", { name: /Samples\.Approve/ })).toHaveProperty("disabled", true);
+    expect(screen.getAllByText("Not available to a Quality Assurance role").length).toBeGreaterThan(1);
+    expect(ctx.writes).toHaveLength(0);
+  });
+
+  it("does not ask for the QA-restricted codes on another role type", async () => {
+    const ctx = setupRolesAdapter({ roleDetail: { ...CUSTOM_ROLE_DETAIL, id: 11 } });
+    renderRoleDetail(11);
+    await screen.findByRole("heading", { name: CUSTOM_ROLE_DETAIL.name });
+    await waitFor(() => expect(ctx.gets.some((g) => g.url === "/roles/sod-rules")).toBe(true));
     expect(ctx.gets.some((g) => g.url === "/roles/qa-forbidden-codes")).toBe(false);
-    expect(screen.getByRole("checkbox", { name: /Samples\.Approve/ })).toHaveProperty("disabled", false);
-
-    await ctx.user.click(screen.getByRole("checkbox", { name: /Samples\.Approve/ }));
-    await ctx.user.type(screen.getByRole("textbox", { name: /Reason for Change/ }), "Grant QA approval");
-    await ctx.user.click(screen.getByRole("button", { name: "Save Changes" }));
-
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
-    await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
-    });
-    await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
-      "admin-pw"
-    );
-    await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
-    );
-
-    await waitFor(() => expect(ctx.writes).toHaveLength(1));
-    expect(ctx.writes[0]).toStrictEqual({
-      method: "put",
-      url: "/roles/11/permissions",
-      headers: JSON_BEARER_HEADERS,
-      body: {
-        permissionCodes: ["Audit.View", "Samples.Approve"],
-        reason: "Grant QA approval",
-        password: "admin-pw"
-      }
-    });
-    expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
-    ).toHaveProperty("disabled", true);
-
-    const qaMsg = "Quality Assurance roles cannot hold laboratory execution or approval permissions.";
-    ctx.pendingWrites[0](400, { message: qaMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(qaMsg);
-    expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
-    ).toBe("");
-    await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(qaMsg)).toBeTruthy();
   });
 
   it("combined detail edit saves permissions first then renames with quoted If-Match, and pins stale 409 rename after permissions succeeded", async () => {

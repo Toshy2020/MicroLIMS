@@ -340,8 +340,8 @@ export function UsersPage() {
   };
 
   const handleGenerateRecoveryCode = async () => {
-    if (!adminRecoveryUser || !adminRecoveryReason || actionInFlightRef.current || actionSaving) {
-      if (!adminRecoveryReason) toast.error(t("adminRecovery.reasonRequired"));
+    if (!adminRecoveryUser || !adminRecoveryReason.trim() || actionInFlightRef.current || actionSaving) {
+      if (!adminRecoveryReason.trim()) toast.error(t("adminRecovery.reasonRequired"));
       return;
     }
     const targetUserId = adminRecoveryUser.id;
@@ -349,7 +349,7 @@ export function UsersPage() {
     actionInFlightRef.current = true;
     setActionSaving(true);
     try {
-      const result = await UserService.adminPasswordRecovery(targetUserId, adminRecoveryReason);
+      const result = await UserService.adminPasswordRecovery(targetUserId, adminRecoveryReason.trim());
       if (adminRecoveryUserIdRef.current === targetUserId) {
         setGeneratedCodeEntry({ userId: targetUserId, code: result.recoveryCode });
       }
@@ -873,7 +873,7 @@ export function UsersPage() {
                 variant="contained"
                 color="warning"
                 onClick={handleGenerateRecoveryCode}
-                disabled={actionSaving || !adminRecoveryReason}
+                disabled={actionSaving || !adminRecoveryReason.trim()}
               >
                 {t("adminRecovery.generate")}
               </Button>

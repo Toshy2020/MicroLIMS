@@ -808,20 +808,13 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(within(screen.getByRole("table")).queryByText("Jane Analyst")).toBeNull());
   });
 
-  it("GMP RISK (pinned): UsersPage.tsx:299, 304, 796 allows whitespace reason submission to POST /users/{id}/admin-password-recovery (server rejects at AdminPasswordRecoveryService.cs:65)", async () => {
-    useRefusalClock();
+  it("keeps Generate Recovery Code blocked for a reason of only spaces and sends the trimmed reason (G95)", async () => {
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
     await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery: janalyst" }));
     await screen.findByRole("dialog", { name: "Administrator-Assisted Password Recovery" });
 
-    // Empty string keeps Generate disabled, but whitespace enables it
-    expect(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
-        name: "Generate Recovery Code"
-      })
-    ).toHaveProperty("disabled", true);
     await ctx.user.type(
       within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox"),
       "   "
@@ -830,47 +823,24 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
       within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
         name: "Generate Recovery Code"
       })
-    ).toHaveProperty("disabled", false);
-    await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
-        name: "Generate Recovery Code"
-      })
-    );
+    ).toHaveProperty("disabled", true);
+    expect(ctx.writes).toHaveLength(0);
 
-    await waitFor(() => expect(ctx.writes).toHaveLength(1));
-    expect(ctx.writes[0]).toStrictEqual({
-      method: "post",
-      url: "/users/2/admin-password-recovery",
-      headers: JSON_BEARER_HEADERS,
-      body: { reason: "   " }
-    });
-    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
-
-    ctx.pendingWrites[0](400, { message: "A reason is required for administrator-assisted password recovery." });
-    expect(await screen.findByText("A reason is required for administrator-assisted password recovery.")).toBeTruthy();
-    await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
-    expect(
-      (
-        within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox") as HTMLInputElement
-      ).value
-    ).toBe("   ");
-
-    // Retry with valid reason -> exact request + bearer, pending state, then code revealed
+    // Valid reason -> exact request + bearer, pending state, then code revealed
     await ctx.user.clear(
       within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox")
     );
     await ctx.user.type(
       within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox"),
-      "User locked out"
+      "  User locked out "
     );
     await ctx.user.click(
       within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
         name: "Generate Recovery Code"
       })
     );
-    await waitFor(() => expect(ctx.writes).toHaveLength(2));
-    expect(ctx.writes[1]).toStrictEqual({
+    await waitFor(() => expect(ctx.writes).toHaveLength(1));
+    expect(ctx.writes[0]).toStrictEqual({
       method: "post",
       url: "/users/2/admin-password-recovery",
       headers: JSON_BEARER_HEADERS,
@@ -878,7 +848,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     });
     expect(screen.queryByRole("button", { name: "Close & Done" })).toBeNull();
 
-    ctx.pendingWrites[1](200, { data: { recoveryCode: "REC-CODE-REDACTED-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
+    ctx.pendingWrites[0](200, { data: { recoveryCode: "REC-CODE-REDACTED-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
     expect(
       await within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).findByText(
         "REC-CODE-REDACTED-CHECK"

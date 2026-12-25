@@ -57,7 +57,7 @@ Before reporting that a test is finished, ask yourself:
 If the answer is **No**, your test is tautological and must be rewritten before finishing.
 
 ### Rule 4.8 — Unique Test Data in the Shared PostgreSQL Database
-Every class in `PostgresDatabaseCollection` writes into **one** database per run, and codes, names, user names, e-mails, lot and batch numbers are usually unique columns. A fixed literal (`Code = "LAB1"`) collides as soon as another test uses it, and the test then fails or passes depending on order.
+The classes in `PostgresDatabaseCollection` are split into 8 fixed parts by class name (`PostgresCollectionFactory`). The parts run side by side, each with its own database; inside a part, the classes run one after another and share that **one** database. Which classes share a database changes when a class is renamed or the number of parts changes, so treat every class as sharing with every other. Codes, names, user names, e-mails, lot and batch numbers are usually unique columns. A fixed literal (`Code = "LAB1"`) collides as soon as another test uses it, and the test then fails or passes depending on order.
 * Create such values with `TestData.Unique("PREFIX")` (`backend/MicroLIMS.Tests/Fixtures/TestData.cs`) or an interpolated value with a per-test suffix.
 * Never assert on a substring that a growing ID can match (e.g. `,4,` in a CSV export); assert on the real value.
 * Never depend on rows another class left behind, and never assume a table is empty: filter by the IDs your test created.

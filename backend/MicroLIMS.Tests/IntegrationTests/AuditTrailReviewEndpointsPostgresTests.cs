@@ -237,6 +237,10 @@ public class AuditTrailReviewEndpointsPostgresTests
                 new CloseAuditTrailReviewFindingRequest($"Verified OK {tag}")));
             Assert.Equal(AuditFindingStatus.Closed, closed.Status);
 
+            // Every request has its own context: forget what the earlier calls tracked.
+            actDb.ChangeTracker.Clear();
+            // The finding changed the version the form was opened with.
+            version = UnwrapOk<AuditTrailReviewDto>(await controller.Get(reviewId)).Version;
             var signed = UnwrapOk<AuditTrailReviewDto>(await controller.Sign(
                 reviewId,
                 new SignAuditTrailReviewRequest(TestPassword, $"Review complete {tag}"),
@@ -526,10 +530,12 @@ public class AuditTrailReviewEndpointsPostgresTests
                 recordId,
                 JsonSerializer.Serialize(new { Secret = $"NEWER_{hiddenPayload}" }));
 
+            // Every request has its own context: forget what the earlier calls tracked.
+            actDb.ChangeTracker.Clear();
             review = UnwrapOk<AuditTrailReviewDto>(await controller.Sign(
                 started.Id,
                 new SignAuditTrailReviewRequest(TestPassword, $"All entries verified {tag}"),
-                ifMatch: started.Version.ToString()));
+                ifMatch: UnwrapOk<AuditTrailReviewDto>(await controller.Get(started.Id)).Version.ToString()));
 
             var pdfResult = Assert.IsType<FileContentResult>(await controller.ExportPdf(review.Id));
             Assert.Equal("application/pdf", pdfResult.ContentType);

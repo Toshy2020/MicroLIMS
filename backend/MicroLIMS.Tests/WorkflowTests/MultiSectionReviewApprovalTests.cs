@@ -47,7 +47,7 @@ public class MultiSectionReviewApprovalTests
             }
             db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = reviewPerm.Id });
         }
-        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password) });
+        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = TestPasswords.Hash(Password) });
         if (type != RoleType.SystemAdministrator)
             db.UserOrgMemberships.Add(new UserOrgMembership { UserId = id, DepartmentId = departmentId, SectionId = sectionId });
         await db.SaveChangesAsync();

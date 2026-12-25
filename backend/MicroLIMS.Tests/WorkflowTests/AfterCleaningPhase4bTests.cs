@@ -64,7 +64,7 @@ public class AfterCleaningPhase4bTests
             FullName = "Chemist Analyst",
             RoleId = adminRole.Id,
             Role = adminRole,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
             IsActive = true
         };
         db.Users.Add(user);

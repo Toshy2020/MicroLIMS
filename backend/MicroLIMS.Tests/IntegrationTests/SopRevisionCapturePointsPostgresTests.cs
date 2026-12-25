@@ -1408,7 +1408,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
                 FullName = "ICP SOP Analyst",
                 RoleId = role.Id,
                 IsActive = true,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+                PasswordHash = TestPasswords.Hash(Password),
             };
             arrange.Users.Add(user);
             await arrange.SaveChangesAsync();
@@ -1519,7 +1519,7 @@ public class SopRevisionCapturePointsPostgresTests(PostgresTestFixture fixture)
             userId = fixture.SeededUserId;
             TestServiceFactory.AssignUserToMicroSection(arrange, userId);
             var user = await arrange.Users.SingleAsync(u => u.Id == userId);
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+            user.PasswordHash = TestPasswords.Hash(Password);
             await arrange.SaveChangesAsync();
 
             var diluent = await HplcMethodServiceTests.AddSolutionAsync(arrange, section.Id, "Diluent " + tag, SolutionType.Diluent);

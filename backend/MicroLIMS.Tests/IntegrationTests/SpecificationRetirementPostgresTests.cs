@@ -470,7 +470,7 @@ public class SpecificationRetirementPostgresTests
         {
             var fpSection = await arrangeDb.DocumentSections.FirstAsync(s => s.Code == "FP");
             var user = await arrangeDb.Users.FirstAsync(u => u.Id == _fixture.SeededUserId);
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword("IntegrationPassword123!");
+            user.PasswordHash = TestPasswords.Hash("IntegrationPassword123!");
             user.IsActive = true;
 
             var testDef = new TestDefinition

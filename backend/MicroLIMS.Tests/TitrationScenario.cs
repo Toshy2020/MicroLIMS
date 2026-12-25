@@ -64,7 +64,7 @@ public class TitrationScenario
         {
             s.UserId = o.ExistingUserId.Value;
             var u = db.Users.First(x => x.Id == s.UserId);
-            u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+            u.PasswordHash = TestPasswords.Hash(Password);
             u.IsActive = true;
         }
         else
@@ -73,7 +73,7 @@ public class TitrationScenario
                 ?? db.Roles.Add(new Role { Name = "Analyst", Type = RoleType.Analyst, IsActive = true }).Entity;
             db.SaveChanges();
             var user = new User { Username = "ti_" + uid, FullName = "Titration Analyst", RoleId = role.Id, Role = role,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), IsActive = true };
+                PasswordHash = TestPasswords.Hash(Password), IsActive = true };
             db.Users.Add(user);
             db.SaveChanges();
             db.UserOrgMemberships.Add(new UserOrgMembership { UserId = user.Id, DepartmentId = s.Section.DepartmentId, SectionId = s.Section.Id });

@@ -33,7 +33,7 @@ public class SignerManifestationPostgresTests(PostgresTestFixture fixture)
         var user = new User
         {
             Username = TestData.Unique(username), FullName = fullName, RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password), IsActive = true
+            PasswordHash = TestPasswords.Hash(Password), IsActive = true
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

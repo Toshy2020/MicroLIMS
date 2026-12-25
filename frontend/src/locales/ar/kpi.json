@@ -182,7 +182,6 @@
       "status": "الحالة",
       "reason": "السبب"
     },
-    "signed": "موقّع {{date}}",
     "reviewAndSign": "مراجعة وتوقيع"
   },
   "workload": {

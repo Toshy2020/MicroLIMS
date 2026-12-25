@@ -188,9 +188,11 @@
       "status": "Status",
       "reason": "Reason",
       "createdBy": "Created by",
+      "signedBy": "Signed by",
       "actions": "Actions"
     },
-    "signed": "Signed {{date}}",
+    "meaning": "Meaning: {{meaning}}",
+    "notSigned": "Not signed",
     "reviewAndSign": "Review and sign"
   },
   "workload": {

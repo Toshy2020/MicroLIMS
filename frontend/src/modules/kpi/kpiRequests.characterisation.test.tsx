@@ -29,7 +29,7 @@ const overview: WorkflowProfileOverview = {
 const draft: WorkflowProfileVersion = {
   id: 7, workflowType: "CountTest", testCode: null, testName: null, workUnits: 1.5, targetAnalystDays: null,
   effectiveFrom: "2026-10-20", status: "Draft", reasonForChange: "Imported", electronicSignatureId: null,
-  createdByUserId: 0, createdByName: "System (legacy import)", createdAt: "2026-10-01T00:00:00Z", signedAt: null, version: 4
+  createdByUserId: 0, createdByName: "System (legacy import)", createdAt: "2026-10-01T00:00:00Z", signedAt: null, signedByName: null, signatureMeaningText: null, version: 4
 };
 
 const records = { key: "sample-tat", page: 1, pageSize: 50, total: 0, items: [] };

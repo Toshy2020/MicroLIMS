@@ -30,6 +30,8 @@ const row = (overrides: Partial<WorkflowProfileVersion>): WorkflowProfileVersion
   createdByName: "Jane Head",
   createdAt: "2026-01-01T00:00:00Z",
   signedAt: "2026-01-01T00:00:00Z",
+  signedByName: "Sam Signer",
+  signatureMeaningText: "Master data changed",
   version: 1,
   ...overrides
 });

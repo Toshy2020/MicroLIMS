@@ -264,7 +264,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G105 small points seen in W5-3.2f: printing recovery codes from the profile window also prints the page behind it; browser Back while recovery codes are shown still loses them without a warning; when the server cannot be reached, administrator recovery says "verify your recovery code" | Later, user decision | Print only the codes; ask on Back; show the connection problem as on the help screen. |
 | G106 seen in W5-3.3a: `RegisterTable` hides its page buttons while a page loads (`registerDerived.ts`), so on every server-paged register keyboard focus is lost after each page change. Fix in the shared table, not per screen. |
 | G107 seen in W5-3.3a: the capability colours (1.33 / 1.0, also CONF-182) and the 95 % compliance colour in Compare are decided in the browser; "Analyze selected" silently uses the first selected record; the media and strain detail windows still use fixed colours; `SCREENSHOT_PLAN.md` SS-341 describes the old overview (closing batch). |
-| G108 seen in W5-3.3b: the server sends the creator of a workflow profile version, not the signer or the meaning of the signature (`WorkflowProfileVersionDto`), so the history cannot show who signed when a draft was signed by someone else (CLAUDE.md 3.3.5, signature manifestation). Needs a backend change. The profile overview loader has no newest-answer guard. |
+| G108 (seen in W5-3.3b): FIXED 2026-12-25. The workflow profile history shows the signer as named when signing, the UTC time and the meaning, apart from the creator. Open: the profile overview loader has no newest-answer guard. |
 
 ## 7. Risks specific to this split
 

@@ -99,7 +99,7 @@ public class WorkflowProfileModelTests
     {
         var dto = new WorkflowProfileVersionDto(1, WorkflowType.HplcMethodAssay, null, null, 2m, null,
             new DateOnly(2026, 10, 11), WorkflowProfileStatus.Draft, "r", null, 0, "System (legacy import)",
-            new DateTime(2026, 10, 11, 0, 0, 0, DateTimeKind.Utc), null, 3);
+            new DateTime(2026, 10, 11, 0, 0, 0, DateTimeKind.Utc), null, 3, null, null);
 
         var json = JsonSerializer.Serialize(dto, ApiOptions());
 

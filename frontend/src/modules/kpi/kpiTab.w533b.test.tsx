@@ -60,7 +60,7 @@ const stages = entry({ key: "stage-tat", name: "Stage turnaround", group: "Flow"
 const version = (over: Partial<WorkflowProfileVersion> = {}): WorkflowProfileVersion => ({
   id: 1, workflowType: "CountTest", testCode: null, testName: null, workUnits: 1, targetAnalystDays: 7,
   effectiveFrom: "2026-01-01", status: "Effective", reasonForChange: "Baseline", electronicSignatureId: 5,
-  createdByUserId: 2, createdByName: "Jane Head", createdAt: "2026-01-01T00:00:00Z", signedAt: "2026-01-01T22:30:00Z",
+  createdByUserId: 2, createdByName: "Jane Head", createdAt: "2026-01-01T00:00:00Z", signedAt: "2026-01-01T22:30:00Z", signedByName: "Sam Signer", signatureMeaningText: "Master data changed",
   version: 1, ...over
 });
 
@@ -133,13 +133,22 @@ describe("charts have a summary, a name and a table", () => {
   });
 });
 
-describe("signing time (G36)", () => {
-  it("shows date, time and zone, the same outside UTC, and calls the name column Created by", async () => {
+describe("who signed, when and what it means (G36, G108)", () => {
+  it("shows the signer apart from the creator, with date, time and zone (the same outside UTC) and the meaning", async () => {
     vi.stubEnv("TZ", "Pacific/Auckland");
     show(<ProfileHistoryDrawer open onClose={vi.fn()} workflowType="CountTest" testCode={null} />);
-    expect(await screen.findByText(/^Signed 01 Jan 2026, 22:30 UTC$/)).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Created by" })).toBeTruthy();
-    expect(screen.queryByRole("columnheader", { name: "By" })).toBeNull();
+    const row = (await screen.findByText("Baseline")).closest("tr")!;
+    const columns = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    const cell = (column: string) => within(row).getAllByRole("cell")[columns.indexOf(column)].textContent;
+    expect(cell("Created by")).toBe("Jane Head");
+    expect(cell("Signed by")).toBe("Sam Signer01 Jan 2026, 22:30 UTCMeaning: Master data changed");
+  });
+
+  it("an unsigned draft names no signer", async () => {
+    vi.mocked(workflowProfileService.list).mockResolvedValue([version({ status: "Draft", signedAt: null, signedByName: null, signatureMeaningText: null })]);
+    show(<ProfileHistoryDrawer open onClose={vi.fn()} workflowType="CountTest" testCode={null} />);
+    expect(await screen.findByText("Not signed")).toBeTruthy();
+    expect(screen.queryByText(/^Meaning:/)).toBeNull();
   });
 });
 
@@ -314,7 +323,7 @@ describe("names, wide tables, badges and headings", () => {
   });
 
   it("history uses status badges and a named table", async () => {
-    vi.mocked(workflowProfileService.list).mockResolvedValue([version({ status: "Draft", signedAt: null })]);
+    vi.mocked(workflowProfileService.list).mockResolvedValue([version({ status: "Draft", signedAt: null, signedByName: null, signatureMeaningText: null })]);
     show(<ProfileHistoryDrawer open onClose={vi.fn()} workflowType="CountTest" testCode={null} />);
     const table = await screen.findByRole("table", { name: "History: Count Test default" });
     expect(within(table).getByText("Draft").closest("[data-status-tone]")).toBeTruthy();

@@ -33,6 +33,8 @@ const draft = (overrides: Partial<WorkflowProfileVersion> = {}): WorkflowProfile
   createdByName: "System (legacy import)",
   createdAt: "2026-10-01T00:00:00Z",
   signedAt: null,
+  signedByName: null,
+  signatureMeaningText: null,
   version: 4,
   ...overrides
 });

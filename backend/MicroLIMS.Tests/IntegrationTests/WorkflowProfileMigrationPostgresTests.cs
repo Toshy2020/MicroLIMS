@@ -220,6 +220,60 @@ public class WorkflowProfileServicePostgresTests
         Assert.Equal(WorkflowProfileStatus.Effective, second.Status);
     }
 
+    // 21 CFR 11.50: the history shows who signed (as named when signing) and what the signature means,
+    // and never presents the creator as the signer.
+    [PostgresFact]
+    public async Task List_ShowsTheSignerAsNamedWhenSigning_NotTheCreator()
+    {
+        const string code = "WP-SIGNER";
+        int signerId, draftId, openDraftId;
+        uint version;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var creator = await SeedUserAsync(arrange);
+            creator.FullName = "WP Creator";
+            signerId = (await SeedUserAsync(arrange)).Id;
+            WorkflowProfileVersion Draft() => new()
+            {
+                WorkflowType = WorkflowType.Gravimetric, WorkUnits = 1m, EffectiveFrom = Tomorrow,
+                Status = WorkflowProfileStatus.Draft, ReasonForChange = code, CreatedByUserId = creator.Id
+            };
+            var toSign = Draft();
+            var open = Draft();
+            arrange.WorkflowProfileVersions.AddRange(toSign, open);
+            await arrange.SaveChangesAsync();
+            (draftId, openDraftId, version) = (toSign.Id, open.Id, toSign.Version);
+        }
+
+        await using (var act = _fixture.CreateDbContext())
+        {
+            act.ExpectedVersion = version;
+            var signed = await TestServiceFactory.WorkflowProfile(act).SignDraftAsync(
+                draftId, new SignWorkflowProfileDraftRequest(2m, 9m, Tomorrow, "Reviewed", Password), signerId, null);
+            Assert.Equal("WP Signer", signed.SignedByName);
+        }
+
+        await using (var rename = _fixture.CreateDbContext())
+        {
+            (await rename.Users.SingleAsync(u => u.Id == signerId)).FullName = "WP Renamed Later";
+            await rename.SaveChangesAsync();
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var rows = await TestServiceFactory.WorkflowProfile(assertDb).ListAsync(WorkflowType.Gravimetric, null, true, null);
+
+        var signedRow = rows.Single(r => r.Id == draftId);
+        Assert.Equal("WP Creator", signedRow.CreatedByName);
+        Assert.Equal("WP Signer", signedRow.SignedByName);
+        Assert.Equal("Master data changed", signedRow.SignatureMeaningText);
+        Assert.NotNull(signedRow.SignedAt);
+
+        var openRow = rows.Single(r => r.Id == openDraftId);
+        Assert.Null(openRow.SignedByName);
+        Assert.Null(openRow.SignatureMeaningText);
+        Assert.Null(openRow.SignedAt);
+    }
+
     [PostgresFact]
     public async Task SignDraft_SecondSign_Rejected_AndStaleVersion_Conflicts()
     {

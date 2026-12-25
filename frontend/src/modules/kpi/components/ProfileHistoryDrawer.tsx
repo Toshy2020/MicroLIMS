@@ -57,19 +57,21 @@ export function ProfileHistoryDrawer({ open, onClose, workflowType, testCode, on
     { key: "target", label: t("history.columns.target"), numeric: true, render: (r) => fmt(r.targetAnalystDays) },
     { key: "status", label: t("history.columns.status"), render: (r) => <StatusBadge status={r.status} /> },
     { key: "reason", label: t("history.columns.reason"), minWidth: 140, render: (r) => r.reasonForChange },
+    { key: "createdBy", label: t("history.columns.createdBy"), render: (r) => r.createdByName },
     {
-      key: "by",
-      label: t("history.columns.createdBy"),
-      render: (r) => (
+      key: "signedBy",
+      label: t("history.columns.signedBy"),
+      render: (r) => (r.signedAt ? (
         <>
-          {r.createdByName}
-          {r.signedAt && (
-            <Typography variant="caption" sx={{ display: "block", ...nowrap }} color="text.secondary">
-              {t("history.signed", { date: formatUtcDateTime(r.signedAt) })}
-            </Typography>
-          )}
+          {r.signedByName}
+          <Typography variant="caption" sx={{ display: "block", ...nowrap }} color="text.secondary">
+            {formatUtcDateTime(r.signedAt)}
+          </Typography>
+          <Typography variant="caption" sx={{ display: "block" }} color="text.secondary">
+            {t("history.meaning", { meaning: r.signatureMeaningText })}
+          </Typography>
         </>
-      )
+      ) : t("history.notSigned"))
     },
     {
       key: "actions",

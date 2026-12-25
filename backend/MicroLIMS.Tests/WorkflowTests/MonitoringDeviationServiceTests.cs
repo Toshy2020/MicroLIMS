@@ -47,7 +47,7 @@ public class MonitoringDeviationServiceTests
 
         User NewUser(string name, Role role) => new()
         {
-            Username = name, FullName = name, RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password)
+            Username = name, FullName = name, RoleId = role.Id, PasswordHash = TestPasswords.Hash(Password)
         };
         w.Head = NewUser("head", headRole);
         w.Approver = NewUser("approver", headRole);

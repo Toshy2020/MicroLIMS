@@ -12,6 +12,7 @@ _Last updated: 2026-12-22, `main` at `a15a9fde` (merge of #214)._
 |---|---|---|
 | W5 UI modernization, Phase 0 (characterization tests before any visual change) | worktrees `I:\MicroLIMS-wt-r4\w5-0-*`, plan `briefs\W5-execution-plan.md` (v2, approved 2026-12-16) | Lanes 0.1, 0.2, 0.2b, 0.3a, 0.3b in progress; local until the user says push |
 | Follow-up to #214: gate runs on Linux; `FilterBar` no longer erases letters typed during a slow search | branch `claude/sharp-volta-osy7dd` | PR open, awaiting the user's review |
+| Faster tests and CI: PostgreSQL tests in 8 parallel parts, CI test jobs side by side | branch `claude/test-ci-speed-b5f285` | Committed locally, not pushed; waits for the user |
 | Protect `main` on GitHub (require a PR and the CI checks) | GitHub settings, owner only | Not done |
 
 ## Open decisions (need the user)

@@ -41,14 +41,14 @@ public class EquipmentPlanServiceTests
             Username = "generator",
             FullName = "Plan Generator",
             RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password)
+            PasswordHash = TestPasswords.Hash(Password)
         };
         w.Approver = new User
         {
             Username = "approver",
             FullName = "Plan Approver",
             RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password)
+            PasswordHash = TestPasswords.Hash(Password)
         };
         w.Db.Users.AddRange(w.Generator, w.Approver);
 

@@ -31,7 +31,7 @@ public class MonitoringPlanServiceTests : IAsyncLifetime
     private async Task<World> BuildAsync(MicroLimsDbContext db, FrequencyType type, int interval = 1, DayOfWeek? weekday = null)
     {
         var roleId = await db.Users.Where(u => u.Id == _fixture.SeededControllerUserId).Select(u => u.RoleId).SingleAsync();
-        var hash = BCrypt.Net.BCrypt.HashPassword(Password);
+        var hash = TestPasswords.Hash(Password);
         var generator = new User { Username = TestData.Unique("head"), FullName = "Head", RoleId = roleId, PasswordHash = hash };
         var approver = new User { Username = TestData.Unique("approver"), FullName = "Approver", RoleId = roleId, PasswordHash = hash };
         db.Users.AddRange(generator, approver);

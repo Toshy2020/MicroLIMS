@@ -52,7 +52,7 @@ public class LoginEnumerationTests
             FullName = username,
             Username = username,
             RoleId = 4,
-            PasswordHash = passwordHash ?? BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = passwordHash ?? TestPasswords.Hash(Password),
             IsActive = isActive,
             LockedUntil = lockedUntil
         };

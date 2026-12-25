@@ -39,7 +39,7 @@ public class NotApplicableTestServiceTests
             Username = username,
             RoleId = role.Id,
             Role = role,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
             IsActive = true
         };
         db.Users.Add(user);

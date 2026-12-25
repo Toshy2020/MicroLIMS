@@ -58,7 +58,7 @@ public partial class HplcRunServiceTests
             FullName = "Test Analyst",
             RoleId = role.Id,
             IsActive = true,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

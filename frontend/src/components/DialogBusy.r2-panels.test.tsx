@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, type AxiosResponse } from "axios";
@@ -219,6 +219,11 @@ async function signAndAssertOuterBusy(
     expect(outer.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 }
+
+// The workflow dialog is loaded on demand, and on a busy machine that alone can take longer than the first test waits.
+beforeAll(async () => {
+  await import("../modules/testingWorkspace/TestWorkflowDialog");
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

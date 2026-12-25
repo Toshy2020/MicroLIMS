@@ -48,7 +48,7 @@ public class HplcMoisturePostgresTests
         TestServiceFactory.AssignUserToMicroSection(db, userId);
 
         var user = await db.Users.FirstAsync(u => u.Id == userId);
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+        user.PasswordHash = TestPasswords.Hash(Password);
         await db.SaveChangesAsync();
 
         var diluent = await Base.AddSolutionAsync(db, section.Id, "Diluent " + tag, SolutionType.Diluent);

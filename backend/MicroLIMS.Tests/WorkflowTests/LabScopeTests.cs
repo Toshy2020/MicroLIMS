@@ -61,7 +61,7 @@ public class LabScopeTests
         var role = new Role { Type = type, Name = type.ToString() + id };
         db.Roles.Add(role);
         await db.SaveChangesAsync();
-        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword("Correct-Horse-1!") });
+        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = TestPasswords.Hash("Correct-Horse-1!") });
         db.UserOrgMemberships.Add(new UserOrgMembership { UserId = id, DepartmentId = departmentId, SectionId = sectionId });
         await db.SaveChangesAsync();
         return id;

@@ -34,7 +34,7 @@ public class SpecificationProductionStageTests
         db.Roles.Add(role);
         db.SaveChanges();
 
-        var user = new User { Username = "analyst", FullName = "Test Analyst", PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"), RoleId = role.Id, IsActive = true };
+        var user = new User { Username = "analyst", FullName = "Test Analyst", PasswordHash = TestPasswords.Hash("Password123!"), RoleId = role.Id, IsActive = true };
         db.Users.Add(user);
         db.SaveChanges();
         db.UserOrgMemberships.Add(new UserOrgMembership { UserId = user.Id, DepartmentId = fp.DepartmentId, SectionId = fp.Id });

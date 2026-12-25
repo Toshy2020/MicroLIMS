@@ -2,7 +2,7 @@ namespace MicroLIMS.Tests.Fixtures;
 
 // Values for records created in the shared PostgreSQL test database.
 //
-// Every class in the PostgresDatabaseCollection writes into ONE database per run, and many columns
+// The classes of the PostgresDatabaseCollection share a few databases per run (PostgresCollectionFactory), and many columns
 // (codes, names, user names, lot and batch numbers) are unique. A fixed literal such as
 // Name = "Lab A" collides as soon as a second test uses it, and the failure depends on test order:
 // a flaky test. Make each value unique per test instead (CLAUDE.md Rule 4.8):

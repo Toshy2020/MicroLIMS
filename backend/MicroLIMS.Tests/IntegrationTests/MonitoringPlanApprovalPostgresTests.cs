@@ -189,7 +189,7 @@ public class MonitoringPlanApprovalPostgresTests : IAsyncLifetime
     {
         await using var db = _fixture.CreateDbContext(Clock);
         var roleId = await db.Users.Where(u => u.Id == _fixture.SeededControllerUserId).Select(u => u.RoleId).SingleAsync();
-        var hash = BCrypt.Net.BCrypt.HashPassword(Password);
+        var hash = TestPasswords.Hash(Password);
         var generator = new User { Username = TestData.Unique("plan_generator"), FullName = "Plan Generator", RoleId = roleId, PasswordHash = hash, IsActive = true };
         var approver = new User { Username = TestData.Unique("plan_approver"), FullName = "Plan Approver", RoleId = roleId, PasswordHash = hash, IsActive = true };
         var room = new Room

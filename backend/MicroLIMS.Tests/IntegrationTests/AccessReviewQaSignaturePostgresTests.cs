@@ -24,7 +24,7 @@ public class AccessReviewQaSignaturePostgresTests
     private static readonly DateTimeOffset BaseNow = new(2026, 11, 12, 10, 0, 0, TimeSpan.Zero);
 
     private static MicroLimsDbContext NewContext(string connectionString, TimeProvider clock) =>
-        new(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(connectionString).Options, clock);
+        new(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(connectionString).UseSharedMigrations().Options, clock);
 
     private static AccessReviewService CreateService(MicroLimsDbContext db, TimeProvider clock)
     {

@@ -47,7 +47,7 @@ public class QualitativeWorkflowUnitTests
         {
             Username = "analyst_" + Guid.NewGuid().ToString("N")[..6],
             FullName = "Test Analyst",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            PasswordHash = TestPasswords.Hash("Password123!"),
             RoleId = role.Id,
             IsActive = true
         };

@@ -76,7 +76,7 @@ public class IcpRunServiceTests
         var user = new User
         {
             Username = "u_" + Guid.NewGuid().ToString("N")[..6], FullName = "Test Analyst", RoleId = role.Id,
-            IsActive = true, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            IsActive = true, PasswordHash = TestPasswords.Hash(Password),
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();

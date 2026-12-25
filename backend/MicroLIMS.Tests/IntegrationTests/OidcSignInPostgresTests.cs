@@ -161,7 +161,7 @@ public class OidcSignInPostgresTests
             Username = $"{prefix}_{suffix}",
             FullName = $"{prefix} User",
             Email = $"{prefix}_{suffix}@example.test",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("StrongPass1!"),
+            PasswordHash = TestPasswords.Hash("StrongPass1!"),
             RoleId = role.Id,
             IsActive = isActive,
             SignInMethod = signInMethod,
@@ -377,7 +377,7 @@ public class OidcSignInPostgresTests
             var admin = new User
             {
                 Username = $"oidc_adm_{Guid.NewGuid():N}"[..20], FullName = "Admin", Email = "adm@example.test",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("StrongPass1!"), RoleId = role.Id, IsActive = true
+                PasswordHash = TestPasswords.Hash("StrongPass1!"), RoleId = role.Id, IsActive = true
             };
             seedDb.Users.Add(admin);
             await seedDb.SaveChangesAsync();

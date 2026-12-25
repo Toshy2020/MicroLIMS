@@ -137,7 +137,7 @@ public class SolutionPreparationPostgresIntegrationTests
         await using var db = _fixture.CreateDbContext();
 
         var user = await db.Users.FirstAsync(u => u.Id == _fixture.SeededUserId);
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+        user.PasswordHash = TestPasswords.Hash(Password);
         user.IsActive = true;
         await db.SaveChangesAsync();
 

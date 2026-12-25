@@ -34,7 +34,7 @@ public class SampleTrackingTests
         var role = new Role { Type = type, Name = type.ToString() };
         db.Roles.Add(role);
         await db.SaveChangesAsync();
-        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password) });
+        db.Users.Add(new User { Id = id, FullName = $"User {id}", Username = $"user{id}", RoleId = role.Id, PasswordHash = TestPasswords.Hash(Password) });
         if (type != RoleType.SystemAdministrator)
             db.UserOrgMemberships.Add(new UserOrgMembership { UserId = id, DepartmentId = departmentId, SectionId = sectionId });
         await db.SaveChangesAsync();

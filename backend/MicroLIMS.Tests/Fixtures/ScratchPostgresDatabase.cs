@@ -57,7 +57,7 @@ public static class ScratchPostgresDatabase
     }
 
     public static MicroLimsDbContext NewContext(string connectionString) =>
-        new(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(connectionString).Options);
+        new(new DbContextOptionsBuilder<MicroLimsDbContext>().UseNpgsql(connectionString).UseSharedMigrations().Options);
 
     internal static async Task WithAdminDdlConnectionAsync(string adminConnectionString, Func<NpgsqlConnection, Task> action)
     {

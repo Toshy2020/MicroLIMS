@@ -44,7 +44,7 @@ public class SharedResultFoundationGenericTests
             ?? db.Roles.Add(new Role { Name = "Section Head", Type = RoleType.SectionHead, IsActive = true }).Entity;
         db.SaveChanges();
 
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword(Password);
+        var passwordHash = TestPasswords.Hash(Password);
 
         var analyst = new User
         {

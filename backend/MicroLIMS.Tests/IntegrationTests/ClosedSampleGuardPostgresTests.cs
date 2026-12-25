@@ -108,7 +108,7 @@ public class ClosedSampleGuardPostgresTests(PostgresTestFixture fixture)
             {
                 Username = $"prep-{tag}", FullName = "Preparation Analyst", IsActive = true,
                 RoleId = await arrange.Users.Where(u => u.Id == fixture.SeededUserId).Select(u => u.RoleId).SingleAsync(),
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+                PasswordHash = TestPasswords.Hash(Password),
             };
             arrange.Users.Add(user);
             await arrange.SaveChangesAsync();

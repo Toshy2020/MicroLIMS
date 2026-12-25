@@ -31,7 +31,7 @@ public class WeightVariationResultPostgresIntegrationTests
             ?? await db.DocumentSections.FirstAsync(s => s.Code == "MICRO");
 
         var user = await db.Users.FirstAsync(u => u.Id == _fixture.SeededUserId);
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword("IntegrationPassword123!");
+        user.PasswordHash = TestPasswords.Hash("IntegrationPassword123!");
         user.IsActive = true;
 
         var testDef = new TestDefinition

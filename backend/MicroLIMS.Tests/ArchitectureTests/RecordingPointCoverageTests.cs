@@ -67,7 +67,7 @@ public class RecordingPointCoverageTests
     private static readonly Regex Header = new(
         @"(?m)^[ \t]*(?:(?<access>public|protected|internal|private)\s+)?(?:(?:async|static|sealed|override|virtual|new|partial)\s+)*" +
         @"[\w<>,.?\[\]() \t]+?\s+(?<name>\w+)(?:<[^>{}]+>)?\s*\((?:[^(){}]|\([^(){}]*\))*\)\s*" +
-        @"(?:where\s+\w+\s*:\s*[^{};=]+?\s*)?(?<body>\{|=>)");
+        @"(?:where\s+\w+\s*:\s*[^{};=]+?\s*)?(?<body>\{|=>)", RegexOptions.Compiled);
     private static readonly Regex Call = new(@"(?<![\w.])(?:(?<receiver>\w+)\s*\.\s*)?(?<name>\w+)\s*(?:<[^>{};]+>)?\s*\(");
 
     private sealed record RecordingRule(string Name, Regex Write, Regex Satisfied, IReadOnlyDictionary<string, string> Exempt);
@@ -274,7 +274,15 @@ public class RecordingPointCoverageTests
         Assert.Equal(new[] { "Recorder.Mentions", "Recorder.Misses" }, Inspect(sources, rule).Order(StringComparer.Ordinal));
     }
 
-    private static List<string> Sources([CallerFilePath] string path = "")
+    // The Application sources do not change during a run and reading every method out of them is by far the slowest
+    // part of these tests, so it happens once; each test still applies its own rule to the complete result.
+    private static readonly Lazy<List<string>> ApplicationSources = new(() => ReadSources());
+    private static readonly Lazy<(List<Method> Methods, Dictionary<string, string> Bases)> ApplicationMethods =
+        new(() => (ParseMethods(ApplicationSources.Value, out var bases), bases));
+
+    private static List<string> Sources() => ApplicationSources.Value;
+
+    private static List<string> ReadSources([CallerFilePath] string path = "")
     {
         var application = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "..", "MicroLIMS.Application"));
         return new[] { "Workflows", "Services", "Helpers" }
@@ -329,7 +337,16 @@ public class RecordingPointCoverageTests
         } while (matches.Count != previous);
     }
 
-    private static List<Method> ReadMethods(IEnumerable<string> sources, out Dictionary<string, string> bases)
+    private static IReadOnlyList<Method> ReadMethods(IEnumerable<string> sources, out IReadOnlyDictionary<string, string> bases)
+    {
+        var (methods, readBases) = ReferenceEquals(sources, ApplicationSources.Value)
+            ? ApplicationMethods.Value
+            : (ParseMethods(sources, out var parsed), parsed);
+        bases = readBases;
+        return methods;
+    }
+
+    private static List<Method> ParseMethods(IEnumerable<string> sources, out Dictionary<string, string> bases)
     {
         bases = new(StringComparer.Ordinal);
         var methods = new List<Method>();

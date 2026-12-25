@@ -387,7 +387,8 @@ describe("RegisterTable characterization", () => {
 
       await waitFor(() => {
         expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Code", "Status"]);
-        // The sort goes through the URL, so it can land one render after the columns.
+        // The columns come from the table's own state and the sort from the URL, which the router applies
+        // in a later render.
         expect(screen.getByRole("columnheader", { name: "Code" }).getAttribute("aria-sort")).toBe("descending");
       });
       const firstRowCode = within(screen.getAllByRole("row")[1]).getAllByRole("cell")[0].textContent;

@@ -62,7 +62,7 @@ public class EquipmentWorkServiceTests
             Username = "analyst",
             FullName = "Analyst User",
             RoleId = role.Id,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+            PasswordHash = TestPasswords.Hash(Password),
             IsActive = true
         };
         db.Users.Add(analyst);

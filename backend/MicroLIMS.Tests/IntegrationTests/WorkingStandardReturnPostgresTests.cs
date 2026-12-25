@@ -189,7 +189,7 @@ public class WorkingStandardReturnPostgresTests(PostgresTestFixture fixture)
         db.RolePermissions.Add(new RolePermission { Role = role, PermissionId = permissionId });
         await db.SaveChangesAsync();
 
-        var hash = BCrypt.Net.BCrypt.HashPassword(Password);
+        var hash = TestPasswords.Hash(Password);
         var preparer = new User { Username = TestData.Unique("ws_preparer"), FullName = "Standard Preparer", RoleId = role.Id, PasswordHash = hash, IsActive = true };
         var creator = new User { Username = TestData.Unique("ws_creator"), FullName = "Standard Creator", RoleId = role.Id, PasswordHash = hash, IsActive = true };
         db.UserOrgMemberships.AddRange(

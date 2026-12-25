@@ -1,6 +1,6 @@
 import { RefObject } from "react";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { Box, Paper, TextField, MenuItem, Select, InputLabel, FormControl, Button, Link, Typography, Stack, useTheme } from "@mui/material";
-import { brandColors } from "../../../theme";
 import { statusTone } from "../../../theme/statusTokens";
 import { categoryLabel } from "../../../components/StatusBadge";
 import { FilterOptionsResponse, ResultLevel, ResultRecordSearchParams } from "../types/reportingTypes";
@@ -41,8 +41,8 @@ export function ReportFilterPanel({ filterOptions, draft, onChange, onSearch, on
   return (
     <Paper sx={{ p: 2.5 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700, color: theme.palette.primary.main }}>{t("search.filters.title")}</Typography>
-        <Link component="button" type="button" onClick={onReset} sx={{ fontSize: 13 }} underline="hover">
+        <SectionTitle flush>{t("search.filters.title")}</SectionTitle>
+        <Link component="button" type="button" onClick={onReset} sx={{ minHeight: 24, fontSize: 13 }} underline="hover">
           {t("search.filters.reset")}
         </Link>
       </Box>
@@ -54,6 +54,7 @@ export function ReportFilterPanel({ filterOptions, draft, onChange, onSearch, on
           value={draft.search ?? ""}
           onChange={(e) => onChange({ search: e.target.value || undefined })}
           inputRef={searchInputRef}
+          onKeyDown={(e) => { if (e.key === "Enter") onSearch(); }}
         />
 
         <FormControl fullWidth size="small">
@@ -102,14 +103,14 @@ export function ReportFilterPanel({ filterOptions, draft, onChange, onSearch, on
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
             {RESULT_LEVEL_SEGMENTS.map((seg) => {
               const selected = (draft.resultLevel ?? "") === seg.value;
-              const color = seg.value ? theme.custom.status[statusTone(seg.value)].text : brandColors.sectionTitle;
+              const color = seg.value ? theme.custom.status[statusTone(seg.value)].text : theme.palette.primary.main;
               return (
                 <Button
-                  key={seg.key} size="small"
+                  key={seg.key} size="small" aria-pressed={selected}
                   onClick={() => onChange({ resultLevel: (seg.value || undefined) as ResultRecordSearchParams["resultLevel"] })}
                   sx={{
                     fontSize: 12, minWidth: 0, px: 1.25, py: 0.5, textTransform: "none",
-                    color: selected ? "common.white" : color,
+                    color: selected ? theme.palette.getContrastText(color) : color,
                     bgcolor: selected ? color : "transparent",
                     border: `1px solid ${color}`,
                     "&:hover": { bgcolor: selected ? color : `${color}1a` }
@@ -148,7 +149,7 @@ export function ReportFilterPanel({ filterOptions, draft, onChange, onSearch, on
 
         <Box>
           <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 0.75 }}>{t("search.filters.dateRange")}</Typography>
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Stack spacing={1}>
             <DateField
               fullWidth label={t("search.filters.fromDate")} value={isoToDateInput(draft.fromDate)}
               max={isoToDateInput(draft.toDate)}
@@ -159,7 +160,7 @@ export function ReportFilterPanel({ filterOptions, draft, onChange, onSearch, on
               min={isoToDateInput(draft.fromDate)}
               onChange={(v) => onChange({ toDate: v ? `${v}T23:59:59.999Z` : undefined })}
             />
-          </Box>
+          </Stack>
         </Box>
 
         <FormControl fullWidth size="small">

@@ -1006,5 +1006,9 @@
     "discardTitle": "Discard unsaved changes?",
     "discardMessage": "Your unsaved changes will be lost if you leave this page.",
     "discardConfirm": "Discard changes"
+  },
+  "chartTable": {
+    "show": "Show table",
+    "hide": "Hide table"
   }
 }

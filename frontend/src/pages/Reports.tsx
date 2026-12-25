@@ -77,7 +77,7 @@ export function ReportsPage() {
     <>
       <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} />
 
-      {tabKey !== "performance" && tabKey !== "builder" && tabKey !== "my-reports" && (
+      {(tabKey === "overview" || tabKey === "search" || tabKey === "media-gpt") && (
         <QuickPeriodSelector
           period={period}
           customFrom={customFrom}
@@ -117,7 +117,6 @@ export function ReportsPage() {
             fromDate={range.fromDate}
             toDate={range.toDate}
             onNavigateTab={handleTabChange}
-            canViewKpi={canViewKpi}
           />
         )}
 

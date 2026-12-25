@@ -188,8 +188,6 @@
       "estimateFrom": "تقدير الحدود من (فارغ = كامل الفترة)",
       "limitsFrom": "الحدود من",
       "limitsTo": "الحدود إلى",
-      "testsThatFlag": "الاختبارات التي تؤشّر النقطة",
-      "capabilityAgainst": "قدرة العملية مقابل",
       "capabilityLimits": "حدود القدرة"
     },
     "tabs": {
@@ -680,16 +678,10 @@
     }
   },
   "overview": {
-    "operationalMetrics": "المقاييس التشغيلية: مُجمَّعة مباشرةً من سجلات نتائج المختبر الحية (ResultRecords)",
-    "liveDatabaseData": "بيانات قاعدة البيانات الحية",
     "resultsByCategory": "النتائج حسب الفئة",
     "noMatchingRecords": "لا توجد سجلات مطابقة",
-    "totalUpper": "الإجمالي",
     "resultsByTest": "النتائج حسب الاختبار",
-    "tooltipTests": "{{value}} اختبارات",
-    "tooltipVolume": "الحجم",
     "resultsByLocation": "النتائج حسب الموقع / النقطة",
-    "total": "الإجمالي",
     "recentResults": "أحدث النتائج",
     "viewInSearch": "عرض في البحث",
     "subjectRef": "الموضوع / المرجع",
@@ -697,15 +689,6 @@
     "dateEntered": "تاريخ الإدخال",
     "enteredBy": "أُدخِل بواسطة",
     "status": "الحالة",
-    "qualitySignals": "إشارات الجودة",
-    "outOfSpec": "خارج المواصفات",
-    "alertActionLevel": "مستوى التنبيه / الإجراء",
-    "pendingReview": "بانتظار المراجعة",
-    "pendingApproval": "بانتظار الاعتماد",
-    "quickActions": "إجراءات سريعة",
-    "searchRecords": "بحث السجلات",
-    "trendingControlCharts": "تحليل اتجاه وخريطة ضبط",
-    "kpiPerformance": "مؤشرات الأداء (KPI)",
     "sourceFootnote": "المصدر: سجلات كل نتيجة وطلبات الاختبارات في MicroLIMS GMP · تعكس الأرقام نافذة التقارير المحددة.",
     "kpi": {
       "totalTests": "إجمالي الاختبارات",

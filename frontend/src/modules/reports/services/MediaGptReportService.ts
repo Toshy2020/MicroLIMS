@@ -18,21 +18,21 @@ export const MediaGptReportService = {
   exportPdf: (filters: MediaGptSearchParams, recordIds: number[] | null, signal: AbortSignal) =>
     postReportDownload("/reporting/media-gpt/export/pdf", { filters, recordIds }, "media-gpt.pdf", signal),
 
-  search: (params: MediaGptSearchParams) =>
-    apiClient.get<{ success: boolean; data: MediaGptSearchResponse }>("/reporting/media-gpt", { params })
+  search: (params: MediaGptSearchParams, signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: MediaGptSearchResponse }>("/reporting/media-gpt", { params, signal })
       .then((r) => r.data.data),
 
   getById: (id: number) =>
     apiClient.get<{ success: boolean; data: MediaGptDetail }>(`/reporting/media-gpt/${id}`)
       .then((r) => r.data.data),
 
-  getSummary: (fromDate?: string, toDate?: string, mediaType?: string) =>
+  getSummary: (fromDate?: string, toDate?: string, mediaType?: string, signal?: AbortSignal) =>
     apiClient.get<{ success: boolean; data: MediaGptSummary }>("/reporting/media-gpt/summary", {
-      params: { fromDate, toDate, mediaType }
+      params: { fromDate, toDate, mediaType }, signal
     }).then((r) => r.data.data),
 
-  getFilterOptions: () =>
-    apiClient.get<{ success: boolean; data: MediaGptFilterOptions }>("/reporting/media-gpt/filter-options")
+  getFilterOptions: (signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: MediaGptFilterOptions }>("/reporting/media-gpt/filter-options", { signal })
       .then((r) => r.data.data),
 
   exportCsv: async (params: MediaGptSearchParams) => {

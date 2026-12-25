@@ -1,14 +1,8 @@
 import {
-  Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   Grid,
-  Stack,
   TextField,
   Typography,
   useTheme
@@ -17,6 +11,8 @@ import { toast } from "sonner";
 import { ResultRecordItem } from "../types/reportingTypes";
 import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
 import { useState } from "react";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { FormDialog } from "../../../components/lab/FormDialog";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { withUnit } from "../../../utils/reportedValue";
@@ -52,8 +48,11 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
   const [excursionReason, setExcursionReason] = useState("");
   const [excursionError, setExcursionError] = useState<string | null>(null);
   const [openingExcursion, setOpeningExcursion] = useState(false);
+  const [discardAsked, setDiscardAsked] = useState(false);
 
   if (!record) return null;
+
+  const closeExcursion = () => (excursionReason.trim() ? setDiscardAsked(true) : setExcursionOpen(false));
 
   const handleOpenExcursion = async () => {
     const trimmed = excursionReason.trim();
@@ -302,50 +301,36 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
         entityId={record.id}
       />
 
-      <Dialog
+      <FormDialog
         open={excursionOpen}
-        onClose={() => setExcursionOpen(false)}
-        maxWidth="sm"
-        fullWidth
+        title={t("recordDetail.openExcursionReview", { defaultValue: "Open excursion review" })}
+        onClose={closeExcursion}
+        onSubmit={handleOpenExcursion}
+        submitLabel={t("recordDetail.confirmExcursionReview", { defaultValue: "Confirm Excursion Review" })}
+        submitting={openingExcursion}
+        submitDisabled={!excursionReason.trim()}
+        error={excursionError}
       >
-        <DialogTitle component="div">
-          <Typography component="span" variant="h6">
-            {t("recordDetail.openExcursionReview", { defaultValue: "Open excursion review" })}
-          </Typography>
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {excursionError && (
-              <Alert severity="error" role="alert">
-                {excursionError}
-              </Alert>
-            )}
-            <TextField
-              fullWidth
-              required
-              multiline
-              rows={3}
-              size="small"
-              label={t("recordDetail.excursionReason", { defaultValue: "Reason" })}
-              value={excursionReason}
-              onChange={(e) => setExcursionReason(e.target.value)}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setExcursionOpen(false)}>
-            {t("recordDetail.close")}
-          </Button>
-          <Button
-            variant="contained"
-            color="warning"
-            disabled={openingExcursion || !excursionReason.trim()}
-            onClick={() => void handleOpenExcursion()}
-          >
-            {t("recordDetail.confirmExcursionReview", { defaultValue: "Confirm Excursion Review" })}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <TextField
+          fullWidth
+          required
+          multiline
+          rows={3}
+          size="small"
+          label={t("recordDetail.excursionReason", { defaultValue: "Reason" })}
+          value={excursionReason}
+          onChange={(e) => setExcursionReason(e.target.value)}
+        />
+      </FormDialog>
+      <ConfirmationDialog
+        open={discardAsked}
+        destructive
+        title={t("recordDetail.discardTitle")}
+        message={t("recordDetail.discardMessage")}
+        confirmText={t("recordDetail.discard")}
+        onConfirm={() => { setDiscardAsked(false); setExcursionReason(""); setExcursionOpen(false); }}
+        onCancel={() => setDiscardAsked(false)}
+      />
     </>
   );
 }

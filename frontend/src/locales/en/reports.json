@@ -188,8 +188,6 @@
       "estimateFrom": "Estimate limits from (blank = whole period)",
       "limitsFrom": "Limits from",
       "limitsTo": "Limits to",
-      "testsThatFlag": "Tests that flag a point",
-      "capabilityAgainst": "Process capability against",
       "capabilityLimits": "Capability limits"
     },
     "tabs": {
@@ -358,7 +356,69 @@
       "generating": "Generating...",
       "downloadPdf": "Download PDF",
       "downloadWord": "Download Word",
-      "clearAll": "Clear all charts"
+      "clearAll": "Clear all charts",
+      "clearTitle": "Clear all charts?",
+      "clearMessage_one": "{{count}} queued chart will be lost.",
+      "clearMessage_other": "{{count}} queued charts will be lost."
+    },
+    "stale": {
+      "loading": "Wait for the new results. What is on screen is from the previous settings.",
+      "failed": "The new results did not load. What is on screen is from the previous settings. Use Retry first.",
+      "previousSettings": "What is shown below still shows the previous settings.",
+      "previousLoad": "What is shown below was not reloaded. It still shows the previous load."
+    },
+    "reset": {
+      "title": "Reset the page?",
+      "message_one": "Reset clears the criteria, settings and results. {{count}} queued chart will be lost.",
+      "message_other": "Reset clears the criteria, settings and results. {{count}} queued charts will be lost."
+    },
+    "sections": {
+      "rules": "Flag rules",
+      "capability": "Capability",
+      "limitsSummary": "{{method}}, rounding {{rounding}}, at least {{minimum}} points{{window}}",
+      "window": ", estimated from {{from}} to {{to}}",
+      "oosIncluded": ", OOS included",
+      "rulesSummary": "Tests {{rules}}",
+      "noRules": "No tests selected",
+      "customSummary": "Custom LSL {{lsl}} / USL {{usl}}"
+    },
+    "plotLabel": "{{chart}}: {{test}} at {{subject}}",
+    "summaries": {
+      "movingRange_one": "{{count}} result, average moving range {{mean}}",
+      "movingRange_other": "{{count}} results, average moving range {{mean}}",
+      "histogram_one": "{{count}} result in {{ranges}} ranges",
+      "histogram_other": "{{count}} results in {{ranges}} ranges",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "results_one": "{{count}} result",
+      "results_other": "{{count}} results",
+      "flagged_one": "{{count}} flagged point",
+      "flagged_other": "{{count}} flagged points"
+    },
+    "values": {
+      "date": "Date",
+      "reference": "Reference",
+      "result": "Result",
+      "level": "Result level",
+      "failedRules": "Failed tests",
+      "alert": "Configured alert",
+      "action": "Configured action",
+      "specification": "Specification",
+      "movingRange": "Moving range",
+      "range": "Range",
+      "count": "Results",
+      "normalFit": "Normal fit",
+      "month": "Month",
+      "n": "n",
+      "min": "Min",
+      "lowerWhisker": "Lower whisker",
+      "q1": "Q1",
+      "median": "Median",
+      "q3": "Q3",
+      "upperWhisker": "Upper whisker",
+      "max": "Max",
+      "outliers": "Outliers",
+      "mean": "Mean"
     }
   },
   "referenceStrain": {
@@ -673,16 +733,10 @@
   },
   "overview": {
     "loadError": "Could not load the reports overview. Please try again.",
-    "operationalMetrics": "Operational Metrics: Aggregated directly from live laboratory ResultRecords",
-    "liveDatabaseData": "Live Database Data",
     "resultsByCategory": "Results by Category",
     "noMatchingRecords": "No matching records found",
-    "totalUpper": "TOTAL",
     "resultsByTest": "Results by Test",
-    "tooltipTests": "{{value}} tests",
-    "tooltipVolume": "Volume",
     "resultsByLocation": "Results by Location / Point",
-    "total": "Total",
     "recentResults": "Recent Results",
     "viewInSearch": "View in Search",
     "subjectRef": "Subject / Ref",
@@ -690,15 +744,6 @@
     "dateEntered": "Date Entered",
     "enteredBy": "Entered By",
     "status": "Status",
-    "qualitySignals": "Quality Signals",
-    "outOfSpec": "Out of Spec",
-    "alertActionLevel": "Alert / Action Level",
-    "pendingReview": "Pending Review",
-    "pendingApproval": "Pending Approval",
-    "quickActions": "Quick Actions",
-    "searchRecords": "Search Records",
-    "trendingControlCharts": "Trending & Control Charts",
-    "kpiPerformance": "KPI / Performance",
     "sourceFootnote": "Source: MicroLIMS GMP Result Records & Test Orders · Figures reflect the selected reporting window.",
     "kpi": {
       "totalTests": "Total Tests",
@@ -717,7 +762,16 @@
         "exceeded": "exceeded alert or action thresholds",
         "noData": "no data"
       }
-    }
+    },
+    "results": "Results",
+    "percentage": "Percentage",
+    "category": "Category",
+    "location": "Location / Point",
+    "largest_one": "Largest: {{name}}, {{count}} result",
+    "largest_other": "Largest: {{name}}, {{count}} results",
+    "barChartLabel": "Bar chart: {{title}}",
+    "openInSearch": "Open {{reference}} in Record Search",
+    "notRecorded": "Not recorded"
   },
   "recordDetail": {
     "title": "Laboratory Result Record",
@@ -749,7 +803,10 @@
     "excursionReason": "Reason",
     "confirmExcursionReview": "Confirm Excursion Review",
     "excursionSampleClosed": "An excursion review cannot be opened for a sample that is already decided or cancelled.",
-    "excursionError": "Failed to open excursion review."
+    "excursionError": "Failed to open excursion review.",
+    "discardTitle": "Discard the reason?",
+    "discardMessage": "The reason you typed will be lost. No excursion review is opened.",
+    "discard": "Discard"
   },
   "compare": {
     "loadError": "Unable to load comparison data for this test code.",

@@ -1,4 +1,5 @@
 import { useReportDownload } from "../services/useReportDownload";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { useMemo, useState } from "react";
 import {
   Box, Paper, Typography, Chip, Checkbox, Tooltip, IconButton, Menu, MenuItem, Button, Alert, Link, Stack, CircularProgress, useTheme
@@ -10,7 +11,6 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { brandColors } from "../../../theme";
 import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { RecordDetailDialog } from "./RecordDetailDialog";
@@ -48,10 +48,6 @@ function formatDateTime(iso: string): { date: string; time: string } {
     date: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
     time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" })
   };
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 interface ReportResultsTableProps {
@@ -196,14 +192,14 @@ export function ReportResultsTable({
   ];
 
   return (
-    <Paper sx={{ p: 2.5 }}>
+    <Paper sx={{ p: 2.5, minWidth: 0 }}>
       {/* Top Title & Mode A Export Toolbar (When No Rows Selected) */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>{t("search.table.title")}</Typography>
-          <Chip size="small" label={t("search.table.recordsFound", { count: totalCount })} sx={{ bgcolor: brandColors.causeBadgeBg, color: brandColors.causeBadgeText, fontWeight: 700 }} />
+          <SectionTitle flush>{t("search.table.title")}</SectionTitle>
+          {results && <Chip size="small" label={t("search.table.recordsFound", { count: totalCount })} sx={{ bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }} />}
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
           <Button size="small" startIcon={<ViewColumnIcon />} onClick={(e) => setColumnsMenuAnchor(e.currentTarget)}>
             {t("search.table.columnsButton")}
           </Button>
@@ -240,61 +236,63 @@ export function ReportResultsTable({
       {exportError && <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setExportError(null)}>{exportError}</Alert>}
 
       {/* Multi-Select Toolbar & Mode B Export Actions (When Rows Selected) */}
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5, flexWrap: "wrap", gap: 1, bgcolor: selectionCount > 0 ? theme.custom.status.purple.bg : "transparent", p: selectionCount > 0 ? 1 : 0, borderRadius: 1 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Tooltip title={t("search.table.selectAllTooltip")}>
-            <Link component="button" type="button" onClick={() => selection.selectAllMatching(totalCount)} sx={{ fontSize: 13 }} underline="hover">
-              {t("search.table.selectAllMatching", { count: totalCount })}
-            </Link>
-          </Tooltip>
+      {results && (
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5, flexWrap: "wrap", gap: 1, bgcolor: selectionCount > 0 ? theme.custom.status.purple.bg : "transparent", p: selectionCount > 0 ? 1 : 0, borderRadius: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <Tooltip describeChild title={t("search.table.selectAllTooltip")}>
+              <Link component="button" type="button" onClick={() => selection.selectAllMatching(totalCount)} sx={{ fontSize: 13 }} underline="hover">
+                {t("search.table.selectAllMatching", { count: totalCount })}
+              </Link>
+            </Tooltip>
+
+            {selectionCount > 0 && (
+              <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
+                {selection.allMatching ? t("search.table.allSelected", { count: totalCount }) : t("search.table.someSelected", { count: selectionCount })}
+                {" · "}
+                <Link component="button" type="button" onClick={selection.clear} sx={{ fontSize: 13 }} underline="hover">
+                  {t("search.table.clear")}
+                </Link>
+              </Typography>
+            )}
+          </Box>
 
           {selectionCount > 0 && (
-            <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
-              {selection.allMatching ? t("search.table.allSelected", { count: totalCount }) : t("search.table.someSelected", { count: selectionCount })}
-              {" · "}
-              <Link component="button" type="button" onClick={selection.clear} sx={{ fontSize: 13 }} underline="hover">
-                {t("search.table.clear")}
-              </Link>
-            </Typography>
-          )}
-        </Box>
-
-        {selectionCount > 0 && (
-          <Stack direction="row" spacing={1}>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={activeKey === "selectedPdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
-              disabled={downloading}
-              onClick={handleExportSelectedPdf}
-            >
-              {t("search.table.exportSelectedPdf")}
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={activeKey === "selectedCsv" || (selection.allMatching && exporting) ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
-              disabled={downloading || exporting}
-              onClick={handleExportSelectedCsv}
-            >
-              {t("search.table.exportSelectedCsv")}
-            </Button>
-            {onAnalyzeTrend && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={activeKey === "selectedPdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+                disabled={downloading}
+                onClick={handleExportSelectedPdf}
+              >
+                {t("search.table.exportSelectedPdf")}
+              </Button>
               <Button
                 size="small"
                 variant="outlined"
-                startIcon={<ShowChartIcon />}
-                onClick={() => {
-                  const target = selectedRecords[0] ?? items[0];
-                  if (target && onAnalyzeTrend) onAnalyzeTrend(target.testCode, target.subjectName, target.category);
-                }}
+                startIcon={activeKey === "selectedCsv" || (selection.allMatching && exporting) ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
+                disabled={downloading || exporting}
+                onClick={handleExportSelectedCsv}
               >
-                {t("search.table.analyzeSelected")}
+                {t("search.table.exportSelectedCsv")}
               </Button>
-            )}
-          </Stack>
-        )}
-      </Box>
+              {onAnalyzeTrend && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<ShowChartIcon />}
+                  onClick={() => {
+                    const target = selectedRecords[0] ?? items[0];
+                    if (target && onAnalyzeTrend) onAnalyzeTrend(target.testCode, target.subjectName, target.category);
+                  }}
+                >
+                  {t("search.table.analyzeSelected")}
+                </Button>
+              )}
+            </Stack>
+          )}
+        </Box>
+      )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
@@ -313,6 +311,7 @@ export function ReportResultsTable({
           <Box sx={{ opacity: loading ? 0.6 : 1 }}>
             <RegisterTable
               columns={tableColumns}
+              scrollableRegionLabel={t("search.table.title")}
               rows={items}
               getRowId={(row) => row.id}
               loading={loading}

@@ -175,7 +175,7 @@ describe("ReportResultsTable", () => {
     const user = userEvent.setup();
     renderTable({ items: [makeRecord({ id: 1, referenceNumber: "FP-1" })], totalCount: 110, page: 1, pageSize: 25 });
     await user.click(screen.getByRole("checkbox", { name: /select all rows/i }));
-    await user.click(screen.getByRole("button", { name: /selects every approved result matching your current filters/i }));
+    await user.click(screen.getByRole("button", { name: /^select all .* matching/i }));
     await user.click(screen.getByRole("button", { name: "Export Selected PDF" }));
     expect(ReportingService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, null, "all", expect.any(AbortSignal));
   });

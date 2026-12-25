@@ -1,7 +1,8 @@
 import { RefObject } from "react";
+import { SectionTitle } from "../../../components/SectionTitle";
 import {
   Box, Paper, TextField, MenuItem, Select, InputLabel, FormControl,
-  Button, Link, Typography, Stack, useTheme
+  Button, Link, Stack
 } from "@mui/material";
 import { EvaluationOutcome, EvaluationType, MediaGptFilterOptions, MediaGptSearchParams } from "../types/mediaGptTypes";
 import { useTranslation } from "../../../i18n";
@@ -24,15 +25,12 @@ export function MediaGptFilterPanel({
   searchInputRef
 }: MediaGptFilterPanelProps) {
   const { t } = useTranslation("reports");
-  const theme = useTheme();
 
   return (
     <Paper sx={{ p: 2.5 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700, color: theme.palette.primary.main }}>
-          {t("mediaGpt.filters.title")}
-        </Typography>
-        <Link component="button" type="button" onClick={onReset} sx={{ fontSize: 13 }} underline="hover">
+        <SectionTitle flush>{t("mediaGpt.filters.title")}</SectionTitle>
+        <Link component="button" type="button" onClick={onReset} sx={{ minHeight: 24, fontSize: 13 }} underline="hover">
           {t("mediaGpt.filters.reset")}
         </Link>
       </Box>

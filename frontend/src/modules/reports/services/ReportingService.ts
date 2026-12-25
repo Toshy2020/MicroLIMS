@@ -24,19 +24,19 @@ export const ReportingService = {
   exportSelectedCsv: (filters: ResultRecordSearchParams, recordIds: number[], signal: AbortSignal) =>
     postReportDownload("/reporting/results/export/selected-csv", { filters, recordIds, mode: "selected" }, "selected_laboratory_results.csv", signal),
 
-  searchResults: (params: ResultRecordSearchParams) =>
-    apiClient.get<{ success: boolean; data: ResultRecordSearchResponse }>("/reporting/results", { params }).then((r) => r.data.data),
+  searchResults: (params: ResultRecordSearchParams, signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: ResultRecordSearchResponse }>("/reporting/results", { params, signal }).then((r) => r.data.data),
 
-  getFilterOptions: () =>
-    apiClient.get<{ success: boolean; data: FilterOptionsResponse }>("/reporting/filter-options").then((r) => r.data.data),
+  getFilterOptions: (signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: FilterOptionsResponse }>("/reporting/filter-options", { signal }).then((r) => r.data.data),
 
   getCompletedByMonth: (months = 6) =>
     apiClient.get<{ success: boolean; data: { month: string; priorYearCount: number; currentYearCount: number }[] }>(
       "/reporting/completed-by-month", { params: { months } }
     ).then((r) => r.data.data),
 
-  getResultById: (id: number) =>
-    apiClient.get<{ success: boolean; data: ResultRecordItem }>(`/reporting/results/${id}`).then((r) => r.data.data),
+  getResultById: (id: number, signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: ResultRecordItem }>(`/reporting/results/${id}`, { signal }).then((r) => r.data.data),
 
   getOverview: (fromDate?: string, toDate?: string, signal?: AbortSignal) =>
     apiClient.get<{
@@ -72,9 +72,9 @@ export const ReportingService = {
       "/reporting/qualitative-events", { params }
     ).then((r) => r.data.data),
 
-  getCompare: (testCode: string, category: string, fromDate: string, toDate: string) =>
+  getCompare: (testCode: string, category: string, fromDate: string, toDate: string, signal?: AbortSignal) =>
     apiClient.get<{ success: boolean; data: CompareResult }>(
-      "/reporting/compare", { params: { testCode, category, fromDate, toDate } }
+      "/reporting/compare", { params: { testCode, category, fromDate, toDate }, signal }
     ).then((r) => r.data.data),
 
   // Downloads the CSV as a blob and triggers a save via a throwaway

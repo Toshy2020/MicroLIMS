@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Typography, Box, Table, TableHead, TableRow, TableCell, TableBody, Tabs, Tab, CircularProgress, Alert, useTheme, TableContainer } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { brandColors } from "../../../theme";
 import { CompareResult } from "../types/reportingTypes";
 import { ReportingService } from "../services/ReportingService";
+import { useSearchAnswer } from "../services/useSearchAnswer";
 import { useTranslation } from "../../../i18n";
 
 interface CompareDialogProps {
@@ -15,6 +15,10 @@ interface CompareDialogProps {
   fromDate: string;
   toDate: string;
 }
+
+type CompareQuery = { testCode: string; category: string; fromDate: string; toDate: string };
+const compare = (q: CompareQuery, signal: AbortSignal) =>
+  ReportingService.getCompare(q.testCode, q.category, q.fromDate, q.toDate, signal);
 
 // Real per-subject comparison for the currently-selected Test Code +
 // Category + date range (the same criteria the Control Charts page itself
@@ -28,23 +32,15 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
   const { t } = useTranslation("reports");
   const theme = useTheme();
   const [mode, setMode] = useState<"products" | "locations">(initialMode);
-  const [result, setResult] = useState<CompareResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode, open]);
 
-  useEffect(() => {
-    if (!open || !testCode || !category) return;
-    setLoading(true);
-    setError(null);
-    ReportingService.getCompare(testCode, category, fromDate, toDate)
-      .then(setResult)
-      .catch(() => setError(t("compare.loadError")))
-      .finally(() => setLoading(false));
-  }, [open, testCode, category, fromDate, toDate, t]);
+  const query = useMemo<CompareQuery | null>(
+    () => (open && testCode && category ? { testCode, category, fromDate, toDate } : null),
+    [open, testCode, category, fromDate, toDate]
+  );
+  const { data: result, loading, failed } = useSearchAnswer(query, compare);
 
   const subjects = result?.subjects ?? [];
   const isNumeric = result?.isNumeric ?? true;
@@ -80,12 +76,12 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
           <CircularProgress size={28} />
         </Box>
       )}
-      {!loading && error && <Alert severity="error">{error}</Alert>}
-      {!loading && !error && subjects.length === 0 && (
+      {failed && <Alert severity="error">{t("compare.loadError")}</Alert>}
+      {!loading && !failed && subjects.length === 0 && (
         <Alert severity="info">{t("compare.empty")}</Alert>
       )}
-      {!loading && !error && subjects.length > 0 && (
-        <TableContainer>
+      {!loading && !failed && subjects.length > 0 && (
+        <TableContainer tabIndex={0} role="region" aria-label={t("compare.title")}>
           <Table size="small" sx={{ "& th": { fontWeight: 700, fontSize: 12 } }}>
             <TableHead>
               <TableRow>
@@ -105,13 +101,13 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
                   <TableCell align="right" sx={{ fontWeight: 700 }}>
                     {isNumeric ? (row.meanValue ?? "—") : (row.percentDetected != null ? `${row.percentDetected}%` : "—")}
                   </TableCell>
-                  <TableCell align="right" sx={{ color: row.alertActionCount > 0 ? brandColors.badgePM : "inherit" }}>
+                  <TableCell align="right" sx={{ color: row.alertActionCount > 0 ? theme.custom.status.action.text : "inherit" }}>
                     {row.alertActionCount}
                   </TableCell>
-                  <TableCell align="right" sx={{ color: row.oosCount > 0 ? brandColors.err : "inherit", fontWeight: row.oosCount > 0 ? 700 : 400 }}>
+                  <TableCell align="right" sx={{ color: row.oosCount > 0 ? theme.custom.status.detected.text : "inherit", fontWeight: row.oosCount > 0 ? 700 : 400 }}>
                     {row.oosCount}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700, color: row.compliancePercent >= 95 ? brandColors.ok : brandColors.badgePM }}>
+                  <TableCell align="right" sx={{ fontWeight: 700, color: row.compliancePercent >= 95 ? theme.custom.status.notDetected.text : theme.custom.status.action.text }}>
                     {row.compliancePercent}%
                   </TableCell>
                 </TableRow>

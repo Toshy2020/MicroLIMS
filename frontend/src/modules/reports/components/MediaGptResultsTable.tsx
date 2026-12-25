@@ -1,4 +1,8 @@
 import { useReportDownload } from "../services/useReportDownload";
+import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import type { StatusTone } from "../../../theme/statusTokens";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { useState } from "react";
 import {
   Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
@@ -96,6 +100,8 @@ export function MediaGptResultsTable({
     signal
   ));
 
+  const toneSx = (tone: StatusTone) => ({ bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text });
+
   const columns: RegisterColumn<MediaGptListItem>[] = [
     { key: "lotNumber", label: t("mediaGpt.table.columns.lotNumber"), render: (r) => (
       <Box sx={{ fontWeight: 700, color: theme.palette.primary.main }}>{r.lotNumber}</Box>
@@ -118,8 +124,7 @@ export function MediaGptResultsTable({
           <Chip
             size="small"
             label={r.evaluationOutcome || r.evaluationStatus}
-            color={isConform ? "success" : isNonConform ? "error" : "warning"}
-            sx={{ fontSize: 12, height: 20, fontWeight: 700 }}
+            sx={{ fontSize: 12, height: 20, fontWeight: 700, ...toneSx(isConform ? "notDetected" : isNonConform ? "detected" : "pending") }}
           />
           {r.challengeCount > 0 && (
             <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
@@ -131,14 +136,9 @@ export function MediaGptResultsTable({
     } },
     { key: "approvalStatus", label: t("mediaGpt.table.columns.approvalStatus"), render: (r) => (
       <>
-        <Chip
-          size="small"
-          label={r.approvalStatus}
-          color={r.approvalStatus === "Approved" ? "success" : r.approvalStatus === "Rejected" ? "error" : "default"}
-          sx={{ fontSize: 12, height: 20, fontWeight: 600 }}
-        />
+        <StatusBadge status={r.approvalStatus} />
         {r.isReleasedForUse && (
-          <Typography variant="caption" sx={{ display: "block", color: "success.main", fontWeight: 700, fontSize: 12 }}>
+          <Typography variant="caption" sx={{ display: "block", color: theme.custom.status.notDetected.text, fontWeight: 700, fontSize: 12 }}>
             {t("mediaGpt.table.released")}
           </Typography>
         )}
@@ -150,7 +150,7 @@ export function MediaGptResultsTable({
         {r.approvedByName || "—"}
         {r.approvedAt && (
           <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatDate(r.approvedAt)}
+            {formatDateTimeWithTimeZone(r.approvedAt)}
           </Typography>
         )}
       </Box>
@@ -158,7 +158,7 @@ export function MediaGptResultsTable({
     { key: "id", label: t("mediaGpt.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
         <Tooltip title={t("mediaGpt.table.viewTooltip")}>
-          <IconButton size="small" onClick={() => handleViewDetail(r.id)} color="primary">
+          <IconButton size="small" aria-label={`${t("mediaGpt.table.viewTooltip")}: ${r.lotNumber}`} onClick={() => handleViewDetail(r.id)} color="primary">
             <VisibilityIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -167,20 +167,20 @@ export function MediaGptResultsTable({
   ];
 
   return (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ p: 2, minWidth: 0 }}>
       {/* Header Controls */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box>
-          <Typography sx={{ fontSize: 16, fontWeight: 800, color: theme.palette.primary.main }}>
-            {t("mediaGpt.table.title")}
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("mediaGpt.table.showing", {
-              from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
-              to: Math.min(page * pageSize, totalCount),
-              total: formatCount(totalCount)
-            })}
-          </Typography>
+          <SectionTitle flush>{t("mediaGpt.table.title")}</SectionTitle>
+          {results && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("mediaGpt.table.showing", {
+                from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
+                to: Math.min(page * pageSize, totalCount),
+                total: formatCount(totalCount)
+              })}
+            </Typography>
+          )}
         </Box>
 
         <Stack direction="row" spacing={1} sx={{
@@ -223,30 +223,33 @@ export function MediaGptResultsTable({
       )}
 
       {/* Table */}
-      <RegisterTable
-        columns={columns}
-        rows={items}
-        getRowId={(r) => r.id}
-        onRowClick={(r) => void handleViewDetail(r.id)}
-        loading={loading}
-        empty={{
-          title: t("mediaGpt.table.emptyTitle"),
-          action: (
-            <Button size="small" variant="text" onClick={onClearFilters}>
-              {t("mediaGpt.table.clearFilters")}
-            </Button>
-          )
-        }}
-        selection={selection}
-        serverPaged={{
-          totalCount,
-          page: Math.max(0, page - 1),
-          onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
-          pageSize,
-          onPageSizeChange,
-          pageSizeOptions: ROWS_PER_PAGE_OPTIONS
-        }}
-      />
+      {!error && (
+        <RegisterTable
+          scrollableRegionLabel={t("mediaGpt.table.title")}
+          columns={columns}
+          rows={items}
+          getRowId={(r) => r.id}
+          onRowClick={(r) => void handleViewDetail(r.id)}
+          loading={loading}
+          empty={{
+            title: t("mediaGpt.table.emptyTitle"),
+            action: (
+              <Button size="small" variant="text" onClick={onClearFilters}>
+                {t("mediaGpt.table.clearFilters")}
+              </Button>
+            )
+          }}
+          selection={selection}
+          serverPaged={{
+            totalCount,
+            page: Math.max(0, page - 1),
+            onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
+            pageSize,
+            onPageSizeChange,
+            pageSizeOptions: ROWS_PER_PAGE_OPTIONS
+          }}
+        />
+      )}
 
       {/* Detail Dialog */}
       <MediaGptDetailDialog

@@ -73,7 +73,13 @@ interface Row extends ControlChartPoint {
   flagged: boolean;
 }
 
-function limitLine(y: number | null | undefined, color: string, text: string, opts: { dashed?: boolean; show?: boolean; showLabel: boolean }) {
+// On screen no text is under 12 px. A fixed width is the report capture, whose pictures keep their sizes.
+const textSize = (width?: number) => (width ? 11 : 12);
+// On screen the legend takes the lines it needs, so on a phone it does not cover the plot.
+const legendHeight = (width?: number) => (width ? 28 : undefined);
+
+function limitLine(y: number | null | undefined, color: string, text: string,
+  opts: { dashed?: boolean; show?: boolean; showLabel: boolean; size: number }) {
   if (y == null || opts.show === false) return null;
   return (
     <ReferenceLine
@@ -83,7 +89,7 @@ function limitLine(y: number | null | undefined, color: string, text: string, op
       strokeWidth={1.5}
       strokeDasharray={opts.dashed ? "6 4" : undefined}
       ifOverflow="extendDomain"
-      label={opts.showLabel ? { value: `${text}=${fmt(y)}`, position: "right", fontSize: 11, fill: color } : undefined}
+      label={opts.showLabel ? { value: `${text}=${fmt(y)}`, position: "right", fontSize: opts.size, fill: color } : undefined}
     />
   );
 }
@@ -111,7 +117,7 @@ function PointTooltip({ active, payload, unit, mrMode }: Partial<TooltipContentP
 }
 
 // Minitab convention: a failing point is a red square with its test number.
-function makeDot(c: Colors, opts: SpcChartOptions, onClick?: (p: ControlChartPoint) => void, valueKey: "value" | "movingRange" = "value") {
+function makeDot(c: Colors, opts: SpcChartOptions, onClick?: (p: ControlChartPoint) => void, valueKey: "value" | "movingRange" = "value", ruleSize = 12) {
   return (props: DotItemDotProps) => {
     const { cx, cy, key } = props;
     const payload = props.payload as Row | undefined;
@@ -126,7 +132,7 @@ function makeDot(c: Colors, opts: SpcChartOptions, onClick?: (p: ControlChartPoi
           <circle cx={cx} cy={cy} r={3.5} fill={faded ? c.paper : c.result} stroke={c.result} strokeWidth={1.5} />
         )}
         {flagged && opts.showRuleNumbers && (
-          <text x={cx} y={cy - 9} textAnchor="middle" fontSize={10} fontWeight={700} fill={c.flagged}>
+          <text x={cx} y={cy - 9} textAnchor="middle" fontSize={ruleSize} fontWeight={700} fill={c.flagged}>
             {payload.rules.join(",")}
           </text>
         )}
@@ -154,9 +160,11 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
   const stats = result.statistics;
   const L = stats.limits;
   const showLabel = options.showValueLabels;
+  const size = textSize(width);
+  const ruleSize = width ? 10 : 12;
   const margin = { top: 16, right: showLabel ? 92 : 24, left: 8, bottom: 8 };
   const yLabel = { value: result.unit ?? "", angle: -90, position: "insideLeft" as const, fontSize: 12, fill: c.muted };
-  const axisTick = { fontSize: 11, fill: c.muted };
+  const axisTick = { fontSize: size, fill: c.muted };
   // Several samples are tested on one day, so the date label is not unique.
   // Recharts resolves a hovered point's tooltip row by the axis value, which for
   // a repeated date is the first sample of that day. Key the axis by the row's
@@ -185,21 +193,21 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
     : [];
 
   const calcLimitLines = (sigmaLabels: boolean) => [
-    limitLine(stats.mean, c.mean, sigmaLabels ? "X̄" : t("controlChart.spc.mean"), { showLabel }),
-    limitLine(L.actionUpper, c.action, sigmaLabels ? "UCL" : t("controlChart.spc.action"), { showLabel }),
-    limitLine(L.alertUpper, c.alert, sigmaLabels ? "+2SL" : t("controlChart.spc.alert"), { showLabel }),
-    limitLine(L.alertLower, c.alert, "-2SL", { showLabel, show: options.showLowerLimits }),
-    limitLine(L.actionLower, c.action, "LCL", { showLabel, show: options.showLowerLimits })
+    limitLine(stats.mean, c.mean, sigmaLabels ? "X̄" : t("controlChart.spc.mean"), { showLabel, size }),
+    limitLine(L.actionUpper, c.action, sigmaLabels ? "UCL" : t("controlChart.spc.action"), { showLabel, size }),
+    limitLine(L.alertUpper, c.alert, sigmaLabels ? "+2SL" : t("controlChart.spc.alert"), { showLabel, size }),
+    limitLine(L.alertLower, c.alert, "-2SL", { showLabel, show: options.showLowerLimits, size }),
+    limitLine(L.actionLower, c.action, "LCL", { showLabel, show: options.showLowerLimits, size })
   ];
 
   const tooltip = <RechartsTooltip content={<PointTooltip unit={result.unit} mrMode={kind === "movingRange"} />} />;
-  const legend = <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 12 }} />;
+  const legend = <Legend verticalAlign="top" height={legendHeight(width)} wrapperStyle={{ fontSize: 12 }} />;
 
   switch (kind) {
     case "individuals":
       return (
         <ChartFrame height={height} width={width}>
-          <ComposedChart data={rows} margin={margin}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={margin}>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis {...xAxisProps} />
             <YAxis tick={axisTick} label={yLabel} />
@@ -208,7 +216,7 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
             {calcLimitLines(true)}
             {configuredLines}
             <Line type="linear" dataKey="value" name={t("controlChart.spc.result")} stroke={c.result} strokeWidth={1.5}
-              dot={makeDot(c, options, onPointClick)} activeDot={false} isAnimationActive={false} />
+              dot={makeDot(c, options, onPointClick, "value", ruleSize)} activeDot={false} isAnimationActive={false} />
           </ComposedChart>
         </ChartFrame>
       );
@@ -216,17 +224,17 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
     case "movingRange":
       return (
         <ChartFrame height={height} width={width}>
-          <ComposedChart data={rows} margin={margin}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={margin}>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis {...xAxisProps} />
             <YAxis tick={axisTick} label={{ ...yLabel, value: t("controlChart.spc.movingRange") }} />
             {tooltip}
             {legend}
-            {limitLine(stats.movingRangeMean, c.mean, "MR̄", { showLabel })}
-            {limitLine(stats.movingRangeUcl, c.action, "UCL", { showLabel })}
-            {limitLine(stats.movingRangeLcl && stats.movingRangeLcl > 0 ? stats.movingRangeLcl : null, c.action, "LCL", { showLabel })}
+            {limitLine(stats.movingRangeMean, c.mean, "MR̄", { showLabel, size })}
+            {limitLine(stats.movingRangeUcl, c.action, "UCL", { showLabel, size })}
+            {limitLine(stats.movingRangeLcl && stats.movingRangeLcl > 0 ? stats.movingRangeLcl : null, c.action, "LCL", { showLabel, size })}
             <Line type="linear" dataKey="movingRange" name={t("controlChart.spc.movingRange")} stroke={c.result} strokeWidth={1.5}
-              dot={makeDot(c, options, onPointClick, "movingRange")} activeDot={false} isAnimationActive={false} />
+              dot={makeDot(c, options, onPointClick, "movingRange", ruleSize)} activeDot={false} isAnimationActive={false} />
           </ComposedChart>
         </ChartFrame>
       );
@@ -236,21 +244,21 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
     case "area":
       return (
         <ChartFrame height={height} width={width}>
-          <ComposedChart data={rows} margin={margin}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={margin}>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis {...xAxisProps} />
             <YAxis tick={axisTick} label={yLabel} domain={[0, "auto"]} />
             {tooltip}
             {legend}
-            {limitLine(stats.mean, c.mean, t("controlChart.spc.mean"), { showLabel })}
+            {limitLine(stats.mean, c.mean, t("controlChart.spc.mean"), { showLabel, size })}
             {configuredLines}
             {kind === "area" ? (
               <Area type="monotone" dataKey="value" name={t("controlChart.spc.result")} stroke={c.result} fill={c.result} fillOpacity={0.18}
-                dot={makeDot(c, options, onPointClick)} isAnimationActive={false} />
+                dot={makeDot(c, options, onPointClick, "value", ruleSize)} isAnimationActive={false} />
             ) : (
               <Line type={kind === "run" ? "monotone" : "linear"} dataKey="value" name={t("controlChart.spc.result")}
                 stroke={kind === "scatter" ? "none" : c.result} strokeWidth={kind === "scatter" ? 0 : 2}
-                dot={makeDot(c, options, onPointClick)} activeDot={false} isAnimationActive={false} />
+                dot={makeDot(c, options, onPointClick, "value", ruleSize)} activeDot={false} isAnimationActive={false} />
             )}
           </ComposedChart>
         </ChartFrame>
@@ -259,13 +267,13 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
     case "bar":
       return (
         <ChartFrame height={height} width={width}>
-          <ComposedChart data={rows} margin={margin}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={margin}>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis {...xAxisProps} />
             <YAxis tick={axisTick} label={yLabel} domain={[0, "auto"]} />
             {tooltip}
             {legend}
-            {limitLine(stats.mean, c.mean, t("controlChart.spc.mean"), { showLabel })}
+            {limitLine(stats.mean, c.mean, t("controlChart.spc.mean"), { showLabel, size })}
             {configuredLines}
             <Bar dataKey="value" name={t("controlChart.spc.result")} isAnimationActive={false} onClick={(d: BarRectangleItem) => onPointClick?.(d.payload as ControlChartPoint)}>
               {rows.map((r) => (
@@ -301,16 +309,16 @@ function HistogramChart({ result, colors: c, height, width, showLabel }: { resul
   const ref = (x: number | null, color: string, text: string, dashed = false) =>
     x == null ? null : (
       <ReferenceLine key={text} x={x} stroke={color} strokeWidth={1.75} strokeDasharray={dashed ? "6 4" : undefined}
-        label={showLabel ? { value: `${text}=${fmt(x)}`, position: "top", fontSize: 11, fill: color } : undefined} />
+        label={showLabel ? { value: `${text}=${fmt(x)}`, position: "top", fontSize: textSize(width), fill: color } : undefined} />
     );
 
   return (
     <ChartFrame height={height} width={width}>
-        <ComposedChart data={data} margin={{ top: 24, right: 24, left: 8, bottom: 8 }} barCategoryGap={1}>
+        <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 24, right: 24, left: 8, bottom: 8 }} barCategoryGap={1}>
           <CartesianGrid vertical={false} stroke={c.grid} />
-          <XAxis dataKey="mid" type="number" domain={[lo - binWidth / 2, hi + binWidth / 2]} tick={{ fontSize: 11, fill: c.muted }}
+          <XAxis dataKey="mid" type="number" domain={[lo - binWidth / 2, hi + binWidth / 2]} tick={{ fontSize: textSize(width), fill: c.muted }}
             tickFormatter={(v) => fmt(v, 1)} label={{ value: result.unit ?? "", position: "insideBottom", offset: -2, fontSize: 12, fill: c.muted }} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: c.muted }} label={{ value: t("controlChart.spc.frequency"), angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
+          <YAxis allowDecimals={false} tick={{ fontSize: textSize(width), fill: c.muted }} label={{ value: t("controlChart.spc.frequency"), angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
           <RechartsTooltip
             content={({ active, payload }: TooltipContentProps) => {
               if (!active || !payload?.length) return null;
@@ -324,7 +332,7 @@ function HistogramChart({ result, colors: c, height, width, showLabel }: { resul
               );
             }}
           />
-          <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 12 }} />
+          <Legend verticalAlign="top" height={legendHeight(width)} wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="count" name={t("controlChart.spc.results")} fill={c.result} fillOpacity={0.75} isAnimationActive={false} />
           <Line type="monotone" dataKey="expectedCount" name={t("controlChart.spc.normalCurve")} stroke={c.mean} strokeWidth={2} dot={false} isAnimationActive={false} />
           {ref(cap.lsl, c.spec, "LSL")}
@@ -368,10 +376,10 @@ function MonthlyBoxPlot({ result, colors: c, height, width, options }: { result:
 
   return (
     <ChartFrame height={height} width={width}>
-        <ComposedChart data={data} margin={{ top: 16, right: showLabel ? 92 : 24, left: 8, bottom: 8 }}>
+        <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 16, right: showLabel ? 92 : 24, left: 8, bottom: 8 }}>
           <CartesianGrid vertical={false} stroke={c.grid} />
-          <XAxis dataKey="month" tick={{ fontSize: 11, fill: c.muted }} />
-          <YAxis tick={{ fontSize: 11, fill: c.muted }} domain={[0, "auto"]} label={{ value: result.unit ?? "", angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
+          <XAxis dataKey="month" tick={{ fontSize: textSize(width), fill: c.muted }} />
+          <YAxis tick={{ fontSize: textSize(width), fill: c.muted }} domain={[0, "auto"]} label={{ value: result.unit ?? "", angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
           <RechartsTooltip
             content={({ active, payload }: TooltipContentProps) => {
               if (!active || !payload?.length) return null;
@@ -386,8 +394,8 @@ function MonthlyBoxPlot({ result, colors: c, height, width, options }: { result:
               );
             }}
           />
-          {options.showConfiguredLimits && limitLine(result.currentLimits.alert, c.configuredAlert, t("controlChart.spc.alert"), { dashed: true, showLabel })}
-          {options.showConfiguredLimits && limitLine(result.currentLimits.action, c.configuredAction, t("controlChart.spc.action"), { dashed: true, showLabel })}
+          {options.showConfiguredLimits && limitLine(result.currentLimits.alert, c.configuredAlert, t("controlChart.spc.alert"), { dashed: true, showLabel, size: textSize(width) })}
+          {options.showConfiguredLimits && limitLine(result.currentLimits.action, c.configuredAction, t("controlChart.spc.action"), { dashed: true, showLabel, size: textSize(width) })}
           <Bar dataKey="span" name={t("controlChart.spc.monthlyDistribution")} shape={shape} isAnimationActive={false} />
         </ComposedChart>
     </ChartFrame>
@@ -402,17 +410,17 @@ function MonthlySummaryChart({ result, colors: c, height, width, options }: { re
   const showLabel = options.showValueLabels;
   return (
     <ChartFrame height={height} width={width}>
-        <ComposedChart data={data} margin={{ top: 16, right: showLabel ? 92 : 24, left: 8, bottom: 8 }}>
+        <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 16, right: showLabel ? 92 : 24, left: 8, bottom: 8 }}>
           <CartesianGrid vertical={false} stroke={c.grid} />
-          <XAxis dataKey="month" tick={{ fontSize: 11, fill: c.muted }} />
-          <YAxis tick={{ fontSize: 11, fill: c.muted }} domain={[0, "auto"]} label={{ value: result.unit ?? "", angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
+          <XAxis dataKey="month" tick={{ fontSize: textSize(width), fill: c.muted }} />
+          <YAxis tick={{ fontSize: textSize(width), fill: c.muted }} domain={[0, "auto"]} label={{ value: result.unit ?? "", angle: -90, position: "insideLeft", fontSize: 12, fill: c.muted }} />
           <RechartsTooltip formatter={(v) => fmt(Number(v))} />
-          <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 12 }} />
+          <Legend verticalAlign="top" height={legendHeight(width)} wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="mean" name={t("controlChart.spc.monthlyMean")} fill={c.result} fillOpacity={0.75} isAnimationActive={false} />
           <Line type="monotone" dataKey="max" name={t("controlChart.spc.monthlyMaximum")} stroke={c.action} strokeWidth={2} isAnimationActive={false} />
           <Line type="monotone" dataKey="median" name={t("controlChart.spc.monthlyMedian")} stroke={c.mean} strokeWidth={1.5} strokeDasharray="4 3" isAnimationActive={false} />
-          {options.showConfiguredLimits && limitLine(result.currentLimits.alert, c.configuredAlert, t("controlChart.spc.alert"), { dashed: true, showLabel })}
-          {options.showConfiguredLimits && limitLine(result.currentLimits.action, c.configuredAction, t("controlChart.spc.action"), { dashed: true, showLabel })}
+          {options.showConfiguredLimits && limitLine(result.currentLimits.alert, c.configuredAlert, t("controlChart.spc.alert"), { dashed: true, showLabel, size: textSize(width) })}
+          {options.showConfiguredLimits && limitLine(result.currentLimits.action, c.configuredAction, t("controlChart.spc.action"), { dashed: true, showLabel, size: textSize(width) })}
         </ComposedChart>
     </ChartFrame>
   );

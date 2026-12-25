@@ -1,7 +1,8 @@
 import { RefObject } from "react";
+import { SectionTitle } from "../../../components/SectionTitle";
 import {
   Box, Paper, TextField, MenuItem, Select, InputLabel, FormControl,
-  Button, Link, Typography, Stack, useTheme
+  Button, Link, Typography, Stack
 } from "@mui/material";
 import { ReferenceStrainFilterOptions, ReferenceStrainSearchParams } from "../types/referenceStrainTypes";
 import { DateField } from "../../../components/DateField";
@@ -25,15 +26,12 @@ export function ReferenceStrainFilterPanel({
   searchInputRef
 }: ReferenceStrainFilterPanelProps) {
   const { t } = useTranslation("reports");
-  const theme = useTheme();
 
   return (
     <Paper sx={{ p: 2.5 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700, color: theme.palette.primary.main }}>
-          {t("referenceStrain.filters.title")}
-        </Typography>
-        <Link component="button" type="button" onClick={onReset} sx={{ fontSize: 13 }} underline="hover">
+        <SectionTitle flush>{t("referenceStrain.filters.title")}</SectionTitle>
+        <Link component="button" type="button" onClick={onReset} sx={{ minHeight: 24, fontSize: 13 }} underline="hover">
           {t("referenceStrain.filters.reset")}
         </Link>
       </Box>
@@ -99,7 +97,7 @@ export function ReferenceStrainFilterPanel({
           <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 0.5, fontWeight: 600 }}>
             {t("referenceStrain.filters.receiptDateRange")}
           </Typography>
-          <Stack direction="row" spacing={1}>
+          <Stack spacing={1}>
             <DateField
               label={t("referenceStrain.filters.from")}
               value={draft.receiptFromDate?.slice(0, 10) ?? ""}
@@ -121,7 +119,7 @@ export function ReferenceStrainFilterPanel({
           <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 0.5, fontWeight: 600 }}>
             {t("referenceStrain.filters.gptUsageDateRange")}
           </Typography>
-          <Stack direction="row" spacing={1}>
+          <Stack spacing={1}>
             <DateField
               label={t("referenceStrain.filters.from")}
               value={draft.usageFromDate?.slice(0, 10) ?? ""}

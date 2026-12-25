@@ -1,5 +1,5 @@
-import { Box, Paper, Typography, useTheme } from "@mui/material";
-import { brandColors } from "../../../theme";
+import { Box, Paper } from "@mui/material";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { SampleCategory } from "../types/reportingTypes";
 import { clickable } from "../../../utils/clickable";
 import { useTranslation } from "../../../i18n";
@@ -35,7 +35,6 @@ export function QuickReportsTiles({
   onReferenceStrainsReport
 }: QuickReportsTilesProps) {
   const { t } = useTranslation("reports");
-  const theme = useTheme();
 
   const handleClick = (tile: Tile) => {
     if (tile.type === "mediaGpt") {
@@ -51,7 +50,7 @@ export function QuickReportsTiles({
 
   return (
     <Paper sx={{ p: 2 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 700, color: theme.palette.primary.main, mb: 1.25 }}>{t("quickReports.title")}</Typography>
+      <SectionTitle flush>{t("quickReports.title")}</SectionTitle>
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
         {TILES.map((tile) => (
           <Box
@@ -59,9 +58,9 @@ export function QuickReportsTiles({
             onClick={() => handleClick(tile)}
             sx={{
               p: 1.25, borderRadius: 1.5, border: "1px solid", borderColor: "divider", textAlign: "center",
-              fontSize: 12, fontWeight: 600, color: brandColors.sectionTitle,
+              fontSize: 12, fontWeight: 600, color: "primary.main",
               cursor: "pointer", bgcolor: "transparent",
-              "&:hover": { bgcolor: brandColors.causeBadgeBg }
+              "&:hover": { bgcolor: "action.hover" }
             }}
             {...clickable(() => handleClick(tile))}
           >

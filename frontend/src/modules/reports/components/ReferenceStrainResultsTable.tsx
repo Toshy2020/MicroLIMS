@@ -1,4 +1,8 @@
 import { useReportDownload } from "../services/useReportDownload";
+import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import type { StatusTone } from "../../../theme/statusTokens";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { useState } from "react";
 import {
   Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
@@ -97,6 +101,8 @@ export function ReferenceStrainResultsTable({
     signal
   ));
 
+  const toneSx = (tone: StatusTone) => ({ bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text });
+
   const columns: RegisterColumn<ReferenceStrainListItem>[] = [
     { key: "strainName", label: t("referenceStrain.table.columns.strainAtcc"), render: (r) => (
       <Box>
@@ -133,21 +139,15 @@ export function ReferenceStrainResultsTable({
       <Chip
         size="small"
         label={`${r.vialsRemaining} / ${r.numberOfVialsPrepared}`}
-        color={r.vialsRemaining > 0 ? "success" : "default"}
-        sx={{ fontSize: 12, height: 20, fontWeight: 700 }}
+        sx={{ fontSize: 12, height: 20, fontWeight: 700, ...(r.vialsRemaining > 0 ? toneSx("notDetected") : {}) }}
       />
     ) },
     { key: "storageCondition", label: t("referenceStrain.table.columns.storage"), render: (r) => <Box sx={{ fontSize: 12 }}>{r.storageCondition || "—"}</Box> },
     { key: "approvalStatus", label: t("referenceStrain.table.columns.approvalStatus"), render: (r) => (
       <>
-        <Chip
-          size="small"
-          label={r.approvalStatus}
-          color={r.approvalStatus === "Approved" ? "success" : r.approvalStatus === "Rejected" ? "error" : "warning"}
-          sx={{ fontSize: 12, height: 20, fontWeight: 600 }}
-        />
+        <StatusBadge status={r.approvalStatus} />
         {r.isDestroyed && (
-          <Typography variant="caption" sx={{ display: "block", color: "error.main", fontWeight: 700, fontSize: 12 }}>
+          <Typography variant="caption" sx={{ display: "block", color: theme.custom.status.detected.text, fontWeight: 700, fontSize: 12 }}>
             {t("referenceStrain.table.destroyed")}
           </Typography>
         )}
@@ -159,7 +159,7 @@ export function ReferenceStrainResultsTable({
         {r.approvedByName || "—"}
         {r.approvedAt && (
           <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatDate(r.approvedAt)}
+            {formatDateTimeWithTimeZone(r.approvedAt)}
           </Typography>
         )}
       </Box>
@@ -174,7 +174,7 @@ export function ReferenceStrainResultsTable({
     { key: "id", label: t("referenceStrain.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
         <Tooltip title={t("referenceStrain.table.viewTooltip")}>
-          <IconButton size="small" onClick={() => handleViewDetail(r.id)} color="primary">
+          <IconButton size="small" aria-label={`${t("referenceStrain.table.viewTooltip")}: ${r.cryovialCode}`} onClick={() => handleViewDetail(r.id)} color="primary">
             <VisibilityIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -183,20 +183,20 @@ export function ReferenceStrainResultsTable({
   ];
 
   return (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ p: 2, minWidth: 0 }}>
       {/* Header Controls */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box>
-          <Typography sx={{ fontSize: 16, fontWeight: 800, color: theme.palette.primary.main }}>
-            {t("referenceStrain.table.title")}
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("referenceStrain.table.showing", {
-              from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
-              to: Math.min(page * pageSize, totalCount),
-              total: formatCount(totalCount)
-            })}
-          </Typography>
+          <SectionTitle flush>{t("referenceStrain.table.title")}</SectionTitle>
+          {results && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("referenceStrain.table.showing", {
+                from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
+                to: Math.min(page * pageSize, totalCount),
+                total: formatCount(totalCount)
+              })}
+            </Typography>
+          )}
         </Box>
 
         <Stack direction="row" spacing={1} sx={{
@@ -239,30 +239,33 @@ export function ReferenceStrainResultsTable({
       )}
 
       {/* Table */}
-      <RegisterTable
-        columns={columns}
-        rows={items}
-        getRowId={(r) => r.id}
-        onRowClick={(r) => void handleViewDetail(r.id)}
-        loading={loading}
-        empty={{
-          title: t("referenceStrain.table.emptyTitle"),
-          action: (
-            <Button size="small" variant="text" onClick={onClearFilters}>
-              {t("referenceStrain.table.clearFilters")}
-            </Button>
-          )
-        }}
-        selection={selection}
-        serverPaged={{
-          totalCount,
-          page: Math.max(0, page - 1),
-          onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
-          pageSize,
-          onPageSizeChange,
-          pageSizeOptions: ROWS_PER_PAGE_OPTIONS
-        }}
-      />
+      {!error && (
+        <RegisterTable
+          scrollableRegionLabel={t("referenceStrain.table.title")}
+          columns={columns}
+          rows={items}
+          getRowId={(r) => r.id}
+          onRowClick={(r) => void handleViewDetail(r.id)}
+          loading={loading}
+          empty={{
+            title: t("referenceStrain.table.emptyTitle"),
+            action: (
+              <Button size="small" variant="text" onClick={onClearFilters}>
+                {t("referenceStrain.table.clearFilters")}
+              </Button>
+            )
+          }}
+          selection={selection}
+          serverPaged={{
+            totalCount,
+            page: Math.max(0, page - 1),
+            onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
+            pageSize,
+            onPageSizeChange,
+            pageSizeOptions: ROWS_PER_PAGE_OPTIONS
+          }}
+        />
+      )}
 
       {/* Detail Dialog */}
       <ReferenceStrainDetailDialog

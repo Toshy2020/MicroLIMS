@@ -4,13 +4,12 @@ import { MediaGptFilterPanel } from "./components/MediaGptFilterPanel";
 import { MediaGptResultsTable } from "./components/MediaGptResultsTable";
 import { MediaGptSummaryCard } from "./components/MediaGptSummaryCard";
 import { MediaGptReportService } from "./services/MediaGptReportService";
+import { useSearchAnswer } from "./services/useSearchAnswer";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { useTranslation } from "../../i18n";
 import {
   MediaGptFilterOptions,
-  MediaGptSearchParams,
-  MediaGptSearchResponse,
-  MediaGptSummary
+  MediaGptSearchParams
 } from "./types/mediaGptTypes";
 
 interface MediaGptReportTabProps {
@@ -32,6 +31,11 @@ function baseParams(fromDate?: string, toDate?: string): MediaGptSearchParams {
   };
 }
 
+const search = (params: MediaGptSearchParams, signal: AbortSignal) => Promise.all([
+  MediaGptReportService.search(params, signal),
+  MediaGptReportService.getSummary(params.fromDate, params.toDate, params.mediaType, signal)
+]);
+
 export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) {
   const { t } = useTranslation("reports");
   const [filterOptions, setFilterOptions] = useState<MediaGptFilterOptions | null>(null);
@@ -40,16 +44,17 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
   const [filterOptionsFailed, setFilterOptionsFailed] = useState(false);
   const [draft, setDraft] = useState<MediaGptSearchParams>(baseParams(fromDate, toDate));
   const [applied, setApplied] = useState<MediaGptSearchParams>(baseParams(fromDate, toDate));
-  const [results, setResults] = useState<MediaGptSearchResponse | null>(null);
-  const [summary, setSummary] = useState<MediaGptSummary | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, failed } = useSearchAnswer(applied, search);
+  const results = data?.[0] ?? null;
+  const summary = data?.[1] ?? null;
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    MediaGptReportService.getFilterOptions()
-      .then(setFilterOptions)
-      .catch(() => { setFilterOptions(null); setFilterOptionsFailed(true); });
+    const controller = new AbortController();
+    MediaGptReportService.getFilterOptions(controller.signal)
+      .then((options) => { if (!controller.signal.aborted) setFilterOptions(options); })
+      .catch(() => { if (!controller.signal.aborted) { setFilterOptions(null); setFilterOptionsFailed(true); } });
+    return () => controller.abort();
   }, []);
 
   // Quick period change
@@ -57,23 +62,6 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
     setDraft((d) => ({ ...d, fromDate, toDate }));
     setApplied((a) => ({ ...a, fromDate, toDate, page: 1 }));
   }, [fromDate, toDate]);
-
-  // Load results and summary when applied filters change
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-
-    Promise.all([
-      MediaGptReportService.search(applied),
-      MediaGptReportService.getSummary(applied.fromDate, applied.toDate, applied.mediaType)
-    ])
-      .then(([resData, sumData]) => {
-        setResults(resData);
-        setSummary(sumData);
-      })
-      .catch(() => setError(t("mediaGpt.errors.loadRecords")))
-      .finally(() => setLoading(false));
-  }, [applied, t]);
 
   const handleSearch = () => setApplied({ ...draft, page: 1 });
   const handleReset = () => {
@@ -83,8 +71,8 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px 1fr" }, gap: 2, alignItems: "start" }}>
-      <Stack spacing={2}>
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+      <Stack spacing={2} sx={{ minWidth: 0 }}>
         {filterOptionsFailed && (
           <LoadErrorAlert message={t("mediaGpt.errors.loadFilterOptions")} />
         )}
@@ -103,7 +91,7 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
         <MediaGptResultsTable
           results={results}
           loading={loading}
-          error={error}
+          error={failed ? t("mediaGpt.errors.loadRecords") : null}
           appliedParams={applied}
           onPageChange={(page) => setApplied((a) => ({ ...a, page }))}
           onPageSizeChange={(pageSize) => setApplied((a) => ({ ...a, pageSize, page: 1 }))}

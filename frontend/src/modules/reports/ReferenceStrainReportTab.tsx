@@ -3,12 +3,12 @@ import { Box, Stack } from "@mui/material";
 import { ReferenceStrainFilterPanel } from "./components/ReferenceStrainFilterPanel";
 import { ReferenceStrainResultsTable } from "./components/ReferenceStrainResultsTable";
 import { ReferenceStrainReportService } from "./services/ReferenceStrainReportService";
+import { useSearchAnswer } from "./services/useSearchAnswer";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { useTranslation } from "../../i18n";
 import {
   ReferenceStrainFilterOptions,
-  ReferenceStrainSearchParams,
-  ReferenceStrainSearchResponse
+  ReferenceStrainSearchParams
 } from "./types/referenceStrainTypes";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -22,6 +22,8 @@ function baseParams(): ReferenceStrainSearchParams {
   };
 }
 
+const search = (params: ReferenceStrainSearchParams, signal: AbortSignal) => ReferenceStrainReportService.search(params, signal);
+
 export function ReferenceStrainReportTab() {
   const { t } = useTranslation("reports");
   const [filterOptions, setFilterOptions] = useState<ReferenceStrainFilterOptions | null>(null);
@@ -30,27 +32,16 @@ export function ReferenceStrainReportTab() {
   const [filterOptionsFailed, setFilterOptionsFailed] = useState(false);
   const [draft, setDraft] = useState<ReferenceStrainSearchParams>(baseParams());
   const [applied, setApplied] = useState<ReferenceStrainSearchParams>(baseParams());
-  const [results, setResults] = useState<ReferenceStrainSearchResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data: results, loading, failed } = useSearchAnswer(applied, search);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    ReferenceStrainReportService.getFilterOptions()
-      .then(setFilterOptions)
-      .catch(() => { setFilterOptions(null); setFilterOptionsFailed(true); });
+    const controller = new AbortController();
+    ReferenceStrainReportService.getFilterOptions(controller.signal)
+      .then((options) => { if (!controller.signal.aborted) setFilterOptions(options); })
+      .catch(() => { if (!controller.signal.aborted) { setFilterOptions(null); setFilterOptionsFailed(true); } });
+    return () => controller.abort();
   }, []);
-
-  // Load results when applied filters change
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-
-    ReferenceStrainReportService.search(applied)
-      .then(setResults)
-      .catch(() => setError(t("referenceStrain.errors.loadBatches")))
-      .finally(() => setLoading(false));
-  }, [applied, t]);
 
   const handleSearch = () => setApplied({ ...draft, page: 1 });
   const handleReset = () => {
@@ -60,8 +51,8 @@ export function ReferenceStrainReportTab() {
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px 1fr" }, gap: 2, alignItems: "start" }}>
-      <Stack spacing={2}>
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+      <Stack spacing={2} sx={{ minWidth: 0 }}>
         {filterOptionsFailed && (
           <LoadErrorAlert message={t("referenceStrain.errors.loadFilterOptions")} />
         )}
@@ -79,7 +70,7 @@ export function ReferenceStrainReportTab() {
         <ReferenceStrainResultsTable
           results={results}
           loading={loading}
-          error={error}
+          error={failed ? t("referenceStrain.errors.loadBatches") : null}
           appliedParams={applied}
           onPageChange={(page) => setApplied((a) => ({ ...a, page }))}
           onPageSizeChange={(pageSize) => setApplied((a) => ({ ...a, pageSize, page: 1 }))}

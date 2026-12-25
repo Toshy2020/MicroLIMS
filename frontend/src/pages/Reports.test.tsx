@@ -15,11 +15,7 @@ vi.mock("../services/uiStateService", () => ({
 vi.mock("../contexts/AuthContext", () => ({ useHasPermission: () => state.canViewKpi }));
 vi.mock("../modules/reports/components/OverviewTab", async () => {
   const { createElement } = await import("react");
-  // Mirrors the real prop: the KPI shortcut is only offered when canViewKpi is true (defaults to false).
-  return {
-    OverviewTab: ({ canViewKpi = false }: { canViewKpi?: boolean }) =>
-      createElement("div", null, "overview tab", canViewKpi ? createElement("button", null, "KPI shortcut") : null)
-  };
+  return { OverviewTab: () => createElement("div", null, "overview tab") };
 });
 vi.mock("../modules/reports/RecordSearchTab", async () => {
   const { createElement } = await import("react");
@@ -86,16 +82,6 @@ describe("ReportsPage KPI tab", () => {
     expect(screen.getByText("overview tab")).toBeTruthy();
   });
 
-  it("offers the Overview KPI shortcut only to a holder of Kpi.View", () => {
-    state.canViewKpi = true;
-    renderAt("/reports?tab=overview");
-    expect(screen.getByRole("button", { name: "KPI shortcut" })).toBeTruthy();
-    cleanup();
-    state.canViewKpi = false;
-    renderAt("/reports?tab=overview");
-    expect(screen.queryByRole("button", { name: "KPI shortcut" })).toBeNull();
-  });
-
   it("hides the page-level period selector on the KPI tab, which owns its filters, and keeps it elsewhere", () => {
     state.canViewKpi = true;
     renderAt("/reports?tab=performance");
@@ -104,6 +90,13 @@ describe("ReportsPage KPI tab", () => {
     renderAt("/reports?tab=overview");
     expect(screen.getByText("Last 7 Days")).toBeTruthy();
   });
+
+  it.each([["overview", true], ["search", true], ["media-gpt", true], ["reference-strains", false], ["control-charts", false]])(
+    "shows the period buttons on the %s tab only when the tab uses them", (tab, shown) => {
+      state.canViewKpi = true;
+      renderAt(`/reports?tab=${tab}`);
+      expect(screen.queryByText("Last 7 Days") !== null).toBe(shown);
+    });
 });
 
 describe("ReportsPage remembered tab", () => {

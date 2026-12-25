@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
+import { isLeavingOnPurpose } from "../../../services/pageLeave";
 import { monospaceFontFamily } from "../../../theme/palette";
 
 export interface RecoveryCodesPanelProps {
@@ -30,6 +31,18 @@ export function RecoveryCodesPanel({
     setSavedConfirmed(false);
     setCopied(false);
   }, [codes]);
+
+  // The codes are shown once: until they are ticked as saved, refresh and close ask first.
+  useEffect(() => {
+    if (savedConfirmed) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isLeavingOnPurpose()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [savedConfirmed]);
 
   const handleCopy = async () => {
     try {

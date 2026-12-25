@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, TextField, Button, Typography, Alert, Link, Stack, useTheme, IconButton, InputAdornment, CircularProgress, Checkbox, FormControlLabel } from "@mui/material";
+import { Box, TextField, Button, Typography, Alert, Link, Stack, IconButton, InputAdornment, CircularProgress, Checkbox, FormControlLabel } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
@@ -12,17 +12,12 @@ import { ssoService, type SsoMode } from "../modules/authentication/services/sso
 import { MfaCodeField } from "../modules/authentication/components/MfaCodeField";
 import { RecoveryCodesPanel } from "../modules/authentication/components/RecoveryCodesPanel";
 import { monospaceFontFamily } from "../theme/palette";
-import { LoginBrandArt } from "./LoginBrandArt";
+import { SignInFrame, SIGN_IN_LINK_SX } from "../modules/authentication/components/SignInFrame";
 import { useTranslation } from "../i18n";
-import { Ltr } from "../components/Ltr";
 
 const DEVICE_TOKEN_KEY = "microlims_device_token";
 const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_CHALLENGE_ATTEMPTS = 5;
-const BRAND_PREFIX = "Micro";
-const BRAND_SUFFIX = "LIMS";
-const APP_VERSION = "v0.1";
-const COMPLIANCE_BADGES = ["FDA 21 CFR Part 11", "EU GMP Annex 11"] as const;
 
 type LoginStep = "password" | "mfa" | "recoveryCodes" | "recoveryWarning";
 
@@ -74,7 +69,6 @@ export interface LoginPageProps {
 
 export function LoginPage({ now = Date.now }: LoginPageProps) {
   const { t } = useTranslation("account");
-  const theme = useTheme();
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -90,6 +84,10 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
   const [resetUsername, setResetUsername] = useState("");
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [resetSubmitting, setResetSubmitting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  // Leaving the help screen makes an answer still on its way irrelevant.
+  const resetAttemptRef = useRef(0);
+  const resetUsernameRef = useRef<HTMLInputElement>(null);
 
   // Kept only in component state — never written to storage or query strings.
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -332,101 +330,33 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
     }
   };
 
+  // The server answers success for known and unknown names alike, so a failure reveals nothing about the
+  // account. Its own sentence is never shown here.
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const attempt = ++resetAttemptRef.current;
     setResetSubmitting(true);
+    setResetError(null);
     try {
       await authenticationService.requestPasswordReset(resetUsername);
-    } catch {
-      // Swallow
+      if (attempt === resetAttemptRef.current) setResetMessage(t("login.resetRequested"));
+    } catch (err: unknown) {
+      if (attempt !== resetAttemptRef.current) return;
+      const { status, hasResponse } = getApiErrorInfo(err);
+      if (!hasResponse) setResetError(t("login.serverUnreachable"));
+      else if (status !== undefined && status >= 500) setResetError(t("login.authServiceError"));
+      else if (status === 429) setResetError(t("login.tooManyRequests"));
+      else setResetError(t("login.resetRequestFailed"));
+      resetUsernameRef.current?.focus();
     } finally {
       setResetSubmitting(false);
-      setResetMessage(t("login.resetRequested"));
     }
   };
 
-  const chrome = theme.custom.chrome;
   const trustLabel = t("login.trustComputer", { count: trustedDeviceHours });
 
   return (
-    // Split screen: a brand panel (40%) saying what the system is, and the
-    // sign-in form (60%). On a phone the panel shrinks to a short band above
-    // the form and drops its drawings.
-    <Box
-      component="main"
-      sx={{
-        minHeight: "calc(100vh - var(--system-banner-height, 0px))",
-        display: "grid",
-        gridTemplateColumns: { xs: "1fr", md: "40% 60%" },
-        gridTemplateRows: { xs: "auto 1fr", md: "1fr" },
-        bgcolor: "background.paper"
-      }}
-    >
-      <Box
-        component="section"
-        aria-label={t("login.aboutBrandAria")}
-        sx={{
-          position: "relative",
-          overflow: "hidden",
-          background: chrome.brandBandBg,
-          color: "common.white",
-          display: "flex",
-          flexDirection: "column",
-          px: { xs: 2.5, md: 7 },
-          pt: { xs: 2.5, md: 6 },
-          pb: { xs: 2.25, md: 0 }
-        }}
-      >
-        <Box
-          aria-hidden="true"
-          sx={{
-            position: "absolute", width: 520, height: 520, right: -220, top: -160, borderRadius: "50%",
-            background: `radial-gradient(circle, ${chrome.brandBandGlow} 0%, transparent 70%)`
-          }}
-        />
-        <Typography dir="ltr" sx={{ position: "relative", fontSize: { xs: 26, md: 30 }, fontWeight: 700, letterSpacing: 0.5, lineHeight: 1.2 }}>
-          {BRAND_PREFIX}<Box component="span" sx={{ fontWeight: 300, color: chrome.brandBandAccent }}>{BRAND_SUFFIX}</Box>
-        </Typography>
-        <Box sx={{ position: "relative", my: { xs: 0, md: "auto" }, mt: { xs: 1.5 }, pt: { md: 4 } }}>
-          <Typography component="h2" sx={{ fontSize: { xs: 18, md: 30 }, fontWeight: 700, lineHeight: 1.2, maxWidth: 420 }}>
-            {t("login.brandTagline")}
-          </Typography>
-          <Typography sx={{ display: { xs: "none", md: "block" }, mt: 1, fontSize: 16, color: chrome.brandBandMuted }}>
-            {t("login.brandSubtitle")}
-          </Typography>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: { xs: 1.5, md: 2.75 } }}>
-            {COMPLIANCE_BADGES.map((label) => (
-              <Box
-                key={label}
-                component="span"
-                sx={{
-                  fontSize: 12, fontWeight: 600, px: 1.25, py: 0.5, borderRadius: 5,
-                  bgcolor: chrome.brandBandChipBg, border: `1px solid ${chrome.brandBandChipBorder}`
-                }}
-              >
-                <Ltr>{label}</Ltr>
-              </Box>
-            ))}
-          </Box>
-        </Box>
-        {/* Room for the drawings, so the headline can never sit on them. The
-            art keeps the panel's aspect: 290/546 of the panel's 40vw width. */}
-        <Box sx={{ display: { xs: "none", md: "block" }, flexShrink: 0, height: "21.3vw", position: "relative" }}>
-          <Typography sx={{ position: "absolute", left: 0, bottom: 32, fontSize: 12, color: chrome.brandBandMuted }}>
-            <Ltr>{APP_VERSION}</Ltr>
-          </Typography>
-        </Box>
-        <LoginBrandArt
-          sx={{
-            display: { xs: "none", md: "block" },
-            position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: "auto",
-            color: chrome.brandBandArt, pointerEvents: "none"
-          }}
-        />
-      </Box>
-
-      <Box sx={{ display: "flex", alignItems: { xs: "flex-start", md: "center" }, justifyContent: "center", px: { xs: 2.5, md: 3 }, py: { xs: 3.5, md: 5 } }}>
-        <Box sx={{ width: "100%", maxWidth: 400 }}>
+    <SignInFrame>
           <Box role="status" aria-live="polite" sx={visuallyHidden}>
             {stepAnnouncement}
           </Box>
@@ -439,11 +369,12 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
                   {t("login.forgotSubtitle")}
                 </Typography>
               </Box>
+              {resetError && <Alert severity="error" role="alert">{resetError}</Alert>}
               {resetMessage ? (
                 <Alert severity="info">{resetMessage}</Alert>
               ) : (
                 <>
-                  <TextField label={t("login.username")} value={resetUsername} onChange={(e) => setResetUsername(e.target.value)} autoFocus required />
+                  <TextField label={t("login.username")} value={resetUsername} onChange={(e) => setResetUsername(e.target.value)} inputRef={resetUsernameRef} autoFocus required />
                   <Button type="submit" variant="contained" size="large" disabled={resetSubmitting}>
                     {resetSubmitting ? t("login.submitting") : t("login.sendResetLink")}
                   </Button>
@@ -454,12 +385,18 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
                   component="button"
                   type="button"
                   underline="hover"
-                  sx={{ fontSize: 14 }}
-                  onClick={() => { setForgotMode(false); setResetMessage(null); setResetUsername(""); }}
+                  sx={SIGN_IN_LINK_SX}
+                  onClick={() => {
+                    resetAttemptRef.current += 1;
+                    setForgotMode(false);
+                    setResetMessage(null);
+                    setResetError(null);
+                    setResetUsername("");
+                  }}
                 >
                   {t("login.backToSignIn")}
                 </Link>
-                <Link component={RouterLink} to="/admin-recovery" underline="hover" sx={{ fontSize: 14 }}>
+                <Link component={RouterLink} to="/admin-recovery" underline="hover" sx={SIGN_IN_LINK_SX}>
                   {t("login.haveAdminRecoveryCode")}
                 </Link>
               </Stack>
@@ -528,7 +465,7 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
                   component="button"
                   type="button"
                   underline="hover"
-                  sx={{ fontSize: 14 }}
+                  sx={SIGN_IN_LINK_SX}
                   onClick={() => {
                     setUseRecoveryCode((prev) => !prev);
                     setMfaError(null);
@@ -543,7 +480,7 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
                   component="button"
                   type="button"
                   underline="hover"
-                  sx={{ fontSize: 14 }}
+                  sx={SIGN_IN_LINK_SX}
                   onClick={() => resetToPasswordStep(null)}
                 >
                   {t("login.useDifferentAccount")}
@@ -663,7 +600,7 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
                   {/* One way into recovery: the help screen offers both a reset
                       request and the administrator recovery-code route. */}
                   <Box sx={{ textAlign: "center" }}>
-                    <Link component="button" type="button" underline="hover" sx={{ fontSize: 14 }} onClick={() => setForgotMode(true)}>
+                    <Link component="button" type="button" underline="hover" sx={SIGN_IN_LINK_SX} onClick={() => setForgotMode(true)}>
                       {t("login.forgotHeading")}
                     </Link>
                   </Box>
@@ -674,12 +611,11 @@ export function LoginPage({ now = Date.now }: LoginPageProps) {
           {/* Every attempt, successful or not, is written to LoginHistory
               (AuthenticationService.RecordLoginAsync). */}
           <Typography
+            className="no-print"
             sx={{ mt: 4.5, pt: 2, borderTop: 1, borderColor: "divider", textAlign: "center", fontSize: 12, color: "text.secondary" }}
           >
             {t("login.auditNotice")}
           </Typography>
-        </Box>
-      </Box>
-    </Box>
+    </SignInFrame>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useNavigate, useLocation, Navigate, Link as RouterLink } from "react-router-dom";
 import { Box, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Typography, useMediaQuery, useTheme } from "@mui/material";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
@@ -18,6 +18,7 @@ import { usePhotoQueueSync } from "../hooks/usePhotoQueueSync";
 import { useConnectionStatus } from "../hooks/useConnectionStatus";
 import { useLandingSections, useMenuGroups } from "../hooks/useMenuGroups";
 import { mfaService, type MfaStatus } from "../modules/authentication/services/mfaService";
+import { MfaStatusRefreshContext } from "../modules/authentication/mfaStatusRefresh";
 import { formatDateTimeWithTimeZone } from "../utils/formatDate";
 import { HelpPanelProvider, useHelpPanel } from "../modules/help/HelpPanelContext";
 import { MenuGroupsProvider } from "../modules/navigation/MenuGroupsContext";
@@ -299,6 +300,8 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
   const [mfaStatus, setMfaStatus] = useState<MfaStatus | null>(null);
   const [mfaLoaded, setMfaLoaded] = useState(false);
   const [tourActive, setTourActive] = useState(false);
+  const [mfaReload, setMfaReload] = useState(0);
+  const refreshMfaStatus = useCallback(() => setMfaReload((n) => n + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -319,7 +322,7 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [mfaReload]);
 
   const handleToggleCollapse = () => {
     setCollapsed((prev) => {
@@ -495,7 +498,9 @@ export function MainLayout({ whatsNewNotes }: { whatsNewNotes?: readonly Release
             )}
             <AppBreadcrumbs trail={activeTrail} groups={groups} />
             <AppErrorBoundary inline key={location.pathname}>
-              <Outlet />
+              <MfaStatusRefreshContext.Provider value={refreshMfaStatus}>
+                <Outlet />
+              </MfaStatusRefreshContext.Provider>
             </AppErrorBoundary>
           </Box>
         </Box>

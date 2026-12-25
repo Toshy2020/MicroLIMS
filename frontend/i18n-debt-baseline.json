@@ -1,5 +1,5 @@
 {
-  "total": 732,
+  "total": 731,
   "modules": {
     "components": 17,
     "modules/admin": 10,
@@ -18,7 +18,6 @@
     "modules/roles": 1,
     "modules/testingWorkspace": 300,
     "modules/users": 3,
-    "pages": 1,
     "pwa": 2
   }
 }

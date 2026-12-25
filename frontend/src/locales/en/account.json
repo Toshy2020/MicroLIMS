@@ -16,6 +16,8 @@
     "incorrectCode": "The code is not correct.",
     "unableToComplete": "Unable to complete sign-in. Sign in again.",
     "resetRequested": "If that account exists, a reset link has been generated.",
+    "tooManyRequests": "Too many requests in a short time. Wait a moment and try again.",
+    "resetRequestFailed": "The request was not sent. Try again.",
     "trustComputer_one": "Trust this computer for {{count}} hour",
     "trustComputer_other": "Trust this computer for {{count}} hours",
     "aboutBrandAria": "About MicroLIMS",
@@ -70,10 +72,11 @@
     "policyNotMet": "New password does not meet the policy requirements below.",
     "mismatch": "New password and confirm password do not match.",
     "recoveryFailed": "Could not perform password recovery. Please verify your recovery code.",
-    "title": "Password Recovery",
-    "subtitle": "Administrator-Assisted Account Access Recovery",
-    "successMessage": "Your password has been successfully reset! You can now log in using your new password.",
-    "goToLogin": "Go to Login Page",
+    "documentTitle": "Reset password · MicroLIMS",
+    "title": "Reset password",
+    "subtitle": "Use the one-time recovery code from your administrator.",
+    "successMessage": "Your password was reset. Sign in with your new password.",
+    "goToLogin": "Go to sign in",
     "username": "Username",
     "recoveryCodeLabel": "One-Time Recovery Code",
     "recoveryCodeHelper": "Format: 12 alphanumeric characters provided by your admin",
@@ -93,8 +96,8 @@
     "iconFailed": "Not met",
     "iconPending": "Not met yet",
     "resetting": "Resetting Password...",
-    "submit": "Submit Password Recovery",
-    "returnToLogin": "Return to Login"
+    "submit": "Reset password",
+    "returnToLogin": "Back to sign in"
   },
   "changePassword": {
     "signingPolicyNotMet": "New signing password does not meet the policy requirements below.",
@@ -220,6 +223,9 @@
     "summaryTitle": "Fix these fields:"
   },
   "enrolment": {
+    "documentTitle": "Set up second factor · MicroLIMS",
+    "pageTitle": "Set up second factor",
+    "signInIncomplete": "Your second factor is set up, but sign-in could not be completed. Sign in again.",
     "startFailed": "Could not start second-factor setup.",
     "codeIncorrect": "The code is not correct.",
     "preparing": "Preparing authenticator setup…",

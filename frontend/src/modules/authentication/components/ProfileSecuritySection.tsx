@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -29,6 +29,7 @@ import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 import { describeUserAgent } from "../../../utils/describeUserAgent";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import { mfaService, type MfaStatus, type TrustedDeviceInfo } from "../services/mfaService";
+import { MfaStatusRefreshContext } from "../mfaStatusRefresh";
 import { AuthenticatedEnrolmentFlow } from "./EnrolmentSteps";
 import { MfaCodeField } from "./MfaCodeField";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
@@ -165,6 +166,7 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
 export function ProfileSecuritySection() {
   const { t } = useTranslation("account");
   const factorTypeLabel = useFactorTypeLabel();
+  const refreshShellStatus = useContext(MfaStatusRefreshContext);
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -293,8 +295,9 @@ export function ProfileSecuritySection() {
   const confirmAuthenticatedEnrolment = useCallback(async (code: string) => {
     const result = await mfaService.confirmEnrolment(code);
     setupCodesShown.current = true;
+    refreshShellStatus();
     return result;
-  }, []);
+  }, [refreshShellStatus]);
 
   const openSetup = () => {
     setupCodesShown.current = false;
@@ -586,6 +589,7 @@ export function ProfileSecuritySection() {
         onRemoved={() => {
           setRemoveOpen(false);
           reloadStatus();
+          refreshShellStatus();
         }}
       />
 

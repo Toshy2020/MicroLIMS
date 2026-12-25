@@ -104,7 +104,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     permissionClauses: [],
     routeLabGuard: { type: "none" },
     wrapper: "PublicRoutes",
-    expectedOutcome: { kind: "heading", name: /^Password Recovery$/i },
+    expectedOutcome: { kind: "heading", name: /^Reset password$/i },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,

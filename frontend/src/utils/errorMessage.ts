@@ -14,3 +14,9 @@ export function getErrorMessage(err: unknown, fallback: string): string {
 // The server's own message on a failed request, if it sent one.
 export const serverMessage = (e: unknown): string | undefined =>
   (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message;
+
+// Whether the server refused with this message code. Screens go by the code, never by the sentence.
+export const hasServerCode = (e: unknown, code: string): boolean =>
+  (e as { response?: { data?: { errorDetails?: Array<{ code?: unknown }> } } } | null)?.response?.data?.errorDetails?.some(
+    (detail) => detail.code === code
+  ) ?? false;

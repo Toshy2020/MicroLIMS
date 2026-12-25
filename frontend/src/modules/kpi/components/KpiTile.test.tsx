@@ -84,7 +84,7 @@ describe("KpiTile", () => {
 
   it("opens the record list for its key when clicked", async () => {
     const onOpen = renderTile(entry());
-    await userEvent.click(screen.getByRole("button", { name: /^Sample TAT: 4\.2 days/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Sample TAT\s*4\.2 days/ }));
     expect(onOpen).toHaveBeenCalledWith("sample-tat");
   });
 

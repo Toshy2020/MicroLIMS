@@ -5,7 +5,9 @@ import { DetailTable, type DetailColumn } from "./lab/DetailTable";
 import { SectionTitle } from "./SectionTitle";
 
 interface ChartWithTableProps {
-  title: string;
+  // Omit when the chart sits under a heading of its own; then give that heading's id as `describedBy`.
+  title?: string;
+  describedBy?: string;
   level?: 2 | 3;
   // One line with the key message of the chart.
   summary: string;
@@ -18,17 +20,17 @@ interface ChartWithTableProps {
 }
 
 /** A chart with its text alternative: a one-line summary and a table that opens on request. */
-export function ChartWithTable({ title, level = 2, summary, chartLabel, children, table }: ChartWithTableProps) {
+export function ChartWithTable({ title, describedBy, level = 2, summary, chartLabel, children, table }: ChartWithTableProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const tableId = useId();
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Box id={titleId}><SectionTitle level={level} flush>{title}</SectionTitle></Box>
+      {title !== undefined && <Box id={titleId}><SectionTitle level={level} flush>{title}</SectionTitle></Box>}
       <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1, overflowWrap: "anywhere" }}>{summary}</Typography>
       <Box role="img" aria-label={chartLabel} sx={{ minWidth: 0 }}>{children}</Box>
-      <Button size="small" aria-expanded={open} aria-controls={tableId} aria-describedby={titleId} onClick={() => setOpen((o) => !o)}>
+      <Button size="small" aria-expanded={open} aria-controls={tableId} aria-describedby={title !== undefined ? titleId : describedBy} onClick={() => setOpen((o) => !o)}>
         {open ? t("chartTable.hide") : t("chartTable.show")}
       </Button>
       <Box id={tableId} hidden={!open}>{open && table}</Box>

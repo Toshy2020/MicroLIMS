@@ -20,7 +20,7 @@ function renderTable(data: AnalystWorkload | null, over: { loading?: boolean; er
   };
 }
 
-const names = () => screen.getAllByRole("button", { name: /^Show tests for/ }).map((b) => b.textContent);
+const names = () => screen.getAllByRole("button", { name: /: show tests$/ }).map((b) => b.textContent);
 
 // The API sends these ordered by delivered units, highest first.
 const byOutput = workload([
@@ -112,7 +112,7 @@ describe("WorkloadTable", () => {
 
   it("opens the tests behind a row", async () => {
     const { onOpenTests } = renderTable(byOutput);
-    await userEvent.click(screen.getByRole("button", { name: "Show tests for Zed Analyst" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zed Analyst: show tests" }));
     expect(onOpenTests).toHaveBeenCalledWith(3);
   });
 

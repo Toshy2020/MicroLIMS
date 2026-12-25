@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  Alert, Box, Divider, Drawer, IconButton, LinearProgress, Stack, Table, TableBody, TableCell,
-  TableHead, TableRow, Typography
-} from "@mui/material";
+import { Box, Divider, Drawer, IconButton, LinearProgress, Stack, Typography } from "@mui/material";
+import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import CloseIcon from "@mui/icons-material/Close";
 import { kpiDashboardService } from "../services/kpiDashboardService";
-import type { KpiDefinitions } from "../types/kpiTypes";
+import type { KpiDefinitions, ProfileInForce } from "../types/kpiTypes";
 import { formatUnits } from "../utils/kpiFormat";
 import { useTranslation } from "../../../i18n";
 import { kpiDefinition, kpiName } from "../utils/kpiText";
@@ -14,7 +13,7 @@ import { kpiDefinition, kpiName } from "../utils/kpiText";
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box sx={{ mb: 1 }}>
-      <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>{label}</Typography>
+      <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>{label}</Typography>
       <Typography sx={{ fontSize: 13 }}>{children}</Typography>
     </Box>
   );
@@ -34,6 +33,7 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
   const [data, setData] = useState<KpiDefinitions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -51,9 +51,16 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, from, to, t]);
+  }, [open, from, to, attempt, t]);
 
   const kpis = [...(data?.kpis ?? [])].sort((a, b) => a.order - b.order);
+  const columns: DetailColumn<ProfileInForce>[] = [
+    { key: "type", label: t("definitions.columns.workflowType"), render: (p) => p.workflowType },
+    { key: "test", label: t("definitions.columns.test"), render: (p) => p.testCode ?? t("definitions.typeDefault") },
+    { key: "units", label: t("definitions.columns.workUnits"), numeric: true, render: (p) => (p.workUnits == null ? t("definitions.inherited") : formatUnits(p.workUnits)) },
+    { key: "target", label: t("definitions.columns.target"), numeric: true, render: (p) => (p.targetAnalystDays == null ? t("definitions.inherited") : formatUnits(p.targetAnalystDays)) },
+    { key: "from", label: t("definitions.columns.effectiveFrom"), render: (p) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{p.effectiveFrom}</Box> }
+  ];
 
   return (
     <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 }, p: 2 } } }}>
@@ -62,7 +69,7 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
         <IconButton aria-label={t("definitions.close")} onClick={onClose}><CloseIcon /></IconButton>
       </Stack>
       {loading && <LinearProgress sx={{ mb: 1 }} />}
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <LoadErrorAlert message={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {data && (
         <Box>
           {kpis.map((k) => (
@@ -87,28 +94,7 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
               {t("definitions.noProfiles")}
             </Typography>
           ) : (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("definitions.columns.workflowType")}</TableCell>
-                  <TableCell>{t("definitions.columns.test")}</TableCell>
-                  <TableCell align="right">{t("definitions.columns.workUnits")}</TableCell>
-                  <TableCell align="right">{t("definitions.columns.target")}</TableCell>
-                  <TableCell>{t("definitions.columns.effectiveFrom")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {data.profilesInForce.map((p) => (
-                  <TableRow key={p.versionId}>
-                    <TableCell>{p.workflowType}</TableCell>
-                    <TableCell>{p.testCode ?? t("definitions.typeDefault")}</TableCell>
-                    <TableCell align="right">{p.workUnits == null ? t("definitions.inherited") : formatUnits(p.workUnits)}</TableCell>
-                    <TableCell align="right">{p.targetAnalystDays == null ? t("definitions.inherited") : formatUnits(p.targetAnalystDays)}</TableCell>
-                    <TableCell>{p.effectiveFrom}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DetailTable label={t("definitions.inForce", { date: to })} columns={columns} rows={data.profilesInForce} getRowId={(p) => p.versionId} />
           )}
         </Box>
       )}

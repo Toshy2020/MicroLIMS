@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { Chip, Paper, Stack, Typography, useTheme } from "@mui/material";
+import { Paper, Stack, Typography, useTheme } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
+import { ToneBadge } from "../../../components/StatusBadge";
 import { KpiStrip } from "../../../components/lab";
 import type { KpiDefinition, KpiEntry, KpiResult } from "../types/kpiTypes";
 import { entryView, flagLabel, formatExtras, formatPrior } from "../utils/kpiFormat";
@@ -10,14 +12,11 @@ import { kpiDefinition, kpiName } from "../utils/kpiText";
 // Gap messages and flags from the server, in the one non-failure warning tone.
 export function KpiChips({ result }: { result: KpiResult }) {
   const { t } = useTranslation("kpi");
-  const theme = useTheme();
   if (result.gaps.length === 0 && result.flags.length === 0) return null;
-  const tone = theme.custom.status.inconclusive;
-  const sx = { bgcolor: tone.bg, color: tone.text, border: `1px solid ${tone.border}`, fontSize: 12 };
   return (
     <Stack component="span" direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-      {result.gaps.map((g) => <Chip component="span" key={g.code} size="small" label={g.message} sx={sx} />)}
-      {result.flags.map((f) => <Chip component="span" key={f} size="small" label={flagLabel(f, t)} sx={sx} />)}
+      {result.gaps.map((g) => <ToneBadge key={g.code} tone="inconclusive" label={g.message} wrap />)}
+      {result.flags.map((f) => <ToneBadge key={f} tone="inconclusive" label={flagLabel(f, t)} wrap />)}
     </Stack>
   );
 }
@@ -73,7 +72,6 @@ export function KpiTile({ entry, definition, onOpenRecords }: KpiTileProps) {
           valueSize: view.kind === "noData" ? "text" : "number",
           muted: isMuted,
           tone: view.kind === "value" && !view.muted ? "purple" : undefined,
-          ariaLabel: t("tile.openRecords", { name, value: label }),
           tooltip: definition ? kpiDefinition(t, definition.key, definition.definition) : undefined,
           onClick: () => onOpenRecords(entry.key),
           footer: (
@@ -89,6 +87,8 @@ export function KpiTile({ entry, definition, onOpenRecords }: KpiTileProps) {
                 <Text sx={{ fontSize: 12, color: "text.secondary" }}>{formatPrior(entry.unit, result.prior, t)}</Text>
               )}
               <KpiChips result={result} />
+              {/* The button is named by what it shows; this adds what it does. */}
+              <Text sx={visuallyHidden}>{t("tile.showRecords")}</Text>
             </Stack>
           )
         }

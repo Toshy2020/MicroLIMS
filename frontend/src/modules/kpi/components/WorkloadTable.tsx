@@ -1,8 +1,12 @@
 import { useMemo, useState } from "react";
 import {
-  Alert, Button, Chip, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TableSortLabel, Typography, useTheme
+  Alert, Button, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, TableSortLabel, Typography
 } from "@mui/material";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { SectionTitle } from "../../../components/SectionTitle";
+import { ToneBadge } from "../../../components/StatusBadge";
+import type { StatusTone } from "../../../theme/statusTokens";
 import type { AnalystWorkload, AnalystWorkloadRow } from "../types/workloadTypes";
 import { formatRatio, formatUnits, sortByName } from "../utils/kpiFormat";
 import { useTranslation } from "../../../i18n";
@@ -10,6 +14,9 @@ import { useTranslation } from "../../../i18n";
 type SortKey =
   | "capacityUnits" | "deliveredUnits" | "utilisation" | "openUnits"
   | "forwardLoad" | "weightedOnTime" | "weightedRightFirstTime";
+
+const WARN: StatusTone = "inconclusive";
+const INFO: StatusTone = "info";
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "capacityUnits", label: "workload.columns.capacityUnits" },
@@ -39,12 +46,12 @@ interface WorkloadTableProps {
   data: AnalystWorkload | null;
   loading: boolean;
   error: string | null;
+  onRetry?(): void;
   onOpenTests(userId: number): void;
 }
 
-export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTableProps) {
+export function WorkloadTable({ data, loading, error, onRetry, onOpenTests }: WorkloadTableProps) {
   const { t } = useTranslation("kpi");
-  const theme = useTheme();
   // Held in state only: an explicit sort is a look at the data, not a saved preference.
   const [sort, setSort] = useState<Sort>(null);
 
@@ -58,11 +65,7 @@ export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTab
 
   if (!data && !loading && !error) return null;
 
-  const amber = theme.custom.status.inconclusive;
-  const info = theme.custom.status.info;
-  const chip = (label: string, tone: { bg: string; text: string; border: string }, ml = 0) => (
-    <Chip key={label} size="small" label={label} sx={{ ml, bgcolor: tone.bg, color: tone.text, border: `1px solid ${tone.border}`, fontSize: 12 }} />
-  );
+  const badge = (label: string, tone: StatusTone) => <ToneBadge key={label} tone={tone} label={label} wrap />;
 
   const cell = (r: AnalystWorkloadRow, key: SortKey) => {
     switch (key) {
@@ -81,14 +84,14 @@ export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTab
         return (
           <>
             {formatRatio(r.utilisation)}
-            {r.utilisationCheckProfile && chip(t("workload.checkProfile"), info, 0.5)}
+            {r.utilisationCheckProfile && <> {badge(t("workload.checkProfile"), INFO)}</>}
           </>
         );
       case "forwardLoad":
         return (
           <>
             {formatRatio(r.forwardLoad)}
-            {r.forwardLoadOverCapacity && chip(t("workload.overCapacity"), amber, 0.5)}
+            {r.forwardLoadOverCapacity && <> {badge(t("workload.overCapacity"), WARN)}</>}
           </>
         );
       case "weightedOnTime": return formatRatio(r.weightedOnTime);
@@ -98,13 +101,13 @@ export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTab
 
   return (
     <Paper component="section" aria-label={t("workload.title")} sx={{ p: 2, mb: 3 }}>
-      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>{t("workload.title")}</Typography>
+      <SectionTitle flush>{t("workload.title")}</SectionTitle>
       <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 1.5 }}>
         {t("workload.intro")}
       </Typography>
 
       {loading && <LinearProgress sx={{ mb: 1 }} />}
-      {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+      {error && <LoadErrorAlert message={error} onRetry={onRetry} sx={{ mb: 1 }} />}
 
       {data && (
         <Stack spacing={1}>
@@ -114,16 +117,16 @@ export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTab
           )}
           {(data.unassignedOpenTests > 0 || data.gaps.length > 0) && (
             <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-              {data.unassignedOpenTests > 0 && chip(t("workload.unassigned", { count: data.unassignedOpenTests }), amber)}
-              {data.gaps.map((g) => chip(g.message, amber))}
+              {data.unassignedOpenTests > 0 && badge(t("workload.unassigned", { count: data.unassignedOpenTests }), WARN)}
+              {data.gaps.map((g) => badge(g.message, WARN))}
             </Stack>
           )}
 
           {rows.length === 0 ? (
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("workload.noAnalysts")}</Typography>
           ) : (
-            <TableContainer>
-              <Table size="small">
+            <TableContainer role="region" aria-label={t("workload.tableLabel")} tabIndex={0}>
+              <Table size="small" aria-label={t("workload.tableLabel")} sx={{ "& .MuiTableCell-root": { px: 1 }, "& .MuiTableCell-head": { whiteSpace: "normal", verticalAlign: "bottom" } }}>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t("workload.analyst")}</TableCell>
@@ -149,17 +152,17 @@ export function WorkloadTable({ data, loading, error, onOpenTests }: WorkloadTab
                           size="small"
                           onClick={() => onOpenTests(r.userId)}
                           aria-label={t("workload.showTestsFor", { name: r.fullName })}
-                          sx={{ textTransform: "none", fontWeight: 600 }}
+                          sx={{ textTransform: "none", fontWeight: 600, textAlign: "start", justifyContent: "flex-start", minWidth: 110 }}
                         >
                           {r.fullName}
                         </Button>
                       </TableCell>
                       {COLUMNS.map((c) => <TableCell key={c.key} align="right">{cell(r, c.key)}</TableCell>)}
                       <TableCell>
-                        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                          {r.unweightedTests > 0 && chip(t("workload.unweightedDelivered", { count: r.unweightedTests }), amber)}
-                          {r.unweightedOpenTests > 0 && chip(t("workload.unweightedOpen", { count: r.unweightedOpenTests }), amber)}
-                          {r.testsOnDefaultTarget > 0 && chip(t("workload.onDefaultTarget", { count: r.testsOnDefaultTarget }), amber)}
+                        <Stack useFlexGap sx={{ alignItems: "flex-start", gap: 0.5, minWidth: 120 }}>
+                          {r.unweightedTests > 0 && badge(t("workload.unweightedDelivered", { count: r.unweightedTests }), WARN)}
+                          {r.unweightedOpenTests > 0 && badge(t("workload.unweightedOpen", { count: r.unweightedOpenTests }), WARN)}
+                          {r.testsOnDefaultTarget > 0 && badge(t("workload.onDefaultTarget", { count: r.testsOnDefaultTarget }), WARN)}
                         </Stack>
                       </TableCell>
                     </TableRow>

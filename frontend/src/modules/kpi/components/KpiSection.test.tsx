@@ -143,7 +143,7 @@ describe("KpiSection", () => {
 
   it("opens the records for a panel's key", async () => {
     const onOpen = renderSection([entry({ key: "stage-tat", name: "Stage turnaround" })]);
-    await userEvent.click(screen.getByRole("button", { name: "Show records for Stage turnaround" }));
+    await userEvent.click(screen.getByRole("button", { name: "Records for Stage turnaround" }));
     expect(onOpen).toHaveBeenCalledWith("stage-tat");
   });
 

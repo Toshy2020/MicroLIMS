@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Collapse,
   FormControlLabel,
@@ -13,12 +12,17 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography
 } from "@mui/material";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
+import { visuallyHidden } from "@mui/utils";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { MetaBadge, ToneBadge } from "../../../components/StatusBadge";
+import type { StatusTone } from "../../../theme/statusTokens";
 import { useHasPermission } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { useWorkflowProfiles } from "../hooks/useWorkflowProfiles";
@@ -43,10 +47,10 @@ const COVERAGE_LABEL: Record<ProfileCoverage, string> = {
   Partial: "coverage.partial",
   NeedsConfiguration: "coverage.needsConfiguration"
 };
-const COVERAGE_COLOR: Record<ProfileCoverage, "success" | "warning" | "default"> = {
-  Configured: "success",
-  Partial: "warning",
-  NeedsConfiguration: "default"
+const COVERAGE_TONE: Record<ProfileCoverage, StatusTone> = {
+  Configured: "notDetected",
+  Partial: "inconclusive",
+  NeedsConfiguration: "pending"
 };
 
 
@@ -96,39 +100,31 @@ export function WorkflowProfilesPanel() {
         {t("profiles.intro")}
       </Typography>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
+      {error && <LoadErrorAlert message={error} onRetry={() => void reload()} sx={{ mb: 2 }} />}
       {loading && !overview && <CircularProgress size={24} />}
 
       {hasGaps && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 2 }}
-          action={
-            <FormControlLabel
-              control={<Switch size="small" checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} />}
-              label={t("profiles.needsConfigurationOnly")}
-            />
-          }
-        >
-          {gaps.join(", ")}
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          <Box>{gaps.join(", ")}</Box>
+          <FormControlLabel
+            control={<Switch size="small" checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} />}
+            label={t("profiles.needsConfigurationOnly")}
+          />
         </Alert>
       )}
 
       {overview && (
-        <Table size="small">
+        <TableContainer role="region" aria-label={t("profiles.tableLabel")} tabIndex={0} sx={{ position: "relative" }}>
+        <Table size="small" aria-label={t("profiles.tableLabel")}>
           <TableHead>
             <TableRow>
-              <TableCell />
+              <TableCell><Box component="span" sx={visuallyHidden}>{t("profiles.columns.tests")}</Box></TableCell>
               <TableCell>{t("profiles.columns.workflowType")}</TableCell>
               <TableCell align="right">{t("profiles.columns.workUnits")}</TableCell>
               <TableCell align="right">{t("profiles.columns.target")}</TableCell>
               <TableCell>{t("profiles.columns.lastChange")}</TableCell>
               <TableCell>{t("profiles.columns.status")}</TableCell>
-              <TableCell />
+              <TableCell><Box component="span" sx={visuallyHidden}>{t("profiles.columns.actions")}</Box></TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -139,7 +135,7 @@ export function WorkflowProfilesPanel() {
                 <Fragment key={row.workflowType}>
                   <TableRow hover>
                     <TableCell padding="checkbox">
-                      <IconButton size="small" aria-label={t("profiles.showTestsFor", { name: label })} onClick={() => toggle(row.workflowType)}>
+                      <IconButton size="small" aria-label={t("profiles.showTestsFor", { name: label })} aria-expanded={open} onClick={() => toggle(row.workflowType)}>
                         {open ? <KeyboardArrowDownIcon /> : <KeyboardArrowRightIcon />}
                       </IconButton>
                     </TableCell>
@@ -160,10 +156,8 @@ export function WorkflowProfilesPanel() {
                     </TableCell>
                     <TableCell>
                       <Stack direction="row" spacing={0.5}>
-                        <Chip size="small" label={t(COVERAGE_LABEL[row.coverage])} color={COVERAGE_COLOR[row.coverage]} />
-                        {row.draftCount > 0 && (
-                          <Chip size="small" variant="outlined" label={t("profiles.draftCount", { count: row.draftCount })} />
-                        )}
+                        <ToneBadge tone={COVERAGE_TONE[row.coverage]} label={t(COVERAGE_LABEL[row.coverage])} />
+                        {row.draftCount > 0 && <MetaBadge label={t("profiles.draftCount", { count: row.draftCount })} />}
                       </Stack>
                     </TableCell>
                     <TableCell align="right">
@@ -180,7 +174,7 @@ export function WorkflowProfilesPanel() {
                   <TableRow>
                     <TableCell colSpan={7} sx={{ py: 0, borderBottom: open ? undefined : "none" }}>
                       <Collapse in={open} unmountOnExit>
-                        <Table size="small" sx={{ my: 1 }}>
+                        <Table size="small" sx={{ my: 1 }} aria-label={t("profiles.testsOf", { name: label })}>
                           <TableHead>
                             <TableRow>
                               <TableCell>{t("profiles.columns.test")}</TableCell>
@@ -188,7 +182,7 @@ export function WorkflowProfilesPanel() {
                               <TableCell align="right">{t("profiles.columns.workUnits")}</TableCell>
                               <TableCell align="right">{t("profiles.columns.target")}</TableCell>
                               <TableCell>{t("profiles.columns.status")}</TableCell>
-                              <TableCell />
+                              <TableCell><Box component="span" sx={visuallyHidden}>{t("profiles.columns.actions")}</Box></TableCell>
                             </TableRow>
                           </TableHead>
                           <TableBody>
@@ -200,8 +194,8 @@ export function WorkflowProfilesPanel() {
                                 <TableCell align="right">{value(test.effectiveTargetAnalystDays)}</TableCell>
                                 <TableCell>
                                   <Stack direction="row" spacing={0.5}>
-                                    <Chip size="small" label={t(COVERAGE_LABEL[test.coverage])} color={COVERAGE_COLOR[test.coverage]} />
-                                    {test.hasOverride && <Chip size="small" variant="outlined" label={t("profiles.override")} />}
+                                    <ToneBadge tone={COVERAGE_TONE[test.coverage]} label={t(COVERAGE_LABEL[test.coverage])} />
+                                    {test.hasOverride && <MetaBadge label={t("profiles.override")} />}
                                   </Stack>
                                 </TableCell>
                                 <TableCell align="right">
@@ -241,6 +235,7 @@ export function WorkflowProfilesPanel() {
             })}
           </TableBody>
         </Table>
+        </TableContainer>
       )}
 
       {adding && (

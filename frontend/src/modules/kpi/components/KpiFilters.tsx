@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, CircularProgress, MenuItem, Paper, Stack, TextField } from "@mui/material";
+import { Button, CircularProgress, MenuItem, Paper, Stack, TextField } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import TuneIcon from "@mui/icons-material/Tune";
@@ -8,6 +8,7 @@ import { CATEGORY_LABELS } from "../../reports/services/OverviewService";
 import { filtersError } from "../utils/kpiFilters";
 import type { KpiFiltersValue } from "../utils/kpiFilters";
 import { DateField } from "../../../components/DateField";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
 
 interface KpiFiltersProps {
@@ -31,9 +32,11 @@ export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles,
   const [from, setFrom] = useState(value.from);
   const [to, setTo] = useState(value.to);
   const dateError = filtersError({ from, to });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
+    setOptionsFailed(false);
     ReportingService.getFilterOptions()
       .then((o) => {
         if (live && o) {
@@ -46,7 +49,7 @@ export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles,
       })
       .catch(() => { if (live) setOptionsFailed(true); });
     return () => { live = false; };
-  }, []);
+  }, [attempt]);
 
   const changeDates = (nextFrom: string, nextTo: string) => {
     setFrom(nextFrom);
@@ -101,9 +104,7 @@ export function KpiFilters({ value, onChange, onOpenDefinitions, onOpenProfiles,
         </Stack>
       </Stack>
       {optionsFailed && (
-        <Alert severity="error" sx={{ mt: 1.5 }}>
-          {t("filters.optionsFailed")}
-        </Alert>
+        <LoadErrorAlert message={t("filters.optionsFailed")} onRetry={() => setAttempt((n) => n + 1)} sx={{ mt: 1.5 }} />
       )}
     </Paper>
   );

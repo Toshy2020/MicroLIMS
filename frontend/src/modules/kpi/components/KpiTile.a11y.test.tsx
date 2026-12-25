@@ -10,7 +10,7 @@ import { KpiTile } from "./KpiTile";
 afterEach(cleanup);
 
 describe("KpiTile accessibility and HTML validity", () => {
-  it("uses span-only HTML inside the button, links n/prior/chips via aria-describedby, and sets title for Tooltip describeChild", () => {
+  it("uses span-only HTML inside the button, is named by its visible text, and sets title for Tooltip describeChild", () => {
     const definition: KpiDefinition = {
       key: "sample-tat",
       name: "Sample TAT",
@@ -38,14 +38,13 @@ describe("KpiTile accessibility and HTML validity", () => {
       </ThemeProvider>
     );
 
-    const btn = screen.getByRole("button", { name: /^Sample TAT: 4\.2 days\. Show records$/ });
+    const btn = screen.getByRole("button", { name: /^Sample TAT\s*4\.2 days.*Show records$/ });
     expect(btn.querySelectorAll("div, p")).toHaveLength(0);
     expect(btn.getAttribute("title")).toBe("Days from receipt to approval.");
-    const desc = document.getElementById(btn.getAttribute("aria-describedby") ?? "");
-    expect(desc?.textContent).toContain("n = 31");
-    expect(desc?.textContent).toContain("Prior period: 5.0 days (n=20)");
-    expect(desc?.textContent).toContain("12 tests unweighted");
-    expect(desc?.textContent).toContain("Adverse trend");
+    expect(btn.textContent).toContain("n = 31");
+    expect(btn.textContent).toContain("Prior period: 5.0 days (n=20)");
+    expect(btn.textContent).toContain("12 tests unweighted");
+    expect(btn.textContent).toContain("Adverse trend");
   });
 
   it("renders No data at 20px with text.secondary color", () => {

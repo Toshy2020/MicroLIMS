@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, Grid, LinearProgress, Typography } from "@mui/material";
+import { Box, Grid, LinearProgress, Typography } from "@mui/material";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useHasPermission } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { kpiDashboardService } from "../services/kpiDashboardService";
@@ -99,9 +100,7 @@ export function KpiPerformanceTab() {
 
       {dash.loading && <LinearProgress sx={{ mb: 1 }} />}
       {dash.error && (
-        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void dash.reload()}>{t("performance.retry")}</Button>}>
-          {dash.error}
-        </Alert>
+        <LoadErrorAlert message={dash.error} onRetry={() => void dash.reload()} sx={{ mb: 2 }} />
       )}
 
       {dash.data && (
@@ -125,7 +124,7 @@ export function KpiPerformanceTab() {
       )}
 
       {/* The workload block has its own request and its own error: a refusal here must not blank the tiles above. */}
-      <WorkloadTable data={workload.data} loading={workload.loading} error={workload.error} onOpenTests={openTests} />
+      <WorkloadTable data={workload.data} loading={workload.loading} error={workload.error} onRetry={() => void workload.reload()} onOpenTests={openTests} />
 
       <DefinitionsDrawer open={definitionsOpen} onClose={() => setDefinitionsOpen(false)} from={filters.from} to={filters.to} />
       <WorkflowProfilesDialog open={profilesOpen} onClose={() => setProfilesOpen(false)} />

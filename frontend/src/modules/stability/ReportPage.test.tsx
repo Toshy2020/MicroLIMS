@@ -21,7 +21,7 @@ it("manifests each issued report signature with printed name, UTC time and serve
   renderStability(<ReportPage />, ["Stability.Approve"]);
   expect(await screen.findByText("Rina Read")).toBeTruthy();
   expect(screen.getByText("Sam Section")).toBeTruthy();
-  expect(screen.getAllByText("2036-09-08 10:15:00 UTC", { selector: "time" })).toHaveLength(2);
+  expect(screen.getAllByText("08 Sept 2036, 10:15:00 UTC", { selector: "time" })).toHaveLength(2);
   expect(screen.getByText(/Report approved for issue/u)).toBeTruthy();
   expect(screen.getByText(/Conclusion signed/u)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Approve report" })).toBeNull();
@@ -106,4 +106,17 @@ it("runs the draft, conclusion signature, and independent approval flow with ser
   await user.type(within(dialog).getByLabelText("Password", { exact: false }), "rd-secret");
   await user.click(within(dialog).getByRole("button", { name: "Sign" }));
   expect(approveReport).toHaveBeenCalledWith(42, 4, "rd-secret");
+});
+
+it("shows the trend of every test of the signed record without a choice", async () => {
+  const trend = (batch: string) => ({
+    points: [{ batch, condition: "25/60", months: 0, limitSetId: 4, parameter: null, unit: "%", value: 99 }], limits: []
+  });
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: { ...emptySnapshot, trends: { ASSAY: trend("LOT-01"), WATER: trend("LOT-02") } }
+  });
+  renderStability(<ReportPage />, ["Stability.View"]);
+  expect(await screen.findByRole("heading", { name: /ASSAY/u })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /WATER/u })).toBeTruthy();
 });

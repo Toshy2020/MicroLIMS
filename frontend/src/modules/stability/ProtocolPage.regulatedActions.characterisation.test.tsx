@@ -129,6 +129,10 @@ const draftAmendment: Amendment = {
   version: 7
 };
 
+// Sections of the study page are tabs; each check opens the one that holds its content.
+const openTab = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(await screen.findByRole("tab", { name }));
+
 it("protocol author signs with server meaning, paste, pending state, keeps 60s 400 refusal, and updates status on 200", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter(detail);
@@ -218,6 +222,7 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const net3 = installAdapter(amendMissingAuth);
   const r3 = renderPage(["Stability.View", "Stability.Manage"], 12);
   await waitFor(() => expect(net3.gets).toContain("/stability/protocols/42"));
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
   const sig3 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(sig3.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
@@ -236,6 +241,7 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const net4 = installAdapter(amendMissingApp);
   renderPage(["Stability.View", "Stability.Approve"], 12);
   await waitFor(() => expect(net4.gets).toContain("/stability/protocols/42"));
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Approve amendment" }));
   const sig4 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(sig4.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
@@ -252,6 +258,7 @@ it("GMP RISK (pinned): UI hides protocol & amendment approve/return for same aut
   };
   const net = installAdapter(selfProtocol);
   renderPage(["Stability.View", "Stability.Approve"], 12);
+  await openTab(userEvent.setup(), "Amendments and signatures");
   const notices = await screen.findAllByText("A different signer must approve this record.");
   expect(notices).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Approve protocol" })).toBeNull();
@@ -568,28 +575,32 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   const { unmount } = renderPage(["Stability.View", "Stability.Manage", "Stability.Approve"], 12);
 
   // Near-midnight UTC recorded signatures: assert signer, UTC time, and meaning together per entry
+  await openTab(user, "Amendments and signatures");
   await screen.findByText("Sam Author");
   const sigSection = screen.getByRole("heading", { name: "Signatures" }).parentElement?.nextElementSibling;
   expect(sigSection).toBeTruthy();
   const sigEntries = within(sigSection as HTMLElement).getAllByRole("listitem");
   expect(sigEntries).toHaveLength(4);
   expect(within(sigEntries[0]).getByText("Sam Author")).toBeTruthy();
-  expect(within(sigEntries[0]).getByText("2026-07-01 23:59:10 UTC")).toBeTruthy();
+  expect(within(sigEntries[0]).getByText("01 Jul 2026, 23:59:10 UTC")).toBeTruthy();
   expect(within(sigEntries[0]).getByText(/Server author statement/)).toBeTruthy();
   expect(within(sigEntries[1]).getByText("Rina Approver")).toBeTruthy();
-  expect(within(sigEntries[1]).getByText("2026-07-01 23:59:20 UTC")).toBeTruthy();
+  expect(within(sigEntries[1]).getByText("01 Jul 2026, 23:59:20 UTC")).toBeTruthy();
   expect(within(sigEntries[1]).getByText(/Server approval statement/)).toBeTruthy();
   expect(within(sigEntries[2]).getByText("Alex AmendAuthor")).toBeTruthy();
-  expect(within(sigEntries[2]).getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(within(sigEntries[2]).getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(within(sigEntries[2]).getByText(/Server amendment author statement/)).toBeTruthy();
   expect(within(sigEntries[3]).getByText("Pat AmendApprover")).toBeTruthy();
-  expect(within(sigEntries[3]).getByText("2026-07-02 00:00:10 UTC")).toBeTruthy();
+  expect(within(sigEntries[3]).getByText("02 Jul 2026, 00:00:10 UTC")).toBeTruthy();
   expect(within(sigEntries[3]).getByText(/Server amendment approval statement/)).toBeTruthy();
-  expect(screen.getByText(/Batch recalled · 2026-07-01 23:59:45 UTC/)).toBeTruthy();
+  await openTab(user, "Study design");
+  expect(screen.getByText(/Batch recalled · 01 Jul 2026, 23:59:45 UTC/)).toBeTruthy();
 
+  await openTab(user, "Study design");
   // Rule 3.1: ProtocolOverview sequence columns + per-column ResultsGrid cells (0 months vs 6 months)
   expect(screen.getByRole("row", { name: /1 ASSAY Assay 95\.0-105\.0 % %/i })).toBeTruthy();
   expect(screen.getByRole("row", { name: /2 ASSAY Assay 90\.0-110\.0 % %/i })).toBeTruthy();
+  await openTab(user, "Results and trends");
   const gridSection = await screen.findByRole("region", { name: "LOT-01 / 25 C / 60% RH / Blister" });
   const gridHeaders = within(gridSection).getAllByRole("columnheader").map((h) => h.textContent);
   expect(gridHeaders).toEqual(["Test", "0 M", "3 M", "6 M"]);
@@ -602,6 +613,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   expect(within(gridCells[3]).getByText(/92\.1 %/)).toBeTruthy();
   expect(within(gridCells[3]).getByText("Limit: 90.0–110.0 %")).toBeTruthy();
 
+  await openTab(user, "Amendments and signatures");
   // Edit existing draft amendment 9 (ProtocolPage.tsx:234) -> PUT only, refreshes server version & reason
   await user.click(screen.getByRole("button", { name: "Edit amendment" }));
   const editAmendDlg = within(await screen.findByRole("dialog", { name: "Edit amendment" }));
@@ -623,6 +635,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   expect(await screen.findByText("Server updated amendment 9")).toBeTruthy();
 
   // Author amendment 9 (version 8): signed 400 refusal kept 60s -> retry -> 200 preserving authoredByUserId: 12
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
   const sigAuth = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(sigAuth.getByRole("alert").textContent).toBe("Server amendment author statement");
@@ -719,6 +732,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   // Independent actor (99 !== 12 and 99 !== 81): approve amendment 10 and return amendment 9 -> 200
   const netIndep = installAdapter({ ...withAmendments, amendments: [approvedLimitAmend, authoredAmend9Self, amend10Authored] }, resultsWithTwoLimitSets);
   renderPage(["Stability.View", "Stability.Manage", "Stability.Approve"], 99);
+  await openTab(user, "Amendments and signatures");
   const indepRow10 = await screen.findByRole("row", { name: /3 Update limit/i });
   await user.click(within(indepRow10).getByRole("button", { name: "Approve amendment" }));
   const sigIndepApp = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));

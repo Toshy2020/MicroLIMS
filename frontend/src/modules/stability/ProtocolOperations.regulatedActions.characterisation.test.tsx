@@ -117,6 +117,10 @@ function renderProtocol(permissions: string[], actorId = 41) {
   );
 }
 
+// Sections of the study page are tabs; each check opens the one that holds its content.
+const openTab = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(await screen.findByRole("tab", { name }));
+
 it("GMP RISK (pinned): return dialog via ProtocolPage sends untrimmed comment with If-Match, checks pending, keeps 60s refusal, and updates status on 200", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter({ detail: protocolDetail });
@@ -287,7 +291,8 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
     data: { id: 2, protocolId: 77, batchId: 5, studyConditionId: null, reason: "batch stop", signatureId: 10, stoppedAtUtc: "2026-07-02T00:01:00Z" }
   });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByText(/batch stop · 2026-07-02 00:01:00 UTC/)).toBeTruthy();
+  await openTab(user, "Study design");
+  expect(await screen.findByText(/batch stop · 02 Jul 2026, 00:01:00 UTC/)).toBeTruthy();
   unmountBatch();
 
   // Condition scope
@@ -316,7 +321,8 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
     data: { id: 3, protocolId: 77, batchId: null, studyConditionId: 9, reason: "condition stop", signatureId: 11, stoppedAtUtc: "2026-07-02T00:02:00Z" }
   });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByText(/condition stop · 2026-07-02 00:02:00 UTC/)).toBeTruthy();
+  await openTab(user, "Study design");
+  expect(await screen.findByText(/condition stop · 02 Jul 2026, 00:02:00 UTC/)).toBeTruthy();
 });
 
 it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + password, keeps 60s 400 refusal, and refreshes inventory on 200", async () => {
@@ -347,6 +353,7 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
     inventory: tzInventory
   });
   const { unmount } = renderProtocol(["Stability.View", "Stability.Manage"], 41);
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Link release sample at time zero" }));
   const missingDlg = within(await screen.findByRole("dialog", { name: "Link release sample at time zero" }));
   await user.type(missingDlg.getByLabelText(/Approved release sample ID/i), "555");
@@ -360,6 +367,7 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
 
   const net = installAdapter({ detail: protocolDetail, inventory: tzInventory });
   renderProtocol(["Stability.View", "Stability.Manage"], 41);
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Link release sample at time zero" }));
   const form = within(await screen.findByRole("dialog", { name: "Link release sample at time zero" }));
   await user.type(form.getByLabelText(/Approved release sample ID/i), "555");
@@ -412,6 +420,7 @@ it("assign chamber via ProtocolPage sends exact POST with If-Match, keeps 60s 40
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderProtocol(["Stability.View", "Stability.Manage"], 41);
 
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Assign chamber" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Assign chamber" }));
   await user.selectOptions(dialog.getByLabelText(/^Chamber/i), "10");
@@ -445,6 +454,7 @@ it("assign chamber via ProtocolPage sends exact POST with If-Match, keeps 60s 40
   });
   net.pending[1].resolve(200, { data: { id: 1, equipmentId: 10, storageConditionId: 20, fromUtc: "2036-09-01T00:00:00Z", toUtc: null, equipmentVersion: 4 } });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Assign chamber" }));
   const refreshedDlg = within(await screen.findByRole("dialog", { name: "Assign chamber" }));
   expect(refreshedDlg.getByRole("option", { name: "CH-1 · Assigned 25C/60RH" })).toBeTruthy();
@@ -476,6 +486,7 @@ it("GMP RISK (pinned): move units via ProtocolPage sends untrimmed reason with I
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderProtocol(["Stability.View", "Stability.Pull"], 41);
 
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Move units" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Move units" }));
   await user.selectOptions(dialog.getByLabelText(/Source chamber/i), "10");

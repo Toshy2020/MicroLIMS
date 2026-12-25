@@ -851,18 +851,6 @@
     "filters": []
   },
   {
-    "key": "stability.trend",
-    "title": "Stability trend readings",
-    "idColumn": "batch",
-    "columns": [
-      { "key": "batch", "label": "Batch", "defaultVisible": true },
-      { "key": "months", "label": "Months", "defaultVisible": true },
-      { "key": "value", "label": "Value", "defaultVisible": true },
-      { "key": "unit", "label": "Unit", "defaultVisible": true }
-    ],
-    "filters": []
-  },
-  {
     "key": "erp.messages",
     "title": "ERP Messages",
     "idColumn": "id",

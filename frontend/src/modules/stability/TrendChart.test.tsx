@@ -2,9 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { PropsWithChildren } from "react";
 import { screen } from "@testing-library/react";
 import { TrendChart } from "./TrendChart";
+import type { ResultGrid } from "../../services/stabilityService";
 import { renderStability } from "./testFixtures";
 
-type LineProps = { name: string; data: { months: number; value: number }[] };
+type LineProps = { name: string; data: { months: number; value: number }[]; type?: string; connectNulls?: boolean };
 type BoundProps = { y: number; label: { value: string } };
 const { line, bound } = vi.hoisted(() => ({ line: vi.fn<(props: LineProps) => void>(), bound: vi.fn<(props: BoundProps) => void>() }));
 // Recharts measures a browser layout. Keep the application chart components real and assert
@@ -66,4 +67,33 @@ it("matches limits when unit/parameter are empty or null on bare numeric results
 it("renders the empty state when there are no numeric points", () => {
   renderStability(<TrendChart trend={{ points: [], limits: [] }} />);
   expect(screen.getByText("No numeric reported results for this test.")).toBeTruthy();
+});
+
+const point = (months: number, value: number) =>
+  ({ batch: "L1", condition: "25/60", months, limitSetId: 4, parameter: "Assay", unit: "%", value });
+// Months 0, 3 and 6 are time points of the condition; the test is scheduled only at the given ones.
+function plan(scheduledIds: number[]): ResultGrid {
+  return { batch: "L1", batchId: 1, condition: "25/60", studyConditionId: 2,
+    columns: [0, 3, 6].map((months, i) => ({ timePointId: i + 1, months, pullId: null, pullStatus: null })),
+    rows: [{ testCode: "ASSAY", testName: "Assay", cells: scheduledIds.map(timePointId => ({
+      timePointId, pullId: null, pullStatus: null, sampleId: null, limitSetId: null, resultStatus: null, oosId: null, oosNumber: null,
+      oosConclusion: null, oosUnderInvestigation: false, reportableRetestSignature: null, values: []
+    })) }] };
+}
+
+it("leaves a gap, not a joined line, at a time point where the test is scheduled but has no value", () => {
+  renderStability(<TrendChart test="ASSAY" trend={{ points: [point(0, 100), point(6, 98)], limits: [] }} grids={[plan([1, 2, 3])]} />);
+  expect(line.mock.calls[0][0]).toMatchObject({
+    data: [{ months: 0, value: 100 }, { months: 3, value: null }, { months: 6, value: 98 }], connectNulls: false, type: "linear"
+  });
+});
+
+it("does not stretch the axis to time points before the first or after the last value", () => {
+  renderStability(<TrendChart test="ASSAY" trend={{ points: [point(3, 99)], limits: [] }} grids={[plan([1, 2, 3])]} />);
+  expect(line.mock.calls[0][0].data).toEqual([{ months: 3, value: 99 }]);
+});
+
+it("shows no gap at a time point where the test is not scheduled", () => {
+  renderStability(<TrendChart test="ASSAY" trend={{ points: [point(0, 100), point(6, 98)], limits: [] }} grids={[plan([1, 3])]} />);
+  expect(line.mock.calls[0][0].data).toEqual([{ months: 0, value: 100 }, { months: 6, value: 98 }]);
 });

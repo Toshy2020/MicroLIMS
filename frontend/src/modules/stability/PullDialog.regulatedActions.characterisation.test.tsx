@@ -155,9 +155,10 @@ it("gates early pull and expired calibration without manage permission through P
   const earlyDlg = within(await screen.findByRole("dialog"));
   expect(earlyDlg.getByText("The pull is unavailable until the window opens.")).toBeTruthy();
   expect(earlyDlg.getByText("2036-09-08 to 2036-09-10")).toBeTruthy();
-  await user.selectOptions(earlyDlg.getByRole("combobox", { name: /^Chamber/i }), "24");
-  await user.type(earlyDlg.getByRole("spinbutton", { name: /Units taken/i }), "2");
-  expect(earlyDlg.getByRole("button", { name: "Record pull" })).toHaveProperty("disabled", true);
+  // Nothing can be entered or sent before the window opens.
+  expect(earlyDlg.queryByRole("combobox")).toBeNull();
+  expect(earlyDlg.queryByRole("spinbutton")).toBeNull();
+  expect(earlyDlg.queryByRole("button", { name: "Record pull" })).toBeNull();
   expect(earlyNet.requests).toEqual([]);
   unmount();
 

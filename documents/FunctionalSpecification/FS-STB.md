@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-STB |
 | Title | Stability study functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent, draft from D3 design |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-03 | AI coding agent | First draft from the approved D3 design. |
 | 0.2 | 2026-12-23 | AI coding agent | G89: a voided stability sample is replaced by a new pull or the time point is closed as missed (FS-STB-007, FS-STB-008, FS-STB-009). |
+| 0.3 | 2026-12-25 | AI coding agent | W5-3.4a: study page sections, batch and condition choice, lasting refusals and the draft editor (FS-STB-010). |
 
 ## Functions
 
@@ -80,6 +81,6 @@ When no replacement can be pulled for a voided sample (for example because no un
 
 ### FS-STB-010
 **Satisfies:** URS-STB-010
-**Function:** Authorized users can access the conditions register, study editor, placement and pull forms, results grid, trends, reports and stability identifiers on linked samples.
+**Function:** Authorized users can access the conditions register, study editor, placement and pull forms, results grid, trends, reports and stability identifiers on linked samples. The study page shows pulls, results and trends, study design, and amendments and signatures as separate sections; pulls and results show one batch and storage condition at a time, with problems of every placement listed above them. While records are reloaded after a change the page stays in place and its actions are unavailable. A refused action stays on screen until dismissed or retried. The draft editor asks before unsaved changes are left. Every entry window asks before typed entries are discarded. Windows for a pull, a replacement, a closed time point, a time-zero link and a move of units name the batch, storage condition and pack; those for one pull also name its time point, target date and window, and repeat them at the signature. A pull that cannot be recorded is shown read only with the reason from the server.
 **Code:** `frontend/src/modules/stability/`, `frontend/src/services/stabilityService.ts`, `backend/MicroLIMS.API/Controllers/Stability/`, `backend/MicroLIMS.Application/Services/Stability/StabilitySampleContext.cs`
 **Verified by:** OQ-STB-10 and FS-STB-010 automated tests

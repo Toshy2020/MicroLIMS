@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Alert, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Stack, TextField } from "@mui/material";
 import { useTranslation } from "../../i18n";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import type { Chamber, Pull, ReplaceVoidedInput } from "../../services/stabilityService";
-import { Choice, NumberField, numericStyle, StabilityForm } from "./StabilityFields";
+import { Choice, NumberField, StabilityForm } from "./StabilityFields";
+import type { Fact } from "./recordContext";
+import { factsText, RecordFacts } from "./recordContext";
 
 // The reason becomes part of a deviation; the server refuses a longer one (Stability.ReasonTooLong), so the field stops at the same limit.
 const REASON_LIMIT = 3000;
@@ -11,8 +13,8 @@ const REASON_LIMIT = 3000;
 // A pull whose sample was voided is replaced by a new pull of the same time point. The server decides whether a late
 // reason is needed (replaceNeedsLateReason) and whether the chamber calibration needs a justification; one password
 // signs every reason that applies, and a refusal keeps everything the user entered.
-export function ReplaceVoidedDialog({ pull, chambers, canManage, lateMeaning, justificationMeaning, onReplace, onClose }: {
-  pull: Pull; chambers: Chamber[]; canManage: boolean; lateMeaning: string; justificationMeaning: string;
+export function ReplaceVoidedDialog({ pull, facts, chambers, canManage, lateMeaning, justificationMeaning, onReplace, onClose }: {
+  pull: Pull; facts: Fact[]; chambers: Chamber[]; canManage: boolean; lateMeaning: string; justificationMeaning: string;
   onReplace: (input: ReplaceVoidedInput) => Promise<void>; onClose: () => void;
 }) {
   const { t } = useTranslation("stability");
@@ -29,7 +31,7 @@ export function ReplaceVoidedDialog({ pull, chambers, canManage, lateMeaning, ju
   const incomplete = !chamber || units === null || (late && !lateReason.trim()) || (expiryGate && !justification.trim());
   const statement = [late ? lateMeaning : null, expiryGate ? justificationMeaning : null].filter(Boolean).join(" ");
 
-  if (sign && chamber && units !== null) return <SignatureDialog open
+  if (sign && chamber && units !== null) return <SignatureDialog open context={factsText(facts)}
     meaningStatement={statement}
     onCancel={() => setSign(false)}
     onConfirm={password => onReplace({
@@ -38,14 +40,14 @@ export function ReplaceVoidedDialog({ pull, chambers, canManage, lateMeaning, ju
     })} />;
 
   return <StabilityForm title={t("replaceVoidedTitle")} close={onClose} submitLabel={needsSignature ? t("continue") : t("replaceVoided")}
-    disabled={incomplete || locked}
+    dirty={equipment !== "" || units !== null || lateReason !== "" || justification !== ""} disabled={incomplete || locked}
     submit={async () => {
       if (!chamber || units === null || incomplete || locked) return;
       if (needsSignature) setSign(true);
       else await onReplace({ equipmentId: chamber.id, unitsTaken: units });
     }}>
     <Stack spacing={2}>
-      <Typography sx={numericStyle}>{t("pullWindow", { from: pull.windowStart, to: pull.windowEnd })}</Typography>
+      <RecordFacts facts={facts} />
       {pull.retestSampleVoided && pull.voidedRetestReference
         ? <Alert severity="info">{t("replacesVoidedRetest", { sample: pull.voidedRetestReference })}</Alert>
         : pull.sampleReference && <Alert severity="info">{t("replacesVoided", { sample: pull.sampleReference })}</Alert>}
@@ -63,17 +65,18 @@ export function ReplaceVoidedDialog({ pull, chambers, canManage, lateMeaning, ju
 
 // No replacement can be pulled (for example no units are left): the time point is closed as missed. The reason is
 // entered first, then signed with the password; a refusal keeps the reason.
-export function CloseMissedDialog({ meaning, onClose, onConfirm }: {
-  meaning: string; onClose: () => void; onConfirm: (reason: string, password: string) => Promise<void>;
+export function CloseMissedDialog({ facts, meaning, onClose, onConfirm }: {
+  facts: Fact[]; meaning: string; onClose: () => void; onConfirm: (reason: string, password: string) => Promise<void>;
 }) {
   const { t } = useTranslation("stability");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState(false);
-  if (sign) return <SignatureDialog open focusCancel meaningStatement={meaning} onCancel={() => setSign(false)}
+  if (sign) return <SignatureDialog open focusCancel context={factsText(facts)} meaningStatement={meaning} onCancel={() => setSign(false)}
     onConfirm={password => onConfirm(reason.trim(), password)} />;
-  return <StabilityForm title={t("closeMissedTitle")} close={onClose} submitLabel={t("continue")} disabled={!reason.trim()}
+  return <StabilityForm title={t("closeMissedTitle")} close={onClose} submitLabel={t("continue")} dirty={reason !== ""} disabled={!reason.trim()}
     submit={async () => setSign(true)}>
     <Stack spacing={2}>
+      <RecordFacts facts={facts} />
       <Alert severity="warning">{t("closeMissedHelp")}</Alert>
       <TextField required multiline label={t("closeMissedReason")} value={reason} onChange={e => setReason(e.target.value)}
         helperText={t("reasonLimit", { max: REASON_LIMIT })} slotProps={{ htmlInput: { maxLength: REASON_LIMIT } }} />

@@ -1936,7 +1936,11 @@ status.
 2. Filter the list by the relevant search criteria.
 
 3. Open the protocol and check batches, conditions and due
-   pulls.
+   pulls. The study page has the tabs **Pulls**, **Results and
+   trends**, **Study design** and **Amendments and
+   signatures**. Choose the batch and condition on the first
+   two; problems in any batch or condition are listed above
+   the tabs.
 
 **The system checks:** The register uses `Stability.View`
 . The default role also has `Sections.ViewAll` for
@@ -2049,7 +2053,8 @@ Authored.
 **Before you start:** Have the current protocol and
 proposed schedule or limit changes.
 
-1. Open the amendment.
+1. Open the amendment under the **Amendments and
+   signatures** tab of the study.
 
 2. Compare it with approved limits and executed pulls.
 

@@ -13,6 +13,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
+// Sections of the study page are tabs; each check opens the one that holds its content.
+const openTab = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(await screen.findByRole("tab", { name }));
+
 it.each([
   ["Draft", "Stability.Manage", "Sign as author", "Server author statement", "author"],
   ["Authored", "Stability.Approve", "Approve protocol", "Server approval statement", "approve"]
@@ -57,6 +61,7 @@ it("drafts, saves, authors and approves an amendment with its own record version
     return updated;
   });
   renderStability(<ProtocolPage />, ["Stability.Manage", "Stability.Approve"]);
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "New amendment" }));
   let dialog = await screen.findByRole("dialog");
   await user.type(within(dialog).getByLabelText("Reason", { exact: false }), "End condition");
@@ -83,12 +88,14 @@ it("drafts, saves, authors and approves an amendment with its own record version
 
 it("shows a missed pull and links to its deviation", async () => {
   vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+  const user = userEvent.setup();
   vi.mocked(stabilityService.inventory).mockResolvedValue([{
     placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
     unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
     pulls: [{ ...pull, status: "Missed", canPullNow: false, pullBlockedReason: "Stability.PullWindowClosed", deviationRecordId: 44 }]
   }]);
   renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+  await openTab(user, "Pulls");
   expect(await screen.findByText("Missed")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open deviation" }).getAttribute("href")).toBe("/quality/44");
 });
@@ -122,16 +129,16 @@ it("shows loading skeletons, error recovery with retry, partial outage banner an
   const retryButtons = screen.getAllByRole("button", { name: "Retry" });
   await user.click(retryButtons[0]);
 
-  for (const emptyText of [
-    "No batches added.",
-    "No time points added.",
-    "No protocol limits recorded.",
-    "No signatures recorded.",
-    "No amendments recorded.",
-    "No units have been placed.",
-    "No stability results to show."
-  ]) {
-    expect(await screen.findByText(emptyText)).toBeTruthy();
+  for (const [tab, emptyTexts] of [
+    ["Study design", ["No batches added.", "No time points added.", "No protocol limits recorded."]],
+    ["Amendments and signatures", ["No signatures recorded.", "No amendments recorded."]],
+    ["Pulls", ["No units have been placed."]],
+    ["Results and trends", ["No stability results to show."]]
+  ] as const) {
+    await openTab(user, tab);
+    for (const emptyText of emptyTexts) {
+      expect(await screen.findByText(emptyText)).toBeTruthy();
+    }
   }
 });
 
@@ -148,6 +155,7 @@ it("shows the replace and close-as-missed buttons only when the server says so a
   vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: false, canCloseMissed: false }));
   const closeMissed = vi.spyOn(stabilityService, "closeMissed").mockResolvedValue({ ...pull, status: "Missed" });
   const view = renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await openTab(user, "Pulls");
   expect(await screen.findByText("Sample voided")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Replace voided sample" })).toBeNull();
   expect(screen.queryByRole("button", { name: "No replacement possible: close as missed" })).toBeNull();
@@ -155,6 +163,7 @@ it("shows the replace and close-as-missed buttons only when the server says so a
 
   vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: true, canCloseMissed: true }));
   renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await openTab(user, "Pulls");
   expect(await screen.findByRole("button", { name: "Replace voided sample" })).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "No replacement possible: close as missed" }));
   const dialog = await screen.findByRole("dialog");
@@ -167,11 +176,13 @@ it("shows the replace and close-as-missed buttons only when the server says so a
 });
 
 it("says which retest sample was voided and which pull replaced a voided pull", async () => {
+  const user = userEvent.setup();
   vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
   vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({
     sampleVoided: false, retestSampleVoided: true, voidedRetestReference: "S-77", isReplaced: true, replacedByPullId: 91
   }));
   renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+  await openTab(user, "Pulls");
   expect(await screen.findByText("Retest sample S-77 was voided, replaced by pull 91")).toBeTruthy();
 });
 
@@ -182,6 +193,7 @@ it("calls replace-voided for a voided pull and replace-time-zero for a voided ti
   const replaceTimeZero = vi.spyOn(stabilityService, "replaceTimeZero").mockResolvedValue({ ...pull, status: "LinkedTimeZero" });
   vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ canReplaceVoided: true }));
   const first = renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Replace voided sample" }));
   let dialog = within(await screen.findByRole("dialog"));
   await user.selectOptions(dialog.getByRole("combobox", { name: "Chamber" }), String(detail.chambers[0].id));
@@ -193,6 +205,7 @@ it("calls replace-voided for a voided pull and replace-time-zero for a voided ti
 
   vi.mocked(stabilityService.inventory).mockResolvedValue(voidedInventory({ status: "LinkedTimeZero", canReplaceVoided: true }));
   renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull", "Stability.Manage"]);
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Replace voided sample" }));
   dialog = within(await screen.findByRole("dialog"));
   await user.type(dialog.getByRole("spinbutton"), "55");

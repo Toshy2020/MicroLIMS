@@ -5,12 +5,14 @@ import { useTranslation } from "../../i18n";
 import { stabilityService } from "../../services/stabilityService";
 import type { Chamber, Inventory, ProtocolDetail, Pull, StorageCondition } from "../../services/stabilityService";
 import { Choice, NumberField, StabilityForm } from "./StabilityFields";
+import type { Fact } from "./recordContext";
+import { factsText, RecordFacts } from "./recordContext";
 
 export function ReturnDialog({ submit, close }: { submit: (comment: string) => Promise<void>; close: () => void }) {
   const { t } = useTranslation("stability");
   const [comment, setComment] = useState("");
   return <StabilityForm title={t("returnForChanges")} submitLabel={t("returnForChanges")} close={close}
-    disabled={!comment.trim()} submit={() => submit(comment)}>
+    dirty={comment !== ""} disabled={!comment.trim()} submit={() => submit(comment)}>
     <TextField required multiline fullWidth label={t("reason")} value={comment} onChange={e => setComment(e.target.value)} />
   </StabilityForm>;
 }
@@ -29,7 +31,7 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
       });
       changed();
     }} />;
-  return <StabilityForm title={t("discontinue")} close={close} submitLabel={t("continue")} disabled={!reason.trim()}
+  return <StabilityForm title={t("discontinue")} close={close} submitLabel={t("continue")} dirty={scope !== "study" || reason !== ""} disabled={!reason.trim()}
     submit={async () => setSign(true)}>
     <Stack spacing={2}>
       <Alert severity="warning">{t("discontinueWarning")}</Alert>
@@ -44,20 +46,23 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
   </StabilityForm>;
 }
 
-export function LinkTimeZeroDialog({ pull, meaning, replace = false, changed, close }: {
-  pull: Pull; meaning: string; replace?: boolean; changed: () => void; close: () => void;
+export function LinkTimeZeroDialog({ pull, facts, meaning, replace = false, changed, close }: {
+  pull: Pull; facts: Fact[]; meaning: string; replace?: boolean; changed: () => void; close: () => void;
 }) {
   const { t } = useTranslation("stability");
   const [sample, setSample] = useState<number | null>(null);
   const [sign, setSign] = useState(false);
-  if (sign && sample !== null) return <SignatureDialog open meaningStatement={meaning} onCancel={() => setSign(false)}
+  if (sign && sample !== null) return <SignatureDialog open context={factsText(facts)} meaningStatement={meaning} onCancel={() => setSign(false)}
     onConfirm={async password => {
       await (replace ? stabilityService.replaceTimeZero : stabilityService.linkTimeZero)(pull.id, pull.version, sample, password);
       changed();
     }} />;
-  return <StabilityForm title={t(replace ? "replaceVoided" : "linkTimeZero")} close={close} submitLabel={t("continue")} disabled={sample === null}
+  return <StabilityForm title={t(replace ? "replaceVoided" : "linkTimeZero")} close={close} submitLabel={t("continue")} dirty={sample !== null} disabled={sample === null}
     submit={async () => setSign(true)}>
-    <NumberField label={t("sampleId")} value={sample} onChange={setSample} />
+    <Stack spacing={2}>
+      <RecordFacts facts={facts} />
+      <NumberField label={t("sampleId")} value={sample} onChange={setSample} />
+    </Stack>
   </StabilityForm>;
 }
 
@@ -68,7 +73,7 @@ export function AssignChamberDialog({ chambers, conditions, close, changed }: {
   const [id, setId] = useState("");
   const [condition, setCondition] = useState("");
   const chamber = chambers.find(c => String(c.id) === id);
-  return <StabilityForm title={t("assignChamber")} close={close} submitLabel={t("common:actions.save")} disabled={!chamber || !condition}
+  return <StabilityForm title={t("assignChamber")} close={close} submitLabel={t("common:actions.save")} dirty={id !== "" || condition !== ""} disabled={!chamber || !condition}
     submit={async () => {
       if (chamber) { await stabilityService.assign(chamber.id, chamber.version, Number(condition)); changed(); }
     }}>
@@ -84,8 +89,8 @@ function chamberChoices(chambers: Chamber[]) {
   return chambers.map(c => ({ value: String(c.id), label: `${c.code} · ${c.name}` }));
 }
 
-export function MoveUnitsDialog({ entry, chambers, close, changed }: {
-  entry: Inventory; chambers: Chamber[]; close: () => void; changed: () => void;
+export function MoveUnitsDialog({ entry, facts, chambers, close, changed }: {
+  entry: Inventory; facts: Fact[]; chambers: Chamber[]; close: () => void; changed: () => void;
 }) {
   const { t } = useTranslation("stability");
   const [from, setFrom] = useState("");
@@ -93,13 +98,14 @@ export function MoveUnitsDialog({ entry, chambers, close, changed }: {
   const [units, setUnits] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   return <StabilityForm title={t("moveUnits")} close={close} submitLabel={t("moveUnits")}
-    disabled={!from || !to || units === null || !reason.trim()} submit={async () => {
+    dirty={[from, to, reason].some(Boolean) || units !== null} disabled={!from || !to || units === null || !reason.trim()} submit={async () => {
       if (units !== null) {
         await stabilityService.move(entry.placementId, entry.version, { fromEquipmentId: Number(from), toEquipmentId: Number(to), units, reason });
         changed();
       }
     }}>
     <Stack spacing={2}>
+      <RecordFacts facts={facts} />
       <Choice label={t("fromChamber")} value={from} onChange={setFrom}
         items={chamberChoices(chambers.filter(c => entry.chambers.some(s => s.equipmentId === c.id)))} />
       <Choice label={t("toChamber")} value={to} onChange={setTo} items={chamberChoices(chambers)} />

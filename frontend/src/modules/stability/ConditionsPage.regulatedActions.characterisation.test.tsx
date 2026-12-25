@@ -158,7 +158,7 @@ it("create condition sends POST without If-Match, enforces pending, keeps 60s re
   expect(await screen.findByText("Server Accel Label")).toBeTruthy();
 });
 
-it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values; setActive refusal toast auto-dismisses before 60s", async () => {
+it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values; setActive refusal stays on screen after 60s", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter([storage]);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -206,7 +206,7 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("Server Edited Condition")).toBeTruthy();
 
-  // Deactivate sends PATCH /active with If-Match: reachable 409 concurrency refusal toast auto-dismisses before 60s, then retry -> 200 Inactive
+  // Deactivate sends PATCH /active with If-Match: reachable 409 concurrency refusal stays after 60s, then retry -> 200 Inactive
   await user.click(screen.getByRole("button", { name: "Row actions for 8" }));
   await user.click(await screen.findByRole("menuitem", { name: "Deactivate" }));
   const confirm1 = within(await screen.findByRole("alertdialog", { name: "Deactivate" }));
@@ -225,8 +225,8 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60_000);
   });
-  // GMP DEFECT (pinned): setConditionActive reports refusal via toast.error, which dismisses before 60s
-  expect(screen.queryByText("The storage condition changed. Reload before submitting again.")).toBeNull();
+  // The refusal stays on screen until dismissed or retried
+  expect(screen.getByText("The storage condition changed. Reload before submitting again.")).toBeTruthy();
   expect(screen.getByRole("alertdialog", { name: "Deactivate" })).toBeTruthy();
 
   await user.click(confirm1.getByRole("button", { name: "Confirm" }));
@@ -258,7 +258,7 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60_000);
   });
-  expect(screen.queryByText("This condition is used by a study; deactivate it instead.")).toBeNull();
+  expect(screen.getByText("This condition is used by a study; deactivate it instead.")).toBeTruthy();
 
   await user.click(confirm2.getByRole("button", { name: "Confirm" }));
   await waitFor(() => expect(net.requests).toHaveLength(6));

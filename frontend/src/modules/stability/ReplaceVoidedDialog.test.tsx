@@ -11,7 +11,7 @@ const voided = { ...pull, status: "Pulled" as const, sampleId: 31, sampleVoided:
 
 function renderReplace(overrides: Partial<typeof voided> = {}, options: { canManage?: boolean; calibrationCurrent?: boolean; onReplace?: (input: ReplaceVoidedInput) => Promise<void> } = {}) {
   const onReplace = vi.fn(options.onReplace ?? (async () => undefined));
-  renderStability(<ReplaceVoidedDialog pull={{ ...voided, ...overrides }} chambers={[{ ...chamber, calibrationCurrent: options.calibrationCurrent ?? true }]}
+  renderStability(<ReplaceVoidedDialog facts={[]} pull={{ ...voided, ...overrides }} chambers={[{ ...chamber, calibrationCurrent: options.calibrationCurrent ?? true }]}
     canManage={options.canManage ?? true} lateMeaning="Server late statement" justificationMeaning="Server calibration statement"
     onReplace={onReplace} onClose={vi.fn()} />);
   return onReplace;
@@ -82,7 +82,7 @@ it("locks a late replacement for a user who cannot sign", async () => {
 it("closes the time point as missed after a reason and a password, and keeps the reason after a refusal", async () => {
   const user = userEvent.setup();
   const onConfirm = vi.fn().mockRejectedValueOnce(refusal("The signature was not applied.")).mockResolvedValue(undefined);
-  renderStability(<CloseMissedDialog meaning="Server closed as missed statement" onClose={vi.fn()} onConfirm={onConfirm} />);
+  renderStability(<CloseMissedDialog facts={[]} meaning="Server closed as missed statement" onClose={vi.fn()} onConfirm={onConfirm} />);
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
   await user.type(dialog.getByLabelText("Reason no replacement is possible", { exact: false }), "No units left");

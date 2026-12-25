@@ -192,13 +192,13 @@ it("blocks Sign when StabilityConclusionSigned or StabilityReportApproved meanin
   expect(net2.requests).toEqual([]);
 });
 
-it("GMP DEFECT (pinned) + GMP RISK (pinned): create report toast refusal auto-dismisses before 60s; sign conclusion enforces whitespace/untrimmed/autoComplete/paste, 400 refusal, and server-returned values", async () => {
+it("GMP DEFECT (pinned) + GMP RISK (pinned): create report refusal stays on screen after 60s; sign conclusion enforces whitespace/untrimmed/autoComplete/paste, 400 refusal, and server-returned values", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter(makeReport());
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderPage(["Stability.View", "Stability.Manage"], 12);
 
-  // Create report: urlencoded empty POST with PROTOCOL If-Match -> pending -> 400 toast (auto-dismisses before 60s) -> retry -> 200 server values
+  // Create report: urlencoded empty POST with PROTOCOL If-Match -> pending -> 400 lasting message -> retry -> 200 server values
   await user.click(await screen.findByRole("button", { name: "Create report draft" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -215,8 +215,8 @@ it("GMP DEFECT (pinned) + GMP RISK (pinned): create report toast refusal auto-di
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60_000);
   });
-  // GMP DEFECT (pinned): ReportPage createReport reports refusal via toast.error, which dismisses before 60s
-  expect(screen.queryByText("Protocol must be approved or discontinued before creating a report.")).toBeNull();
+  // The refusal stays on screen until dismissed or retried
+  expect(screen.getByText("Protocol must be approved or discontinued before creating a report.")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Create report draft" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
@@ -336,17 +336,17 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   const reportSigItems = within(reportSigUl).getAllByRole("listitem");
   expect(reportSigItems).toHaveLength(1);
   expect(within(reportSigItems[0]).getByText("Sam Section")).toBeTruthy();
-  expect(within(reportSigItems[0]).getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(within(reportSigItems[0]).getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(within(reportSigItems[0]).getByText(/Server conclusion statement/)).toBeTruthy();
 
   const protoSigUl = screen.getByRole("heading", { name: "Protocol signatures" }).parentElement?.nextElementSibling as HTMLElement;
   const protoSigItems = within(protoSigUl).getAllByRole("listitem");
   expect(protoSigItems).toHaveLength(2);
   expect(within(protoSigItems[0]).getByText("Sam ProtocolAuthor")).toBeTruthy();
-  expect(within(protoSigItems[0]).getByText("2026-07-01 23:59:10 UTC")).toBeTruthy();
+  expect(within(protoSigItems[0]).getByText("01 Jul 2026, 23:59:10 UTC")).toBeTruthy();
   expect(within(protoSigItems[0]).getByText(/Server author statement/)).toBeTruthy();
   expect(within(protoSigItems[1]).getByText("Rina ProtocolApprover")).toBeTruthy();
-  expect(within(protoSigItems[1]).getByText("2026-07-01 23:59:20 UTC")).toBeTruthy();
+  expect(within(protoSigItems[1]).getByText("01 Jul 2026, 23:59:20 UTC")).toBeTruthy();
   expect(within(protoSigItems[1]).getByText(/Server approval statement/)).toBeTruthy();
 
   // Attachment upload: full FormData part list + selected File identity/bytes on both attempts
@@ -396,7 +396,7 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("server-renamed.pdf")).toBeTruthy();
   expect(screen.getByText("1234")).toBeTruthy();
-  expect(screen.getByText("2026-07-01 23:59:45 UTC")).toBeTruthy();
+  expect(screen.getByText("01 Jul 2026, 23:59:45 UTC")).toBeTruthy();
 
   // Same-actor SoD refusal (99 === 99 authoritative owner) kept 60s + password cleared + write count unchanged
   await user.click(screen.getByRole("button", { name: "Approve report" }));
@@ -469,13 +469,13 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   netIndep.setReport(issuedReport);
   netIndep.pending[1].resolve(200, { data: issuedReport });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByText("Issued 2026-07-02 00:00:05 UTC")).toBeTruthy();
+  expect(await screen.findByText("Issued 02 Jul 2026, 00:00:05 UTC")).toBeTruthy();
   expect(screen.getByText("Server approved final conclusion")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Approve report" })).toBeNull();
   const finalSigUl = screen.getByRole("heading", { name: "Signatures" }).parentElement?.nextElementSibling as HTMLElement;
   const finalSigItems = within(finalSigUl).getAllByRole("listitem");
   expect(finalSigItems).toHaveLength(2);
   expect(within(finalSigItems[1]).getByText("Rina RD")).toBeTruthy();
-  expect(within(finalSigItems[1]).getByText("2026-07-02 00:00:05 UTC")).toBeTruthy();
+  expect(within(finalSigItems[1]).getByText("02 Jul 2026, 00:00:05 UTC")).toBeTruthy();
   expect(within(finalSigItems[1]).getByText(/Server report approval statement/)).toBeTruthy();
 });

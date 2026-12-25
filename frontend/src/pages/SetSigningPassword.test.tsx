@@ -106,8 +106,11 @@ describe("SetSigningPasswordPage", () => {
     await user.type(screen.getByLabelText(/^Confirm Signing Password/), "Different1!");
     await user.click(screen.getByRole("button", { name: "Save Signing Password" }));
 
-    expect(screen.getByText("Signing passwords do not match.")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("Signing password and confirmation do not match.");
+    // W5-3.2e: one wrong field is reported at that field, which takes the focus, with no second banner.
+    const confirm = screen.getByLabelText(/^Confirm Signing Password/);
+    const described = document.getElementById(confirm.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe("Signing passwords do not match.");
+    await waitFor(() => expect(document.activeElement).toBe(confirm));
     expect(authenticationService.setSigningPassword).not.toHaveBeenCalled();
   });
 

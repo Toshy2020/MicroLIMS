@@ -119,10 +119,12 @@ describe("Row 58 — SetSigningPasswordPage", () => {
     await user.type(newPwd, "weak");
     await user.type(confirmPwd, "weak");
     await user.click(screen.getByRole("button", { name: "Save Signing Password" }));
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "Signing password does not meet the policy requirements below."
-    );
+    // W5-3.2e: one wrong field is reported at that field, which takes the focus, with no banner above the form.
+    const fieldError = (input: HTMLInputElement) =>
+      document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent;
+    await waitFor(() => expect(document.activeElement).toBe(newPwd));
+    expect(fieldError(newPwd)).toBe("Signing password does not meet the policy requirements below.");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(requests).toStrictEqual([]);
 
     // Paste works on both fields; mismatch blocks request client-side
@@ -138,10 +140,9 @@ describe("Row 58 — SetSigningPasswordPage", () => {
     expect(screen.getByText("Signing passwords do not match.")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Save Signing Password" }));
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "Signing password and confirmation do not match."
-    );
+    await waitFor(() => expect(document.activeElement).toBe(confirmPwd));
+    expect(fieldError(confirmPwd)).toBe("Signing passwords do not match.");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(requests).toStrictEqual([]);
 
     // Match via paste and submit -> deferred POST /auth/signing-password with {newPassword} only

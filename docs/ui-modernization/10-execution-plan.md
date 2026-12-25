@@ -111,7 +111,7 @@ Before each module: before-screenshots; its GMP rows' tests from Phase 0 green; 
 | 1a | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead; `AdminControls.tsx` moves with 1c/1d) admin (one admin tab shell; replace `AdminControls.tsx`); G10 effective access verified first with separate system/lab admin accounts [A3] | Sol | A + N |
 | 1b | **DONE 2026-12-24** (built by Sonnet, reviewed by the lead) users/roles (rows 51-53; RolesPage must not request users without `Users.Manage`, never show unavailable counts as 0) | Sol | A + N |
 | 1c | **publicApi DONE 2026-12-24** (built by Sonnet, reviewed by the lead) · 1d **customers DONE 2026-12-24** · 1e **errorMonitoring DONE 2026-12-24** | Hydrogen | N (A for customers ERP retry) |
-| 2a-f | **notifications page and settings DONE 2026-12-24** (header unread badge N9 still open) · **messages DONE 2026-12-24** · **discussions DONE 2026-12-24** · **help DONE 2026-12-24** · profile (rows 58-59: A) · auth pages (A) | Hydrogen | N, A where marked |
+| 2a-f | **notifications page and settings DONE 2026-12-24** (header unread badge N9 still open) · **messages DONE 2026-12-24** · **discussions DONE 2026-12-24** · **help DONE 2026-12-24** · **profile and the two password pages DONE 2026-12-25** (rows 58-59; design chosen by the user) · auth pages (A) | Hydrogen | N, A where marked |
 | 3a-b | reports, kpi (charts: accessible summary + data table; signed report outputs row 25: A) | Hydrogen | A + N |
 | 4a-f | stability · retention · identification · auditReview · erp · myWork | Sol | A + N |
 | 5 | inventory (remove 3-level dialog nesting) | Hydrogen | A + N |
@@ -259,6 +259,7 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G100 discussions API (read from the code in W5-3.2c, not tested): `Discussions.View` / `Discussions.Create` are seeded but not enforced, the controller only asks for sign-in; history, attachments and comment edit do not check for a deleted post; important and delete send no version; empty files are dropped silently | Backend, user decision | Server changes with their own tests. |
 | G101 monitoring event dialog: `EventDialog.test.tsx` failed once in the full run of W5-3.2d, the save sent the old instrument (3) after another (7) was picked while the list was loading; passes alone, cause not proven | Monitoring plan batch (8d) | Find out whether the app can save the old instrument or only the test clicks a replaced option; the test uses `fireEvent`. |
 | G102 user guide out of date after Phase 3: chapters 09, 39, 40; customer reactivation and public API pages seem uncovered | Closing translation and guide batch | Update text and screenshots together. |
+| G103 second factor, seen in W5-3.2e: the "Second-factor setup required" banner is loaded once by `MainLayout` and stays after setup until a reload; browser Back or refresh while recovery codes are shown loses them without a warning; two setup starts at the same moment give a server error 500 instead of a refusal (happens in development only, StrictMode, "Try again" recovers) | Sign-in pages batch, user decision | Banner: reload the status after setup. Codes: ask on Back and refresh. Server: refuse the second start cleanly. |
 
 ## 7. Risks specific to this split
 

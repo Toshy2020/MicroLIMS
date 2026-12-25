@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -11,7 +11,6 @@ import {
   Paper,
   Stack,
   TextField,
-  Tooltip,
   Typography
 } from "@mui/material";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
@@ -23,6 +22,7 @@ import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { DialogBodySkeleton } from "../../../components/DialogBodySkeleton";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SectionTitle } from "../../../components/SectionTitle";
+import { ToneBadge } from "../../../components/StatusBadge";
 import { EmptyState } from "../../../components/lab/EmptyState";
 import { FormDialog } from "../../../components/lab/FormDialog";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
@@ -33,13 +33,16 @@ import { AuthenticatedEnrolmentFlow } from "./EnrolmentSteps";
 import { MfaCodeField } from "./MfaCodeField";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
 
+// Sign-in reports the count after a recovery code is used but has no "running low" threshold, so this one is the page's.
+const FEW_RECOVERY_CODES = 2;
+
 function useFactorTypeLabel() {
   const { t } = useTranslation("account");
   return (type: string | null | undefined): string =>
     type === "HardwareToken" ? t("security.hardwareToken") : t("security.authenticatorApp");
 }
 
-function SecurityField({ label, value }: { label: string; value: string }) {
+function SecurityField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <Box sx={{ mb: 1.5, "&:last-of-type": { mb: 0 } }}>
       <Typography component="dt" variant="caption" sx={{ color: "text.secondary" }}>
@@ -56,9 +59,10 @@ interface RemoveFactorDialogProps {
   open: boolean;
   onClose: () => void;
   onRemoved: () => void;
+  onExited: () => void;
 }
 
-function RemoveFactorDialog({ open, onClose, onRemoved }: RemoveFactorDialogProps) {
+function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactorDialogProps) {
   const { t } = useTranslation("account");
   const formId = useId();
   const messageId = useId();
@@ -102,6 +106,7 @@ function RemoveFactorDialog({ open, onClose, onRemoved }: RemoveFactorDialogProp
       fullWidth
       role="alertdialog"
       aria-describedby={messageId}
+      slotProps={{ transition: { onExited } }}
     >
       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <WarningAmberRoundedIcon color="error" aria-hidden />
@@ -174,6 +179,14 @@ export function ProfileSecuritySection() {
   const [regenSubmitting, setRegenSubmitting] = useState(false);
   const [regeneratedCodes, setRegeneratedCodes] = useState<string[] | null>(null);
 
+  // New recovery codes are shown once, so closing their window unsaved asks first.
+  const [askClose, setAskClose] = useState<"setup" | "regenerate" | null>(null);
+  // While the server is confirming, closing would lose codes that were never shown.
+  const [setupConfirming, setSetupConfirming] = useState(false);
+  const setupCodesShown = useRef(false);
+  const setupCodesSaved = useRef(false);
+  const regenCodesSaved = useRef(false);
+
   const [removeOpen, setRemoveOpen] = useState(false);
 
   const [forgetTarget, setForgetTarget] = useState<TrustedDeviceInfo | null>(null);
@@ -208,6 +221,29 @@ export function ProfileSecuritySection() {
     };
   }, [reloadNonce]);
 
+  // Setting up or removing takes away the button that was used; without this the keyboard starts again at the top of the page.
+  const factorCardRef = useRef<HTMLDivElement>(null);
+  const focusCardWanted = useRef(false);
+  const focusCardIfLost = useCallback(() => {
+    if (!focusCardWanted.current || document.activeElement !== document.body) return;
+    focusCardWanted.current = false;
+    factorCardRef.current?.focus();
+  }, []);
+
+  const enrolled = status?.enrolled;
+  const wasEnrolled = useRef(enrolled);
+  useEffect(() => {
+    const before = wasEnrolled.current;
+    wasEnrolled.current = enrolled;
+    if (before === undefined || before === enrolled) return;
+    focusCardWanted.current = true;
+    focusCardIfLost();
+  }, [enrolled, focusCardIfLost]);
+
+  // The new status can arrive while the window is still fading out. The window gives focus back
+  // (to the button that is gone) just after it has left, so look again after that.
+  const afterWindowLeft = () => window.setTimeout(focusCardIfLost, 0);
+
   const closeRegenDialog = () => {
     setRegenOpen(false);
     setRegenPassword("");
@@ -224,6 +260,7 @@ export function ProfileSecuritySection() {
       const res = await mfaService.regenerateRecoveryCodes(regenPassword, regenCode);
       setRegenPassword("");
       setRegenCode("");
+      regenCodesSaved.current = false;
       setRegeneratedCodes(res.recoveryCodes);
     } catch (err: unknown) {
       const msg = serverMessage(err) ?? getErrorMessage(err, t("security.regenerateFailed"));
@@ -253,12 +290,51 @@ export function ProfileSecuritySection() {
     return mfaService.startEnrolment(password);
   }, []);
 
-  const confirmAuthenticatedEnrolment = useCallback((code: string) => {
-    return mfaService.confirmEnrolment(code);
+  const confirmAuthenticatedEnrolment = useCallback(async (code: string) => {
+    const result = await mfaService.confirmEnrolment(code);
+    setupCodesShown.current = true;
+    return result;
   }, []);
 
+  const openSetup = () => {
+    setupCodesShown.current = false;
+    setupCodesSaved.current = false;
+    setSetupOpen(true);
+  };
+
+  // Once the server has enrolled or regenerated, every way of closing reloads the status.
+  const closeSetup = () => {
+    setSetupOpen(false);
+    if (setupCodesShown.current) {
+      setupCodesShown.current = false;
+      reloadStatus();
+    }
+  };
+
+  const requestCloseSetup = () => {
+    if (setupCodesShown.current && !setupCodesSaved.current) setAskClose("setup");
+    else closeSetup();
+  };
+
+  const closeRegeneratedCodes = () => {
+    closeRegenDialog();
+    reloadStatus();
+  };
+
+  const requestCloseRegeneratedCodes = () => {
+    if (!regenCodesSaved.current) setAskClose("regenerate");
+    else closeRegeneratedCodes();
+  };
+
+  const closeUnsaved = () => {
+    const which = askClose;
+    setAskClose(null);
+    if (which === "setup") closeSetup();
+    else closeRegeneratedCodes();
+  };
+
   return (
-    <Box sx={{ mt: 4 }}>
+    <Box sx={{ minWidth: 0 }}>
       <SectionTitle>{t("security.title")}</SectionTitle>
 
       {loading && !status ? (
@@ -279,11 +355,20 @@ export function ProfileSecuritySection() {
         </Alert>
       ) : status ? (
         <Stack spacing={3} sx={{ maxWidth: 680 }}>
-          <Paper sx={{ p: 2.5 }}>
+          <Paper ref={factorCardRef} role="group" aria-label={t("security.secondFactor")} tabIndex={-1} sx={{ p: 2.5 }}>
             <Box component="dl" sx={{ m: 0 }}>
               <SecurityField
                 label={t("security.secondFactor")}
-                value={status.enrolled ? factorTypeLabel(status.type) : t("security.notEnrolled")}
+                value={
+                  status.enrolled ? (
+                    <Box component="span" sx={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                      <ToneBadge tone="notDetected" label={t("security.enrolled")} />
+                      <span>{factorTypeLabel(status.type)}</span>
+                    </Box>
+                  ) : (
+                    <ToneBadge tone="inconclusive" label={t("security.notEnrolled")} />
+                  )
+                }
               />
               {status.enrolled && status.confirmedAt && (
                 <SecurityField
@@ -299,9 +384,21 @@ export function ProfileSecuritySection() {
               )}
             </Box>
 
+            {!status.enrolled && status.required && status.enrolmentDueAt && (
+              <Typography variant="body2" sx={{ mt: 1.5 }}>
+                {t("security.dueBy", { date: formatDateTimeWithTimeZone(status.enrolmentDueAt) })}
+              </Typography>
+            )}
+            {status.enrolled && status.recoveryCodesRemaining <= FEW_RECOVERY_CODES && (
+              <Alert severity="warning" role="status" sx={{ mt: 1.5 }}>
+                {status.recoveryCodesRemaining === 0 ? t("security.noCodesLeft") : t("security.fewCodesLeft")}
+              </Alert>
+            )}
+
             <Stack direction="row" spacing={1.5} useFlexGap sx={{ mt: 2, alignItems: "center", flexWrap: "wrap" }}>
               {!status.enrolled ? (
-                <Button variant="contained" onClick={() => setSetupOpen(true)}>
+                // Keyed, or React turns this focused button into "Regenerate recovery codes" once enrolled.
+                <Button key="set-up" variant="contained" onClick={openSetup}>
                   {t("security.setUp")}
                 </Button>
               ) : (
@@ -328,7 +425,7 @@ export function ProfileSecuritySection() {
           </Paper>
 
           <Paper sx={{ p: 2.5 }}>
-            <Typography variant="subtitle1" sx={{ mb: 1.5 }}>
+            <Typography component="h3" variant="subtitle1" sx={{ mb: 1.5 }}>
               {t("security.trustedComputers")}
             </Typography>
 
@@ -347,7 +444,8 @@ export function ProfileSecuritySection() {
                       key={device.id}
                       sx={{
                         display: "flex",
-                        alignItems: "center",
+                        flexDirection: { xs: "column", sm: "row" },
+                        alignItems: { xs: "flex-start", sm: "center" },
                         justifyContent: "space-between",
                         gap: 2,
                         p: 1.5,
@@ -357,11 +455,14 @@ export function ProfileSecuritySection() {
                       }}
                     >
                       <Box sx={{ minWidth: 0 }}>
-                        <Tooltip title={device.userAgent || t("security.unknownBrowser")}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                            {browserLabel}
+                        <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                          {browserLabel}
+                        </Typography>
+                        {device.userAgent && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: "block", overflowWrap: "anywhere" }}>
+                            <Ltr>{device.userAgent}</Ltr>
                           </Typography>
-                        </Tooltip>
+                        )}
                         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                           <Trans i18nKey="security.ipLine" ns="account" values={{ ip: ipLabel }} components={{ ltr: <Ltr>{null}</Ltr> }} />
                         </Typography>
@@ -397,17 +498,20 @@ export function ProfileSecuritySection() {
 
       <FloatingDialog
         open={setupOpen}
-        onClose={() => setSetupOpen(false)}
+        onClose={requestCloseSetup}
+        onExited={afterWindowLeft}
         title={t("security.setupTitle")}
         maxWidth="xs"
+        busy={setupConfirming}
       >
         <Box sx={{ pt: 1 }}>
           <AuthenticatedEnrolmentFlow
             startWithPassword={startAuthenticatedEnrolment}
             confirm={confirmAuthenticatedEnrolment}
-            onDone={() => {
-              setSetupOpen(false);
-              reloadStatus();
+            onDone={closeSetup}
+            onConfirmingChange={setSetupConfirming}
+            onCodesSavedChange={(saved) => {
+              setupCodesSaved.current = saved;
             }}
           />
         </Box>
@@ -416,7 +520,7 @@ export function ProfileSecuritySection() {
       {regeneratedCodes ? (
         <FloatingDialog
           open={regenOpen}
-          onClose={closeRegenDialog}
+          onClose={requestCloseRegeneratedCodes}
           title={t("security.regenerateTitle")}
           maxWidth="xs"
         >
@@ -424,9 +528,9 @@ export function ProfileSecuritySection() {
             <RecoveryCodesPanel
               codes={regeneratedCodes}
               introText={t("security.regeneratedIntro")}
-              onDone={() => {
-                closeRegenDialog();
-                reloadStatus();
+              onDone={closeRegeneratedCodes}
+              onSavedChange={(saved) => {
+                regenCodesSaved.current = saved;
               }}
             />
           </Box>
@@ -464,9 +568,21 @@ export function ProfileSecuritySection() {
         </FormDialog>
       )}
 
+      <ConfirmationDialog
+        open={askClose !== null}
+        destructive
+        title={t("security.closeCodesTitle")}
+        message={t("security.closeCodesMessage")}
+        confirmText={t("security.closeCodesConfirm")}
+        cancelText={t("security.closeCodesKeep")}
+        onCancel={() => setAskClose(null)}
+        onConfirm={closeUnsaved}
+      />
+
       <RemoveFactorDialog
         open={removeOpen}
         onClose={() => setRemoveOpen(false)}
+        onExited={afterWindowLeft}
         onRemoved={() => {
           setRemoveOpen(false);
           reloadStatus();

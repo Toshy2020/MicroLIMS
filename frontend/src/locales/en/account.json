@@ -205,7 +205,19 @@
     "removeMessage": "Enter your password and current 6-digit code to remove two-factor authentication from your account.",
     "removed": "Second factor removed.",
     "removeFailed": "Could not remove second factor.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "enrolled": "Enrolled",
+    "dueBy": "Your role requires a second factor. Set it up by {{date}}.",
+    "fewCodesLeft": "Few recovery codes are left. Regenerate recovery codes to get a new set.",
+    "noCodesLeft": "No recovery codes are left. Regenerate recovery codes to get a new set.",
+    "closeCodesTitle": "Close without saving your codes?",
+    "closeCodesMessage": "These codes will not be shown again. Close anyway?",
+    "closeCodesConfirm": "Close anyway",
+    "closeCodesKeep": "Keep open"
+  },
+  "passwordField": {
+    "show": "Show {{field}}",
+    "summaryTitle": "Fix these fields:"
   },
   "enrolment": {
     "startFailed": "Could not start second-factor setup.",

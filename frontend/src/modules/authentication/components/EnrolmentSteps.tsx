@@ -11,6 +11,9 @@ export interface EnrolmentStepsProps {
   start: () => Promise<EnrolmentStart>;
   confirm: (code: string) => Promise<{ recoveryCodes: string[] }>;
   onDone: () => void;
+  onCodesSavedChange?: (saved: boolean) => void;
+  // Told while the code is with the server, for a window that must not close before the codes can be shown.
+  onConfirmingChange?: (confirming: boolean) => void;
 }
 
 function formatManualKey(key: string): string {
@@ -21,7 +24,7 @@ function formatManualKey(key: string): string {
 /**
  * Shared authenticator enrolment steps: fetch QR/manual key -> verify 6-digit code -> acknowledge recovery codes.
  */
-export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) {
+export function EnrolmentSteps({ start, confirm, onDone, onCodesSavedChange, onConfirmingChange }: EnrolmentStepsProps) {
   const { t } = useTranslation("account");
   const [enrolmentStart, setEnrolmentStart] = useState<EnrolmentStart | null>(null);
   const [loadingStart, setLoadingStart] = useState(true);
@@ -81,6 +84,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    onConfirmingChange?.(true);
     setCodeError(null);
     try {
       const result = await confirm(code);
@@ -92,6 +96,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
       setCodeError(serverMessage(err) ?? getErrorMessage(err, t("enrolment.codeIncorrect")));
     } finally {
       setSubmitting(false);
+      onConfirmingChange?.(false);
     }
   };
 
@@ -99,6 +104,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     return (
       <RecoveryCodesPanel
         codes={recoveryCodes}
+        onSavedChange={onCodesSavedChange}
         onDone={() => {
           setRecoveryCodes(null);
           onDone();
@@ -193,6 +199,8 @@ export interface AuthenticatedEnrolmentFlowProps {
   confirm: (code: string) => Promise<{ recoveryCodes: string[] }>;
   startWithPassword: (password: string) => Promise<EnrolmentStart>;
   onDone: () => void;
+  onCodesSavedChange?: (saved: boolean) => void;
+  onConfirmingChange?: (confirming: boolean) => void;
 }
 
 /**
@@ -201,7 +209,9 @@ export interface AuthenticatedEnrolmentFlowProps {
 export function AuthenticatedEnrolmentFlow({
   confirm,
   startWithPassword,
-  onDone
+  onDone,
+  onCodesSavedChange,
+  onConfirmingChange
 }: AuthenticatedEnrolmentFlowProps) {
   const { t } = useTranslation("account");
   const [password, setPassword] = useState("");
@@ -252,5 +262,13 @@ export function AuthenticatedEnrolmentFlow({
     );
   }
 
-  return <EnrolmentSteps start={initialStart} confirm={confirm} onDone={onDone} />;
+  return (
+    <EnrolmentSteps
+      start={initialStart}
+      confirm={confirm}
+      onDone={onDone}
+      onCodesSavedChange={onCodesSavedChange}
+      onConfirmingChange={onConfirmingChange}
+    />
+  );
 }

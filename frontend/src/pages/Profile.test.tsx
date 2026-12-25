@@ -131,7 +131,8 @@ describe("ProfilePage Security section", () => {
     expect(await screen.findByText("Authenticator app")).toBeTruthy();
     expect(screen.getByText("8 remaining")).toBeTruthy();
     expect(screen.getByText(/10\.20\.30\.40/)).toBeTruthy();
-    expect(screen.getByText(/Chrome/)).toBeTruthy();
+    // W5-3.2e: the full user agent is now visible too, so match the short name exactly.
+    expect(screen.getByText("Chrome on Windows")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Forget/i })).toBeTruthy();
   });
 

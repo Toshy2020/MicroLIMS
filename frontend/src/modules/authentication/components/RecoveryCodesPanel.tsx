@@ -8,6 +8,8 @@ export interface RecoveryCodesPanelProps {
   onDone: () => void;
   submitting?: boolean;
   introText?: string;
+  // Told when the user ticks or unticks "I have saved these codes", for a window that asks before closing.
+  onSavedChange?: (saved: boolean) => void;
 }
 
 /**
@@ -17,7 +19,8 @@ export function RecoveryCodesPanel({
   codes,
   onDone,
   submitting = false,
-  introText
+  introText,
+  onSavedChange
 }: RecoveryCodesPanelProps) {
   const { t } = useTranslation("account");
   const [savedConfirmed, setSavedConfirmed] = useState(false);
@@ -95,7 +98,10 @@ export function RecoveryCodesPanel({
         control={
           <Checkbox
             checked={savedConfirmed}
-            onChange={(e) => setSavedConfirmed(e.target.checked)}
+            onChange={(e) => {
+              setSavedConfirmed(e.target.checked);
+              onSavedChange?.(e.target.checked);
+            }}
             disabled={submitting}
           />
         }

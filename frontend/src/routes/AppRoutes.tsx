@@ -113,6 +113,8 @@ const RetainedSamplesPage = lazy(() => import("../modules/retention/RetainedSamp
 const OpenIdentificationsPage = lazy(() => import("../modules/identification/OpenIdentificationsPage").then((m) => ({ default: m.OpenIdentificationsPage })));
 const SectionHeadQueuesPage = lazy(() => import("../modules/identification/SectionHeadQueuesPage").then((m) => ({ default: m.SectionHeadQueuesPage })));
 const EmAnalyticsPage = lazy(() => import("../modules/emAnalytics/EmAnalyticsPage").then((m) => ({ default: m.EmAnalyticsPage })));
+const RetainedSamplePage = lazy(() => import("../modules/retention/RetainedSamplePage").then((m) => ({ default: m.RetainedSamplePage })));
+const DisposalRequestPage = lazy(() => import("../modules/retention/DisposalRequestPage").then((m) => ({ default: m.DisposalRequestPage })));
 const RetentionLocationsPage = lazy(() => import("../modules/retention/LocationsPage").then((m) => ({ default: m.LocationsPage })));
 const RetentionRulesPage = lazy(() => import("../modules/retention/RulesPage").then((m) => ({ default: m.RulesPage })));
 const RetentionDisposalPage = lazy(() => import("../modules/retention/DisposalPage").then((m) => ({ default: m.DisposalPage })));
@@ -127,8 +129,10 @@ export function retentionRoutes() {
       <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_VIEW} />}>
         <Route path="/retention" element={<Navigate to="/retention/samples" replace />} />
         <Route path="/retention/samples" element={<RetentionRoute><RetainedSamplesPage /></RetentionRoute>} />
+        <Route path="/retention/samples/:id" element={<RetentionRoute><RetainedSamplePage /></RetentionRoute>} />
         <Route path="/retention/locations" element={<RetentionRoute><RetentionLocationsPage /></RetentionRoute>} />
         <Route path="/retention/disposal" element={<RetentionRoute><RetentionDisposalPage /></RetentionRoute>} />
+        <Route path="/retention/disposal/:requestId" element={<RetentionRoute><DisposalRequestPage /></RetentionRoute>} />
       </Route>
       <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_MANAGE} />}>
         <Route path="/retention/rules" element={<RetentionRoute><RetentionRulesPage /></RetentionRoute>} />

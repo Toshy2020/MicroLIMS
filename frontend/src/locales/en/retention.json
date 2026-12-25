@@ -213,10 +213,30 @@
     "requestReason": "Request reason",
     "requestSignButton": "Sign disposal request",
     "approvalReason": "Approval reason",
-    "approveSignButton": "Approve disposal",
     "independentApproval": "The requester cannot approve this disposal request. A different QA approver must sign.",
     "cancelRequest": "Cancel request",
-    "disposeAction": "Dispose by scan",
+    "disposeSample": "Dispose sample",
+    "toDispose": "Samples to dispose of",
+    "removedAtApproval": "Removed at approval",
+    "noEndDate": "Retention period not set for: {{numbers}}",
+    "missingRemovalReason": "Removal reason missing for: {{numbers}}",
+    "nothingDisposed": "Every sample is marked for removal: nothing will be disposed of.",
+    "approveCount": "Approve disposal ({{count}})",
+    "disposeCount": "Dispose samples ({{count}} left)",
+    "progress": {
+      "label": "Request progress",
+      "draft": "Draft",
+      "requested": "Requested",
+      "approved": "QA approved",
+      "closed": "Disposed and closed",
+      "closedNone": "Closed, no samples disposed of",
+      "cancelled": "Cancelled",
+      "state": {
+        "done": "Done",
+        "current": "Current step",
+        "todo": "Not done"
+      }
+    },
     "scanSample": "Scan retained sample label",
     "scanSampleHelp": "Scan the retained-sample barcode or select from the list below.",
     "resolvedSample": "Resolved: {{code}} — {{name}}",
@@ -224,7 +244,19 @@
     "pickSampleFallback": "Or select approved sample",
     "autoClosedNotice": "All items in this request are disposed or removed, so the request is closed.",
     "signaturesTitle": "Electronic signatures",
-    "noSignatures": "No signatures recorded."
+    "noSignatures": "No signatures recorded.",
+    "selectedCount_one": "{{count}} retained sample selected.",
+    "selectedCount_other": "{{count}} retained samples selected.",
+    "noneSelected": "No samples are selected: an empty draft is created. Add samples on its page.",
+    "addSamples": "Add samples",
+    "addSamplesTitle": "Add samples to {{number}}",
+    "addSamplesEmpty": "No other retained samples of this laboratory are due for disposal.",
+    "itemsTitle": "Retained samples in this request",
+    "removeItemConfirmNamed": "Request {{request}}: remove {{number}} from this draft disposal request?",
+    "recorded_one": "{{number}} recorded as disposed. {{count}} retained sample left to dispose of.",
+    "recorded_other": "{{number}} recorded as disposed. {{count}} retained samples left to dispose of.",
+    "reload": "Reload request",
+    "requestsTab": "Requests"
   },
   "registerPortion": {
     "action": "Register retained portion",
@@ -234,5 +266,21 @@
     "unit": "Unit",
     "chip": "Retained: {{number}} · {{remaining}} {{unit}}",
     "noWritableSections": "You are not assigned to any laboratory section that can register a retained portion for this sample."
+  },
+  "filters": {
+    "allStatuses": "All statuses",
+    "allLocations": "All locations",
+    "allLaboratories": "All laboratories"
+  },
+  "record": {
+    "backToSamples": "Back to retained samples",
+    "backToRequests": "Back to disposal requests",
+    "sampleTitle": "Retained sample",
+    "requestTitle": "Disposal request",
+    "quantity": "Quantity",
+    "unknownSample": "This address does not name a retained sample.",
+    "unknownRequest": "This address does not name a disposal request.",
+    "updating": "Updating…",
+    "remaining": "Remaining"
   }
 }

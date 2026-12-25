@@ -1053,7 +1053,7 @@ describe("SampleSummaryDialog retained sample lookup and registration", () => {
     const { rerender } = mount();
 
     const chip = await screen.findByRole("link", { name: /Retained: RS-2026-00010 · 40 g/i });
-    expect(chip.getAttribute("href")).toBe("/retention/samples?id=10");
+    expect(chip.getAttribute("href")).toBe("/retention/samples/10");
     expect(bySampleSpy).toHaveBeenCalledWith(77, expect.any(AbortSignal));
     expect(listSamplesSpy).not.toHaveBeenCalled();
 

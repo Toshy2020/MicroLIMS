@@ -801,7 +801,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               <Chip
                 size="small"
                 component={Link}
-                to={`/retention/samples?id=${retainedSample.id}`}
+                to={`/retention/samples/${retainedSample.id}`}
                 clickable
                 label={t("registerPortion.chip", {
                   ns: "retention",

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, TextField } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { LabPage, PartialOutageBanner, RegisterTable } from "../../components/lab";
@@ -14,6 +14,9 @@ import type { StorageLevel, StorageLocationDto } from "../../services/retentionS
 import { serverMessage } from "../../utils/errorMessage";
 import { Choice, Ellipsis, idStyle, numericStyle, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
 import { useRetentionRead } from "./useRetentionRead";
+import { useReturnFocus } from "../stability/useReturnFocus";
+import { pageHeading } from "./pageAddress";
+import { useStabilityRead } from "../stability/useStabilityRead";
 
 interface TreeRow {
   id: number;
@@ -106,6 +109,10 @@ function LocationDialog({
     return equipment.filter((e) => sid === null || e.sectionId === null || e.sectionId === sid);
   }, [equipment, sectionId]);
 
+  // Compared with what the window opens with, so an untouched window closes without a question.
+  const entries = [sectionId, level, code, name, storageCondition, equipmentId, gridRows, gridColumns, notes].join("\u0000");
+  const [openingEntries] = useState(entries);
+
   const title = isEdit
     ? t("locations.editTitle", { code: state.location.code })
     : parent
@@ -120,6 +127,7 @@ function LocationDialog({
     <RetentionForm
       title={title}
       submitLabel={t("common:actions.save")}
+      dirty={entries !== openingEntries}
       close={close}
       disabled={!code.trim() || !name.trim() || (!isEdit && !parent && sections.length > 1 && !sectionId)}
       submit={async () => {
@@ -272,11 +280,16 @@ export function LocationsPage() {
     [canReadEquipment]
   );
 
-  const locationsRead = useRetentionRead(loadLocations);
+  const locationsRead = useStabilityRead(loadLocations);
+  const focus = useReturnFocus(locationsRead.stale, pageHeading);
+  const reload = () => {
+    locationsRead.retry();
+    focus.restore();
+  };
   const sectionsRead = useRetentionRead(loadSections);
   const equipmentRead = useRetentionRead(loadEquipment);
 
-  const treeRows = useMemo(() => buildLocationTree(locationsRead.result?.data ?? []), [locationsRead.result?.data]);
+  const treeRows = useMemo(() => buildLocationTree(locationsRead.data ?? []), [locationsRead.data]);
 
   const outageSources = [
     ...(sectionsRead.result?.error ? [t("fields.section")] : []),
@@ -289,15 +302,18 @@ export function LocationsPage() {
       subtitle={t("locations.subtitle")}
       actions={
         canManage && (
-          <Button variant="contained" onClick={() => setEditState({ mode: "create", parent: null })}>
-            {t("locations.newButton")}
-          </Button>
+          <Box component="span" onFocusCapture={focus.onFocusCapture}>
+            <Button variant="contained" onClick={() => setEditState({ mode: "create", parent: null })}>
+              {t("locations.newButton")}
+            </Button>
+          </Box>
         )
       }
       filters={
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
           <Choice
             optional
+            emptyLabel={t("filters.allLaboratories")}
             label={t("fields.section")}
             value={sectionFilter}
             onChange={setSectionFilter}
@@ -327,136 +343,141 @@ export function LocationsPage() {
           {actionError}
         </Alert>
       )}
-      {locationsRead.result?.error ? (
-        <ReadState error={locationsRead.result.error} retry={locationsRead.retry} />
-      ) : (
-        <RegisterTable<TreeRow>
-          tableKey="retention.locations"
-          rows={treeRows}
-          loading={!locationsRead.result}
-          getRowId={(row) => row.id}
-          empty={{ title: t("locations.empty") }}
-          columns={[
-            {
-              key: "code",
-              label: t("locations.code"),
-              sortable: true,
-              sortValue: ({ location }) => location.code,
-              render: ({ location, depth }) => (
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: depth * 3 }}>
-                  <Chip size="small" variant="outlined" label={t(`locations.levels.${location.level}`)} />
-                  <Box component="span" sx={idStyle}>
-                    {location.code}
-                  </Box>
-                </Stack>
-              )
-            },
-            {
-              key: "name",
-              label: t("locations.name"),
-              sortable: true,
-              sortValue: ({ location }) => location.name,
-              render: ({ location }) => <Ellipsis value={location.name} />
-            },
-            {
-              key: "storageCondition",
-              label: t("locations.storageCondition"),
-              sortable: true,
-              sortValue: ({ location }) => location.storageCondition ?? "",
-              render: ({ location }) =>
-                location.storageCondition ? <Ellipsis value={location.storageCondition} /> : "—"
-            },
-            {
-              key: "equipmentCode",
-              label: t("locations.equipment"),
-              sortable: true,
-              sortValue: ({ location }) => location.equipmentCode ?? "",
-              render: ({ location }) =>
-                location.equipmentCode ? (
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+      {locationsRead.error !== undefined && <ReadState error={locationsRead.error} retry={locationsRead.retry} />}
+      {locationsRead.stale && locationsRead.loading && (
+        <Typography variant="body2" role="status">{t("record.updating")}</Typography>
+      )}
+      {(locationsRead.data !== undefined || locationsRead.error === undefined) && (
+        <Box aria-busy={locationsRead.loading || undefined} onFocusCapture={focus.onFocusCapture}>
+          <RegisterTable<TreeRow>
+            label={t("locations.title")}
+            tableKey="retention.locations"
+            rows={treeRows}
+            loading={!locationsRead.data}
+            getRowId={(row) => row.id}
+            empty={{ title: t("locations.empty") }}
+            columns={[
+              {
+                key: "code",
+                label: t("locations.code"),
+                sortable: true,
+                sortValue: ({ location }) => location.code,
+                render: ({ location, depth }) => (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: depth * 3 }}>
+                    <Chip size="small" variant="outlined" label={t(`locations.levels.${location.level}`)} />
                     <Box component="span" sx={idStyle}>
-                      {location.equipmentCode}
+                      {location.code}
                     </Box>
-                    {location.equipmentStatus && <RetentionStatus value={location.equipmentStatus} />}
                   </Stack>
-                ) : (
-                  "—"
                 )
-            },
-            {
-              key: "grid",
-              label: t("locations.grid"),
-              render: ({ location }) =>
-                location.gridRows && location.gridColumns ? (
-                  <Box component="span" sx={numericStyle}>
-                    {`${location.gridRows} × ${location.gridColumns}`}
-                  </Box>
-                ) : (
-                  "—"
+              },
+              {
+                key: "name",
+                label: t("locations.name"),
+                sortable: true,
+                sortValue: ({ location }) => location.name,
+                render: ({ location }) => <Ellipsis value={location.name} />
+              },
+              {
+                key: "storageCondition",
+                label: t("locations.storageCondition"),
+                sortable: true,
+                sortValue: ({ location }) => location.storageCondition ?? "",
+                render: ({ location }) =>
+                  location.storageCondition ? <Ellipsis value={location.storageCondition} /> : "—"
+              },
+              {
+                key: "equipmentCode",
+                label: t("locations.equipment"),
+                sortable: true,
+                sortValue: ({ location }) => location.equipmentCode ?? "",
+                render: ({ location }) =>
+                  location.equipmentCode ? (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                      <Box component="span" sx={idStyle}>
+                        {location.equipmentCode}
+                      </Box>
+                      {location.equipmentStatus && <RetentionStatus value={location.equipmentStatus} />}
+                    </Stack>
+                  ) : (
+                    "—"
+                  )
+              },
+              {
+                key: "grid",
+                label: t("locations.grid"),
+                render: ({ location }) =>
+                  location.gridRows && location.gridColumns ? (
+                    <Box component="span" sx={numericStyle}>
+                      {`${location.gridRows} × ${location.gridColumns}`}
+                    </Box>
+                  ) : (
+                    "—"
+                  )
+              },
+              {
+                key: "occupiedCount",
+                label: t("locations.occupied"),
+                numeric: true,
+                sortable: true,
+                sortValue: ({ location }) => location.occupiedCount,
+                render: ({ location }) => location.occupiedCount
+              },
+              {
+                key: "isActive",
+                label: t("fields.status"),
+                sortable: true,
+                sortValue: ({ location }) => (location.isActive ? "Active" : "Inactive"),
+                render: ({ location }) => <RetentionStatus value={location.isActive ? "Active" : "Inactive"} />
+              },
+              {
+                key: "label",
+                label: t("fields.label"),
+                render: ({ location }) => (
+                  <PrintLabelButton
+                    target={{
+                      entityType: "StorageLocation",
+                      entityId: location.id,
+                      code: location.code,
+                      displayName: `${location.code} — ${location.name}`
+                    }}
+                  />
                 )
-            },
-            {
-              key: "occupiedCount",
-              label: t("locations.occupied"),
-              numeric: true,
-              sortable: true,
-              sortValue: ({ location }) => location.occupiedCount,
-              render: ({ location }) => location.occupiedCount
-            },
-            {
-              key: "isActive",
-              label: t("fields.status"),
-              sortable: true,
-              sortValue: ({ location }) => (location.isActive ? "Active" : "Inactive"),
-              render: ({ location }) => <RetentionStatus value={location.isActive ? "Active" : "Inactive"} />
-            },
-            {
-              key: "label",
-              label: t("fields.label"),
-              render: ({ location }) => (
-                <PrintLabelButton
-                  target={{
-                    entityType: "StorageLocation",
-                    entityId: location.id,
-                    code: location.code,
-                    displayName: `${location.code} — ${location.name}`
-                  }}
-                />
-              )
+              }
+            ]}
+            rowActions={locationsRead.stale ? undefined : 
+              canManage
+                ? ({ location }) => [
+                    ...(location.isActive && location.level !== "Box"
+                      ? [
+                          {
+                            label: t("locations.addChild"),
+                            onClick: () => setEditState({ mode: "create", parent: location })
+                          }
+                        ]
+                      : []),
+                    {
+                      label: t("locations.edit"),
+                      onClick: () => setEditState({ mode: "edit", location })
+                    },
+                    location.isActive
+                      ? {
+                          label: t("locations.deactivate"),
+                          danger: true,
+                          onClick: () => {
+                            setDeactivateReason("");
+                            setDeactivateTarget(location);
+                          }
+                        }
+                      : {
+                          label: t("locations.reactivate"),
+                          onClick: () => setReactivateTarget(location)
+                        }
+                  ]
+                : undefined
             }
-          ]}
-          rowActions={
-            canManage
-              ? ({ location }) => [
-                  ...(location.isActive && location.level !== "Box"
-                    ? [
-                        {
-                          label: t("locations.addChild"),
-                          onClick: () => setEditState({ mode: "create", parent: location })
-                        }
-                      ]
-                    : []),
-                  {
-                    label: t("locations.edit"),
-                    onClick: () => setEditState({ mode: "edit", location })
-                  },
-                  location.isActive
-                    ? {
-                        label: t("locations.deactivate"),
-                        danger: true,
-                        onClick: () => {
-                          setDeactivateReason("");
-                          setDeactivateTarget(location);
-                        }
-                      }
-                    : {
-                        label: t("locations.reactivate"),
-                        onClick: () => setReactivateTarget(location)
-                      }
-                ]
-              : undefined
-          }
-        />
+          />
+        </Box>
       )}
 
       {editState && (
@@ -468,7 +489,7 @@ export function LocationsPage() {
           close={() => setEditState(undefined)}
           changed={() => {
             setEditState(undefined);
-            locationsRead.retry();
+            reload();
           }}
         />
       )}
@@ -476,6 +497,7 @@ export function LocationsPage() {
       {deactivateTarget && (
         <RetentionForm
           destructive
+          dirty={deactivateReason !== ""}
           title={t("locations.deactivateTitle", { code: deactivateTarget.code })}
           submitLabel={t("locations.deactivate")}
           close={() => setDeactivateTarget(undefined)}
@@ -486,7 +508,7 @@ export function LocationsPage() {
               deactivateReason.trim() || null
             );
             setDeactivateTarget(undefined);
-            locationsRead.retry();
+            reload();
           }}
         >
           <Stack spacing={2}>
@@ -513,7 +535,7 @@ export function LocationsPage() {
           try {
             await retentionService.reactivateLocation(reactivateTarget.id, reactivateTarget.version);
             setReactivateTarget(undefined);
-            locationsRead.retry();
+            reload();
           } catch (err) {
             const msg = serverMessage(err) ?? t("saveError");
             setActionError(msg);

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Alert, Box, Button, CircularProgress, DialogProps } from "@mui/material";
-import type { FormEvent, KeyboardEvent, ReactNode } from "react";
+import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { FloatingDialog } from "../FloatingDialog";
 import { useTranslation } from "../../i18n";
 
@@ -18,6 +18,9 @@ interface FormDialogProps {
   // Lets a caller block submit on its own validity without spinning.
   submitDisabled?: boolean;
   initialFocus?: "firstEmptyRequired" | "none";
+  // A control inside the form that takes focus once the dialog has opened, also in a destructive form. It replaces the
+  // two rules above. autoFocus alone is not enough: the focus trap can take it away while the dialog mounts.
+  initialFocusRef?: RefObject<HTMLElement | null>;
   // Destructive/irreversible forms auto-focus Cancel and suppress implicit Enter submit.
   destructive?: boolean;
 }
@@ -68,6 +71,7 @@ export function FormDialog({
   maxWidth = "sm",
   submitDisabled,
   initialFocus = "firstEmptyRequired",
+  initialFocusRef,
   destructive = false
 }: FormDialogProps) {
   const { t } = useTranslation();
@@ -85,6 +89,7 @@ export function FormDialog({
     }
     if (wasOpenRef.current) return;
     wasOpenRef.current = true;
+    if (initialFocusRef) return;
     if (destructive) {
       cancelRef.current?.focus();
       return;
@@ -103,7 +108,7 @@ export function FormDialog({
       target?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, initialFocus, destructive]);
+  }, [open, initialFocus, initialFocusRef, destructive]);
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -132,6 +137,7 @@ export function FormDialog({
       onClose={onClose}
       maxWidth={maxWidth}
       busy={submitting}
+      initialFocusRef={initialFocusRef}
       onEntered={
         destructive
           ? () => {
@@ -144,7 +150,7 @@ export function FormDialog({
       }
       actions={
         <>
-          <Button ref={cancelRef} autoFocus={destructive} onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
+          <Button ref={cancelRef} autoFocus={destructive && !initialFocusRef} onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
           <Button
             type="submit"
             form={formId}

@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { act, cleanup, isInaccessible, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -14,7 +14,7 @@ import type {
 } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { CorrectEventDialog } from "./CorrectEventDialog";
-import { RetainedSamplesPage } from "./RetainedSamplesPage";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
@@ -172,8 +172,10 @@ function renderConsumingPage() {
   return render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={["/retention/samples?id=10"]}>
-          <RetainedSamplesPage />
+        <MemoryRouter initialEntries={["/retention/samples/10"]}>
+          <Routes>
+            <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -196,7 +198,7 @@ it("blocks correction when disposal-locked and enforces whitespace/negative boun
   const dialog = within(await screen.findByRole("dialog"));
 
   // Near-midnight target event timestamp renders with explicit UTC zone
-  expect(dialog.getByText(/2026-07-10 23:59:30 UTC/)).toBeTruthy();
+  expect(dialog.getByText(/10 Jul 2026, 23:59:30 UTC/)).toBeTruthy();
 
   await user.type(dialog.getByLabelText(/^Reason/i), "   ");
   expect(dialog.getByRole("button", { name: "Record correction" })).toHaveProperty("disabled", true);
@@ -278,5 +280,5 @@ it("corrects via RetainedSamplesPage with If-Match, enforces 1000/1001 trimmed r
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect((await screen.findAllByText("42.75 / 50 g")).length).toBeGreaterThan(0);
   expect(screen.getByText("+2.75")).toBeTruthy();
-  expect(screen.getByText("2026-07-11 00:00:10 UTC")).toBeTruthy();
+  expect(screen.getByText("11 Jul 2026, 00:00:10 UTC")).toBeTruthy();
 });

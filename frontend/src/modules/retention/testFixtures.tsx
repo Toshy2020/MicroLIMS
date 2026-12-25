@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
 import type {
+  DisposalItemDto,
   DisposalRequestDetailDto,
   DisposalRequestSummaryDto,
   RetainedSampleDetailDto,
@@ -131,18 +132,27 @@ export const disposalRequestSummary: DisposalRequestSummaryDto = {
   version: 1
 };
 
+export const disposalItem = (over: Partial<DisposalItemDto> = {}): DisposalItemDto => ({
+  retainedSampleId: 10,
+  number: "RS-2026-00010",
+  removedReason: null,
+  disposedAtUtc: null,
+  disposedByUserId: null,
+  method: null,
+  sampleReferenceNumber: "FP-2026-0100",
+  itemName: "Paracetamol 500 mg",
+  batchNumber: "B-42",
+  remainingQuantity: 40,
+  unit: "g",
+  retentionEndDate: "2027-06-30",
+  locationCode: "BX-01",
+  position: "A1",
+  ...over
+});
+
 export const disposalRequestDetail: DisposalRequestDetailDto = {
   summary: disposalRequestSummary,
-  items: [
-    {
-      retainedSampleId: 10,
-      number: "RS-2026-00010",
-      removedReason: null,
-      disposedAtUtc: null,
-      disposedByUserId: null,
-      method: null
-    }
-  ],
+  items: [disposalItem()],
   signatures: [],
   signatureMeanings: {
     DisposalRequested: "Disposal requested",

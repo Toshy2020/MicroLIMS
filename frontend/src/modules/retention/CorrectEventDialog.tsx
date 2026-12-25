@@ -4,8 +4,11 @@ import { FormDialog } from "../../components/lab";
 import { useTranslation } from "../../i18n";
 import { retentionService } from "../../services/retentionService";
 import type { RetainedSampleEventDto, RetainedSampleSummaryDto } from "../../services/retentionService";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { serverMessage } from "../../utils/errorMessage";
-import { formatUtcTimestamp, idStyle, numericStyle } from "./RetentionFields";
+import { RecordFacts } from "../stability/recordContext";
+import { retainedFacts } from "./recordFacts";
+import { formatUtcTimestamp, numericStyle } from "./RetentionFields";
 
 export function CorrectEventDialog({
   open,
@@ -33,6 +36,11 @@ export function CorrectEventDialog({
     setError(null);
   }, [open, sample, event]);
 
+  const guard = useDiscardGuard(
+    Boolean(sample) && (reason !== "" || newQuantity !== String(sample?.remainingQuantity)),
+    onClose
+  );
+
   if (!sample || !event) return null;
 
   const isLocked = sample.status === "DisposalRequested" || sample.status === "Disposed";
@@ -58,10 +66,11 @@ export function CorrectEventDialog({
   }
 
   return (
+    <>
     <FormDialog
       open={open}
       title={t("correct.title", { number: sample.number })}
-      onClose={onClose}
+      onClose={guard.requestClose}
       onSubmit={handleSubmit}
       submitLabel={t("correct.submit")}
       submitting={submitting}
@@ -76,14 +85,7 @@ export function CorrectEventDialog({
             time: formatUtcTimestamp(event.occurredAtUtc)
           })}
         </Typography>
-        <Typography variant="body2" sx={numericStyle}>
-          <span style={idStyle}>{sample.number}</span>
-          {" · "}
-          {t("withdraw.remaining", {
-            remaining: sample.remainingQuantity,
-            unit: sample.unit
-          })}
-        </Typography>
+        <RecordFacts facts={retainedFacts(t, sample)} />
         {isLocked && <Alert severity="warning">{t("gates.disposalLocked")}</Alert>}
         <TextField
           required
@@ -103,5 +105,7 @@ export function CorrectEventDialog({
         />
       </Stack>
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

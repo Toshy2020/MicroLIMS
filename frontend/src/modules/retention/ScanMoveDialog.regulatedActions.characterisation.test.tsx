@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { act, cleanup, isInaccessible, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -14,7 +14,7 @@ import type {
   StorageLocationDto
 } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
-import { RetainedSamplesPage } from "./RetainedSamplesPage";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 import { type CustodyMoveKind, ScanMoveDialog } from "./ScanMoveDialog";
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -216,8 +216,10 @@ function renderConsumingPage() {
   return render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={["/retention/samples?id=10"]}>
-          <RetainedSamplesPage />
+        <MemoryRouter initialEntries={["/retention/samples/10"]}>
+          <Routes>
+            <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>

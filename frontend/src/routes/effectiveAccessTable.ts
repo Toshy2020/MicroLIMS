@@ -1089,6 +1089,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: ""
   },
   {
+    path: "/retention/samples/:id",
+    samplePath: "/retention/samples/12",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.RETENTION_VIEW]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
+    expectedOutcome: { kind: "heading", name: /^Retained sample$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: ""
+  },
+  {
     path: "/retention/locations",
     samplePath: "/retention/locations",
     kind: "page",
@@ -1115,6 +1130,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     expectedOutcome: { kind: "heading", name: /^Retained sample disposal$/i, level: 1 },
     menuEntries: [{ label: "Disposal", path: "/retention/disposal", group: "SAMPLES", permissionAnyOf: [P.RETENTION_VIEW] }],
     parity: "same",
+    finding: null,
+    notes: ""
+  },
+  {
+    path: "/retention/disposal/:requestId",
+    samplePath: "/retention/disposal/30",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.RETENTION_VIEW]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
+    expectedOutcome: { kind: "heading", name: /^Disposal request$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
     finding: null,
     notes: ""
   },

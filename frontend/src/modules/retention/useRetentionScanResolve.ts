@@ -13,7 +13,7 @@ function isAbortError(err: unknown): boolean {
 
 /**
  * Resolves a retention barcode/code via `retentionService.resolveScan`.
- * Aborts any previous in-flight request when a new call starts or on unmount;
+ * Aborts any previous in-flight request when a new call starts, on `cancel` or on unmount;
  * an aborted or superseded call resolves to `null`.
  */
 export function useRetentionScanResolve(): {
@@ -22,6 +22,8 @@ export function useRetentionScanResolve(): {
     followUp?: (match: RetentionScanMatchDto, signal: AbortSignal) => Promise<T>
   ): Promise<T | null>;
   pending: boolean;
+  /** Drops the answer still on its way. */
+  cancel: () => void;
 } {
   const [pending, setPending] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
@@ -34,6 +36,12 @@ export function useRetentionScanResolve(): {
       controllerRef.current?.abort();
       controllerRef.current = null;
     };
+  }, []);
+
+  const cancel = useCallback(() => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setPending(false);
   }, []);
 
   const resolve = useCallback(
@@ -79,5 +87,5 @@ export function useRetentionScanResolve(): {
     []
   );
 
-  return { resolve, pending };
+  return { resolve, pending, cancel };
 }

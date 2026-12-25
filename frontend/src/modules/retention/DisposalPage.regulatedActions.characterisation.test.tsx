@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { act, cleanup, isInaccessible, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -14,6 +14,7 @@ import type {
 } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { DisposalPage } from "./DisposalPage";
+import { DisposalRequestPage } from "./DisposalRequestPage";
 
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
@@ -86,6 +87,14 @@ function makeDetail(
     items: [
       {
         retainedSampleId: 10,
+        sampleReferenceNumber: "FP-2026-0100",
+        itemName: "Paracetamol 500 mg",
+        batchNumber: "B-42",
+        remainingQuantity: 40,
+        unit: "g",
+        retentionEndDate: "2027-06-30",
+        locationCode: "BX-01",
+        position: "A1",
         number: "RS-2026-00010",
         removedReason: null,
         disposedAtUtc: null,
@@ -232,7 +241,10 @@ function renderPage(
     <PinnedLightTheme>
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
-          <DisposalPage />
+          <Routes>
+            <Route path="/retention/disposal" element={<DisposalPage />} />
+            <Route path="/retention/disposal/:requestId" element={<DisposalRequestPage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -273,18 +285,23 @@ it("create disposal request sends POST without If-Match, stays pending until res
 
 it("add selected due items and remove draft item send exact If-Match writes, keep 60s refusals, enforce pending, and wait for post-resolve state", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const net = installAdapter({ detail: makeDetail(draftSummary), requests: [draftSummary] });
+  const net = installAdapter({
+    detail: makeDetail(draftSummary),
+    requests: [draftSummary],
+    due: [{ ...dueSample, id: 12, number: "RS-2026-00012" }]
+  });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderPage();
   await screen.findByRole("heading", { name: "DR-2026-0001" });
 
-  await user.click(await screen.findByRole("checkbox", { name: /Select RS-2026-00010 for disposal/i }));
+  await user.click(screen.getByRole("button", { name: "Add samples" }));
+  await user.click(await screen.findByRole("checkbox", { name: /Select RS-2026-00012 for disposal/i }));
   await user.click(screen.getByRole("button", { name: "Add selected to DR-2026-0001" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
     method: "post",
     url: "/retention/disposal/requests/30/items",
-    body: { retainedSampleIds: [10] },
+    body: { retainedSampleIds: [12] },
     headers: { ...stdHeaders, "If-Match": '"1"' }
   });
   expect(screen.getByRole("button", { name: "Add selected to DR-2026-0001" })).toHaveProperty("disabled", true);
@@ -296,15 +313,15 @@ it("add selected due items and remove draft item send exact If-Match writes, kee
     await vi.advanceTimersByTimeAsync(60_000);
   });
   expect(isInaccessible(screen.getByText("Sample is no longer due."))).toBe(false);
-  expect(screen.getByRole("checkbox", { name: /Select RS-2026-00010 for disposal/i })).toHaveProperty("checked", true);
+  expect(screen.getByRole("checkbox", { name: /Select RS-2026-00012 for disposal/i })).toHaveProperty("checked", true);
 
-  // Retry add -> full request check -> pending -> 200 clears checkbox and refreshes detail with server item
+  // Retry add -> full request check -> pending -> 200 closes the window and refreshes detail with server item
   await user.click(screen.getByRole("button", { name: "Add selected to DR-2026-0001" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
     url: "/retention/disposal/requests/30/items",
-    body: { retainedSampleIds: [10] },
+    body: { retainedSampleIds: [12] },
     headers: { ...stdHeaders, "If-Match": '"1"' }
   });
   expect(screen.getByRole("button", { name: "Add selected to DR-2026-0001" })).toHaveProperty("disabled", true);
@@ -314,6 +331,14 @@ it("add selected due items and remove draft item send exact If-Match writes, kee
       ...makeDetail({ ...draftSummary, version: 2 }).items,
       {
         retainedSampleId: 12,
+        sampleReferenceNumber: "FP-2026-0100",
+        itemName: "Paracetamol 500 mg",
+        batchNumber: "B-42",
+        remainingQuantity: 40,
+        unit: "g",
+        retentionEndDate: "2027-06-30",
+        locationCode: "BX-01",
+        position: "A1",
         number: "RS-2026-00012",
         removedReason: null,
         disposedAtUtc: null,
@@ -324,9 +349,7 @@ it("add selected due items and remove draft item send exact If-Match writes, kee
   };
   net.setDetail(updatedAfterAdd);
   net.pending[1].resolve(200, { data: updatedAfterAdd });
-  await waitFor(() =>
-    expect(screen.getByRole("checkbox", { name: /Select RS-2026-00010 for disposal/i })).toHaveProperty("checked", false)
-  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("RS-2026-00012")).toBeTruthy();
 
   // Remove item -> pending -> 400 refusal kept 60s -> retry -> 200 refreshes items
@@ -427,7 +450,7 @@ it("request disposal enforces required reason, checks server meaning & password 
   net.pending[1].resolve(200, { data: requestedDetail });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
   expect(await screen.findByText("Req User")).toBeTruthy();
-  expect(screen.getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(screen.getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal requested (server)")).toBeTruthy();
 });
 
@@ -452,7 +475,7 @@ it("request disposal and approve disposal block Sign when server signature meani
   renderPage("/retention/disposal?requestId=30", ["Retention.View", "Retention.ApproveDisposal"], 7);
   await screen.findByRole("heading", { name: "DR-2026-0001" });
   await user.type(screen.getByLabelText(/Approval reason/i), "ok");
-  await user.click(screen.getByRole("button", { name: "Approve disposal" }));
+  await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
   const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(sig2.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig2.getByLabelText(/^Password/), "secret");
@@ -466,7 +489,7 @@ it("GMP RISK (pinned): approve disposal hides control when requestedByUserId mat
   renderPage("/retention/disposal?requestId=30", ["Retention.View", "Retention.ApproveDisposal"], 7);
   await screen.findByRole("heading", { name: "DR-2026-0001" });
   expect(screen.getByText(/requester cannot approve this disposal request/i)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Approve disposal" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Approve disposal/u })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: /Mark RS-2026-00010 for removal/i })).toBeNull();
   expect(net.requests).toEqual([]);
 });
@@ -483,22 +506,22 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
 
   // Signature manifestation for existing request signature shows signer, UTC time with zone, and meaning
   expect(screen.getByText("Req User")).toBeTruthy();
-  expect(screen.getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(screen.getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal requested (server)")).toBeTruthy();
 
-  expect(screen.getByRole("button", { name: "Approve disposal" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", true);
   await user.type(screen.getByLabelText(/Approval reason/i), "  ok to dispose  ");
-  expect(screen.getByRole("button", { name: "Approve disposal" })).toHaveProperty("disabled", false);
+  expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", false);
 
   await user.click(await screen.findByRole("checkbox", { name: /Mark RS-2026-00010 for removal/i }));
   // Removal reason required once checked
-  expect(screen.getByRole("button", { name: "Approve disposal" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", true);
   await user.type(await screen.findByLabelText(/Removal reason for RS-2026-00010/i), "   ");
-  expect(screen.getByRole("button", { name: "Approve disposal" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", true);
   await user.type(screen.getByLabelText(/Removal reason for RS-2026-00010/i), "damaged  ");
-  expect(screen.getByRole("button", { name: "Approve disposal" })).toHaveProperty("disabled", false);
+  expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", false);
 
-  await user.click(screen.getByRole("button", { name: "Approve disposal" }));
+  await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
   const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(document.activeElement).toBe(sig.getByRole("button", { name: "Cancel" }));
   expect(sig.getByRole("alert").textContent).toBe("Disposal approved (server)");
@@ -537,7 +560,7 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
   await user.type(screen.getByLabelText(/Approval reason/i), "  ok to dispose  ");
   await user.click(await screen.findByRole("checkbox", { name: /Mark RS-2026-00010 for removal/i }));
   await user.type(await screen.findByLabelText(/Removal reason for RS-2026-00010/i), "damaged  ");
-  await user.click(screen.getByRole("button", { name: "Approve disposal" }));
+  await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
   const sigIndep = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   await user.type(sigIndep.getByLabelText(/^Password/), "qa-bad");
   await user.click(sigIndep.getByRole("button", { name: "Sign" }));
@@ -560,6 +583,14 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
     items: [
       {
         retainedSampleId: 10,
+        sampleReferenceNumber: "FP-2026-0100",
+        itemName: "Paracetamol 500 mg",
+        batchNumber: "B-42",
+        remainingQuantity: 40,
+        unit: "g",
+        retentionEndDate: "2027-06-30",
+        locationCode: "BX-01",
+        position: "A1",
         number: "RS-2026-00010",
         removedReason: "damaged",
         disposedAtUtc: null,
@@ -572,7 +603,7 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
   netIndep.pending[1].resolve(200, { data: approvedWithRemoval });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
   expect(await screen.findByText("QA User")).toBeTruthy();
-  expect(screen.getByText("2026-07-02 00:05:00 UTC")).toBeTruthy();
+  expect(screen.getByText("02 Jul 2026, 00:05:00 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal approved (server)")).toBeTruthy();
   expect(screen.getByText("Removed")).toBeTruthy();
 });
@@ -587,14 +618,14 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
 
   // Approved view shows both signature manifestations (signer + UTC + meaning)
   expect(screen.getByText("Req User")).toBeTruthy();
-  expect(screen.getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(screen.getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal requested (server)")).toBeTruthy();
   expect(screen.getByText("QA User")).toBeTruthy();
-  expect(screen.getByText("2026-07-02 00:05:00 UTC")).toBeTruthy();
+  expect(screen.getByText("02 Jul 2026, 00:05:00 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal approved (server)")).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "Dispose by scan" }));
-  const dlg = within(await screen.findByRole("dialog", { name: "Dispose by scan" }));
+  await user.click(screen.getByRole("button", { name: /^Dispose samples/u }));
+  const dlg = within(await screen.findByRole("dialog", { name: "Dispose sample" }));
 
   await user.type(dlg.getByLabelText(/Scan retained sample label/i), "RS:RS-2026-00010");
   await user.click(dlg.getByRole("button", { name: "Scan" }));
@@ -608,17 +639,17 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   expect(net.requests[0].headers["If-Match"]).toBeUndefined();
   expect(await dlg.findByText(/Resolved: RS-2026-00010/)).toBeTruthy();
 
-  expect(dlg.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
   await user.type(dlg.getByLabelText(/Disposal method/i), "   ");
-  expect(dlg.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
 
   // Method > 1000 chars sent to server and refused with 400 kept 60s
   const overLimit = "M".repeat(1001);
   await user.clear(dlg.getByLabelText(/Disposal method/i));
   await user.click(dlg.getByLabelText(/Disposal method/i));
   await user.paste(overLimit);
-  expect(dlg.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", false);
-  await user.click(dlg.getByRole("button", { name: "Dispose by scan" }));
+  expect(dlg.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", false);
+  await user.click(dlg.getByRole("button", { name: "Dispose sample" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
@@ -627,7 +658,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
     body: { method: overLimit, scan: "RS:RS-2026-00010", retainedSampleId: null },
     headers: { ...stdHeaders, "If-Match": '"3"' }
   });
-  expect(dlg.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
   net.pending[0].resolve(400, { message: "Enter a disposal method of up to 1,000 characters." });
   expect(await dlg.findByText("Enter a disposal method of up to 1,000 characters.")).toBeTruthy();
@@ -641,7 +672,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   await user.clear(dlg.getByLabelText(/Disposal method/i));
   await user.click(dlg.getByLabelText(/Disposal method/i));
   await user.paste(`  ${exactMethod}  `);
-  await user.click(dlg.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(dlg.getByRole("button", { name: "Dispose sample" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(3));
   expect(net.requests[2]).toStrictEqual({
@@ -650,7 +681,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
     body: { method: exactMethod, scan: "RS:RS-2026-00010", retainedSampleId: null },
     headers: { ...stdHeaders, "If-Match": '"3"' }
   });
-  expect(dlg.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
 
   const closedDetail: DisposalRequestDetailDto = {
@@ -658,6 +689,14 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
     items: [
       {
         retainedSampleId: 10,
+        sampleReferenceNumber: "FP-2026-0100",
+        itemName: "Paracetamol 500 mg",
+        batchNumber: "B-42",
+        remainingQuantity: 40,
+        unit: "g",
+        retentionEndDate: "2027-06-30",
+        locationCode: "BX-01",
+        position: "A1",
         number: "RS-2026-00010",
         removedReason: null,
         disposedAtUtc: "2026-07-02T23:59:45Z",
@@ -668,8 +707,8 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   };
   net.setDetail(closedDetail);
   net.pending[1].resolve(200, { data: closedDetail });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose by scan" })).toBeNull());
-  expect(await screen.findByText("2026-07-02 23:59:45 UTC")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample" })).toBeNull());
+  expect(await screen.findByText("02 Jul 2026, 23:59:45 UTC")).toBeTruthy();
   expect(screen.getByText(/All items in this request are disposed or removed/i)).toBeTruthy();
   unmount();
 
@@ -677,11 +716,11 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   const net2 = installAdapter({ detail: makeDetail(approvedSummary), requests: [approvedSummary] });
   renderPage();
   await screen.findByRole("heading", { name: "DR-2026-0001" });
-  await user.click(screen.getByRole("button", { name: "Dispose by scan" }));
-  const dlg2 = within(await screen.findByRole("dialog", { name: "Dispose by scan" }));
+  await user.click(screen.getByRole("button", { name: /^Dispose samples/u }));
+  const dlg2 = within(await screen.findByRole("dialog", { name: "Dispose sample" }));
   await user.selectOptions(dlg2.getByLabelText(/Or select approved sample/i), "10");
   await user.type(dlg2.getByLabelText(/Disposal method/i), "Autoclave");
-  await user.click(dlg2.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(dlg2.getByRole("button", { name: "Dispose sample" }));
   await waitFor(() => expect(net2.requests).toHaveLength(1));
   expect(net2.requests[0]).toStrictEqual({
     method: "post",
@@ -689,11 +728,11 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
     body: { method: "Autoclave", scan: null, retainedSampleId: 10 },
     headers: { ...stdHeaders, "If-Match": '"3"' }
   });
-  expect(dlg2.getByRole("button", { name: "Dispose by scan" })).toHaveProperty("disabled", true);
+  expect(dlg2.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
   net2.setDetail(closedDetail);
   net2.pending[0].resolve(200, { data: closedDetail });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose by scan" })).toBeNull());
-  expect(await screen.findByText("2026-07-02 23:59:45 UTC")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample" })).toBeNull());
+  expect(await screen.findByText("02 Jul 2026, 23:59:45 UTC")).toBeTruthy();
 });
 
 it("cancel disposal enforces 1000/1001 trimmed reason, sends If-Match, enforces pending, keeps 60s refusal, and updates on 200", async () => {

@@ -41,7 +41,7 @@ function ManagedRegisterTable<T>({
   tableKey,
   ...rest
 }: RegisterTableProps<T> & { tableKey: string }) {
-  const tableState = useTableState(tableKey);
+  const tableState = useTableState(tableKey, undefined, { requiredColumns: rest.requiredColumns });
   return <RegisterTableInner {...rest} tableKey={tableKey} tableState={tableState} />;
 }
 

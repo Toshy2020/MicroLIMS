@@ -74,6 +74,8 @@ export interface RegisterTableProps<T> {
   // such as low stock or overdue calibration stay visible at a glance.
   rowTone?: (row: T) => StatusTone | undefined;
   tableKey?: string;
+  // With tableKey: columns no saved view or column choice may hide.
+  requiredColumns?: readonly string[];
   tableState?: UseTableState;
   toolbar?: ReactNode;
   selection?: RowSelection<string | number>;

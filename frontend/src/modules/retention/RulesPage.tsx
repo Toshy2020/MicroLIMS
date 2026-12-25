@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Button, Checkbox, FormControlLabel, Stack, TextField } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel, Stack, TextField, Box, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { LabPage, PartialOutageBanner, RegisterTable } from "../../components/lab";
 import { useTranslation } from "../../i18n";
@@ -10,6 +10,11 @@ import { retentionBases, retentionService, sampleCategories } from "../../servic
 import type { RetentionBasis, RetentionRuleDto, RetentionSampleCategory } from "../../services/retentionService";
 import { Choice, Ellipsis, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
 import { useRetentionRead } from "./useRetentionRead";
+import { useReturnFocus } from "../stability/useReturnFocus";
+import { pageHeading } from "./pageAddress";
+import { useStabilityRead } from "../stability/useStabilityRead";
+import { RecordFacts } from "../stability/recordContext";
+import type { Fact } from "../stability/recordContext";
 
 type RuleEditState = { mode: "create" } | { mode: "edit"; rule: RetentionRuleDto };
 
@@ -17,12 +22,15 @@ function RuleDialog({
   state,
   sections,
   items,
+  facts,
   close,
   changed
 }: {
   state: RuleEditState;
   sections: { sectionId: number; sectionName: string }[];
   items: Item[];
+  /** The rule being edited, in words. */
+  facts: Fact[];
   close: () => void;
   changed: () => void;
 }) {
@@ -42,12 +50,15 @@ function RuleDialog({
   const categoryItems = useMemo(() => items.filter((item) => item.category === category), [items, category]);
   const parsedMonths = Number(months);
   const validMonths = Number.isInteger(parsedMonths) && parsedMonths >= 1 && parsedMonths <= 600;
+  const entries = [sectionId, category, itemId, basis, months, String(isActive)].join("\u0000");
+  const [openingEntries] = useState(entries);
 
   return (
     <RetentionForm
       title={t(isEdit ? "rules.editTitle" : "rules.newTitle")}
       submitLabel={t("common:actions.save")}
       close={close}
+      dirty={entries !== openingEntries}
       disabled={(!isEdit && !sectionId) || !validMonths}
       submit={async () => {
         if (isEdit) {
@@ -70,6 +81,7 @@ function RuleDialog({
       }}
     >
       <Stack spacing={2}>
+        {isEdit && <RecordFacts facts={facts} />}
         {!isEdit && (
           <>
             <Choice
@@ -147,7 +159,12 @@ export function RulesPage() {
   const loadSections = useCallback((signal: AbortSignal) => laboratorySectionService.getMySections(signal), []);
   const loadItems = useCallback((signal: AbortSignal) => ItemService.getAll(signal), []);
 
-  const rulesRead = useRetentionRead(loadRules);
+  const rulesRead = useStabilityRead(loadRules);
+  const focus = useReturnFocus(rulesRead.stale, pageHeading);
+  const reload = () => {
+    rulesRead.retry();
+    focus.restore();
+  };
   const sectionsRead = useRetentionRead(loadSections);
   const itemsRead = useRetentionRead(loadItems);
 
@@ -165,18 +182,29 @@ export function RulesPage() {
     ...(itemsRead.result?.error ? [t("register.item")] : [])
   ];
 
+  const ruleFacts = (rule: RetentionRuleDto): Fact[] => [
+    { label: t("fields.section"), value: sectionNames.get(rule.sectionId) ?? `#${rule.sectionId}` },
+    { label: t("rules.category"), value: t(`common:sampleCategoryFull.${rule.category}`, { defaultValue: rule.category }) },
+    { label: t("register.item"), value: rule.itemId === null ? t("rules.allItemsInCategory") : (itemNames.get(rule.itemId) ?? `#${rule.itemId}`) },
+    { label: t("rules.basis"), value: t(`rules.bases.${rule.basis}`) },
+    { label: t("rules.months"), value: String(rule.months) }
+  ];
+
   return (
     <LabPage
       title={t("rules.title")}
       subtitle={t("rules.subtitle")}
       actions={
-        <Button variant="contained" onClick={() => setEditState({ mode: "create" })}>
-          {t("rules.newButton")}
-        </Button>
+        <Box component="span" onFocusCapture={focus.onFocusCapture}>
+          <Button variant="contained" onClick={() => setEditState({ mode: "create" })}>
+            {t("rules.newButton")}
+          </Button>
+        </Box>
       }
       filters={
         <Choice
           optional
+          emptyLabel={t("filters.allLaboratories")}
           label={t("fields.section")}
           value={sectionFilter}
           onChange={setSectionFilter}
@@ -195,76 +223,81 @@ export function RulesPage() {
         }}
       />
 
-      {rulesRead.result?.error ? (
-        <ReadState error={rulesRead.result.error} retry={rulesRead.retry} />
-      ) : (
-        <RegisterTable<RetentionRuleDto>
-          tableKey="retention.rules"
-          rows={rulesRead.result?.data ?? []}
-          loading={!rulesRead.result}
-          getRowId={(row) => row.id}
-          empty={{ title: t("rules.empty") }}
-          columns={[
-            {
-              key: "sectionId",
-              label: t("fields.section"),
-              sortable: true,
-              sortValue: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`,
-              render: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`
-            },
-            {
-              key: "category",
-              label: t("rules.category"),
-              sortable: true,
-              render: (row) => t(`common:sampleCategoryFull.${row.category}`, { defaultValue: row.category })
-            },
-            {
-              key: "itemId",
-              label: t("rules.itemOverride"),
-              sortable: true,
-              sortValue: (row) =>
-                row.itemId === null ? t("rules.allItemsInCategory") : (itemNames.get(row.itemId) ?? `#${row.itemId}`),
-              render: (row) =>
-                row.itemId === null ? (
-                  t("rules.allItemsInCategory")
-                ) : (
-                  <Ellipsis value={itemNames.get(row.itemId) ?? `#${row.itemId}`} />
-                )
-            },
-            {
-              key: "basis",
-              label: t("rules.basis"),
-              sortable: true,
-              render: (row) => t(`rules.bases.${row.basis}`)
-            },
-            {
-              key: "months",
-              label: t("rules.months"),
-              numeric: true,
-              sortable: true
-            },
-            {
-              key: "isActive",
-              label: t("fields.status"),
-              sortable: true,
-              sortValue: (row) => (row.isActive ? "Active" : "Inactive"),
-              render: (row) => <RetentionStatus value={row.isActive ? "Active" : "Inactive"} />
-            }
-          ]}
-          rowActions={(row) => [
-            {
-              label: t("rules.edit"),
-              onClick: () => setEditState({ mode: "edit", rule: row })
-            },
-            {
-              label: t("rules.recalculate"),
-              onClick: () => {
-                setRecalcReason("");
-                setRecalcRule(row);
+      {rulesRead.error !== undefined && <ReadState error={rulesRead.error} retry={rulesRead.retry} />}
+      {rulesRead.stale && rulesRead.loading && (
+        <Typography variant="body2" role="status">{t("record.updating")}</Typography>
+      )}
+      {(rulesRead.data !== undefined || rulesRead.error === undefined) && (
+        <Box aria-busy={rulesRead.loading || undefined} onFocusCapture={focus.onFocusCapture}>
+          <RegisterTable<RetentionRuleDto>
+            label={t("rules.title")}
+            tableKey="retention.rules"
+            rows={rulesRead.data ?? []}
+            loading={!rulesRead.data}
+            getRowId={(row) => row.id}
+            empty={{ title: t("rules.empty") }}
+            columns={[
+              {
+                key: "sectionId",
+                label: t("fields.section"),
+                sortable: true,
+                sortValue: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`,
+                render: (row) => sectionNames.get(row.sectionId) ?? `#${row.sectionId}`
+              },
+              {
+                key: "category",
+                label: t("rules.category"),
+                sortable: true,
+                render: (row) => t(`common:sampleCategoryFull.${row.category}`, { defaultValue: row.category })
+              },
+              {
+                key: "itemId",
+                label: t("rules.itemOverride"),
+                sortable: true,
+                sortValue: (row) =>
+                  row.itemId === null ? t("rules.allItemsInCategory") : (itemNames.get(row.itemId) ?? `#${row.itemId}`),
+                render: (row) =>
+                  row.itemId === null ? (
+                    t("rules.allItemsInCategory")
+                  ) : (
+                    <Ellipsis value={itemNames.get(row.itemId) ?? `#${row.itemId}`} />
+                  )
+              },
+              {
+                key: "basis",
+                label: t("rules.basis"),
+                sortable: true,
+                render: (row) => t(`rules.bases.${row.basis}`)
+              },
+              {
+                key: "months",
+                label: t("rules.months"),
+                numeric: true,
+                sortable: true
+              },
+              {
+                key: "isActive",
+                label: t("fields.status"),
+                sortable: true,
+                sortValue: (row) => (row.isActive ? "Active" : "Inactive"),
+                render: (row) => <RetentionStatus value={row.isActive ? "Active" : "Inactive"} />
               }
-            }
-          ]}
-        />
+            ]}
+            rowActions={rulesRead.stale ? undefined : (row) => [
+              {
+                label: t("rules.edit"),
+                onClick: () => setEditState({ mode: "edit", rule: row })
+              },
+              {
+                label: t("rules.recalculate"),
+                onClick: () => {
+                  setRecalcReason("");
+                  setRecalcRule(row);
+                }
+              }
+            ]}
+          />
+        </Box>
       )}
 
       {editState && (
@@ -272,10 +305,11 @@ export function RulesPage() {
           state={editState}
           sections={sectionsRead.result?.data ?? []}
           items={itemsRead.result?.data ?? []}
+          facts={editState.mode === "edit" ? ruleFacts(editState.rule) : []}
           close={() => setEditState(undefined)}
           changed={() => {
             setEditState(undefined);
-            rulesRead.retry();
+            reload();
           }}
         />
       )}
@@ -285,6 +319,7 @@ export function RulesPage() {
           title={t("rules.recalculateTitle")}
           submitLabel={t("rules.recalculate")}
           close={() => setRecalcRule(undefined)}
+          dirty={recalcReason !== ""}
           disabled={!recalcReason.trim()}
           submit={async () => {
             const updated = await retentionService.recalculateRule(
@@ -294,10 +329,11 @@ export function RulesPage() {
             );
             toast.success(t("rules.recalculatedToast", { count: updated }));
             setRecalcRule(undefined);
-            rulesRead.retry();
+            reload();
           }}
         >
           <Stack spacing={2}>
+            <RecordFacts facts={ruleFacts(recalcRule)} />
             <Alert severity="info">{t("rules.recalculateHelp")}</Alert>
             <TextField
               required

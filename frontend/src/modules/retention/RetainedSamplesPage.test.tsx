@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { labelService } from "../../services/labelService";
 import { laboratorySectionService } from "../../services/laboratorySectionService";
 import { retentionService } from "../../services/retentionService";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 import { RetainedSamplesPage } from "./RetainedSamplesPage";
 import { refusal, renderRetention, retainedDetail, retainedSummary, sampleLocationBox } from "./testFixtures";
+
+const renderPages = (permissions: string[]) =>
+  renderRetention(
+    <Routes>
+      <Route path="/retention/samples" element={<RetainedSamplesPage />} />
+      <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+    </Routes>,
+    permissions
+  );
 
 beforeEach(() => {
   vi.spyOn(labelService, "getStatus").mockResolvedValue([]);
@@ -67,9 +78,11 @@ it("filters register, displays Retention period not set, partial outage, and Sec
   await user.type(screen.getByRole("textbox", { name: "Search retained samples" }), "B-42");
   await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "Out");
 
-  expect(listSamples).toHaveBeenLastCalledWith(
-    expect.objectContaining({ search: "B-42", status: "Out", page: 1, pageSize: 25 }),
-    expect.any(AbortSignal)
+  await waitFor(() =>
+    expect(listSamples).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "B-42", status: "Out", page: 1, pageSize: 25 }),
+      expect.any(AbortSignal)
+    )
   );
 });
 
@@ -96,10 +109,10 @@ it("shows custody history, locked gate for DisposalRequested, and records event 
     .spyOn(retentionService, "correct")
     .mockResolvedValue({ ...retainedDetail, summary: { ...retainedSummary, remainingQuantity: 38, version: 5 } });
 
-  renderRetention(<RetainedSamplesPage />, ["Retention.View", "Retention.Move", "Retention.Manage"]);
+  renderPages(["Retention.View", "Retention.Move", "Retention.Manage"]);
 
   expect(await screen.findByText("Ana Analyst")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "RS-2026-00010" }));
+  await user.click(screen.getByRole("link", { name: "RS-2026-00010" }));
   expect(await screen.findByText("Sam Section")).toBeTruthy();
 
   await user.click(await screen.findByRole("button", { name: "Row actions for 101" }));
@@ -109,6 +122,11 @@ it("shows custody history, locked gate for DisposalRequested, and records event 
   await user.clear(qtyInput);
   await user.type(qtyInput, "38");
   await user.type(dialog.getByRole("textbox", { name: /Reason/i }), "Recounted balance reading");
+  // Locked gate when disposal is requested
+  getSample.mockResolvedValue({
+    ...retainedDetail,
+    summary: { ...retainedSummary, status: "DisposalRequested" }
+  });
   await user.click(dialog.getByRole("button", { name: "Record correction" }));
 
   expect(correct).toHaveBeenCalledWith(10, 4, {
@@ -117,12 +135,6 @@ it("shows custody history, locked gate for DisposalRequested, and records event 
     correctsEventId: 101
   });
 
-  // Locked gate when disposal is requested
-  getSample.mockResolvedValue({
-    ...retainedDetail,
-    summary: { ...retainedSummary, status: "DisposalRequested" }
-  });
-  await user.click(screen.getByRole("button", { name: "RS-2026-00010" }));
   expect(
     await screen.findByText(/Disposal has been requested or completed for this retained sample/i)
   ).toBeTruthy();
@@ -142,13 +154,13 @@ it("maintains sequential heading levels, sortable columns, and displays CorrectE
     refusal("The retention record changed. Reload before submitting again.")
   );
 
-  renderRetention(<RetainedSamplesPage />, ["Retention.View", "Retention.Move", "Retention.Manage"]);
+  renderPages(["Retention.View", "Retention.Move", "Retention.Manage"]);
 
-  await user.click(await screen.findByRole("button", { name: "RS-2026-00010" }));
+  await user.click(await screen.findByRole("link", { name: "RS-2026-00010" }));
   const historyRegion = within(await screen.findByRole("region", { name: "Custody history" }));
   expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
   expect(historyRegion.getByRole("heading", { level: 2, name: "Custody history" })).toBeTruthy();
-  expect(historyRegion.getByRole("heading", { level: 3, name: "RS-2026-00010" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: "RS-2026-00010" })).toBeTruthy();
   expect(historyRegion.getByRole("button", { name: "Event" })).toBeTruthy();
 
   await user.click(await screen.findByRole("button", { name: "Row actions for 101" }));

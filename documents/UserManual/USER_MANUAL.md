@@ -1809,13 +1809,23 @@ the quality record and may open the next step.
 **Before you start:** Check the request, samples and
 independent approver eligibility.
 
-1. Open the disposal request in **Disposal**.
+1. In **Disposal**, open the **Requests** tab and select the
+   request number.
 
-2. Check the samples and linked quality work.
+2. Check item, batch, quantity, retention end and location
+   of every sample, and linked quality work.
 
-3. Select the approval action and sign if eligible.
+3. To keep a sample, select **Remove** in its row and enter
+   the removal reason.
 
-4. Check the request status before handing it back for
+4. Enter the approval reason and select **Approve disposal**.
+   The number on the button is the number of samples that
+   will be disposed of.
+
+5. Check the request, the numbers and all reasons in the
+   signature window, then sign.
+
+6. Check the request status before handing it back for
    physical disposal.
 
 **The system checks:** `Retention.ApproveDisposal` is

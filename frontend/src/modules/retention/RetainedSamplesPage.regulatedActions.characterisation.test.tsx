@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -10,6 +10,7 @@ import { signInForTest } from "../../services/drafts/draftTestUtils";
 import type { RetainedSampleDetailDto, RetainedSampleSummaryDto } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { RetainedSamplesPage } from "./RetainedSamplesPage";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
@@ -173,16 +174,20 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={["/retention/samples?id=10"]}>
-          <RetainedSamplesPage />
+        <MemoryRouter initialEntries={["/retention/samples"]}>
+          <Routes>
+            <Route path="/retention/samples" element={<RetainedSamplesPage />} />
+            <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
   );
 
   // Near-midnight UTC checked-out timestamp and event timestamp keep explicit UTC suffix
-  expect(await screen.findByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
-  expect(await screen.findByText("2026-07-01 23:59:40 UTC")).toBeTruthy();
+  expect(await screen.findByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
+  await user.click((await screen.findAllByRole("link", { name: "RS-2026-00010" }))[0]);
+  expect(await screen.findByText("01 Jul 2026, 23:59:40 UTC")).toBeTruthy();
   expect(screen.getAllByText("40 / 50 g").length).toBeGreaterThan(0);
 
   // Withdraw 5 g: quantity must NOT change optimistically while pending
@@ -234,5 +239,5 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   expect((await screen.findAllByText("31.25 / 50 g")).length).toBeGreaterThan(0);
   expect(screen.getAllByText("2031-03-04").length).toBeGreaterThan(0);
   expect(screen.getByText("-8.75")).toBeTruthy();
-  expect(screen.getByText("2026-07-02 00:00:05 UTC")).toBeTruthy();
+  expect(screen.getByText("02 Jul 2026, 00:00:05 UTC")).toBeTruthy();
 });

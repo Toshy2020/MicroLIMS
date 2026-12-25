@@ -1053,8 +1053,12 @@
     "title": "Disposal Request Items",
     "idColumn": "number",
     "columns": [
-      { "key": "removeCheck", "label": "Remove", "defaultVisible": true },
       { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "removeCheck", "label": "Remove", "defaultVisible": true },
+      { "key": "itemName", "label": "Item", "defaultVisible": true },
+      { "key": "remainingQuantity", "label": "Quantity", "defaultVisible": true },
+      { "key": "retentionEndDate", "label": "Retention end", "defaultVisible": true },
+      { "key": "locationCode", "label": "Storage location", "defaultVisible": true },
       { "key": "itemStatus", "label": "Status", "defaultVisible": true },
       { "key": "method", "label": "Method", "defaultVisible": true },
       { "key": "disposedAtUtc", "label": "Disposed (UTC)", "defaultVisible": true },

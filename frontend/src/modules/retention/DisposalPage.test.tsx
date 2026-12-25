@@ -1,16 +1,30 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
 import { laboratorySectionService } from "../../services/laboratorySectionService";
 import { retentionService } from "../../services/retentionService";
 import { DisposalPage } from "./DisposalPage";
+import { DisposalRequestPage } from "./DisposalRequestPage";
 import {
+  disposalItem,
   disposalRequestDetail,
   disposalRequestSummary,
   refusal,
   renderRetention,
   retainedSummary
 } from "./testFixtures";
+
+const renderDisposal = (permissions: string[], userId?: number) =>
+  renderRetention(
+    <Routes>
+      <Route path="/retention/disposal" element={<DisposalPage />} />
+      <Route path="/retention/disposal/:requestId" element={<DisposalRequestPage />} />
+    </Routes>,
+    permissions,
+    userId,
+    "/retention/disposal?tab=requests"
+  );
 
 beforeEach(() => {
   vi.spyOn(laboratorySectionService, "getSections").mockResolvedValue([
@@ -50,14 +64,15 @@ it("handles loading, error/retry, and empty states", async () => {
     pageSize: 25
   });
 
-  renderRetention(<DisposalPage />, ["Retention.View"]);
+  renderRetention(<DisposalPage />, ["Retention.View"], 12, "/retention/disposal");
   expect(document.querySelector(".MuiSkeleton-root")).toBeTruthy();
 
   rejectFirst(refusal("Due list failed"));
-  const dueSection = within(screen.getByRole("region", { name: "Due for disposal" }));
+  const dueSection = within(screen.getByRole("tabpanel", { name: "Due for disposal" }));
   await user.click(await dueSection.findByRole("button", { name: "Retry" }));
   expect(await screen.findByText("No retained samples are due for disposal.")).toBeTruthy();
-  expect(screen.getByText("No disposal requests found.")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Requests" }));
+  expect(await screen.findByText("No disposal requests found.")).toBeTruthy();
 });
 
 it("shows due list error/Retry and PartialOutageBanner without empty state when due fails and requests succeed", async () => {
@@ -69,10 +84,10 @@ it("shows due list error/Retry and PartialOutageBanner without empty state when 
     pageSize: 25
   });
 
-  renderRetention(<DisposalPage />, ["Retention.View"]);
+  renderRetention(<DisposalPage />, ["Retention.View"], 12, "/retention/disposal");
 
   expect(await screen.findByText(/Some data could not be loaded.*Due for disposal/i)).toBeTruthy();
-  const dueSection = within(screen.getByRole("region", { name: "Due for disposal" }));
+  const dueSection = within(screen.getByRole("tabpanel", { name: "Due for disposal" }));
   expect(await dueSection.findByText("Due list service unavailable")).toBeTruthy();
   expect(dueSection.getByRole("button", { name: "Retry" })).toBeTruthy();
   expect(dueSection.queryByText("No retained samples are due for disposal.")).toBeNull();
@@ -80,7 +95,9 @@ it("shows due list error/Retry and PartialOutageBanner without empty state when 
 
 it("blocks adding linked items, uses server signatureMeanings, shows wrong-password refusal, and enforces QA self-approval lock", async () => {
   const user = userEvent.setup();
-  vi.spyOn(retentionService, "dueForDisposal").mockResolvedValue([retainedSummary]);
+  vi.spyOn(retentionService, "dueForDisposal").mockResolvedValue([
+    { ...retainedSummary, id: 12, number: "RS-2026-00012" }
+  ]);
   vi.spyOn(retentionService, "listDisposalRequests").mockResolvedValue({
     items: [disposalRequestSummary],
     totalCount: 1,
@@ -116,21 +133,21 @@ it("blocks adding linked items, uses server signatureMeanings, shows wrong-passw
       ]
     });
 
-  renderRetention(<DisposalPage />, ["Retention.View", "Retention.Manage", "Retention.ApproveDisposal"], 12);
+  renderDisposal(["Retention.View", "Retention.Manage", "Retention.ApproveDisposal"], 12);
 
-  await user.click(await screen.findByRole("button", { name: "DR-2026-0001" }));
-  const detailRegion = within(await screen.findByRole("region", { name: "Disposal request details" }));
-  expect(await detailRegion.findByText("RS-2026-00010")).toBeTruthy();
+  await user.click(await screen.findByRole("link", { name: "DR-2026-0001" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "DR-2026-0001" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "RS-2026-00010" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "Electronic signatures" })).toBeTruthy();
 
-  // Sequential heading levels: h1 (PageHeader) -> h2 (SectionTitle) -> h3 (DR number) -> h4 (Signatures)
-  expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
-  expect(detailRegion.getByRole("heading", { level: 2, name: "Disposal request details" })).toBeTruthy();
-  expect(detailRegion.getByRole("heading", { level: 3, name: "DR-2026-0001" })).toBeTruthy();
-  expect(detailRegion.getByRole("heading", { level: 4, name: "Electronic signatures" })).toBeTruthy();
-
-  await user.click(screen.getByRole("checkbox", { name: "Select RS-2026-00010 for disposal" }));
-  await user.click(screen.getByRole("button", { name: "Add selected to DR-2026-0001" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("DEV-2026-0004");
+  await user.click(screen.getByRole("button", { name: "Add samples" }));
+  const addDialog = within(await screen.findByRole("dialog"));
+  await user.click(await addDialog.findByRole("checkbox", { name: "Select RS-2026-00012 for disposal" }));
+  await user.click(addDialog.getByRole("button", { name: "Add selected to DR-2026-0001" }));
+  expect((await addDialog.findByRole("alert")).textContent).toContain("DEV-2026-0004");
+  await user.click(addDialog.getByRole("button", { name: "Cancel" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /discard/iu }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   await user.type(screen.getByRole("textbox", { name: "Request reason" }), "Retention expired");
   await user.click(screen.getByRole("button", { name: "Sign disposal request" }));
@@ -140,14 +157,6 @@ it("blocks adding linked items, uses server signatureMeanings, shows wrong-passw
   await user.type(sigDialog.getByLabelText(/Password/i), "WrongPass");
   await user.click(sigDialog.getByRole("button", { name: "Sign" }));
   expect(await sigDialog.findByText("Invalid password.")).toBeTruthy();
-
-  await user.type(sigDialog.getByLabelText(/Password/i), "Secret123!");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
-
-  expect(requestDisposal).toHaveBeenLastCalledWith(30, 1, {
-    password: "Secret123!",
-    reason: "Retention expired"
-  });
 
   getDetail.mockResolvedValue({
     ...serverDetail,
@@ -163,9 +172,16 @@ it("blocks adding linked items, uses server signatureMeanings, shows wrong-passw
       }
     ]
   });
-  await user.click(screen.getByRole("button", { name: "DR-2026-0001" }));
+  await user.type(sigDialog.getByLabelText(/Password/i), "Secret123!");
+  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+
+  expect(requestDisposal).toHaveBeenLastCalledWith(30, 1, {
+    password: "Secret123!",
+    reason: "Retention expired"
+  });
+
   expect(await screen.findByText(/requester cannot approve this disposal request/i)).toBeTruthy();
-  expect(screen.getByText("2026-07-01 12:00:00 UTC")).toBeTruthy();
+  expect(screen.getByText("01 Jul 2026, 12:00:00 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal requested")).toBeTruthy();
 });
 
@@ -181,22 +197,8 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
   const requestedDetail = {
     summary: { ...disposalRequestSummary, status: "Requested" as const, requestedByUserId: 12, version: 2 },
     items: [
-      {
-        retainedSampleId: 10,
-        number: "RS-2026-00010",
-        removedReason: null,
-        disposedAtUtc: null,
-        disposedByUserId: null,
-        method: null
-      },
-      {
-        retainedSampleId: 11,
-        number: "RS-2026-00011",
-        removedReason: null,
-        disposedAtUtc: null,
-        disposedByUserId: null,
-        method: null
-      }
+      disposalItem(),
+      disposalItem({ retainedSampleId: 11, number: "RS-2026-00011" })
     ],
     signatures: [
       {
@@ -251,25 +253,18 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
       ...requestedDetail,
       summary: { ...disposalRequestSummary, status: "Closed", requestedByUserId: 12, approvedByUserId: 99, version: 4 },
       items: [
-        {
-          retainedSampleId: 10,
-          number: "RS-2026-00010",
-          removedReason: null,
-          disposedAtUtc: "2026-07-01T15:00:00Z",
-          disposedByUserId: 99,
-          method: "Incineration"
-        },
+        disposalItem({ disposedAtUtc: "2026-07-01T15:00:00Z", disposedByUserId: 99, method: "Incineration" }),
         { ...requestedDetail.items[1], removedReason: "Hold for stability review" }
       ]
     });
 
-  renderRetention(<DisposalPage />, ["Retention.View", "Retention.ApproveDisposal", "Retention.Move"], 99);
+  renderDisposal(["Retention.View", "Retention.ApproveDisposal", "Retention.Move"], 99);
 
-  await user.click(await screen.findByRole("button", { name: "DR-2026-0001" }));
+  await user.click(await screen.findByRole("link", { name: "DR-2026-0001" }));
   await user.click(await screen.findByRole("checkbox", { name: "Mark RS-2026-00011 for removal at approval" }));
   await user.type(screen.getByRole("textbox", { name: /Removal reason for RS-2026-00011/i }), "Hold for stability review");
   await user.type(screen.getByRole("textbox", { name: "Approval reason" }), "QA verified");
-  await user.click(screen.getByRole("button", { name: "Approve disposal" }));
+  await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
 
   const sigDialog = within(await screen.findByRole("dialog"));
   expect(sigDialog.getByText("Server attestation: approve disposal")).toBeTruthy();
@@ -280,8 +275,16 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
   expect(approve).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-  await user.click(screen.getByRole("button", { name: "Approve disposal" }));
+  await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
   const sigDialog2 = within(await screen.findByRole("dialog"));
+  getDetail.mockResolvedValue({
+    ...requestedDetail,
+    summary: { ...disposalRequestSummary, status: "Approved", requestedByUserId: 12, approvedByUserId: 99, version: 3 },
+    items: [
+      requestedDetail.items[0],
+      { ...requestedDetail.items[1], removedReason: "Hold for stability review" }
+    ]
+  });
   await user.type(sigDialog2.getByLabelText(/Password/i), "QaPass123!");
   await user.click(sigDialog2.getByRole("button", { name: "Sign" }));
 
@@ -291,19 +294,12 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
     removals: [{ retainedSampleId: 11, reason: "Hold for stability review" }]
   });
 
-  getDetail.mockResolvedValue({
-    ...requestedDetail,
-    summary: { ...disposalRequestSummary, status: "Approved", requestedByUserId: 12, approvedByUserId: 99, version: 3 },
-    items: [
-      requestedDetail.items[0],
-      { ...requestedDetail.items[1], removedReason: "Hold for stability review" }
-    ]
-  });
-  await user.click(screen.getByRole("button", { name: "DR-2026-0001" }));
 
-  await user.click(await screen.findByRole("button", { name: "Dispose by scan" }));
+  await user.click(await screen.findByRole("button", { name: /^Dispose samples/u }));
   const disposeDialog = within(await screen.findByRole("dialog"));
-  expect(document.activeElement).toBe(disposeDialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(disposeDialog.getByRole("textbox", { name: "Scan retained sample label" }))
+  );
 
   // Wrong label type in scan shows specific message
   const scanInput = disposeDialog.getByRole("textbox", { name: "Scan retained sample label" });
@@ -322,31 +318,16 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
   // Destructive dialog suppresses Enter submit
   expect(disposeItem).not.toHaveBeenCalled();
 
-  await user.click(disposeDialog.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(disposeDialog.getByRole("button", { name: "Dispose sample" }));
   expect(await disposeDialog.findByText("Open record DEV-2026-0009 blocks disposal.")).toBeTruthy();
 
-  await user.click(disposeDialog.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(disposeDialog.getByRole("button", { name: "Dispose sample" }));
   expect(disposeItem).toHaveBeenLastCalledWith(30, 3, {
     method: "Incineration",
     scan: "RS:RS-2026-00010",
     retainedSampleId: null
   });
 
-  getDetail.mockResolvedValue({
-    ...requestedDetail,
-    summary: { ...disposalRequestSummary, status: "Closed", requestedByUserId: 12, approvedByUserId: 99, version: 4 },
-    items: [
-      {
-        retainedSampleId: 10,
-        number: "RS-2026-00010",
-        removedReason: null,
-        disposedAtUtc: "2026-07-01T15:00:00Z",
-        disposedByUserId: 99,
-        method: "Incineration"
-      }
-    ]
-  });
-  await user.click(screen.getByRole("button", { name: "DR-2026-0001" }));
   expect(await screen.findByText(/the request is closed/i)).toBeTruthy();
 });
 
@@ -370,14 +351,10 @@ it("supports list-pick fallback in dispose dialog, aborts superseded/unmounted s
     summary: { ...disposalRequestSummary, status: "Cancelled", version: 3 }
   });
 
-  const { unmount } = renderRetention(
-    <DisposalPage />,
-    ["Retention.View", "Retention.Manage", "Retention.Move"],
-    12
-  );
+  const { unmount } = renderDisposal(["Retention.View", "Retention.Manage", "Retention.Move"], 12);
 
   // Remove draft item via ConfirmationDialog
-  await user.click(await screen.findByRole("button", { name: "DR-2026-0001" }));
+  await user.click(await screen.findByRole("link", { name: "DR-2026-0001" }));
   await user.click(await screen.findByRole("button", { name: "Row actions for 10" }));
   await user.click(await screen.findByText("Remove item"));
   const confirmRemove = within(await screen.findByRole("alertdialog"));
@@ -392,17 +369,14 @@ it("supports list-pick fallback in dispose dialog, aborts superseded/unmounted s
   expect(document.activeElement).toBe(cancelDialog.getByRole("button", { name: "Cancel" }));
   await user.type(cancelDialog.getByRole("textbox", { name: /Reason/i }), "Batch placed on hold{Enter}");
   expect(cancelDisposal).not.toHaveBeenCalled();
-  await user.click(cancelDialog.getByRole("button", { name: "Cancel request" }));
-  expect(cancelDisposal).toHaveBeenCalledWith(30, 1, "Batch placed on hold");
-
-  // Approved request: list-pick fallback + AbortSignal cancellation on superseded scan & unmount
+  // The page reads the request again after the write: that read finds it approved.
   getDetail.mockResolvedValue({
     ...disposalRequestDetail,
     summary: { ...disposalRequestSummary, status: "Approved", version: 4 }
   });
   const disposeItem = vi.spyOn(retentionService, "disposeItem").mockResolvedValue({
     ...disposalRequestDetail,
-    summary: { ...disposalRequestSummary, status: "Closed", version: 5 }
+    summary: { ...disposalRequestSummary, status: "Approved", version: 5 }
   });
   const capturedSignals: AbortSignal[] = [];
   vi.spyOn(retentionService, "resolveScan").mockImplementation((_val, signal) => {
@@ -410,22 +384,29 @@ it("supports list-pick fallback in dispose dialog, aborts superseded/unmounted s
     return new Promise(() => {});
   });
 
-  await user.click(screen.getByRole("button", { name: "DR-2026-0001" }));
-  await user.click(await screen.findByRole("button", { name: "Dispose by scan" }));
+  await user.click(cancelDialog.getByRole("button", { name: "Cancel request" }));
+  expect(cancelDisposal).toHaveBeenCalledWith(30, 1, "Batch placed on hold");
+
+  // Approved request: list-pick fallback + AbortSignal cancellation on superseded scan & unmount
+  await user.click(await screen.findByRole("button", { name: /^Dispose samples/u }));
   const disposeDialog = within(await screen.findByRole("dialog"));
 
   // List-pick fallback submits retainedSampleId without scan
   await user.selectOptions(disposeDialog.getByRole("combobox", { name: "Or select approved sample" }), "10");
   await user.type(disposeDialog.getByRole("textbox", { name: "Disposal method" }), "Autoclave");
-  await user.click(disposeDialog.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(disposeDialog.getByRole("button", { name: "Dispose sample" }));
   expect(disposeItem).toHaveBeenCalledWith(30, 4, {
     method: "Autoclave",
     scan: null,
     retainedSampleId: 10
   });
 
+  // The window stays open while samples are left; close and reopen it
+  expect(await disposeDialog.findByText(/recorded as disposed/u)).toBeTruthy();
+  await user.click(disposeDialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   // Reopen and verify superseded + unmount abort
-  await user.click(screen.getByRole("button", { name: "Dispose by scan" }));
+  await user.click(screen.getByRole("button", { name: /^Dispose samples/u }));
   const dialog2 = within(await screen.findByRole("dialog"));
   const scanInput2 = dialog2.getByRole("textbox", { name: "Scan retained sample label" });
   await user.type(scanInput2, "RS-1{Enter}");

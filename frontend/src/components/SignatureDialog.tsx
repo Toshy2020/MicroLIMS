@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Box, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { AppDialog } from "./AppDialog";
@@ -12,6 +12,13 @@ import { useReportDialogWrite } from "./DialogBusyContext";
 export interface SecondSignature {
   username: string;
   password: string;
+}
+
+// The detailed layout: what is signed as labelled facts, the whole reason that is sent, and an optional warning.
+export interface SignatureDetails {
+  facts: { label: string; value: string }[];
+  reason: { label: string; value: string };
+  warning?: string;
 }
 
 interface SignatureDialogProps {
@@ -33,6 +40,8 @@ interface SignatureDialogProps {
   secondSignerHint?: string;
   secondSignerReason?: { label: string; value: string; onChange: (value: string) => void };
   focusCancel?: boolean;
+  // Narrower window with the signer's username, the details above the meaning, and both read out as its description.
+  details?: SignatureDetails;
   // Names a signer other than the logged-in user (for example a Section Head who signs a replacement).
   // The signer is identified by username and verified with their own password on the server; the
   // printed name is recorded by the server and shown with the signature afterwards.
@@ -54,7 +63,7 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, signerUsername, onCancel, onConfirm
+  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, signerUsername, onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -66,6 +75,8 @@ export function SignatureDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   useReportDialogWrite(submitting);
+  const factsId = useId();
+  const warningId = useId();
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const inFlightRef = useRef(false);
 
@@ -110,7 +121,8 @@ export function SignatureDialog({
       title={t("signature.title")}
       titleIcon={<VerifiedUserIcon color="primary" />}
       titleSx={{ fontWeight: 700 }}
-      maxWidth="md"
+      maxWidth={details ? "sm" : "md"}
+      describedBy={details ? (details.warning ? `${factsId} ${warningId}` : factsId) : undefined}
       dividers
       busy={submitting}
       onClose={handleCancel}
@@ -132,10 +144,27 @@ export function SignatureDialog({
         ) : (
           <Box>
             <Typography sx={{ fontWeight: 700 }}>{fullName ?? username}</Typography>
+            {details && <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{username}</Typography>}
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{formatRoleName(role, roleName, t)}</Typography>
           </Box>
         )}
         {context && <Typography variant="body2">{context}</Typography>}
+        {details && (
+          <>
+            <Box component="dl" id={factsId} sx={{ m: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+              {[...details.facts, details.reason].map((fact) => (
+                <Box key={fact.label}>
+                  <Typography component="dt" variant="caption" color="text.secondary">{fact.label}</Typography>
+                  <Typography component="dd" variant="body2" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {fact.value}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
+            {details.warning && <Alert severity="warning" id={warningId}>{details.warning}</Alert>}
+            <Typography variant="caption" color="text.secondary" sx={{ mb: -1.5 }}>{t("signature.meaningLabel")}</Typography>
+          </>
+        )}
         {/* The recorded statement is English: it stays first and left-to-right in both languages. */}
         <Alert severity={hasStatement ? "info" : "error"}>
           {!hasStatement ? t("signature.meaningUnavailable") : isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}

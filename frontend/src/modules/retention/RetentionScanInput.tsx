@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 import QrCodeScannerOutlinedIcon from "@mui/icons-material/QrCodeScannerOutlined";
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Stack, TextField, Tooltip, Typography } from "@mui/material";
@@ -21,12 +22,20 @@ export function RetentionScanInput({
   helperText,
   disabled,
   resetKey,
+  autoFocus,
+  focusToken,
+  inputRef: givenRef,
   onResolveMatch
 }: {
   label: string;
   helperText?: string;
   disabled?: boolean;
+  /** A new value clears the box and drops an answer still on its way. */
   resetKey?: string | number;
+  autoFocus?: boolean;
+  /** A new non-zero value moves the cursor here. */
+  focusToken?: number;
+  inputRef?: RefObject<HTMLInputElement | null>;
   onResolveMatch: (match: RetentionScanMatchDto, signal: AbortSignal, raw: string) => Promise<string | void>;
 }) {
   const { t } = useTranslation("retention");
@@ -34,15 +43,21 @@ export function RetentionScanInput({
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const { resolve, pending } = useRetentionScanResolve();
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const { resolve, pending, cancel } = useRetentionScanResolve();
+  const ownRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = givenRef ?? ownRef;
   const hasCamera = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
 
   useEffect(() => {
+    cancel();
     setValue("");
     setError(null);
     setAnnouncement(null);
-  }, [resetKey]);
+  }, [resetKey, cancel]);
+
+  useEffect(() => {
+    if (focusToken) inputRef.current?.focus();
+  }, [focusToken, inputRef]);
 
   async function submit(overrideValue?: string) {
     const raw = (overrideValue ?? value).trim();
@@ -69,6 +84,7 @@ export function RetentionScanInput({
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <TextField
           inputRef={inputRef}
+          autoFocus={autoFocus}
           size="small"
           fullWidth
           label={label}

@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { MenuItem, TextField } from "@mui/material";
+import { MenuItem, TextField, Typography } from "@mui/material";
 import { DateTimeField24 } from "../../components/DateTimeField24";
 import { FormDialog } from "../../components/lab";
 import type {
   AuditReviewScopeKind,
   StartAuditTrailReviewRequest
 } from "../../services/auditTrailReviewService";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { useTranslation } from "../../i18n";
 
@@ -42,11 +44,24 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
     setSubmitError(null);
   };
 
-  const handleClose = () => {
-    if (submitting) return;
+  const dirty = Boolean(title || periodFrom || periodTo || entityName || recordId) || scopeKind !== "All";
+  const guard = useDiscardGuard(dirty, () => {
     resetForm();
     onClose();
+  });
+  const handleClose = () => {
+    if (submitting) return;
+    guard.requestClose();
   };
+
+  // The fields are the user's own local time; the review is recorded and shown in UTC.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const toUtc = (local: string) => {
+    const date = new Date(local);
+    return Number.isNaN(date.getTime()) ? null : formatUtcDateTime(date.toISOString());
+  };
+  const utcFrom = periodFrom ? toUtc(periodFrom) : null;
+  const utcTo = periodTo ? toUtc(periodTo) : null;
 
   const validate = (): StartAuditTrailReviewRequest | null => {
     const errors: Record<string, string> = {};
@@ -124,6 +139,7 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
   };
 
   return (
+    <>
     <FormDialog
       open={open}
       title={t("start.title")}
@@ -145,6 +161,8 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
         slotProps={{ htmlInput: { maxLength: MAX_TITLE_LENGTH } }}
       />
 
+      <Typography variant="body2" color="text.secondary">{t("start.localTimeNote", { zone })}</Typography>
+
       <DateTimeField24
         label={t("start.periodFrom")}
         required
@@ -162,6 +180,12 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
         error={Boolean(fieldErrors.periodTo)}
         helperText={fieldErrors.periodTo}
       />
+
+      {utcFrom && utcTo && (
+        <Typography variant="body2" role="status" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {t("start.utcPreview", { from: utcFrom, to: utcTo })}
+        </Typography>
+      )}
 
       <TextField
         select
@@ -193,7 +217,7 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
           size="small"
           required
           fullWidth
-          placeholder="e.g. Sample, TestOrder, User"
+          placeholder={t("start.entityPlaceholder")}
           value={entityName}
           onChange={(e) => setEntityName(e.target.value)}
           error={Boolean(fieldErrors.entityName)}
@@ -216,5 +240,7 @@ export function StartReviewDialog({ open, onClose, onSubmit }: StartReviewDialog
         />
       )}
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

@@ -7,6 +7,7 @@ import {
   Button,
   useTheme
 } from "@mui/material";
+import { useId, type ReactNode } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import PersonIcon from "@mui/icons-material/Person";
 import HistoryIcon from "@mui/icons-material/History";
@@ -26,6 +27,10 @@ interface Props {
   event: AuditLogItem | null;
   onClose: () => void;
   onViewRecordHistory: (entityName: string, entityId: string | number) => void;
+  // Names the panel as a modal dialog for screen readers.
+  labelled?: boolean;
+  // Actions on this entry, shown under the header.
+  actions?: ReactNode;
 }
 
 const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default"> = {
@@ -38,10 +43,13 @@ export function AuditEventDrawer({
   open,
   event,
   onClose,
-  onViewRecordHistory
+  onViewRecordHistory,
+  labelled = false,
+  actions
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("auditSearch");
+  const titleId = useId();
   if (!event) return null;
 
   const friendlyEntity = ENTITY_DISPLAY_NAMES[event.entityName] ?? event.entityName;
@@ -53,6 +61,7 @@ export function AuditEventDrawer({
       onClose={onClose}
       slotProps={{
         paper: {
+          ...(labelled ? { role: "dialog", "aria-modal": true, "aria-labelledby": titleId } : {}),
           sx: {
             width: { xs: "100%", sm: 540, md: 580 },
             p: 0,
@@ -75,7 +84,7 @@ export function AuditEventDrawer({
       >
         <Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5, flexWrap: "wrap" }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
+            <Typography id={labelled ? titleId : undefined} variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
               {t("drawer.title", { id: event.id })}
             </Typography>
             <Chip
@@ -97,6 +106,10 @@ export function AuditEventDrawer({
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
+
+      {actions && (
+        <Box sx={{ px: 2.5, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>{actions}</Box>
+      )}
 
       {/* Drawer Body */}
       <Box sx={{ p: 2.5, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>

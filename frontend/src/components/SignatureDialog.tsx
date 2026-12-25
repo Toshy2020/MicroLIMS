@@ -17,8 +17,11 @@ export interface SecondSignature {
 // The detailed layout: what is signed as labelled facts, the whole reason that is sent, and an optional warning.
 export interface SignatureDetails {
   facts: { label: string; value: string }[];
-  reason: { label: string; value: string };
+  // Left out when the reason is typed in this window (the comment field).
+  reason?: { label: string; value: string };
   warning?: string;
+  // Facts side by side on wider screens, for a long list that would push the signer's name out of view.
+  twoColumns?: boolean;
 }
 
 interface SignatureDialogProps {
@@ -42,6 +45,8 @@ interface SignatureDialogProps {
   focusCancel?: boolean;
   // Narrower window with the signer's username, the details above the meaning, and both read out as its description.
   details?: SignatureDetails;
+  // For a caller that can say the meaning is still loading, or load it again after a failure. Sign stays disabled either way.
+  meaningStatus?: { loading: boolean; onRetry: () => void };
   // Names a signer other than the logged-in user (for example a Section Head who signs a replacement).
   // The signer is identified by username and verified with their own password on the server; the
   // printed name is recorded by the server and shown with the signature afterwards.
@@ -63,7 +68,7 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, signerUsername, onCancel, onConfirm
+  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, meaningStatus, signerUsername, onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -151,8 +156,8 @@ export function SignatureDialog({
         {context && <Typography variant="body2">{context}</Typography>}
         {details && (
           <>
-            <Box component="dl" id={factsId} sx={{ m: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-              {[...details.facts, details.reason].map((fact) => (
+            <Box component="dl" id={factsId} sx={{ m: 0, display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: details.twoColumns ? "1fr 1fr" : "1fr" } }}>
+              {[...details.facts, ...(details.reason ? [details.reason] : [])].map((fact) => (
                 <Box key={fact.label}>
                   <Typography component="dt" variant="caption" color="text.secondary">{fact.label}</Typography>
                   <Typography component="dd" variant="body2" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -166,8 +171,13 @@ export function SignatureDialog({
           </>
         )}
         {/* The recorded statement is English: it stays first and left-to-right in both languages. */}
-        <Alert severity={hasStatement ? "info" : "error"}>
-          {!hasStatement ? t("signature.meaningUnavailable") : isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}
+        <Alert
+          severity={hasStatement || meaningStatus?.loading ? "info" : "error"}
+          action={!hasStatement && meaningStatus && !meaningStatus.loading
+            ? <Button color="inherit" size="small" onClick={meaningStatus.onRetry}>{t("actions.retry")}</Button>
+            : undefined}
+        >
+          {!hasStatement ? t(meaningStatus?.loading ? "signature.meaningLoading" : "signature.meaningUnavailable") : isArabic ? <Box component="span" lang="en" dir="ltr" sx={{ display: "block" }}>{meaningStatement}</Box> : meaningStatement}
         </Alert>
         {isArabic && hasStatement && meaningStatementTranslation && meaningStatementTranslation.trim() !== meaningStatement.trim() && (
           <Box component="section" aria-label={t("signature.arabicTranslation")} sx={{ px: 2, py: 1, border: 1, borderColor: "divider", borderRadius: 1 }}>

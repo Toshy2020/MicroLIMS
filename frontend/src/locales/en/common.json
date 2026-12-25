@@ -71,6 +71,7 @@
   },
   "signature": {
     "meaningLabel": "Signature meaning",
+    "meaningLoading": "Loading the recorded signature statement...",
     "meaningUnavailable": "The recorded signature statement is unavailable. Close and reload before signing.",
     "title": "Electronic Signature",
     "signing": "Signing...",

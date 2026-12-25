@@ -43,7 +43,7 @@ interface Signature {
   version: number;
   meaning: string;
   removals: { retainedSampleId: number; reason: string }[];
-  details: SignatureDetails;
+  details: SignatureDetails & Required<Pick<SignatureDetails, "reason">>;
 }
 
 function DisposalSignatures({ detail }: { detail: DisposalRequestDetailDto }) {

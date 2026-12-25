@@ -15,45 +15,38 @@ export interface UseMyWorkResult {
   loading: boolean;
   refreshing: boolean;
   error: unknown;
-  reload: () => void;
+  // Resolves to true when this read brought a new answer.
+  reload: () => Promise<boolean>;
 }
 
-export function useMyWork(lab?: string): UseMyWorkResult {
-  const [data, setData] = useState<MyWorkResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+// enabled=false waits (for example until it is known which laboratory to ask for).
+export function useMyWork(lab?: string, enabled = true): UseMyWorkResult {
+  // The answer and the laboratory it belongs to: another laboratory's rows are never returned.
+  const [state, setState] = useState<{ lab?: string; data: MyWorkResponse | null; error: unknown } | null>(null);
+  const [fetching, setFetching] = useState(false);
 
   const controllerRef = useRef<AbortController | null>(null);
-  const hasLoadedOnceRef = useRef(false);
 
   const fetchWork = useCallback(async () => {
     controllerRef.current?.abort();
+    if (!enabled) return false;
     const controller = new AbortController();
     controllerRef.current = controller;
-
-    if (hasLoadedOnceRef.current) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+    setFetching(true);
 
     try {
       const response = await myWorkService.get(lab, controller.signal);
-      if (controller.signal.aborted) return;
-      hasLoadedOnceRef.current = true;
-      setData(response);
-      setError(null);
+      if (controller.signal.aborted) return false;
+      setState({ lab, data: response, error: null });
+      return true;
     } catch (err: unknown) {
-      if (controller.signal.aborted || isAbortError(err)) return;
-      setError(err);
+      if (controller.signal.aborted || isAbortError(err)) return false;
+      setState((previous) => ({ lab, data: previous && previous.lab === lab ? previous.data : null, error: err }));
+      return false;
     } finally {
-      if (!controller.signal.aborted) {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      if (!controller.signal.aborted) setFetching(false);
     }
-  }, [lab]);
+  }, [lab, enabled]);
 
   useEffect(() => {
     void fetchWork();
@@ -79,9 +72,11 @@ export function useMyWork(lab?: string): UseMyWorkResult {
     fallbackMs: POLL_INTERVAL_MS
   });
 
-  const reload = useCallback(() => {
-    void fetchWork();
-  }, [fetchWork]);
+  const current = enabled && state !== null && state.lab === lab ? state : null;
+  const data = current?.data ?? null;
+  const error = current?.error ?? null;
+  const loading = current === null;
+  const refreshing = fetching && !loading;
 
-  return { data, loading, refreshing, error, reload };
+  return { data, loading, refreshing, error, reload: fetchWork };
 }

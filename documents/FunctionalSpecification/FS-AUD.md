@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-AUD |
 | Title | Audit trail functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-13 | AI coding agent, draft from code | Added periodic audit trail review workflow and immutability triggers (FS-AUD-011, FS-AUD-012). |
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added table export log, bench draft source context and interface-settings exclusion specifications (FS-AUD-013 to FS-AUD-015). |
+| 0.4 | 2026-12-25 | AI coding agent, draft from code | FS-AUD-011: described the review pages (entry panel with old and new values, signature window with the review facts and the open-findings notice, UTC times, paging). Server behaviour unchanged (W5-3.4c). |
 
 ## Scope and reading notes
 
@@ -96,7 +97,7 @@
 
 ### FS-AUD-011
 **Satisfies:** URS-AUD-009
-**Function:** Periodic audit trail review workflow (`AuditTrailReviewsController`, `AuditTrailReviewService`, `AuditTrailReviewsPage`, `AuditTrailReviewDetailPage`). Read endpoints (`GET /api/audit-trail-reviews`, `GET /{id}`, `GET /{id}/entries`, `GET /{id}/pdf`) require `Audit.View`; PDF export logs through `DataExportAuditService.LogExportAsync` and renders UTC timestamps, scope, cut-off, entry count, findings, and signature block (`"Audit trail review"` from `ReportVocabulary`). Mutating endpoints (`POST /`, `POST /{id}/findings`, `POST /{id}/sign` requiring `If-Match`, `POST /findings/{id}/close`) require `Audit.Review`. `StartAsync` validates `PeriodFromUtc < PeriodToUtc <= now`, captures `CutoffAuditLogId = MAX(AuditLogs.Id)` and `EntryCount`, and fixes scope (`All`, `EntityName`, or `Record`; `Section` is unused — `CONF-186`). `GetAsync` reports `NewerEntriesCount` (`Id > CutoffAuditLogId`). `AddFindingAsync` rejects entries outside the fixed scope, duplicates, or signed reviews. `SignAsync` checks `StartedByUserId == actingUserId`, `RecordVersion.EnsureCurrent`, conclusion (1–2000 chars), and `IElectronicSignatureService.SignAsync` (`SignatureMeaning.AuditTrailReviewed`) in one unit of work.
+**Function:** Periodic audit trail review workflow (`AuditTrailReviewsController`, `AuditTrailReviewService`, `AuditTrailReviewsPage`, `AuditTrailReviewDetailPage`). Read endpoints (`GET /api/audit-trail-reviews`, `GET /{id}`, `GET /{id}/entries`, `GET /{id}/pdf`) require `Audit.View`; PDF export logs through `DataExportAuditService.LogExportAsync` and renders UTC timestamps, scope, cut-off, entry count, findings, and signature block (`"Audit trail review"` from `ReportVocabulary`). Mutating endpoints (`POST /`, `POST /{id}/findings`, `POST /{id}/sign` requiring `If-Match`, `POST /findings/{id}/close`) require `Audit.Review`. `StartAsync` validates `PeriodFromUtc < PeriodToUtc <= now`, captures `CutoffAuditLogId = MAX(AuditLogs.Id)` and `EntryCount`, and fixes scope (`All`, `EntityName`, or `Record`; `Section` is unused — `CONF-186`). `GetAsync` reports `NewerEntriesCount` (`Id > CutoffAuditLogId`). `AddFindingAsync` rejects entries outside the fixed scope, duplicates, or signed reviews. `SignAsync` checks `StartedByUserId == actingUserId`, `RecordVersion.EnsureCurrent`, conclusion (1–2000 chars), and `IElectronicSignatureService.SignAsync` (`SignatureMeaning.AuditTrailReviewed`) in one unit of work. In the browser, the entry number opens a panel (`AuditEventDrawer`) with the recorded old and new values of that entry; the entry can be marked as a finding there or in the table. "Sign review" reads the review again and opens the signature window from that answer: review number and title, scope, period, entries in scope with the cut-off audit ID, findings recorded and open, the server's signature meaning, the conclusion and the password. Open findings are named in a notice and do not block signing. A finding recorded or closed by another user while the window is open does not change the review's row version, so it is not refused. The times of reviews, entries, findings and signatures on the review pages are shown in UTC; dates inside the recorded old and new values and in the history window are shown in local time with the zone named; the period of a new review is entered in local time and its UTC value is shown before the start.
 **Code:** `backend/MicroLIMS.API/Controllers/AuditTrailReviewsController.cs`; `backend/MicroLIMS.Application/Services/AuditTrailReviewService.cs` — `StartAsync`, `GetEntriesAsync`, `AddFindingAsync`, `SignCoreAsync`, `CloseFindingAsync`; `backend/MicroLIMS.Application/Services/AuditTrailReviewReportBuilder.cs` — `Build`; `backend/MicroLIMS.Domain/Enums/AuditTrailReviewEnums.cs`; `frontend/src/modules/auditReview/AuditTrailReviewsPage.tsx`; `frontend/src/modules/auditReview/AuditTrailReviewDetailPage.tsx`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-186, CONF-187

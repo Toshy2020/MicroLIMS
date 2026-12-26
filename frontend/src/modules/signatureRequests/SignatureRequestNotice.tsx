@@ -32,12 +32,17 @@ export function WaitingForQaChip({ requests }: { requests?: PendingSignatureRequ
     <Tooltip title={details}>
       <Chip
         size="small"
-        color="info"
-        variant="outlined"
         tabIndex={0}
         aria-label={t("recordNotice.chipAria", { label, details })}
         label={label}
-        sx={{ height: 20, fontSize: 12, fontWeight: 700 }}
+        sx={(theme) => ({
+          height: 20,
+          fontSize: 12,
+          fontWeight: 700,
+          color: theme.custom.status.info.text,
+          bgcolor: theme.custom.status.info.bg,
+          border: `1px solid ${theme.custom.status.info.border}`
+        })}
       />
     </Tooltip>
   );

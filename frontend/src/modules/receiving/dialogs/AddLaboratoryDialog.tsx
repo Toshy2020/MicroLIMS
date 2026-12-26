@@ -224,7 +224,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
               startIcon={<LibraryAddOutlinedIcon />}
               sx={{ fontWeight: 700, textTransform: "none", px: 2.5 }}
             >
-              {t("addLab.confirm")}
+              {approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("addLab.confirm")}
             </Button>
           </>
         }

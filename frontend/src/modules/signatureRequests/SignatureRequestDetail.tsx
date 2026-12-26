@@ -215,9 +215,8 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
     <Stack spacing={2.5}>
       <RecordHeader
         headingLevel="span"
-        kind={t("requestNumber", { id: request.id })}
+        kind={kindLabel}
         identifier={request.subjectSummary}
-        name={kindLabel}
         badges={[<StatusBadge key="status" status={request.status} />]}
         actions={[
           {
@@ -256,7 +255,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
       )}
 
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <SectionTitle>{t("sections.changes")}</SectionTitle>
+        <SectionTitle flush>{t("sections.changes")}</SectionTitle>
         {request.changes.length === 0 ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {t("noChanges")}
@@ -309,7 +308,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
       </Paper>
 
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <SectionTitle>{t("sections.firstPerson")}</SectionTitle>
+        <SectionTitle flush>{t("sections.firstPerson")}</SectionTitle>
         <Box
           component="dl"
           sx={{
@@ -335,12 +334,16 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
             <Ltr>{formatUtcDateTime(request.requestedAtUtc)}</Ltr>
           </Typography>
 
-          <Typography component="dt" variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
-            {t("fields.waitingFor")}
-          </Typography>
-          <Typography component="dd" variant="body2" sx={{ m: 0 }}>
-            {signerLabel}
-          </Typography>
+          {isWaiting && (
+            <>
+              <Typography component="dt" variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
+                {t("fields.waitingFor")}
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {signerLabel}
+              </Typography>
+            </>
+          )}
 
           <Typography component="dt" variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
             {t("fields.requesterReason")}
@@ -363,7 +366,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
 
       {!isWaiting && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
-          <SectionTitle>{t("sections.decision")}</SectionTitle>
+          <SectionTitle flush>{t("sections.decision")}</SectionTitle>
           <Box
             component="dl"
             sx={{
@@ -400,7 +403,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
           {request.secondSignature && (
             <>
               <Divider sx={{ my: 2 }} />
-              <SectionTitle>{t("sections.secondSignature")}</SectionTitle>
+              <SectionTitle flush>{t("sections.secondSignature")}</SectionTitle>
               <Box sx={{ mt: 1.25 }}>
                 <SignatureBlock signature={request.secondSignature} />
               </Box>
@@ -428,6 +431,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
             <Button
               variant="outlined"
               color="error"
+              sx={(theme) => ({ color: theme.custom.status.detected.text, borderColor: theme.custom.status.detected.text })}
               onClick={() => {
                 setRefuseError(null);
                 setRefuseConflict(false);

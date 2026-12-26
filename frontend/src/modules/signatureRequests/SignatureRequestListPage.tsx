@@ -122,7 +122,7 @@ export function SignatureRequestListPage() {
         key: "waitingFor",
         label: t("columns.waitingFor"),
         sortValue: (r) => r.requiredSigner,
-        render: (r) => t(`signers.${r.requiredSigner}`, { defaultValue: r.requiredSigner })
+        render: (r) => r.status !== "Waiting" ? "—" : t(`signers.${r.requiredSigner}`, { defaultValue: r.requiredSigner })
       }
     ],
     [t]
@@ -198,10 +198,11 @@ export function SignatureRequestListPage() {
           loading={loading}
           pageSize={pageSize}
           serverPaged={{
-            page,
+            // The table counts pages from 0, the server from 1.
+            page: page - 1,
             pageSize,
             totalCount,
-            onPageChange: setPage,
+            onPageChange: (next) => setPage(next + 1),
             onPageSizeChange: (next) => {
               const clamped: AllowedPageSize = next === 50 || next === 100 ? next : 25;
               setPageSize(clamped);

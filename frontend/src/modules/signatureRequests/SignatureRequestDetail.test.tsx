@@ -490,4 +490,12 @@ describe("SignatureRequestDetail", () => {
     const notice = await screen.findByText(/Signed and applied\. This request is now read-only\./);
     await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));
   });
+
+  it("says who it waits for only while it waits", () => {
+    const { unmount } = renderDetail(makeRequest());
+    expect(screen.getByText("Waiting for")).toBeTruthy();
+    unmount();
+    renderDetail(makeRequest({ status: "Signed", canSign: false, canRefuse: false }));
+    expect(screen.queryByText("Waiting for")).toBeNull();
+  });
 });

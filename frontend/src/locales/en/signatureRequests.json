@@ -15,7 +15,7 @@
   "notFoundOrDenied": "This signature request could not be found or you do not have access to view it.",
   "statusFilter": "Status",
   "allStatuses": "All statuses",
-  "searchPlaceholder": "Search by record or requester",
+  "searchPlaceholder": "Search by record",
   "emptyTitle": "No signature requests",
   "emptyDescription": "There are no signature requests matching this filter.",
   "kinds": {
@@ -40,7 +40,7 @@
     "waitingFor": "Waiting for"
   },
   "sections": {
-    "changes": "What will change",
+    "changes": "Requested change",
     "firstPerson": "First person",
     "decision": "Decision",
     "secondSignature": "Second signature"
@@ -108,6 +108,7 @@
     "withdrawn": "Request withdrawn. The record was not changed."
   },
   "noChanges": "No change details were returned by the server.",
+  "signAndSendToQa": "Sign & send to QA",
   "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
   "approvalPreviewFailed": "Could not check whether QA approval is required."
 }

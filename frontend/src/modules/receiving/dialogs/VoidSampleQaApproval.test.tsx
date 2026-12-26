@@ -57,7 +57,7 @@ it("shows Sent for signature (never calls onSuccess) when void returns 202 Waiti
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
   await user.type(reason, "Duplicate");
-  await user.click(screen.getByRole("button", { name: "Sign & Void" }));
+  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
   const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(signature.getByText("I request voiding this sample. It takes effect only after QA signs.")).toBeTruthy();
   expect(signature.queryByLabelText(/QA username/i)).toBeNull();
@@ -151,8 +151,8 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
   await user.type(reason, "Same void reason");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & Void" })).toHaveProperty("disabled", false));
-  await user.click(screen.getByRole("button", { name: "Sign & Void" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
 
   const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   await user.type(signature.getByLabelText(/Password/), "pw-1");

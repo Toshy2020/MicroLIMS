@@ -55,7 +55,7 @@ it("shows the recorded meaning and transitions to Sent for signature on 202 Wait
   await user.click(await screen.findByRole("combobox"));
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Additional testing");
-  await user.click(screen.getByRole("button", { name: /sign & add/i }));
+  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
   expect((await screen.findByText("I request adding a laboratory to this sample. It takes effect only after QA signs.")).closest('[role="alert"]')).toBeTruthy();
   expect(screen.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(screen.getByLabelText(/Password/), "first-password");
@@ -90,8 +90,8 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.click(await screen.findByRole("combobox"));
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Keep lab reason");
-  await waitFor(() => expect(screen.getByRole("button", { name: /sign & add/i })).toHaveProperty("disabled", false));
-  await user.click(screen.getByRole("button", { name: /sign & add/i }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
 
   await user.type(await screen.findByLabelText(/Password/), "pw-1");
   await user.click(screen.getByRole("button", { name: "Sign" }));

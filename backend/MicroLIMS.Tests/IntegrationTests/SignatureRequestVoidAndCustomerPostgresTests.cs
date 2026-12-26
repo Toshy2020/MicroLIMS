@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.API.Controllers;
+using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
@@ -660,5 +661,36 @@ public sealed class SignatureRequestVoidAndCustomerPostgresTests(PostgresTestFix
         var ok = Assert.IsType<OkObjectResult>(
             await Controller(read, head).GetTrail(nameof(SignatureRequest), outcome.Request!.Id));
         Assert.NotNull(ok.Value);
+    }
+
+    // The register sends the version it was given back as If-Match. A row without the real
+    // version made every signature from the register fail as "changed by someone else".
+    [PostgresFact]
+    public async Task The_register_row_carries_the_version_a_void_request_accepts()
+    {
+        var (_, head, _, _, sample, _) = await SeedDecidedSapSampleAsync();
+
+        uint listed, single;
+        await using (var read = fixture.CreateDbContext(Clock))
+        {
+            var workspace = new TestingWorkspaceService(read, new UserSectionScopeService(read), Clock);
+            var page = await workspace.GetActiveSamplesAsync(
+                new TestingWorkspaceFilterDto { Search = sample.ReferenceNumber, Page = 1, PageSize = 25 }, head.Id);
+            listed = Assert.Single(page.Items, r => r.SampleId == sample.Id).Version;
+            single = (await workspace.GetSampleAsync(sample.Id, head.Id))!.Version;
+        }
+
+        await using (var act = fixture.CreateDbContext(Clock))
+        {
+            act.ExpectedVersion = listed;
+            var outcome = await VoidService(act).VoidAsync(
+                sample.Id, "Wrong batch", ActionGuardScenarios.Password, head.Id, null);
+            Assert.True(outcome.Waiting);
+        }
+
+        await using var assert = fixture.CreateDbContext(Clock);
+        Assert.Equal(await assert.Samples.AsNoTracking().Where(s => s.Id == sample.Id).Select(s => s.Version).SingleAsync(), single);
+        Assert.Equal(SignatureRequestStatus.Waiting,
+            (await assert.SignatureRequests.AsNoTracking().SingleAsync(r => r.SampleId == sample.Id)).Status);
     }
 }

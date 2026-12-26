@@ -95,14 +95,12 @@ describe("SignatureRequestListPage", () => {
     expect(await screen.findByText("No signature requests")).toBeTruthy();
   });
 
-  it("sends search to the server, pages with matching totals, changes page size, and retries load errors", async () => {
+  it("retries a load error and sends the search to the server", async () => {
     const user = userEvent.setup();
     vi.mocked(signatureRequestService.list)
       .mockRejectedValueOnce(new Error("Network down"))
       .mockResolvedValueOnce({ items: [item], page: 1, pageSize: 25, totalCount: 30 })
-      .mockResolvedValueOnce({ items: [{ ...item, id: 72, subjectSummary: "FP260072" }], page: 1, pageSize: 25, totalCount: 1 })
-      .mockResolvedValueOnce({ items: [{ ...item, id: 73, subjectSummary: "FP260073" }], page: 2, pageSize: 25, totalCount: 30 })
-      .mockResolvedValueOnce({ items: [{ ...item, id: 74, subjectSummary: "FP260074" }], page: 1, pageSize: 50, totalCount: 30 });
+      .mockResolvedValueOnce({ items: [{ ...item, id: 72, subjectSummary: "FP260072" }], page: 1, pageSize: 25, totalCount: 1 });
 
     renderList();
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -116,5 +114,31 @@ describe("SignatureRequestListPage", () => {
         expect.objectContaining({ search: "FP260072", page: 1, pageSize: 25 })
       )
     );
+  });
+
+  it("shows the right range and asks the server for the second page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signatureRequestService.list).mockImplementation(async ({ page = 1, pageSize = 25 } = {}) => ({
+      items: [{ ...item, id: 70 + page, subjectSummary: `FP-PAGE-${page}` }], page, pageSize, totalCount: 30
+    }));
+
+    renderList();
+    expect(await screen.findByText("FP-PAGE-1")).toBeTruthy();
+    expect(screen.getByText("1–25 of 30")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /next page/i }));
+    expect(await screen.findByText("FP-PAGE-2")).toBeTruthy();
+    expect(signatureRequestService.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, pageSize: 25 }));
+    expect(screen.getByText("26–30 of 30")).toBeTruthy();
+  });
+
+  it("names a waiting signer only while the request waits", async () => {
+    vi.mocked(signatureRequestService.list).mockResolvedValue({
+      items: [item, { ...item, id: 72, status: "Signed" }], page: 1, pageSize: 25, totalCount: 2
+    });
+
+    renderList();
+    await screen.findByRole("link", { name: "#72" });
+    expect(screen.getAllByText("QA")).toHaveLength(1);
   });
 });

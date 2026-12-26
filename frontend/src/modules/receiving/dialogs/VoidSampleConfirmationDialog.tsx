@@ -194,7 +194,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
                 px: 2.5
               }}
             >
-              {t("voidSample.signAndVoid")}
+              {approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("voidSample.signAndVoid")}
             </Button>
           </>
         }

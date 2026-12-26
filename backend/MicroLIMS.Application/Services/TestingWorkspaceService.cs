@@ -708,6 +708,7 @@ public class TestingWorkspaceService : ITestWorkspaceService
         return new()
         {
             SampleId = s.Id,
+            Version = s.Version,
             CustomerId = s.CustomerId,
             ItemId = s.ItemId,
             ReferenceNumber = s.ReferenceNumber,

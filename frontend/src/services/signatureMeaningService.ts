@@ -80,7 +80,12 @@ export type SignatureMeaningCode =
   | "StabilityReportApproved"
   | "DisposalRequested"
   | "DisposalApproved"
-  | "IdentificationConfirmed";
+  | "IdentificationConfirmed"
+  | "IdentificationReplacementRequested"
+  | "SampleVoidRequested"
+  | "LaboratoryAddedRequested"
+  | "MonitoringOccurrenceWindowChangeRequested"
+  | "MonitoringDeviationClosureRequested";
 
 export type SignatureMeaningCatalogue = Readonly<Record<SignatureMeaningCode, string>>;
 

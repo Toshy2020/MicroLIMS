@@ -22,4 +22,8 @@ public interface IElectronicSignatureService
     // DbContext without saving, so the caller can commit it atomically
     // alongside its own state change in one SaveChangesAsync.
     Task<ElectronicSignature> SignAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, string? comment, string? ipAddress, CancellationToken ct = default);
+
+    // The password check of SignAsync, with its throttle and failed-attempt audit, for a command that must
+    // change something without applying the signature (a request found outdated as it is signed).
+    Task VerifyPasswordAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, CancellationToken ct = default);
 }

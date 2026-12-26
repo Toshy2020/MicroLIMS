@@ -14,6 +14,7 @@ using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Services.Notifications;
 using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Application.Services.PublicApi;
+using MicroLIMS.Application.Services.SignatureRequests;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Entities.PublicApi;
@@ -167,15 +168,17 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         var archivedBytes = await storage.ReadAsync(archive.StoragePath);
 
         const string reason = "Correct the contract giver";
-        await using (var rejected = fixture.CreateDbContext(Clock))
+        SampleCustomerOutcome requested;
+        await using (var submitDb = fixture.CreateDbContext(Clock))
         {
-            var error = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                SampleCustomers(rejected).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), head.Id, null));
-            Assert.Equal(MessageCodes.ErpCorrectionApprovalRequired, error.Code);
+            submitDb.ExpectedVersion = signedVersion;
+            requested = await SampleCustomers(submitDb).ChangeAsync(seed.Sample.Id, new(customer.Id, reason), head.Id, "127.0.0.1");
         }
-        await using (var afterRejection = fixture.CreateDbContext(Clock))
+        Assert.True(requested.Waiting);
+        Assert.NotNull(requested.Request);
+        await using (var whileWaiting = fixture.CreateDbContext(Clock))
         {
-            var sample = await afterRejection.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
+            var sample = await whileWaiting.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.Sample.Id);
             Assert.Equal(signedVersion, sample.Version);
             Assert.Equal(originalCustomer.Id, sample.CustomerId);
         }
@@ -183,21 +186,19 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         const string qaReason = "QA verified the contract";
         await using (var act = fixture.CreateDbContext(Clock))
         {
-            act.ExpectedVersion = signedVersion;
-            await SampleCustomers(act).ChangeAsync(seed.Sample.Id,
-                new(customer.Id, reason, new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, qaReason)),
-                head.Id, "127.0.0.1");
+            await SignatureRequests(act).SignAsync(new SignRequestCommand(
+                requested.Request!.Id, requested.Request.Version, qa.Id, ActionGuardScenarios.Password, qaReason, "127.0.0.1"));
         }
 
         await using var verify = fixture.CreateDbContext(Clock);
         var persisted = await AssertCustomerChangeAsync(verify, seed.Sample.Id, customer.Id, head.Id, reason, SampleStatus.Approved, originalCustomer.Id);
         Assert.NotEqual(signedVersion, persisted.Version);
         var signature = await verify.ElectronicSignatures.AsNoTracking().SingleAsync(s =>
-            s.EntityType == ReviewEntityTypes.Sample && s.EntityId == seed.Sample.Id &&
+            s.EntityType == nameof(SignatureRequest) && s.EntityId == requested.Request!.Id &&
             s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved);
         Assert.Equal(qa.Id, signature.UserId);
         Assert.Equal(ActionGuardScenarios.Now, signature.SignedAt);
-        Assert.Contains($"[CustomerChange] (v{signedVersion}) {qaReason}", signature.Comment);
+        Assert.Contains($"[CustomerChange] (req #{requested.Request!.Id}, v{signedVersion}) {qaReason}", signature.Comment);
         var trail = await new ElectronicSignatureService(verify, Clock)
             .GetTrailAsync(ReviewEntityTypes.Sample, seed.Sample.Id);
         Assert.Equal("I approve this change to the ERP-linked sample after its final decision.",
@@ -291,7 +292,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     }
 
     private static SampleCustomerService SampleCustomers(MicroLimsDbContext db) =>
-        new(db, new UserSectionScopeService(db), Gate(db));
+        new(db, new UserSectionScopeService(db), SignatureRequests(db));
 
     private static async Task<Sample> AssertCustomerChangeAsync(MicroLimsDbContext db,
         int sampleId, int customerId, int userId, string reason, SampleStatus status, int? previousCustomerId = null)
@@ -333,21 +334,22 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
 
             await using (var actDb = fixture.CreateDbContext(Clock))
             {
-                BusinessRuleException ex;
+                SignatureRequestDto? request;
                 if (path == "ReopenApproved")
                 {
-                    ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                        AddLaboratory(actDb).AddAsync(seed.Sample.Id, section2.Id, head.Id, ActionGuardScenarios.Password,
-                            "Add lab without QA", "127.0.0.1", qaApproval: null));
+                    var added = await AddLaboratory(actDb).AddAsync(seed.Sample.Id, section2.Id, head.Id, ActionGuardScenarios.Password,
+                        "Add lab without QA", "127.0.0.1");
+                    Assert.True(added.Waiting);
+                    request = added.Request;
                 }
                 else
                 {
-                    ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                        SampleCorrection(actDb).VoidAsync(seed.Sample.Id, "Void without QA", ActionGuardScenarios.Password,
-                            head.Id, "127.0.0.1", qaApproval: null));
+                    var outcome = await SampleCorrection(actDb).VoidAsync(seed.Sample.Id, "Void without QA", ActionGuardScenarios.Password,
+                        head.Id, "127.0.0.1");
+                    Assert.True(outcome.Waiting);
+                    request = outcome.Request;
                 }
-
-                Assert.Equal(MessageCodes.ErpCorrectionApprovalRequired, ex.Code);
+                Assert.Equal(SignatureRequestStatus.Waiting, request!.Status);
             }
 
             await using var assertDb = fixture.CreateDbContext(Clock);
@@ -362,7 +364,13 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                 .AnyAsync(s => s.EntityId == seed.Sample.Id && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved));
             var messages = await MessagesAsync(assertDb, seed.Sample.Id);
             Assert.Equal(3, messages.Count);
-            Assert.All(messages, m => Assert.Equal(IntegrationOutboxStatus.Pending, m.Status));
+            // A waiting request holds the sample's SAP messages, in the requester's name, until QA decides.
+            Assert.All(messages, m =>
+            {
+                Assert.Equal(IntegrationOutboxStatus.Held, m.Status);
+                Assert.Equal(head.Id, m.HeldByUserId);
+                Assert.StartsWith("Pending QA request #", m.HeldReason);
+            });
         });
 
     [PostgresFact]
@@ -428,15 +436,23 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
             pendingId = extraPending.Id;
         }
 
+        SampleVoidOutcome voidOutcome;
         await using (var actDb = fixture.CreateDbContext(Clock))
         {
-            await SampleCorrection(actDb).VoidAsync(
+            voidOutcome = await SampleCorrection(actDb).VoidAsync(
                 seed.Sample.Id,
                 "Container damaged in retention",
                 ActionGuardScenarios.Password,
                 head.Id,
-                "10.0.0.5",
-                qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "QA approves voiding"));
+                "10.0.0.5");
+        }
+        Assert.True(voidOutcome.Waiting);
+        Assert.NotNull(voidOutcome.Request);
+        var voidReqId = voidOutcome.Request!.Id;
+        await using (var signDb = fixture.CreateDbContext(Clock))
+        {
+            await SignatureRequests(signDb).SignAsync(new SignRequestCommand(
+                voidReqId, voidOutcome.Request.Version, qa.Id, ActionGuardScenarios.Password, "QA approves voiding", "10.0.0.6"));
         }
 
         await using var assertDb = fixture.CreateDbContext(Clock);
@@ -444,17 +460,17 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(SampleStatus.Voided, persistedSample.Status);
 
         var qaSig = await assertDb.ElectronicSignatures.AsNoTracking()
-            .SingleAsync(s => s.EntityType == ReviewEntityTypes.Sample
-                && s.EntityId == seed.Sample.Id
+            .SingleAsync(s => s.EntityType == nameof(SignatureRequest)
+                && s.EntityId == voidReqId
                 && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved);
         Assert.Equal(qa.Id, qaSig.UserId);
         Assert.Contains($"v{versionBeforeVoid}", qaSig.Comment ?? "");
         Assert.Contains("Void", qaSig.Comment ?? "");
 
         var voidSig = await assertDb.ElectronicSignatures.AsNoTracking()
-            .SingleAsync(s => s.EntityType == ReviewEntityTypes.Sample
-                && s.EntityId == seed.Sample.Id
-                && s.MeaningOfSignature == SignatureMeaning.SampleVoided);
+            .SingleAsync(s => s.EntityType == nameof(SignatureRequest)
+                && s.EntityId == voidReqId
+                && s.MeaningOfSignature == SignatureMeaning.SampleVoidRequested);
         Assert.Equal(head.Id, voidSig.UserId);
 
         var outbox = await assertDb.IntegrationOutboxMessages.AsNoTracking()
@@ -530,9 +546,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
 
         await using (var reopenDb = fixture.CreateDbContext(Clock))
         {
-            await AddLaboratory(reopenDb).AddAsync(
-                seed.Sample.Id, section2.Id, head.Id, ActionGuardScenarios.Password, "Add micro lab", "10.0.0.6",
-                qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "QA approves adding lab"));
+            await AddLabSignedAsync(reopenDb, seed.Sample.Id, section2.Id, head, qa, "Add micro lab", "QA approves adding lab");
         }
 
         await using (var verifyReopen = fixture.CreateDbContext(Clock))
@@ -599,25 +613,23 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         // 1st post-decision change: reopen
         await using (var reopenDb = fixture.CreateDbContext(Clock))
         {
-            await AddLaboratory(reopenDb).AddAsync(
-                seed.Sample.Id, section2.Id, head.Id, ActionGuardScenarios.Password, "Add lab", "10.0.0.7",
-                qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "First QA approval"));
+            await AddLabSignedAsync(reopenDb, seed.Sample.Id, section2.Id, head, qa, "Add lab", "First QA approval");
         }
 
-        // 2nd post-decision change (while InTesting, UsageDecision outbox row already exists -> gate still fires!): void
-        await using (var voidWithoutQa = fixture.CreateDbContext(Clock))
+        // 2nd post-decision change (while InTesting, UsageDecision outbox row already exists -> gate still queues request!): void
+        SampleVoidOutcome voidOutcome;
+        await using (var voidSubmit = fixture.CreateDbContext(Clock))
         {
-            var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                SampleCorrection(voidWithoutQa).VoidAsync(seed.Sample.Id, "Void after reopen", ActionGuardScenarios.Password,
-                    head.Id, "10.0.0.7", qaApproval: null));
-            Assert.Equal(MessageCodes.ErpCorrectionApprovalRequired, ex.Code);
+            voidOutcome = await SampleCorrection(voidSubmit).VoidAsync(seed.Sample.Id, "Void after reopen", ActionGuardScenarios.Password,
+                head.Id, "10.0.0.7");
         }
+        Assert.True(voidOutcome.Waiting);
+        Assert.NotNull(voidOutcome.Request);
 
-        await using (var voidWithQa = fixture.CreateDbContext(Clock))
+        await using (var voidSign = fixture.CreateDbContext(Clock))
         {
-            await SampleCorrection(voidWithQa).VoidAsync(seed.Sample.Id, "Void after reopen", ActionGuardScenarios.Password,
-                head.Id, "10.0.0.7",
-                qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "Second QA approval"));
+            await SignatureRequests(voidSign).SignAsync(new SignRequestCommand(
+                voidOutcome.Request!.Id, voidOutcome.Request.Version, qa.Id, ActionGuardScenarios.Password, "Second QA approval", "10.0.0.7"));
         }
 
         await using var assertDb = fixture.CreateDbContext(Clock);
@@ -643,28 +655,23 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         await using (var decideDb = fixture.CreateDbContext(Clock))
             await DecideAsync(decideDb, seed.Sample.Id, head.Id, section.Id, ApprovalDecision.Approve);
 
-        // 1. Self-approval (qaUser == actingUser)
-        await using (var selfDb = fixture.CreateDbContext(Clock))
+        // 1. Self-approval (qaUser == requester)
+        SampleVoidOutcome selfReq;
+        await using (var selfSubmit = fixture.CreateDbContext(Clock))
+            selfReq = await SampleCorrection(selfSubmit).VoidAsync(seed.Sample.Id, "Self void", ActionGuardScenarios.Password, qa.Id, "10.0.0.8");
+        Assert.True(selfReq.Waiting);
+        await using (var selfSign = fixture.CreateDbContext(Clock))
         {
             var ex = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
-                SampleCorrection(selfDb).VoidAsync(seed.Sample.Id, "Self void", ActionGuardScenarios.Password,
-                    qa.Id, "10.0.0.8",
-                    qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "Self approve")));
-            Assert.Equal(MessageCodes.ErpCorrectionSelfApprovalRefused, ex.Code);
+                SignatureRequests(selfSign).SignAsync(new SignRequestCommand(
+                    selfReq.Request!.Id, selfReq.Request.Version, qa.Id, ActionGuardScenarios.Password, "Self approve", "10.0.0.8")));
+            Assert.Equal(MessageCodes.SignatureRequestSelfDecisionRefused, ex.Code);
         }
+        await using (var withdrawSelf = fixture.CreateDbContext(Clock))
+            await SignatureRequests(withdrawSelf).WithdrawAsync(new RefuseOrWithdrawCommand(
+                selfReq.Request!.Id, selfReq.Request.Version, qa.Id, "Cleanup"));
 
-        // 2. Non-QA signer (SectionHead and SystemAdministrator)
-        foreach (var nonQa in new[] { head, admin })
-        {
-            await using var nonQaDb = fixture.CreateDbContext(Clock);
-            var ex = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
-                SampleCorrection(nonQaDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password,
-                    reviewer.Id, "10.0.0.8",
-                    qaApproval: new PostDecisionApproval(nonQa.Username, ActionGuardScenarios.Password, "Not QA")));
-            Assert.Equal(MessageCodes.ErpCorrectionApproverUnauthorized, ex.Code);
-        }
-
-        // 3. Original approver holding Erp.ApproveCorrection (role-change loophole)
+        // The original approver is in place before the request is made, so the request stays current.
         var qaOriginalApprover = await CreateQaWithErpApprovalAsync();
         await using (var origSetup = fixture.CreateDbContext(Clock))
         {
@@ -672,22 +679,40 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
             s.ApprovedByUserId = qaOriginalApprover.Id;
             await origSetup.SaveChangesAsync();
         }
+        // Submit a void request by head for the remaining signer checks.
+        SampleVoidOutcome headReq;
+        await using (var headSubmit = fixture.CreateDbContext(Clock))
+            headReq = await SampleCorrection(headSubmit).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password, head.Id, "10.0.0.8");
+        Assert.True(headReq.Waiting);
+
+        // 2. Non-QA signer (SectionHead and SystemAdministrator)
+        foreach (var nonQa in new[] { head, admin })
+        {
+            await using var nonQaDb = fixture.CreateDbContext(Clock);
+            var ex = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
+                SignatureRequests(nonQaDb).SignAsync(new SignRequestCommand(
+                    headReq.Request!.Id, headReq.Request.Version, nonQa.Id, ActionGuardScenarios.Password, "Not QA", "10.0.0.8")));
+            // The head is the requester; the administrator simply lacks the permission.
+            Assert.Equal(nonQa.Id == head.Id
+                ? MessageCodes.SignatureRequestSelfDecisionRefused
+                : MessageCodes.SignatureRequestUnauthorized, ex.Code);
+        }
+
+        // 3. Original approver holding Erp.ApproveCorrection (role-change loophole)
         await using (var origDb = fixture.CreateDbContext(Clock))
         {
             var ex = await Assert.ThrowsAsync<CodedAccessDeniedException>(() =>
-                SampleCorrection(origDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password,
-                    head.Id, "10.0.0.8",
-                    qaApproval: new PostDecisionApproval(qaOriginalApprover.Username, ActionGuardScenarios.Password, "Was approver")));
-            Assert.Equal(MessageCodes.ErpCorrectionOriginalApproverRefused, ex.Code);
+                SignatureRequests(origDb).SignAsync(new SignRequestCommand(
+                    headReq.Request!.Id, headReq.Request.Version, qaOriginalApprover.Id, ActionGuardScenarios.Password, "Was approver", "10.0.0.8")));
+            Assert.Equal(MessageCodes.SignatureRequestOriginalApproverRefused, ex.Code);
         }
 
         // 4. Wrong QA password -> SignatureVerificationException + SignatureFailed logged, nothing mutated
         await using (var wrongPwDb = fixture.CreateDbContext(Clock))
         {
             await Assert.ThrowsAsync<SignatureVerificationException>(() =>
-                SampleCorrection(wrongPwDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password,
-                    head.Id, "10.0.0.8",
-                    qaApproval: new PostDecisionApproval(qa.Username, "WrongPassword!99", "Wrong password")));
+                SignatureRequests(wrongPwDb).SignAsync(new SignRequestCommand(
+                    headReq.Request!.Id, headReq.Request.Version, qa.Id, "WrongPassword!99", "Wrong password", "10.0.0.8")));
         }
 
         await using (var checkWrongPw = fixture.CreateDbContext(Clock))
@@ -698,14 +723,12 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                 .Where(s => s.Id == seed.Sample.Id).Select(s => s.Status).SingleAsync());
         }
 
-        // 5. Stale If-Match version -> DbUpdateConcurrencyException
+        // 5. Stale request version -> DbUpdateConcurrencyException
         await using (var staleDb = fixture.CreateDbContext(Clock))
         {
-            staleDb.ExpectedVersion = 999999999u;
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-                SampleCorrection(staleDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password,
-                    head.Id, "10.0.0.8",
-                    qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "Stale version")));
+                SignatureRequests(staleDb).SignAsync(new SignRequestCommand(
+                    headReq.Request!.Id, 999999999u, qa.Id, ActionGuardScenarios.Password, "Stale version", "10.0.0.8")));
         }
 
         await using var assertDb = fixture.CreateDbContext(Clock);
@@ -736,8 +759,11 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         }
 
         await using (var voidNonSap = fixture.CreateDbContext(Clock))
-            await SampleCorrection(voidNonSap).VoidAsync(nonSap.Sample.Id, "Non-SAP void", ActionGuardScenarios.Password,
-                head.Id, "10.0.0.9", qaApproval: null);
+        {
+            var r = await SampleCorrection(voidNonSap).VoidAsync(nonSap.Sample.Id, "Non-SAP void", ActionGuardScenarios.Password,
+                head.Id, "10.0.0.9");
+            Assert.False(r.Waiting);
+        }
 
         // Pre-decision SAP-linked sample (InTesting)
         var preSap = await _scenarios.SampleAsync(section, SampleStatus.InTesting, ApprovalStatus.Pending,
@@ -745,8 +771,11 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         await LinkAsync(preSap.Sample.Id, SampleStatus.Approved, "A");
 
         await using (var voidPreSap = fixture.CreateDbContext(Clock))
-            await SampleCorrection(voidPreSap).VoidAsync(preSap.Sample.Id, "Pre-decision SAP void", ActionGuardScenarios.Password,
-                head.Id, "10.0.0.9", qaApproval: null);
+        {
+            var r = await SampleCorrection(voidPreSap).VoidAsync(preSap.Sample.Id, "Pre-decision SAP void", ActionGuardScenarios.Password,
+                head.Id, "10.0.0.9");
+            Assert.False(r.Waiting);
+        }
 
         await using var assertDb = fixture.CreateDbContext(Clock);
         Assert.Equal(SampleStatus.Voided, await assertDb.Samples.AsNoTracking()
@@ -1044,10 +1073,15 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         await using (var decideDb = fixture.CreateDbContext(Clock))
             await DecideAsync(decideDb, seed.Sample.Id, head.Id, section.Id, ApprovalDecision.Approve);
 
+        SampleVoidOutcome voidTaskOutcome;
         await using (var voidDb = fixture.CreateDbContext(Clock))
         {
-            await SampleCorrection(voidDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password, head.Id, "10.0.0.12",
-                qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "Need manual SAP update"));
+            voidTaskOutcome = await SampleCorrection(voidDb).VoidAsync(seed.Sample.Id, "Void", ActionGuardScenarios.Password, head.Id, "10.0.0.12");
+        }
+        await using (var signTaskDb = fixture.CreateDbContext(Clock))
+        {
+            await SignatureRequests(signTaskDb).SignAsync(new SignRequestCommand(
+                voidTaskOutcome.Request!.Id, voidTaskOutcome.Request.Version, qa.Id, ActionGuardScenarios.Password, "Need manual SAP update", "10.0.0.12"));
         }
 
         int taskId;
@@ -1261,16 +1295,39 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     public async Task Concurrent_correction_approvals_share_one_open_task()
     {
         var (sampleId, actor, qa, outboxId) = await ArrangeCorrectionAsync(IntegrationOutboxStatus.Pending);
+        var customer = await CreateCustomerAsync();
+        SignatureRequestDto customerRequest;
+        SignatureRequestDto voidRequest;
+        await using (var submitDb = fixture.CreateDbContext(Clock))
+            customerRequest = (await SampleCustomers(submitDb).ChangeAsync(sampleId, new(customer.Id, "Correction"), actor.Id, null)).Request!;
+        await using (var submitDb = fixture.CreateDbContext(Clock))
+            voidRequest = (await SampleCorrection(submitDb).VoidAsync(sampleId, "Void as well", ActionGuardScenarios.Password, actor.Id, null)).Request!;
         var barrier = new CommandRendezvous(sql => sql.Contains("\"Samples\"") && sql.Contains("FOR UPDATE"), 2);
         await using var firstDb = fixture.CreateDbContext(barrier);
         await using var secondDb = fixture.CreateDbContext(barrier);
-        var first = HoldAsync(firstDb, sampleId, actor.Id, qa);
-        var second = HoldAsync(secondDb, sampleId, actor.Id, qa);
+
+        async Task<bool> SignAsync(MicroLimsDbContext db, SignatureRequestDto request)
+        {
+            try
+            {
+                await SignatureRequests(db).SignAsync(new SignRequestCommand(
+                    request.Id, request.Version, qa.Id, ActionGuardScenarios.Password, "QA approved"));
+                return true;
+            }
+            catch (Exception ex) when (ex is BusinessRuleException or CodedConflictException or DbUpdateConcurrencyException)
+            {
+                return false;
+            }
+        }
+
+        var first = SignAsync(firstDb, customerRequest);
+        var second = SignAsync(secondDb, voidRequest);
+        bool[] applied;
         try
         {
             await WaitForRendezvousAsync(barrier, first, second);
             barrier.Resume();
-            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
+            applied = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
         }
         finally
         {
@@ -1278,6 +1335,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
             await DrainAsync(first, second);
         }
 
+        Assert.Single(applied, wasApplied => wasApplied);
         await using (var assertDb = fixture.CreateDbContext(Clock))
         {
             var task = await assertDb.ErpManualCorrectionTasks.AsNoTracking().SingleAsync(t => t.SampleId == sampleId);
@@ -1286,17 +1344,21 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
             var held = await assertDb.IntegrationOutboxMessages.AsNoTracking().SingleAsync(m => m.Id == outboxId);
             Assert.Equal(IntegrationOutboxStatus.Held, held.Status);
             Assert.Equal(qa.Id, held.HeldByUserId);
-            Assert.Equal(2, await assertDb.ElectronicSignatures.AsNoTracking().CountAsync(s =>
-                s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sampleId && s.UserId == qa.Id
+            Assert.Equal(1, await assertDb.SignaturesOfSample(sampleId).CountAsync(s => s.UserId == qa.Id
                 && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved));
-            Assert.Equal(2, await assertDb.AuditLogs.AsNoTracking().CountAsync(a =>
+            Assert.Equal(1, await assertDb.AuditLogs.AsNoTracking().CountAsync(a =>
                 a.SampleId == sampleId && a.UserId == qa.Id && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode));
         }
+
+        // The database holds the rule too. Shown on a sample whose correction did not void it (a voided one takes no writes).
+        var (openSampleId, openActor, openQa, _) = await ArrangeCorrectionAsync(IntegrationOutboxStatus.Pending);
+        await using (var holdDb = fixture.CreateDbContext(Clock))
+            await HoldAsync(holdDb, openSampleId, openActor.Id, openQa);
 
         await using var duplicateDb = fixture.CreateDbContext(Clock);
         duplicateDb.ErpManualCorrectionTasks.Add(new ErpManualCorrectionTask
         {
-            SampleId = sampleId, CreatedByUserId = qa.Id, CreatedAtUtc = ActionGuardScenarios.Now, Reason = "Duplicate"
+            SampleId = openSampleId, CreatedByUserId = openQa.Id, CreatedAtUtc = ActionGuardScenarios.Now, Reason = "Duplicate"
         });
         var rejected = await Assert.ThrowsAsync<DbUpdateException>(() => duplicateDb.SaveChangesAsync());
         Assert.Equal("UX_ErpManualCorrectionTasks_OpenSample",
@@ -1337,8 +1399,9 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(qa.Id, (await assertDb.ErpManualCorrectionTasks.AsNoTracking()
             .SingleAsync(t => t.SampleId == sampleId && t.ClosedAtUtc == null)).CreatedByUserId);
         Assert.Equal(qa.Id, (await assertDb.ElectronicSignatures.AsNoTracking().SingleAsync(s =>
-            s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sampleId
-            && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved)).UserId);
+            s.EntityType == nameof(SignatureRequest)
+            && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved
+            && assertDb.SignatureRequests.Any(r => r.Id == s.EntityId && r.SampleId == sampleId))).UserId);
         Assert.Equal(qa.Id, (await assertDb.AuditLogs.AsNoTracking().SingleAsync(a =>
             a.SampleId == sampleId && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode)).UserId);
 
@@ -1349,9 +1412,8 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                 await VoidAsync(db, sampleId, actor, qa);
                 return true;
             }
-            catch (BusinessRuleException ex) when (ex.Message == "Sample is already voided.")
+            catch (BusinessRuleException ex) when (ex.Code is MessageCodes.SignatureRequestAlreadyWaiting or MessageCodes.SignatureRequestNotWaiting || ex.Message == "Sample is already voided.")
             {
-                // G88: the void locks the sample first, so the loser waits and is refused with the clear reason.
                 return false;
             }
         }
@@ -1374,8 +1436,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         await using (var decideDb = fixture.CreateDbContext(Clock))
             await DecideAsync(decideDb, sampleId, originalApprover.Id, section.Id, ApprovalDecision.Approve);
         await using (var reopenDb = fixture.CreateDbContext(Clock))
-            await AddLaboratory(reopenDb).AddAsync(sampleId, secondLab.Id, actor.Id, ActionGuardScenarios.Password,
-                "Add lab", null, new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "Reopen for testing"));
+            await AddLabSignedAsync(reopenDb, sampleId, secondLab.Id, actor, qa, "Add lab", "Reopen for testing");
 
         await using (var arrangeDb = fixture.CreateDbContext(Clock))
         {
@@ -1391,7 +1452,7 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         await using (var actDb = fixture.CreateDbContext(Clock))
         {
             var ex = await Assert.ThrowsAsync<CodedAccessDeniedException>(() => VoidAsync(actDb, sampleId, actor, originalApprover));
-            Assert.Equal(MessageCodes.ErpCorrectionOriginalApproverRefused, ex.Code);
+            Assert.Equal(MessageCodes.SignatureRequestOriginalApproverRefused, ex.Code);
         }
 
         await using var assertDb = fixture.CreateDbContext(Clock);
@@ -1400,9 +1461,8 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Null(sample.ApprovedByUserId);
         Assert.True(await assertDb.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.EntityType == ReviewEntityTypes.Sample
             && s.EntityId == sampleId && s.UserId == originalApprover.Id && s.MeaningOfSignature == SignatureMeaning.Approved));
-        var correction = await assertDb.ElectronicSignatures.AsNoTracking().SingleAsync(s =>
-            s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sampleId
-            && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved);
+        var correction = await assertDb.SignaturesOfSample(sampleId).AsNoTracking()
+            .SingleAsync(s => s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved);
         Assert.Equal(qa.Id, correction.UserId);
         Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a =>
             a.SampleId == sampleId && a.ActionCode == SampleCorrectionService.VoidedActionCode));
@@ -1470,18 +1530,36 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         return (seed.Sample.Id, actor, qa, message.Id);
     }
 
-    private static Task HoldAsync(MicroLimsDbContext db, int sampleId, int actorId, User qa) =>
-        UnitOfWork.RunAsync(db, () =>
-        {
-            db.CurrentUserId = actorId;
-            return Gate(db).EnsureAllowedAsync(sampleId, PostDecisionChangeKind.Reopen,
-                new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "QA approved hold"));
-        });
+    // A QA-signed correction of the decided sample: a customer change the Section Head asks for and QA signs.
+    private async Task HoldAsync(MicroLimsDbContext db, int sampleId, int actorId, User qa)
+    {
+        var customer = await CreateCustomerAsync();
+        var outcome = await SampleCustomers(db).ChangeAsync(sampleId, new(customer.Id, "Correction"), actorId, null);
+        await SignatureRequests(db).SignAsync(new SignRequestCommand(
+            outcome.Request!.Id, outcome.Request.Version, qa.Id, ActionGuardScenarios.Password, "QA approved hold"));
+    }
 
-    private static Task VoidAsync(MicroLimsDbContext db, int sampleId, User actor, User qa,
-        string password = ActionGuardScenarios.Password) =>
-        SampleCorrection(db).VoidAsync(sampleId, "Void for correction", password, actor.Id, null,
-            qaApproval: new PostDecisionApproval(qa.Username, ActionGuardScenarios.Password, "QA approved void"));
+    private async Task AddLabSignedAsync(MicroLimsDbContext db, int sampleId, int sectionId, User actor, User qa,
+        string reason, string qaReason)
+    {
+        // Adding a laboratory needs Samples.Receive (the endpoint's policy), checked again when QA signs.
+        await GrantAsync(actor, PermissionConstants.SamplesReceive);
+        var outcome = await AddLaboratory(db).AddAsync(sampleId, sectionId, actor.Id, ActionGuardScenarios.Password, reason, null);
+        Assert.True(outcome.Waiting);
+        await SignatureRequests(db).SignAsync(new SignRequestCommand(
+            outcome.Request!.Id, outcome.Request.Version, qa.Id, ActionGuardScenarios.Password, qaReason));
+    }
+
+    private static async Task VoidAsync(MicroLimsDbContext db, int sampleId, User actor, User qa,
+        string password = ActionGuardScenarios.Password)
+    {
+        var outcome = await SampleCorrection(db).VoidAsync(sampleId, "Void for correction", password, actor.Id, null);
+        if (outcome.Waiting)
+        {
+            await SignatureRequests(db).SignAsync(new SignRequestCommand(
+                outcome.Request!.Id, outcome.Request.Version, qa.Id, ActionGuardScenarios.Password, "QA approved void"));
+        }
+    }
 
     private static async Task WaitForRendezvousAsync(CommandRendezvous rendezvous, params Task[] participants)
     {
@@ -1541,26 +1619,31 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
     private async Task<User> CreateQaWithErpApprovalAsync()
     {
         var qa = await _scenarios.UserAsync(RoleType.Qa, []);
-        await using var db = fixture.CreateDbContext(Clock);
-        var perm = await db.Permissions.SingleAsync(p => p.Code == PermissionConstants.ErpApproveCorrection);
-        if (!await db.RolePermissions.AnyAsync(rp => rp.RoleId == qa.RoleId && rp.PermissionId == perm.Id))
-        {
-            db.RolePermissions.Add(new RolePermission { RoleId = qa.RoleId, PermissionId = perm.Id });
-            await db.SaveChangesAsync();
-        }
+        await GrantAsync(qa, PermissionConstants.ErpApproveCorrection);
         return qa;
     }
 
-    private static PostDecisionCorrectionGate Gate(MicroLimsDbContext db) =>
-        new(db, new ElectronicSignatureService(db, Clock), new PermissionService(db),
-            new AuditEventService(db, new DatabaseSequenceHelper(db), Clock), Clock);
+    private async Task GrantAsync(User user, string code)
+    {
+        await using var db = fixture.CreateDbContext(Clock);
+        var perm = await db.Permissions.SingleAsync(p => p.Code == code);
+        if (!await db.RolePermissions.AnyAsync(rp => rp.RoleId == user.RoleId && rp.PermissionId == perm.Id))
+        {
+            db.RolePermissions.Add(new RolePermission { RoleId = user.RoleId, PermissionId = perm.Id });
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static SignatureRequestService SignatureRequests(MicroLimsDbContext db) =>
+        TestServiceFactory.SignatureRequests(db, Clock);
 
     private static SampleCorrectionService SampleCorrection(MicroLimsDbContext db) =>
         new(db, new ElectronicSignatureService(db, Clock),
-            new AuditEventService(db, new DatabaseSequenceHelper(db), Clock), Clock, postDecisionGate: Gate(db));
+            new AuditEventService(db, new DatabaseSequenceHelper(db), Clock), Clock,
+            signatureRequests: SignatureRequests(db));
 
     private static AddLaboratoryService AddLaboratory(MicroLimsDbContext db) =>
-        new(db, TestServiceFactory.ReviewGate(db), Gate(db));
+        new(db, TestServiceFactory.ReviewGate(db), SignatureRequests(db));
 
     private static ErpOutboundAgentService OutboundAgent(MicroLimsDbContext db)
     {

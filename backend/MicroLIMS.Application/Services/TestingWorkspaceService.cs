@@ -523,8 +523,10 @@ public class TestingWorkspaceService : ITestWorkspaceService
         var calibrationWarnings = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(_db, samples, ct);
         var stability = await StabilitySampleContext.ReadAsync(_db, samples.Select(s => s.StabilityPullId), ct);
         var samplePulls = samples.ToDictionary(s => s.Id, s => s.StabilityPullId);
+        var waiting = await SignatureRequests.SignatureRequestNotices.BySampleAsync(_db, samples.Select(s => s.Id).ToArray(), ct);
         foreach (var dto in result)
         {
+            dto.WaitingRequests = waiting[dto.Id].ToList();
             if (samplePulls[dto.Id] is int pullId)
                 dto.Stability = stability.GetValueOrDefault(pullId);
             if (calibrationWarnings.Contains(dto.Id))

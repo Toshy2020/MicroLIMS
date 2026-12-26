@@ -14,6 +14,8 @@ using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 
+using MicroLIMS.Application.Services.SignatureRequests;
+
 namespace MicroLIMS.Application.Services;
 
 // Read-heavy mapping for the floating Sample Summary page - everything
@@ -233,8 +235,7 @@ public class SampleSummaryService
                 .GroupBy(sp => sp.TestCode)
                 .ToDictionary(g => g.Key, g => SpecificationLookup.SelectForStage(g, sampleStageRole, sample.Grade));
 
-        var signatureRows = await _db.ElectronicSignatures.AsNoTracking()
-            .Where(s => s.EntityType == "Sample" && s.EntityId == sampleId)
+        var signatureRows = await _db.SignaturesOfSample(sampleId).AsNoTracking()
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment) })
             .ToListAsync(ct);
@@ -278,9 +279,15 @@ public class SampleSummaryService
                 && _db.Set<IdentificationAttempt>().Any(a => a.IsolateId == i.Id
                     && a.Status == IdentificationStatus.AwaitingConfirmation
                     && IdentificationAcceptance.AcceptingChoices.Contains(a.AnalystChoice)))
-            .OrderBy(i => i.Id).Select(i => new { i.TestOrderId, i.Number }).ToListAsync(ct);
+            .OrderBy(i => i.Id).Select(i => new
+            {
+                i.TestOrderId, i.Number,
+                WaitingForQa = _db.SignatureRequests.Any(r => r.Kind == SignatureRequestKind.IdentificationReplacement
+                    && r.Status == SignatureRequestStatus.Waiting
+                    && _db.Set<IdentificationAttempt>().Any(a => a.Id == r.EntityId && a.IsolateId == i.Id))
+            }).ToListAsync(ct);
         var orderSections = effectiveTestOrders.ToDictionary(t => t.Id, t => t.SectionId);
-        var pendingReplacements = waiting.Select(w => new PendingReplacementDto(orderSections[w.TestOrderId], w.Number)).ToList();
+        var pendingReplacements = waiting.Select(w => new PendingReplacementDto(orderSections[w.TestOrderId], w.Number, w.WaitingForQa)).ToList();
 
         var data = new SampleSummaryData
         {
@@ -340,11 +347,13 @@ public class SampleSummaryService
         var timelineDtos = FilterTimeline(timeline, sectionRows, sectionIds, hasHiddenSections);
 
         var stability = await Stability.StabilitySampleContext.ReadAsync(_db, [sample.StabilityPullId], ct);
+        var waitingRequests = (await SignatureRequests.SignatureRequestNotices.BySampleAsync(_db, [sample.Id], ct))[sample.Id].ToList();
         var dto = new SampleSummaryDto
         {
             Stability = sample.StabilityPullId is int pullId ? stability.GetValueOrDefault(pullId) : null,
             SampleId = sample.Id,
             PendingReplacements = pendingReplacements.Count > 0 ? pendingReplacements : null,
+            WaitingRequests = waitingRequests.Count > 0 ? waitingRequests : null,
             ReferenceNumber = sample.ReferenceNumber,
             Category = sample.Category.ToString(),
             ItemId = sample.ItemId,

@@ -68,6 +68,15 @@ public class MonitoringOccurrencesController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MonitoringPlanManage)]
     [HttpPost("{id:int}/change-window")]
-    public async Task<IActionResult> ChangeWindow(int id, ChangeWindowRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.ChangeWindowAsync(id, request, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString())));
+    public async Task<IActionResult> ChangeWindow(int id, ChangeWindowRequest request)
+    {
+        var waiting = await _service.ChangeWindowAsync(id, request, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString());
+        return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+        {
+            status = "Waiting",
+            requestId = waiting.Id,
+            deliveryWarning = waiting.DeliveryWarning,
+            request = waiting
+        }));
+    }
 }

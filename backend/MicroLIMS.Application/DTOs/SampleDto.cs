@@ -53,6 +53,8 @@ public class SampleDto
     public int Id => SampleId;
     // The sample's row version, sent back as If-Match with a correction.
     public uint Version { get; set; }
+    // Changes to this sample waiting for a second signature, for the notice on its row.
+    public IReadOnlyList<Services.SignatureRequests.PendingSignatureRequest> WaitingRequests { get; set; } = [];
     public int? ItemId { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;

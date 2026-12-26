@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
 
+using MicroLIMS.Application.Services.SignatureRequests;
+
 namespace MicroLIMS.Application.Services;
 
 public record AuditTraceabilityNode(
@@ -416,9 +418,8 @@ public class AuditTraceabilityService
                 rev.Timestamp));
         }
 
-        // 6. Signatures
-        var signatures = await _db.ElectronicSignatures
-            .Where(s => s.EntityType == "Sample" && s.EntityId == sample.Id)
+        // 6. Signatures (of the sample record, completed signature requests included)
+        var signatures = await _db.SignaturesOfSample(sample.Id)
             .OrderBy(s => s.SignedAt)
             .ToListAsync();
 

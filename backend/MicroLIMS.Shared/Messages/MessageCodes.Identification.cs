@@ -28,6 +28,7 @@ public static partial class MessageCodes
     public const string IdentificationReplacementSignatureRequired = "Identification.ReplacementSignatureRequired";
     public const string IdentificationReplacementNeedsSectionHead = "Identification.ReplacementNeedsSectionHead";
     public const string IdentificationReplacementSignerMismatch = "Identification.ReplacementSignerMismatch";
+    public const string IdentificationReplacementAwaitingQa = "Identification.ReplacementAwaitingQa";
     public const string IdentificationPasswordRequired = "Identification.PasswordRequired";
     public const string IdentificationPasswordInvalid = "Identification.PasswordInvalid";
     public const string IdentificationConfirmDenied = "Identification.ConfirmDenied";
@@ -67,6 +68,7 @@ public static partial class MessageCodes
         [IdentificationReplacementSignatureRequired] = [],
         [IdentificationReplacementNeedsSectionHead] = [],
         [IdentificationReplacementSignerMismatch] = [],
+        [IdentificationReplacementAwaitingQa] = [],
         [IdentificationPasswordRequired] = [],
         [IdentificationPasswordInvalid] = [],
         [IdentificationConfirmDenied] = [],

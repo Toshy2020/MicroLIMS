@@ -63,6 +63,14 @@ public static class ReportVocabulary
         ["DisposalApproved"] = "Disposal approved",
         ["ErpHeldMessageReleased"] = "I approve releasing this held ERP message for delivery.",
         ["ErpCorrectionApproved"] = "I approve this change to the ERP-linked sample after its final decision.",
+        ["LaboratoryAdded"] = "I add this laboratory to the sample record.",
+        ["MonitoringOccurrenceWindowChanged"] = "I change the window or target date of this monitoring occurrence.",
+        ["MonitoringDeviationClosed"] = "I close the selected monitoring deviation(s).",
+        ["IdentificationReplacementRequested"] = "I request replacing the final identity of this isolate. It takes effect only after QA signs.",
+        ["SampleVoidRequested"] = "I request voiding this sample. It takes effect only after QA signs.",
+        ["LaboratoryAddedRequested"] = "I request adding a laboratory to this sample. It takes effect only after QA signs.",
+        ["MonitoringOccurrenceWindowChangeRequested"] = "I request changing the window or target date of this monitoring occurrence. It takes effect only after a second authorized person signs.",
+        ["MonitoringDeviationClosureRequested"] = "I request closing the selected monitoring deviation(s). It takes effect only after a second authorized person signs.",
     };
 
     public static string SignatureMeaning(string? meaning) =>

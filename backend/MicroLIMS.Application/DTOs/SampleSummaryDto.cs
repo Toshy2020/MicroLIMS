@@ -16,13 +16,16 @@ public sealed record SampleSignatureMeaning(string Meaning)
 // step/result history (including superseded retest rounds), the
 // sample-level lifecycle timeline, and its signature trail.
 // A replacement of an isolate's final identity that waits for a Section Head's signature.
-public sealed record PendingReplacementDto(int SectionId, string IsolateNumber);
+public sealed record PendingReplacementDto(int SectionId, string IsolateNumber, bool WaitingForQa = false);
 
 public class SampleSummaryDto
 {
     // Left out of the response when nothing is waiting.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<PendingReplacementDto>? PendingReplacements { get; set; }
+    // Changes to this sample waiting for a second signature. Left out of the response when nothing is waiting.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Services.SignatureRequests.PendingSignatureRequest>? WaitingRequests { get; set; }
     public SampleSignatureMeaning ReviewSignature { get; } = new(SampleReviewService.ReviewMeaning.ToString());
     public IReadOnlyDictionary<string, SampleSignatureMeaning> DecisionSignatures { get; } =
         new[] { Domain.Enums.ApprovalDecision.Approve, Domain.Enums.ApprovalDecision.Reject,

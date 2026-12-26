@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.SignatureRequests;
+using System.Text.Json;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -14,7 +16,7 @@ public record OccurrenceSummaryResponse(
     int Id, uint Version, MonitoringCategory Category, string Target, string? Group, string PeriodKey,
     DateOnly? TargetDate, DateOnly WindowStart, DateOnly WindowEnd, DateOnly OriginalWindowEnd,
     OccurrenceStatus Status, bool Late, int ItemsTotal, int ItemsPerformed, bool Manual,
-    int? LabSectionId = null, string? LabSectionCode = null);
+    int? LabSectionId = null, string? LabSectionCode = null, PendingSignatureRequest? Waiting = null);
 
 public record OccurrenceItemResponse(int ItemId, string Label, ItemProgress Progress, string? SampleReference);
 
@@ -47,13 +49,17 @@ public record CreateManualOccurrenceRequest(
     ManualWindowKind Kind = ManualWindowKind.Day,
     int? WaterSamplingPointId = null, int? LabSectionId = null);
 
-// A skip is signed once, by a Section Head. A window change is signed by the
-// person making it and by a second person who holds the approve permission.
+// A skip is signed once, by a Section Head. A window change is requested by one person and takes effect only
+// when a second person who holds the approve permission signs it on their own screen.
 public record SkipOccurrenceRequest(string Reason, string Password);
 
 public record ChangeWindowRequest(
-    DateOnly? NewTargetDate, DateOnly NewWindowEnd, string Reason, string Password,
-    string SecondSignerUsername, string SecondSignerPassword);
+    DateOnly? NewTargetDate, DateOnly NewWindowEnd, string Reason, string Password);
+
+// What a waiting window change asks for, next to what the occurrence had when it was asked.
+public record MonitoringWindowChangePayload(
+    string Target, string PeriodKey, DateOnly WindowStart, DateOnly? OldTargetDate, DateOnly? NewTargetDate,
+    DateOnly OldWindowEnd, DateOnly NewWindowEnd);
 
 // Reading the plan (calendar, due list, detail) and the changes a person may
 // make to one occurrence: a manual After Cleaning entry, a skip, a new
@@ -67,11 +73,13 @@ public class MonitoringOccurrenceService
     private readonly OccurrenceStatusService _status;
     private readonly IElectronicSignatureService _signatures;
     private readonly IUserSectionScopeService _scope;
+    private readonly SignatureRequestService _signatureRequests;
 
     public MonitoringOccurrenceService(
         IMicroLimsDbContext db, ILabClock clock, OccurrenceStatusService status, IElectronicSignatureService signatures,
-        IUserSectionScopeService scope)
+        IUserSectionScopeService scope, SignatureRequestService signatureRequests)
     {
+        _signatureRequests = signatureRequests;
         _db = db;
         _clock = clock;
         _status = status;
@@ -566,70 +574,97 @@ public class MonitoringOccurrenceService
             _db.MonitoringOccurrenceEvents.Add(NewEvent(id, OccurrenceEventType.Skipped,
                 Describe(occurrence.TargetDate, occurrence.WindowStart, occurrence.WindowEnd), "Skipped", reason, userId, signature, null));
             await _db.SaveChangesAsync();
+            await MonitoringSignatureRequests.EndForDroppedAsync(
+                _db, _signatureRequests, [id], userId, "The occurrence was skipped.");
         });
 
         return await SummaryOfAsync(id);
     }
 
-    public async Task<OccurrenceSummaryResponse> ChangeWindowAsync(int id, ChangeWindowRequest request, int userId, string? ipAddress)
+    // Asks for the change; nothing moves until the second person signs (MonitoringWindowChangeSignatureRequestHandler).
+    public async Task<SignatureRequestDto> ChangeWindowAsync(int id, ChangeWindowRequest request, int userId, string? ipAddress)
     {
         var reason = RequireReason(request.Reason);
         var occurrence = await LoadChangeableAsync(id);
+        var newTarget = await CheckWindowChangeAsync(_db, occurrence, request.NewTargetDate, request.NewWindowEnd);
 
-        var newTarget = request.NewTargetDate ?? occurrence.TargetDate;
-        if (request.NewWindowEnd < occurrence.WindowStart)
+        var target = (await OccurrenceNameResolver.TargetNamesAsync(_db, new[] { occurrence }))
+            .GetValueOrDefault(OccurrenceNameResolver.TargetKey(occurrence), "?");
+        var payload = new MonitoringWindowChangePayload(target, occurrence.PeriodKey, occurrence.WindowStart,
+            occurrence.TargetDate, newTarget, occurrence.WindowEnd, request.NewWindowEnd);
+
+        return await _signatureRequests.SubmitAsync(new SubmitSignatureRequestCommand(
+            Kind: SignatureRequestKind.MonitoringWindowChange,
+            EntityType: nameof(MonitoringOccurrence),
+            EntityId: id,
+            SampleId: null,
+            SectionId: occurrence.LabSectionId,
+            ExpectedVersion: occurrence.Version,
+            ProposedPayloadJson: JsonSerializer.Serialize(payload),
+            SubjectSummary: $"{target} / {occurrence.PeriodKey}",
+            Reason: reason,
+            RequiredPermission: PermissionConstants.MonitoringPlanApprove,
+            RequesterUserId: userId,
+            Targets: [new(nameof(MonitoringOccurrence), id, occurrence.Version)],
+            FirstSignatureMeaning: SignatureMeaning.MonitoringOccurrenceWindowChangeRequested,
+            RequesterPassword: request.Password,
+            IpAddress: ipAddress));
+    }
+
+    // Every rule of a window change, for the request and again when it is signed. Returns the target date it sets.
+    internal static async Task<DateOnly?> CheckWindowChangeAsync(IMicroLimsDbContext db, MonitoringOccurrence occurrence,
+        DateOnly? requestedTarget, DateOnly newWindowEnd, CancellationToken ct = default)
+    {
+        var newTarget = requestedTarget ?? occurrence.TargetDate;
+        if (newWindowEnd < occurrence.WindowStart)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringWindowEndBeforeStart,
                 "The new end of the window cannot be before its start.");
-        if (newTarget.HasValue && (newTarget < occurrence.WindowStart || newTarget > request.NewWindowEnd))
+        if (newTarget.HasValue && (newTarget < occurrence.WindowStart || newTarget > newWindowEnd))
             throw new BusinessRuleException(
                 MessageCodes.MonitoringTargetDateOutsideWindow,
                 "The target date must fall inside the window.");
-        if (newTarget == occurrence.TargetDate && request.NewWindowEnd == occurrence.WindowEnd)
+        if (newTarget == occurrence.TargetDate && newWindowEnd == occurrence.WindowEnd)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringWindowUnchanged,
                 "Nothing is changing: the target date and the end of the window are the same.");
 
         // Work is never planned on a day the lab does not work.
-        var settings = await _db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync() ?? new MonitoringSettings();
-        var lowest = newTarget.HasValue && newTarget < request.NewWindowEnd ? newTarget.Value : request.NewWindowEnd;
-        var nonWorking = await NonWorkingDatesAsync(lowest.AddDays(-45), request.NewWindowEnd.AddDays(45));
-        if (request.NewWindowEnd != occurrence.WindowEnd
-            && !PlanWindowCalculator.IsWorkingDay(request.NewWindowEnd, settings.WorkingWeekdays, nonWorking))
+        var settings = await db.MonitoringSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new MonitoringSettings();
+        var lowest = newTarget.HasValue && newTarget < newWindowEnd ? newTarget.Value : newWindowEnd;
+        var from = lowest.AddDays(-45);
+        var to = newWindowEnd.AddDays(45);
+        var nonWorking = (await db.LabCalendarDates.AsNoTracking().Where(d => d.Date >= from && d.Date <= to)
+            .Select(d => d.Date).ToListAsync(ct)).ToHashSet();
+        if (newWindowEnd != occurrence.WindowEnd
+            && !PlanWindowCalculator.IsWorkingDay(newWindowEnd, settings.WorkingWeekdays, nonWorking))
             throw new BusinessRuleException(
                 MessageCodes.MonitoringWindowEndNotWorkingDay,
-                $"{request.NewWindowEnd:yyyy-MM-dd} is not a working day. Choose a working day for the end of the window.",
-                new Dictionary<string, string> { ["date"] = request.NewWindowEnd.ToString("yyyy-MM-dd") });
+                $"{newWindowEnd:yyyy-MM-dd} is not a working day. Choose a working day for the end of the window.",
+                new Dictionary<string, string> { ["date"] = newWindowEnd.ToString("yyyy-MM-dd") });
         if (newTarget.HasValue && newTarget != occurrence.TargetDate
             && !PlanWindowCalculator.IsWorkingDay(newTarget.Value, settings.WorkingWeekdays, nonWorking))
             throw new BusinessRuleException(
                 MessageCodes.MonitoringTargetDateNotWorkingDay,
                 $"{newTarget:yyyy-MM-dd} is not a working day. Choose a working day for the target date.",
                 new Dictionary<string, string> { ["date"] = newTarget.Value.ToString("yyyy-MM-dd") });
+        return newTarget;
+    }
 
-        await UnitOfWork.RunAsync(_db, async () =>
-        {
-            var (first, second, secondUserId) = await SignBothAsync(
-                SignatureMeaning.MonitoringOccurrenceWindowChanged, id, reason, userId, request.Password,
-                request.SecondSignerUsername, request.SecondSignerPassword, ipAddress);
-
-            if (newTarget != occurrence.TargetDate)
-            {
-                _db.MonitoringOccurrenceEvents.Add(NewEvent(id, OccurrenceEventType.TargetDateChanged,
-                    occurrence.TargetDate?.ToString("yyyy-MM-dd"), newTarget?.ToString("yyyy-MM-dd"), reason, userId, first, second));
-                occurrence.TargetDate = newTarget;
-            }
-            if (request.NewWindowEnd != occurrence.WindowEnd)
-            {
-                _db.MonitoringOccurrenceEvents.Add(NewEvent(id, OccurrenceEventType.WindowExtended,
-                    occurrence.WindowEnd.ToString("yyyy-MM-dd"), request.NewWindowEnd.ToString("yyyy-MM-dd"), reason, userId, first, second));
-                occurrence.WindowEnd = request.NewWindowEnd;
-            }
-            await _db.SaveChangesAsync();
-            return secondUserId;
-        });
-
-        return await SummaryOfAsync(id);
+    internal static void EnsureChangeable(MonitoringOccurrence occurrence)
+    {
+        if (occurrence.CreatedByRevision!.Status == PlanRevisionStatus.Draft)
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringOccurrenceBelongsToDraftRevision,
+                "This occurrence belongs to a plan revision that is not approved yet.");
+        if (occurrence.RetiredByRevisionId != null)
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringOccurrenceNoLongerInPlan,
+                "This occurrence is no longer in the plan.");
+        if (occurrence.ExceptionState != OccurrenceExceptionState.None)
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringOccurrenceAlreadySkipped,
+                "This occurrence has already been skipped.");
     }
 
     // ---- helpers ----
@@ -659,18 +694,7 @@ public class MonitoringOccurrenceService
                 $"Monitoring occurrence {id} not found.",
                 new Dictionary<string, string> { ["occurrenceId"] = id.ToString() });
         RecordVersion.EnsureCurrent(_db, occurrence);
-        if (occurrence.CreatedByRevision!.Status == PlanRevisionStatus.Draft)
-            throw new BusinessRuleException(
-                MessageCodes.MonitoringOccurrenceBelongsToDraftRevision,
-                "This occurrence belongs to a plan revision that is not approved yet.");
-        if (occurrence.RetiredByRevisionId != null)
-            throw new BusinessRuleException(
-                MessageCodes.MonitoringOccurrenceNoLongerInPlan,
-                "This occurrence is no longer in the plan.");
-        if (occurrence.ExceptionState != OccurrenceExceptionState.None)
-            throw new BusinessRuleException(
-                MessageCodes.MonitoringOccurrenceAlreadySkipped,
-                "This occurrence has already been skipped.");
+        EnsureChangeable(occurrence);
         return occurrence;
     }
 
@@ -680,12 +704,6 @@ public class MonitoringOccurrenceService
         var detail = (await _status.ComputeAsync(new[] { occurrence }))[occurrenceId];
         return detail.Items.Any(i => i.Progress != ItemProgress.None);
     }
-
-    private Task<(ElectronicSignature First, ElectronicSignature Second, int SecondUserId)> SignBothAsync(
-        SignatureMeaning meaning, int occurrenceId, string reason, int userId, string password,
-        string secondUsername, string secondPassword, string? ipAddress) =>
-        DualSignature.SignAsync(_db, _signatures, meaning, nameof(MonitoringOccurrence), occurrenceId, reason, userId, password,
-            secondUsername, secondPassword, ipAddress);
 
     private MonitoringOccurrenceEvent NewEvent(
         int occurrenceId, OccurrenceEventType type, string? oldValue, string? newValue, string reason, int userId,
@@ -724,6 +742,9 @@ public class MonitoringOccurrenceService
             ? new Dictionary<int, string>()
             : await _db.DocumentSections.AsNoTracking().Where(s => sectionIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code);
 
+        var waiting = await SignatureRequestNotices.ByTargetAsync(
+            _db, nameof(MonitoringOccurrence), occurrences.Select(o => o.Id).ToArray());
+
         return occurrences.Select(o =>
         {
             var key = OccurrenceNameResolver.TargetKey(o);
@@ -733,7 +754,7 @@ public class MonitoringOccurrenceService
                 o.Id, o.Version, o.Category, targets.GetValueOrDefault(key, "?"), groups.GetValueOrDefault(key),
                 o.PeriodKey, o.TargetDate, o.WindowStart, o.WindowEnd, o.OriginalWindowEnd,
                 r.Status, r.Late, r.ItemsTotal, r.ItemsPerformed, o.PeriodKey.StartsWith("manual-", StringComparison.Ordinal),
-                o.LabSectionId, secCode);
+                o.LabSectionId, secCode, waiting.GetValueOrDefault(o.Id));
         }).ToList();
     }
 }

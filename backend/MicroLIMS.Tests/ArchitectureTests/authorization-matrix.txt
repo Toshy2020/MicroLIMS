@@ -924,6 +924,12 @@ ServiceAccountsController.RevokeKey(Int32, Int32, RevokeServiceAccountRequest, C
 ServiceAccountsController.RotateKey(Int32, Int32, RotateServiceAccountKeyRequest, CancellationToken): SystemAdministrator
 ServiceAccountsController.Update(Int32, ServiceAccountSettings, CancellationToken): SystemAdministrator
 SignatureMeaningsController.Get(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.ForRecord(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.List(Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Refuse(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Sign(Int32, SignSignatureRequestBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Withdraw(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignaturesController.GetTrail(String, Int32): SystemAdministrator,SectionHead
 SolutionMasterController.Create(SaveSolutionMasterRequest): SystemAdministrator,SectionHead
 SolutionMasterController.CreateBatch(List`1, CancellationToken): SystemAdministrator,SectionHead

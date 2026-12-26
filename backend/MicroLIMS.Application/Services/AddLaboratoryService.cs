@@ -1,5 +1,9 @@
+using System.Text.Json;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Services.Erp;
+using MicroLIMS.Application.Services.Oos;
+using MicroLIMS.Application.Services.SignatureRequests;
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
@@ -10,54 +14,100 @@ using MicroLIMS.Application.Abstractions.Persistence;
 
 namespace MicroLIMS.Application.Services;
 
+public sealed record AddLaboratoryOutcome(bool Waiting, SignatureRequestDto? Request);
+public sealed record AddLaboratoryPayload(int SectionId, string SectionName, IReadOnlyList<string> TestCodes);
+
 // Adds a second laboratory's tests to a sample already received - same
 // sample, same reference - so one combined CoA still covers the batch.
 public class AddLaboratoryService
 {
     private readonly IMicroLimsDbContext _db;
     private readonly ReviewGateService _reviewGate;
-    private readonly PostDecisionCorrectionGate? _postDecisionGate;
+    private readonly SignatureRequestService _signatureRequests;
 
-    public AddLaboratoryService(IMicroLimsDbContext db, ReviewGateService reviewGate, PostDecisionCorrectionGate? postDecisionGate = null)
+    public AddLaboratoryService(IMicroLimsDbContext db, ReviewGateService reviewGate, SignatureRequestService signatureRequests)
     {
         _db = db;
         _reviewGate = reviewGate;
-        _postDecisionGate = postDecisionGate;
+        _signatureRequests = signatureRequests;
     }
 
-    public Task AddAsync(
+    public Task<AddLaboratoryOutcome> AddAsync(
         int sampleId,
         int sectionId,
         int userId,
         string password,
         string reason,
         string? ipAddress,
-        PostDecisionApproval? qaApproval = null,
         CancellationToken ct = default) =>
-        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress, qaApproval, ct), ct);
+        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress, ct), ct);
 
-    private async Task AddCoreAsync(
+    private async Task<AddLaboratoryOutcome> AddCoreAsync(
         int sampleId,
         int sectionId,
         int userId,
         string password,
         string reason,
         string? ipAddress,
-        PostDecisionApproval? qaApproval = null,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
                 MessageCodes.SampleAddLabReasonRequired,
                 "A reason is required to add a laboratory.");
 
-        var sample = await _db.Samples.Include(s => s.TestOrders).Include(s => s.SectionSignoffs)
+        // Shared with release, so neither can race the other.
+        await OosGate.LockSampleDecisionAsync(_db, sampleId, ct);
+        var sample = await LoadAsync(_db, sampleId, ct);
+        var tests = await CheckAddAsync(_db, sample, sectionId, ct);
+
+        _db.CurrentUserId = userId;
+        var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
+            _db, sample.Id, PostDecisionChangeKind.Reopen, null, ct);
+        if (qaRequired)
+        {
+            // Bind to the record version the requester saw.
+            RecordVersion.EnsureCurrent(_db, sample);
+            var sectionName = await _db.DocumentSections.AsNoTracking().Where(s => s.Id == sectionId)
+                .Select(s => s.Name).SingleAsync(ct);
+            var request = await _signatureRequests.SubmitAsync(new SubmitSignatureRequestCommand(
+                Kind: SignatureRequestKind.SampleAddLaboratory,
+                EntityType: ReviewEntityTypes.Sample,
+                EntityId: sample.Id,
+                SampleId: sample.Id,
+                SectionId: sectionId,
+                ExpectedVersion: sample.Version,
+                ProposedPayloadJson: JsonSerializer.Serialize(new AddLaboratoryPayload(sectionId, sectionName, tests)),
+                SubjectSummary: sample.ReferenceNumber,
+                Reason: reason.Trim(),
+                RequiredPermission: PermissionConstants.ErpApproveCorrection,
+                RequesterUserId: userId,
+                Targets: [],
+                FirstSignatureMeaning: SignatureMeaning.LaboratoryAddedRequested,
+                RequesterPassword: password,
+                ApplyErpHold: true,
+                IpAddress: ipAddress), ct);
+            return new AddLaboratoryOutcome(true, request);
+        }
+
+        await _reviewGate.SignAndLogAsync(ReviewEntityTypes.Sample, sampleId, userId, password,
+            SignatureMeaning.LaboratoryAdded, ReviewWorkflowEventType.LaboratoryAdded, reason.Trim(), ipAddress, null, sectionId);
+        await ApplyAddAsync(_db, sample, sectionId, tests, ct);
+        return new AddLaboratoryOutcome(false, null);
+    }
+
+    internal static async Task<Sample> LoadAsync(IMicroLimsDbContext db, int sampleId, CancellationToken ct) =>
+        await db.Samples.Include(s => s.TestOrders).Include(s => s.SectionSignoffs)
             .FirstOrDefaultAsync(s => s.Id == sampleId, ct)
             ?? throw new NotFoundException(
                 MessageCodes.SampleNotFound,
                 $"Sample {sampleId} not found.",
-                new Dictionary<string, string> { ["sampleId"] = sampleId.ToString() });
+                new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
 
+    // Every rule of adding this laboratory, for the direct path and again when QA signs. Returns the tests it adds.
+    internal static async Task<List<string>> CheckAddAsync(
+        IMicroLimsDbContext db, Sample sample, int sectionId, CancellationToken ct)
+    {
         if (SampleSectionRollup.Overall(sample) is OverallSampleStatus.Rejected or OverallSampleStatus.Voided or OverallSampleStatus.Cancelled)
             throw new BusinessRuleException(
                 MessageCodes.SampleAddLabClosedSample,
@@ -75,33 +125,33 @@ public class AddLaboratoryService
                 MessageCodes.SampleAddLabCategoryNotAllowed,
                 "A laboratory can be added only to a product, raw material or packaging material sample.");
 
-        var item = await _db.Items.Include(i => i.AssignedTests).FirstAsync(i => i.Id == itemId, ct);
-        var sections = await TestSectionLookup.ResolveAsync(_db, item.AssignedTests.Select(t => t.TestCode), ct);
-        var specificationScope = await SpecificationLookup.ForSampleScopeAsync(_db, sample.Id, ct);
+        var item = await db.Items.Include(i => i.AssignedTests).FirstAsync(i => i.Id == itemId, ct);
+        var sections = await TestSectionLookup.ResolveAsync(db, item.AssignedTests.Select(t => t.TestCode), ct);
+        var specificationScope = await SpecificationLookup.ForSampleScopeAsync(db, sample.Id, ct);
         var itemSpecs = await specificationScope.AsNoTracking().Where(s => s.ItemId == itemId && !s.IsRetired).ToListAsync(ct);
-        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(_db, itemId, ct);
+        var notApplicable = await NotApplicableTestService.LoadApprovedAsync(db, itemId, ct);
         var tests = item.AssignedTests
             .Where(t => sections[t.TestCode] == sectionId && ProductWorkflowEngine.AppliesToGrade(itemSpecs, notApplicable, t.TestCode, sample.Grade))
             .ToList();
         if (tests.Count == 0)
         {
-            var name = await _db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync(ct) ?? $"section {sectionId}";
+            var name = await db.DocumentSections.Where(s => s.Id == sectionId).Select(s => s.Name).FirstOrDefaultAsync(ct) ?? $"section {sectionId}";
             throw new BusinessRuleException(
                 MessageCodes.ReceivingItemHasNoTestsForSection,
                 $"Item '{item.Name}' has no tests for {name}.",
                 new Dictionary<string, string> { ["item"] = item.Name, ["section"] = name });
         }
 
-        _db.CurrentUserId = userId;
-        if (_postDecisionGate is not null)
-            await _postDecisionGate.EnsureAllowedAsync(sample.Id, PostDecisionChangeKind.Reopen, qaApproval, ipAddress, ct);
+        return tests.Select(t => t.TestCode).ToList();
+    }
 
+    internal static async Task ApplyAddAsync(
+        IMicroLimsDbContext db, Sample sample, int sectionId, IReadOnlyList<string> tests, CancellationToken ct)
+    {
         SampleSectionRollup.FreezeOpenSections(sample);
-        await _reviewGate.SignAndLogAsync(ReviewEntityTypes.Sample, sampleId, userId, password,
-            SignatureMeaning.LaboratoryAdded, ReviewWorkflowEventType.LaboratoryAdded, reason.Trim(), ipAddress, null, sectionId);
 
-        foreach (var test in tests)
-            sample.TestOrders.Add(new TestOrder { TestCode = test.TestCode, SectionId = sectionId, Status = ApprovalStatus.Pending, CurrentStep = WorkflowStep.Waiting });
+        foreach (var testCode in tests)
+            sample.TestOrders.Add(new TestOrder { TestCode = testCode, SectionId = sectionId, Status = ApprovalStatus.Pending, CurrentStep = WorkflowStep.Waiting });
 
         // New work re-opens a sample whose other labs had already finished.
         SampleSectionRollup.GetOrAdd(sample, sectionId).Status = SectionSignoffStatus.InTesting;
@@ -115,10 +165,10 @@ public class AddLaboratoryService
 
         // Microbiology tests need the sample prepared; a sample made Ready by
         // physicochemical-only testing goes back to needing preparation.
-        var needs = await PreparationRules.InitialStatusAsync(_db, new[] { sectionId }, ct);
-        if (needs == SamplePreparationStatus.NeedsPreparation && !await _db.SamplePreparations.AnyAsync(p => p.SampleId == sampleId, ct))
+        var needs = await PreparationRules.InitialStatusAsync(db, new[] { sectionId }, ct);
+        if (needs == SamplePreparationStatus.NeedsPreparation && !await db.SamplePreparations.AnyAsync(p => p.SampleId == sample.Id, ct))
             sample.PreparationStatus = SamplePreparationStatus.NeedsPreparation;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 }

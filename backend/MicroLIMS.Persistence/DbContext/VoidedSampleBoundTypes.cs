@@ -39,6 +39,10 @@ public static class VoidedSampleBoundTypes
         [typeof(ReviewExceptionRecord)] = Route("ReviewExceptionListId", "ReviewExceptionTickId", "TestOrderId"),
         // QA closes the manual correction task that the void of an ERP-linked sample itself opens; a new task is refused.
         [typeof(ErpManualCorrectionTask)] = new SampleRoute(["SampleId"], [EntityState.Modified]),
+        // Voiding a sample marks sibling waiting signature requests Outdated (and flips their targets' IsWaiting false);
+        // new requests on a voided sample are refused.
+        [typeof(SignatureRequest)] = new SampleRoute(["SampleId"], [EntityState.Modified]),
+        [typeof(SignatureRequestTarget)] = new SampleRoute(["SignatureRequestId"], [EntityState.Modified]),
         [typeof(ExpectedSample)] = Route("SampleId"),
         [typeof(StabilityPull)] = Route("SampleId"),
 
@@ -136,6 +140,7 @@ public static class VoidedSampleBoundTypes
         [typeof(AuditLog)] = "the audit trail is written by the system for every change, including the void",
         [typeof(NotificationLog)] = "derived reminders and read state, not a laboratory record",
         [typeof(IntegrationOutboxMessage)] = "delivery state of messages created before or by the void; new messages come only from writes that are refused",
+        [typeof(SignatureRequestOutboxHold)] = "system delivery-hold ledger for outbox messages created before or by the void",
         [typeof(MasterDataImportRecord)] = "master data import ledger; its entity ids are master records, never samples",
         [typeof(LabelPrintLog)] = "printing a label is reading, the log is append only",
         [typeof(EmTrendEvaluationRequest)] = "written by the environmental trend worker, a system record",

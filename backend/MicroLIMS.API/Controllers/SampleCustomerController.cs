@@ -17,7 +17,17 @@ public sealed class SampleCustomerController(SampleCustomerService service) : Co
     public async Task<IActionResult> Update(int id, ChangeSampleCustomerRequest request, CancellationToken ct = default)
     {
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0", CultureInfo.InvariantCulture);
-        var result = await service.ChangeAsync(id, request, userId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
-        return Ok(ApiResponse<SampleCustomerDto>.Ok(result));
+        var outcome = await service.ChangeAsync(id, request, userId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+        if (outcome.Waiting)
+        {
+            return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+            {
+                status = "Waiting",
+                requestId = outcome.Request!.Id,
+                deliveryWarning = outcome.Request.DeliveryWarning,
+                request = outcome.Request
+            }));
+        }
+        return Ok(ApiResponse<SampleCustomerDto>.Ok(outcome.Result!));
     }
 }

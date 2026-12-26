@@ -12,7 +12,7 @@ using Xunit;
 namespace MicroLIMS.Tests.WorkflowTests;
 
 // Deviations of the monitoring plan: opened by a scan for missed occurrences
-// and action-limit results, closed with a reason and two signatures.
+// and action-limit results, and listed. Closing them is in MonitoringSignatureRequestPostgresTests.
 public class MonitoringDeviationServiceTests
 {
     // Sunday 25 Oct 2026, 09:00 in Cairo. Grace period is 7 days, so a window
@@ -69,8 +69,9 @@ public class MonitoringDeviationServiceTests
 
         var status = new OccurrenceStatusService(w.Db, clock);
         var signatures = new ElectronicSignatureService(w.Db);
-        w.Service = new MonitoringDeviationService(w.Db, clock, status, signatures);
-        w.Occurrences = new MonitoringOccurrenceService(w.Db, clock, status, signatures, new UserSectionScopeService(w.Db));
+        var requests = TestServiceFactory.SignatureRequests(w.Db, monitoringClock: clock);
+        w.Service = new MonitoringDeviationService(w.Db, clock, status, requests);
+        w.Occurrences = new MonitoringOccurrenceService(w.Db, clock, status, signatures, new UserSectionScopeService(w.Db), requests);
         return w;
     }
 
@@ -110,9 +111,6 @@ public class MonitoringDeviationServiceTests
         });
         await w.Db.SaveChangesAsync();
     }
-
-    private static CloseDeviationsRequest Close(IEnumerable<int> ids, DeviationClosure closure, string reason = "Plan went live in October") =>
-        new(ids.ToList(), closure, reason, Password, "approver", Password);
 
     // ---- opening ----
 
@@ -195,108 +193,6 @@ public class MonitoringDeviationServiceTests
 
         Assert.Equal(0, result.ExcursionsOpened);
         Assert.Empty(await w.Db.MonitoringDeviations.ToListAsync());
-    }
-
-    // ---- closing ----
-
-    [Fact]
-    [Trait("Requirement", "FS-MON-010")]
-    public async Task Close_AsNotApplicable_SkipsTheOccurrences_UnderOneSharedSignaturePair()
-    {
-        var w = await BuildAsync();
-        var a = await AddOccurrenceAsync(w, "2026-W38", new DateOnly(2026, 9, 13), new DateOnly(2026, 9, 17));
-        var b = await AddOccurrenceAsync(w, "2026-W39", new DateOnly(2026, 9, 20), new DateOnly(2026, 9, 24));
-        await w.Service.DetectAsync();
-        var ids = await w.Db.MonitoringDeviations.Select(d => d.Id).ToListAsync();
-
-        var closed = await w.Service.CloseAsync(Close(ids, DeviationClosure.NotApplicableBeforeGoLive), w.Head.Id, null);
-
-        Assert.Equal(2, closed);
-        var rows = await w.Db.MonitoringDeviations.ToListAsync();
-        Assert.All(rows, d =>
-        {
-            Assert.Equal(DeviationStatus.Closed, d.Status);
-            Assert.Equal(DeviationClosure.NotApplicableBeforeGoLive, d.Closure);
-            Assert.Equal(w.Head.Id, d.ClosedByUserId);
-            Assert.NotNull(d.ClosureSignatureId);
-            Assert.NotNull(d.ClosureSecondSignatureId);
-        });
-        Assert.Single(rows.Select(d => d.ClosureSignatureId).Distinct());
-        Assert.All(await w.Db.MonitoringOccurrences.Where(o => o.Id == a.Id || o.Id == b.Id).ToListAsync(),
-            o => Assert.Equal(OccurrenceExceptionState.Skipped, o.ExceptionState));
-        var skippedEvents = await w.Db.MonitoringOccurrenceEvents.Where(e => e.EventType == OccurrenceEventType.Skipped).ToListAsync();
-        Assert.Equal(2, skippedEvents.Count);
-        Assert.All(skippedEvents, e => Assert.NotNull(e.SecondElectronicSignatureId));
-    }
-
-    [Fact]
-    public async Task Close_AsJustified_LeavesTheOccurrenceAlone_AndTakesItOffTheDueList()
-    {
-        var w = await BuildAsync();
-        var missed = await AddOccurrenceAsync(w, "2026-W40", new DateOnly(2026, 9, 27), new DateOnly(2026, 10, 1));
-        await w.Service.DetectAsync();
-        Assert.Contains((await w.Occurrences.GetDueAsync(w.Head.Id, null)).Items, i => i.Id == missed.Id);
-
-        await w.Service.CloseAsync(Close(new[] { (await w.Db.MonitoringDeviations.SingleAsync()).Id }, DeviationClosure.Justified, "Room was shut down for maintenance"), w.Head.Id, null);
-
-        Assert.Equal(OccurrenceExceptionState.None, (await w.Db.MonitoringOccurrences.SingleAsync(o => o.Id == missed.Id)).ExceptionState);
-        Assert.DoesNotContain((await w.Occurrences.GetDueAsync(w.Head.Id, null)).Items, i => i.Id == missed.Id);
-    }
-
-    [Fact]
-    [Trait("Requirement", "FS-MON-010")]
-    public async Task Close_RefusesAClosureThatDoesNotFitTheKind()
-    {
-        var w = await BuildAsync();
-        var performed = await AddOccurrenceAsync(w, "2026-W42", new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 22));
-        await LinkResultAsync(w, performed, ResultStatus.OutOfSpecification);
-        await w.Service.DetectAsync();
-        var id = (await w.Db.MonitoringDeviations.SingleAsync()).Id;
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.NotApplicableBeforeGoLive), w.Head.Id, null));
-        Assert.Contains("cannot be closed as", ex.Message);
-
-        await w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.Investigated, "Resampled, within limits"), w.Head.Id, null);
-        Assert.Equal(DeviationStatus.Closed, (await w.Db.MonitoringDeviations.SingleAsync()).Status);
-    }
-
-    [Fact]
-    [Trait("Requirement", "FS-MON-010")]
-    public async Task Close_NeedsAReasonADifferentSecondSignerAndAnOpenDeviation()
-    {
-        var w = await BuildAsync();
-        await AddOccurrenceAsync(w, "2026-W40", new DateOnly(2026, 9, 27), new DateOnly(2026, 10, 1));
-        await w.Service.DetectAsync();
-        var id = (await w.Db.MonitoringDeviations.SingleAsync()).Id;
-
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.Justified, "no"), w.Head.Id, null));
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(new CloseDeviationsRequest(new List<int> { id }, DeviationClosure.Justified, "Explained in writing", Password, "head", Password), w.Head.Id, null));
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(Close(Array.Empty<int>(), DeviationClosure.Justified, "Explained in writing"), w.Head.Id, null));
-
-        await w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.Justified, "Explained in writing"), w.Head.Id, null);
-        var again = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.Justified, "Explained in writing"), w.Head.Id, null));
-        Assert.Contains("already closed", again.Message);
-    }
-
-    [Fact]
-    public async Task Close_AsNotApplicable_IsRefusedWhenATestWasAlreadyStarted()
-    {
-        var w = await BuildAsync();
-        var partly = await AddOccurrenceAsync(w, "2026-W40", new DateOnly(2026, 9, 27), new DateOnly(2026, 10, 1));
-        await w.Service.DetectAsync();
-        // Someone starts a test after the deviation was opened.
-        await LinkResultAsync(w, partly, ResultStatus.WithinLimits);
-        var id = (await w.Db.MonitoringDeviations.SingleAsync()).Id;
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            w.Service.CloseAsync(Close(new[] { id }, DeviationClosure.NotApplicableBeforeGoLive), w.Head.Id, null));
-
-        Assert.Contains("already started", ex.Message);
     }
 
     // ---- listing ----

@@ -84,8 +84,21 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
 
     [HttpPost("attempts/{id:int}/confirm")]
     [Authorize(Policy = PermissionConstants.IdentificationConfirm)]
-    public async Task<IActionResult> Confirm(int id, ConfirmIdentificationRequest request, CancellationToken ct = default) =>
-        Result(await acceptance.ConfirmAsync(id, ExpectedVersion(), request, UserId, ct));
+    public async Task<IActionResult> Confirm(int id, ConfirmIdentificationRequest request, CancellationToken ct = default)
+    {
+        var outcome = await acceptance.ConfirmAsync(id, ExpectedVersion(), request, UserId, ct);
+        if (outcome.Waiting)
+        {
+            return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+            {
+                status = "Waiting",
+                requestId = outcome.Request!.Id,
+                deliveryWarning = outcome.Request.DeliveryWarning,
+                request = outcome.Request
+            }));
+        }
+        return Result(outcome.Attempt);
+    }
 
     [HttpGet("mappings")]
     [Authorize(Policy = PermissionConstants.IdentificationConfigure)]

@@ -376,6 +376,9 @@ public interface IMicroLimsDbContext
     DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings { get; }
     DbSet<ExpectedSample> ExpectedSamples { get; }
     DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks { get; }
+    DbSet<SignatureRequest> SignatureRequests { get; }
+    DbSet<SignatureRequestTarget> SignatureRequestTargets { get; }
+    DbSet<SignatureRequestOutboxHold> SignatureRequestOutboxHolds { get; }
 
     DbSet<TEntity> Set<TEntity>() where TEntity : class;
     DatabaseFacade Database { get; }

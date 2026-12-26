@@ -2,8 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.SignatureRequests;
+using System.Text.Json;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 
@@ -14,20 +17,22 @@ public record DeviationResponse(
     int OccurrenceId, MonitoringCategory Category, string Target, string? Group, string PeriodKey,
     DateOnly? TargetDate, DateOnly WindowStart, DateOnly WindowEnd,
     string Description, DateTime OpenedAt, DateOnly DueDate, bool PastDue,
-    int? FollowUpOccurrenceId, DeviationClosure? Closure, string? ClosureReason, DateTime? ClosedAt);
+    int? FollowUpOccurrenceId, DeviationClosure? Closure, string? ClosureReason, DateTime? ClosedAt,
+    PendingSignatureRequest? Waiting = null);
 
 public record DeviationListResponse(int OpenCount, int PastDueCount, List<DeviationResponse> Items);
 
 public record DeviationScanResponse(int MissedOpened, int ExcursionsOpened, int FollowUpsCreated);
 
 public record CloseDeviationsRequest(
-    List<int> DeviationIds, DeviationClosure Closure, string Reason, string Password,
-    string SecondSignerUsername, string SecondSignerPassword);
+    List<int> DeviationIds, DeviationClosure Closure, string Reason, string Password);
+
+public record MonitoringDeviationClosurePayload(DeviationClosure Closure, List<int> DeviationIds, List<string> Numbers);
 
 // Deviations of the monitoring plan (a missed occurrence, an approved result
-// over its action limit). The plan opens them itself; a person closes them
-// with a reason and two signatures. An excursion also opens follow-up
-// sampling for the same target.
+// over its action limit). The plan opens them itself; a person asks to close
+// them with a reason, and they close when a second person signs on their own
+// screen. An excursion also opens follow-up sampling for the same target.
 public class MonitoringDeviationService
 {
     private const int MaxPerRequest = 500;
@@ -39,15 +44,15 @@ public class MonitoringDeviationService
     private readonly IMicroLimsDbContext _db;
     private readonly ILabClock _clock;
     private readonly OccurrenceStatusService _status;
-    private readonly IElectronicSignatureService _signatures;
+    private readonly SignatureRequestService _signatureRequests;
 
     public MonitoringDeviationService(
-        IMicroLimsDbContext db, ILabClock clock, OccurrenceStatusService status, IElectronicSignatureService signatures)
+        IMicroLimsDbContext db, ILabClock clock, OccurrenceStatusService status, SignatureRequestService signatureRequests)
     {
         _db = db;
         _clock = clock;
         _status = status;
-        _signatures = signatures;
+        _signatureRequests = signatureRequests;
     }
 
     // ---- opening ----
@@ -239,6 +244,9 @@ public class MonitoringDeviationService
         var targets = await OccurrenceNameResolver.TargetNamesAsync(_db, occurrences);
         var groups = await OccurrenceNameResolver.GroupNamesAsync(_db, occurrences);
 
+        var waiting = await SignatureRequestNotices.ByTargetAsync(
+            _db, nameof(MonitoringDeviation), rows.Select(d => d.Id).ToArray());
+
         var items = rows.Select(d =>
         {
             var o = d.MonitoringOccurrence!;
@@ -248,17 +256,17 @@ public class MonitoringDeviationService
                 targets.GetValueOrDefault(key, "?"), groups.GetValueOrDefault(key), o.PeriodKey,
                 o.TargetDate, o.WindowStart, o.WindowEnd, d.Description, d.OpenedAt, d.DueDate,
                 d.Status == DeviationStatus.Open && d.DueDate < today,
-                d.FollowUpOccurrenceId, d.Closure, d.ClosureReason, d.ClosedAt);
+                d.FollowUpOccurrenceId, d.Closure, d.ClosureReason, d.ClosedAt, waiting.GetValueOrDefault(d.Id));
         }).ToList();
         return new DeviationListResponse(open, pastDue, items);
     }
 
     // ---- closing ----
 
-    // Closes one or more deviations with one reason and two signatures. Missed
-    // work that fell before go-live can be closed as not applicable, which also
-    // skips those occurrences so they stop counting against the plan.
-    public async Task<int> CloseAsync(CloseDeviationsRequest request, int userId, string? ipAddress)
+    // Asks to close one or more deviations with one reason: one request for all of them, signed or refused as a
+    // whole (MonitoringDeviationCloseSignatureRequestHandler). Missed work that fell before go-live can be closed
+    // as not applicable, which also skips those occurrences so they stop counting against the plan.
+    public async Task<SignatureRequestDto> CloseAsync(CloseDeviationsRequest request, int userId, string? ipAddress)
     {
         var reason = request.Reason?.Trim();
         if (string.IsNullOrEmpty(reason) || reason.Length < 5)
@@ -284,6 +292,44 @@ public class MonitoringDeviationService
                 $"Deviation(s) not found: {missingText}.",
                 new Dictionary<string, string> { ["ids"] = missingText });
         }
+        await CheckClosureAsync(_status, rows, request.Closure);
+
+        var waiting = await SignatureRequestNotices.ByTargetAsync(_db, nameof(MonitoringDeviation), ids.ToArray());
+        if (waiting.Count > 0)
+        {
+            var number = rows.Where(d => waiting.ContainsKey(d.Id)).OrderBy(d => d.Id).First().Number;
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringDeviationAwaitingSignature,
+                $"{number} is already waiting for a second signature.",
+                new Dictionary<string, string> { ["number"] = number });
+        }
+
+        var ordered = rows.OrderBy(d => d.Id).ToList();
+        var numbers = ordered.Select(d => d.Number).ToList();
+        var summary = $"{numbers.Count} deviation(s): {string.Join(", ", numbers)}";
+        return await _signatureRequests.SubmitAsync(new SubmitSignatureRequestCommand(
+            Kind: SignatureRequestKind.MonitoringDeviationClose,
+            EntityType: nameof(MonitoringDeviation),
+            EntityId: ordered[0].Id,
+            SampleId: null,
+            SectionId: null,
+            ExpectedVersion: ordered[0].Version,
+            ProposedPayloadJson: JsonSerializer.Serialize(new MonitoringDeviationClosurePayload(
+                request.Closure, ordered.Select(d => d.Id).ToList(), numbers)),
+            SubjectSummary: summary.Length <= 500 ? summary : summary[..500],
+            Reason: reason,
+            RequiredPermission: PermissionConstants.MonitoringPlanApprove,
+            RequesterUserId: userId,
+            Targets: ordered.Select(d => new SignatureRequestTargetSpec(nameof(MonitoringDeviation), d.Id, d.Version)).ToList(),
+            FirstSignatureMeaning: SignatureMeaning.MonitoringDeviationClosureRequested,
+            RequesterPassword: request.Password,
+            IpAddress: ipAddress));
+    }
+
+    // Every rule of a closure, for the request and again when it is signed. The rows carry their occurrence and items.
+    internal static async Task CheckClosureAsync(OccurrenceStatusService status, List<MonitoringDeviation> rows,
+        DeviationClosure closure)
+    {
         var closed = rows.FirstOrDefault(d => d.Status != DeviationStatus.Open);
         if (closed is not null)
             throw new BusinessRuleException(
@@ -294,69 +340,29 @@ public class MonitoringDeviationService
         foreach (var d in rows)
         {
             var allowed = d.Kind == DeviationKind.MissedOccurrence
-                ? request.Closure is DeviationClosure.NotApplicableBeforeGoLive or DeviationClosure.Justified
-                : request.Closure == DeviationClosure.Investigated;
+                ? closure is DeviationClosure.NotApplicableBeforeGoLive or DeviationClosure.Justified
+                : closure == DeviationClosure.Investigated;
             if (!allowed)
                 throw new BusinessRuleException(
                     MessageCodes.MonitoringDeviationClosureNotAllowed,
-                    $"{d.Number} cannot be closed as '{request.Closure}'.",
-                    new Dictionary<string, string> { ["number"] = d.Number, ["closure"] = request.Closure.ToString() });
+                    $"{d.Number} cannot be closed as '{closure}'.",
+                    new Dictionary<string, string> { ["number"] = d.Number, ["closure"] = closure.ToString() });
         }
 
-        var skipping = request.Closure == DeviationClosure.NotApplicableBeforeGoLive;
-        if (skipping)
-        {
-            var occurrences = rows.Select(d => d.MonitoringOccurrence!).ToList();
-            var details = await _status.ComputeAsync(occurrences);
-            var started = rows.FirstOrDefault(d => details[d.MonitoringOccurrenceId].Items.Any(i => i.Progress != ItemProgress.None));
-            if (started is not null)
-                throw new BusinessRuleException(
-                    MessageCodes.MonitoringDeviationTestAlreadyStarted,
-                    $"{started.Number}: a test was already started for this occurrence, so it cannot be closed as not applicable.",
-                    new Dictionary<string, string> { ["number"] = started.Number });
-            var skipped = rows.FirstOrDefault(d => d.MonitoringOccurrence!.ExceptionState != OccurrenceExceptionState.None);
-            if (skipped is not null)
-                throw new BusinessRuleException(
-                    MessageCodes.MonitoringDeviationOccurrenceAlreadySkippedOrRetired,
-                    $"{skipped.Number}: this occurrence has already been skipped or retired.",
-                    new Dictionary<string, string> { ["number"] = skipped.Number });
-        }
-
-        await UnitOfWork.RunAsync(_db, async () =>
-        {
-            var (first, second, _) = await DualSignature.SignAsync(
-                _db, _signatures, SignatureMeaning.MonitoringDeviationClosed, nameof(MonitoringDeviation), rows[0].Id,
-                reason, userId, request.Password, request.SecondSignerUsername, request.SecondSignerPassword, ipAddress);
-
-            var now = _clock.UtcNow.UtcDateTime;
-            foreach (var d in rows)
-            {
-                d.Status = DeviationStatus.Closed;
-                d.Closure = request.Closure;
-                d.ClosureReason = reason;
-                d.ClosedAt = now;
-                d.ClosedByUserId = userId;
-                d.ClosureSignature = first;
-                d.ClosureSecondSignature = second;
-
-                if (!skipping) continue;
-                var o = d.MonitoringOccurrence!;
-                o.ExceptionState = OccurrenceExceptionState.Skipped;
-                _db.MonitoringOccurrenceEvents.Add(new MonitoringOccurrenceEvent
-                {
-                    MonitoringOccurrenceId = o.Id,
-                    EventType = OccurrenceEventType.Skipped,
-                    OldValue = $"window {o.WindowStart:yyyy-MM-dd} to {o.WindowEnd:yyyy-MM-dd}",
-                    NewValue = $"Skipped: closed as not applicable ({d.Number})",
-                    Reason = reason,
-                    PerformedByUserId = userId,
-                    PerformedAt = now,
-                    ElectronicSignature = first,
-                    SecondElectronicSignature = second
-                });
-            }
-            await _db.SaveChangesAsync();
-        });
-        return rows.Count;
+        if (closure != DeviationClosure.NotApplicableBeforeGoLive)
+            return;
+        var details = await status.ComputeAsync(rows.Select(d => d.MonitoringOccurrence!).ToList());
+        var started = rows.FirstOrDefault(d => details[d.MonitoringOccurrenceId].Items.Any(i => i.Progress != ItemProgress.None));
+        if (started is not null)
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringDeviationTestAlreadyStarted,
+                $"{started.Number}: a test was already started for this occurrence, so it cannot be closed as not applicable.",
+                new Dictionary<string, string> { ["number"] = started.Number });
+        var skipped = rows.FirstOrDefault(d => d.MonitoringOccurrence!.ExceptionState != OccurrenceExceptionState.None);
+        if (skipped is not null)
+            throw new BusinessRuleException(
+                MessageCodes.MonitoringDeviationOccurrenceAlreadySkippedOrRetired,
+                $"{skipped.Number}: this occurrence has already been skipped or retired.",
+                new Dictionary<string, string> { ["number"] = skipped.Number });
     }
 }

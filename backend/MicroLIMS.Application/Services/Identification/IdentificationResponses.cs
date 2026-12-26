@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using System.Linq.Expressions;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
@@ -56,7 +57,10 @@ public sealed record AttemptDto(int Id, int IsolateId, IdentificationMethod Meth
 public sealed record IdentificationManifestation(string PrintedName, DateTime SignedAtUtc, SignatureMeaning Meaning,
     uint SignedAttemptVersion, IdentificationDecision Decision)
 {
-    public string MeaningText => IdentificationSignatureComment.Sentence(Decision);
+    // A requested replacement is worded as the request the Section Head signed, not as a done approval.
+    public string MeaningText => Meaning == SignatureMeaning.IdentificationReplacementRequested
+        ? ReportVocabulary.SignatureMeaning(Meaning.ToString())
+        : IdentificationSignatureComment.Sentence(Decision);
 }
 
 public sealed record IdentityReplacementContext(bool SignatureRequired, bool QaApprovalRequired, uint? SampleVersion)
@@ -77,6 +81,8 @@ public sealed record IsolateDetails(IsolateDto Isolate, IReadOnlyList<AttemptDto
     IdentityReplacementContext ReplacementContext)
 {
     public IReadOnlyList<QaApprovalManifestation> SampleQaApprovals { get; init; } = [];
+    // The identity replacement of this isolate waiting for QA, if any.
+    public IReadOnlyList<SignatureRequests.PendingSignatureRequest> WaitingRequests { get; init; } = [];
 }
 
 public sealed class IdentificationQueueItem

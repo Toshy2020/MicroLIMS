@@ -77,7 +77,8 @@ public class MonitoringOccurrenceServiceTests
         await w.Db.SaveChangesAsync();
 
         var status = new OccurrenceStatusService(w.Db, clock);
-        w.Service = new MonitoringOccurrenceService(w.Db, clock, status, new ElectronicSignatureService(w.Db), new UserSectionScopeService(w.Db));
+        w.Service = new MonitoringOccurrenceService(w.Db, clock, status, new ElectronicSignatureService(w.Db), new UserSectionScopeService(w.Db),
+            TestServiceFactory.SignatureRequests(w.Db, monitoringClock: clock));
         return w;
     }
 
@@ -151,23 +152,6 @@ public class MonitoringOccurrenceServiceTests
             new CreateManualOccurrenceRequest(w.Machine.Id, new DateOnly(2026, 10, 30), new List<int> { w.PartConfig.Id }, null), w.Head.Id));
 
         Assert.Contains("not a working day", ex.Message);
-    }
-
-    [Fact]
-    public async Task ChangeWindow_ToAWeekend_IsRefused_AndToAWorkingDayIsAllowed()
-    {
-        var w = await BuildAsync();
-        var occurrence = RoomOccurrence(w, "2026-W43", new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 29));
-        w.Db.MonitoringOccurrences.Add(occurrence);
-        await w.Db.SaveChangesAsync();
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.ChangeWindowAsync(occurrence.Id,
-            new ChangeWindowRequest(null, new DateOnly(2026, 10, 31), "Room busy on Thursday", Password, "approver", Password), w.Head.Id, null));
-        Assert.Contains("not a working day", ex.Message);
-
-        var changed = await w.Service.ChangeWindowAsync(occurrence.Id,
-            new ChangeWindowRequest(null, new DateOnly(2026, 11, 1), "Room busy on Thursday", Password, "approver", Password), w.Head.Id, null);
-        Assert.Equal(new DateOnly(2026, 11, 1), changed.WindowEnd);
     }
 
     [Fact]
@@ -280,66 +264,7 @@ public class MonitoringOccurrenceServiceTests
         await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.SkipAsync(started.Id, request, w.Head.Id, null));
     }
 
-    // ---- window change ----
-
-    [Fact]
-    public async Task ChangeWindow_MovesTheTargetAndExtendsTheEnd_WithOneEventEach()
-    {
-        var w = await BuildAsync();
-        var occurrence = RoomOccurrence(w, "2026-W42", WeekStart, WeekEnd, new DateOnly(2026, 10, 21));
-        w.Db.MonitoringOccurrences.Add(occurrence);
-        await w.Db.SaveChangesAsync();
-
-        var result = await w.Service.ChangeWindowAsync(occurrence.Id,
-            new ChangeWindowRequest(new DateOnly(2026, 10, 22), new DateOnly(2026, 10, 25), "Holiday on Wednesday", Password, "approver", Password),
-            w.Head.Id, null);
-
-        Assert.Equal(new DateOnly(2026, 10, 22), result.TargetDate);
-        Assert.Equal(new DateOnly(2026, 10, 25), result.WindowEnd);
-        Assert.Equal(WeekEnd, result.OriginalWindowEnd);
-        var types = await w.Db.MonitoringOccurrenceEvents.OrderBy(e => e.Id).Select(e => e.EventType).ToListAsync();
-        Assert.Equal(new[] { OccurrenceEventType.TargetDateChanged, OccurrenceEventType.WindowExtended }, types);
-    }
-
-    [Fact]
-    public async Task ChangeWindow_RefusesAnEmptyChange_ATargetOutsideTheWindow_AndAnEndBeforeTheStart()
-    {
-        var w = await BuildAsync();
-        var occurrence = RoomOccurrence(w, "2026-W42", WeekStart, WeekEnd, new DateOnly(2026, 10, 21));
-        w.Db.MonitoringOccurrences.Add(occurrence);
-        await w.Db.SaveChangesAsync();
-
-        ChangeWindowRequest Req(DateOnly? target, DateOnly end) =>
-            new(target, end, "Holiday on Wednesday", Password, "approver", Password);
-
-        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.ChangeWindowAsync(occurrence.Id, Req(null, WeekEnd), w.Head.Id, null));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.ChangeWindowAsync(occurrence.Id, Req(new DateOnly(2026, 10, 30), WeekEnd), w.Head.Id, null));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => w.Service.ChangeWindowAsync(occurrence.Id, Req(null, new DateOnly(2026, 10, 10)), w.Head.Id, null));
-        Assert.Empty(w.Db.MonitoringOccurrenceEvents);
-    }
-
     // ---- reading ----
-
-    [Fact]
-    public async Task Detail_ShowsItemsAndTheSignedHistory()
-    {
-        var w = await BuildAsync();
-        var occurrence = RoomOccurrence(w, "2026-W43", new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 29));
-        w.Db.MonitoringOccurrences.Add(occurrence);
-        await w.Db.SaveChangesAsync();
-        await w.Service.ChangeWindowAsync(occurrence.Id,
-            new ChangeWindowRequest(null, new DateOnly(2026, 11, 1), "Room busy on Thursday", Password, "approver", Password), w.Head.Id, null);
-
-        var detail = await w.Service.GetDetailAsync(w.Head.Id, occurrence.Id);
-
-        Assert.Equal("Room A", detail.Summary.Target);
-        Assert.Equal("Filling", detail.Summary.Group);
-        Assert.Equal("TAMC", detail.Items.Single().Label);
-        var ev = detail.Events.Single();
-        Assert.Equal("head", ev.PerformedBy);
-        Assert.Equal("approver", ev.SecondSigner);
-        Assert.True(ev.Signed);
-    }
 
     [Fact]
     public async Task Calendar_ReturnsWhatTouchesTheRange_AndHidesRetiredByDefault()

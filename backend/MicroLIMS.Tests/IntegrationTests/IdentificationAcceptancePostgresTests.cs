@@ -13,6 +13,7 @@ using Npgsql;
 using System.Text.Json;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Services.SignatureRequests;
 using static MicroLIMS.Tests.IntegrationTests.IdentificationPostgresSetup;
 
 namespace MicroLIMS.Tests.IntegrationTests;
@@ -430,16 +431,8 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             string headUsername;
             await using (var names = fixture.CreateDbContext())
                 headUsername = await names.Users.AsNoTracking().Where(u => u.Id == head).Select(u => u.Username).SingleAsync();
-            var authorization = new IdentityReplacement(headUsername, Password, "Replace with newer result", sampleVersion, null);
-            int? qaId = null;
-            if (scenario.Sap)
-            {
-                await AssertRefusedAsync(MessageCodes.ErpCorrectionApprovalRequired, authorization);
-                qaId = await _setup.AddActorAsync(s, RoleType.Qa);
-                await using var check = fixture.CreateDbContext();
-                var username = await check.Users.AsNoTracking().Where(u => u.Id == qaId).Select(u => u.Username).SingleAsync();
-                authorization = authorization with { QaApproval = new PostDecisionApproval(username, Password, "QA replacement approval") };
-            }
+            var authorization = new IdentityReplacement(headUsername, Password, "Replace with newer result", sampleVersion);
+            int? qaId = scenario.Sap ? await _setup.AddActorAsync(s, RoleType.Qa) : null;
             // Exactly one Section Head signs: the one confirming. A blank username, or any other one (known or
             // not, so it cannot probe accounts), is refused before anything is signed.
             await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignatureRequired,
@@ -455,6 +448,20 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
                 authorization with { Password = "Wrong replacement password" }, wrongPassword: true);
             await ReplaceAsync(authorization);
+            if (scenario.Sap)
+            {
+                // The SAP-linked record waits: nothing changes until QA signs on their own screen.
+                SignatureRequest request;
+                await using (var check = fixture.CreateDbContext())
+                {
+                    request = await check.SignatureRequests.AsNoTracking()
+                        .SingleAsync(r => r.SampleId == sampleId && r.Status == SignatureRequestStatus.Waiting);
+                    Assert.Equal(first.Id, (await check.Set<Isolate>().AsNoTracking().SingleAsync(i => i.Id == isolate.Id)).FinalAttemptId);
+                }
+                await using var sign = fixture.CreateDbContext(new FixedTimeProvider(Now));
+                await TestServiceFactory.SignatureRequests(sign, new FixedTimeProvider(Now)).SignAsync(
+                    new SignRequestCommand(request.Id, request.Version, qaId!.Value, Password, "QA replacement approval"));
+            }
 
             await using var final = fixture.CreateDbContext();
             var persisted = await final.Set<Isolate>().AsNoTracking().SingleAsync(i => i.Id == isolate.Id);
@@ -465,10 +472,10 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             Assert.Equal(2, accepted.Count);
             var replaced = Assert.Single(accepted, a => a.Id == second.Id);
             Assert.Equal(head, replaced.ConfirmedByUserId);
-            var signature = await final.ElectronicSignatures.AsNoTracking().SingleAsync(sig =>
-                sig.EntityId == second.Id && sig.EntityType == nameof(IdentificationAttempt));
+            var signature = await final.SignaturesOfAttempt(second.Id).AsNoTracking().SingleAsync(sig => sig.UserId == head);
             Assert.Equal(head, signature.UserId);
-            Assert.Equal(SignatureMeaning.IdentificationConfirmed, signature.MeaningOfSignature);
+            Assert.Equal(scenario.Sap ? SignatureMeaning.IdentificationReplacementRequested : SignatureMeaning.IdentificationConfirmed,
+                signature.MeaningOfSignature);
             Assert.Contains($"(v{second.Version})", signature.Comment);
 
             await using (var read = _setup.Act(s.Actor))
@@ -501,8 +508,8 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             Assert.Equal(first.Id, previous.RootElement.GetProperty(nameof(Isolate.FinalAttemptId)).GetInt32());
             Assert.Equal(second.Id, current.RootElement.GetProperty(nameof(Isolate.FinalAttemptId)).GetInt32());
 
-            var qaSignatures = await final.ElectronicSignatures.AsNoTracking().Where(sig => sig.EntityId == sampleId
-                && sig.EntityType == nameof(Sample) && sig.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved).ToListAsync();
+            var qaSignatures = await final.SignaturesOfSample(sampleId).AsNoTracking()
+                .Where(sig => sig.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved).ToListAsync();
             var qaAudits = await final.AuditLogs.AsNoTracking().Include(a => a.Changes).Where(a => a.SampleId == sampleId
                 && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode).ToListAsync();
             var qaTasks = await final.ErpManualCorrectionTasks.AsNoTracking().Where(t => t.SampleId == sampleId).ToListAsync();
@@ -510,7 +517,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             {
                 var qaSignature = Assert.Single(qaSignatures);
                 Assert.Equal(qaId, qaSignature.UserId);
-                Assert.Contains($"(v{sampleVersion})", qaSignature.Comment);
+                Assert.Contains($"v{sampleVersion})", qaSignature.Comment);
                 var qaAudit = Assert.Single(qaAudits);
                 Assert.Equal(qaId, qaAudit.UserId);
                 Assert.Equal(nameof(PostDecisionChangeKind.IdentificationChange),

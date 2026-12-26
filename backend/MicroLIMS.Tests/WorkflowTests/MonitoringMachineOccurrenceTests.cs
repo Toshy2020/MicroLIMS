@@ -61,7 +61,7 @@ public class MonitoringMachineOccurrenceTests
 
         var status = new OccurrenceStatusService(w.Db, clock);
         var scope = new UserSectionScopeService(w.Db);
-        w.Occurrences = new MonitoringOccurrenceService(w.Db, clock, status, new ElectronicSignatureService(w.Db), scope);
+        w.Occurrences = new MonitoringOccurrenceService(w.Db, clock, status, new ElectronicSignatureService(w.Db), scope, TestServiceFactory.SignatureRequests(w.Db));
         w.Links = new MonitoringLinkService(w.Db, clock, status, scope);
         return w;
     }

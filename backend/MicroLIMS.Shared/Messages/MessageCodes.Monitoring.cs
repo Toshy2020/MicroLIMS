@@ -14,6 +14,7 @@ public static partial class MessageCodes
     public const string MonitoringDepartmentInactive = "Monitoring.DepartmentInactive";
     public const string MonitoringDepartmentNotFound = "Monitoring.DepartmentNotFound";
     public const string MonitoringDeviationAlreadyClosed = "Monitoring.DeviationAlreadyClosed";
+    public const string MonitoringDeviationAwaitingSignature = "Monitoring.DeviationAwaitingSignature";
     public const string MonitoringDeviationClosureNotAllowed = "Monitoring.DeviationClosureNotAllowed";
     public const string MonitoringDeviationOccurrenceAlreadySkippedOrRetired = "Monitoring.DeviationOccurrenceAlreadySkippedOrRetired";
     public const string MonitoringDeviationTestAlreadyStarted = "Monitoring.DeviationTestAlreadyStarted";
@@ -158,6 +159,7 @@ public static partial class MessageCodes
         [MonitoringDepartmentInactive] = ["department"],
         [MonitoringDepartmentNotFound] = ["departmentId"],
         [MonitoringDeviationAlreadyClosed] = ["number"],
+        [MonitoringDeviationAwaitingSignature] = ["number"],
         [MonitoringDeviationClosureNotAllowed] = ["number", "closure"],
         [MonitoringDeviationOccurrenceAlreadySkippedOrRetired] = ["number"],
         [MonitoringDeviationTestAlreadyStarted] = ["number"],

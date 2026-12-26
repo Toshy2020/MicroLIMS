@@ -85,5 +85,10 @@ public enum SignatureMeaning
     DisposalApproved,
     IdentificationConfirmed,
     StabilityPullReplacedLate,
-    StabilityPullClosedMissed
+    StabilityPullClosedMissed,
+    IdentificationReplacementRequested,
+    SampleVoidRequested,
+    LaboratoryAddedRequested,
+    MonitoringOccurrenceWindowChangeRequested,
+    MonitoringDeviationClosureRequested
 }

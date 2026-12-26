@@ -176,7 +176,7 @@ public sealed class IdentificationQueuePostgresTests(PostgresTestFixture fixture
         }
         await using (var sign = setup.Act(head))
             await setup.Acceptance(sign).ConfirmAsync(second.Id, isolateVersion, new(true, Password, null, second.Version,
-                new IdentityReplacement(headUsername, Password, "Newer evidence", sampleVersion, null)), head);
+                new IdentityReplacement(headUsername, Password, "Newer evidence", sampleVersion)), head);
         await using (var record = setup.Act(scenario.Actor))
             await Attempts(record).RecordKitAsync(isolate.Id, new("Kit", "Lot", "Profile", organism, null, null), scenario.Actor);
         await using (var map = setup.Act(head))
@@ -224,7 +224,7 @@ public sealed class IdentificationQueuePostgresTests(PostgresTestFixture fixture
         await using (var sign = setup.Act(head))
             await Assert.ThrowsAnyAsync<Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException>(() =>
                 setup.Acceptance(sign).ConfirmAsync(second.Id, version, new(true, Password, null, second.Version,
-                    new IdentityReplacement("anyone", Password, "Newer evidence", null, null)), head));
+                    new IdentityReplacement("anyone", Password, "Newer evidence", null)), head));
         Assert.Empty(await SignaturesAsync(second.Id));
 
         await using (var sign = setup.Act(head))

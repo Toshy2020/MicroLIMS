@@ -4,11 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PhaseOneSection } from "./PhaseOneSection";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import type {
   OosCategoryDto,
   OosChecklistFactsDto,
   OosInvestigationDetailDto
 } from "../../../services/oosInvestigationService";
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 
 const baseDetail: OosInvestigationDetailDto = {
   id: 10,
@@ -97,6 +103,10 @@ const categories: OosCategoryDto[] = [
 ];
 
 function setupAuth() {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    OosPhaseOneConcluded: "I conclude phase I of this investigation."
+  } as SignatureMeaningCatalogue);
   localStorage.setItem("microlims_username", "head1");
   localStorage.setItem("microlims_role", "SectionHead");
   localStorage.setItem("microlims_full_name", "Sam Head");
@@ -216,9 +226,16 @@ describe("PhaseOneSection", () => {
     await user.click(screen.getByRole("button", { name: "Sign Phase I" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Phase I concluded");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    expect(await screen.findByText("I conclude phase I of this investigation.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("Phase I concluded");
+    expect(dialog.textContent).toContain("OOS1126010");
+    expect(dialog.textContent).toContain("S-2026-0005");
+    expect(dialog.textContent).toContain("Amoxicillin");
+    expect(dialog.textContent).toContain("Total Aerobic Microbial Count");
+    expect(dialog.textContent).toContain("Analyst error");
+    expect(dialog.textContent).toContain("Pipette tip leaked during dilution.");
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign Phase I" }));
 
     await waitFor(() => {
       expect(onSignPhaseOne).toHaveBeenCalledWith(
@@ -304,8 +321,9 @@ describe("PhaseOneSection", () => {
     await user.click(screen.getByRole("button", { name: "Sign Phase I" }));
 
     await screen.findByRole("dialog");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await screen.findByText("I conclude phase I of this investigation.");
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign Phase I" }));
 
     await waitFor(() => {
       expect(

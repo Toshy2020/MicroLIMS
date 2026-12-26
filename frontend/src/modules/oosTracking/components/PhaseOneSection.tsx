@@ -20,6 +20,7 @@ import { useTranslation } from "../../../i18n";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import type {
   OosCategoryDto,
   OosChecklistAnswer,
@@ -60,8 +61,7 @@ export function PhaseOneSection({
   onAnswerChecklist,
   onSignPhaseOne
 }: PhaseOneSectionProps) {
-  const { t, i18n } = useTranslation("oosTracking");
-  const tEn = i18n.getFixedT("en", "oosTracking");
+  const { t } = useTranslation("oosTracking");
   const isPhaseOne = detail.status === "PhaseOne";
   const statements = detail.entries.filter(
     (e) => e.phase === 1 && e.kind === "AnalystStatement"
@@ -78,6 +78,7 @@ export function PhaseOneSection({
   const [causeCategoryId, setCauseCategoryId] = useState<number | "">("");
   const [causeDescription, setCauseDescription] = useState("");
   const [signOpen, setSignOpen] = useState(false);
+  const meaning = useSignatureMeaning(signOpen ? "OosPhaseOneConcluded" : null);
 
   const assignableCategories = categories.filter(
     (c) => c.isActive && (assessment !== "LaboratoryErrorConfirmed" || !c.isNoCauseFound)
@@ -330,8 +331,28 @@ export function PhaseOneSection({
 
       <SignatureDialog
         open={signOpen}
-        meaningStatement={tEn("phaseOne.meaningStatement")}
-        meaningStatementTranslation={t("phaseOne.meaningStatement")}
+        stepName={t("signature.phaseOneStep")}
+        confirmLabel={t("signature.phaseOneConfirm")}
+        details={{
+          facts: [
+            { label: t("signature.investigation"), value: detail.number },
+            { label: t("investigation.header.sample"), value: detail.sampleReferenceNumber },
+            { label: t("signature.item"), value: detail.sampleDisplayName },
+            ...(detail.results.length === 1
+              ? [{ label: t("investigation.header.testCode"), value: detail.results[0].testDisplayName }]
+              : detail.results.length > 1
+                ? [{ label: t("signature.tests"), value: String(detail.results.length) }]
+                : []),
+            { label: t("phaseOne.assessmentLabel"), value: t(`statuses.${assessment}`, { ns: "common" }) },
+            ...(assessment === "LaboratoryErrorConfirmed" && selectedCategory
+              ? [{ label: t("phaseOne.causeCategoryLabel"), value: selectedCategory.name }]
+              : [])
+          ],
+          ...(assessment === "LaboratoryErrorConfirmed" && causeDescription.trim()
+            ? { reason: { label: t("phaseOne.causeDescriptionLabel"), value: causeDescription.trim() } }
+            : {})
+        }}
+        meaningStatement={meaning.text ?? ""}
         onCancel={() => setSignOpen(false)}
         onConfirm={handleConfirmSign}
       />

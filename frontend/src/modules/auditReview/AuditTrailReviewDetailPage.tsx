@@ -246,7 +246,6 @@ function ReviewDetail() {
       reviewId: review.id,
       version: review.version,
       details: {
-        twoColumns: true,
         facts: [
           { label: t("detail.signReviewFact"), value: `ATR-${review.id} · ${review.title}` },
           {
@@ -842,8 +841,9 @@ function ReviewDetail() {
         open={signing !== null}
         meaningStatement={meaning.text ?? ""}
         meaningStatus={{ loading: meaning.loading || meaningRetry, onRetry: () => setMeaningRetry(true) }}
-        context={t("detail.signatureMeaning")}
         details={signing?.details}
+        stepName={t("detail.signStepName")}
+        confirmLabel={t("detail.signReview")}
         showComment
         commentLabel={t("common.conclusion")}
         commentRequired

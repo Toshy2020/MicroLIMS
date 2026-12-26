@@ -17,6 +17,7 @@ vi.mock("../../../services/apiClient", async (importOriginal) => {
 
 import { ExtensionDialog, type ExtensionDialogMode } from "./ExtensionDialog";
 import { extension, refusal } from "../testFixtures";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
 
 function seedSigner() {
   const payload = btoa(
@@ -35,7 +36,7 @@ function renderDialog(mode: ExtensionDialogMode, onDone = vi.fn().mockResolvedVa
   render(
     <PinnedLightTheme>
       <AuthProvider>
-        <ExtensionDialog mode={mode} recordId={5} recordNumber="CAPA-2026-0003" recordVersion={12} onClose={onClose} onDone={onDone} />
+        <ExtensionDialog mode={mode} recordId={5} recordNumber="CAPA-2026-0003" recordTitle="Calibration drift" recordVersion={12} onClose={onClose} onDone={onDone} />
       </AuthProvider>
     </PinnedLightTheme>
   );
@@ -112,6 +113,12 @@ describe("ExtensionDialog request", () => {
 
 describe("ExtensionDialog decision", () => {
   beforeEach(() => {
+    startNewLabsSession();
+    http.get.mockImplementation((url: string) =>
+      url === "/signature-meanings"
+        ? Promise.resolve({ data: { data: { QualityExtensionDecided: "I sign the recorded decision on this due date extension." } } })
+        : Promise.resolve({ data: { data: [] } })
+    );
     http.post.mockResolvedValue({ data: { data: extension({ decision: "Approved" }) } });
   });
 
@@ -135,9 +142,14 @@ describe("ExtensionDialog decision", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Approve the extension" }));
     await user.click(within(dialog).getByRole("button", { name: "Sign and decide" }));
 
-    const signature = await screen.findByRole("dialog", { name: /sign/i });
+    const signature = await screen.findByRole("dialog", { name: /Electronic signature/i });
     expect(within(signature).getByText("Quinn QA")).toBeTruthy();
-    expect(within(signature).getByText("Due-date extension decided")).toBeTruthy();
+    expect(await within(signature).findByText("I sign the recorded decision on this due date extension.")).toBeTruthy();
+    expect(within(signature).getByText("CAPA-2026-0003")).toBeTruthy();
+    expect(within(signature).getByText("Calibration drift")).toBeTruthy();
+    expect(within(signature).getByText("Sam Head")).toBeTruthy();
+    expect(within(signature).getByText("20 Dec 2026")).toBeTruthy();
+    expect(within(signature).getByText("Supplier delivers the probe late")).toBeTruthy();
     expect(http.post).not.toHaveBeenCalled();
   });
 
@@ -155,7 +167,7 @@ describe("ExtensionDialog decision", () => {
     await user.click(await screen.findByRole("radio", { name: "Approve the extension" }));
     await user.click(screen.getByRole("button", { name: "Sign and decide" }));
     await user.type(await screen.findByLabelText(/^Password/), "correct-password");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and decide" }));
 
     await waitFor(() => {
       expect(http.post).toHaveBeenCalledWith(
@@ -175,7 +187,7 @@ describe("ExtensionDialog decision", () => {
     await user.type(screen.getByLabelText("Comment (optional)"), "The plan allows no more delay.");
     await user.click(screen.getByRole("button", { name: "Sign and decide" }));
     await user.type(await screen.findByLabelText(/^Password/), "correct-password");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and decide" }));
 
     await waitFor(() => {
       expect(http.post).toHaveBeenCalledWith(
@@ -195,7 +207,7 @@ describe("ExtensionDialog decision", () => {
     await user.click(screen.getByRole("button", { name: "Sign and decide" }));
     const password = await screen.findByLabelText(/^Password/);
     await user.type(password, "wrong");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and decide" }));
 
     expect(await screen.findByText("The password is incorrect.")).toBeTruthy();
     expect((screen.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");

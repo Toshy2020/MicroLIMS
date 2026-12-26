@@ -115,9 +115,6 @@
       "rejectPlaceholder": "Say why this lot is rejected...",
       "requiredToReject": "Required to reject.",
       "lotLabel": "{{name}} (lot {{lot}})",
-      "meaningApprove": "I am releasing {{label}} for use.",
-      "meaningApproveComment": "I am releasing {{label}} for use. Comment: {{comment}}",
-      "meaningReject": "I am rejecting {{label}}; it can't be used. Comment: {{comment}}",
       "released": "{{label}} released for use.",
       "rejectedMessage": "{{label}} rejected."
     },
@@ -731,7 +728,6 @@
       "partsReplacedPlaceholder": "List any components, filters, or parts replaced",
       "findings": "Findings (Optional)",
       "findingsPlaceholder": "Note any observations, issues found, or follow-up recommendations",
-      "meaningStatement": "I confirm this {{type}} entry for {{code}}, performed on {{date}}, is accurate.",
       "errors": {
         "workDoneRequired": "Work done is required.",
         "dateRequired": "Date performed is required.",
@@ -751,8 +747,6 @@
       "calibrationDateHelper": "Date when calibration was performed (cannot be in the future)",
       "nextDueLabel": "Certificate Next-Due Date (Optional)",
       "nextDueHelper": "When specified on the vendor certificate, overrides the calculated interval due date",
-      "meaningStatement": "I confirm the calibration of {{code}} on {{date}} is recorded with certificate {{fileName}}.",
-      "meaningStatementWithNextDue": "I confirm the calibration of {{code}} on {{date}} is recorded with certificate {{fileName}}, next due {{nextDue}}.",
       "errors": {
         "loadError": "Failed to load calibration certificates.",
         "certificateRequired": "Please select a calibration certificate.",
@@ -796,5 +790,30 @@
         "failed": "Void operation failed. Please try again."
       }
     }
+  },
+  "signature": {
+    "equipment": "Equipment",
+    "entry": "Log entry",
+    "entryType": "Entry type",
+    "datePerformed": "Date performed",
+    "workDone": "Work done",
+    "partsReplaced": "Parts replaced",
+    "findings": "Findings",
+    "calibrationDate": "Calibration date",
+    "certificate": "Certificate",
+    "nextDueDate": "Next due date",
+    "material": "Material",
+    "lot": "Lot",
+    "category": "Category",
+    "decision": "Decision",
+    "addLogStep": "Add maintenance log entry",
+    "voidLogStep": "Void maintenance log entry",
+    "recordCalStep": "Record calibration",
+    "approveMaterialStep": "Approve material lot release",
+    "rejectMaterialStep": "Reject material lot release",
+    "signAndRecord": "Sign and record",
+    "signAndVoid": "Sign and void",
+    "signAndApprove": "Sign and approve",
+    "signAndReject": "Sign and reject"
   }
 }

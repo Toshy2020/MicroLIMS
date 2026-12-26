@@ -214,17 +214,16 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
   }
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig1 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig1.getByRole("alert").textContent).toBe("Server statement for dissolution result.")
+    expect(sig1.getByText("Server statement for dissolution result.")).toBeTruthy()
   );
   expect(
-    sig1
-      .getByText("I entered these stage 1 dissolution vessel results and am recording this test result.")
-      .closest('[role="alert"]')
+    sig1.queryByText("I entered these stage 1 dissolution vessel results and am recording this test result.")
   ).toBeNull();
+  expect(sig1.getByText("Stage 1")).toBeTruthy();
   await user.type(sig1.getByLabelText(/^Password/), "diss-pass");
-  await user.click(sig1.getByRole("button", { name: "Sign" }));
+  await user.click(sig1.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0]).toStrictEqual({
@@ -242,7 +241,7 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
       comment: null
     }
   });
-  const pendingS1 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS1 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS1.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("textbox", { name: "Vessel 7 Peak area" })).toBeNull();
   expect(screen.queryByText(/Stage 2 needed|Complies/)).toBeNull();
@@ -267,17 +266,16 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
   }
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 2 Result" }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig2 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig2.getByRole("alert").textContent).toBe("Server statement for dissolution result.")
+    expect(sig2.getByText("Server statement for dissolution result.")).toBeTruthy()
   );
   expect(
-    sig2
-      .getByText("I entered these stage 2 dissolution vessel results and am recording them.")
-      .closest('[role="alert"]')
+    sig2.queryByText("I entered these stage 2 dissolution vessel results and am recording them.")
   ).toBeNull();
+  expect(sig2.getByText("Stage 2")).toBeTruthy();
   await user.type(sig2.getByLabelText(/^Password/), "diss-pass-2");
-  await user.click(sig2.getByRole("button", { name: "Sign" }));
+  await user.click(sig2.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1]).toStrictEqual({
@@ -290,7 +288,7 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
       comment: null
     }
   });
-  const pendingS2 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS2 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS2.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("textbox", { name: "Vessel 13 Peak area" })).toBeNull();
   expect(screen.queryByText(/Stage 3 needed|Complies/)).toBeNull();
@@ -315,17 +313,16 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
   }
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 3 Result" }));
-  const sig3 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig3 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig3.getByRole("alert").textContent).toBe("Server statement for dissolution result.")
+    expect(sig3.getByText("Server statement for dissolution result.")).toBeTruthy()
   );
   expect(
-    sig3
-      .getByText("I entered these stage 3 dissolution vessel results and am recording them.")
-      .closest('[role="alert"]')
+    sig3.queryByText("I entered these stage 3 dissolution vessel results and am recording them.")
   ).toBeNull();
+  expect(sig3.getByText("Stage 3")).toBeTruthy();
   await user.type(sig3.getByLabelText(/^Password/), "diss-pass-3");
-  await user.click(sig3.getByRole("button", { name: "Sign" }));
+  await user.click(sig3.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(3));
   expect(requests[2]).toStrictEqual({
@@ -338,7 +335,7 @@ it("sends raw decimals across Stage 1, Stage 2, and Stage 3 dissolution requests
       comment: null
     }
   });
-  const pendingS3 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS3 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS3.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Complies at S3/)).toBeNull();
   expect(screen.queryByText("88.4 % (server S3)")).toBeNull();
@@ -369,12 +366,12 @@ it("GMP RISK (pinned): closes signature dialog on dissolution refusal, keeps pan
   }
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig.getByRole("alert").textContent).toBe("Server statement for dissolution result.")
+    expect(sig.getByText("Server statement for dissolution result.")).toBeTruthy()
   );
   await user.type(sig.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -395,7 +392,7 @@ it("GMP RISK (pinned): closes signature dialog on dissolution refusal, keeps pan
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("HPLC standard expired before dissolution.")).toBeNull();
   expect(screen.queryByRole("textbox", { name: "Vessel 7 Peak area" })).toBeNull();
@@ -405,7 +402,7 @@ it("GMP RISK (pinned): closes signature dialog on dissolution refusal, keeps pan
     responders[0](403, { message: "HPLC standard expired before dissolution." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("HPLC standard expired before dissolution.");
 
@@ -421,6 +418,6 @@ it("GMP RISK (pinned): closes signature dialog on dissolution refusal, keeps pan
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

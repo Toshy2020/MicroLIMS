@@ -238,6 +238,7 @@ export function IcpSampleAssignmentPanel({
       <IcpEligibleSampleDialog
         open={eligibleDialogOpen}
         runId={run.id}
+        runCode={run.code}
         onClose={() => setEligibleDialogOpen(false)}
         onAssigned={() => {
           onRunUpdated?.();

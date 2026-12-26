@@ -115,9 +115,6 @@
       "rejectPlaceholder": "اذكر سبب رفض هذه التشغيلة...",
       "requiredToReject": "مطلوب عند الرفض.",
       "lotLabel": "{{name}} (التشغيلة {{lot}})",
-      "meaningApprove": "أقوم بإفراج {{label}} للاستعمال.",
-      "meaningApproveComment": "أقوم بإفراج {{label}} للاستعمال. تعليق: {{comment}}",
-      "meaningReject": "أرفض {{label}}؛ لا يمكن استعماله. تعليق: {{comment}}",
       "released": "تم إفراج {{label}} للاستعمال.",
       "rejectedMessage": "تم رفض {{label}}."
     },
@@ -741,7 +738,6 @@
       "partsReplacedPlaceholder": "اذكر أي مكونات أو فلاتر أو أجزاء تم استبدالها",
       "findings": "النتائج (اختياري)",
       "findingsPlaceholder": "سجّل أي ملاحظات أو مشكلات تم العثور عليها أو توصيات للمتابعة",
-      "meaningStatement": "أؤكد أن إدخال {{type}} للمعدات {{code}}، المنفَّذ في {{date}}، دقيق.",
       "errors": {
         "workDoneRequired": "العمل المنجز مطلوب.",
         "dateRequired": "تاريخ التنفيذ مطلوب.",
@@ -761,8 +757,6 @@
       "calibrationDateHelper": "تاريخ إجراء المعايرة (لا يمكن أن يكون في المستقبل)",
       "nextDueLabel": "تاريخ الاستحقاق التالي بالشهادة (اختياري)",
       "nextDueHelper": "عند تحديده في شهادة المورّد، يتجاوز تاريخ الاستحقاق المحسوب من الفترة",
-      "meaningStatement": "أؤكد تسجيل معايرة المعدات {{code}} بتاريخ {{date}} مع الشهادة {{fileName}}.",
-      "meaningStatementWithNextDue": "أؤكد تسجيل معايرة المعدات {{code}} بتاريخ {{date}} مع الشهادة {{fileName}}، الاستحقاق التالي {{nextDue}}.",
       "errors": {
         "loadError": "تعذر تحميل شهادات المعايرة.",
         "certificateRequired": "يرجى اختيار شهادة معايرة.",

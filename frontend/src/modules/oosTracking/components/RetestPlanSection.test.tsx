@@ -4,8 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { RetestPlanSection } from "./RetestPlanSection";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import type { OosInvestigationDetailDto } from "../../../services/oosInvestigationService";
 import type { UserRecord } from "../../users/services/UserService";
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 
 const baseDetail: OosInvestigationDetailDto = {
   id: 12,
@@ -83,6 +89,10 @@ const analysts: UserRecord[] = [
 ];
 
 function setupAuth() {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    OosRetestPlanApproved: "I approve this retest plan."
+  } as SignatureMeaningCatalogue);
   localStorage.setItem("microlims_username", "head1");
   localStorage.setItem("microlims_role", "SectionHead");
   localStorage.setItem("microlims_full_name", "Sam Head");
@@ -175,9 +185,14 @@ describe("RetestPlanSection", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign & Create Retest Samples" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Retest plan approved");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Pass123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    expect(await screen.findByText("I approve this retest plan.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("Retest plan approved");
+    expect(dialog.textContent).toContain("OOS1126012");
+    expect(dialog.textContent).toContain("S-2026-0005");
+    expect(dialog.textContent).toContain("Amoxicillin");
+    expect(dialog.textContent).toContain("All retests must conform.");
+    await user.type(screen.getByLabelText(/^Password/i), "Pass123!");
+    await user.click(screen.getByRole("button", { name: "Sign and approve" }));
 
     await waitFor(() => {
       expect(onSignPlan).toHaveBeenCalledWith(77, "Pass123!", 10);
@@ -306,8 +321,9 @@ describe("RetestPlanSection", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign & Create Retest Samples" }));
     await screen.findByRole("dialog");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Pass123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await screen.findByText("I approve this retest plan.");
+    await user.type(screen.getByLabelText(/^Password/i), "Pass123!");
+    await user.click(screen.getByRole("button", { name: "Sign and approve" }));
 
     await waitFor(() => {
       expect(screen.getByText("Signer cannot be one of the assigned retest analysts.")).toBeTruthy();

@@ -515,8 +515,8 @@ public sealed partial class StabilityResultsAndReportPostgresTests(PostgresTestF
         var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
         Assert.Contains(world.Head.FullName, text);
         Assert.Contains(world.Approver.FullName, text);
-        Assert.Contains("Stability conclusion signed", text);
-        Assert.Contains("Stability report approved", text);
+        Assert.Contains("I sign the conclusion of this stability report.", text);
+        Assert.Contains("I approve this stability report.", text);
         Assert.Contains("TRENDS", text);
         Assert.Contains("Months", text);
         Assert.Contains("2036-09-08 10:00 UTC", text);

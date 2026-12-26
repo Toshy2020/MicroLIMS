@@ -95,11 +95,17 @@ describe("QualifyDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    expect((await screen.findByText("Analyst qualified")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am certifying that this analyst is qualified to perform this test.")).toBeTruthy();
-    const passwordInput = screen.getByLabelText(/Password/i);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Analyst qualified")).toBeTruthy();
+    expect(within(dialog).queryByText("I am certifying that this analyst is qualified to perform this test.")).toBeNull();
+    expect(within(dialog).getByText("Mona Ali")).toBeTruthy();
+    expect(within(dialog).getByText("TAMC — Total Aerobic Microbial Count")).toBeTruthy();
+    expect(within(dialog).getByText("Proficiency Sample")).toBeTruthy();
+    expect(within(dialog).getByText("20 Nov 2026")).toBeTruthy();
+    expect(within(dialog).getByText("Passed blind PT panel #4")).toBeTruthy();
+    const passwordInput = screen.getByLabelText(/^Password/i);
     await user.type(passwordInput, "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and qualify" }));
 
     await waitFor(() =>
       expect(competencyService.qualify).toHaveBeenCalledWith(
@@ -152,12 +158,12 @@ describe("QualifyDialog", () => {
     await user.type(screen.getByRole("textbox", { name: /^Evidence/i }), "Observed 3 runs");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    await user.type(await screen.findByLabelText(/Password/i), "wrong");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(await screen.findByLabelText(/^Password/i), "wrong");
+    await user.click(screen.getByRole("button", { name: "Sign and qualify" }));
     expect(await screen.findByText("Invalid signing password.")).toBeTruthy();
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and qualify" }));
     expect(await screen.findByText("Section Head cannot qualify themselves.")).toBeTruthy();
   });
 });

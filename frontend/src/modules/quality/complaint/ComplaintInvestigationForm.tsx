@@ -134,6 +134,13 @@ export function ComplaintInvestigationForm({ record, permissions, currentUserId,
       <SignStepDialog
         open={signing}
         meaning="QualityLabConclusion"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.complaint.investigation.title")}
+        confirmLabel={t("steps.complaint.investigation.signConfirm")}
+        reason={detail?.findings?.trim()
+          ? { label: t("steps.complaint.investigation.findings"), value: detail.findings.trim() }
+          : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.signComplaintLabReport(record.id, { password }, record.version);

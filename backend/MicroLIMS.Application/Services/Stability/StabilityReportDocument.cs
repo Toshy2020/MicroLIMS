@@ -107,7 +107,7 @@ internal static class StabilityReportDocument
                 .Select(s => new SignatureEntry
                 {
                     PrintedName = s.Signer, SignedAt = AuditTrailReviewReportBuilder.FormatUtc(s.SignedAtUtc),
-                    Meaning = ReportVocabulary.SignatureMeaning(s.Meaning.ToString()), Comment = s.Comment
+                    Meaning = ReportVocabulary.SignatureMeaning(s.Meaning.ToString(), s.EntityType), Comment = s.Comment
                 }).ToList()
         });
         return document;

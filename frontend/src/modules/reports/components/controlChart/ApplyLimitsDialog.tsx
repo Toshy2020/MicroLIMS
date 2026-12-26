@@ -189,8 +189,32 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
 
       <SignatureDialog
         open={open && signing}
+        stepName={t("controlChart.applyLimits.title")}
+        confirmLabel={t("controlChart.applyLimits.signAndApply", { count: items.length })}
         meaningStatement={meaning.text ?? ""}
-        context={t("controlChart.applyLimits.signatureMeaning", { count: items.length })}
+        details={{
+          facts: (() => {
+            const single = items.length === 1 ? parsed.find((p) => p.valid) : undefined;
+            return [
+              { label: t("controlChart.applyLimits.configurationsLabel"), value: String(items.length) },
+              ...(single
+                ? [
+                    { label: t("controlChart.applyLimits.location"), value: single.c.subjectName },
+                    {
+                      label: t("controlChart.applyLimits.alertLimitChange"),
+                      value: `${single.c.target.alertLimit || "—"} → ${items[0].alertLimit}`
+                    },
+                    {
+                      label: t("controlChart.applyLimits.actionLimitChange"),
+                      value: `${single.c.target.actionLimit || "—"} → ${items[0].actionLimit}`
+                    }
+                  ]
+                : [])
+            ];
+          })(),
+          ...(reason.trim() ? { reason: { label: t("controlChart.applyLimits.reasonLabel"), value: reason.trim() } } : {}),
+          warning: anyBelowMinimum ? t("controlChart.applyLimits.belowMinimumWarning") : undefined
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={async (password) => {
           const applied = await onSubmit(items, reason.trim(), password);

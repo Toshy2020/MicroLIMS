@@ -187,9 +187,6 @@
     "helperReject": "Needed to reject.",
     "toastApproved": "{{label}} released for use.",
     "toastRejected": "{{label}} rejected.",
-    "meaningApprove": "I am releasing {{label}} for use.",
-    "meaningApproveWithComment": "I am releasing {{label}} for use. Comment: {{comment}}",
-    "meaningReject": "I am rejecting {{label}}; it can't be used.",
     "meaningRejectWithComment": "I am rejecting {{label}}; it can't be used. Comment: {{comment}}"
   },
   "standardizationDialog": {
@@ -212,7 +209,6 @@
     "targetReferencePreps": "reference solution preparations",
     "noStandardLots": "No usable standard lots found for this titrant in inventory.",
     "noReferencePreps": "No valid reference volumetric solution preparations found.",
-    "signatureMeaning": "I confirm that this titrant was standardized according to SOP and that the titration values entered are accurate.",
     "standardizedToast": "Titrant standardized successfully.",
     "standardizationFailed": "Standardization failed.",
     "validation": {
@@ -330,7 +326,6 @@
     "pageTitleExisting": "Solution Preparation: {{name}}",
     "pageTitleNew": "New Solution Preparation",
     "pageSubtitle": "Prepare mobile phases, diluents, reagents, neutralizers, and titrants from master recipes against stock lots",
-    "signatureMeaning": "I confirm that this solution was prepared according to the approved recipe and that all listed lot quantities were consumed.",
     "selectStep": {
       "heading": "Step 1: Select Solution & Method",
       "loadSolutionsError": "Failed to load solutions.",
@@ -435,5 +430,30 @@
     "celsius": "{{value}} °C",
     "minutes": "{{value}} min",
     "percent": "{{value}}%"
+  },
+  "signature": {
+    "solution": "Solution",
+    "preparationCode": "Preparation code",
+    "type": "Type",
+    "method": "Method",
+    "decision": "Decision",
+    "mode": "Mode",
+    "replicates": "Replicates",
+    "readings": "Readings",
+    "standardLot": "Standard lot",
+    "referenceSolution": "Reference solution",
+    "temperature": "Temperature",
+    "finalVolume": "Final volume",
+    "measuredPh": "Measured pH",
+    "components": "Components",
+    "autoclaveCycle": "Autoclave cycle",
+    "releaseApproveStep": "Approve solution release",
+    "releaseRejectStep": "Reject solution release",
+    "standardizeStep": "Standardize titrant",
+    "completePrepStep": "Complete solution preparation",
+    "signAndApprove": "Sign and approve",
+    "signAndReject": "Sign and reject",
+    "signAndSubmit": "Sign and submit",
+    "signAndComplete": "Sign and complete"
   }
 }

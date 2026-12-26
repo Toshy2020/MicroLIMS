@@ -30,17 +30,8 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
 
   if (!product) return null;
 
-  const yy = String(new Date().getFullYear()).slice(-2);
   const trimmedNewCode = newCode.trim();
   const trimmedReason = reason.trim();
-
-  const context = t("media.changeCodeDialog.meaningStatement", {
-    name: product.name,
-    oldCode: product.code,
-    newCode: trimmedNewCode,
-    yy,
-    reason: trimmedReason
-  });
 
   const handleConfirmSignature = async (password: string) => {
     await masterDataOptions.changeMediaProductCode(
@@ -106,8 +97,17 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={t("media.changeCodeDialog.stepName")}
+        confirmLabel={t("media.changeCodeDialog.confirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={context}
+        details={{
+          facts: [
+            { label: t("media.changeCodeDialog.productLabel"), value: product.name },
+            { label: t("media.changeCodeDialog.codeLabel"), value: `${product.code} → ${trimmedNewCode}` }
+          ],
+          ...(trimmedReason ? { reason: { label: t("media.changeCodeDialog.reasonLabel"), value: trimmedReason } } : {}),
+          warning: t("media.changeCodeDialog.stockWarning")
+        }}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

@@ -236,24 +236,25 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
     await ctx.user.type(reasonField, "  New QA role  ");
     await ctx.user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const createSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
+      expect(within(createSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to changing this role's permissions."
+      );
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" }))
+      within(createSig())
         .getByText(/New QA role/)
         .closest('[role="alert"]')
     ).toBeNull();
 
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(createSig()).getByLabelText(/^Password/),
       "bad-password"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(createSig()).getByRole("button", { name: "Sign and create role" })
     );
 
     // First write: unsigned POST /roles
@@ -265,7 +266,7 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
       body: { name: "QA Oversight", description: "Independent QA", baseType: "Qa", reason: "New QA role" }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(createSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     expect(screen.queryByTestId("role-location")).toBeNull();
     ctx.pendingWrites[0](200, { data: { ...CUSTOM_ROLE_DETAIL, id: 77, name: "QA Oversight", type: "Qa" } });
@@ -283,27 +284,27 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
       }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(createSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     expect(screen.queryByTestId("role-location")).toBeNull();
 
     // Refuse second write (e.g., QA independence or invalid password)
     const refusalMsg = "Quality Assurance roles cannot hold administration permissions.";
     ctx.pendingWrites[1](400, { message: refusalMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(refusalMsg);
+    await within(createSig()).findByText(refusalMsg);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(createSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(refusalMsg)).toBeTruthy();
+    expect(within(createSig()).getByText(refusalMsg)).toBeTruthy();
 
     // Retry: must NOT call POST /roles again; reuses created id 77
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(createSig()).getByLabelText(/^Password/),
       "valid-password"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(createSig()).getByRole("button", { name: "Sign and create role" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(3));
     expect(ctx.writes[2]).toStrictEqual({
@@ -354,18 +355,19 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
     await ctx.user.type(await screen.findByRole("textbox", { name: /Reason for Creating This Role/ }), "R&D governance role");
     await ctx.user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const createSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
+      expect(within(createSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to changing this role's permissions."
+      );
     });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(createSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(createSig()).getByRole("button", { name: "Sign and create role" })
     );
 
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
@@ -428,22 +430,23 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await missingPermCtx.user.type(screen.getByRole("textbox", { name: /Reason for Change/ }), "Grant admin");
     await missingPermCtx.user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const permSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
     await waitFor(() => expect(missingPermCtx.pendingMeanings).toHaveLength(1));
     expect(missingPermCtx.gets.find((g) => g.url === "/signature-meanings")?.headers).toStrictEqual(BEARER_HEADERS);
     missingPermCtx.pendingMeanings[0]({});
 
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
+      expect(within(permSig()).getByRole("alert").textContent).toBe(
         "The recorded signature statement is unavailable. Close and reload before signing."
       );
     });
     await missingPermCtx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(permSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(permSig()).getByRole("button", { name: "Sign and save permissions" })
     ).toHaveProperty("disabled", true);
     expect(missingPermCtx.writes).toStrictEqual([]);
 
@@ -478,22 +481,22 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       within(screen.getByRole("dialog", { name: "Delete role: Custom QC" })).getByRole("button", { name: "Continue to Sign" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const delSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
     await waitFor(() => expect(missingDelCtx.pendingMeanings).toHaveLength(1));
     expect(missingDelCtx.gets.find((g) => g.url === "/signature-meanings")?.headers).toStrictEqual(BEARER_HEADERS);
     missingDelCtx.pendingMeanings[0]({ RolePermissionsChanged: "I attest to changing this role's permissions." });
 
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
-        "The recorded signature statement is unavailable. Close and reload before signing."
-      );
+      const missingAlert = within(delSig()).getByText("The recorded signature statement is unavailable. Close and reload before signing.").closest('[role="alert"]');
+      expect(missingAlert).toBeTruthy();
     });
     await missingDelCtx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(delSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(delSig()).getByRole("button", { name: "Sign and delete role" })
     ).toHaveProperty("disabled", true);
     expect(missingDelCtx.writes).toStrictEqual([]);
   });
@@ -523,18 +526,19 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await ctx.user.type(screen.getByRole("textbox", { name: /Reason for Change/ }), "Update own role");
     await ctx.user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const permSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
+      expect(within(permSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to changing this role's permissions."
+      );
     });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(permSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(permSig()).getByRole("button", { name: "Sign and save permissions" })
     );
 
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
@@ -549,17 +553,17 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(permSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
 
     const ownRoleMsg = "You cannot change the permissions of your own role.";
     ctx.pendingWrites[0](400, { message: ownRoleMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(ownRoleMsg);
+    await within(permSig()).findByText(ownRoleMsg);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(permSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(ownRoleMsg)).toBeTruthy();
+    expect(within(permSig()).getByText(ownRoleMsg)).toBeTruthy();
 
     // Server SoD refusal when client sod-rules fails to load (RoleService.cs:229-231)
     cleanup();
@@ -584,18 +588,18 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await sodCtx.user.type(screen.getByRole("textbox", { name: /Reason for Change/ }), "Attempt SoD mix");
     await sodCtx.user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
+      expect(within(permSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to changing this role's permissions."
+      );
     });
     await sodCtx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(permSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     await sodCtx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(permSig()).getByRole("button", { name: "Sign and save permissions" })
     );
 
     await waitFor(() => expect(sodCtx.writes).toHaveLength(1));
@@ -610,17 +614,17 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(permSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
 
     const sodMsg = "A role cannot hold both administration and GxP execution or approval permissions.";
     sodCtx.pendingWrites[0](400, { message: sodMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(sodMsg);
+    await within(permSig()).findByText(sodMsg);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(permSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(sodMsg)).toBeTruthy();
+    expect(within(permSig()).getByText(sodMsg)).toBeTruthy();
   });
 
   it.each(["Qa", "RdManager"] as const)("marks the codes a %s role may not hold, and keeps a held one ticked so it can be removed (G95)", async (type) => {
@@ -676,18 +680,19 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await ctx.user.type(screen.getByRole("textbox", { name: /Reason for Change/ }), "  Rename and grant  ");
     await ctx.user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const permSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to changing this role's permissions.");
+      expect(within(permSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to changing this role's permissions."
+      );
     });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(permSig()).getByLabelText(/^Password/),
       "admin-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(permSig()).getByRole("button", { name: "Sign and save permissions" })
     );
 
     // 1st write: signed PUT /roles/10/permissions (no If-Match)
@@ -699,7 +704,7 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       body: { permissionCodes: ["Audit.View", "Users.Manage"], reason: "Rename and grant", password: "admin-pw" }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(permSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     ctx.pendingWrites[0](200, { data: { ...CUSTOM_ROLE_DETAIL, permissionCodes: ["Audit.View", "Users.Manage"] } });
 
@@ -712,19 +717,19 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       body: { name: "Custom QC Renamed", description: "Custom role", reason: "Rename and grant" }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(permSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     expect(screen.getByRole("heading", { name: "Custom QC", hidden: true })).toBeTruthy();
 
     // Stale rename 409 after permissions succeeded stays in signature dialog, clears password, and persists past timer advance
     const staleMsg = "This record was changed by someone else. Reload it and make your change again.";
     ctx.pendingWrites[1](409, { message: staleMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(staleMsg);
+    await within(permSig()).findByText(staleMsg);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(permSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(staleMsg)).toBeTruthy();
+    expect(within(permSig()).getByText(staleMsg)).toBeTruthy();
   });
 
   it("rename-only skips SignatureDialog, omits If-Match when version absent, updates heading from refetch; delete checks meaning separation, pending, retries, and refusal persistence", async () => {
@@ -790,24 +795,25 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("button", { name: "Continue to Sign" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const delSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
     await waitFor(() => {
-      expect(
-        within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent
-      ).toBe("I attest to deleting this custom role.");
+      expect(within(delSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI attest to deleting this custom role."
+      );
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" }))
+      within(delSig())
         .getByText(/Obsolete role/)
         .closest('[role="alert"]')
     ).toBeNull();
 
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(delSig()).getByLabelText(/^Password/),
       "wrong-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(delSig()).getByRole("button", { name: "Sign and delete role" })
     );
 
     await waitFor(() => expect(ctx.writes).toHaveLength(2));
@@ -818,27 +824,27 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       body: { reason: "Obsolete role", password: "wrong-pw" }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(delSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     expect(screen.queryByTestId("role-location")).toBeNull();
 
     // Password refusal stays inside SignatureDialog, clears password, persists past timer advance
     const badPwMsg = "Password verification failed. The signature was not applied.";
     ctx.pendingWrites[1](403, { message: badPwMsg });
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(badPwMsg);
+    await within(delSig()).findByText(badPwMsg);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(delSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
-    expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(badPwMsg)).toBeTruthy();
+    expect(within(delSig()).getByText(badPwMsg)).toBeTruthy();
 
     // Non-password refusal closes dialogs and displays error on page past timer advance
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(delSig()).getByLabelText(/^Password/),
       "right-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(delSig()).getByRole("button", { name: "Sign and delete role" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(3));
     expect(ctx.writes[2]).toStrictEqual({
@@ -864,13 +870,13 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await ctx.user.click(
       within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("button", { name: "Continue to Sign" })
     );
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(delSig()).getByLabelText(/^Password/),
       "right-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(delSig()).getByRole("button", { name: "Sign and delete role" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(4));
     expect(ctx.writes[3]).toStrictEqual({
@@ -880,7 +886,7 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
       body: { reason: "Reassigned users", password: "right-pw" }
     });
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(delSig()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     ctx.pendingWrites[3](200, { data: {} });
     await waitFor(() => expect(screen.getByTestId("role-location").textContent).toBe('/roles|Role "Custom QC v2" deleted.'));

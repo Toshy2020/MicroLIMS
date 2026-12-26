@@ -216,7 +216,7 @@ public class SignerManifestationPostgresTests(PostgresTestFixture fixture)
 
         var micro2 = summary.Sections.Single(s => s.SectionId == seed.MicroId);
         var closure = Assert.Single(micro2.Signatures, s => s.Meaning == "TestingClosed");
-        Assert.Equal("Testing closed", closure.MeaningText);
+        Assert.Equal("I close this laboratory's testing on this sample; it will not be resumed.", closure.MeaningText);
         Assert.DoesNotContain(summary.Sections.Single(s => s.SectionId == seed.FpId).Signatures, s => s.Meaning == "TestingClosed");
     }
 
@@ -299,7 +299,7 @@ public class SignerManifestationPostgresTests(PostgresTestFixture fixture)
         Assert.Equal("Rex Renamed", dto.ReviewedByUserName);
         Assert.Equal("checked", dto.Signatures[1].Comment);
         Assert.StartsWith("ws_sm_rev", dto.Signatures[1].Username);
-        Assert.Equal(["Result recorded", "I have reviewed the test data and confirm it is complete and accurate."],
+        Assert.Equal(["I confirm that these results are complete and accurate, and I record them.", "I have reviewed the test data and confirm it is complete and accurate."],
             dto.Signatures.Select(s => s.MeaningText).ToArray());
     }
 

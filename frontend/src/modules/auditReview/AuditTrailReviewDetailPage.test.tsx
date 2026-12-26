@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -208,10 +208,11 @@ describe("AuditTrailReviewDetailPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
     await user.type(screen.getByLabelText(/Conclusion/i), "All entries verified.");
-    expect((await screen.findByText("Recorded AuditTrailReviewed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I have reviewed the audit trail entries in scope and attest to the conclusion below.").closest('[role="alert"]')).toBeNull();
+    expect(await screen.findByText("Recorded AuditTrailReviewed")).toBeTruthy();
+    // Only the server's sentence is shown: the screen no longer writes one of its own.
+    expect(screen.queryByText("I have reviewed the audit trail entries in scope and attest to the conclusion below.")).toBeNull();
     await user.type(screen.getByLabelText(/^Password/i), "Secret#123");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign review" }));
 
     await waitFor(() => {
       expect(auditTrailReviewService.sign).toHaveBeenCalledWith(
@@ -244,10 +245,10 @@ describe("AuditTrailReviewDetailPage", () => {
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
     await user.type(screen.getByLabelText(/Conclusion/i), "Checked.");
     await user.type(screen.getByLabelText(/^Password/i), "wrong-pw");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign review" }));
 
     expect(await screen.findByText("Invalid password for electronic signature.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Sign$/ })).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign review" })).toBeTruthy();
   });
 
   it("signed review is read-only and shows the signature", async () => {

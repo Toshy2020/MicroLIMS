@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { i18n } from "../../../i18n";
@@ -126,11 +126,15 @@ describe("ChangeReferenceOrganismCodeDialog", () => {
     await userEvent.type(screen.getByLabelText(/Reason/), "Renumbered after audit");
     await userEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am changing the code of "Escherichia coli ATCC 8739" from ORG-001 to ORG-010.*Reason: Renumbered after audit/)).toBeTruthy();
+    const sig = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Change reference organism code$/ }));
+    expect(sig.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(sig.getByText("Reference organism").parentElement?.textContent).toBe("Reference organismEscherichia coli ATCC 8739");
+    expect(sig.getByText("Code").parentElement?.textContent).toBe("CodeORG-001 → ORG-010");
+    expect(sig.getByText("Reason").parentElement?.textContent).toBe("ReasonRenumbered after audit");
+    expect(sig.getByRole("alert").textContent).toBe("Stock lots and cryovials already received keep the code they were received with.");
     expect(ReferenceOrganismService.changeCode).not.toHaveBeenCalled();
-    await userEvent.type(screen.getByLabelText(/Password/), "secret");
-    await userEvent.click(screen.getByRole("button", { name: /Sign/ }));
+    await userEvent.type(sig.getByLabelText(/^Password/), "secret");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and change code" }));
 
     await waitFor(() => expect(ReferenceOrganismService.changeCode).toHaveBeenCalledWith(11, "ORG-010", "Renumbered after audit", "secret"));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());

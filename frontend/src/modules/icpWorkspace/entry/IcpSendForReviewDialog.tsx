@@ -84,8 +84,30 @@ export function IcpSendForReviewDialog({
     }
   };
 
-  const meaningValues = { sampleNumber: entry.sampleNumber, testCode: entry.testCode };
-  const signatureContext = t("entry.sendDialog.meaning", meaningValues);
+  const signatureDetails = {
+    facts: [
+      { label: t("signature.sample"), value: entry.sampleNumber },
+      ...(entry.productName ? [{ label: t("signature.product"), value: entry.productName }] : []),
+      ...(entry.batchNumber ? [{ label: t("signature.batch"), value: entry.batchNumber }] : []),
+      { label: t("signature.test"), value: entry.testCode },
+      { label: t("signature.run"), value: entry.runCode },
+      { label: t("signature.calibration"), value: `${entry.calibrationCode} (${entry.calibrationStatus})` },
+      ...(entry.actualWeightG != null
+        ? [{ label: t("signature.actualWeight"), value: `${entry.actualWeightG} g` }]
+        : []),
+      ...(entry.elements.length > 0
+        ? [{
+            label: t("signature.elements"),
+            value: entry.elements.length <= 4
+              ? entry.elements
+                  .map((e) => (e.resultPpm != null ? `${e.symbol} (${e.resultPpm} ppm)` : e.symbol))
+                  .join(", ")
+              : String(entry.elements.length)
+          }]
+        : []),
+      { label: t("signature.evidenceFiles"), value: String(currentReportCount) }
+    ]
+  };
 
   return (
     <>
@@ -291,8 +313,10 @@ export function IcpSendForReviewDialog({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signatureOpen}
+        stepName={t("signature.submitSampleStep")}
+        confirmLabel={t("signature.signAndSubmit")}
+        details={signatureDetails}
         meaningStatement={meaning.text ?? ""}
-        context={signatureContext}
         showComment={true}
         comment={comment}
         onCommentChange={setComment}

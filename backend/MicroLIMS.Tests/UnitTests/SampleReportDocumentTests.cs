@@ -50,7 +50,7 @@ public class SampleReportDocumentTests
             new SampleWorkflowEventDto { EventType = "ApprovalDecisionMade", Decision = "Approve", PerformedByName = "Mohamed Mahmoud", Timestamp = T0.AddDays(12) },
             new SampleWorkflowEventDto { EventType = "SubmittedForReview", PerformedByName = "Ahmed shawky", Timestamp = T0.AddDays(10), Comment = "All tests completed" }
         },
-        Signatures = { new SignatureDto("Mohamed Mahmoud", "MMASH", "SectionHead", "Approved", T0.AddDays(12), null) }
+        Signatures = { new SignatureDto("Mohamed Mahmoud", "MMASH", "SectionHead", "Approved", T0.AddDays(12), null, "Sample") }
     };
 
     private static string PdfText(ReportDocument doc)

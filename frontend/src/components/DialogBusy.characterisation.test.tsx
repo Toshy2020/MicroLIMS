@@ -14,6 +14,15 @@ import { SignOffDialog } from "../modules/workingStandards/qualifications/SignOf
 import { WorkingStandardService } from "../modules/workingStandards/services/WorkingStandardService";
 import type { WorkingStandardQualificationDto } from "../modules/workingStandards/types";
 
+vi.mock("../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 vi.mock("../modules/workingStandards/services/WorkingStandardService", () => ({
   WorkingStandardService: {
     review: vi.fn(),

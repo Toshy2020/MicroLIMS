@@ -55,8 +55,8 @@ it("asks for the late reason and a password after the window and keeps the input
   await user.type(dialog.getByLabelText("Reason for the late replacement", { exact: false }), "Door fault");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server late statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "wrong");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "wrong");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and replace" }));
   expect(await screen.findByText("The signature was not applied.")).toBeTruthy();
   expect(onReplace).toHaveBeenCalledWith({ equipmentId: 24, unitsTaken: 2, password: "wrong", lateReason: "Door fault" });
 
@@ -74,8 +74,8 @@ it("sends both reasons with one password for a late pull from an expired chamber
   await user.type(dialog.getByLabelText("Calibration justification", { exact: false }), "Certificate pending");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server late statement Server calibration statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "secret");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "secret");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and replace" }));
   await waitFor(() => expect(onReplace).toHaveBeenCalledWith({
     equipmentId: 24, unitsTaken: 2, password: "secret", lateReason: "Door fault", justification: "Certificate pending"
   }));
@@ -100,8 +100,8 @@ it("closes the time point as missed after a reason and a password, and keeps the
   await user.type(dialog.getByLabelText("Reason no replacement is possible", { exact: false }), "No units left");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server closed as missed statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "wrong");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "wrong");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and close" }));
   expect(await screen.findByText("The signature was not applied.")).toBeTruthy();
   expect(onConfirm).toHaveBeenCalledWith("No units left", "wrong");
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));

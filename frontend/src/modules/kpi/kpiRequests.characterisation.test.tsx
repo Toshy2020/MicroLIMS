@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { apiClient } from "../../services/apiClient";
@@ -108,10 +108,12 @@ describe("KPI requests", () => {
     await user.click(await screen.findByRole("button", { name: "Review and sign" }));
     await user.type(await screen.findByLabelText(/Reason for change/), "Reviewed");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
-    expect(await screen.findByText("Recorded MasterDataChanged")).toBeTruthy();
-    expect(screen.getByText(/Count Test type default.*Reason: Reviewed/)).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Review and sign$/ }));
+    expect(sigDialog.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRecorded MasterDataChanged");
+    expect(sigDialog.getByText("Scope").parentElement?.textContent).toBe("ScopeCount Test type default");
+    expect(sigDialog.getByText("Reason for change").parentElement?.textContent).toBe("Reason for changeReviewed");
+    await user.type(sigDialog.getByLabelText(/^Password/), "pw-1");
+    await user.click(sigDialog.getByRole("button", { name: "Sign draft" }));
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith("/kpi/workflow-profiles/7/sign",
       { workUnits: 1.5, targetAnalystDays: null, effectiveFrom: "2026-10-20", reasonForChange: "Reviewed", password: "pw-1" },
       { headers: { "If-Match": "\"4\"" } }));
@@ -127,7 +129,7 @@ describe("KPI requests", () => {
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
     await screen.findByText("Recorded MasterDataChanged");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and add version" }));
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith("/kpi/workflow-profiles", {
       workflowType: "CountTest", testCode: null, workUnits: 2, targetAnalystDays: null,
       effectiveFrom: "2026-10-11", reasonForChange: "Study", password: "pw-1"

@@ -135,18 +135,16 @@ it("sends typed decimals as numeric readings with nulls, waits for deferred writ
   expect(signBtn()).toHaveProperty("disabled", false);
 
   await user.click(signBtn());
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for measurement result.")
+    expect(sigDialog.getByText("Server statement for measurement result.")).toBeTruthy()
   );
   expect(
-    sigDialog
-      .getByText("I entered these measurement readings and am recording this test result.")
-      .closest('[role="alert"]')
+    sigDialog.queryByText("I entered these measurement readings and am recording this test result.")
   ).toBeNull();
 
   await user.type(sigDialog.getByLabelText(/^Password/), "meas-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -167,7 +165,7 @@ it("sends typed decimals as numeric readings with nulls, waits for deferred writ
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/6\.99 pH \(server mean\)/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -182,7 +180,7 @@ it("sends typed decimals as numeric readings with nulls, waits for deferred writ
     });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   expect(await screen.findByText(/6\.99 pH \(server mean\) \(OutOfSpecification\)/)).toBeTruthy();
   expect(screen.queryByText(/6\.985/)).toBeNull();
   expect(onRecorded).toHaveBeenCalledTimes(1);
@@ -198,12 +196,12 @@ it("GMP RISK (pinned): closes signature dialog on refusal, keeps panel error vis
   await user.type(screen.getByRole("textbox", { name: "Comment (optional)" }), "Duplicate check");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for measurement result.")
+    expect(sigDialog.getByText("Server statement for measurement result.")).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -224,7 +222,7 @@ it("GMP RISK (pinned): closes signature dialog on refusal, keeps panel error vis
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Measurement refused by server.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -233,7 +231,7 @@ it("GMP RISK (pinned): closes signature dialog on refusal, keeps panel error vis
     responders[0](403, { message: "Measurement refused by server." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("Measurement refused by server.");
 
@@ -250,6 +248,6 @@ it("GMP RISK (pinned): closes signature dialog on refusal, keeps panel error vis
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

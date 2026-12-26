@@ -517,7 +517,11 @@
     "newCodeHelper": "Must start with \"{{prefix}}\" and be unique across all labs",
     "reasonLabel": "Reason",
     "reasonPlaceholder": "Enter the justification for changing this code...",
-    "meaningStatement": "I am changing the code of \"{{name}}\" from {{oldCode}} to {{newCode}}. Stock lots and cryovials already received keep the code they were received with. Reason: {{reason}}"
+    "stepName": "Change reference organism code",
+    "confirmLabel": "Sign and change code",
+    "organismLabel": "Reference organism",
+    "codeLabel": "Code",
+    "stockWarning": "Stock lots and cryovials already received keep the code they were received with."
   },
   "solutionMasterPage": {
     "title": "Solutions Master",
@@ -660,7 +664,11 @@
     "newCodeHelper": "Must start with \"{{prefix}}\" and be unique across all labs",
     "reasonLabel": "Reason",
     "reasonPlaceholder": "Enter the justification for changing this code...",
-    "meaningStatement": "I am changing the code of \"{{name}}\" from {{oldCode}} to {{newCode}}. Stock lots already received keep the code they were received with. Reason: {{reason}}"
+    "stepName": "Change material code",
+    "confirmLabel": "Sign and change code",
+    "materialLabel": "Material",
+    "codeLabel": "Code",
+    "stockWarning": "Stock lots already received keep the code they were received with."
   },
   "materialCategories": {
     "title": "Material Categories",
@@ -724,8 +732,17 @@
       "labelLabel": "Label required",
       "labelHint": "Receipt prompts to print the stock label."
     },
-    "meaningStatement_update": "I am changing the material category \"{{name}}\". The new rules apply to lots received afterwards. Reason: {{reason}}",
-    "meaningStatement_create": "I am creating the material category \"{{name}}\" ({{prefix}}). Reason: {{reason}}"
+    "editStepName": "Change material category",
+    "saveConfirmLabel": "Sign and save category",
+    "createConfirmLabel": "Sign and create category",
+    "categoryLabel": "Category",
+    "rulesLabel": "Rules",
+    "rulesChangedLabel": "Rules changed",
+    "ruleOn": "on",
+    "ruleOff": "off",
+    "lotsWarning": "The new rules apply to lots received afterwards.",
+    "sectionsCount_one": "{{count}} section",
+    "sectionsCount_other": "{{count}} sections"
   },
   "materialMaster": {
     "title": "Reagents & Reference Standards",

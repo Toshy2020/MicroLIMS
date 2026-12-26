@@ -319,7 +319,15 @@ export function QualityRecordPage() {
           onRequest={() =>
             setExtensionMode({ kind: "request", actionId: null, actionDescription: null, currentDueDate: detail.dueDate })
           }
-          onDecide={(extension) => setExtensionMode({ kind: "decide", extension })}
+          onDecide={(extension) => {
+            const action = extension.actionId != null ? detail.actions.find((a) => a.id === extension.actionId) : undefined;
+            setExtensionMode({
+              kind: "decide",
+              extension,
+              actionDescription: action?.description ?? null,
+              currentDueDate: extension.actionId != null ? (action?.dueDate ?? null) : detail.dueDate
+            });
+          }}
         />
       )}
 
@@ -365,6 +373,7 @@ export function QualityRecordPage() {
         mode={extensionMode}
         recordId={detail.id}
         recordNumber={detail.number}
+        recordTitle={detail.title}
         recordVersion={detail.version}
         onClose={() => setExtensionMode(null)}
         onDone={reload}

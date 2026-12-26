@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { FormDialog } from "../../components/lab";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import {
   competencyService,
@@ -220,8 +221,24 @@ export function QualifyDialog({
 
       <SignatureDialog
         open={signingOpen}
+        stepName={t("qualify.title")}
+        confirmLabel={t("signature.qualifyConfirm")}
+        details={{
+          facts: [
+            { label: t("qualify.analystLabel"), value: analystName },
+            { label: t("qualify.testLabel"), value: testLabel },
+            { label: t("qualify.basisLabel"), value: t(`qualify.basis.${basis}`) },
+            { label: t("qualify.qualifiedOnLabel"), value: formatLabCalendarDate(qualifiedOn) },
+            ...(evidenceSampleId.trim()
+              ? [{ label: t("qualify.evidenceSampleIdLabel"), value: evidenceSampleId.trim() }]
+              : []),
+            ...(attachments.length > 0
+              ? [{ label: t("signature.attachmentsLabel"), value: String(attachments.length) }]
+              : [])
+          ],
+          reason: { label: t("qualify.evidenceLabel"), value: evidence.trim() }
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("qualify.meaningStatement")}
         onCancel={() => setSigningOpen(false)}
         onConfirm={handleSignConfirm}
       />

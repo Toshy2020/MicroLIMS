@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { TestPreparationForm } from "./TestPreparationForm";
 
@@ -57,10 +57,14 @@ describe("TestPreparationForm manual first entry", () => {
     expect((start as HTMLButtonElement).disabled).toBe(false);
 
     await userEvent.click(start);
-    expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I confirm the preparation steps entered above are the steps performed for this sample, and are correct for this item.").closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded PreparationConfirmed")).toBeTruthy();
+    expect(sig.queryByText("I confirm the preparation steps entered above are the steps performed for this sample, and are correct for this item.")).toBeNull();
+    expect(sig.getByText(/standing preparation configuration/)).toBeTruthy();
+    expect(sig.getByText("10")).toBeTruthy();
+    expect(sig.getByText(/SP-11/)).toBeTruthy();
+    await userEvent.type(await sig.findByLabelText(/Password/), "pw");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and start" }));
     await waitFor(() => expect(svc.prepare).toHaveBeenCalled());
     const payload = svc.prepare.mock.calls[0][0];
     expect(payload).toMatchObject({
@@ -82,7 +86,7 @@ describe("TestPreparationForm manual first entry", () => {
     await pick(/Neutralizer source/, /Contained in the medium/);
     await userEvent.click(screen.getByRole("button", { name: "Start Testing" }));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and start" }));
     await waitFor(() => expect(svc.prepare).toHaveBeenCalled());
     expect(svc.prepare.mock.calls[0][0]).toMatchObject({
       diluentSource: "MediaProduct", diluentMediaProductId: 5, diluentSolutionMasterId: null, diluentLotId: 301

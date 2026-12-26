@@ -17,6 +17,7 @@ import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeFie
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { CriteriaCard, NumericCell, RegisterTable, ResultSection, VerdictBanner } from "../../components/lab";
 import type { RegisterColumn } from "../../components/lab";
@@ -35,6 +36,7 @@ import { getSections, LaboratorySection } from "../../services/laboratorySection
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -43,6 +45,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -56,6 +59,7 @@ interface Props {
 export function GravimetricPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   sampleId,
@@ -573,8 +577,47 @@ export function GravimetricPanel({
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.gravimetricStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            const singleSpec = specs.length === 1 ? specs[0] : null;
+            const singleRows = singleSpec ? (replicatesBySpecId[singleSpec.id!] ?? []) : [];
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              {
+                label: t("signature.parameters"),
+                value: singleSpec ? (singleSpec.parameterName || singleSpec.testCode) : String(specs.length)
+              },
+              { label: t("signature.replicates"), value: String(replicateCount) },
+              ...(singleSpec && singleRows.length <= 3
+                ? [{
+                    label: t("signature.readings"),
+                    value: singleRows
+                      .map((r) => (usesTare
+                        ? t("signature.gravimetricReadingTare", { container: r.container || "—", initial: r.initial || "—", final: r.final || "—" })
+                        : t("signature.gravimetricReadingDirect", { initial: r.initial || "—", final: r.final || "—" })))
+                      .join("\n")
+                  }]
+                : []),
+              ...(selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...conditionLabels
+                .filter((label) => (conditions[label] ?? "").trim() !== "")
+                .map((label) => ({ label, value: conditions[label].trim() })),
+              ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("gravimetric.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

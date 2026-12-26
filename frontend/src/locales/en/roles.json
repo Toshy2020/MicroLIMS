@@ -64,7 +64,9 @@
     "next": "Next",
     "creating": "Creating...",
     "submit": "Create Role",
-    "signatureMeaning": "I am creating the role \"{{name}}\" and granting it {{count}} permission(s). Reason: {{reason}}"
+    "stepName": "Create role",
+    "confirmLabel": "Sign and create role",
+    "permissionsAdded": "Permissions added"
   },
   "detail": {
     "title": "Role",
@@ -101,8 +103,19 @@
     "deleteConfirm": "Delete role \"{{name}}\"? This cannot be undone.",
     "deleteAssigned": " It is currently assigned to {{count}} user(s) and cannot be deleted until they are reassigned.",
     "deleteReasonLabel": "Reason for Deletion",
-    "permissionsMeaning": "I am changing the permissions of the role \"{{name}}\". Reason: {{reason}}",
-    "deleteMeaning": "I am deleting the role \"{{name}}\". Reason: {{reason}}"
+    "permissionsCount_one": "{{count}} permission",
+    "permissionsCount_other": "{{count}} permissions",
+    "permissionsAdded": "Permissions added",
+    "permissionsRemoved": "Permissions removed",
+    "savePermissionsStep": "Change role permissions",
+    "savePermissionsConfirm": "Sign and save permissions",
+    "baseTypeLabel": "Base type",
+    "deleteStepName": "Delete role",
+    "deleteWarning": "This cannot be undone.",
+    "deleteAssignedWarning_one": "This cannot be undone. This role is currently assigned to {{count}} user and cannot be deleted until they are reassigned.",
+    "deleteAssignedWarning_other": "This cannot be undone. This role is currently assigned to {{count}} users and cannot be deleted until they are reassigned.",
+    "deleteRoleConfirm": "Sign and delete role",
+    "emptyValue": "—"
   },
   "matrix": {
     "qaForbidden": "Not available to a Quality Assurance role",

@@ -7,6 +7,7 @@ import { AuthProvider } from "../../contexts/AuthContext";
 import { LiveProvider } from "../../contexts/LiveContext";
 import { createFakeLiveConnection } from "../../contexts/testing/fakeLiveConnection";
 import { apiClient } from "../../services/apiClient";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { signInForTest } from "../../services/drafts/draftTestUtils";
 import type { OosInvestigationDetailDto } from "../../services/oosInvestigationService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -33,6 +34,7 @@ const draftPlan = {
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
   cleanup();
+  startNewLabsSession();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -54,7 +56,14 @@ function arrange(overrides: Partial<OosInvestigationDetailDto>) {
     };
     if (config.method === "get") {
       reads.push(config.url);
-      const data = config.url === "/oos-investigations/42" ? record
+      const data = config.url === "/signature-meanings" ? {
+          OosPhaseOneConcluded: "I conclude phase I of this investigation.",
+          OosRetestPlanApproved: "I approve this retest plan.",
+          OosInvestigationConcluded: "I conclude this investigation.",
+          ExcursionReviewClosed: "I close this excursion review.",
+          OosInvestigationReopened: "I reopen this investigation."
+        }
+        : config.url === "/oos-investigations/42" ? record
         : config.url === "/oos-templates/categories" ? { items: [
           { id: 4, name: "Equipment fault", isActive: true, isNoCauseFound: false },
           { id: 5, name: "No cause found", isActive: true, isNoCauseFound: true }
@@ -83,26 +92,26 @@ function arrange(overrides: Partial<OosInvestigationDetailDto>) {
 }
 
 const cases = [
-  { action: "phase I", button: "Sign Phase I", meaning: "Phase I concluded",
+  { action: "phase I", button: "Sign Phase I", signButton: "Sign Phase I", meaning: "I conclude phase I of this investigation.",
     url: "/oos-investigations/42/phase-one/sign",
     body: { assessment: "LaboratoryErrorConfirmed", causeCategoryId: 4, causeDescription: "Confirmed cause", password: "test-pass" } },
-  { action: "retest", button: "Sign & Create Retest Samples", meaning: "Retest plan approved",
+  { action: "retest", button: "Sign & Create Retest Samples", signButton: "Sign and approve", meaning: "I approve this retest plan.",
     url: "/oos-investigations/retest-plans/77/sign", body: { password: "test-pass" } },
-  { action: "conclude", button: "Sign & Conclude", meaning: "Investigation concluded",
+  { action: "conclude", button: "Sign & Conclude", signButton: "Sign and conclude", meaning: "I conclude this investigation.",
     url: "/oos-investigations/42/conclude",
     body: { conclusion: "Confirmed", rootCauseCategoryId: 5, rootCauseDescription: null, summary: "Review complete", password: "test-pass" } },
-  { action: "invalidate", button: "Sign & Conclude", meaning: "Investigation concluded",
+  { action: "invalidate", button: "Sign & Conclude", signButton: "Sign and conclude", meaning: "I conclude this investigation.",
     url: "/oos-investigations/42/conclude",
     body: { conclusion: "Invalidated", rootCauseCategoryId: 4, rootCauseDescription: "Confirmed cause", summary: "Review complete", password: "test-pass" } },
-  { action: "invalidate (awaiting retest)", button: "Sign & Conclude", meaning: "Investigation concluded",
+  { action: "invalidate (awaiting retest)", button: "Sign & Conclude", signButton: "Sign and conclude", meaning: "I conclude this investigation.",
     url: "/oos-investigations/42/conclude",
     body: { conclusion: "Invalidated", rootCauseCategoryId: 4, rootCauseDescription: "Phase I assignable cause", summary: "Review complete", password: "test-pass" } },
-  { action: "excursion", button: "Sign & Close Excursion", meaning: "Excursion review closed",
+  { action: "excursion", button: "Sign & Close Excursion", signButton: "Sign and close", meaning: "I close this excursion review.",
     url: "/oos-investigations/42/excursion/close",
     body: { causeCategoryId: 4, causeDescription: "Confirmed cause", actionTaken: "Reviewed trend", password: "test-pass" } },
-  { action: "reopen", button: "Reopen Investigation", meaning: "Investigation reopened",
+  { action: "reopen", button: "Reopen Investigation", signButton: "Sign and reopen", meaning: "I reopen this investigation.",
     url: "/oos-investigations/42/reopen", body: { reason: "Review again", password: "test-pass" } },
-  { action: "deviation", button: "Request Deviation", meaning: null,
+  { action: "deviation", button: "Request Deviation", signButton: "", meaning: null,
     url: "/oos-investigations/42/deviation-requests", body: { reason: "Review again" } }
 ] as const;
 
@@ -258,11 +267,11 @@ it.each(refusalCases)("$action pins the request and $outcome outcome", async ent
   }
   expect(writes).toHaveLength(0);
   await user.click(trigger());
-  const signature = () => within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const signature = () => within(screen.getByRole("dialog", { name: /Electronic signature/i }));
   if (entry.meaning) {
-    expect(signature().getByRole("alert").textContent).toBe(entry.meaning);
+    expect(await signature().findByText(entry.meaning)).toBeTruthy();
     await user.type(signature().getByLabelText(/^Password/), "test-pass");
-    await user.click(signature().getByRole("button", { name: "Sign" }));
+    await user.click(signature().getByRole("button", { name: entry.signButton }));
   }
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([{
@@ -274,7 +283,7 @@ it.each(refusalCases)("$action pins the request and $outcome outcome", async ent
     expect(signature().getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   } else {
     expect(trigger()).toHaveProperty("disabled", true);
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
   }
   expect(screen.getByText("Original sample (Chemistry)").textContent).toBe("Original sample (Chemistry)");
   expect(screen.queryByText("Server-updated sample (Chemistry)")).toBeNull();
@@ -285,7 +294,7 @@ it.each(refusalCases)("$action pins the request and $outcome outcome", async ent
   if (entry.code === 200) {
     network.setRecord({ ...applied[action].update, sampleDisplayName: "Server-updated sample", version: 48 });
     replies[0](200, { data: {} });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull());
     expect(isInaccessible(await screen.findByText("Server-updated sample (Chemistry)"))).toBe(false);
     expect(screen.getAllByText(applied[action].display, outcomeText).some(element => !isInaccessible(element))).toBe(true);
     expect(reads.filter(url => url === "/oos-investigations/42")).toHaveLength(2);
@@ -303,7 +312,7 @@ it.each(refusalCases)("$action pins the request and $outcome outcome", async ent
     if (entry.meaning) {
       expect(signature().getByLabelText(/^Password/)).toHaveProperty("value", "");
       await user.click(signature().getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull());
     }
     for (const { label, value } of edits) {
       expect(screen.getByRole("textbox", { name: label })).toHaveProperty("value", value);

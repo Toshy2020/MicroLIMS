@@ -1106,9 +1106,9 @@ describe("disposal signatures and approval", () => {
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
     expect(description).toContain("DR-2026-0001");
-    expect(description).toContain(noEndDate);
+    expect(description).toContain("No retention end date is recorded for: RS-2026-00011. Cancel and remove a sample if it must stay.");
     await user.type(window.getByLabelText(/^Password/u), "not-a-real-password");
-    await user.click(window.getByRole("button", { name: "Sign" }));
+    await user.click(window.getByRole("button", { name: "Sign and request (2)" }));
     expect(sign).toHaveBeenCalledWith(30, 5, { password: "not-a-real-password", reason: longReason });
   });
 
@@ -1133,12 +1133,12 @@ describe("disposal signatures and approval", () => {
     await user.type(screen.getByRole("textbox", { name: "Approval reason" }), "Checked");
     await user.click(screen.getByRole("button", { name: "Approve disposal (1)" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(noEndDate)).toBeNull();
+    expect(within(dialog).queryByText(/No retention end date is recorded/)).toBeNull();
     expect(factsOf(dialog)).toContain("Samples to dispose of: 1");
     expect(factsOf(dialog)).toContain("Removed at approval: 1\nRS-2026-00011: Held for complaint");
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.type(within(dialog).getByLabelText(/^Password/u), "not-a-real-password");
-    await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sign and approve (1)" }));
     expect(approve).toHaveBeenCalledWith(31, 2, {
       password: "not-a-real-password",
       reason: "Checked",

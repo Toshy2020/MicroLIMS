@@ -322,8 +322,15 @@
     "retireIntro": "Approving retires <ltr>{{count}}</ltr> existing occurrence(s) that no longer match the master data.",
     "exceptionsHeading": "Not planned, or adjusted (<ltr>{{count}}</ltr>)",
     "revisionReasonLabel": "Reason for the revision",
-    "signatureMeaning": "I am approving the {{year}} monitoring plan (revision {{rev}}), which starts on {{date}} with {{count}} new occurrence(s).{{reasonSuffix}}",
-    "reasonSuffix": " Reason: {{reason}}"
+    "reasonSuffix": " Reason: {{reason}}",
+    "approveStepName": "Approve monitoring plan",
+    "approveConfirmLabel": "Sign and approve plan",
+    "yearLabel": "Year",
+    "revisionLabel": "Revision",
+    "startsOnLabel": "Starts on",
+    "occurrencesLabel": "Occurrences",
+    "rescheduleLabel": "To reschedule",
+    "retireLabel": "To retire"
   },
   "equipmentPlan": {
     "title": "Equipment Calibration & Maintenance Plan",
@@ -341,7 +348,9 @@
     "noInterval_one": "<ltr>{{count}}</ltr> instrument has no calibration or maintenance interval",
     "noInterval_other": "<ltr>{{count}}</ltr> instruments have no calibration or maintenance interval",
     "sameUserWarning": "The plan must be approved by someone other than the person who generated it.",
-    "signatureMeaning": "I am approving the {{year}} equipment calibration and maintenance plan (revision {{rev}}), which starts on {{date}} with {{count}} planned task(s).{{reasonSuffix}}"
+    "approveStepName": "Approve equipment plan",
+    "approveConfirmLabel": "Sign and approve plan",
+    "tasksLabel": "Planned tasks"
   },
   "settings": {
     "workingDays": "Working days",

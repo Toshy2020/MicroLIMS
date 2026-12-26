@@ -178,18 +178,16 @@ it("starts every row unanswered, enforces nonconformance observation limits, kee
   await user.type(screen.getByRole("textbox", { name: "Comment (optional)" }), "  checked twice  ");
 
   await user.click(signBtn());
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for qualitative result.")
+    expect(sigDialog.getByText("Server statement for qualitative result.")).toBeTruthy()
   );
   expect(
-    sigDialog
-      .getByText("I entered these qualitative observations and am recording this test result.")
-      .closest('[role="alert"]')
+    sigDialog.queryByText("I entered these qualitative observations and am recording this test result.")
   ).toBeNull();
 
   await user.type(sigDialog.getByLabelText(/^Password/), "qual-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -211,7 +209,7 @@ it("starts every row unanswered, enforces nonconformance observation limits, kee
   ]);
 
   // Pending state: signing button disabled, no completion view, callback not invoked.
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Server Qualitative Verdict/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -225,7 +223,7 @@ it("starts every row unanswered, enforces nonconformance observation limits, kee
     });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   expect(await screen.findByText(/Server Qualitative Verdict/)).toBeTruthy();
   expect(screen.getByText(/\(WithinLimits\)/)).toBeTruthy();
   expect(onRecorded).toHaveBeenCalledTimes(1);
@@ -242,12 +240,12 @@ it("allows submitting without an overall comment (comment: null)", async () => {
   await user.click(within(group).getByRole("button", { name: /^Complies$/ }));
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
 
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for qualitative result.")
+    expect(sigDialog.getByText("Server statement for qualitative result.")).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "qual-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -265,7 +263,7 @@ it("allows submitting without an overall comment (comment: null)", async () => {
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Conforms/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -332,12 +330,12 @@ it("starts per-container rows unanswered, requires non-complying container obser
   expect(signBtn()).toHaveProperty("disabled", false);
 
   await user.click(signBtn());
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for qualitative result.")
+    expect(sigDialog.getByText("Server statement for qualitative result.")).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "container-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -366,7 +364,7 @@ it("starts per-container rows unanswered, requires non-complying container obser
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/OOS Container 2/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -393,12 +391,12 @@ it("GMP RISK (pinned): closes signature dialog on server refusal, keeps refusal 
   await user.type(screen.getByRole("textbox", { name: "Comment (optional)" }), "Hold batch");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for qualitative result.")
+    expect(sigDialog.getByText("Server statement for qualitative result.")).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "wrong-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -416,7 +414,7 @@ it("GMP RISK (pinned): closes signature dialog on server refusal, keeps refusal 
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Qualitative recording refused by server.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -425,7 +423,7 @@ it("GMP RISK (pinned): closes signature dialog on server refusal, keeps refusal 
     responders[0](403, { message: "Qualitative recording refused by server." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("Qualitative recording refused by server.");
 
@@ -448,6 +446,6 @@ it("GMP RISK (pinned): closes signature dialog on server refusal, keeps refusal 
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

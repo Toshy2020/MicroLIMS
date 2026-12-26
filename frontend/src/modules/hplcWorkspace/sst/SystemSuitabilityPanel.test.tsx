@@ -63,8 +63,24 @@ describe("SystemSuitabilityPanel reads the mode from the run", () => {
 });
 
 it("shows the recorded SST meaning after saving the run", async () => {
-  renderPanel(runOf({ canConfirmSst: true, sst: { id: 1, status: "Pending", analytes: [] } as unknown as HplcRunDto["sst"] }));
-  await userEvent.click(screen.getByRole("button", { name: /confirm system suitability/i }));
-  expect((await screen.findByText("Recorded SuitabilityRunPerformed")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I confirm that the system suitability results meet the method acceptance criteria and the standard integration report has been verified.").closest('[role="alert"]')).toBeNull();
+  const user = userEvent.setup();
+  renderPanel(
+    runOf({
+      code: "RUN-10",
+      hplcMethodAbbreviation: "AMX-01",
+      equipmentCode: "HPLC-01",
+      equipmentName: "Agilent 1260",
+      canConfirmSst: true,
+      sst: { id: 1, code: "SST-10", status: "Pending", analytes: [] } as unknown as HplcRunDto["sst"]
+    })
+  );
+  await user.click(screen.getByRole("button", { name: /confirm system suitability/i }));
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Confirm system suitability$/ });
+  expect(dialog.textContent).toContain("Recorded SuitabilityRunPerformed");
+  expect(dialog.textContent).toContain("RUN-10");
+  expect(dialog.textContent).toContain("SST-10");
+  expect(dialog.textContent).toContain("AMX-01");
+  expect(dialog.textContent).toContain("HPLC-01: Agilent 1260");
+  expect(dialog.textContent).not.toContain("I confirm that the system suitability results meet");
+  expect(screen.getByRole("button", { name: "Sign and confirm" })).toBeTruthy();
 });

@@ -1631,6 +1631,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(preparingSample)}
         sample={preparingSample ? {
           sampleId: preparingSample.sampleId,
+          referenceNumber: preparingSample.referenceNumber,
           category: preparingSample.category,
           itemId: preparingSample.itemId,
           itemName: preparingSample.displayName,

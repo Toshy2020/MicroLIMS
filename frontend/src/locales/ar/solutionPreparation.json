@@ -187,9 +187,6 @@
     "helperReject": "مطلوب للرفض.",
     "toastApproved": "تم الإفراج عن {{label}} للاستخدام.",
     "toastRejected": "تم رفض {{label}}.",
-    "meaningApprove": "أفرج عن {{label}} للاستخدام.",
-    "meaningApproveWithComment": "أفرج عن {{label}} للاستخدام. التعليق: {{comment}}",
-    "meaningReject": "أرفض {{label}}؛ لا يمكن استخدامه.",
     "meaningRejectWithComment": "أرفض {{label}}؛ لا يمكن استخدامه. التعليق: {{comment}}"
   },
   "standardizationDialog": {
@@ -212,7 +209,6 @@
     "targetReferencePreps": "تحضيرات المحلول المرجعي",
     "noStandardLots": "لم يتم العثور على تشغيلات قياسي صالحة للاستخدام لهذا المعاير في المخزون.",
     "noReferencePreps": "لم يتم العثور على تحضيرات محلول حجمي مرجعي صالحة.",
-    "signatureMeaning": "أؤكد أنه تم تقييس هذا المعاير وفقًا لإجراء التشغيل القياسي وأن قيم المعايرة المدخلة دقيقة.",
     "standardizedToast": "تم تقييس المعاير بنجاح.",
     "standardizationFailed": "فشل التقييس.",
     "validation": {
@@ -330,7 +326,6 @@
     "pageTitleExisting": "تحضير المحلول: {{name}}",
     "pageTitleNew": "تحضير محلول جديد",
     "pageSubtitle": "تحضير الأطوار المتحركة والمخففات والكواشف والمعادلات والمعايرات من الوصفات الرئيسية مقابل تشغيلات المخزون",
-    "signatureMeaning": "أؤكد أنه تم تحضير هذا المحلول وفقًا للوصفة المعتمدة وأنه تم استهلاك جميع كميات التشغيلات المدرجة.",
     "selectStep": {
       "heading": "الخطوة 1: اختيار المحلول والطريقة",
       "loadSolutionsError": "تعذّر تحميل المحاليل.",

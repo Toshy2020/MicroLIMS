@@ -36,6 +36,8 @@ import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 
 export interface NotApplicableTestsSectionProps {
   itemId: number;
+  itemName?: string;
+  itemCode?: string;
   assignedTests: { testCode: string; displayName: string }[];
   grades: string[];
 }
@@ -50,6 +52,8 @@ const ACTION_MEANING_CODE: Record<ActionType, SignatureMeaningCode> = {
 
 export function NotApplicableTestsSection({
   itemId,
+  itemName,
+  itemCode,
   assignedTests,
   grades,
 }: NotApplicableTestsSectionProps) {
@@ -209,20 +213,7 @@ export function NotApplicableTestsSection({
     }
   };
 
-  const getContext = () => {
-    if (!signingRow) return "";
-    const test = signingRow.testDisplayName || signingRow.testCode;
-    switch (signingAction) {
-      case "headApprove":
-        return t("items.notApplicable.signature.headApproveMeaning", { test });
-      case "finalApprove":
-        return t("items.notApplicable.signature.finalApproveMeaning", { test });
-      case "withdraw":
-        return t("items.notApplicable.signature.withdrawMeaning", { test });
-      default:
-        return "";
-    }
-  };
+  const itemLabel = [itemCode, itemName].filter(Boolean).join(" — ");
 
   return (
     <Box>
@@ -452,8 +443,19 @@ export function NotApplicableTestsSection({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signingOpen}
+        stepName={signingAction ? t(`items.notApplicable.actions.${signingAction}`) : undefined}
+        confirmLabel={signingAction ? t(`items.notApplicable.signature.confirm.${signingAction}`) : undefined}
+        confirmColor={signingAction === "withdraw" ? "error" : "primary"}
         meaningStatement={meaning.text ?? ""}
-        context={getContext()}
+        details={{
+          facts: signingRow ? [
+            ...(itemLabel ? [{ label: t("items.notApplicable.signature.itemLabel"), value: itemLabel }] : []),
+            { label: t("items.notApplicable.columns.test"), value: signingRow.testDisplayName || signingRow.testCode },
+            { label: t("items.notApplicable.columns.grade"), value: signingRow.grade || t("items.notApplicable.allGrades") },
+            { label: t("items.notApplicable.columns.criticality"), value: signingRow.criticality },
+            ...(signingRow.reference ? [{ label: t("items.notApplicable.columns.reference"), value: signingRow.reference }] : [])
+          ] : []
+        }}
         showComment={true}
         commentLabel={signingAction === "withdraw" ? t("items.notApplicable.signature.reasonRequiredLabel") : undefined}
         commentRequired={signingAction === "withdraw"}

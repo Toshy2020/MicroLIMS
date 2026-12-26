@@ -69,6 +69,15 @@ export function ComplaintActions({ record, permissions, currentUserId, onChanged
             <SignStepDialog
               open={closing}
               meaning="QualityClosed"
+              recordNumber={record.number}
+              recordTitle={record.title}
+              step={t("steps.complaint.close.title")}
+              confirmLabel={t("steps.complaint.close.closeConfirm")}
+              facts={
+                record.complaint?.outcome
+                  ? [{ label: t("steps.complaint.conclude.outcome"), value: t(`steps.complaint.conclude.outcomes.${record.complaint.outcome}`) }]
+                  : undefined
+              }
               onCancel={() => setClosing(false)}
               onSign={async (password) => {
                 await qualityService.closeComplaint(record.id, { password }, record.version);

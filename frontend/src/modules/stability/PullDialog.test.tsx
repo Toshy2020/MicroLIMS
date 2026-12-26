@@ -33,8 +33,8 @@ it("collects a signed justification for the selected expired chamber", async () 
   expect(await screen.findByText("Server calibration meaning")).toBeTruthy();
   dialog = screen.getByRole("dialog");
   await user.type(within(dialog).getByLabelText("Calibration justification", { exact: false }), "Reviewed chamber log");
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign and record pull" }));
   expect(onPull).toHaveBeenCalledWith({ equipmentId: 24, unitsTaken: 2, justification: "Reviewed chamber log", password: "secret" });
 });
 

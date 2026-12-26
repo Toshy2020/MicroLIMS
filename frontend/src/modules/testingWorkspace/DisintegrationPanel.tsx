@@ -28,6 +28,7 @@ import { CriteriaCard, NumericCell, ResultSection, VerdictBanner } from "../../c
 import type { CriteriaRow, Verdict } from "../../components/lab";
 import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeField24";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { TestWorkflowService } from "./services/TestWorkflowService";
 import { SampleSummaryService } from "./services/SampleSummaryService";
@@ -47,6 +48,7 @@ import {
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -55,6 +57,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -76,6 +79,7 @@ const errorMessage = (e: unknown, fallback: string) =>
 export function DisintegrationPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   sampleId,
@@ -839,10 +843,44 @@ export function DisintegrationPanel({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signing}
+        stepName={t("signature.disintegrationStep", { stage: signingStage })}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const activeUnits = signingStage === 1 ? stage1Units : stage2Units;
+            const notDisCount = activeUnits.filter((u) => u.notDisintegrated).length;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              { label: t("signature.stage"), value: t("signature.stageValue", { stage: signingStage }) },
+              { label: t("signature.units"), value: String(activeUnits.length) },
+              ...(activeUnits.length <= 6
+                ? [{
+                    label: t("signature.readings"),
+                    value: activeUnits
+                      .map((u) => (u.notDisintegrated ? t("disintegration.notDisintegrated") : u.minutes ? `${u.minutes} min` : "—"))
+                      .join(", ")
+                  }]
+                : []),
+              ...(notDisCount > 0 ? [{ label: t("signature.notDisintegrated"), value: String(notDisCount) }] : []),
+              ...(signingStage === 1 && selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(signingStage === 1 && parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(signingStage === 1
+                ? conditionLabels
+                    .filter((label) => (conditions[label] ?? "").trim() !== "")
+                    .map((label) => ({ label, value: conditions[label].trim() }))
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={
-          signingStage === 1 ? t("disintegration.signatureMeaningStage1") : t("disintegration.signatureMeaningStage2")
-        }
         showComment
         comment={comment}
         onCommentChange={setComment}

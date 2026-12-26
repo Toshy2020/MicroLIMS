@@ -1465,6 +1465,8 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
 - **Decision:** All 56 differing dialogs now show the recorded `ReportVocabulary` meaning of the code their endpoint records, served by `GET api/signature-meanings`; the sentence each dialog composed before (record, values, reason) is shown as context, and signing is disabled while the meaning cannot be loaded. The due-titrant path shows both recorded meanings. User decision, 2026-12-15.
 - **Date:** 2026-12-15
+- **Follow-up (W5-3.6 part 1):** Each signature kind now has one full sentence served by the server and shown the same in the signing window, history and reports; Approved, Rejected and Reviewed read by record type. The common signature window shows the record and its key values above the password, and document approval and working standard sign-off use it. Sentences written only in the screen are removed as each window moves to it (part 1: audit trail review, disposal, document approval, working standard sign-off; the other windows follow in part 2). User decision, 2026-12-26.
+- **Follow-up (W5-3.6 part 2):** All remaining signature windows have moved to the shared detailed layout and server-served sentence, except the six excluded windows (identification, ERP, void sample, add laboratory, change customer, occurrence/deviations dialogs), which follow after the own-screen batch. 2026-12-26.
 
 ### CONF-252
 - **Area:** RPT

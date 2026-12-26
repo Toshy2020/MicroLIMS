@@ -466,8 +466,25 @@ export function AccessReviewPage() {
 
       <SignatureDialog
         open={signing}
+        stepName={t("accessReview.signReview")}
+        confirmLabel={t("accessReview.signReview")}
         meaningStatement={meaning.text ?? ""}
-        context={t("accessReview.signatureMeaning")}
+        details={{
+          facts: detail ? [
+            { label: t("accessReview.period"), value: detail.periodLabel },
+            { label: t("accessReview.factAccounts"), value: String(detail.snapshot.summary.totalUsers) },
+            { label: t("accessReview.findings"), value: String(detail.findings.length) },
+            {
+              label: t("accessReview.flags"),
+              value: t("accessReview.flagsSummary", {
+                dormant: detail.snapshot.summary.dormantUsers,
+                never: detail.snapshot.summary.neverLoggedInUsers,
+                sod: detail.snapshot.summary.sodConflictUsers
+              })
+            }
+          ] : [],
+          warning: detail && !detail.snapshotIntact ? t("accessReview.checksumBad") : undefined
+        }}
         showComment
         commentLabel={t("accessReview.conclusion")}
         comment={conclusion}

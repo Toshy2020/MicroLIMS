@@ -49,7 +49,7 @@ public class CryovialSummaryService
         var signatures = await _db.ElectronicSignatures
             .Where(s => s.EntityType == ReviewEntityTypes.Cryovial && s.EntityId == cryovialId)
             .OrderBy(s => s.SignedAt)
-            .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
+            .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment, s.EntityType))
             .ToListAsync();
 
         var userIds = new HashSet<int> { cryovial.PreparedByUserId };
@@ -232,7 +232,7 @@ public class CryovialSummaryService
             foreach (var sig in s.Signatures)
             {
                 var comment = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
-                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{comment}");
+                lines.Add($"{sig.PrintedName} (@{sig.Username}, {sig.Role}) - {sig.MeaningText} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{comment}");
             }
         }
 

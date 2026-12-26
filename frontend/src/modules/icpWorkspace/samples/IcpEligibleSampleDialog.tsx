@@ -34,6 +34,7 @@ import type { EligibleTestDto } from "../types";
 export interface IcpEligibleSampleDialogProps {
   open: boolean;
   runId: number;
+  runCode?: string;
   onClose: () => void;
   onAssigned: () => void;
 }
@@ -41,6 +42,7 @@ export interface IcpEligibleSampleDialogProps {
 export function IcpEligibleSampleDialog({
   open,
   runId,
+  runCode,
   onClose,
   onAssigned
 }: IcpEligibleSampleDialogProps) {
@@ -271,8 +273,25 @@ export function IcpEligibleSampleDialog({
 
       <SignatureDialog
         open={signOpen}
+        stepName={t("signature.assignSamplesStep")}
+        confirmLabel={t("signature.signAndAssign")}
+        details={{
+          facts: (() => {
+            const selectedTests = eligibleTests.filter((item) => selectedIds.includes(item.testOrderId));
+            const singleTest = selectedTests.length === 1 ? selectedTests[0] : null;
+            return [
+              ...(runCode ? [{ label: t("signature.run"), value: runCode }] : []),
+              { label: t("signature.selectedSamples"), value: String(selectedIds.length) },
+              ...(singleTest
+                ? [
+                    { label: t("signature.sample"), value: singleTest.sampleNumber },
+                    { label: t("signature.test"), value: singleTest.testCode }
+                  ]
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("samples.eligible.signatureMeaning", { count: selectedIds.length })}
         showComment={true}
         comment={signComment}
         onCommentChange={setSignComment}

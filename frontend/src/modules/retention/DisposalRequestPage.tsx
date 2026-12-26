@@ -43,6 +43,8 @@ interface Signature {
   requestId: number;
   version: number;
   meaning: string;
+  // Samples the signature disposes of, named on the Sign button.
+  count: number;
   removals: { retainedSampleId: number; reason: string }[];
   details: SignatureDetails & Required<Pick<SignatureDetails, "reason">>;
 }
@@ -220,6 +222,14 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
     const numbers = items.filter((i) => i.retentionEndDate === null).map((i) => i.number);
     return numbers.length > 0 ? t("disposal.noEndDate", { numbers: numbers.join(", ") }) : undefined;
   };
+  const noEndDateAction = (items: DisposalItemDto[]) => {
+    const numbers = items.filter((i) => i.retentionEndDate === null).map((i) => i.number);
+    return numbers.length > 0 ? t("disposal.noEndDateAction", { numbers: numbers.join(", ") }) : undefined;
+  };
+  const noEndDateTitle = (items: DisposalItemDto[]) => {
+    const count = items.filter((i) => i.retentionEndDate === null).length;
+    return count > 0 ? t("disposal.noEndDateTitle", { count }) : undefined;
+  };
 
   /** Freezes what the window shows and what it will send, at the moment it opens. */
   function openSignature(kind: Signature["kind"]) {
@@ -239,6 +249,7 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
       version: detail.summary.version,
       meaning: approval ? detail.signatureMeanings.DisposalApproved : detail.signatureMeanings.DisposalRequested,
       removals,
+      count: disposing.length,
       details: {
         facts: [
           { label: t("disposal.requestNumber"), value: detail.summary.number },
@@ -254,7 +265,8 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
             : [])
         ],
         reason: { label: t(approval ? "disposal.approvalReason" : "disposal.requestReason"), value: reason },
-        warning: noEndDate(disposing)
+        warning: noEndDateAction(disposing),
+        warningTitle: noEndDateTitle(disposing)
       }
     });
     setModal({ kind: "sign" });
@@ -647,6 +659,8 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
           open={modal?.kind === "sign"}
           focusCancel={signature.kind === "signApprove"}
           details={signature.details}
+          stepName={t(signature.kind === "signRequest" ? "disposal.stepRequest" : "disposal.stepApprove")}
+          confirmLabel={t(signature.kind === "signRequest" ? "disposal.signRequestCount" : "disposal.signApproveCount", { count: signature.count })}
           meaningStatement={signature.meaning}
           onCancel={() => setModal(null)}
           onConfirm={async (password) => {

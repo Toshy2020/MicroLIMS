@@ -310,6 +310,7 @@ public sealed partial class OosInvestigationService
                 Role = s.RoleNameSnapshot ?? s.RoleSnapshot,
                 s.SignedAt,
                 Meaning = s.MeaningOfSignature.ToString(),
+                s.EntityType,
                 s.Comment
             })
             .ToListAsync(ct);
@@ -321,7 +322,7 @@ public sealed partial class OosInvestigationService
             s.SignedAt,
             FormatUtcWithZone(s.SignedAt),
             s.Meaning,
-            ReportVocabulary.SignatureMeaning(s.Meaning),
+            ReportVocabulary.SignatureMeaning(s.Meaning, s.EntityType),
             s.Comment)).ToList();
 
         return new OosInvestigationDetailDto(

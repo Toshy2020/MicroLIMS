@@ -109,8 +109,10 @@ it("names batch, condition, pack, time point and window in the pull window and a
   await user.selectOptions(dialog.getByRole("combobox", { name: "Chamber" }), "24");
   await user.type(dialog.getByRole("spinbutton", { name: "Units taken" }), "2");
   await user.click(dialog.getByRole("button", { name: "Record pull" }));
-  const signing = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(signing.getByText("Batch: LOT-04 · Storage condition: 25 C / 60% RH / Blister · Time point: 0 M · Target date: 09 Sept 2036 · Pull window: 08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
+  const signing = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  for (const fact of ["LOT-04", "25 C / 60% RH / Blister", "0 M", "09 Sept 2036", "08 Sept 2036 to 10 Sept 2036"]) {
+    expect(signing.getByText(fact)).toBeTruthy();
+  }
 });
 
 it("shows a pull that cannot be recorded read only, with the server's reason", async () => {
@@ -149,11 +151,13 @@ it.each([
   if (!button.startsWith("No")) await user.type(dialog.getByRole("spinbutton"), "5");
   for (const reason of dialog.queryAllByRole("textbox")) await user.type(reason, "Why");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
-  const signing = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(signing.getByText(new RegExp(`^Batch: LOT-04 .*Time point: ${timePoint} `, "u"))).toBeTruthy();
+  const signing = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(signing.getByText("LOT-04")).toBeTruthy();
+  expect(signing.getByText("25 C / 60% RH / Blister")).toBeTruthy();
+  expect(signing.getByText(timePoint)).toBeTruthy();
   // Leaving the signature keeps the entries, and they are still protected.
   await user.click(signing.getByRole("button", { name: "Cancel" }));
-  await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull());
   await user.keyboard("{Escape}");
   expect(await screen.findByRole("alertdialog")).toBeTruthy();
 });

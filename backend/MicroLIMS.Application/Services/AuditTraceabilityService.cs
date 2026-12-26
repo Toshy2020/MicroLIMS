@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
 
 namespace MicroLIMS.Application.Services;
 
@@ -424,12 +425,15 @@ public class AuditTraceabilityService
 
         foreach (var sig in signatures)
         {
+            var sentence = ReportVocabulary.SignatureMeaning(sig.MeaningOfSignature.ToString(), sig.EntityType);
+            var role = sig.RoleNameSnapshot ?? sig.RoleSnapshot;
+            var reason = string.IsNullOrWhiteSpace(sig.Comment) ? string.Empty : $" Reason: {sig.Comment}";
             nodes.Add(new(
                 "ElectronicSignature",
                 $"SIG-{sig.Id}",
-                $"{sig.MeaningOfSignature} by {sig.UserFullNameSnapshot}",
+                $"Signed by {sig.UserFullNameSnapshot}",
                 "Signed",
-                $"Reason: {sig.MeaningOfSignature}, Role: {sig.RoleNameSnapshot ?? sig.RoleSnapshot}",
+                $"{sentence} Role: {role}{reason}",
                 sig.Id,
                 null,
                 sig.SignedAt));

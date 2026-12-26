@@ -279,8 +279,16 @@ export function CompanySignInPage() {
 
       <SignatureDialog
         open={signing}
+        stepName={t("companySignIn.dialogTitle")}
+        confirmLabel={t("companySignIn.signSwitchOn")}
         meaningStatement={meaning.text ?? ""}
-        context={t("companySignIn.meaning", { key: SSO_MODE_SETTING_KEY, oldValue: overview.mode, newValue: selectedMode, reason: switchReason.trim() })}
+        details={{
+          facts: [
+            { label: t("companySignIn.setting"), value: SSO_MODE_SETTING_KEY },
+            { label: t("settings.changeLabel"), value: `${overview.mode} → ${selectedMode}` }
+          ],
+          ...(switchReason.trim() ? { reason: { label: t("common.reasonForChange"), value: switchReason.trim() } } : {})
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

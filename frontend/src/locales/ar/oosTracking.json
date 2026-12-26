@@ -75,8 +75,7 @@
     "causeDescriptionLabel": "وصف السبب",
     "signButton": "توقيع المرحلة الأولى",
     "signedBy": "وقّعه {{name}} في {{date}}",
-    "errorConfirmedRequiresCause": "اختر فئة سبب منسوب (ليست «لم يُعثر على سبب») وأدخل وصفًا لتأكيد خطأ المختبر.",
-    "meaningStatement": "Phase I concluded"
+    "errorConfirmedRequiresCause": "اختر فئة سبب منسوب (ليست «لم يُعثر على سبب») وأدخل وصفًا لتأكيد خطأ المختبر."
   },
   "checklist": {
     "empty": "لا توجد بنود قائمة تحقق مهيأة لهذه المرحلة.",
@@ -172,12 +171,9 @@
     "concludeRetestMissingHint": "أدخل ملخص الخلاصة للتوقيع.",
     "signCloseExcursion": "توقيع وإغلاق التجاوز",
     "excursionMissingHint": "اختر فئة السبب، وأدخل وصف السبب، واذكر الإجراء المتخذ للتوقيع.",
-    "concludedMeaning": "تم اختتام التحقيق",
-    "excursionMeaning": "تم إغلاق مراجعة التجاوز",
     "reopenButton": "إعادة فتح التحقيق",
     "reopenTitle": "إعادة فتح التحقيق",
     "reopenReasonLabel": "سبب إعادة الفتح",
-    "reopenMeaning": "تمت إعادة فتح التحقيق",
     "reopeningsTitle": "سجل إعادة الفتح",
     "previousConclusion": "الخلاصة السابقة: {{conclusion}}",
     "reopenedBy": "أُعيد فتحه بواسطة {{name}} في {{date}}"

@@ -25,6 +25,7 @@ import { MetaBadge, StatusBadge } from "../../components/StatusBadge";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
 import { serverMessage } from "../../utils/errorMessage";
+import { formatRoleName } from "../../utils/userDisplay";
 import { useTranslation } from "../../i18n";
 
 export function RoleDetailPage() {
@@ -381,7 +382,12 @@ export function RoleDetailPage() {
         actions={
           <>
             <Button onClick={deleteGuard.requestClose}>{tc("actions.cancel")}</Button>
-            <Button variant="contained" color="error" disabled={!deleteReason.trim()} onClick={() => setSigning("delete")}>
+            <Button
+              variant="contained"
+              color="error"
+              disabled={!deleteReason.trim() || assignedUsers.length > 0}
+              onClick={() => { if (assignedUsers.length === 0) setSigning("delete"); }}
+            >
               {t("detail.continueToSign")}
             </Button>
           </>
@@ -400,15 +406,55 @@ export function RoleDetailPage() {
 
       <SignatureDialog
         open={signing === "permissions"}
+        stepName={t("detail.savePermissionsStep")}
+        confirmLabel={t("detail.savePermissionsConfirm")}
         meaningStatement={permissionsMeaning.text ?? ""}
-        context={t("detail.permissionsMeaning", { name: role.name, reason: reason.trim() })}
+        details={{
+          facts: (() => {
+            const loaded = new Set(role.permissionCodes);
+            const added = Array.from(checkedCodes).filter((c) => !loaded.has(c)).sort();
+            const removed = role.permissionCodes.filter((c) => !checkedCodes.has(c)).sort();
+            const summarize = (codes: string[]) =>
+              codes.length <= 5 ? codes.join("\n") : t("detail.permissionsCount", { count: codes.length });
+            return [
+              {
+                label: t("detail.title"),
+                value: name !== role.name ? `${role.name} → ${name}` : role.name
+              },
+              ...(description !== (role.description ?? "")
+                ? [{
+                    label: t("detail.description"),
+                    value: `${role.description || t("detail.emptyValue")} → ${description || t("detail.emptyValue")}`
+                  }]
+                : []),
+              ...(added.length > 0 ? [{ label: t("detail.permissionsAdded"), value: summarize(added) }] : []),
+              ...(removed.length > 0 ? [{ label: t("detail.permissionsRemoved"), value: summarize(removed) }] : [])
+            ];
+          })(),
+          ...(reason.trim() ? { reason: { label: t("common.reasonForChange"), value: reason.trim() } } : {})
+        }}
         onCancel={() => setSigning(null)}
         onConfirm={confirmPermissionsSignature}
       />
       <SignatureDialog
         open={signing === "delete"}
+        stepName={t("detail.deleteStepName")}
+        confirmLabel={t("detail.deleteRoleConfirm")}
+        confirmColor="error"
         meaningStatement={deleteMeaning.text ?? ""}
-        context={t("detail.deleteMeaning", { name: role.name, reason: deleteReason.trim() })}
+        details={{
+          facts: [
+            { label: t("detail.title"), value: role.name },
+            { label: t("detail.baseTypeLabel"), value: formatRoleName(role.type, undefined, tc) },
+            ...(users !== null && canListUsers && !usersFailed
+              ? [{ label: t("detail.assignedUsers"), value: String(assignedUsers.length) }]
+              : [])
+          ],
+          ...(deleteReason.trim() ? { reason: { label: t("detail.deleteReasonLabel"), value: deleteReason.trim() } } : {}),
+          warning: assignedUsers.length > 0
+            ? t("detail.deleteAssignedWarning", { count: assignedUsers.length })
+            : t("detail.deleteWarning")
+        }}
         onCancel={() => setSigning(null)}
         onConfirm={confirmDeleteSignature}
       />

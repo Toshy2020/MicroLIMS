@@ -143,6 +143,7 @@
     "recordActionReason": "Record, action and reason",
     "openFindingsWarning_one": "{{count}} finding still open: {{list}}",
     "openFindingsWarning_other": "{{count}} findings still open: {{list}}",
-    "signedMeanwhile": "This review has already been signed."
+    "signedMeanwhile": "This review has already been signed.",
+    "signStepName": "Audit trail review"
   }
 }

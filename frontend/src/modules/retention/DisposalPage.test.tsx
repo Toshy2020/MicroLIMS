@@ -154,8 +154,8 @@ it("blocks adding linked items, uses server signatureMeanings, shows wrong-passw
 
   const sigDialog = within(await screen.findByRole("dialog"));
   expect(sigDialog.getByText("Server attestation: request disposal")).toBeTruthy();
-  await user.type(sigDialog.getByLabelText(/Password/i), "WrongPass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.type(sigDialog.getByLabelText(/^Password/i), "WrongPass");
+  await user.click(sigDialog.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
   expect(await sigDialog.findByText("Invalid password.")).toBeTruthy();
 
   getDetail.mockResolvedValue({
@@ -172,8 +172,8 @@ it("blocks adding linked items, uses server signatureMeanings, shows wrong-passw
       }
     ]
   });
-  await user.type(sigDialog.getByLabelText(/Password/i), "Secret123!");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.type(sigDialog.getByLabelText(/^Password/i), "Secret123!");
+  await user.click(sigDialog.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
 
   expect(requestDisposal).toHaveBeenLastCalledWith(30, 1, {
     password: "Secret123!",
@@ -285,8 +285,8 @@ it("approves with focusCancel and server meaning, uses B1 scan flow for disposal
       { ...requestedDetail.items[1], removedReason: "Hold for stability review" }
     ]
   });
-  await user.type(sigDialog2.getByLabelText(/Password/i), "QaPass123!");
-  await user.click(sigDialog2.getByRole("button", { name: "Sign" }));
+  await user.type(sigDialog2.getByLabelText(/^Password/i), "QaPass123!");
+  await user.click(sigDialog2.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
 
   expect(approve).toHaveBeenCalledWith(30, 2, {
     password: "QaPass123!",

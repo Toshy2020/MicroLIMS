@@ -106,7 +106,7 @@ function makeSummary(lot: MediaLot): MediaSummary {
 
 const DEFAULT_MEANINGS = {
   Approved: "Catalogue statement for releasing a media lot.",
-  Rejected: "Catalogue statement for rejecting a media lot."
+  "Rejected:Media": "Catalogue statement for rejecting a media lot."
 };
 
 const UNAVAILABLE_MEANING =
@@ -276,8 +276,10 @@ function lotRow(lotId: number): HTMLElement {
 }
 
 function workspaceHeader(lotId: number): HTMLElement {
-  const heading = screen.getByText(`ML-${lotId}`);
-  if (!heading.parentElement) throw new Error(`Missing workspace header for ML-${lotId}`);
+  const heading = screen
+    .getAllByText(`ML-${lotId}`)
+    .find((el) => !el.closest('[role="dialog"]'));
+  if (!heading?.parentElement) throw new Error(`Missing workspace header for ML-${lotId}`);
   return heading.parentElement;
 }
 
@@ -288,8 +290,10 @@ const RELEASE_CASES = [
     lotId: 201,
     menuOrButton: "Release lot",
     approved: true,
+    stepName: "Approve media lot release",
+    confirmLabel: "Sign and approve",
     meaning: DEFAULT_MEANINGS.Approved,
-    context: "I am releasing media lot ML-201 for use in routine testing.",
+    oldContext: "I am releasing media lot ML-201 for use in routine testing.",
     successAlert: "Media lot ML-201 released for use.",
     nextLot: { status: "Active", approvalStatus: "Approved", isReleasedForUse: true } satisfies Partial<MediaLot>,
     nextBadge: "Released"
@@ -300,8 +304,10 @@ const RELEASE_CASES = [
     lotId: 202,
     menuOrButton: "Reject lot",
     approved: false,
-    meaning: DEFAULT_MEANINGS.Rejected,
-    context: "I am rejecting media lot ML-202.",
+    stepName: "Reject media lot release",
+    confirmLabel: "Sign and reject",
+    meaning: DEFAULT_MEANINGS["Rejected:Media"],
+    oldContext: "I am rejecting media lot ML-202.",
     successAlert: "Media lot ML-202 rejected.",
     nextLot: { status: "QuarantineFailed", approvalStatus: "Rejected", isReleasedForUse: false } satisfies Partial<MediaLot>,
     nextBadge: "Rejected"
@@ -312,8 +318,10 @@ const RELEASE_CASES = [
     lotId: 203,
     menuOrButton: "Release Lot",
     approved: true,
+    stepName: "Approve media lot release",
+    confirmLabel: "Sign and approve",
     meaning: DEFAULT_MEANINGS.Approved,
-    context: "I am releasing media lot ML-203 for use in routine testing.",
+    oldContext: "I am releasing media lot ML-203 for use in routine testing.",
     successAlert: "Media lot ML-203 released for use.",
     nextLot: { status: "Active", approvalStatus: "Approved", isReleasedForUse: true } satisfies Partial<MediaLot>,
     nextBadge: "Released"
@@ -324,13 +332,18 @@ const RELEASE_CASES = [
     lotId: 204,
     menuOrButton: "Reject Lot",
     approved: false,
-    meaning: DEFAULT_MEANINGS.Rejected,
-    context: "I am rejecting media lot ML-204.",
+    stepName: "Reject media lot release",
+    confirmLabel: "Sign and reject",
+    meaning: DEFAULT_MEANINGS["Rejected:Media"],
+    oldContext: "I am rejecting media lot ML-204.",
     successAlert: "Media lot ML-204 rejected.",
     nextLot: { status: "QuarantineFailed", approvalStatus: "Rejected", isReleasedForUse: false } satisfies Partial<MediaLot>,
     nextBadge: "Rejected"
   }
 ];
+
+const meaningCardText = (modal: ReturnType<typeof within>) =>
+  modal.getByText("Signature meaning").parentElement?.textContent ?? "";
 
 describe("MediaPage media lot release and reject sign-off (row 34)", () => {
   it.each(RELEASE_CASES)(
@@ -352,17 +365,19 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
         await user.click(screen.getByRole("button", { name: c.menuOrButton }));
       }
 
-      const dialog = await screen.findByRole("dialog", { name: "Electronic Signature" });
+      const dialog = await screen.findByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${c.stepName}$`) });
       const modal = within(dialog);
-      await waitFor(() => expect(modal.getByRole("alert").textContent).toBe(c.meaning));
-      expect(modal.getByText(c.context).closest('[role="alert"]')).toBeNull();
+      await waitFor(() => expect(meaningCardText(modal)).toBe(`Signature meaning${c.meaning}`));
+      expect(dialog.textContent).toContain(`ML-${c.lotId}`);
+      expect(dialog.textContent).toContain("Tryptic Soy Agar Powder");
+      expect(dialog.textContent).not.toContain(c.oldContext);
       expect(modal.getByText("Nadia Head")).toBeTruthy();
       expect(modal.getByText("Section Head")).toBeTruthy();
       // N1: MediaPage release SignatureDialog has no comment field.
       expect(modal.queryByRole("textbox", { name: /Comment/i })).toBeNull();
 
       await user.type(modal.getByLabelText(/^Password/), "head-pass");
-      await user.click(modal.getByRole("button", { name: "Sign" }));
+      await user.click(modal.getByRole("button", { name: c.confirmLabel }));
 
       await waitFor(() => expect(requests).toHaveLength(1));
       expect(requests[0]).toStrictEqual({
@@ -375,7 +390,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       expect(requests[0].headers["If-Match"]).toBeUndefined();
 
       // Pending state: no optimistic close, no optimistic status change, submit disabled.
-      expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+      expect(screen.getByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${c.stepName}$`) })).toBeTruthy();
       expect(modal.getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
       expect(screen.queryByText(c.successAlert)).toBeNull();
       expect(within(lotRow(c.lotId)).getByText("Awaiting Approval")).toBeTruthy();
@@ -386,7 +401,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       writes[0](200, { data: { id: c.lotId, ...c.nextLot } }, c.nextLot);
 
       await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull()
+        expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull()
       );
       expect((await screen.findByRole("alert")).textContent).toContain(c.successAlert);
       await waitFor(() => {
@@ -426,7 +441,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
           reason
         );
         await user.click(releaseItem);
-        expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+        expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
         expect(requests).toEqual([]);
 
         // GMP RISK (pinned): Reject row action checks Awaiting Approval + MEDIA_RELEASE, but ignores the availability answer.
@@ -444,7 +459,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
           reason
         );
         await user.click(releaseBtn);
-        expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+        expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
         expect(requests).toEqual([]);
 
         // GMP RISK (pinned): Reject workspace button checks Awaiting Approval + MEDIA_RELEASE, but ignores the availability answer.
@@ -453,9 +468,9 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
         await user.click(rejectBtn);
       }
 
-      const dialog = await screen.findByRole("dialog", { name: "Electronic Signature" });
+      const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Reject media lot release$/ });
       await waitFor(() =>
-        expect(within(dialog).getByRole("alert").textContent).toBe(DEFAULT_MEANINGS.Rejected)
+        expect(meaningCardText(within(dialog))).toBe(`Signature meaning${DEFAULT_MEANINGS["Rejected:Media"]}`)
       );
       expect(requests).toEqual([]);
     }
@@ -544,7 +559,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       refusalText: "Media lot ML-209's evaluation did not conform - it cannot be released."
     }
   ])(
-    "GMP DEFECT (pinned): on $label refusal, dialog stays open with cleared password and no in-dialog error while refusal shows in page Alert behind modal",
+    "on $label refusal, dialog stays open with cleared password and shows refusal in-dialog without a second page Alert",
     async ({ lotId, status, errorDetails, refusalText }) => {
       useRefusalClock();
       const { user, requests, writes, getAvailabilityReads } = mountMediaPage({ lotId });
@@ -554,15 +569,15 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       await waitFor(() => expect(getAvailabilityReads()).toBe(1));
       await user.click(await screen.findByRole("menuitem", { name: "Release lot" }));
 
-      const dialog = await screen.findByRole("dialog", { name: "Electronic Signature" });
+      const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
       const modal = within(dialog);
       await waitFor(() =>
-        expect(modal.getByRole("alert").textContent).toBe(DEFAULT_MEANINGS.Approved)
+        expect(meaningCardText(modal)).toBe(`Signature meaning${DEFAULT_MEANINGS.Approved}`)
       );
 
       const passwordInput = modal.getByLabelText(/^Password/) as HTMLInputElement;
       await user.type(passwordInput, "head-pass");
-      await user.click(modal.getByRole("button", { name: "Sign" }));
+      await user.click(modal.getByRole("button", { name: "Sign and approve" }));
       await waitFor(() => expect(requests).toHaveLength(1));
       expect(requests[0]).toStrictEqual({
         method: "post",
@@ -577,40 +592,33 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
         ...(errorDetails ? { errorDetails } : {})
       });
 
-      const getDialog = () => screen.getByRole("dialog", { name: "Electronic Signature" });
-      // Wait until the dialog button returns from "Signing..." to "Sign".
+      const getDialog = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
+      // Wait until the dialog button returns from "Signing..." to "Sign and approve".
       await waitFor(() =>
-        expect(within(getDialog()).getByRole("button", { name: "Sign" })).toBeTruthy()
+        expect(within(getDialog()).getByRole("button", { name: "Sign and approve" })).toBeTruthy()
       );
 
-      // GMP DEFECT (pinned): confirmDecision swallows the error; dialog stays open,
-      // password is cleared, no error alert appears inside the dialog, and the refusal
-      // appears in the background page Alert behind the modal.
+      // confirmDecision rethrows so SignatureDialog shows the refusal inside the dialog,
+      // clears the password, keeps the dialog open, and does not post a second Alert on the page.
       const afterRefusal = getDialog();
       const afterModal = within(afterRefusal);
       expect((afterModal.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
-      const dialogAlerts = afterModal.getAllByRole("alert");
-      expect(dialogAlerts).toHaveLength(1);
-      expect(dialogAlerts[0].textContent).toBe(DEFAULT_MEANINGS.Approved);
+      expect(afterModal.getByRole("alert").textContent).toBe(refusalText);
+      expect(meaningCardText(afterModal)).toBe(`Signature meaning${DEFAULT_MEANINGS.Approved}`);
 
-      const pageAlert = screen.getByText(refusalText).closest('[role="alert"]');
-      expect(pageAlert).toBeTruthy();
-      expect(afterRefusal.contains(pageAlert)).toBe(false);
+      expect(screen.getAllByText(refusalText)).toHaveLength(1);
 
       await advancePastDismissal();
 
       // Re-query after advancing past dismissal interval: password stays cleared,
-      // refusal stays visible only behind the modal, and lot remains Awaiting Approval.
+      // refusal stays visible inside the modal only, and lot remains Awaiting Approval.
       const afterAdvance = getDialog();
       const afterAdvanceModal = within(afterAdvance);
       expect((afterAdvanceModal.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
-      const alertsAfterAdvance = afterAdvanceModal.getAllByRole("alert");
-      expect(alertsAfterAdvance).toHaveLength(1);
-      expect(alertsAfterAdvance[0].textContent).toBe(DEFAULT_MEANINGS.Approved);
+      expect(afterAdvanceModal.getByRole("alert").textContent).toBe(refusalText);
+      expect(meaningCardText(afterAdvanceModal)).toBe(`Signature meaning${DEFAULT_MEANINGS.Approved}`);
 
-      const pageAlertAfterAdvance = screen.getByText(refusalText).closest('[role="alert"]');
-      expect(pageAlertAfterAdvance).toBeTruthy();
-      expect(afterAdvance.contains(pageAlertAfterAdvance)).toBe(false);
+      expect(screen.getAllByText(refusalText)).toHaveLength(1);
       expect(within(lotRow(lotId)).getByText("Awaiting Approval")).toBeTruthy();
       expect(requests).toHaveLength(1);
     }
@@ -620,7 +628,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
     const lotId = 210;
     const { user, requests, getAvailabilityReads, getMeaningsReads, resolveMeanings } = mountMediaPage({
       lotId,
-      meanings: { Approved: "   ", Rejected: DEFAULT_MEANINGS.Rejected },
+      meanings: { Approved: "   ", "Rejected:Media": DEFAULT_MEANINGS["Rejected:Media"] },
       deferMeanings: true
     });
     await waitForLoadedLot(lotId);
@@ -629,7 +637,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
     await waitFor(() => expect(getAvailabilityReads()).toBe(1));
     await user.click(await screen.findByRole("menuitem", { name: "Release lot" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
     const modal = within(dialog);
     await waitFor(() => expect(getMeaningsReads()).toBe(1));
     await act(async () => {
@@ -638,7 +646,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
     await waitFor(() => expect(modal.getByRole("alert").textContent).toBe(UNAVAILABLE_MEANING));
 
     await user.type(modal.getByLabelText(/^Password/), "head-pass{Enter}");
-    expect(modal.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(modal.getByRole("button", { name: "Sign and approve" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
   });
 });

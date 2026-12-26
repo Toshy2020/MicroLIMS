@@ -354,7 +354,9 @@
       "override": "Override",
       "reasonLabel": "Reason for change",
       "reasonPlaceholder": "e.g. Annual alert/action limit review 2026 per SOP QC-EM-012",
-      "signatureMeaning": "I approve replacing the alert and action limits of {{count}} configuration(s) with the values shown, derived from the trend analysis."
+      "configurationsLabel": "Configurations",
+      "alertLimitChange": "Alert limit",
+      "actionLimitChange": "Action limit"
     },
     "reportBuilder": {
       "generateError": "The report could not be generated.",

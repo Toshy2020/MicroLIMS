@@ -99,10 +99,14 @@ describe("OutsourcedPanel", () => {
     await uploadReport();
     await fillRows();
     await userEvent.click(screen.getByText("Sign and record result"));
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I transcribed these results from the external laboratory's report and am recording this test result.").closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(sig.queryByText("I transcribed these results from the external laboratory's report and am recording this test result.")).toBeNull();
+    expect(sig.getByText("AC-2026-17")).toBeTruthy();
+    expect(sig.getByText("99.5 %")).toBeTruthy();
+    expect(sig.getByText("Conforms")).toBeTruthy();
+    await userEvent.type(await sig.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and record" }));
 
     await waitFor(() => expect(mockRecord).toHaveBeenCalled());
     const [orderId, payload] = mockRecord.mock.calls[0];
@@ -128,7 +132,7 @@ describe("OutsourcedPanel", () => {
     await userEvent.type(within(row).getByLabelText("Observation"), "Yellow");
     await userEvent.click(screen.getByText("Sign and record result"));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
     await waitFor(() => expect(mockRecord).toHaveBeenCalled());
     expect(mockRecord.mock.calls[0][1].parameters[1]).toEqual({ specificationId: 12, conforms: false, observation: "Yellow" });
   });
@@ -149,7 +153,7 @@ describe("OutsourcedPanel refusals and reopening", () => {
     await fillRows();
     await userEvent.click(screen.getByText("Sign and record result"));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
     expect(await screen.findByText("Every specification for this test must be supplied exactly once.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy(); // still open: retry without re-entering the form
     expect((screen.getByLabelText("External report number") as HTMLInputElement).value).toBe("AC-2026-17");
@@ -201,11 +205,14 @@ describe("OutsourceTestAction", () => {
     await userEvent.type(await screen.findByLabelText("External laboratory"), "Acme Labs");
     await userEvent.type(screen.getByLabelText("Reason for outsourcing"), "No ICP-MS in house");
     await userEvent.click(screen.getByText("Continue to signature"));
-    expect((await screen.findByText("Recorded TestOutsourced")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am sending this test to Acme Labs and take responsibility for this decision.").closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
-    expect(await screen.findByText("Only physicochemical tests can be outsourced.")).toBeTruthy();
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded TestOutsourced")).toBeTruthy();
+    expect(sig.queryByText("I am sending this test to Acme Labs and take responsibility for this decision.")).toBeNull();
+    expect(sig.getByText("Acme Labs")).toBeTruthy();
+    expect(sig.getByText("No ICP-MS in house")).toBeTruthy();
+    await userEvent.type(await sig.findByLabelText(/Password/), "pw-123");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and outsource" }));
+    expect(await sig.findByText("Only physicochemical tests can be outsourced.")).toBeTruthy();
     expect(onOutsourced).not.toHaveBeenCalled();
   });
 
@@ -218,7 +225,7 @@ describe("OutsourceTestAction", () => {
     await userEvent.type(screen.getByLabelText("Reason for outsourcing"), "No ICP-MS in house");
     await userEvent.click(screen.getByText("Continue to signature"));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and outsource" }));
     await waitFor(() => expect(onOutsourced).toHaveBeenCalledWith("Acme Labs"));
     expect(mockOutsource).toHaveBeenCalledWith(55, { externalLab: "Acme Labs", reason: "No ICP-MS in house", password: "pw-123" });
   });

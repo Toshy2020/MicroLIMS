@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -195,22 +195,22 @@ describe("QualityConfigPage", () => {
     await user.type(screen.getByLabelText(/reason/i), "Enforce change control for Microbiology");
     await user.click(screen.getByRole("button", { name: /save gate setting/i }));
 
-    expect((await screen.findByText("Recorded ChangeControlGateChanged")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am changing the change-control gate setting for this laboratory section.").closest('[role="alert"]')).toBeNull();
-    // SignatureDialog opens with meaning statement
-    expect(
-      await screen.findByText("I am changing the change-control gate setting for this laboratory section.")
-    ).toBeTruthy();
-    await user.type(screen.getByLabelText(/password/i), "wrong-pass");
-    await user.click(screen.getByRole("button", { name: /^sign$/i }));
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    expect(await sig.findByText("Recorded ChangeControlGateChanged")).toBeTruthy();
+    expect(sig.queryByText("I am changing the change-control gate setting for this laboratory section.")).toBeNull();
+    expect(sig.getByText("Microbiology")).toBeTruthy();
+    expect(sig.getByText("Not required → Required")).toBeTruthy();
+    expect(sig.getByText("Enforce change control for Microbiology")).toBeTruthy();
+    await user.type(sig.getByLabelText(/^Password/i), "wrong-pass");
+    await user.click(sig.getByRole("button", { name: /^Sign and save$/i }));
 
     // Wrong password keeps dialog open and displays error
-    expect(await screen.findByText("Invalid password.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^sign$/i })).toBeTruthy();
+    expect(await sig.findByText("Invalid password.")).toBeTruthy();
+    expect(sig.getByRole("button", { name: /^Sign and save$/i })).toBeTruthy();
 
     // Retry with valid password triggers stale-version error from server
-    await user.type(screen.getByLabelText(/password/i), "correct-pass");
-    await user.click(screen.getByRole("button", { name: /^sign$/i }));
+    await user.type(sig.getByLabelText(/^Password/i), "correct-pass");
+    await user.click(sig.getByRole("button", { name: /^Sign and save$/i }));
 
     await waitFor(() => expect(qualityConfigService.setSectionSetting).toHaveBeenCalledTimes(2));
     expect(qualityConfigService.setSectionSetting).toHaveBeenLastCalledWith(

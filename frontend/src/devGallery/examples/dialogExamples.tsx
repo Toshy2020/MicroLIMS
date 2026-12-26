@@ -119,7 +119,7 @@ function ConfirmDialogLauncher({ destructive = false, loading = false }: { destr
   );
 }
 
-function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingMeaning" }) {
+function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingMeaning" | "details" }) {
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [secondReason, setSecondReason] = useState("");
@@ -129,7 +129,9 @@ function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingM
       ? GALLERY_COPY.openSignatureSecondDialog
       : mode === "missingMeaning"
         ? GALLERY_COPY.openSignatureMissingMeaningDialog
-        : GALLERY_COPY.openSignatureDialog;
+        : mode === "details"
+          ? GALLERY_COPY.openSignatureDetailsDialog
+          : GALLERY_COPY.openSignatureDialog;
 
   return (
     <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
@@ -140,7 +142,19 @@ function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingM
       {result && <Alert severity="success" role="status">{result}</Alert>}
       <SignatureDialog
         open={open}
-        context={GALLERY_COPY.signatureContext}
+        context={mode === "details" ? undefined : GALLERY_COPY.signatureContext}
+        {...(mode === "details"
+          ? {
+              details: {
+                facts: [...GALLERY_COPY.signatureFacts],
+                reason: GALLERY_COPY.signatureReason,
+                warningTitle: GALLERY_COPY.signatureWarningTitle,
+                warning: GALLERY_COPY.signatureWarning
+              },
+              stepName: GALLERY_COPY.signatureStepName,
+              confirmLabel: GALLERY_COPY.signatureConfirmLabel
+            }
+          : {})}
         meaningStatement={mode === "missingMeaning" ? "" : GALLERY_COPY.signatureMeaning}
         showComment
         commentLabel={GALLERY_COPY.signatureCommentLabel}
@@ -232,6 +246,7 @@ export const signatureDialogEntry: GalleryComponentEntry = {
         <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
           <SignatureDialogLauncher mode="single" />
           <SignatureDialogLauncher mode="dual" />
+          <SignatureDialogLauncher mode="details" />
         </Stack>
       ),
     },

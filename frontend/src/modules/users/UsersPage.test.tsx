@@ -66,7 +66,7 @@ async function sign(password: string) {
   const top = dialogs[dialogs.length - 1];
   await within(top).findByText("User role changed");
   await user.type(within(top).getByLabelText(/^Password/), password);
-  await user.click(within(top).getByRole("button", { name: "Sign" }));
+  await user.click(within(top).getByRole("button", { name: "Sign and change role" }));
 }
 
 async function openAction(label: string) {
@@ -146,10 +146,13 @@ describe("UsersPage reasons and signatures", () => {
 
     // Nothing is sent until the administrator signs.
     expect(UserService.changeRole).not.toHaveBeenCalled();
-    const signature = await screen.findByText("Electronic Signature");
-    expect(signature).toBeTruthy();
-    expect((await screen.findByText("User role changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am changing the role of janalyst to Analyst. Reason: Promotion")).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    expect(await within(sigDialog).findByText("User role changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningUser role changed");
+    expect(within(sigDialog).getByText("Jane Analyst (@janalyst)")).toBeTruthy();
+    expect(within(sigDialog).getByText("Analyst → Analyst")).toBeTruthy();
+    expect(within(sigDialog).getByText("Promotion")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am changing the role of/)).toBeNull();
     await sign("my-password");
 
     await waitFor(() => expect(UserService.changeRole).toHaveBeenCalledWith(2, 4, "Promotion", "my-password"));
@@ -162,11 +165,11 @@ describe("UsersPage reasons and signatures", () => {
     const dialog = await openAction("Change Role: janalyst");
     await user.type(within(dialog).getByLabelText(/Reason for Change/), "Promotion");
     await user.click(within(dialog).getByRole("button", { name: "Change Role" }));
-    await screen.findByText("Electronic Signature");
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await sign("wrong");
 
     expect(await screen.findByText("Password verification failed. The signature was not applied.")).toBeTruthy();
-    expect(screen.getByText("Electronic Signature")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeTruthy();
   });
 
   it("loads the active list by default and has no delete action", async () => {

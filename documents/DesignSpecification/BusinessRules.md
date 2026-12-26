@@ -258,7 +258,7 @@ Media Preparation → Sterility → Recovery → Release (or Rejected)
 - Starting a review, recording findings, signing and closing need
   `Audit.Review`. Reading reviews needs `Audit.View`.
 - A review is completed by an electronic signature (user ID and
-  password) with the meaning "Audit trail reviewed". A signed review
+  password) with the meaning "I have reviewed the audit trail entries in scope and attest to the conclusion.". A signed review
   and its findings cannot be changed or deleted; PostgreSQL triggers
   enforce this.
 - The scope columns cannot be changed after the review is started, even

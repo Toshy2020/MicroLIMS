@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { vi } from "vitest";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import type { QualityRecordDetailDto } from "../../../services/qualityService";
 import type { QualityTypeActionsProps } from "../typeActions";
 
@@ -48,10 +49,29 @@ export const CAUSE_CATEGORIES = {
   pageSize: 100
 };
 
+export const SIGNATURE_MEANINGS = {
+  DeviationAssessed: "I have assessed this deviation.",
+  DeviationRejected: "I reject this deviation report.",
+  QualityLabConclusion: "I sign the laboratory conclusion of this quality record.",
+  QualityApproved: "I approve this quality record.",
+  QualityClosed: "I close this quality record.",
+  QualityCancelled: "I cancel this quality record.",
+  CapaPlanApproved: "I approve this CAPA plan.",
+  CapaCompletionVerified: "I have verified that the actions of this CAPA are complete.",
+  CapaEffectivenessChecked: "I have checked the effectiveness of this CAPA and sign the recorded outcome.",
+  ChangeImpactAssessed: "I have assessed the impact of this change.",
+  ChangeApproved: "I approve this change.",
+  ChangeRejected: "I reject this change.",
+  ComplaintConcluded: "I conclude this complaint.",
+  QualityExtensionDecided: "I sign the recorded decision on this due date extension."
+};
+
 // Answers the GETs the step forms make for their choice lists; `extra` answers any other URL.
 export function serveLookups(http: HttpMock, extra: Record<string, () => Promise<unknown>> = {}) {
+  startNewLabsSession();
   http.get.mockImplementation((url: string) => {
     if (extra[url]) return extra[url]();
+    if (url === "/signature-meanings") return ok(SIGNATURE_MEANINGS);
     if (url === "/users/directory") return ok(USERS);
     if (url === "/quality/config/classifications") return ok(CLASSIFICATIONS);
     if (url === "/oos-templates/categories") return ok(CAUSE_CATEGORIES);

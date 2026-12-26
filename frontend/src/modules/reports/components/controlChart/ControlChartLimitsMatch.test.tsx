@@ -49,7 +49,7 @@ async function signApply(user: User) {
   await user.click(screen.getByRole("button", { name: /Sign & apply/ }));
   await screen.findByText("Master data changed");
   await user.type(screen.getByLabelText(/^Password/), "pw-1");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign & apply (1)" }));
 }
 
 const applyButton = () => screen.getByRole("button", { name: "Apply to configuration" });

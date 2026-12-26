@@ -111,9 +111,9 @@
     "selectNewRole": "اختر الدور الجديد",
     "required": "الدور المحدد والسبب مطلوبان لتغيير الدور.",
     "success": "تم تغيير الدور للمستخدم {{username}}.",
-    "signatureMeaning": "أقوم بتغيير دور {{username}} إلى {{roleName}}. السبب: {{reason}}",
     "thisUser": "هذا المستخدم",
-    "theSelectedRole": "الدور المحدد"
+    "theSelectedRole": "الدور المحدد",
+    "confirmLabel": "توقيع وتغيير الدور"
   },
   "statusDialog": {
     "disableButton": "تعطيل الحساب",

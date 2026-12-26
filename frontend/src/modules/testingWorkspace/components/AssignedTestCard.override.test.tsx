@@ -7,8 +7,10 @@ import { lightTheme } from "../../../theme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { AssignedTestCard } from "./AssignedTestCard";
 import { competencyService } from "../../../services/competencyService";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import type { SampleCard, TestOrderSummary } from "../types/workspaceTypes";
 
+vi.mock("../../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
 vi.mock("../../../services/competencyService", () => ({
   competencyService: {
     grantOverride: vi.fn()
@@ -70,6 +72,9 @@ function renderCard(test: TestOrderSummary = baseTest, onActionComplete = vi.fn(
 
 describe("AssignedTestCard competency override entry point", () => {
   beforeEach(() => {
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated."
+    } as SignatureMeaningCatalogue);
     localStorage.clear();
     localStorage.setItem("microlims_user_id", "12");
     localStorage.setItem("microlims_full_name", "Hana Head");
@@ -106,8 +111,8 @@ describe("AssignedTestCard competency override entry point", () => {
 
     await user.type(await screen.findByRole("textbox", { name: /Reason for override/i }), "Supervised execution");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    await user.type(await screen.findByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() =>
       expect(competencyService.grantOverride).toHaveBeenCalledWith(501, {

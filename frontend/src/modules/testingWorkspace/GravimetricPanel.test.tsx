@@ -66,7 +66,9 @@ describe("GravimetricPanel", () => {
     await user.type(finalInput, "9.8");
     await user.click(screen.getByRole("button", { name: /sign and record result/i }));
 
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I entered these gravimetric measurements and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    expect(await screen.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(screen.queryByText("I entered these gravimetric measurements and am recording this test result.")).toBeNull();
+    expect(screen.getByText("Initial 10 g, final 9.8 g")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign and record" })).toBeTruthy();
   });
 });

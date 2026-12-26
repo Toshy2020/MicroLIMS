@@ -376,10 +376,13 @@ describe("UvPanel", () => {
     await user.click(signBtn);
 
     // Confirm signature
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I entered these spectrophotometric measurements and am recording this test result.").closest('[role="alert"]')).toBeNull();
-    await user.type(await screen.findByLabelText(/Password/), "password123");
-    const confirmBtn = screen.getByRole("button", { name: "Sign" });
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(sig.queryByText("I entered these spectrophotometric measurements and am recording this test result.")).toBeNull();
+    expect(sig.getByText("444 nm")).toBeTruthy();
+    expect(sig.getByText("0.1 g / 0.49")).toBeTruthy();
+    await user.type(await sig.findByLabelText(/^Password/), "password123");
+    const confirmBtn = sig.getByRole("button", { name: "Sign and record" });
     await user.click(confirmBtn);
 
     // Verify payload sent
@@ -579,7 +582,7 @@ describe("UvPanel", () => {
     await user.click(signBtn);
 
     await user.type(await screen.findByLabelText(/Password/), "password123");
-    const confirmBtn = screen.getByRole("button", { name: "Sign" });
+    const confirmBtn = screen.getByRole("button", { name: "Sign and record" });
     await user.click(confirmBtn);
 
     await waitFor(() => {
@@ -645,7 +648,7 @@ describe("UvPanel", () => {
     await user.click(signBtn);
 
     await user.type(await screen.findByLabelText(/Password/), "password123");
-    const confirmBtn = screen.getByRole("button", { name: "Sign" });
+    const confirmBtn = screen.getByRole("button", { name: "Sign and record" });
     await user.click(confirmBtn);
 
     await waitFor(() => {

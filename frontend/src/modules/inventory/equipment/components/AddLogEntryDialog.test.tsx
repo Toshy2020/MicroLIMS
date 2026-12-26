@@ -102,19 +102,22 @@ describe("AddLogEntryDialog", () => {
     const continueBtn = screen.getByRole("button", { name: /Continue to sign/i });
     fireEvent.click(continueBtn);
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Maintenance entry recorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText(
-        "I confirm this preventive maintenance entry for EQ-001, performed on 2026-04-14, is accurate."
-      )
-    ).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /^Electronic signature\s*Add maintenance log entry$/ })).toBeTruthy();
+    const dialog = screen.getByRole("dialog", { name: /^Electronic signature\s*Add maintenance log entry$/ });
+    expect(dialog.textContent).toContain("Maintenance entry recorded");
+    expect(dialog.textContent).toContain("EQ-001");
+    expect(dialog.textContent).toContain("Preventive Maintenance");
+    expect(dialog.textContent).toContain("14 Apr 2026");
+    expect(dialog.textContent).toContain("Replaced HEPA filter and calibrated sensors");
+    expect(dialog.textContent).toContain("HEPA Filter");
+    expect(dialog.textContent).toContain("Normal operation restored");
+    expect(dialog.textContent).not.toContain("I confirm this preventive maintenance entry");
 
     const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
     await user.type(passwordInput, "ValidPassword123!");
 
-    const signBtn = screen.getByRole("button", { name: "Sign" });
+    const signBtn = screen.getByRole("button", { name: "Sign and record" });
     await user.click(signBtn);
 
     await waitFor(() => {
@@ -161,14 +164,14 @@ describe("AddLogEntryDialog", () => {
     const continueBtn = screen.getByRole("button", { name: /Continue to sign/i });
     fireEvent.click(continueBtn);
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Maintenance entry recorded")).closest('[role="alert"]')).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Add maintenance log entry$/ });
+    expect(dialog.textContent).toContain("Maintenance entry recorded");
 
     const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
     await user.type(passwordInput, "ValidPassword123!");
 
-    const signBtn = screen.getByRole("button", { name: "Sign" });
+    const signBtn = screen.getByRole("button", { name: "Sign and record" });
     await user.click(signBtn);
 
     expect(

@@ -208,17 +208,16 @@ it("computes local net preview only for display, sends raw capsule gross/shell a
   expect((screen.getByRole("textbox", { name: "Unit 2 Net" }) as HTMLInputElement).value).toBe("424.25");
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig1 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig1.getByRole("alert").textContent).toBe("Server statement for weight variation result.")
+    expect(sig1.getByText("Server statement for weight variation result.")).toBeTruthy()
   );
   expect(
-    sig1
-      .getByText("I entered these stage 1 weight variation unit weights and am recording this test result.")
-      .closest('[role="alert"]')
+    sig1.queryByText("I entered these stage 1 weight variation unit weights and am recording this test result.")
   ).toBeNull();
+  expect(sig1.getByText("Stage 1")).toBeTruthy();
   await user.type(sig1.getByLabelText(/^Password/), "wv-pass-1");
-  await user.click(sig1.getByRole("button", { name: "Sign" }));
+  await user.click(sig1.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0]).toStrictEqual({
@@ -237,7 +236,7 @@ it("computes local net preview only for display, sends raw capsule gross/shell a
       comment: null
     }
   });
-  const pendingS1 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS1 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS1.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("textbox", { name: "Unit 3 Gross" })).toBeNull();
   expect(screen.queryByText(/Does not comply|Server Mean 419\.8 mg/)).toBeNull();
@@ -269,17 +268,16 @@ it("computes local net preview only for display, sends raw capsule gross/shell a
   expect((screen.getByRole("textbox", { name: "Unit 4 Net" }) as HTMLInputElement).value).toBe("423.125");
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 2 Result" }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig2 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig2.getByRole("alert").textContent).toBe("Server statement for weight variation result.")
+    expect(sig2.getByText("Server statement for weight variation result.")).toBeTruthy()
   );
   expect(
-    sig2
-      .getByText("I entered these stage 2 weight variation unit weights and am recording them.")
-      .closest('[role="alert"]')
+    sig2.queryByText("I entered these stage 2 weight variation unit weights and am recording them.")
   ).toBeNull();
+  expect(sig2.getByText("Stage 2")).toBeTruthy();
   await user.type(sig2.getByLabelText(/^Password/), "wv-pass-2");
-  await user.click(sig2.getByRole("button", { name: "Sign" }));
+  await user.click(sig2.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1]).toStrictEqual({
@@ -296,7 +294,7 @@ it("computes local net preview only for display, sends raw capsule gross/shell a
     }
   });
 
-  const pendingS2 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS2 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS2.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Does not comply \(OutOfSpecification\)/)).toBeNull();
   expect(screen.queryByText("Server Mean 419.8 mg")).toBeNull();
@@ -330,12 +328,12 @@ it("GMP RISK (pinned): sends tablet weightMg payload and keeps refusal visible w
   await user.type(screen.getByRole("textbox", { name: "Unit 2 Weight" }), "502.375");
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig.getByRole("alert").textContent).toBe("Server statement for weight variation result.")
+    expect(sig.getByText("Server statement for weight variation result.")).toBeTruthy()
   );
   await user.type(sig.getByLabelText(/^Password/), "tab-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0]).toStrictEqual({
@@ -355,7 +353,7 @@ it("GMP RISK (pinned): sends tablet weightMg payload and keeps refusal visible w
     }
   });
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Balance calibration overdue on server.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -364,7 +362,7 @@ it("GMP RISK (pinned): sends tablet weightMg payload and keeps refusal visible w
     responders[0](403, { message: "Balance calibration overdue on server." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("Balance calibration overdue on server.");
 
@@ -380,6 +378,6 @@ it("GMP RISK (pinned): sends tablet weightMg payload and keeps refusal visible w
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

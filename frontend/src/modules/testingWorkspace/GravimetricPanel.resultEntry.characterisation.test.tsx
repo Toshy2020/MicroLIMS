@@ -146,18 +146,16 @@ it("shows local preview % separately, sends raw numeric weights, and renders dis
   expect((screen.getByRole("textbox", { name: "Rep 2 Loss (%) Preview" }) as HTMLInputElement).value).toBe("20.00 %");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for gravimetric result.")
+    expect(sigDialog.getByText("Server statement for gravimetric result.")).toBeTruthy()
   );
   expect(
-    sigDialog
-      .getByText("I entered these gravimetric measurements and am recording this test result.")
-      .closest('[role="alert"]')
+    sigDialog.queryByText("I entered these gravimetric measurements and am recording this test result.")
   ).toBeNull();
 
   await user.type(sigDialog.getByLabelText(/^Password/), "grav-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -184,7 +182,7 @@ it("shows local preview % separately, sends raw numeric weights, and renders dis
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/18\.42 % \(server gravimetric\)/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -198,7 +196,7 @@ it("shows local preview % separately, sends raw numeric weights, and renders dis
     });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   expect(await screen.findByText(/18\.42 % \(server gravimetric\) \(WithinLimits\)/)).toBeTruthy();
   expect(screen.queryByText("20.00 %")).toBeNull();
   expect(onRecorded).toHaveBeenCalledTimes(1);
@@ -217,12 +215,12 @@ it("GMP RISK (pinned): closes signature dialog on gravimetric refusal, keeps pan
   await user.type(screen.getByRole("textbox", { name: "Rep 2 Final (g)" }), "11.8");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for gravimetric result.")
+    expect(sigDialog.getByText("Server statement for gravimetric result.")).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -249,7 +247,7 @@ it("GMP RISK (pinned): closes signature dialog on gravimetric refusal, keeps pan
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Gravimetric recording refused by server.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -258,7 +256,7 @@ it("GMP RISK (pinned): closes signature dialog on gravimetric refusal, keeps pan
     responders[0](403, { message: "Gravimetric recording refused by server." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("Gravimetric recording refused by server.");
 
@@ -274,6 +272,6 @@ it("GMP RISK (pinned): closes signature dialog on gravimetric refusal, keeps pan
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

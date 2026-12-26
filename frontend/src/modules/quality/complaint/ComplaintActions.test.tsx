@@ -62,9 +62,9 @@ function complaint(status: ComplaintStatus, overrides: Partial<QualityComplaintD
   });
 }
 
-async function signWith(user: ReturnType<typeof userEvent.setup>, password: string) {
+async function signWith(user: ReturnType<typeof userEvent.setup>, password: string, buttonName: string | RegExp = /Sign/i) {
   await user.type(await screen.findByLabelText(/^Password/), password);
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(within(screen.getByRole("dialog", { name: /Electronic signature/i })).getByRole("button", { name: buttonName }));
 }
 
 describe("ComplaintActions", () => {
@@ -206,14 +206,15 @@ describe("ComplaintActions", () => {
       });
 
       await user.click(screen.getByRole("button", { name: "Sign laboratory report" }));
-      const dialog = await screen.findByRole("dialog", { name: /sign/i });
-      expect(within(dialog).getByText("Laboratory conclusion signed")).toBeTruthy();
-      await signWith(user, "wrong");
+      const dialog = await screen.findByRole("dialog", { name: /Electronic signature/i });
+      expect(await within(dialog).findByText("I sign the laboratory conclusion of this quality record.")).toBeTruthy();
+      expect(within(dialog).getByText("CMP-2026-0005")).toBeTruthy();
+      await signWith(user, "wrong", "Sign and record report");
       expect(await screen.findByText("The password is incorrect.")).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
 
       await user.type(screen.getByLabelText(/^Password/), "right");
-      await user.click(screen.getByRole("button", { name: "Sign" }));
+      await user.click(within(dialog).getByRole("button", { name: "Sign and record report" }));
       await waitFor(() => {
         expect(http.post).toHaveBeenLastCalledWith("/quality/complaints/1/lab-report", { password: "right" }, versionHeader(3));
       });
@@ -267,8 +268,8 @@ describe("ComplaintActions", () => {
       await user.click(await screen.findByRole("combobox", { name: /^Follow-up deviation or CAPA/ }));
       await user.click(await screen.findByRole("option", { name: /DEV-2026-0071/ }));
       await user.click(screen.getByRole("button", { name: "Conclude and sign" }));
-      expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("Complaint concluded")).toBeTruthy();
-      await signWith(user, "pw");
+      expect(await within(await screen.findByRole("dialog", { name: /Electronic signature/i })).findByText("I conclude this complaint.")).toBeTruthy();
+      await signWith(user, "pw", "Sign and conclude");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(
@@ -293,13 +294,13 @@ describe("ComplaintActions", () => {
       const { onChanged } = renderStep(ComplaintActions, complaint("Concluded", { outcome: "Justified" }), { permissions: QA, currentUserId: 9 });
 
       await user.click(screen.getByRole("button", { name: "Close and sign" }));
-      expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("Quality record closed")).toBeTruthy();
-      await signWith(user, "pw");
+      expect(await within(await screen.findByRole("dialog", { name: /Electronic signature/i })).findByText("I close this quality record.")).toBeTruthy();
+      await signWith(user, "pw", "Sign and close");
       expect(await screen.findByText("Complete the unfinished action before closure: Notify the supplier")).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
 
       await user.type(screen.getByLabelText(/^Password/), "pw2");
-      await user.click(screen.getByRole("button", { name: "Sign" }));
+      await user.click(within(screen.getByRole("dialog", { name: /Electronic signature/i })).getByRole("button", { name: "Sign and close" }));
       await waitFor(() => {
         expect(http.post).toHaveBeenLastCalledWith("/quality/complaints/1/close", { password: "pw2" }, versionHeader(3));
       });
@@ -323,8 +324,8 @@ describe("ComplaintActions", () => {
 
       await user.click(screen.getByRole("button", { name: "Cancel record" }));
       await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel record" }));
-      await user.type(await screen.findByLabelText("Reason for cancelling"), "Duplicate of CMP-2026-0004");
-      await signWith(user, "pw");
+      await user.type(await screen.findByLabelText(/^Reason for cancelling/), "Duplicate of CMP-2026-0004");
+      await signWith(user, "pw", "Sign and cancel record");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(

@@ -86,6 +86,19 @@ export function ChangeControlCloseForm({ record, currentUserId, onChanged }: Cha
       <SignStepDialog
         open={signing}
         meaning="QualityClosed"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.changeControl.close.title")}
+        confirmLabel={t("steps.changeControl.close.closeConfirm")}
+        facts={[
+          ...(unchangedAffected.length > 0
+            ? [{ label: t("steps.changeControl.close.unchangedList"), value: String(unchangedAffected.length) }]
+            : []),
+          ...(unchangedAffected.length > 0 && justification.trim()
+            ? [{ label: t("steps.changeControl.close.justification"), value: justification.trim() }]
+            : [])
+        ]}
+        reason={review.trim() ? { label: t("steps.changeControl.close.review"), value: review.trim() } : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.closeChangeControl(

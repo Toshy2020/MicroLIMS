@@ -28,7 +28,15 @@ import { findProblems, pickPlacement, summarisePulls } from "./studyPlacements";
 import { formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate";
 
 type Action =
-  | { kind: "sign"; meaning: Meaning; submit: (password: string) => Promise<unknown> }
+  | {
+      kind: "sign";
+      meaning: Meaning;
+      stepName: string;
+      confirmLabel: string;
+      facts: { label: string; value: string }[];
+      reason?: { label: string; value: string };
+      submit: (password: string) => Promise<unknown>;
+    }
   | { kind: "return"; recordName?: string; submit: (comment: string) => Promise<unknown> }
   | { kind: "amend"; amendment?: Amendment }
   | { kind: "pull" | "timeZero" | "replace" | "replaceTimeZero" | "closeMissed"; pull: Pull; entry: Inventory }
@@ -308,12 +316,34 @@ function StudyView({ id }: { id: number }) {
         <Button component={Link} to={`${protocolPath(id)}/report`} state={{ from: location.pathname + location.search }}>{t("summaryReport")}</Button>
         {manage && protocol.status === "Draft" && <>
           <Button component={Link} to={`${protocolPath(id)}/edit`}>{t("editDraft")}</Button>
-          <Button disabled={blocked} onClick={() => setAction({ kind: "sign", meaning: "StabilityProtocolAuthored",
-            submit: password => stabilityService.signProtocol(id, protocol.version, "author", password) })}>{t("signAuthor")}</Button>
+          <Button disabled={blocked} onClick={() => setAction({
+            kind: "sign",
+            meaning: "StabilityProtocolAuthored",
+            stepName: t("signAuthor"),
+            confirmLabel: t("signature.signAuthorConfirm"),
+            facts: [
+              { label: t("protocol"), value: protocol.number },
+              { label: t("title"), value: protocol.title },
+              { label: t("studyType"), value: t(`studyTypeLabel.${protocol.studyType}`) }
+            ],
+            ...(protocol.reason ? { reason: { label: t("reason"), value: protocol.reason } } : {}),
+            submit: password => stabilityService.signProtocol(id, protocol.version, "author", password)
+          })}>{t("signAuthor")}</Button>
         </>}
         {approve && protocol.status === "Authored" && protocol.authoredByUserId !== userId && <>
-          <Button disabled={blocked} variant="contained" onClick={() => setAction({ kind: "sign", meaning: "StabilityProtocolApproved",
-            submit: password => stabilityService.signProtocol(id, protocol.version, "approve", password) })}>{t("approveProtocol")}</Button>
+          <Button disabled={blocked} variant="contained" onClick={() => setAction({
+            kind: "sign",
+            meaning: "StabilityProtocolApproved",
+            stepName: t("approveProtocol"),
+            confirmLabel: t("signature.approveConfirm"),
+            facts: [
+              { label: t("protocol"), value: protocol.number },
+              { label: t("title"), value: protocol.title },
+              { label: t("studyType"), value: t(`studyTypeLabel.${protocol.studyType}`) }
+            ],
+            ...(protocol.reason ? { reason: { label: t("reason"), value: protocol.reason } } : {}),
+            submit: password => stabilityService.signProtocol(id, protocol.version, "approve", password)
+          })}>{t("approveProtocol")}</Button>
           <Button disabled={blocked} onClick={() => setAction({ kind: "return", recordName: protocol.number,
             submit: comment => stabilityService.returnProtocol(id, protocol.version, comment) })}>{t("returnForChanges")}</Button>
         </>}
@@ -419,12 +449,42 @@ function StudyView({ id }: { id: number }) {
             { key: "actions", label: t("actions"), render: row => <Stack direction="row" sx={{ flexWrap: "wrap" }}>
               {manage && row.status === "Draft" && <>
                 <Button disabled={blocked} onClick={() => setAction({ kind: "amend", amendment: row })}>{t("editAmendment")}</Button>
-                <Button disabled={blocked} onClick={() => setAction({ kind: "sign", meaning: "StabilityAmendmentAuthored",
-                  submit: password => stabilityService.signAmendment(row.id, row.version, "author", password) })}>{t("signAmendment")}</Button>
+                <Button disabled={blocked} onClick={() => setAction({
+                  kind: "sign",
+                  meaning: "StabilityAmendmentAuthored",
+                  stepName: t("signAmendment"),
+                  confirmLabel: t("signature.signAuthorConfirm"),
+                  facts: [
+                    { label: t("protocol"), value: protocol.number },
+                    { label: t("title"), value: protocol.title },
+                    { label: t("number"), value: t("amendmentNumber", { protocol: protocol.number, number: row.number }) },
+                    {
+                      label: t("amendmentAction"),
+                      value: Object.entries(row.change).filter(([, values]) => values?.length).map(([change]) => t(`amendment.${change}`)).join(", ") || "—"
+                    }
+                  ],
+                  ...(row.reason ? { reason: { label: t("reason"), value: row.reason } } : {}),
+                  submit: password => stabilityService.signAmendment(row.id, row.version, "author", password)
+                })}>{t("signAmendment")}</Button>
               </>}
               {approve && row.status === "Authored" && row.authoredByUserId !== userId && <>
-                <Button disabled={blocked} onClick={() => setAction({ kind: "sign", meaning: "StabilityAmendmentApproved",
-                  submit: password => stabilityService.signAmendment(row.id, row.version, "approve", password) })}>{t("approveAmendment")}</Button>
+                <Button disabled={blocked} onClick={() => setAction({
+                  kind: "sign",
+                  meaning: "StabilityAmendmentApproved",
+                  stepName: t("approveAmendment"),
+                  confirmLabel: t("signature.approveConfirm"),
+                  facts: [
+                    { label: t("protocol"), value: protocol.number },
+                    { label: t("title"), value: protocol.title },
+                    { label: t("number"), value: t("amendmentNumber", { protocol: protocol.number, number: row.number }) },
+                    {
+                      label: t("amendmentAction"),
+                      value: Object.entries(row.change).filter(([, values]) => values?.length).map(([change]) => t(`amendment.${change}`)).join(", ") || "—"
+                    }
+                  ],
+                  ...(row.reason ? { reason: { label: t("reason"), value: row.reason } } : {}),
+                  submit: password => stabilityService.signAmendment(row.id, row.version, "approve", password)
+                })}>{t("approveAmendment")}</Button>
                 <Button disabled={blocked} onClick={() => setAction({ kind: "return", recordName: t("amendmentNumber", { protocol: protocol.number, number: row.number }),
                   submit: comment => stabilityService.returnAmendment(row.id, row.version, comment) })}>{t("returnForChanges")}</Button>
               </>}
@@ -433,7 +493,11 @@ function StudyView({ id }: { id: number }) {
           ]} />
         </>}
       </Box>)}
-      {active?.kind === "sign" && <SignatureDialog open meaningStatement={detail.signatureMeanings[active.meaning]}
+      {active?.kind === "sign" && <SignatureDialog open
+        stepName={active.stepName}
+        confirmLabel={active.confirmLabel}
+        details={{ facts: active.facts, ...(active.reason ? { reason: active.reason } : {}) }}
+        meaningStatement={detail.signatureMeanings[active.meaning]}
         onCancel={close} onConfirm={async password => { await active.submit(password); changed(); }} />}
       {active?.kind === "return" && <ReturnDialog recordName={active.recordName ?? protocol.number} close={close} submit={async comment => { await active.submit(comment); changed(); }} />}
       {active?.kind === "amend" && <AmendmentDialog detail={detail} amendment={active.amendment} close={close} changed={changed} />}

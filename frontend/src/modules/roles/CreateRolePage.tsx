@@ -367,8 +367,27 @@ export function CreateRolePage() {
 
       <SignatureDialog
         open={signing}
+        stepName={t("create.stepName")}
+        confirmLabel={t("create.confirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={t("create.signatureMeaning", { name, count: checkedCodes.size, reason: reason.trim() })}
+        details={{
+          facts: (() => {
+            const added = withoutQaForbidden(Array.from(checkedCodes), baseType).sort();
+            return [
+              { label: t("create.reviewName"), value: name },
+              { label: t("create.reviewBaseType"), value: formatRoleName(baseType, undefined, t) },
+              {
+                label: t("create.permissionsAdded"),
+                value: added.length === 0
+                  ? t("create.noneSelected")
+                  : added.length <= 5
+                    ? added.join("\n")
+                    : t("detail.permissionsCount", { count: added.length })
+              }
+            ];
+          })(),
+          ...(reason.trim() ? { reason: { label: t("create.reasonLabel"), value: reason.trim() } } : {})
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={confirmSignature}
       />

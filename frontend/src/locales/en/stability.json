@@ -345,5 +345,17 @@
   "remove": "Remove",
   "copyPoint": "Copy, {{row}}",
   "removeEntry": "Remove, {{row}}",
-  "copyHelp": "A copied time point keeps the same months. Change them before saving."
+  "copyHelp": "A copied time point keeps the same months. Change them before saving.",
+  "signature": {
+    "discontinueConfirm": "Sign and discontinue",
+    "linkConfirm": "Sign and link",
+    "signAuthorConfirm": "Sign as author",
+    "approveConfirm": "Sign and approve",
+    "pullConfirm": "Sign and record pull",
+    "replaceConfirm": "Sign and replace",
+    "closeMissedConfirm": "Sign and close",
+    "conclusionConfirm": "Sign conclusion",
+    "approveReportConfirm": "Sign and approve report"
+  },
+  "sampleIdInternal": "Sample ID (internal)"
 }

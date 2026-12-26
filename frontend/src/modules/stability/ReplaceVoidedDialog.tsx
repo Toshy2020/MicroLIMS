@@ -6,7 +6,7 @@ import { formatLabCalendarDate } from "../../utils/formatDate";
 import type { Chamber, Pull, ReplaceVoidedInput } from "../../services/stabilityService";
 import { Choice, NumberField, StabilityForm } from "./StabilityFields";
 import type { Fact } from "./recordContext";
-import { factsText, RecordFacts } from "./recordContext";
+import { RecordFacts } from "./recordContext";
 
 // The reason becomes part of a deviation; the server refuses a longer one (Stability.ReasonTooLong), so the field stops at the same limit.
 const REASON_LIMIT = 3000;
@@ -32,7 +32,29 @@ export function ReplaceVoidedDialog({ protocolNumber, pull, facts, chambers, can
   const incomplete = !chamber || units === null || (late && !lateReason.trim()) || (expiryGate && !justification.trim());
   const statement = [late ? lateMeaning : null, expiryGate ? justificationMeaning : null].filter(Boolean).join(" ");
 
-  if (sign && chamber && units !== null) return <SignatureDialog open context={factsText(facts)}
+  const warningText = [
+    late ? t("lateReplacementWarning", { date: formatLabCalendarDate(pull.windowEnd) }) : null,
+    expiryGate ? t("calibrationSign") : null
+  ].filter(Boolean).join(" ");
+
+  if (sign && chamber && units !== null) return <SignatureDialog open
+    stepName={t("replaceVoided")}
+    confirmLabel={t("signature.replaceConfirm")}
+    details={{
+      facts: [
+        ...(protocolNumber ? [{ label: t("protocol"), value: protocolNumber }] : []),
+        ...facts,
+        { label: t("chamber"), value: `${chamber.code} · ${chamber.name}` },
+        { label: t("unitsTaken"), value: String(units) },
+        ...(late && expiryGate ? [{ label: t("justification"), value: justification.trim() }] : [])
+      ],
+      ...(late
+        ? { reason: { label: t("lateReason"), value: lateReason.trim() } }
+        : expiryGate
+          ? { reason: { label: t("justification"), value: justification.trim() } }
+          : {}),
+      ...(warningText ? { warning: warningText } : {})
+    }}
     meaningStatement={statement}
     onCancel={() => setSign(false)}
     onConfirm={password => onReplace({
@@ -72,7 +94,18 @@ export function CloseMissedDialog({ protocolNumber, facts, meaning, onClose, onC
   const { t } = useTranslation("stability");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState(false);
-  if (sign) return <SignatureDialog open focusCancel context={factsText(facts)} meaningStatement={meaning} onCancel={() => setSign(false)}
+  if (sign) return <SignatureDialog open focusCancel confirmColor="error"
+    stepName={t("closeMissedTitle")}
+    confirmLabel={t("signature.closeMissedConfirm")}
+    details={{
+      facts: [
+        ...(protocolNumber ? [{ label: t("protocol"), value: protocolNumber }] : []),
+        ...facts
+      ],
+      reason: { label: t("closeMissedReason"), value: reason.trim() },
+      warning: t("closeMissedHelp")
+    }}
+    meaningStatement={meaning} onCancel={() => setSign(false)}
     onConfirm={password => onConfirm(reason.trim(), password)} />;
   return <StabilityForm title={protocolNumber ? t("closeMissedTitleNamed", { number: protocolNumber }) : t("closeMissedTitle")} close={onClose} submitLabel={t("continue")} dirty={reason !== ""} disabled={!reason.trim()}
     submit={async () => setSign(true)}>

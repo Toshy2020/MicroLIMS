@@ -17,7 +17,7 @@ import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { EquipmentInventoryService } from "../services/EquipmentInventoryService";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import { UploadEquipmentDocumentDialog } from "./UploadEquipmentDocumentDialog";
-import { formatLabDate } from "../../../../utils/formatDate";
+import { formatLabCalendarDate, formatLabDate } from "../../../../utils/formatDate";
 import type {
   EquipmentDocument,
   EquipmentTaskResponse,
@@ -119,16 +119,6 @@ export function RecordCalibrationDialog({
 
   const selectedDoc = documents.find((d) => d.id.toString() === selectedDocId);
   const fileName = selectedDoc?.originalFileName ?? "";
-  const meaningKey = certificateNextDue
-    ? "equipment.recordCalibrationDialog.meaningStatementWithNextDue"
-    : "equipment.recordCalibrationDialog.meaningStatement";
-  const meaningParams = {
-    code: equipmentCode,
-    date: calibratedOn,
-    fileName,
-    nextDue: certificateNextDue
-  };
-  const context = t(meaningKey, meaningParams);
 
   const handleSignConfirm = async (password: string) => {
     const payload: RecordCalibrationRequest = {
@@ -243,8 +233,19 @@ export function RecordCalibrationDialog({
 
       <SignatureDialog
         open={open && signing}
+        stepName={t("signature.recordCalStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: [
+            ...(equipmentCode ? [{ label: t("signature.equipment"), value: equipmentCode }] : []),
+            ...(calibratedOn ? [{ label: t("signature.calibrationDate"), value: formatLabCalendarDate(calibratedOn) }] : []),
+            ...(fileName ? [{ label: t("signature.certificate"), value: fileName }] : []),
+            ...(certificateNextDue
+              ? [{ label: t("signature.nextDueDate"), value: formatLabCalendarDate(certificateNextDue) }]
+              : [])
+          ]
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={context}
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />

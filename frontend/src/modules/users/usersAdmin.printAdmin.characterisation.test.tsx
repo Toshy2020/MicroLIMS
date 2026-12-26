@@ -244,29 +244,32 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     expect(roleDialog.getByRole("button", { name: "Change Role" })).toHaveProperty("disabled", false);
     await ctx.user.click(roleDialog.getByRole("button", { name: "Change Role" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const sigDialog = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => {
       const meaningReq = ctx.gets.find((g) => g.url === "/signature-meanings");
       expect(meaningReq).toBeDefined();
       expect(meaningReq?.headers).toStrictEqual(BEARER_HEADERS);
     });
-    // Server statement in alert, separate from localized action context
+    // Server statement in Signature meaning card, separate from structured facts and reason
     await waitFor(() => {
-      const sig = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-      expect(sig.getByRole("alert").textContent).toBe("I confirm the change of this user's role.");
+      const sig = within(sigDialog());
+      expect(sig.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningI confirm the change of this user's role.");
     });
+    expect(within(sigDialog()).getByText("Jane Analyst (@janalyst)")).toBeTruthy();
+    expect(within(sigDialog()).getByText("Analyst → Reviewer")).toBeTruthy();
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" }))
+      within(sigDialog())
         .getByText(/Promoted to QC reviewer/)
         .closest('[role="alert"]')
     ).toBeNull();
 
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(sigDialog()).getByLabelText(/^Password/),
       "admin-sign-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(sigDialog()).getByRole("button", { name: "Sign and change role" })
     );
 
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
@@ -285,7 +288,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
 
     // Pending state: Sign disabled, dialog open, old role still rendered
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(sigDialog()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     const targetRow = screen.getByText("Jane Analyst").closest("tr") as HTMLElement;
     expect(within(targetRow).getByText("Analyst")).toBeTruthy();
@@ -297,7 +300,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     ]);
     ctx.pendingWrites[0](200, { data: {} });
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeNull());
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Change Role/ })).toBeNull());
     await waitFor(() => {
       const updatedRow = screen.getByText("Jane Analyst").closest("tr") as HTMLElement;
@@ -319,22 +322,23 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
       within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("button", { name: "Change Role" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const missingSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => expect(missingCtx.pendingMeanings).toHaveLength(1));
     expect(missingCtx.gets.find((g) => g.url === "/signature-meanings")?.headers).toStrictEqual(BEARER_HEADERS);
     missingCtx.pendingMeanings[0]({});
 
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
+      expect(within(missingSig()).getByRole("alert").textContent).toBe(
         "The recorded signature statement is unavailable. Close and reload before signing."
       );
     });
     await missingCtx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(missingSig()).getByLabelText(/^Password/),
       "admin-sign-pw"
     );
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(missingSig()).getByRole("button", { name: "Sign and change role" })
     ).toHaveProperty("disabled", true);
     expect(missingCtx.writes).toStrictEqual([]);
 
@@ -355,36 +359,36 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
       within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("button", { name: "Change Role" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
-        "I confirm the change of this user's role."
+      expect(within(missingSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI confirm the change of this user's role."
       );
     });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(missingSig()).getByLabelText(/^Password/),
       "wrong-or-refused"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(missingSig()).getByRole("button", { name: "Sign and change role" })
     );
 
     await waitFor(() => expect(ctx.pendingWrites).toHaveLength(1));
     ctx.pendingWrites[0](403, { message: refusalText });
 
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(refusalText);
+    await within(missingSig()).findByText(refusalText);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(missingSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(refusalText)
+      within(missingSig()).getByText(refusalText)
     ).toBeTruthy();
 
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Cancel" })
+      within(missingSig()).getByRole("button", { name: "Cancel" })
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeNull());
     expect(
       (
         within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("textbox", {

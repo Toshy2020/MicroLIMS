@@ -23,6 +23,7 @@ import { masterDataOptions } from "../../../services/masterDataOptions";
 import { ApprovedMediaListPage } from "../../inventory/approvedLists/ApprovedMediaListPage";
 import { PrintLabelsDialog } from "../../../components/labels/PrintLabelsDialog";
 import { usePostCreateLabelPrint } from "../../../components/labels/usePostCreateLabelPrint";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 const TABLE_KEY = "labConfig.mediaLots";
@@ -148,7 +149,7 @@ function MediaLotsContent({
   const [activeEvaluationId, setActiveEvaluationId] = useState<number | null>(null);
   const [auditLotId, setAuditLotId] = useState<number | null>(null);
   const [pendingDecision, setPendingDecision] = useState<{ lot: MediaLot; approved: boolean } | null>(null);
-  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected") : null);
+  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected:Media") : null);
   const [outOfStockLot, setOutOfStockLot] = useState<MediaLot | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
 
@@ -247,23 +248,15 @@ function MediaLotsContent({
 
   const confirmDecision = async (password: string) => {
     if (!pendingDecision) return;
-    try {
-      await MediaPreparationService.decideRelease(pendingDecision.lot.id, password, pendingDecision.approved);
-      onMessage({
-        text: pendingDecision.approved
-          ? t("media.page.releaseSuccess", { lotNumber: pendingDecision.lot.lotNumber })
-          : t("media.page.rejectSuccess", { lotNumber: pendingDecision.lot.lotNumber }),
-        ok: pendingDecision.approved
-      });
-      setPendingDecision(null);
-      await onReload();
-    } catch (e: unknown) {
-      const serverMessage =
-        typeof e === "object" && e !== null && "response" in e
-          ? (e as { response?: { data?: { message?: string } } }).response?.data?.message
-          : undefined;
-      onMessage({ text: serverMessage ?? t("media.page.releaseDecisionError"), ok: false });
-    }
+    await MediaPreparationService.decideRelease(pendingDecision.lot.id, password, pendingDecision.approved);
+    onMessage({
+      text: pendingDecision.approved
+        ? t("media.page.releaseSuccess", { lotNumber: pendingDecision.lot.lotNumber })
+        : t("media.page.rejectSuccess", { lotNumber: pendingDecision.lot.lotNumber }),
+      ok: pendingDecision.approved
+    });
+    setPendingDecision(null);
+    await onReload();
   };
 
   const handlePrepSuccess = async (newLot: MediaLot) => {
@@ -446,12 +439,22 @@ function MediaLotsContent({
       {pendingDecision && (
         <SignatureDialog
           open
+          stepName={pendingDecision.approved ? t("signature.approveMediaStep") : t("signature.rejectMediaStep")}
+          confirmLabel={pendingDecision.approved ? t("signature.signAndApprove") : t("signature.signAndReject")}
+          confirmColor={pendingDecision.approved ? "primary" : "error"}
+          details={{
+            facts: (() => {
+              const lot = pendingDecision.lot;
+              return [
+                { label: t("signature.lotNumber"), value: lot.lotNumber },
+                ...(lot.material?.materialName ? [{ label: t("signature.medium"), value: lot.material.materialName }] : []),
+                ...(lot.material?.batchNumber ? [{ label: t("signature.sourceBatch"), value: lot.material.batchNumber }] : []),
+                ...(lot.expiryDate ? [{ label: t("signature.expiryDate"), value: formatLabCalendarDate(lot.expiryDate) }] : []),
+                { label: t("signature.decision"), value: pendingDecision.approved ? t("signature.approve") : t("signature.reject") }
+              ];
+            })()
+          }}
           meaningStatement={meaning.text ?? ""}
-          context={
-            pendingDecision.approved
-              ? t("media.page.signature.releaseMeaning", { lotNumber: pendingDecision.lot.lotNumber })
-              : t("media.page.signature.rejectMeaning", { lotNumber: pendingDecision.lot.lotNumber })
-          }
           onCancel={() => setPendingDecision(null)}
           onConfirm={confirmDecision}
         />

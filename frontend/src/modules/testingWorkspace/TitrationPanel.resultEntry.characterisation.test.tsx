@@ -227,20 +227,18 @@ it("enforces due-titrant acknowledgement (10-500 chars), shows both server meani
   expect(screen.getByText(/Preview · Assay: mean 111\.80/)).toBeTruthy();
 
   await user.click(signBtn());
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe(
+    expect(sigDialog.getByText(
       "Server statement for titration result.; Server statement acknowledging the due titrant."
-    )
+    )).toBeTruthy()
   );
   expect(
-    sigDialog
-      .getByText("Your signature records the result and your acknowledgement of the due titrant.")
-      .closest('[role="alert"]')
-  ).toBeNull();
+    sigDialog.getByText("Your signature also records your acknowledgement of the due titrant.")
+  ).toBeTruthy();
 
   await user.type(sigDialog.getByLabelText(/^Password/), "titr-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -270,7 +268,7 @@ it("enforces due-titrant acknowledgement (10-500 chars), shows both server meani
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/99\.14 % \(server titration\)/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -284,7 +282,7 @@ it("enforces due-titrant acknowledgement (10-500 chars), shows both server meani
     });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   expect(await screen.findByText(/99\.14 % \(server titration\) \(WithinLimits\)/)).toBeTruthy();
   expect(screen.queryByText(/111\.80/)).toBeNull();
   expect(onRecorded).toHaveBeenCalledTimes(1);
@@ -306,14 +304,14 @@ it("GMP RISK (pinned): closes signature dialog on titration refusal, keeps due a
   await user.type(screen.getByRole("textbox", { name: "Rep 2 Titrant volume (mL)" }), "22.5");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sigDialog.getByRole("alert").textContent).toBe(
+    expect(sigDialog.getByText(
       "Server statement for titration result.; Server statement acknowledging the due titrant."
-    )
+    )).toBeTruthy()
   );
   await user.type(sigDialog.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -343,7 +341,7 @@ it("GMP RISK (pinned): closes signature dialog on titration refusal, keeps due a
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Titrant lot expired on server.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -352,7 +350,7 @@ it("GMP RISK (pinned): closes signature dialog on titration refusal, keeps due a
     responders[0](403, { message: "Titrant lot expired on server." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   await waitFor(() =>
     expect(screen.getAllByRole("alert").some(el => el.textContent === "Titrant lot expired on server.")).toBe(true)
   );
@@ -373,6 +371,6 @@ it("GMP RISK (pinned): closes signature dialog on titration refusal, keeps due a
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

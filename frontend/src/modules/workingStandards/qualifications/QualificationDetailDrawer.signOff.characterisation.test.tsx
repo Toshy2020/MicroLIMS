@@ -21,6 +21,17 @@ interface CapturedRequest {
   body: unknown;
 }
 
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification."
+  }))
+}));
+
+// A signing window is named by its heading and the step; return-to-draft by the step alone.
+const named = (title: string) => new RegExp(`^(Electronic signature\\s*)?${title}$`);
+
 const originalAdapter = apiClient.defaults.adapter;
 
 afterEach(() => {
@@ -255,8 +266,7 @@ const SIGNED_SIGN_OFF_CASES: SignOffCase[] = [
     triggerButton: "Review",
     dialogTitle: "Review Qualification WSQ-311",
     confirmLabel: "Sign & Review",
-    meaning:
-      "I confirm that I have reviewed this working standard qualification record and verified the analytical results.",
+    meaning: "I have reviewed the test data and confirm it is complete and accurate.",
     signed: true,
     reasonInput: undefined,
     commentInput: "  Verified peaks  ",
@@ -278,7 +288,7 @@ const SIGNED_SIGN_OFF_CASES: SignOffCase[] = [
     dialogTitle: "Approve Qualification WSQ-312",
     confirmLabel: "Sign & Approve",
     meaning:
-      "I approve this working standard qualification and release the standard for analytical testing use.",
+      "I approve this working standard qualification and release the standard for analytical testing.",
     signed: true,
     reasonInput: undefined,
     commentInput: "   ",
@@ -300,8 +310,7 @@ const SIGNED_SIGN_OFF_CASES: SignOffCase[] = [
     triggerButton: "Reject",
     dialogTitle: "Reject Qualification WSQ-313",
     confirmLabel: "Sign & Reject",
-    meaning:
-      "I am rejecting this working standard qualification. A detailed justification is required.",
+    meaning: "I reject this working standard qualification.",
     signed: true,
     reasonInput: "  Failed RSD  ",
     commentInput: undefined,
@@ -323,8 +332,7 @@ const SIGNED_SIGN_OFF_CASES: SignOffCase[] = [
     triggerButton: "Reject",
     dialogTitle: "Reject Qualification WSQ-314",
     confirmLabel: "Sign & Reject",
-    meaning:
-      "I am rejecting this working standard qualification. A detailed justification is required.",
+    meaning: "I reject this working standard qualification.",
     signed: true,
     reasonInput: "  Out of spec  ",
     commentInput: undefined,
@@ -371,20 +379,20 @@ async function runSignOffCase(c: SignOffCase) {
 
   await user.click(screen.getByRole("button", { name: c.triggerButton }));
 
-  const dialogEl = await screen.findByRole("dialog", { name: c.dialogTitle });
+  const dialogEl = await screen.findByRole("dialog", { name: named(c.dialogTitle) });
   const dialog = within(dialogEl);
 
   if (c.signed) {
-    // GMP DEFECT (pinned): meaning comes from client i18n (G2/G14), not GET /signature-meanings.
-    expect(dialog.getByText(c.meaning).closest('[role="alert"]')).toBeTruthy();
+    // The sentence is the server's, the same one history shows.
+    expect(await dialog.findByText(c.meaning)).toBeTruthy();
   } else {
     expect(dialog.getByText(c.meaning).closest('[role="alert"]')).toBeTruthy();
   }
   expect(getUrls).toEqual([`/working-standards/qualifications/${c.id}`]);
 
-  // Signer identity shows fullName and raw role ("SectionHead", not formatted).
+  // Signer identity shows the full name and the readable role.
   expect(dialog.getByText("Nadia Head")).toBeTruthy();
-  expect(dialog.getByText("SectionHead")).toBeTruthy();
+  expect(dialog.getByText("Section Head")).toBeTruthy();
 
   if (c.reasonInput !== undefined) {
     await user.type(dialog.getByLabelText(/^Reason \/ Justification/), c.reasonInput);
@@ -410,9 +418,9 @@ async function runSignOffCase(c: SignOffCase) {
   // GMP RISK (pinned): missing If-Match header despite qualification dto.version=19.
   expect(requests[0].headers["If-Match"]).toBeUndefined();
 
-  // Pending state: no optimistic update, dialog stays open, Processing... & Cancel disabled.
-  expect(screen.getByRole("dialog", { name: c.dialogTitle })).toBeTruthy();
-  expect(dialog.getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
+  // Pending state: no optimistic update, dialog stays open, the submit and Cancel buttons disabled.
+  expect(screen.getByRole("dialog", { name: named(c.dialogTitle) })).toBeTruthy();
+  expect(dialog.getByRole("button", { name: c.signed ? "Signing..." : "Processing..." })).toHaveProperty("disabled", true);
   expect(dialog.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
   expect(onUpdated).not.toHaveBeenCalled();
   expect(screen.getByText(c.initialStatus)).toBeTruthy();
@@ -421,7 +429,7 @@ async function runSignOffCase(c: SignOffCase) {
   writes[0](200, { data: serverDto });
 
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: c.dialogTitle })).toBeNull()
+    expect(screen.queryByRole("dialog", { name: named(c.dialogTitle) })).toBeNull()
   );
   expect(onUpdated).toHaveBeenCalledTimes(1);
   expect(onUpdated).toHaveBeenCalledWith(serverDto);
@@ -462,13 +470,13 @@ describe("QualificationDetailDrawer working-standard sign-off (row 46)", () => {
   );
 
   it.each(SIGNED_SIGN_OFF_CASES)(
-    "$action: pins exact request (GMP RISK (pinned): no If-Match), GMP DEFECT (pinned): client-i18n meaning (G2/G14), GMP QUESTION: raw role instead of formatRoleName, pending state, and server DTO update",
+    "$action: pins exact request (GMP RISK (pinned): no If-Match), server sentence, readable role, pending state, and server DTO update",
     async (c) => {
       await runSignOffCase(c);
     }
   );
 
-  it("returnQualification: pins reason-only request without password (GMP RISK (pinned): no If-Match), GMP QUESTION: raw role instead of formatRoleName, pending state, and server DTO update", async () => {
+  it("returnQualification: pins reason-only request without password (GMP RISK (pinned): no If-Match), readable role, pending state, and server DTO update", async () => {
     await runSignOffCase(RETURN_SIGN_OFF_CASE);
   });
 
@@ -542,7 +550,7 @@ describe("QualificationDetailDrawer working-standard sign-off (row 46)", () => {
       expect(await screen.findByText(`WSQ-${id}`)).toBeTruthy();
 
       await user.click(screen.getByRole("button", { name: triggerButton }));
-      const dialog = within(await screen.findByRole("dialog", { name: dialogTitle }));
+      const dialog = within(await screen.findByRole("dialog", { name: named(dialogTitle) }));
       const confirm = () => dialog.getByRole("button", { name: confirmLabel });
 
       if (signed) {
@@ -645,8 +653,8 @@ describe("QualificationDetailDrawer working-standard sign-off (row 46)", () => {
       expect(await screen.findByText(`WSQ-${c.id}`)).toBeTruthy();
 
       await user.click(screen.getByRole("button", { name: c.triggerButton }));
-      const getDialog = () => within(screen.getByRole("dialog", { name: c.dialogTitle }));
-      await screen.findByRole("dialog", { name: c.dialogTitle });
+      const getDialog = () => within(screen.getByRole("dialog", { name: named(c.dialogTitle) }));
+      await screen.findByRole("dialog", { name: named(c.dialogTitle) });
 
       const textLabel = c.fieldKind === "comment" ? /^Comment \(optional\)/ : /^Reason \/ Justification/;
       await user.type(getDialog().getByLabelText(textLabel), c.enteredText);

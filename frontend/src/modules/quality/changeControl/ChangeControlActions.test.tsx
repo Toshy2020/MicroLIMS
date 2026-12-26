@@ -82,9 +82,9 @@ function changeControl(status: ChangeControlStatus, overrides: Partial<QualityCh
 
 const task = (overrides = {}) => actionDetail({ id: 31, kind: "ChangeTask", description: "Update the SOP", responsibleUserId: 7, dueDate: "2027-01-20", ...overrides });
 
-async function signWith(user: ReturnType<typeof userEvent.setup>, password: string) {
+async function signWith(user: ReturnType<typeof userEvent.setup>, password: string, buttonName: string | RegExp = /Sign/i) {
   await user.type(await screen.findByLabelText(/^Password/), password);
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(within(screen.getByRole("dialog", { name: /Electronic signature/i })).getByRole("button", { name: buttonName }));
 }
 
 describe("ChangeControlActions", () => {
@@ -224,14 +224,16 @@ describe("ChangeControlActions", () => {
       const group = await screen.findByRole("group", { name: "Is revalidation needed?" });
       await waitFor(() => expect((within(group).getByRole("radio", { name: "No" }) as HTMLInputElement).checked).toBe(true));
       await user.click(screen.getByRole("button", { name: "Sign impact assessment" }));
-      const dialog = await screen.findByRole("dialog", { name: /sign/i });
-      expect(within(dialog).getByText("Change impact assessed")).toBeTruthy();
-      await signWith(user, "wrong");
+      const dialog = await screen.findByRole("dialog", { name: /Electronic signature/i });
+      expect(await within(dialog).findByText("I have assessed the impact of this change.")).toBeTruthy();
+      expect(within(dialog).getByText("CC-2026-0002")).toBeTruthy();
+      expect(within(dialog).getByText("Two incubators move rooms")).toBeTruthy();
+      await signWith(user, "wrong", "Sign and submit assessment");
       expect(await screen.findByText("The password is incorrect.")).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
 
       await user.type(screen.getByLabelText(/^Password/), "right");
-      await user.click(screen.getByRole("button", { name: "Sign" }));
+      await user.click(within(dialog).getByRole("button", { name: "Sign and submit assessment" }));
       await waitFor(() => {
         expect(http.post).toHaveBeenLastCalledWith("/quality/change-controls/1/sign-assessment", { password: "right" }, versionHeader(3));
       });
@@ -272,10 +274,11 @@ describe("ChangeControlActions", () => {
       const confirm = await screen.findByRole("alertdialog");
       await waitFor(() => expect(document.activeElement).toBe(within(confirm).getByRole("button", { name: "Cancel" })));
       await user.click(within(confirm).getByRole("button", { name: "Reject" }));
-      const dialog = await screen.findByRole("dialog", { name: /sign/i });
-      expect(within(dialog).getByText("Change control rejected")).toBeTruthy();
-      await user.type(screen.getByLabelText("Reason for rejecting"), "No validation plan");
-      await signWith(user, "pw");
+      const dialog = await screen.findByRole("dialog", { name: /Electronic signature/i });
+      expect(await within(dialog).findByText("I reject this change.")).toBeTruthy();
+      expect(within(dialog).getByText("CC-2026-0002")).toBeTruthy();
+      await user.type(screen.getByLabelText(/^Reason for rejecting/), "No validation plan");
+      await signWith(user, "pw", "Sign and reject");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(
@@ -297,8 +300,8 @@ describe("ChangeControlActions", () => {
       });
 
       await user.click(screen.getByRole("button", { name: "Approve and sign" }));
-      expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("Change control approved")).toBeTruthy();
-      await signWith(user, "pw");
+      expect(await within(await screen.findByRole("dialog", { name: /Electronic signature/i })).findByText("I approve this change.")).toBeTruthy();
+      await signWith(user, "pw", "Sign and approve");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith("/quality/change-controls/1/approve", { password: "pw" }, versionHeader(3));
@@ -421,8 +424,8 @@ describe("ChangeControlActions", () => {
       await user.type(screen.getByLabelText(/^Post-change review/), "Both incubators qualified");
       await user.type(screen.getByLabelText(/^Why affected records were not changed/), "The limits did not move");
       await user.click(screen.getByRole("button", { name: "Close and sign" }));
-      expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("Quality record closed")).toBeTruthy();
-      await signWith(user, "pw");
+      expect(await within(await screen.findByRole("dialog", { name: /Electronic signature/i })).findByText("I close this quality record.")).toBeTruthy();
+      await signWith(user, "pw", "Sign and close");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(
@@ -448,7 +451,7 @@ describe("ChangeControlActions", () => {
 
       await user.type(screen.getByLabelText(/^Post-change review/), "Done");
       await user.click(screen.getByRole("button", { name: "Close and sign" }));
-      await signWith(user, "pw");
+      await signWith(user, "pw", "Sign and close");
 
       expect(
         await screen.findByText("Record a justification for affected records that were not changed.")
@@ -458,7 +461,7 @@ describe("ChangeControlActions", () => {
         { postChangeReview: "Done", unchangedJustification: null, password: "pw" },
         versionHeader(3)
       );
-      expect(screen.getByRole("dialog", { name: /sign/i })).toBeTruthy();
+      expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
     });
 
@@ -477,8 +480,8 @@ describe("ChangeControlActions", () => {
 
       await user.click(screen.getByRole("button", { name: "Cancel record" }));
       await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel record" }));
-      await user.type(await screen.findByLabelText("Reason for cancelling"), "Project dropped");
-      await signWith(user, "pw");
+      await user.type(await screen.findByLabelText(/^Reason for cancelling/), "Project dropped");
+      await signWith(user, "pw", "Sign and cancel record");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(

@@ -150,11 +150,15 @@ async function completeWizard(user: ReturnType<typeof userEvent.setup>) {
   const signStepBtn = await screen.findByRole("button", { name: "Sign & Complete Preparation" });
   await user.click(signStepBtn);
 
-  expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I confirm that this solution was prepared according to the approved recipe and that all listed lot quantities were consumed.").closest('[role="alert"]')).toBeNull();
-  const passwordInput = await screen.findByLabelText(/Password/i);
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Complete solution preparation$/ });
+  expect(dialog.textContent).toContain("Recorded PreparationConfirmed");
+  expect(dialog.textContent).toContain("Phosphate Buffer pH 6.8");
+  expect(dialog.textContent).toContain("1000 mL");
+  expect(dialog.textContent).toContain("AMX-01");
+  expect(dialog.textContent).not.toContain("I confirm that this solution was prepared");
+  const passwordInput = await screen.findByLabelText(/^Password/i);
   await user.type(passwordInput, "secret123");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and complete" }));
 }
 
 describe("PreparationWizardPage label printing offer", () => {

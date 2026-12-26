@@ -211,6 +211,19 @@ export function ChangeControlAssessmentForm({ record, permissions, currentUserId
         <SignStepDialog
           open={signing}
           meaning="ChangeImpactAssessed"
+          recordNumber={record.number}
+          recordTitle={record.title}
+          step={t("steps.changeControl.assessment.title")}
+          confirmLabel={t("steps.changeControl.assessment.signConfirm")}
+          facts={[
+            { label: t("steps.changeControl.assessment.tasks"), value: String(savedTasks.length) },
+            ...(record.changeControl?.affected?.length
+              ? [{ label: t("steps.changeControl.affected.title"), value: String(record.changeControl.affected.length) }]
+              : [])
+          ]}
+          reason={record.changeControl?.impactSummary?.trim()
+            ? { label: t("steps.changeControl.assessment.summary"), value: record.changeControl.impactSummary.trim() }
+            : undefined}
           onCancel={() => setSigning(false)}
           onSign={async (password) => {
             await qualityService.signChangeControlAssessment(record.id, { password }, record.version);

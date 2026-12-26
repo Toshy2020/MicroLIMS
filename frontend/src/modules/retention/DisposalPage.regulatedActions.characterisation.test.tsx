@@ -408,13 +408,13 @@ it("request disposal enforces required reason, checks server meaning & password 
   expect(screen.getByRole("button", { name: "Sign disposal request" })).toHaveProperty("disabled", false);
   await user.click(screen.getByRole("button", { name: "Sign disposal request" }));
 
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Disposal requested (server)");
+  const sig = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
+  expect(sig.getByText("Disposal requested (server)")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("pasted-pass");
   expect(sig.getByLabelText(/^Password/)).toHaveProperty("value", "pasted-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -436,7 +436,7 @@ it("request disposal enforces required reason, checks server meaning & password 
   expect(net.requests).toHaveLength(1);
 
   await user.type(sig.getByLabelText(/^Password/), "good-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
@@ -448,7 +448,7 @@ it("request disposal enforces required reason, checks server meaning & password 
   const requestedDetail = makeDetail({ ...requestedSummary, requestedByUserId: 7 });
   net.setDetail(requestedDetail);
   net.pending[1].resolve(200, { data: requestedDetail });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull());
   expect(await screen.findByText("Req User")).toBeTruthy();
   expect(screen.getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal requested (server)")).toBeTruthy();
@@ -461,10 +461,10 @@ it("request disposal and approve disposal block Sign when server signature meani
   await screen.findByRole("heading", { name: "DR-2026-0001" });
   await user.type(screen.getByLabelText(/Request reason/i), "ready");
   await user.click(screen.getByRole("button", { name: "Sign disposal request" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig1.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
+  const sig1 = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
+  expect(sig1.getByText("The recorded signature statement is unavailable. Close and reload before signing.")).toBeTruthy();
   await user.type(sig1.getByLabelText(/^Password/), "secret");
-  expect(sig1.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig1.getByRole("button", { name: /^Sign and (request|approve) \(/ })).toHaveProperty("disabled", true);
   expect(net1.requests).toHaveLength(0);
   unmount();
 
@@ -476,10 +476,10 @@ it("request disposal and approve disposal block Sign when server signature meani
   await screen.findByRole("heading", { name: "DR-2026-0001" });
   await user.type(screen.getByLabelText(/Approval reason/i), "ok");
   await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig2.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
+  const sig2 = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
+  expect(sig2.getByText("The recorded signature statement is unavailable. Close and reload before signing.")).toBeTruthy();
   await user.type(sig2.getByLabelText(/^Password/), "secret");
-  expect(sig2.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig2.getByRole("button", { name: /^Sign and (request|approve) \(/ })).toHaveProperty("disabled", true);
   expect(net2.requests).toHaveLength(0);
 });
 
@@ -522,14 +522,14 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
   expect(screen.getByRole("button", { name: /^Approve disposal/u })).toHaveProperty("disabled", false);
 
   await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
   expect(document.activeElement).toBe(sig.getByRole("button", { name: "Cancel" }));
-  expect(sig.getByRole("alert").textContent).toBe("Disposal approved (server)");
+  expect(sig.getByText("Disposal approved (server)")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("qa-pass");
   expect(sig.getByLabelText(/^Password/)).toHaveProperty("value", "qa-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -561,15 +561,15 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
   await user.click(await screen.findByRole("checkbox", { name: /Mark RS-2026-00010 for removal/i }));
   await user.type(await screen.findByLabelText(/Removal reason for RS-2026-00010/i), "damaged  ");
   await user.click(screen.getByRole("button", { name: /^Approve disposal/u }));
-  const sigIndep = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigIndep = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
   await user.type(sigIndep.getByLabelText(/^Password/), "qa-bad");
-  await user.click(sigIndep.getByRole("button", { name: "Sign" }));
+  await user.click(sigIndep.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(1));
   netIndep.pending[0].resolve(400, { message: "Invalid signing password." });
   expect(await sigIndep.findByText("Invalid signing password.")).toBeTruthy();
 
   await user.type(sigIndep.getByLabelText(/^Password/), "qa-pass-2");
-  await user.click(sigIndep.getByRole("button", { name: "Sign" }));
+  await user.click(sigIndep.getByRole("button", { name: /^Sign and (request|approve) \(/ }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(2));
   expect(netIndep.requests[1]).toStrictEqual({
     method: "post",
@@ -601,7 +601,7 @@ it("approve disposal exercises same-actor SoD via stale display + authoritative 
   };
   netIndep.setDetail(approvedWithRemoval);
   netIndep.pending[1].resolve(200, { data: approvedWithRemoval });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull());
   expect(await screen.findByText("QA User")).toBeTruthy();
   expect(screen.getByText("02 Jul 2026, 00:05:00 UTC")).toBeTruthy();
   expect(screen.getByText("Disposal approved (server)")).toBeTruthy();

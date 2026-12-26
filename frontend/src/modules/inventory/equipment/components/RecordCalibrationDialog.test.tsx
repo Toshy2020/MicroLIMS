@@ -151,20 +151,19 @@ describe("RecordCalibrationDialog", () => {
     fireEvent.click(continueBtn);
 
     // SignatureDialog is shown
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Calibration recorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText(
-        "I confirm the calibration of EQ-001 on 2026-04-14 is recorded with certificate cert_2026.pdf."
-      )
-    ).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Record calibration$/ });
+    expect(dialog.textContent).toContain("Calibration recorded");
+    expect(dialog.textContent).toContain("EQ-001");
+    expect(dialog.textContent).toContain("14 Apr 2026");
+    expect(dialog.textContent).toContain("cert_2026.pdf");
+    expect(dialog.textContent).not.toContain("I confirm the calibration of EQ-001");
 
     // Fill password in SignatureDialog
     const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
     await user.type(passwordInput, "ValidPassword123!");
 
-    const signBtn = screen.getByRole("button", { name: "Sign" });
+    const signBtn = screen.getByRole("button", { name: "Sign and record" });
     await user.click(signBtn);
 
     await waitFor(() => {
@@ -208,12 +207,12 @@ describe("RecordCalibrationDialog", () => {
     const continueBtn = screen.getByRole("button", { name: /Continue to sign/i });
     fireEvent.click(continueBtn);
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Calibration recorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText(
-        "I confirm the calibration of EQ-001 on 2026-04-14 is recorded with certificate cert_2026.pdf, next due 2027-04-14."
-      )
-    ).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Record calibration$/ });
+    expect(dialog.textContent).toContain("Calibration recorded");
+    expect(dialog.textContent).toContain("EQ-001");
+    expect(dialog.textContent).toContain("14 Apr 2026");
+    expect(dialog.textContent).toContain("cert_2026.pdf");
+    expect(dialog.textContent).toContain("14 Apr 2027");
+    expect(dialog.textContent).not.toContain("I confirm the calibration of EQ-001");
   });
 });

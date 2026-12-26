@@ -754,7 +754,7 @@ export function SelectedMediaLotWorkspace({
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                       {t("media.selectedLotWorkspace.signedByOn", {
-                        meaning: sig.meaning,
+                        meaning: sig.meaningText,
                         username: sig.username,
                         date: formatDateTimeDDMMYY(sig.signedAt)
                       })}

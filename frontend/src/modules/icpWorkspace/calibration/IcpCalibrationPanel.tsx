@@ -328,8 +328,36 @@ export function IcpCalibrationPanel({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signOpen}
+        stepName={t("signature.confirmCalStep")}
+        confirmLabel={t("signature.signAndConfirm")}
+        details={{
+          facts: (() => {
+            const elements = cal?.elements ?? [];
+            const currentCalReports = (run.evidence ?? []).filter(
+              (e) => e.context === "Calibration" && e.kind === "CalibrationReport" && e.isCurrent
+            ).length;
+            return [
+              ...(run.code ? [{ label: t("signature.run"), value: run.code }] : []),
+              ...(cal?.code ? [{ label: t("signature.calibration"), value: cal.code }] : []),
+              ...(run.equipmentCode || run.equipmentName
+                ? [{ label: t("signature.equipment"), value: [run.equipmentCode, run.equipmentName].filter(Boolean).join(": ") }]
+                : []),
+              ...(cal?.calibrationStandardLotLabel
+                ? [{ label: t("signature.standardLot"), value: cal.calibrationStandardLotLabel }]
+                : []),
+              ...(elements.length > 0
+                ? [{
+                    label: t("signature.elements"),
+                    value: elements.length <= 4
+                      ? elements.map((e) => (e.correlationR != null ? `${e.symbol} (${e.correlationR})` : e.symbol)).join(", ")
+                      : String(elements.length)
+                  }]
+                : []),
+              { label: t("signature.calibrationReports"), value: String(currentCalReports) }
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("calibration.panel.signatureMeaning")}
         showComment={true}
         comment={signComment}
         onCommentChange={setSignComment}

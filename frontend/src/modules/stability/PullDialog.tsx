@@ -6,7 +6,7 @@ import { SignatureDialog } from "../../components/SignatureDialog";
 import type { Chamber, Pull, PullInput } from "../../services/stabilityService";
 import { Choice, NumberField, StabilityForm, Status } from "./StabilityFields";
 import type { Fact } from "./recordContext";
-import { factsText, RecordFacts } from "./recordContext";
+import { RecordFacts } from "./recordContext";
 
 export function PullDialog({ protocolNumber, pull, facts, chambers, justificationMeaning, canJustify, onPull, onClose }: {
   protocolNumber?: string; pull: Pull; facts: Fact[]; chambers: Chamber[]; justificationMeaning: string; canJustify: boolean;
@@ -32,7 +32,18 @@ export function PullDialog({ protocolNumber, pull, facts, chambers, justificatio
     </Stack>
   </AppDialog>;
 
-  if (sign && chamber && units !== null) return <SignatureDialog open focusCancel context={factsText(facts)}
+  if (sign && chamber && units !== null) return <SignatureDialog open focusCancel
+    stepName={t("recordPull")}
+    confirmLabel={t("signature.pullConfirm")}
+    details={{
+      facts: [
+        ...(protocolNumber ? [{ label: t("protocol"), value: protocolNumber }] : []),
+        ...facts,
+        { label: t("chamber"), value: `${chamber.code} · ${chamber.name}` },
+        { label: t("unitsTaken"), value: String(units) }
+      ],
+      warning: t("calibrationSign")
+    }}
     meaningStatement={justificationMeaning}
     showComment commentRequired comment={justification} commentLabel={t("justification")} onCommentChange={setJustification}
     onCancel={() => setSign(false)} onConfirm={password => onPull({ equipmentId: chamber.id, unitsTaken: units, justification, password })} />;

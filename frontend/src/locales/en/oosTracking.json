@@ -75,8 +75,7 @@
     "causeDescriptionLabel": "Cause Description",
     "signButton": "Sign Phase I",
     "signedBy": "Signed by {{name}} on {{date}}",
-    "errorConfirmedRequiresCause": "Select an assignable cause category (not \"No cause found\") and enter a description to confirm laboratory error.",
-    "meaningStatement": "Phase I concluded"
+    "errorConfirmedRequiresCause": "Select an assignable cause category (not \"No cause found\") and enter a description to confirm laboratory error."
   },
   "checklist": {
     "empty": "No checklist items configured for this phase.",
@@ -172,12 +171,9 @@
     "concludeRetestMissingHint": "Enter a conclusion summary to sign.",
     "signCloseExcursion": "Sign & Close Excursion",
     "excursionMissingHint": "Select a cause category, enter a cause description, and describe the action taken to sign.",
-    "concludedMeaning": "Investigation concluded",
-    "excursionMeaning": "Excursion review closed",
     "reopenButton": "Reopen Investigation",
     "reopenTitle": "Reopen Investigation",
     "reopenReasonLabel": "Reason for Reopening",
-    "reopenMeaning": "Investigation reopened",
     "reopeningsTitle": "Reopening History",
     "previousConclusion": "Previous conclusion: {{conclusion}}",
     "reopenedBy": "Reopened by {{name}} on {{date}}"
@@ -403,5 +399,24 @@
     "voidSubmit": "Void document",
     "voidIntro": "A voided document stays in the list with its file and your reason, marked Voided. This cannot be undone.",
     "voidReason": "Reason for voiding"
+  },
+  "signature": {
+    "investigation": "Investigation",
+    "item": "Item",
+    "tests": "Tests",
+    "revision": "Revision",
+    "retestCount": "Number of retests",
+    "analyst": "Assigned analyst",
+    "previousConclusion": "Previous conclusion",
+    "phaseOneStep": "Conclude Phase I",
+    "phaseOneConfirm": "Sign Phase I",
+    "retestPlanStep": "Approve retest plan",
+    "retestPlanConfirm": "Sign and approve",
+    "concludeStep": "Conclude investigation",
+    "concludeConfirm": "Sign and conclude",
+    "excursionStep": "Close excursion review",
+    "excursionConfirm": "Sign and close",
+    "reopenStep": "Reopen investigation",
+    "reopenConfirm": "Sign and reopen"
   }
 }

@@ -16,7 +16,9 @@ import { ReceiveService } from "../services/ReceiveService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { DateField } from "../../../components/DateField";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { Trans } from "react-i18next";
 import { FieldHint, describedByWithHint, hintDescribedBy } from "../../../components/FieldHint";
@@ -55,9 +57,6 @@ interface FormState {
 }
 
 const PRODUCT_LIKE = ["FinishedProduct", "RawMaterial", "PackagingMaterial"];
-
-// The statement the backend records for SignatureMeaning.SampleCorrected.
-const MEANING_STATEMENT = "I confirm these corrections to the sample record are accurate and justified.";
 
 // The item / location field for each category - it decides the sample's tests.
 function locationFieldFor(category: string): { key: "item" | "waterDepartment" | "department" | "machine"; load: () => Promise<LookupOption[]> } | null {
@@ -112,6 +111,7 @@ export function EditSampleDetailsDialog({ open, sample, onClose, onSuccess }: Pr
   const [mfgIncomplete, setMfgIncomplete] = useState(false);
   const [expIncomplete, setExpIncomplete] = useState(false);
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(open && signing ? "SampleCorrected" : null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [causes, setCauses] = useState<LookupOption[]>([]);
   const [samplers, setSamplers] = useState<LookupOption[]>([]);
@@ -259,6 +259,50 @@ export function EditSampleDetailsDialog({ open, sample, onClose, onSuccess }: Pr
     onSuccess();
     onClose();
   };
+
+  const formatStorageLabel = (val?: string | null) =>
+    val === "RoomTemperature" ? t("editSample.roomTemperature") : val === "Refrigerator" ? t("editSample.refrigerator") : (val ?? "");
+  const formatDateFact = (val?: string | null) => (val ? formatLabCalendarDate(val) : "");
+  const fieldChanges = (() => {
+    const empty = t("editSample.emptyValue");
+    const list: { label: string; value: string }[] = [];
+    const addChange = (label: string, before: string, after: string) => {
+      if (before !== after) list.push({ label, value: t("editSample.changeArrow", { from: before || empty, to: after || empty }) });
+    };
+    if (locationField && locationChanged) {
+      const oldName = locationOptions.find((o) => o.id === originalLocationId)?.name ?? "";
+      const newName = locationOptions.find((o) => o.id === form.locationId)?.name ?? "";
+      addChange(t(`editSample.locationFields.${locationField.key}`), oldName, newName);
+    }
+    if (isProductLike) addChange(t("editSample.batchNumber"), (sample.batchNumber ?? "").trim(), form.batchNumber.trim());
+    if (showGrade) addChange(t("editSample.grade"), sample.grade ?? "", form.grade);
+    addChange(t("editSample.controlNumber"), (sample.controlNumber ?? "").trim(), form.controlNumber.trim());
+    if (form.causeOfTestingId !== "" && Number(form.causeOfTestingId) !== sample.causeOfTestingId) {
+      const oldCause = causeOptions.find((c) => c.id === sample.causeOfTestingId)?.name ?? sample.causeOfTesting ?? "";
+      const newCause = causeOptions.find((c) => c.id === Number(form.causeOfTestingId))?.name ?? "";
+      addChange(t("editSample.causeOfTesting"), oldCause, newCause);
+    }
+    addChange(t("editSample.sampledBy"), (sample.sampledBy ?? "").trim(), form.sampledBy.trim());
+    if (isProductLike || isWater) addChange(t("editSample.sampleQuantity"), (sample.sampleQuantity ?? "").trim(), form.sampleQuantity.trim());
+    if (category === "FinishedProduct") addChange(t("editSample.productionStage"), (sample.productionStage ?? "").trim(), form.productionStage.trim());
+    if (isProductLike) {
+      const oldMfg = toDateInput(sample.mfgDate);
+      const oldExp = toDateInput(sample.expDate);
+      if (oldMfg !== form.mfgDate) addChange(t("editSample.mfgDate"), formatDateFact(oldMfg), formatDateFact(form.mfgDate));
+      if (oldExp !== form.expDate) addChange(t("editSample.expDate"), formatDateFact(oldExp), formatDateFact(form.expDate));
+    }
+    if (isAfterCleaning) {
+      addChange(t("editSample.previousProduct"), (sample.previousProductName ?? "").trim(), form.previousProductName.trim());
+      addChange(t("editSample.previousProductBatchNumber"), (sample.previousProductBatchNumber ?? "").trim(), form.previousProductBatchNumber.trim());
+    }
+    if (isWater && (sample.storageCondition || form.storageCondition || sample.storageTimeHours != null || form.storageTimeHours !== "")) {
+      addChange(t("editSample.storageCondition"), formatStorageLabel(sample.storageCondition), formatStorageLabel(form.storageCondition));
+      const newHours = form.storageCondition === "Refrigerator" ? form.storageTimeHours.trim() : "";
+      const oldHours = sample.storageTimeHours != null ? String(sample.storageTimeHours) : "";
+      addChange(t("editSample.storageTimeHours"), oldHours, newHours);
+    }
+    return list;
+  })();
 
   return (
     <>
@@ -585,7 +629,22 @@ export function EditSampleDetailsDialog({ open, sample, onClose, onSuccess }: Pr
 
       <SignatureDialog
         open={signing}
-        meaningStatement={MEANING_STATEMENT}
+        stepName={t("editSample.signatureStepName")}
+        confirmLabel={t("editSample.signatureConfirmLabel")}
+        details={{
+          facts: [
+            { label: t("editSample.sampleFact"), value: sample.referenceNumber },
+            ...(sample.displayName ? [{ label: t("editSample.itemFact"), value: sample.displayName }] : []),
+            ...(fieldChanges.length <= 6
+              ? fieldChanges
+              : [{ label: t("editSample.changedFieldsCount"), value: String(fieldChanges.length) }])
+          ],
+          reason: { label: t("editSample.reasonForCorrection"), value: reason.trim() },
+          warning: locationChanged && locationField
+            ? t("editSample.locationChangedWarning", { location: t(`editSample.locationFieldsLower.${locationField.key}`) })
+            : undefined
+        }}
+        meaningStatement={meaning.text ?? ""}
         meaningStatementTranslation={t("editSample.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}

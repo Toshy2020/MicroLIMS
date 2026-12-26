@@ -224,7 +224,8 @@
     "allowed": ". Allowed {{min}} to {{max}}.",
     "emailListHelper": "One address per line, or separated by commas.",
     "testAlertDescription": "Sends a clearly labelled test message to the configured critical-alert recipients.",
-    "signatureMeaning": "I am changing the system setting {{key}} from {{oldValue}} to {{newValue}}. Reason: {{reason}}",
+    "changeLabel": "Change",
+    "confirmLabel": "Sign and save setting",
     "historyRegion": "Setting history",
     "noHistory": "No changes recorded. The value has never been changed here.",
     "historyError": "Could not load the change history.",
@@ -258,6 +259,7 @@
     "signedByLine": "{{name}}, {{date}}",
     "notSigned": "Not signed",
     "since": "since {{date}}",
+    "factAccounts": "Accounts",
     "factGenerated": "Generated",
     "factDormant": "Dormant threshold",
     "factDormantValue": "{{days}} days",
@@ -312,7 +314,6 @@
     "findingFor": "Finding for {{username}}",
     "recordFinding": "Record finding",
     "noteHelper": "Describe the change; it is made in Users or Roles with its own reason and signature.",
-    "signatureMeaning": "I have reviewed this access review report and its findings and attest to the conclusion below.",
     "conclusion": "Conclusion"
   },
   "testAction": {
@@ -362,9 +363,10 @@
     "saveText": "Save message and banner",
     "dialogOn": "Users will be able to save changes again.",
     "dialogOff": "From now on every change made through the application is refused until you turn maintenance mode off.",
-    "meaning": "I am turning maintenance mode {{state}}. Reason: {{reason}}",
     "stateOn": "on",
-    "stateOff": "off"
+    "stateOff": "off",
+    "signTurnOff": "Sign and turn maintenance mode off",
+    "signTurnOn": "Sign and turn maintenance mode on"
   },
   "jobs": {
     "title": "Background Jobs",
@@ -510,7 +512,7 @@
     "dialogTitle": "Switch on company sign-in",
     "switchOnShort": "Switch on",
     "dialogIntro": "Sets {{key}} to {{mode}}. Users with company login will sign in through the company directory.",
-    "meaning": "I am changing the system setting {{key}} from {{oldValue}} to {{newValue}}. Reason: {{reason}}"
+    "signSwitchOn": "Sign and switch on"
   },
   "importLinks": {
     "title": "Import directory links",

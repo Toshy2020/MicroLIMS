@@ -115,9 +115,12 @@
     "selectNewRole": "Select New Role",
     "required": "Selected Role and a Reason are required for role change.",
     "success": "Role changed for {{username}}.",
-    "signatureMeaning": "I am changing the role of {{username}} to {{roleName}}. Reason: {{reason}}",
     "thisUser": "this user",
-    "theSelectedRole": "the selected role"
+    "theSelectedRole": "the selected role",
+    "stepName": "Change role",
+    "userLabel": "User",
+    "changeLabel": "Role change",
+    "confirmLabel": "Sign and change role"
   },
   "statusDialog": {
     "disableTitle": "Disable account: {{username}}",

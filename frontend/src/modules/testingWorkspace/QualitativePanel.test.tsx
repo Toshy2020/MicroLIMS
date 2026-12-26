@@ -85,10 +85,12 @@ function renderPanel(perContainer: boolean, onRecorded = vi.fn(), bench = false)
 
 async function signWith(user: ReturnType<typeof userEvent.setup>, password: string) {
   await user.click(screen.getByRole("button", { name: /Sign and record result/i }));
-  expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I entered these qualitative observations and am recording this test result.").closest('[role="alert"]')).toBeNull();
-  await user.type(await screen.findByLabelText(/Password/), password);
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+  expect(await sig.findByText("Recorded ResultRecorded")).toBeTruthy();
+  expect(sig.queryByText("I entered these qualitative observations and am recording this test result.")).toBeNull();
+  expect(sig.getByText("DESC")).toBeTruthy();
+  await user.type(await sig.findByLabelText(/^Password/), password);
+  await user.click(sig.getByRole("button", { name: "Sign and record" }));
 }
 
 describe("QualitativePanel per-container interaction", () => {
@@ -370,7 +372,7 @@ describe("QualitativePanel in bench mode", () => {
   async function sign(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole("button", { name: "Sign and record result" }));
     await user.type(await screen.findByLabelText(/Password/), PASSWORD);
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and record" }));
   }
 
   const storedDraft = () => draftStore.get<Record<string, unknown>>(7, "qualitative", "42:DESC");

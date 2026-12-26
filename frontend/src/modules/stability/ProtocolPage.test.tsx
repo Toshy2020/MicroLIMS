@@ -29,8 +29,8 @@ it.each([
   await user.click(await screen.findByRole("button", { name: button }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText(meaning)).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "secret");
+  await user.click(within(dialog).getByRole("button", { name: action === "author" ? "Sign as author" : "Sign and approve" }));
   expect(sign).toHaveBeenCalledWith(42, 19, action, "secret");
 });
 
@@ -74,15 +74,15 @@ it("drafts, saves, authors and approves an amendment with its own record version
   await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
   dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server amendment author statement")).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "author-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "author-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign as author" }));
   expect(sign).toHaveBeenCalledWith(9, 8, "author", "author-secret");
 
   await user.click(await screen.findByRole("button", { name: "Approve amendment" }));
   dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server amendment approval statement")).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "approver-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "approver-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign and approve" }));
   expect(sign).toHaveBeenCalledWith(9, 9, "approve", "approver-secret");
 });
 
@@ -208,8 +208,8 @@ it("shows the replace and close-as-missed buttons only when the server says so a
   await user.type(within(dialog).getByLabelText("Reason no replacement is possible", { exact: false }), "No units left");
   await user.click(within(dialog).getByRole("button", { name: "Continue" }));
   const signature = await screen.findByRole("dialog");
-  await user.type(within(signature).getByLabelText("Password", { exact: false }), "secret");
-  await user.click(within(signature).getByRole("button", { name: "Sign" }));
+  await user.type(within(signature).getByLabelText(/^Password/), "secret");
+  await user.click(within(signature).getByRole("button", { name: "Sign and close" }));
   expect(closeMissed).toHaveBeenCalledWith(pull.id, pull.version, "No units left", "secret");
 });
 
@@ -249,8 +249,8 @@ it("calls replace-voided for a voided pull and replace-time-zero for a voided ti
   await user.type(dialog.getByRole("spinbutton"), "55");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   const signature = within(await screen.findByRole("dialog"));
-  await user.type(signature.getByLabelText("Password", { exact: false }), "secret");
-  await user.click(signature.getByRole("button", { name: "Sign" }));
+  await user.type(signature.getByLabelText(/^Password/), "secret");
+  await user.click(signature.getByRole("button", { name: "Sign and link" }));
   expect(replaceTimeZero).toHaveBeenCalledWith(pull.id, pull.version, 55, "secret");
   expect(replaceVoided).toHaveBeenCalledTimes(1);
 });

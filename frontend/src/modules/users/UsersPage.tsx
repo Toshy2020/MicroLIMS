@@ -1061,12 +1061,22 @@ export function UsersPage() {
       {/* Electronic signature for the role change */}
       <SignatureDialog
         open={signing === "role"}
+        stepName={t("roleChange.stepName")}
+        confirmLabel={t("roleChange.confirmLabel")}
         meaningStatement={roleMeaning.text ?? ""}
-        context={t("roleChange.signatureMeaning", {
-          username: roleDialogUser?.username ?? t("roleChange.thisUser"),
-          roleName: roles.find((r) => r.id === newRoleId)?.name ?? t("roleChange.theSelectedRole"),
-          reason: roleReason.trim()
-        })}
+        details={{
+          facts: [
+            {
+              label: t("roleChange.userLabel"),
+              value: roleDialogUser ? `${roleDialogUser.fullName} (@${roleDialogUser.username})` : t("roleChange.thisUser")
+            },
+            {
+              label: t("roleChange.changeLabel"),
+              value: `${roleDialogUser?.role?.name ?? t("roleChange.none")} → ${roles.find((r) => r.id === newRoleId)?.name ?? t("roleChange.theSelectedRole")}`
+            }
+          ],
+          ...(roleReason.trim() ? { reason: { label: t("fields.reasonForChange"), value: roleReason.trim() } } : {})
+        }}
         onCancel={() => setSigning(null)}
         onConfirm={confirmRoleSignature}
       />

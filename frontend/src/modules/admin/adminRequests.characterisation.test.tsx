@@ -127,10 +127,11 @@ describe("Settings page writes", () => {
     await user.type(value, "6");
     await user.type(within(dialog).getByRole("textbox", { name: /Reason for change/ }), "Tighten");
     await user.click(within(dialog).getByRole("button", { name: "Continue to sign" }));
-    await screen.findByText("System setting changed");
-    await user.type(screen.getByLabelText(/Password/), "Secret#1");
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change security\.lockout\.max$/ });
+    await within(sigDialog).findByText("System setting changed");
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "Secret#1");
     log.length = 0;
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and save setting" }));
     await expectSent([
       { method: "put", url: "/admin/settings/security.lockout.max", body: { value: "6", reason: "Tighten", password: "Secret#1" } },
       get("/admin/settings")
@@ -156,10 +157,11 @@ describe("Settings page writes", () => {
     const dialog = await dialogNamed("Turn maintenance mode on");
     await user.type(within(dialog).getByRole("textbox", { name: /Reason for change/ }), "Upgrade");
     await user.click(within(dialog).getByRole("button", { name: "Continue to sign" }));
-    await screen.findByText("System setting changed");
-    await user.type(screen.getByLabelText(/Password/), "Secret#1");
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Turn maintenance mode on$/ });
+    await within(sigDialog).findByText("System setting changed");
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "Secret#1");
     log.length = 0;
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and turn maintenance mode on" }));
     await expectSent([
       { method: "put", url: "/admin/settings/System.MaintenanceMode", body: { value: "true", reason: "Upgrade", password: "Secret#1" } },
       get("/admin/settings")
@@ -254,11 +256,12 @@ describe("Access review page writes", () => {
     const user = userEvent.setup();
     await openReview(user);
     await user.click(screen.getByRole("button", { name: "Sign review" }));
-    await screen.findByText("Access review signed");
-    await user.type(screen.getByLabelText("Conclusion"), "Appropriate");
-    await user.type(screen.getByLabelText(/Password/), "Secret#1");
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Sign review$/ });
+    await within(sigDialog).findByText("Access review signed");
+    await user.type(within(sigDialog).getByLabelText("Conclusion"), "Appropriate");
+    await user.type(within(sigDialog).getByLabelText(/Password/), "Secret#1");
     log.length = 0;
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign review" }));
     await expectSent([
       { method: "post", url: "/admin/access-reviews/7/sign", body: { password: "Secret#1", conclusion: "Appropriate" } },
       get("/admin/access-reviews")
@@ -326,10 +329,11 @@ describe("Company sign-in page writes", () => {
     const dialog = await dialogNamed("Switch on company sign-in");
     await user.type(within(dialog).getByRole("textbox", { name: /Reason for change/ }), "Go live");
     await user.click(within(dialog).getByRole("button", { name: "Continue to sign" }));
-    await screen.findByText("System setting changed");
-    await user.type(screen.getByLabelText(/Password/), "Secret#1");
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Switch on company sign-in$/ });
+    await within(sigDialog).findByText("System setting changed");
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "Secret#1");
     log.length = 0;
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and switch on" }));
     await expectSent([
       { method: "put", url: "/admin/settings/security.sso.mode", body: { value: "OpenIdConnect", reason: "Go live", password: "Secret#1" } },
       get("/admin/settings"),

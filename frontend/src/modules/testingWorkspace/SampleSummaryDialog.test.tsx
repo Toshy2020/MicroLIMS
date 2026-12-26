@@ -113,9 +113,9 @@ it("passes the opt-in to PDF export and leaves it off initially", async () => {
   }
 });
 
-async function sign(user: ReturnType<typeof userEvent.setup>) {
+async function sign(user: ReturnType<typeof userEvent.setup>, buttonName = "Sign review") {
   const password = await screen.findByLabelText(/^Password/i);
-  const signButton = screen.getByRole("button", { name: "Sign" });
+  const signButton = screen.getByRole("button", { name: buttonName });
   expect(signButton).toHaveProperty("disabled", true);
   await user.type(password, "secret123");
   await user.click(signButton);
@@ -233,9 +233,10 @@ describe("SampleSummaryDialog review flow", () => {
     const submitReviewBtn = await screen.findByRole("button", { name: /Submit Review/i });
     await user.click(submitReviewBtn);
 
-    const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-    expect(signing.getByRole("alert").textContent).toBe("Review statement from the service.");
-    expect(signing.getByText("Section: Physicochemical").closest("[role=alert]")).toBeNull();
+    const signing = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
+    expect(signing.getByText("Review statement from the service.")).toBeTruthy();
+    expect(signing.getByText("Physicochemical")).toBeTruthy();
+    expect(signing.getByText("RM0926077")).toBeTruthy();
     expect(signing.queryByText(/By submitting, I confirm/)).toBeNull();
     await sign(user);
 
@@ -446,7 +447,7 @@ describe("SampleSummaryDialog gated actions", () => {
     mountAt();
 
     await user.click(await screen.findByRole("button", { name: /Submit Decision/i }));
-    await sign(user);
+    await sign(user, "Sign decision");
     await waitFor(() => expect(mockDecideApproval).toHaveBeenCalledTimes(1));
     expect(mockDecideApproval).toHaveBeenCalledWith(
       77, "secret123", "Approve", undefined, undefined, undefined, undefined, undefined, 10
@@ -476,7 +477,7 @@ describe("SampleSummaryDialog gated actions", () => {
     const submit = await screen.findByRole("button", { name: /Submit Decision/i });
     expect(submit.getAttribute("aria-disabled")).toBeNull();
     await user.click(submit);
-    await sign(user);
+    await sign(user, "Sign decision");
     await waitFor(() => expect(mockDecideApproval).toHaveBeenCalledTimes(1));
     vi.mocked(identificationService.getRequirements).mockResolvedValue([]);
   }, 15000);
@@ -510,7 +511,7 @@ describe("SampleSummaryDialog gated actions", () => {
           analystName: "Amina Analyst",
           grantedByFullName: "Hana Head",
           grantedAtUtc: "2026-11-24T09:00:00Z",
-          meaning: "Competency override",
+          meaning: "I grant a one-time competency override for this test order, for the reason stated.",
           reason: "Supervised batch release",
           endedAtUtc: "2026-11-24T11:00:00Z"
         }
@@ -596,9 +597,10 @@ it.each([
   mount();
   await user.click(await screen.findByRole("radio", { name: label }));
   await user.click(await screen.findByRole("button", { name: "Submit Decision" }));
-  const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-  expect(signing.getByRole("alert").textContent).toBe(statement);
-  expect(signing.getByText("Section: Physicochemical. Decision: " + label).closest("[role=alert]")).toBeNull();
+  const signing = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
+  expect(signing.getByText(statement)).toBeTruthy();
+  expect(signing.getByText("Physicochemical")).toBeTruthy();
+  expect(signing.getByText(label)).toBeTruthy();
 });
 
 it("blocks signing by button and Enter when the served review statement is missing", async () => {
@@ -608,10 +610,10 @@ it("blocks signing by button and Enter when the served review statement is missi
   const submit = await screen.findByRole("button", { name: "Submit Review" });
   await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
   await user.click(submit);
-  const signing = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const signing = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(signing.getByRole("alert").textContent).toMatch(/statement is unavailable/);
   await user.type(signing.getByLabelText(/^Password/), "password{Enter}");
-  expect(signing.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(signing.getByRole("button", { name: "Sign review" })).toHaveProperty("disabled", true);
   expect(mockCompleteReview).not.toHaveBeenCalled();
 });
 
@@ -634,7 +636,7 @@ describe("SampleSummaryDialog in Arabic RTL", () => {
       const submit = await screen.findByRole("button", { name: ar("sampleSummary.approval.submitReview") });
       await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
       await user.click(submit);
-      const signing = within(screen.getByRole("dialog", { name: i18n.t("signature.title") }));
+      const signing = within(screen.getByRole("dialog", { name: new RegExp(i18n.t("signature.heading")) }));
       expect(signing.getAllByText(statement)).toHaveLength(1);
       expect(signing.getByRole("note").textContent).toBe(i18n.t("signature.englishRecorded"));
       expect(signing.queryAllByText(translated)).toHaveLength(mode === "translated" ? 1 : 0);
@@ -817,7 +819,7 @@ describe("SampleSummaryDialog OOS banner and retest options", () => {
     expect(screen.queryByRole("radio", { name: /New Sample Required/i })).toBeNull();
   }, 15000);
 
-  it("resets an unavailable selected retest decision back to Approve when server availability changes", async () => {
+  it("clears an unavailable selected retest decision instead of resetting to Approve when server availability changes", async () => {
     const user = userEvent.setup();
     const base = createSample();
     const sectionOne = base.sections![0];
@@ -881,7 +883,8 @@ describe("SampleSummaryDialog OOS banner and retest options", () => {
     await waitFor(() => {
       expect(screen.queryByRole("radio", { name: /Retest Retained Sample/i })).toBeNull();
     });
-    expect((screen.getByRole("radio", { name: /Approve/i }) as HTMLInputElement).checked).toBe(true);
+    // M3: never silently fall back to Approve when the chosen decision becomes unavailable.
+    expect((screen.getByRole("radio", { name: /Approve/i }) as HTMLInputElement).checked).toBe(false);
     expect((await screen.findAllByText("OOS investigation OOS-2026-0100 is open.")).length).toBeGreaterThan(0);
   }, 15000);
 

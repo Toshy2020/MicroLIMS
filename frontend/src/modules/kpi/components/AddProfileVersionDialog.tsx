@@ -67,15 +67,9 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
     (targetValue === null || (Number.isFinite(targetValue) && targetValue > 0));
   const canContinue = valuesOk && reason.trim() !== "" && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom);
 
-  const meaningValues = (tf: (key: string, options?: Record<string, string | number>) => string) => ({
-    action: tf(draft ? "signature.signing" : "signature.adding"),
-    scope: testCode ? tf("signature.scopeTest", { code: testCode }) : tf("signature.scopeType", { type: workflowTypeLabel(workflowType) }),
-    units: u ?? tf("signature.inherited"),
-    target: targetValue ?? tf("signature.inherited"),
-    from: effectiveFrom ? formatLabCalendarDate(effectiveFrom) : "",
-    reason: reason.trim()
-  });
-  const signatureContext = t("signature.meaning", meaningValues(t));
+  const scopeLabel = testCode
+    ? t("signature.scopeTest", { code: testCode })
+    : t("signature.scopeType", { type: workflowTypeLabel(workflowType) });
 
   const handleConfirm = async (password: string) => {
     if (draft) {
@@ -165,8 +159,18 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={draft ? t("dialog.reviewAndSign") : t("dialog.addVersion")}
+        confirmLabel={draft ? t("dialog.signDraft") : t("dialog.signAddVersion")}
         meaningStatement={meaning.text ?? ""}
-        context={signatureContext}
+        details={{
+          facts: [
+            { label: t("signature.scopeLabel"), value: scopeLabel },
+            { label: t("dialog.workUnits"), value: u !== null ? String(u) : t("signature.inherited") },
+            { label: t("dialog.targetDays"), value: targetValue !== null ? String(targetValue) : t("signature.inherited") },
+            ...(effectiveFrom ? [{ label: t("dialog.effectiveFrom"), value: formatLabCalendarDate(effectiveFrom) }] : [])
+          ],
+          ...(reason.trim() ? { reason: { label: t("dialog.reason"), value: reason.trim() } } : {})
+        }}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirm}
       />

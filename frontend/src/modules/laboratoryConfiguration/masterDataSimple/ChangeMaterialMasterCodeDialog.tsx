@@ -36,14 +36,6 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
   const trimmedNewCode = newCode.trim().toUpperCase();
   const trimmedReason = reason.trim();
 
-  const meaningParams = {
-    name: entry.name,
-    oldCode: entry.code,
-    newCode: trimmedNewCode,
-    reason: trimmedReason
-  };
-  const context = t("changeMaterialCode.meaningStatement", meaningParams);
-
   const handleConfirmSignature = async (password: string) => {
     await MaterialMasterService.changeCode(entry.id, trimmedNewCode, trimmedReason, password);
     setSignatureOpen(false);
@@ -98,8 +90,17 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={t("changeMaterialCode.stepName")}
+        confirmLabel={t("changeMaterialCode.confirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={context}
+        details={{
+          facts: [
+            { label: t("changeMaterialCode.materialLabel"), value: entry.name },
+            { label: t("changeMaterialCode.codeLabel"), value: `${entry.code} → ${trimmedNewCode}` }
+          ],
+          ...(trimmedReason ? { reason: { label: t("changeMaterialCode.reasonLabel"), value: trimmedReason } } : {}),
+          warning: t("changeMaterialCode.stockWarning")
+        }}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

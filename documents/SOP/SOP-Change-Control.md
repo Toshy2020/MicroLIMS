@@ -39,13 +39,13 @@
 1. The assessor enters the impact summary (1 to 4000 characters).
 2. The assessor answers every active checklist item with Yes, No or Not applicable and may add a comment. [SITE: list the checklist items for the site, for example validation, documents, training, stock and open samples. The system does not supply checklist items as merged; see FS-QLT-013.]
 3. The assessor adds implementation tasks. Each task has a description, a responsible person who is an active laboratory user in the section, and a due date not before the laboratory date. Tasks cannot be removed once saved.
-4. The assessor signs **Change impact assessed**. The signature is refused if the summary is empty or any active checklist item is unanswered. After signing, the affected list and the checklist answers are frozen. The signed snapshot holds the summary, the affected records, the tasks and the answers.
+4. The assessor signs **"I have assessed the impact of this change."** The signature is refused if the summary is empty or any active checklist item is unanswered. After signing, the affected list and the checklist answers are frozen. The signed snapshot holds the summary, the affected records, the tasks and the answers.
 
 ## 5. Approval or rejection (QA)
 
 1. QA reviews the signed assessment and the affected records.
-2. **Approve:** QA enters the password and signs **Change control approved**. Status becomes ApprovedForImplementation. Implementation may start.
-3. **Reject:** QA gives a reason (1 to 4000 characters) and signs **Change control rejected**. Rejection is allowed while the change is Proposed or Assessed. Status becomes Rejected.
+2. **Approve:** QA enters the password and signs **"I approve this change."** Status becomes ApprovedForImplementation. Implementation may start.
+3. **Reject:** QA gives a reason (1 to 4000 characters) and signs **"I reject this change."** Rejection is allowed while the change is Proposed or Assessed. Status becomes Rejected.
 4. QA cannot approve or reject a change control the QA user raised or owns.
 
 ## 6. Implementation (task owners)
@@ -61,7 +61,7 @@
    - a post-change review is written (1 to 4000 characters);
    - for every listed specification or test definition, either the record has been changed under this change control, or an unchanged justification (1 to 4000 characters) is written.
 2. A listed specification or test definition that a gated write changed under this change control is marked as changed by the system. Any other listed specification or test definition needs an unchanged justification (CONF-232).
-3. QA enters the password and signs **Quality record closed**. Status becomes Closed.
+3. QA enters the password and signs **"I close this quality record."** Status becomes Closed.
 4. QA cannot close a change control the QA user raised or owns.
 
 ## 8. Master-data changes under the gate
@@ -77,7 +77,7 @@
 
 ## 9. Cancellation (QA)
 
-1. QA may cancel a change control that is not Closed, Rejected or Cancelled. QA gives a reason and signs **Quality record cancelled**. The change control stays visible with status Cancelled.
+1. QA may cancel a change control that is not Closed, Rejected or Cancelled. QA gives a reason and signs **"I cancel this quality record."** The change control stays visible with status Cancelled.
 2. The user who raised the change control and its owner cannot cancel it (CONF-229).
 
 ## 10. Records and evidence

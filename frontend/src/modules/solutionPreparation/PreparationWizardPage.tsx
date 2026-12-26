@@ -31,11 +31,12 @@ import { SolutionPreparationService } from "./services/SolutionPreparationServic
 import type { LabelTarget } from "../../services/labelService";
 import { toast } from "sonner";
 import type { CapturedValueInput } from "../../services/instrumentService";
-import type {
-  SolutionType,
-  SolutionPreparationResponse,
-  PreparationComponentInput,
-  AutoclaveRecordInput
+import {
+  solutionTypeLabel,
+  type SolutionType,
+  type SolutionPreparationResponse,
+  type PreparationComponentInput,
+  type AutoclaveRecordInput
 } from "./types";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 
@@ -353,8 +354,29 @@ export function PreparationWizardPage() {
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signOpen}
+        stepName={t("signature.completePrepStep")}
+        confirmLabel={t("signature.signAndComplete")}
+        details={preparation ? {
+          facts: [
+            { label: t("signature.solution"), value: preparation.solutionMasterName },
+            ...(preparation.code ? [{ label: t("signature.preparationCode"), value: preparation.code }] : []),
+            { label: t("signature.type"), value: solutionTypeLabel(preparation.type, t) },
+            ...(preparation.hplcMethodAbbreviation
+              ? [{ label: t("signature.method"), value: preparation.hplcMethodAbbreviation }]
+              : []),
+            ...(preparation.finalVolumeMl != null
+              ? [{ label: t("signature.finalVolume"), value: `${preparation.finalVolumeMl} mL` }]
+              : []),
+            ...(preparation.measuredPh != null
+              ? [{ label: t("signature.measuredPh"), value: String(preparation.measuredPh) }]
+              : []),
+            { label: t("signature.components"), value: String(preparation.components.length) },
+            ...(preparation.autoclaveCycleNumber != null
+              ? [{ label: t("signature.autoclaveCycle"), value: String(preparation.autoclaveCycleNumber) }]
+              : [])
+          ]
+        } : undefined}
         meaningStatement={meaning.text ?? ""}
-        context={t("wizard.signatureMeaning")}
         showComment
         comment={signComment}
         onCommentChange={setSignComment}

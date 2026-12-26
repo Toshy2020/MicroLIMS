@@ -23,18 +23,13 @@ function buildLabel(tf: TFunction, material: MaterialItem): string {
   return tf("materials.release.lotLabel", { name: material.materialName, lot: material.batchNumber });
 }
 
-function buildMeaning(tf: TFunction, label: string, approved: boolean, comment: string): string {
-  if (!approved) return tf("materials.release.meaningReject", { label, comment });
-  return comment ? tf("materials.release.meaningApproveComment", { label, comment }) : tf("materials.release.meaningApprove", { label });
-}
-
 export function MaterialReleaseDialog({ open, material, onClose, onSuccess, onDirtyChange }: MaterialReleaseDialogProps) {
   const { t } = useTranslation("inventory");
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [comment, setComment] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
   const approved = decision === "approve";
-  const meaning = useSignatureMeaning(open && signatureOpen && material ? (approved ? "Approved" : "Rejected") : null);
+  const meaning = useSignatureMeaning(open && signatureOpen && material ? (approved ? "Approved" : "Rejected:Material") : null);
 
   const isDirty = open && (decision !== "approve" || comment.length > 0 || signatureOpen);
   useEffect(() => {
@@ -54,7 +49,6 @@ export function MaterialReleaseDialog({ open, material, onClose, onSuccess, onDi
 
   const trimmedComment = comment.trim();
   const label = buildLabel(t, material);
-  const context = buildMeaning(t, label, approved, trimmedComment);
 
   const handleConfirmSignature = async (password: string) => {
     await MaterialService.release(material.id, { password, approved, comment: trimmedComment || null });
@@ -117,8 +111,19 @@ export function MaterialReleaseDialog({ open, material, onClose, onSuccess, onDi
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={approved ? t("signature.approveMaterialStep") : t("signature.rejectMaterialStep")}
+        confirmLabel={approved ? t("signature.signAndApprove") : t("signature.signAndReject")}
+        confirmColor={approved ? "primary" : "error"}
+        details={{
+          facts: [
+            { label: t("signature.material"), value: material.materialName },
+            { label: t("signature.lot"), value: material.batchNumber },
+            ...(material.categoryName ? [{ label: t("signature.category"), value: material.categoryName }] : []),
+            { label: t("signature.decision"), value: approved ? t("materials.release.approve") : t("materials.release.reject") }
+          ],
+          ...(trimmedComment ? { reason: { label: t("materials.release.comment"), value: trimmedComment } } : {})
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={context}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

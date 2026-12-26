@@ -266,7 +266,14 @@
     "recorded_one": "{{number}} recorded as disposed. {{count}} retained sample left to dispose of.",
     "recorded_other": "{{number}} recorded as disposed. {{count}} retained samples left to dispose of.",
     "reload": "Reload request",
-    "requestsTab": "Requests"
+    "requestsTab": "Requests",
+    "stepRequest": "Request disposal",
+    "stepApprove": "Approve disposal",
+    "signRequestCount": "Sign and request ({{count}})",
+    "signApproveCount": "Sign and approve ({{count}})",
+    "noEndDateAction": "No retention end date is recorded for: {{numbers}}. Cancel and remove a sample if it must stay.",
+    "noEndDateTitle_one": "{{count}} sample has no retention period set",
+    "noEndDateTitle_other": "{{count}} samples have no retention period set"
   },
   "registerPortion": {
     "action": "Register retained portion",

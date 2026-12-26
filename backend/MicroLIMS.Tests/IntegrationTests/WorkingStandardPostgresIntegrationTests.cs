@@ -84,6 +84,9 @@ public class WorkingStandardPostgresIntegrationTests
             .ApproveAsync(seed.QualificationIds[0], new WorkingStandardSignRequest(Password, null), seed.UserId, null);
 
         await using var read = _fixture.CreateDbContext();
+        var history = await TestServiceFactory.WorkingStandard(read).GetAsync(seed.QualificationIds[0], seed.UserId);
+        Assert.Equal("I approve this working standard qualification and release the standard for analytical testing.",
+            Assert.Single(history.Signatures, s => s.Meaning == "Approved").MeaningText);
         var lot = await read.Materials.AsNoTracking()
             .SingleAsync(m => m.MaterialType == MaterialType.WorkingStandard && m.MaterialMasterEntryId == seed.EntryId);
 

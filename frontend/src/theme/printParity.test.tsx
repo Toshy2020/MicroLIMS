@@ -105,7 +105,7 @@ function styleText(root: Element) {
 
 const EXPECTED_SNAPSHOT_HASHES: Record<"light" | "dark", Record<string, string>> = {
   light: {
-    CoA: "751dec6ce933125eb83d4ccc653ea3c79280808346bb1e07e428711cbd481dd5",
+    CoA: "00fc3a706879524222e599b02c730851ac4f7b47a078c30e059b04777bb98771",
     "Sample report": "2e07e8d8269c81ea991b18169d23ad6e7f73bd6fe54e92177196998f839ff121",
     "Media report": "508153d1e575486ead5d7e9eb3eddaff3315996dcf4f6419042f0fe7051b68d4",
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",
@@ -114,7 +114,7 @@ const EXPECTED_SNAPSHOT_HASHES: Record<"light" | "dark", Record<string, string>>
     "Control chart capture": "f6e16c43c4c4366ff0d93b913cee4f602e30c043eadb65aff18425e0929bf852"
   },
   dark: {
-    CoA: "751dec6ce933125eb83d4ccc653ea3c79280808346bb1e07e428711cbd481dd5",
+    CoA: "00fc3a706879524222e599b02c730851ac4f7b47a078c30e059b04777bb98771",
     "Sample report": "2e07e8d8269c81ea991b18169d23ad6e7f73bd6fe54e92177196998f839ff121",
     "Media report": "508153d1e575486ead5d7e9eb3eddaff3315996dcf4f6419042f0fe7051b68d4",
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",

@@ -25,7 +25,10 @@ vi.mock("../../contexts/AuthContext", () => ({
 // A matrix with one toggle is enough to change the role's permissions.
 vi.mock("./components/PermissionMatrix", () => ({
   PermissionMatrix: ({ onToggle }: { onToggle: (code: string, checked: boolean) => void }) => (
-    <button onClick={() => onToggle("Audit.View", true)}>Grant audit view</button>
+    <>
+      <button onClick={() => onToggle("Audit.View", true)}>Grant audit view</button>
+      <button onClick={() => ["P.One", "P.Two", "P.Three", "P.Four", "P.Five", "P.Six"].forEach((c) => onToggle(c, false))}>Revoke six</button>
+    </>
   )
 }));
 
@@ -82,11 +85,15 @@ describe("RoleDetailPage reasons and signatures", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(RoleService.updatePermissions).not.toHaveBeenCalled();
-    await screen.findByText("Electronic Signature");
-    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText('I am changing the permissions of the role "QC Trainee". Reason: Training access')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "my-password");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
+    expect(await within(sigDialog).findByText("Role permissions changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRole permissions changed");
+    expect(within(sigDialog).getByText("QC Trainee")).toBeTruthy();
+    expect(within(sigDialog).getByText("Audit.View")).toBeTruthy();
+    expect(within(sigDialog).getByText("Training access")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am changing the permissions of the role/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "my-password");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and save permissions" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalledWith(9, ["Audit.View"], "Training access", "my-password"));
   });
@@ -115,11 +122,15 @@ describe("RoleDetailPage reasons and signatures", () => {
     await user.click(next);
 
     expect(RoleService.remove).not.toHaveBeenCalled();
-    await screen.findByText("Electronic Signature");
-    expect((await screen.findByText("Role deleted")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText('I am deleting the role "QC Trainee". Reason: Role retired')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "my-password");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
+    expect(await within(sigDialog).findByText("Role deleted")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRole deleted");
+    expect(within(sigDialog).getByText("QC Trainee")).toBeTruthy();
+    expect(within(sigDialog).getByText("Role retired")).toBeTruthy();
+    expect(within(sigDialog).getByRole("alert").textContent).toContain("This cannot be undone.");
+    expect(within(sigDialog).queryByText(/I am deleting the role/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "my-password");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and delete role" }));
 
     await waitFor(() => expect(RoleService.remove).toHaveBeenCalledWith(9, "Role retired", "my-password"));
   });
@@ -152,8 +163,9 @@ describe("RoleDetailPage reasons and signatures", () => {
     const deleteDialog = await screen.findByRole("dialog");
     await user.type(within(deleteDialog).getByLabelText(/Reason for Deletion/), "Retire");
     await user.click(within(deleteDialog).getByRole("button", { name: "Continue to Sign" }));
-    await user.type(await screen.findByLabelText(/^Password/), "my-password");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Delete role$/ });
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "my-password");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and delete role" }));
 
     expect(await screen.findByText("Roles list")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -234,6 +246,24 @@ describe("RoleDetailPage reasons and signatures", () => {
     expect(screen.getByRole("status").textContent).toBe("You have unsaved changes.");
   });
 
+  it("shows counts when more than 5 permissions are removed and names when up to 5 are added", async () => {
+    const user = userEvent.setup();
+    const sixCodes = ["P.One", "P.Two", "P.Three", "P.Four", "P.Five", "P.Six"];
+    vi.mocked(RoleService.getById).mockResolvedValueOnce({ ...role, permissionCodes: sixCodes });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Grant audit view" }));
+    await user.click(screen.getByRole("button", { name: "Revoke six" }));
+    await user.type(screen.getByLabelText(/Reason for Change/), "Reset grants");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role permissions$/ });
+    expect(within(sigDialog).getByText("Permissions added")).toBeTruthy();
+    expect(within(sigDialog).getByText("Audit.View")).toBeTruthy();
+    expect(within(sigDialog).getByText("Permissions removed")).toBeTruthy();
+    expect(within(sigDialog).getByText("6 permissions")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/P\.One/)).toBeNull();
+  });
+
   it("names the role in the delete dialog title and renders disabled assigned users with Inactive StatusBadge", async () => {
     const user = userEvent.setup();
     vi.mocked(UserService.getAll).mockResolvedValue([
@@ -250,6 +280,8 @@ describe("RoleDetailPage reasons and signatures", () => {
     expect(inactive.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
 
     await user.click(screen.getByRole("button", { name: "Delete Role" }));
-    expect(await screen.findByRole("dialog", { name: "Delete role: QC Trainee" })).toBeTruthy();
+    const deleteDialog = await screen.findByRole("dialog", { name: "Delete role: QC Trainee" });
+    await user.type(within(deleteDialog).getByLabelText(/Reason/i), "Try deleting");
+    expect((within(deleteDialog).getByRole("button", { name: "Continue to Sign" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

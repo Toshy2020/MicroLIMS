@@ -6,7 +6,7 @@ import { stabilityService } from "../../services/stabilityService";
 import type { Chamber, Inventory, ProtocolDetail, Pull, StorageCondition } from "../../services/stabilityService";
 import { Choice, NumberField, StabilityForm } from "./StabilityFields";
 import type { Fact } from "./recordContext";
-import { factsText, RecordFacts } from "./recordContext";
+import { RecordFacts } from "./recordContext";
 
 export function ReturnDialog({ recordName, submit, close }: { recordName?: string; submit: (comment: string) => Promise<void>; close: () => void }) {
   const { t } = useTranslation("stability");
@@ -22,7 +22,27 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
   const [scope, setScope] = useState("study");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState(false);
-  if (sign) return <SignatureDialog open focusCancel meaningStatement={detail.signatureMeanings.StabilityDiscontinued}
+  const scopeLabel = scope === "study"
+    ? t("wholeStudy")
+    : scope.startsWith("batch:")
+      ? t("batchScope", { batch: detail.batches.find(b => `batch:${b.id}` === scope)?.batchNumber ?? scope.slice("batch:".length) })
+      : (() => {
+          const c = detail.conditions.find(x => `condition:${x.id}` === scope);
+          return c ? t("conditionScope", { condition: [c.conditionLabel, c.pack, c.orientation].filter(Boolean).join(" · ") }) : scope.slice("condition:".length);
+        })();
+  if (sign) return <SignatureDialog open focusCancel confirmColor="error"
+    stepName={t("discontinue")}
+    confirmLabel={t("signature.discontinueConfirm")}
+    details={{
+      facts: [
+        { label: t("protocol"), value: detail.protocol.number },
+        { label: t("title"), value: detail.protocol.title },
+        { label: t("discontinueScope"), value: scopeLabel }
+      ],
+      reason: { label: t("reason"), value: reason.trim() },
+      warning: t("discontinueWarning")
+    }}
+    meaningStatement={detail.signatureMeanings.StabilityDiscontinued}
     onCancel={() => setSign(false)} onConfirm={async password => {
       await stabilityService.discontinue(detail.protocol.id, detail.protocol.version, {
         reason, password,
@@ -56,7 +76,17 @@ export function LinkTimeZeroDialog({ protocolNumber, pull, facts, meaning, repla
   const { t } = useTranslation("stability");
   const [sample, setSample] = useState<number | null>(null);
   const [sign, setSign] = useState(false);
-  if (sign && sample !== null) return <SignatureDialog open context={factsText(facts)} meaningStatement={meaning} onCancel={() => setSign(false)}
+  if (sign && sample !== null) return <SignatureDialog open
+    stepName={replace ? t("replaceVoided") : t("linkTimeZero")}
+    confirmLabel={t("signature.linkConfirm")}
+    details={{
+      facts: [
+        ...(protocolNumber ? [{ label: t("protocol"), value: protocolNumber }] : []),
+        ...facts,
+        { label: t("sampleIdInternal"), value: String(sample) }
+      ]
+    }}
+    meaningStatement={meaning} onCancel={() => setSign(false)}
     onConfirm={async password => {
       await (replace ? stabilityService.replaceTimeZero : stabilityService.linkTimeZero)(pull.id, pull.version, sample, password);
       changed();

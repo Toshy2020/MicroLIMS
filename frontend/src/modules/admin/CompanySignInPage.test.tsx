@@ -129,10 +129,15 @@ describe("CompanySignInPage", () => {
     await user.type(within(dialog).getByLabelText(/Reason for change/), "Go live");
     await user.click(within(dialog).getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am changing the system setting security.sso.mode from Off to OpenIdConnect. Reason: Go live")).toBeTruthy();
-    await user.type(screen.getByLabelText(/Password/), "Secret#1");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Switch on company sign-in$/ });
+    expect(await within(sigDialog).findByText("System setting changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningSystem setting changed");
+    expect(within(sigDialog).getByText("security.sso.mode")).toBeTruthy();
+    expect(within(sigDialog).getByText("Off → OpenIdConnect")).toBeTruthy();
+    expect(within(sigDialog).getByText("Go live")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am changing the system setting/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "Secret#1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and switch on" }));
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("security.sso.mode", "OpenIdConnect", "Go live", "Secret#1"));
   });
 

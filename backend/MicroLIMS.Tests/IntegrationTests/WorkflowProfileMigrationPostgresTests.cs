@@ -265,7 +265,7 @@ public class WorkflowProfileServicePostgresTests
         var signedRow = rows.Single(r => r.Id == draftId);
         Assert.Equal("WP Creator", signedRow.CreatedByName);
         Assert.Equal("WP Signer", signedRow.SignedByName);
-        Assert.Equal("Master data changed", signedRow.SignatureMeaningText);
+        Assert.Equal("I make this change to the master data.", signedRow.SignatureMeaningText);
         Assert.NotNull(signedRow.SignedAt);
 
         var openRow = rows.Single(r => r.Id == openDraftId);

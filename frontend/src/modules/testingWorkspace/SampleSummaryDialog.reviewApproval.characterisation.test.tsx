@@ -258,7 +258,7 @@ it("stops review exception loading once the section-scoped review is refused", a
   await advancePastDismissal();
   expectGate("Submit Review", reason);
   expect(exceptions).toHaveLength(1);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   expect(writes).toStrictEqual([]);
   expect(unexpected).toStrictEqual([]);
 });
@@ -285,7 +285,7 @@ it("rebinds the decision gate and keyboard description when Reject is selected",
   await user.keyboard("{Enter} ");
   await advancePastDismissal();
   expectGate("Submit Decision", reason);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   await user.click(screen.getByRole("radio", { name: approve }));
   expect(button("Submit Decision").getAttribute("aria-disabled")).toBeNull();
   expect(button("Submit Decision").getAttribute("aria-describedby")).toBeNull();
@@ -296,7 +296,7 @@ it("rebinds the decision gate and keyboard description when Reject is selected",
 it.each([
   { choice: retest, action: "approval.retestRetainedSample", other: newSample, sampleId: 414, url: "/actions/sample/414?sectionId=10" },
   { choice: newSample, action: "approval.newSampleRequest", other: retest, sampleId: 415, url: "/actions/sample/415?sectionId=10" }
-])("hides $action and resets its selected radio to Approve", async ({ choice, action, other, sampleId, url }) => {
+])("hides $action and clears selection instead of silently selecting Approve", async ({ choice, action, other, sampleId, url }) => {
   const { user, reads, pendingAvailability, writes, unexpected, refreshAvailability } = mount(approvalSummary(sampleId), { holdAvailability: true });
   await waitFor(() => expect(pendingAvailability).toHaveLength(1));
   await act(async () => { pendingAvailability[0]([{ action, allowed: true }]); });
@@ -307,12 +307,82 @@ it.each([
   await act(async () => { pendingAvailability[1]([{ action, allowed: false }]); });
   expect(screen.queryByRole("radio", { name: choice })).toBeNull();
   expect(isInaccessible(screen.getByRole("radio", { name: other }))).toBe(false);
-  expect(screen.getByRole("radio", { name: approve })).toHaveProperty("checked", true);
+  // M3: never silently fall back to Approve when the chosen decision becomes unavailable.
+  expect(screen.getByRole("radio", { name: approve })).toHaveProperty("checked", false);
+  expect(screen.getByRole("radio", { name: reject })).toHaveProperty("checked", false);
+  expect(screen.getByRole("radio", { name: other })).toHaveProperty("checked", false);
   expect(reads.filter(request => request.url.startsWith("/actions/sample/"))).toStrictEqual([
     { method: "get", url, headers }, { method: "get", url, headers }
   ]);
   expect(writes).toStrictEqual([]);
   expect(unexpected).toStrictEqual([]);
+});
+
+it("freezes decision facts and meaning while signature dialog is open even after refusal and availability loss (M3)", async () => {
+  const retestMeaning = "I am ordering a retest of the retained sample.";
+  const summary: SampleSummary = {
+    ...approvalSummary(499),
+    testOrders: [order],
+    decisionSignatures: {
+      Approve: { meaning: "Approved", meaningText: "I approve the release of this record for its intended use." },
+      RetestRetainedSample: { meaning: "RetestRequested", meaningText: retestMeaning }
+    }
+  };
+  const { user, writes, pendingWrites, pendingAvailability } = mount(summary, { holdAvailability: true });
+  await waitFor(() => expect(pendingAvailability).toHaveLength(1));
+  await act(async () => {
+    pendingAvailability[0]([{ action: "approval.retestRetainedSample", allowed: true }]);
+  });
+
+  await user.click(screen.getByRole("radio", { name: retest }));
+  await user.click(await screen.findByRole("checkbox", { name: /Count test/ }));
+  await user.type(screen.getByLabelText(/Comment/i), "  Retest reason  ");
+  await user.click(button("Submit Decision"));
+
+  const dialog = await screen.findByRole("dialog", { name: /Electronic signature/ });
+  const modal = within(dialog);
+  expect(modal.getByText(retest)).toBeTruthy();
+  expect(modal.getByText(retestMeaning)).toBeTruthy();
+
+  await user.type(modal.getByLabelText(/^Password/), "wrong-pass");
+  await user.click(modal.getByRole("button", { name: "Sign decision" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body).toMatchObject({
+    decision: "RetestRetainedSample",
+    comment: "Retest reason",
+    selectedTestOrderIds: [164]
+  });
+
+  // Refuse the signature; then availability flips RetestRetainedSample to false while the window stays open.
+  await act(async () => { pendingWrites[0](400, { message: "Incorrect password." }); });
+  await waitFor(() => expect(pendingAvailability).toHaveLength(2));
+  await act(async () => {
+    pendingAvailability[1]([{ action: "approval.retestRetainedSample", allowed: false }]);
+  });
+
+  // Window MUST still show the frozen decision and sentence, never Approve.
+  const openModal = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
+  expect(openModal.getByText("Incorrect password.")).toBeTruthy();
+  expect(openModal.getByText(retest)).toBeTruthy();
+  expect(openModal.getByText(retestMeaning)).toBeTruthy();
+  expect(openModal.queryByText("I approve the release of this record for its intended use.")).toBeNull();
+
+  // Next submission MUST still send the original decision and trimmed comment.
+  await user.type(openModal.getByLabelText(/^Password/), "right-pass");
+  await user.click(openModal.getByRole("button", { name: "Sign decision" }));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1].body).toMatchObject({
+    decision: "RetestRetainedSample",
+    comment: "Retest reason",
+    selectedTestOrderIds: [164]
+  });
+
+  // Wait for refusal and cancel: selection is now cleared, NOT silently Approve.
+  await act(async () => { pendingWrites[1](400, { message: "Still refused." }); });
+  await user.click(within(screen.getByRole("dialog", { name: /Electronic signature/ })).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
+  expect(screen.getByRole("radio", { name: approve })).toHaveProperty("checked", false);
+  expect(screen.queryByRole("radio", { name: retest })).toBeNull();
 });
 
 const investigation: OosInvestigationListItemDto = {
@@ -364,7 +434,7 @@ it("gates both decisions and links the open OOS investigation with the server bl
   expect(isInaccessible(banner().getByText(rejectReason))).toBe(false);
   expect(banner().queryByText(approveReason)).toBeNull();
   expectGate("Submit Decision", rejectReason);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
 
   await refreshAvailability();
   await waitFor(() => expect(pendingAvailability).toHaveLength(2));
@@ -388,7 +458,7 @@ it("gates both decisions and links the open OOS investigation with the server bl
   expect(banner().queryByText(approveReason)).toBeNull();
   expect(button("Submit Decision").getAttribute("aria-disabled")).toBeNull();
   await user.click(button("Submit Decision"));
-  expect(isInaccessible(screen.getByRole("dialog", { name: "Electronic Signature" }))).toBe(false);
+  expect(isInaccessible(screen.getByRole("dialog", { name: /Electronic signature/ }))).toBe(false);
 
   expect(reads.filter(request => request.url.startsWith("/actions/") || request.url.startsWith("/oos-investigations/"))).toStrictEqual([
     { method: "get", url: "/oos-investigations/for-sample/416", headers },
@@ -526,19 +596,21 @@ it("signs the selected laboratory closure, keeps a refusal, and shows the closur
   expect(confirm()).toHaveProperty("disabled", true);
   await user.type(reason(), "   ");
   expect(confirm()).toHaveProperty("disabled", true);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   expect(writes).toStrictEqual([]);
   await user.type(reason(), "Lab review is complete.  ");
-  const signature = () => within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const signature = () => within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   const openSignature = async (cached: boolean) => {
     await user.click(confirm());
-    if (cached) expect(signature().getByRole("alert").textContent).toBe(closeMeaning);
-    else await waitFor(() => expect(signature().getByRole("alert").textContent).toBe(closeMeaning));
-    expect(signature().getByText("I am closing this laboratory's testing; it will not be resumed on this sample.").closest('[role="alert"]')).toBeNull();
+    if (cached) expect(signature().getByText(closeMeaning)).toBeTruthy();
+    else await waitFor(() => expect(signature().getByText(closeMeaning)).toBeTruthy());
+    expect(signature().queryByText("I am closing this laboratory's testing; it will not be resumed on this sample.")).toBeNull();
+    expect(signature().getByText(/It cannot be resumed/)).toBeTruthy();
+    expect(signature().getByText("Lab review is complete.")).toBeTruthy();
   };
   const submitPassword = async (password: string) => {
     await user.type(signature().getByLabelText(/^Password/), password);
-    await user.click(signature().getByRole("button", { name: "Sign" }));
+    await user.click(signature().getByRole("button", { name: "Sign and close" }));
   };
   const assertPending = () => {
     expect(signature().getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
@@ -610,7 +682,7 @@ it("signs the selected laboratory closure, keeps a refusal, and shows the closur
   );
   expect(isInaccessible(screen.getByText("Chemistry: In testing"))).toBe(false);
   expect(screen.queryByRole("dialog", { name: /^Close Testing/ })).toBeNull();
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   expect(onClose).not.toHaveBeenCalled();
   expect(reads.filter(request => request.url === "/samples/424/summary" || request.url === "/signature-meanings")).toStrictEqual([
     { method: "get", url: "/samples/424/summary", headers },

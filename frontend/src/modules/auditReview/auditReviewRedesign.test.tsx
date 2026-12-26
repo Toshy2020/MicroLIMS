@@ -193,7 +193,7 @@ describe("Audit review signing", () => {
     vi.mocked(auditTrailReviewService.sign).mockResolvedValue(review({ status: "Signed", version: 10 }));
     detail();
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
-    const window = await screen.findByRole("dialog", { name: /Electronic Signature/ });
+    const window = await screen.findByRole("dialog", { name: /Electronic signature/ });
     for (const text of ["ATR-7 · Q4 Sample Audit Review", "Record type: Sample", "2, cut-off audit entry #500",
       "3 recorded, 2 open", "01 Oct 2026, 00:00 UTC – 15 Oct 2026, 23:59 UTC"]) {
       expect(within(window).getByText(text)).toBeTruthy();
@@ -201,7 +201,7 @@ describe("Audit review signing", () => {
     expect(within(window).getByText("2 findings still open: #301 (entry #101), #302 (entry #102)")).toBeTruthy();
     await user.type(within(window).getByLabelText(/Conclusion/), "Checked");
     await user.type(within(window).getByLabelText(/^Password/), "Secret#1");
-    await user.click(within(window).getByRole("button", { name: "Sign" }));
+    await user.click(within(window).getByRole("button", { name: "Sign review" }));
     await waitFor(() => expect(auditTrailReviewService.sign)
       .toHaveBeenCalledWith(7, { password: "Secret#1", conclusion: "Checked" }, 9));
   });
@@ -216,10 +216,10 @@ describe("Audit review signing", () => {
       .mockResolvedValue(review({ status: "Signed", version: 6 }));
     detail();
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
-    let window = await screen.findByRole("dialog", { name: /Electronic Signature/ });
+    let window = await screen.findByRole("dialog", { name: /Electronic signature/ });
     await user.type(within(window).getByLabelText(/Conclusion/), "Kept text");
     await user.type(within(window).getByLabelText(/^Password/), "Secret#1");
-    await user.click(within(window).getByRole("button", { name: "Sign" }));
+    await user.click(within(window).getByRole("button", { name: "Sign review" }));
     const alert = (await screen.findByText("Changed by someone else.")).closest('[role="alert"]') as HTMLElement;
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const reload = within(alert).getByRole("button", { name: "Reload" });
@@ -229,7 +229,7 @@ describe("Audit review signing", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })));
     expect(screen.queryByText("Changed by someone else.")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Sign review" }));
-    window = await screen.findByRole("dialog", { name: /Electronic Signature/ });
+    window = await screen.findByRole("dialog", { name: /Electronic signature/ });
     expect((within(window).getByLabelText(/Conclusion/) as HTMLTextAreaElement).value).toBe("Kept text");
   });
 
@@ -240,21 +240,21 @@ describe("Audit review signing", () => {
     vi.mocked(getSignatureMeanings).mockRejectedValueOnce(new Error("x"));
     detail();
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
-    const window = await screen.findByRole("dialog", { name: /Electronic Signature/ });
+    const window = await screen.findByRole("dialog", { name: /Electronic signature/ });
     await user.type(within(window).getByLabelText(/Conclusion/), "c");
     await user.type(within(window).getByLabelText(/^Password/), "p");
     await within(window).findByRole("button", { name: "Retry" });
-    expect(within(window).getByRole("button", { name: "Sign" }).hasAttribute("disabled")).toBe(true);
+    expect(within(window).getByRole("button", { name: "Sign review" }).hasAttribute("disabled")).toBe(true);
     let finish: () => void = () => {};
     vi.mocked(getSignatureMeanings).mockImplementation(() => new Promise((resolve) => {
       finish = () => resolve({ AuditTrailReviewed: "Recorded meaning" } as never);
     }));
     await user.click(within(window).getByRole("button", { name: "Retry" }));
     expect(await within(window).findByText("Loading the recorded signature statement...")).toBeTruthy();
-    expect(within(window).getByRole("button", { name: "Sign" }).hasAttribute("disabled")).toBe(true);
+    expect(within(window).getByRole("button", { name: "Sign review" }).hasAttribute("disabled")).toBe(true);
     await act(async () => finish());
     expect(await within(window).findByText("Recorded meaning")).toBeTruthy();
-    expect(within(window).getByRole("button", { name: "Sign" }).hasAttribute("disabled")).toBe(false);
+    expect(within(window).getByRole("button", { name: "Sign review" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("does not offer signing without a user id", async () => {
@@ -356,7 +356,7 @@ describe("Audit reviews list", () => {
 describe("Audit review fix round 1", () => {
   const openSign = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole("button", { name: "Sign review" }));
-    return screen.findByRole("dialog", { name: /Electronic Signature/ });
+    return screen.findByRole("dialog", { name: /Electronic signature/ });
   };
 
   it("re-reads the review before signing and shows and sends what is true now", async () => {
@@ -370,7 +370,7 @@ describe("Audit review fix round 1", () => {
     expect(within(window).getByText("1 recorded, 1 open")).toBeTruthy();
     await user.type(within(window).getByLabelText(/Conclusion/), "c");
     await user.type(within(window).getByLabelText(/^Password/), "p");
-    await user.click(within(window).getByRole("button", { name: "Sign" }));
+    await user.click(within(window).getByRole("button", { name: "Sign review" }));
     await waitFor(() => expect(auditTrailReviewService.sign)
       .toHaveBeenCalledWith(7, { password: "p", conclusion: "c" }, 6));
   });

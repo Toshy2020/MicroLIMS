@@ -24,6 +24,7 @@ import { CriteriaCard, NumericCell, RegisterTable, ResultSection, VerdictBanner 
 import type { CriteriaRow, RegisterColumn, Verdict } from "../../components/lab";
 import { UnitEntryGrid, UnitEntryGridColumn } from "../../components/UnitEntryGrid";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { TitrantDueAcknowledgement } from "./TitrantDueAcknowledgement";
 import { TestWorkflowService } from "./services/TestWorkflowService";
@@ -47,12 +48,17 @@ import { meanAndRsd, previewResult, PreviewInput } from "./titrationPreview";
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
   current: {
     workflowType?: string;
     testName?: string;
+    sampleContext?: {
+      systemReferenceNumber?: string | null;
+      [key: string]: unknown;
+    };
     allStepsComplete?: boolean;
     finalResult?: string | null;
     returnInfo?: { reason?: string | null } | null;
@@ -144,7 +150,7 @@ function PreparationPicker({
   );
 }
 
-export function TitrationPanel({ testOrderId, displayName, sampleId, current, onRecorded }: Props) {
+export function TitrationPanel({ testOrderId, displayName, sampleReferenceNumber, sampleId, current, onRecorded }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -881,10 +887,58 @@ export function TitrationPanel({ testOrderId, displayName, sampleId, current, on
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.titrationStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = ctx.displayName || ctx.testCode;
+            const selectedEq = fpEquipment.find((eq) => eq.id === equipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              ...(titrant ? [{ label: t("signature.titrant"), value: titrant.code }] : []),
+              ...(isResidual && excess ? [{ label: t("signature.excessTitrant"), value: excess.code }] : []),
+              ...(isRelative && lotId !== ""
+                ? (() => {
+                    const lot = ctx.standardLots.find((l) => l.materialId === lotId);
+                    return lot ? [{ label: t("signature.standardLot"), value: lot.lotLabel }] : [];
+                  })()
+                : []),
+              ...(isRelative && stdRows.length > 0
+                ? [{
+                    label: t("signature.standardReadings"),
+                    value: stdRows.map((r, i) => `${i + 1}: ${r.weightMg || "—"} mg / ${r.titreMl || "—"} mL`).join(", ")
+                  }]
+                : []),
+              ...(needsAvgWt && avgWt.trim()
+                ? [{ label: t("signature.averageUnitWeight"), value: `${avgWt.trim()} mg` }]
+                : []),
+              { label: t("signature.replicates"), value: String(reps.length) },
+              ...(reps.length <= 4
+                ? [{
+                    label: t("signature.readings"),
+                    value: reps.map((r) => `${r.weight} mg / ${r.volume} mL`).join(", ")
+                  }]
+                : []),
+              ...(ctx.blankRequired && blank.trim() ? [{ label: t("signature.blankVolume"), value: `${blank.trim()} mL` }] : []),
+              ...(ctx.tempCorrection && tempC.trim() ? [{ label: t("signature.temperature"), value: `${tempC.trim()} °C` }] : []),
+              ...(selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+            ];
+          })(),
+          reason: hasDueWarning && dueJustification.trim()
+            ? { label: t("signature.dueJustification"), value: dueJustification.trim() }
+            : undefined,
+          warningTitle: hasDueWarning ? t("signature.dueTitrantWarningTitle") : undefined,
+          warning: hasDueWarning ? t("signature.dueTitrantWarning") : undefined
+        }}
         meaningStatement={statement}
-        context={
-          hasDueWarning ? t("titration.signatureMeaningDue") : t("titration.signatureMeaning")
-        }
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

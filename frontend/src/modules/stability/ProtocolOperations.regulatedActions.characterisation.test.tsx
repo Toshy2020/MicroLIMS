@@ -184,10 +184,10 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const missingForm = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.type(missingForm.getByLabelText(/Reason/i), "recall");
   await user.click(missingForm.getByRole("button", { name: "Continue" }));
-  const blockedSig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(blockedSig.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
+  const blockedSig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(blockedSig.getAllByRole("alert").some((a) => a.textContent === "The recorded signature statement is unavailable. Close and reload before signing.")).toBe(true);
   await user.type(blockedSig.getByLabelText(/^Password/), "pw-disc");
-  expect(blockedSig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(blockedSig.getByRole("button", { name: "Sign and discontinue" })).toHaveProperty("disabled", true);
   expect(missingNet.requests).toEqual([]);
   unmountMissing();
 
@@ -202,12 +202,12 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   await user.type(form.getByLabelText(/Reason/i), "supplier recall");
   await user.click(form.getByRole("button", { name: "Continue" }));
 
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(document.activeElement).toBe(sig.getByRole("button", { name: "Cancel" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server discontinuation statement");
+  expect(sig.getByText("Server discontinuation statement")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.type(sig.getByLabelText(/^Password/), "pw-disc");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and discontinue" }));
 
   await waitFor(() => expect(sodNet.requests).toHaveLength(1));
   expect(sodNet.requests[0]).toStrictEqual({
@@ -240,15 +240,15 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const f1 = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.type(f1.getByLabelText(/Reason/i), "whole stop");
   await user.click(f1.getByRole("button", { name: "Continue" }));
-  const s1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const s1 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   await user.type(s1.getByLabelText(/^Password/), "bad-pw");
-  await user.click(s1.getByRole("button", { name: "Sign" }));
+  await user.click(s1.getByRole("button", { name: "Sign and discontinue" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   net.pending[0].resolve(400, { message: "Invalid signing password." });
   expect(await s1.findByText("Invalid signing password.")).toBeTruthy();
 
   await user.type(s1.getByLabelText(/^Password/), "pw-study-2");
-  await user.click(s1.getByRole("button", { name: "Sign" }));
+  await user.click(s1.getByRole("button", { name: "Sign and discontinue" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
@@ -273,9 +273,9 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   await user.selectOptions(fBatch.getByRole("combobox", { name: /Scope/i }), "batch:5");
   await user.type(fBatch.getByLabelText(/Reason/i), "batch stop");
   await user.click(fBatch.getByRole("button", { name: "Continue" }));
-  const sBatch = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sBatch = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   await user.type(sBatch.getByLabelText(/^Password/), "pw-batch");
-  await user.click(sBatch.getByRole("button", { name: "Sign" }));
+  await user.click(sBatch.getByRole("button", { name: "Sign and discontinue" }));
   await waitFor(() => expect(netBatch.requests).toHaveLength(1));
   expect(netBatch.requests[0]).toStrictEqual({
     method: "post",
@@ -303,9 +303,9 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   await user.selectOptions(fCond.getByRole("combobox", { name: /Scope/i }), "condition:9");
   await user.type(fCond.getByLabelText(/Reason/i), "condition stop");
   await user.click(fCond.getByRole("button", { name: "Continue" }));
-  const sCond = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sCond = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   await user.type(sCond.getByLabelText(/^Password/), "pw-cond");
-  await user.click(sCond.getByRole("button", { name: "Sign" }));
+  await user.click(sCond.getByRole("button", { name: "Sign and discontinue" }));
   await waitFor(() => expect(netCond.requests).toHaveLength(1));
   expect(netCond.requests[0]).toStrictEqual({
     method: "post",
@@ -358,10 +358,10 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
   const missingDlg = within(await screen.findByRole("dialog", { name: "Link release sample at time zero · STB-2036-042" }));
   await user.type(missingDlg.getByLabelText(/Approved release sample ID/i), "555");
   await user.click(missingDlg.getByRole("button", { name: "Continue" }));
-  const blockedSig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const blockedSig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(blockedSig.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(blockedSig.getByLabelText(/^Password/), "pw-301");
-  expect(blockedSig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(blockedSig.getByRole("button", { name: "Sign and link" })).toHaveProperty("disabled", true);
   expect(missingNet.requests).toEqual([]);
   unmount();
 
@@ -372,10 +372,10 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
   const form = within(await screen.findByRole("dialog", { name: "Link release sample at time zero · STB-2036-042" }));
   await user.type(form.getByLabelText(/Approved release sample ID/i), "555");
   await user.click(form.getByRole("button", { name: "Continue" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server time zero statement");
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sig.getByText("Server time zero statement")).toBeTruthy();
   await user.type(sig.getByLabelText(/^Password/), "pw-301");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and link" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -395,7 +395,7 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
   expect(isInaccessible(sig.getByText("Choose an approved release sample for the protocol's item and batch."))).toBe(false);
 
   await user.type(sig.getByLabelText(/^Password/), "pw-301-2");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and link" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",

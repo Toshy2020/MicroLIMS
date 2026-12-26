@@ -66,17 +66,43 @@ describe("ApplyLimitsDialog", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Sign & apply/ }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText("I approve replacing the alert and action limits of 1 configuration(s) with the values shown, derived from the trend analysis.")
-    ).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Apply trend limits to configuration$/ });
+    expect(await within(sigDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(sigDialog).getByText("Filling Room")).toBeTruthy();
+    expect(within(sigDialog).getByText("10 → 6")).toBeTruthy();
+    expect(within(sigDialog).getByText("20 → 12")).toBeTruthy();
+    expect(within(sigDialog).getByText("Annual review")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I approve replacing the alert and action limits/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "pw-1");
+    await user.click(within(sigDialog).getByRole("button", { name: /Sign & apply \(1\)/ }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(
       [{ kind: "RoomTestConfiguration", configurationId: 7, version: 3, subjectName: "Filling Room", alertLimit: 6, actionLimit: 12 }],
       "Annual review", "pw-1"));
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
+  });
+
+  it("shows only the configuration count when more than one configuration is applied", async () => {
+    const user = userEvent.setup();
+    const second: ApplyCandidate = {
+      ...candidate,
+      subjectName: "Corridor B",
+      target: { ...candidate.target, configurationId: 8, location: "Corridor B", alertLimit: "15", actionLimit: "30" }
+    };
+    render(
+      <PinnedLightTheme>
+        <ApplyLimitsDialog open candidates={[candidate, second]} basisSummary="mean + 2 / 3 σ"
+          onCancel={() => {}} onSubmit={vi.fn().mockResolvedValue([])} onApplied={vi.fn()} />
+      </PinnedLightTheme>
+    );
+    await user.type(screen.getByLabelText(/Reason for change/), "Bulk review");
+    await user.click(screen.getByRole("button", { name: /Sign & apply \(2\)/ }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Apply trend limits to configuration$/ });
+    expect(within(sigDialog).getByText("Configurations")).toBeTruthy();
+    expect(within(sigDialog).getByText("2")).toBeTruthy();
+    expect(within(sigDialog).queryByText("Alert limit")).toBeNull();
+    expect(within(sigDialog).queryByText("Action limit")).toBeNull();
   });
 
   it("closes immediately when untouched, asks before discarding typed text, keeps text on Keep editing, and cancels signing back to the kept form", async () => {
@@ -118,7 +144,7 @@ describe("ApplyLimitsDialog", () => {
     // After successful save there is no discard question
     await user.click(await screen.findByRole("button", { name: /Sign & apply/ }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: /Sign & apply \(1\)/ }));
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
     expect(screen.queryByText("Discard entries?")).toBeNull();
   });

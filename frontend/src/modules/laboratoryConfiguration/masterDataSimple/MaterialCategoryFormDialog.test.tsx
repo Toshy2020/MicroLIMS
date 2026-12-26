@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -66,13 +66,16 @@ describe("MaterialCategoryFormDialog", () => {
     await user.type(screen.getByLabelText(/Reason/i), "Add buffer category");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText('I am creating the material category "Buffers" (BUF). Reason: Add buffer category')
-    ).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Add Material Category$/ });
+    expect(await within(sigDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(sigDialog).getByText("Buffers")).toBeTruthy();
+    expect(within(sigDialog).getByText("BUF")).toBeTruthy();
+    expect(within(sigDialog).getByText("Add buffer category")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am creating the material category/)).toBeNull();
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret#1");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.type(within(sigDialog).getByLabelText(/^Password/i), "Secret#1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and create category" }));
 
     await waitFor(() => expect(MaterialCategoryService.create).toHaveBeenCalled());
     expect(onSuccess).toHaveBeenCalledWith(savedCategory);
@@ -91,9 +94,12 @@ describe("MaterialCategoryFormDialog", () => {
     await user.type(screen.getByLabelText(/Reason/i), "Update storage policy");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText('I am changing the material category "Buffers". The new rules apply to lots received afterwards. Reason: Update storage policy')
-    ).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change material category$/ });
+    expect(await within(sigDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(sigDialog).getByText("Buffers")).toBeTruthy();
+    expect(within(sigDialog).getByText("Update storage policy")).toBeTruthy();
+    expect(within(sigDialog).getByRole("alert").textContent).toContain("The new rules apply to lots received afterwards.");
+    expect(within(sigDialog).queryByText(/I am changing the material category/)).toBeNull();
   });
 });

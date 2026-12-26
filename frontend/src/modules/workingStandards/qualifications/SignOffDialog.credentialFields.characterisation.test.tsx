@@ -9,6 +9,15 @@ import { signInForTest } from "../../../services/drafts/draftTestUtils";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { SignOffDialog } from "./SignOffDialog";
 
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -26,7 +35,7 @@ it.each([
   render(<PinnedLightTheme><MemoryRouter><AuthProvider>
     <SignOffDialog open actionType={row.action} qualificationId={row.id} qualificationCode="WS-CRED" onClose={vi.fn()} onSuccess={vi.fn()} />
   </AuthProvider></MemoryRouter></PinnedLightTheme>);
-  const dialog = within(screen.getByRole("dialog", { name: row.title }));
+  const dialog = within(screen.getByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${row.title}$`) }));
   await pinCredentialField(user, dialog.getByLabelText(/^Password/) as HTMLInputElement, {
     type: "password", autocomplete: "current-password", label: "Password", name: null, id: null, ariaLabel: null, required: true,
   });

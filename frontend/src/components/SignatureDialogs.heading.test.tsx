@@ -9,19 +9,28 @@ import { SignatureDialog } from "./SignatureDialog";
 import { ElectronicSignatureDialog } from "../modules/documentControl/components/ElectronicSignatureDialog";
 import { SignOffDialog } from "../modules/workingStandards/qualifications/SignOffDialog";
 
+vi.mock("../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
 });
 
-function expectSingleH2NamingDialog(dialogName: string) {
+function expectSingleH2NamingDialog(dialogName: string | RegExp, headingText = dialogName) {
   const dialog = screen.getByRole("dialog", { name: dialogName });
   const headings = within(dialog).getAllByRole("heading");
   expect(headings).toHaveLength(1);
   const heading = headings[0];
   expect(heading.tagName).toBe("H2");
-  expect(heading.textContent).toBe(dialogName);
+  expect(heading.textContent).toBe(headingText);
   expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
   expect(document.querySelectorAll(`[id="${heading.id}"]`)).toHaveLength(1);
   expect(heading.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
@@ -53,10 +62,11 @@ describe("signature dialogs heading semantics", () => {
     expect(buttons[buttons.length - 1].textContent).toBe("Sign");
   });
 
-  it("ElectronicSignatureDialog has one h2 naming it, no close button, and no nested heading", () => {
+  it("ElectronicSignatureDialog has one h2 naming it and no nested heading", () => {
     render(
       <PinnedLightTheme>
         <MemoryRouter>
+          <AuthProvider>
           <ElectronicSignatureDialog
             open
             onClose={vi.fn()}
@@ -64,16 +74,13 @@ describe("signature dialogs heading semantics", () => {
             documentCode="SOP-101"
             documentTitle="Test SOP"
             revisionNumber="01"
-            signerFullName="Approver Name"
-            signerUsername="approver"
-            meaning="Approved"
           />
+          </AuthProvider>
         </MemoryRouter>
       </PinnedLightTheme>
     );
 
-    const dialog = expectSingleH2NamingDialog("21 CFR Part 11 Electronic Signature");
-    expect(within(dialog).queryByRole("button", { name: "Close dialog" })).toBeNull();
+    const dialog = expectSingleH2NamingDialog(/^Electronic signature\s*Approve document revision$/, "Electronic signatureApprove document revision");
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons[buttons.length - 2].textContent).toBe("Cancel");
     expect(buttons[buttons.length - 1].textContent).toBe("Sign & Approve");
@@ -85,6 +92,7 @@ describe("signature dialogs heading semantics", () => {
     render(
       <PinnedLightTheme>
         <MemoryRouter>
+          <AuthProvider>
           <ElectronicSignatureDialog
             open
             onClose={vi.fn()}
@@ -92,14 +100,13 @@ describe("signature dialogs heading semantics", () => {
             documentCode="SOP-101"
             documentTitle="Test SOP"
             revisionNumber="01"
-            signerFullName="Approver Name"
-            signerUsername="approver"
-            meaning="Approved"
           />
+          </AuthProvider>
         </MemoryRouter>
       </PinnedLightTheme>
     );
-    const password = screen.getByLabelText(/^Re-enter Your Password to Authenticate/);
+    await screen.findByText("I approve this document revision.");
+    const password = screen.getByLabelText(/^Password/);
     await user.click(password);
     await user.keyboard("{Enter}");
     expect(onConfirm).not.toHaveBeenCalled();
@@ -127,7 +134,7 @@ describe("signature dialogs heading semantics", () => {
       </PinnedLightTheme>
     );
 
-    const dialog = expectSingleH2NamingDialog("Approve Qualification WS-01");
+    const dialog = expectSingleH2NamingDialog(/^Electronic signature\s*Approve Qualification WS-01$/, "Electronic signatureApprove Qualification WS-01");
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons[buttons.length - 2].textContent).toBe("Cancel");
     expect(buttons[buttons.length - 1].textContent).toBe("Sign & Approve");

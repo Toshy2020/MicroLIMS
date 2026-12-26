@@ -64,7 +64,11 @@ public record ElectronicSignatureDto(
     // The role's name at signing; null on rows signed before it was
     // captured. Display it in preference to RoleSnapshot (the role type).
     string? RoleNameSnapshot = null
-);
+)
+{
+    // The sentence the signer attested to, as the signing window showed it.
+    public string MeaningText => Helpers.ReportVocabulary.SignatureMeaning(MeaningOfSignature.ToString(), EntityType);
+}
 
 public record ApprovalDossierDto(
     DocumentApprovalTaskDto Task,

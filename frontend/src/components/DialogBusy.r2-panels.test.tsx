@@ -210,9 +210,9 @@ async function signAndAssertOuterBusy(
   openSignBtnName: RegExp
 ) {
   await user.click(screen.getByRole("button", { name: openSignBtnName }));
-  const passwordInput = await screen.findByLabelText(/Password/i);
+  const passwordInput = await screen.findByLabelText(/^Password/);
   await user.type(passwordInput, "Secret123!");
-  await user.click(screen.getByRole("button", { name: /^Sign$/i }));
+  await user.click(screen.getByRole("button", { name: /^Sign and record$/i }));
 
   await waitFor(() => {
     const outer = getOuterWorkflowDialog();
@@ -388,8 +388,8 @@ describe("Round 2 — All TestWorkflowDialog panels report writes", () => {
     await user.type(screen.getByLabelText(/Reason/i), "Instrument down");
     await user.click(screen.getByRole("button", { name: /Continue to signature/i }));
 
-    await user.type(await screen.findByLabelText(/Password/i), "pw-123");
-    await user.click(screen.getByRole("button", { name: /^Sign$/i }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-123");
+    await user.click(screen.getByRole("button", { name: /^Sign and outsource$/i }));
 
     await waitFor(() => {
       expect(getOuterWorkflowDialog().querySelector('[aria-busy="true"]')).not.toBeNull();

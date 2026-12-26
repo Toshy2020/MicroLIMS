@@ -135,7 +135,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                     cell.PullStatus?.ToString(), row.TestCode, cell.SampleId, cell.LimitSetId,
                     value?.Parameter, value?.Value, value?.Unit, value?.LimitText, value?.ResultStatus, cell.ResultStatus, cell.OosNumber,
                     cell.OosUnderInvestigation, signature?.Signer, signature?.SignedAtUtc,
-                    signature is null ? null : ReportVocabulary.SignatureMeaning(signature.Meaning.ToString())];
+                    signature is null ? null : ReportVocabulary.SignatureMeaning(signature.Meaning.ToString(), signature.EntityType)];
             }
         }
     }

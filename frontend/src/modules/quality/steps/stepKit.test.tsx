@@ -54,7 +54,10 @@ describe("quality step forms in Arabic", () => {
     await user.click(screen.getByRole("button", { name: "قبول وتوقيع" }));
 
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByText("Deviation assessed")).toBeTruthy());
-    expect(within(dialog).getByText("تم تقييم الانحراف")).toBeTruthy();
+    await waitFor(() => expect(within(dialog).getByText("I have assessed this deviation.")).toBeTruthy());
+    expect(within(dialog).queryByText("Deviation assessed")).toBeNull();
+    expect(within(dialog).queryByText("تم تقييم الانحراف")).toBeNull();
+    expect(within(dialog).getByText(record.number)).toBeTruthy();
+    expect(within(dialog).getByText(record.title)).toBeTruthy();
   });
 });

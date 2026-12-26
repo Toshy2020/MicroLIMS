@@ -26,6 +26,7 @@ import { CriteriaCard, NumericCell, ResultSection, VerdictBanner } from "../../c
 import type { CriteriaRow, Verdict } from "../../components/lab";
 import { UnitEntryGrid, UnitEntryGridColumn } from "../../components/UnitEntryGrid";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { TestWorkflowService } from "./services/TestWorkflowService";
 import { SampleSummaryService } from "./services/SampleSummaryService";
@@ -54,6 +55,7 @@ import {
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -62,6 +64,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -83,6 +86,7 @@ const errorMessage = (e: unknown, fallback: string) =>
 export function WeightVariationPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   sampleId,
@@ -1078,10 +1082,72 @@ export function WeightVariationPanel({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signing}
+        stepName={t("signature.weightVariationStep", { stage: signingStage })}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const activeUnits = signingStage === 1 ? stage1Units : stage2Units;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              { label: t("signature.stage"), value: t("signature.stageValue", { stage: signingStage }) },
+              { label: t("signature.dosageForm"), value: dosageFormLabel },
+              { label: t("signature.units"), value: String(activeUnits.length) },
+              ...(() => {
+                const pickRange = (vals: string[]) => {
+                  const entered = vals
+                    .map((raw) => ({ raw: raw.trim(), num: Number(raw) }))
+                    .filter((x) => x.raw !== "" && Number.isFinite(x.num));
+                  if (entered.length === 0) return null;
+                  let min = entered[0];
+                  let max = entered[0];
+                  for (const x of entered) {
+                    if (x.num < min.num) min = x;
+                    if (x.num > max.num) max = x;
+                  }
+                  return `${min.raw}–${max.raw} mg`;
+                };
+                if (!isCapsule) {
+                  if (activeUnits.length <= 6) {
+                    return [{
+                      label: t("signature.weights"),
+                      value: activeUnits.map((u) => (u.weightMg?.trim() ? `${u.weightMg.trim()} mg` : "—")).join(", ")
+                    }];
+                  }
+                  const range = pickRange(activeUnits.map((u) => u.weightMg ?? ""));
+                  return range ? [{ label: t("signature.weightRange"), value: range }] : [];
+                }
+                if (activeUnits.length <= 6) {
+                  return [{
+                    label: t("signature.weights"),
+                    value: activeUnits.map((u) => `${u.grossMg?.trim() || "—"}/${u.shellMg?.trim() || "—"} mg`).join(", ")
+                  }];
+                }
+                const grossRange = pickRange(activeUnits.map((u) => u.grossMg ?? ""));
+                const shellRange = pickRange(activeUnits.map((u) => u.shellMg ?? ""));
+                return [
+                  ...(grossRange ? [{ label: t("signature.grossWeightRange"), value: grossRange }] : []),
+                  ...(shellRange ? [{ label: t("signature.shellWeightRange"), value: shellRange }] : [])
+                ];
+              })(),
+              ...(signingStage === 1 && selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(signingStage === 1 && parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(signingStage === 1
+                ? conditionLabels
+                    .filter((label) => (conditions[label] ?? "").trim() !== "")
+                    .map((label) => ({ label, value: conditions[label].trim() }))
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={
-          signingStage === 1 ? t("weightVariation.signatureMeaningStage1") : t("weightVariation.signatureMeaningStage2")
-        }
         showComment
         comment={comment}
         onCommentChange={setComment}

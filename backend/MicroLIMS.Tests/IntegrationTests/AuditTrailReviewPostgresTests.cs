@@ -388,7 +388,7 @@ public class AuditTrailReviewPostgresTests
         Assert.Equal(AuditTrailReviewStatus.Signed, signedClean.Status);
         Assert.Equal(AuditTrailReviewOutcome.NoFindings, signedClean.Outcome);
         Assert.Equal("QA Signer Full", signedClean.SignerFullName);
-        Assert.Equal("Audit trail review", signedClean.SignatureMeaningText);
+        Assert.Equal("I have reviewed the audit trail entries in scope and attest to the conclusion.", signedClean.SignatureMeaningText);
 
         Assert.Equal(AuditTrailReviewStatus.Signed, signedFinding.Status);
         Assert.Equal(AuditTrailReviewOutcome.FindingsRecorded, signedFinding.Outcome);

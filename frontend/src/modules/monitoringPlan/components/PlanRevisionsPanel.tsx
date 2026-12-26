@@ -9,6 +9,7 @@ import { useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { serverMessage } from "../../../utils/errorMessage";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { MonitoringPlanService } from "../services/MonitoringPlanService";
 import { CATEGORY_KEY, periodLabel } from "../statusDisplay";
 import type { PlanPreview, PlanRevision } from "../types";
@@ -204,14 +205,20 @@ export function PlanRevisionsPanel({ year, onApproved }: { year: number; onAppro
       {draft && (
         <SignatureDialog
           open={signing}
+          stepName={t("plan.approveStepName")}
+          confirmLabel={t("plan.approveConfirmLabel")}
           meaningStatement={meaning.text ?? ""}
-          context={t("plan.signatureMeaning", {
-            year,
-            rev: draft.revisionNumber,
-            date: draft.effectiveFrom,
-            count: draft.occurrenceCount,
-            reasonSuffix: trimmedReason ? t("plan.reasonSuffix", { reason: trimmedReason }) : ""
-          })}
+          details={{
+            facts: [
+              { label: t("plan.yearLabel"), value: String(year) },
+              { label: t("plan.revisionLabel"), value: String(draft.revisionNumber) },
+              { label: t("plan.startsOnLabel"), value: formatLabCalendarDate(draft.effectiveFrom) },
+              { label: t("plan.occurrencesLabel"), value: String(draft.occurrenceCount) },
+              ...(preview && preview.toReschedule.length > 0 ? [{ label: t("plan.rescheduleLabel"), value: String(preview.toReschedule.length) }] : []),
+              ...(preview && preview.toRetire.length > 0 ? [{ label: t("plan.retireLabel"), value: String(preview.toRetire.length) }] : [])
+            ],
+            ...(trimmedReason ? { reason: { label: t("plan.revisionReasonLabel"), value: trimmedReason } } : {})
+          }}
           onCancel={() => setSigning(false)}
           onConfirm={async (password) => {
             await MonitoringPlanService.approve(draft.id, password, trimmedReason || undefined);

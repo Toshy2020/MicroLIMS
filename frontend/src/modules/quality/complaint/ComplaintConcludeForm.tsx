@@ -103,6 +103,22 @@ export function ComplaintConcludeForm({ record, currentUserId, onChanged }: Comp
       <SignStepDialog
         open={signing}
         meaning="ComplaintConcluded"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.complaint.conclude.title")}
+        confirmLabel={t("steps.complaint.conclude.signConfirm")}
+        facts={[
+          ...(outcome !== ""
+            ? [{ label: t("steps.complaint.conclude.outcome"), value: t(`steps.complaint.conclude.outcomes.${outcome}`) }]
+            : []),
+          ...(followUpRecordId !== ""
+            ? [{
+                label: t("steps.complaint.conclude.followUp"),
+                value: followUpOptions.find((item) => item.id === followUpRecordId)?.number ?? String(followUpRecordId)
+              }]
+            : [])
+        ]}
+        reason={summary.trim() ? { label: t("steps.complaint.conclude.summary"), value: summary.trim() } : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           if (outcome === "") return;

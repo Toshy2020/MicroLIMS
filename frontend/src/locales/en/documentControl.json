@@ -1069,9 +1069,9 @@
     "statutoryTitle": "21 CFR Part 11 Statutory Notice:",
     "statutoryBody": "By executing this digital signature ceremony with your authenticated credentials, you certify under 21 CFR Part 11 that you have reviewed and approve this controlled document revision. This electronic signature carries the full legal weight and binding effect of a handwritten signature.",
     "attributionTitle": "Signature Attribution Record",
-    "documentCode": "Document Code:",
-    "revisionNumber": "Revision Number:",
-    "documentTitle": "Document Title:",
+    "documentCode": "Document code",
+    "revisionNumber": "Revision number",
+    "documentTitle": "Document title",
     "signerName": "Signer Name:",
     "username": "Username:",
     "signerRole": "Signer Role:",
@@ -1082,7 +1082,8 @@
     "passwordHelper": "Per 21 CFR §11.200, individual password confirmation is required at the time of each signing ceremony.",
     "togglePasswordAria": "toggle password visibility",
     "signing": "Authenticating & Signing...",
-    "submit": "Sign & Approve"
+    "submit": "Sign & Approve",
+    "stepName": "Approve document revision"
   },
   "fileUpload": {
     "pdfFormatError": "Controlled document file must be in PDF format (.pdf).",

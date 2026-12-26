@@ -156,8 +156,7 @@
       "confirmTooltipFallback": "Cannot confirm calibration",
       "confirm": "Confirm Calibration",
       "reportTitle": "Calibration curve report",
-      "reportDescription": "Upload the Syngistix report showing the calibration curve. It is the evidence for the r values above and is required to confirm.",
-      "signatureMeaning": "I confirm the ICP-OES is calibrated and ready for testing."
+      "reportDescription": "Upload the Syngistix report showing the calibration curve. It is the evidence for the r values above and is required to confirm."
     },
     "elementTable": {
       "columns": {
@@ -236,8 +235,7 @@
       "selectedCount": "{{selected}} of {{total}} sample(s) selected",
       "cancel": "Cancel",
       "assigning": "Assigning...",
-      "assign": "Assign ({{count}})",
-      "signatureMeaning": "I am assigning {{count}} sample(s) to this ICP run."
+      "assign": "Assign ({{count}})"
     }
   },
   "entry": {
@@ -324,7 +322,6 @@
     "sendDialog": {
       "submittedToast": "Sample {{sampleNumber}} submitted for peer review.",
       "submitFailed": "Submission failed.",
-      "meaning": "I confirm that the ICP element results and evidence for sample {{sampleNumber}} ({{testCode}}) are complete, accurate, and ready for review.",
       "title": "Send ICP Sample for Review",
       "cannotSubmit": "Cannot submit for review:",
       "criteriaNotMet": "Submission criteria are not met.",
@@ -424,5 +421,26 @@
       "uploading": "Uploading...",
       "confirm": "Supersede File"
     }
+  },
+  "signature": {
+    "sample": "Sample",
+    "product": "Product",
+    "batch": "Batch",
+    "test": "Test",
+    "run": "Run",
+    "calibration": "Calibration",
+    "equipment": "Equipment",
+    "standardLot": "Standard lot",
+    "elements": "Elements",
+    "actualWeight": "Actual weight",
+    "evidenceFiles": "Evidence files",
+    "calibrationReports": "Calibration reports",
+    "selectedSamples": "Selected samples",
+    "confirmCalStep": "Confirm calibration",
+    "submitSampleStep": "Send sample for review",
+    "assignSamplesStep": "Assign samples to ICP run",
+    "signAndConfirm": "Sign and confirm",
+    "signAndSubmit": "Sign and submit",
+    "signAndAssign": "Sign and assign"
   }
 }

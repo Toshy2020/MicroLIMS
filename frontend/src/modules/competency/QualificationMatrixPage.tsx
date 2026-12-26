@@ -294,6 +294,7 @@ export function QualificationMatrixPage() {
       {canManage && typeof sectionId === "number" && (
         <GateSettingsCard
           sectionId={sectionId}
+          sectionName={sections.find((s) => s.sectionId === sectionId)?.sectionName}
           onLoadError={setSettingsFailed}
           onChanged={() => void loadMatrix()}
         />

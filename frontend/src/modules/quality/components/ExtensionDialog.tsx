@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, TextField, Typography } from "@mui/material";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { FormDialog } from "../../../components/lab/FormDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { qualityService, type QualityExtensionDto } from "../../../services/qualityService";
 
@@ -12,26 +14,30 @@ export type ExtensionDialogMode =
   // Ask for a later due date, of the whole record (actionId null) or of one action.
   | { kind: "request"; actionId: number | null; actionDescription: string | null; currentDueDate: string | null }
   // Approve or refuse a pending request: a signed decision (Quality.Approve).
-  | { kind: "decide"; extension: QualityExtensionDto };
+  | { kind: "decide"; extension: QualityExtensionDto; actionDescription?: string | null; currentDueDate?: string | null };
 
 interface ExtensionDialogProps {
   // null keeps the dialog closed.
   mode: ExtensionDialogMode | null;
   recordId: number;
   recordNumber: string;
+  recordTitle?: string;
   recordVersion: number;
   onClose: () => void;
   onDone: () => Promise<void>;
 }
 
-export function ExtensionDialog({ mode, recordId, recordNumber, recordVersion, onClose, onDone }: ExtensionDialogProps) {
+export function ExtensionDialog({ mode, recordId, recordNumber, recordTitle, recordVersion, onClose, onDone }: ExtensionDialogProps) {
   if (!mode) return null;
   return mode.kind === "request" ? (
     <RequestDialog mode={mode} recordId={recordId} recordVersion={recordVersion} onClose={onClose} onDone={onDone} />
   ) : (
     <DecideDialog
       extension={mode.extension}
+      actionDescription={mode.actionDescription ?? null}
+      currentDueDate={mode.currentDueDate ?? null}
       recordNumber={recordNumber}
+      recordTitle={recordTitle}
       recordVersion={recordVersion}
       onClose={onClose}
       onDone={onDone}
@@ -114,7 +120,10 @@ function RequestDialog({ mode, recordId, recordVersion, onClose, onDone }: Reque
 
 interface DecideDialogProps {
   extension: QualityExtensionDto;
+  actionDescription: string | null;
+  currentDueDate: string | null;
   recordNumber: string;
+  recordTitle?: string;
   recordVersion: number;
   onClose: () => void;
   onDone: () => Promise<void>;
@@ -123,11 +132,12 @@ interface DecideDialogProps {
 // The decision is an electronic signature: the person chooses and comments here, then signs with their own
 // password. The server builds the signed content (meaning, time, signer) and binds it to the record; this
 // dialog only states the meaning the signer is about to give.
-function DecideDialog({ extension, recordNumber, recordVersion, onClose, onDone }: DecideDialogProps) {
+function DecideDialog({ extension, actionDescription, currentDueDate, recordNumber, recordTitle, recordVersion, onClose, onDone }: DecideDialogProps) {
   const { t } = useTranslation("quality");
   const [decision, setDecision] = useState<"approve" | "refuse" | "">("");
   const [comment, setComment] = useState("");
   const [signing, setSigning] = useState(false);
+  const meaning = useSignatureMeaning(signing ? "QualityExtensionDecided" : null);
 
   const sign = async (password: string) => {
     await qualityService.decideExtension(
@@ -175,8 +185,34 @@ function DecideDialog({ extension, recordNumber, recordVersion, onClose, onDone 
 
       <SignatureDialog
         open={signing}
-        meaningStatement={i18n.getFixedT("en", "quality")("extensionDialog.signatureStatement")}
-        meaningStatementTranslation={t("extensionDialog.signatureStatement")}
+        stepName={t("extensionDialog.decideTitle")}
+        confirmLabel={t("extensionDialog.signAndDecide")}
+        confirmColor={decision === "refuse" ? "error" : "primary"}
+        details={{
+          facts: [
+            { label: t("signature.recordNumber"), value: recordNumber },
+            ...(recordTitle ? [{ label: t("signature.recordTitle"), value: recordTitle }] : []),
+            ...(extension.actionId == null
+              ? [{ label: t("extensionDialog.appliesTo"), value: t("extensionDialog.wholeRecord") }]
+              : actionDescription
+                ? [{ label: t("extensionDialog.appliesTo"), value: actionDescription }]
+                : []),
+            ...(currentDueDate
+              ? [{ label: t("extensionDialog.currentDueLabel"), value: formatLabCalendarDate(currentDueDate) }]
+              : []),
+            { label: t("extensionDialog.requestedByLabel"), value: extension.requestedByName },
+            { label: t("extensionDialog.newDate"), value: formatLabCalendarDate(extension.requestedDueDate) },
+            {
+              label: t("extensionDialog.decision"),
+              value: decision === "approve" ? t("extensionDialog.approve") : t("extensionDialog.refuse")
+            },
+            ...(comment.trim() ? [{ label: t("extensionDialog.reason"), value: extension.reason }] : [])
+          ],
+          reason: comment.trim()
+            ? { label: t("extensionDialog.comment"), value: comment.trim() }
+            : { label: t("extensionDialog.reason"), value: extension.reason }
+        }}
+        meaningStatement={meaning.text ?? ""}
         onCancel={() => setSigning(false)}
         onConfirm={sign}
       />

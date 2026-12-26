@@ -725,7 +725,7 @@ public sealed class RetentionDisposalPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(await verify.Users.AsNoTracking().Where(u => u.Id == actor).Select(u => u.FullName).SingleAsync(), manifestation.Signer);
         Assert.Equal(Scenario.Now, manifestation.SignedAtUtc);
         Assert.Equal(TimeSpan.Zero, manifestation.SignedAtUtc.Offset);
-        Assert.Equal(meaning == SignatureMeaning.DisposalRequested ? "Disposal requested" : "Disposal approved", manifestation.MeaningText);
+        Assert.Equal(meaning == SignatureMeaning.DisposalRequested ? "I request the disposal of the listed samples." : "I approve the disposal of the listed samples.", manifestation.MeaningText);
         await RetentionAuditAssert.CreatedAsync(verify, nameof(ElectronicSignature), signature.Id, actor, "MeaningOfSignature", (int)meaning);
     }
 

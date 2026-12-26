@@ -7,7 +7,7 @@
     "unresolved": "إجراء التشغيل القياسي غير مسجل: {{reason}}",
     "newer": "أصبحت مراجعة أحدث (المراجعة {{revision}}) سارية في {{date}} أثناء إجراء هذا الاختبار.",
     "newerForTests": "أصبحت مراجعة أحدث (المراجعة {{revision}}) سارية في {{date}} أثناء إجراء هذا الاختبار. تنطبق على: {{tests}}.",
-    "reportableRetestLine": "إعادة الاختبار القابلة للإبلاغ {{referenceNumber}} (إعادة الاختبار {{retestNumber}}، مراجعة الخطة {{planRevision}}) · {{meaningText}} بواسطة {{signerFullName}} · {{signedAt}}",
+    "reportableRetestLine": "إعادة الاختبار القابلة للإبلاغ {{referenceNumber}} (إعادة الاختبار {{retestNumber}}، مراجعة الخطة {{planRevision}}) · وقّع {{signerFullName}}: {{meaningText}} · {{signedAt}}",
     "reasons": {
       "NoSopNumber": "لا يوجد رقم لإجراء التشغيل القياسي لهذا الصنف",
       "NotFound": "إجراء التشغيل القياسي غير موجود في نظام ضبط المستندات",
@@ -72,7 +72,6 @@
     "keepDraft": "الاحتفاظ بالمسودة",
     "benchTitle": "التحليل النوعي: {{displayName}}",
     "openEntryForm": "فتح نموذج الإدخال",
-    "signatureMeaning": "أدخلتُ هذه الملاحظات النوعية وأقوم بتسجيل نتيجة هذا الاختبار.",
     "conclusion": {
       "oneComply": "العبوة مطابقة",
       "oneNonComply": "العبوة غير مطابقة",
@@ -976,8 +975,7 @@
     "cancel": "إلغاء",
     "signAndClose": "توقيع وإغلاق",
     "body": "سيُسجَّل كل اختبار لا يزال مفتوحًا في هذا المختبر كـ ملغى عند المرحلة التي بلغها. وتُحفظ النتائج المعتمدة مسبقًا.",
-    "reasonLabel": "السبب",
-    "signatureMeaning": "أنا أغلق اختبارات هذا المختبر؛ ولن يُستأنف الاختبار على هذه العينة."
+    "reasonLabel": "السبب"
   },
   "benchSave": {
     "conflictFallback": "تغيّر السجل منذ بدء هذا الإدخال. تم الاحتفاظ بإدخالاتك على هذا الجهاز اللوحي.",
@@ -1007,8 +1005,7 @@
     "replicatesTitle_other": "القراءات المتكررة ({{count}} تكرارات)",
     "repLabel": "تكرار {{index}}",
     "commentOptional": "تعليق (اختياري)",
-    "signAndRecord": "توقيع وتسجيل النتيجة",
-    "signatureMeaning": "أدخلت قراءات القياس هذه وأسجّل نتيجة الاختبار هذه."
+    "signAndRecord": "توقيع وتسجيل النتيجة"
   },
   "gravimetric": {
     "noSpecsConfigured": "لم تُضبط مواصفات لاختبار {{testCode}}.",
@@ -1047,8 +1044,7 @@
     "weightsSectionTitle_one": "الأوزان الوزنية · {{parameter}} (تكرار {{count}})",
     "weightsSectionTitle_other": "الأوزان الوزنية · {{parameter}} ({{count}} تكرارات)",
     "commentOptional": "تعليق (اختياري)",
-    "signAndRecord": "توقيع وتسجيل النتيجة",
-    "signatureMeaning": "أدخلت القياسات الوزنية هذه وأسجّل نتيجة الاختبار هذه."
+    "signAndRecord": "توقيع وتسجيل النتيجة"
   },
   "outsourced": {
     "outsourceTestBtn": "إسناد الاختبار لجهة خارجية",
@@ -1058,7 +1054,6 @@
     "outsourceReasonLabel": "سبب الإسناد للجهة الخارجية",
     "cancel": "إلغاء",
     "continueToSignature": "المتابعة إلى التوقيع",
-    "outsourceSignatureMeaning": "أنا أُرسل هذا الاختبار إلى {{lab}} وأتحمّل مسؤولية هذا القرار.",
     "noSpecsConfigured": "لم تُضبط مواصفات لاختبار {{testCode}}.",
     "loadSpecsFailed": "تعذّر تحميل المواصفات.",
     "uploadFailed": "تعذّر رفع التقرير.",
@@ -1081,8 +1076,7 @@
     "valueForAria": "القيمة لـ {{name}}",
     "commentOptional": "تعليق (اختياري)",
     "uploadAndFillHint": "ارفع التقرير واملأ كل صف للتوقيع.",
-    "signAndRecord": "توقيع وتسجيل النتيجة",
-    "recordSignatureMeaning": "نقلت هذه النتائج من تقرير المختبر الخارجي وأسجّل نتيجة هذا الاختبار."
+    "signAndRecord": "توقيع وتسجيل النتيجة"
   },
   "uv": {
     "loadSummaryFailed": "تعذّر تحميل ملخص تحليل الاختبار.",
@@ -1126,8 +1120,7 @@
     "sampleWeightAria": "وزن العينة {{index}}",
     "absorbanceAria": "الامتصاص {{index}}",
     "commentOptional": "تعليق (اختياري)",
-    "signAndRecord": "توقيع وتسجيل النتيجة",
-    "signatureMeaning": "أدخلت القياسات الطيفية الضوئية هذه وأسجّل نتيجة هذا الاختبار."
+    "signAndRecord": "توقيع وتسجيل النتيجة"
   },
   "titration": {
     "moistureLoadFallback": "تعذّر تحميل نتيجة رطوبة العينة.",
@@ -1212,9 +1205,7 @@
     "summaryRsdPart": " · RSD {{rsd}} %",
     "summaryRsdAboveLimit": " (فوق حد {{max}}% - سيُعلّمه الخادم لإجراء مراجعة)",
     "commentOptional": "تعليق (اختياري)",
-    "signAndRecord": "توقيع وتسجيل النتيجة",
-    "signatureMeaningDue": "يسجّل توقيعك النتيجة وإقرارك بالمعاير المستحق.",
-    "signatureMeaning": "أدخلت قياسات المعايرة هذه وأسجّل نتيجة الاختبار هذه."
+    "signAndRecord": "توقيع وتسجيل النتيجة"
   },
   "dissolution": {
     "hplcLoadFailed": "تعذّر تحميل المادة القياسية لتشغيل HPLC.",
@@ -1279,9 +1270,7 @@
     "mediumVolumePlaceholder": "مثلاً 900",
     "dilutionFactorLabel": "معامل تخفيف العينة",
     "dilutionFactorHelper": "الافتراضي: 1 (غير مخفف)",
-    "stage1VesselsTitle": "مساحات قمم أوعية المرحلة 1 (6 وحدات)",
-    "signatureMeaningStage1": "أدخلت نتائج أوعية الذوبان للمرحلة 1 وأسجّل نتيجة الاختبار هذه.",
-    "signatureMeaningOtherStage": "أدخلت نتائج أوعية الذوبان للمرحلة {{stage}} وأقوم بتسجيلها."
+    "stage1VesselsTitle": "مساحات قمم أوعية المرحلة 1 (6 وحدات)"
   },
   "disintegration": {
     "loadConfigFailed": "تعذّر تحميل إعدادات اختبار التفكك أو المواصفات.",
@@ -1338,9 +1327,7 @@
     "testConditionsHeading": "ظروف الاختبار",
     "enterConditionPlaceholder": "أدخل {{label}}",
     "stage1TimesTitle": "أزمنة وحدات المرحلة 1 ({{count}} وحدات)",
-    "signStage1Btn": "توقيع وتسجيل نتيجة المرحلة 1",
-    "signatureMeaningStage1": "أدخلت أزمنة وحدات التفكك للمرحلة 1 وأسجّل نتيجة الاختبار هذه.",
-    "signatureMeaningStage2": "أدخلت أزمنة وحدات التفكك للمرحلة 2 وأقوم بتسجيلها."
+    "signStage1Btn": "توقيع وتسجيل نتيجة المرحلة 1"
   },
   "weightVariation": {
     "loadConfigFailed": "تعذّر تحميل إعدادات اختبار تفاوت الوزن أو المواصفات.",
@@ -1406,9 +1393,7 @@
     "enterConditionPlaceholder": "أدخل {{label}}",
     "stage1GrossShellTitle": "الأوزان الإجمالية وأوزان الغلاف لوحدات المرحلة 1 ({{count}} وحدة · {{dosageForm}})",
     "stage1WeightsTitle": "أوزان وحدات المرحلة 1 ({{count}} وحدة · {{dosageForm}})",
-    "signStage1Btn": "توقيع وتسجيل نتيجة المرحلة 1",
-    "signatureMeaningStage1": "أدخلت أوزان وحدات تفاوت الوزن للمرحلة 1 وأسجّل نتيجة الاختبار هذه.",
-    "signatureMeaningStage2": "أدخلت أوزان وحدات تفاوت الوزن للمرحلة 2 وأقوم بتسجيلها."
+    "signStage1Btn": "توقيع وتسجيل نتيجة المرحلة 1"
   },
   "icpReports": {
     "calibrationReport": "تقرير المعايرة",
@@ -2015,5 +2000,20 @@
       "parameterResult": "نتيجة المعامل",
       "result": "نتيجة"
     }
+  },
+  "signature": {
+    "analysts": "المحللون",
+    "standardReadings": "قراءات القياسي",
+    "averageUnitWeight": "متوسط وزن الوحدة",
+    "referenceAbsorbance": "الامتصاص المرجعي",
+    "parameterNumber": "المعامل {{index}}",
+    "weights": "الأوزان",
+    "weightRange": "نطاق الوزن (المُدخل)",
+    "grossWeightRange": "نطاق الوزن الكلي (المُدخل)",
+    "shellWeightRange": "نطاق وزن الغلاف (المُدخل)",
+    "notConformingCount": "غير مطابق",
+    "notConformingRows": "الصفوف غير المطابقة",
+    "gravimetricReadingTare": "الوعاء {{container}} غ، الأولي {{initial}} غ، النهائي {{final}} غ",
+    "gravimetricReadingDirect": "الأولي {{initial}} غ، النهائي {{final}} غ"
   }
 }

@@ -222,7 +222,7 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
         Assert.Equal(row.Signature.UserFullNameSnapshot, manifest.GrantedByFullName);
         Assert.NotEqual("Changed after signature", manifest.GrantedByFullName);
         Assert.Equal(row.GrantedAtUtc, manifest.GrantedAtUtc);
-        Assert.Equal("Competency override", manifest.Meaning);
+        Assert.Equal("I grant a one-time competency override for this test order, for the reason stated.", manifest.Meaning);
         Assert.Equal(Reason, manifest.Reason);
         Assert.Equal(row.EndedAtUtc, manifest.EndedAtUtc);
 

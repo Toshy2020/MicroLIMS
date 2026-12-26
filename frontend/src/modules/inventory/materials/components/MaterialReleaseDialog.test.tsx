@@ -22,7 +22,7 @@ beforeEach(() => {
   startNewLabsSession();
   vi.mocked(getSignatureMeanings).mockResolvedValue({
     Approved: "I approve the release of this record for its intended use.",
-    Rejected: "I reject this record; it does not conform to specification."
+    "Rejected:Material": "I reject this record; it does not conform to specification."
   } as SignatureMeaningCatalogue);
 });
 
@@ -63,11 +63,15 @@ describe("MaterialReleaseDialog", () => {
     renderDialog(onSuccess, onClose);
 
     await userEvent.click(continueButton());
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am releasing Egg Yolk Tellurite Emulsion \(lot L-77\) for use/)).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve material lot release$/ });
+    expect(dialog.textContent).toContain("I approve the release of this record for its intended use.");
+    expect(dialog.textContent).toContain("Egg Yolk Tellurite Emulsion");
+    expect(dialog.textContent).toContain("L-77");
+    expect(dialog.textContent).toContain("Supplement");
+    expect(dialog.textContent).toContain("Approve");
+    expect(dialog.textContent).not.toContain("I am releasing Egg Yolk");
     await userEvent.type(screen.getByLabelText(/Password/), "secret");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and approve" }));
 
     await waitFor(() => expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: true, comment: null }));
     expect(onSuccess).toHaveBeenCalled();
@@ -84,10 +88,14 @@ describe("MaterialReleaseDialog", () => {
     await userEvent.click(screen.getByLabelText("Reject"));
     await userEvent.type(screen.getByLabelText(/^Comment/), "Seal was broken");
     await userEvent.click(continueButton());
-    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am rejecting Egg Yolk Tellurite Emulsion \(lot L-77\); it can't be used\. Comment: Seal was broken/)).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Reject material lot release$/ });
+    expect(dialog.textContent).toContain("I reject this record; it does not conform to specification.");
+    expect(dialog.textContent).toContain("Egg Yolk Tellurite Emulsion");
+    expect(dialog.textContent).toContain("L-77");
+    expect(dialog.textContent).toContain("Seal was broken");
+    expect(dialog.textContent).not.toContain("I am rejecting Egg Yolk");
     await userEvent.type(screen.getByLabelText(/Password/), "secret");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and reject" }));
 
     expect(await screen.findByText("The person who received this lot can't release it.")).toBeTruthy();
     expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: false, comment: "Seal was broken" });

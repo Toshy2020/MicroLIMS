@@ -99,10 +99,16 @@ describe("AddProfileVersionDialog", () => {
     await userEvent.type(screen.getByLabelText(/Target analyst days/i), "10");
     await userEvent.type(screen.getByLabelText(/Reason for change/i), "SOP time study");
     await userEvent.click(continueButton());
-    expect((await screen.findByText("Recorded MasterDataChanged")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/Count Test type default.*SOP time study/).closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Add version$/ });
+    expect(await within(sigDialog).findByText("Recorded MasterDataChanged")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRecorded MasterDataChanged");
+    expect(within(sigDialog).getByText("Count Test type default")).toBeTruthy();
+    expect(within(sigDialog).getByText("2.5")).toBeTruthy();
+    expect(within(sigDialog).getByText("10")).toBeTruthy();
+    expect(within(sigDialog).getByText("11 Oct 2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("SOP time study")).toBeTruthy();
+    await userEvent.type(within(sigDialog).getByLabelText(/^Password/), "pw-123");
+    await userEvent.click(within(sigDialog).getByRole("button", { name: "Sign and add version" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(screen.queryByText("Discard entries?")).toBeNull();
@@ -124,8 +130,13 @@ describe("AddProfileVersionDialog", () => {
 
     await userEvent.type(await screen.findByLabelText(/Reason for change/i), "Reviewed against the SOP");
     await userEvent.click(continueButton());
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Review and sign$/ });
+    expect(await within(sigDialog).findByText("Recorded MasterDataChanged")).toBeTruthy();
+    expect(within(sigDialog).getByText("test TAMC")).toBeTruthy();
+    expect(within(sigDialog).getByText("1.5")).toBeTruthy();
+    expect(within(sigDialog).getByText("Reviewed against the SOP")).toBeTruthy();
+    await userEvent.type(within(sigDialog).getByLabelText(/^Password/), "pw-123");
+    await userEvent.click(within(sigDialog).getByRole("button", { name: "Sign draft" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(workflowProfileService.signDraft).toHaveBeenCalledWith(7, 4, {

@@ -145,12 +145,31 @@ function ReportView({ id }: { id: number }) {
       { key: "sizeBytes", label: t("sizeBytes"), numeric: true, nowrap: true, render: row => <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("bytesValue", { count: row.sizeBytes })}</Box> },
       { key: "uploadedAtUtc", label: t("uploaded"), render: row => formatUtcDateTime(row.uploadedAtUtc, { seconds: true }) }
     ]} />
-    {action === "conclusion" && version !== null && <SignatureDialog open meaningStatement={signatureMeanings.StabilityConclusionSigned}
+    {action === "conclusion" && version !== null && <SignatureDialog open
+      stepName={t("signConclusion")}
+      confirmLabel={t("signature.conclusionConfirm")}
+      details={{
+        facts: [
+          { label: t("protocol"), value: protocol.number },
+          { label: t("title"), value: protocol.title }
+        ]
+      }}
+      meaningStatement={signatureMeanings.StabilityConclusionSigned}
       showComment commentRequired comment={conclusion} commentLabel={t("conclusion")} onCommentChange={setConclusion}
       onCancel={() => setAction(undefined)} onConfirm={async password => {
         await stabilityService.signConclusion(id, version, conclusion, password); changed();
       }} />}
-    {action === "approve" && version !== null && <SignatureDialog open focusCancel meaningStatement={signatureMeanings.StabilityReportApproved}
+    {action === "approve" && version !== null && <SignatureDialog open focusCancel
+      stepName={t("approveReport")}
+      confirmLabel={t("signature.approveReportConfirm")}
+      details={{
+        facts: [
+          { label: t("protocol"), value: protocol.number },
+          { label: t("title"), value: protocol.title },
+          ...(report.conclusion ? [{ label: t("conclusion"), value: report.conclusion }] : [])
+        ]
+      }}
+      meaningStatement={signatureMeanings.StabilityReportApproved}
       onCancel={() => setAction(undefined)} onConfirm={async password => {
         await stabilityService.approveReport(id, version, password); changed();
       }} />}

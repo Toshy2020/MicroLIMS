@@ -236,7 +236,7 @@ public class SampleSummaryService
         var signatureRows = await _db.ElectronicSignatures.AsNoTracking()
             .Where(s => s.EntityType == "Sample" && s.EntityId == sampleId)
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
-            .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment) })
+            .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment, s.EntityType) })
             .ToListAsync(ct);
         var sectionSignatureRows = signatureRows.Select(r => (r.Id, r.Dto)).ToList();
         var reviewLinks = (await _db.ReviewExceptionLists.AsNoTracking()
@@ -427,7 +427,7 @@ public class SampleSummaryService
                 .Where(s => signatureIds.Contains(s.Id))
                 .ToDictionaryAsync(
                     s => s.Id,
-                    s => (FullName: s.UserFullNameSnapshot, SignedAt: s.SignedAt, Meaning: ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString())),
+                    s => (FullName: s.UserFullNameSnapshot, SignedAt: s.SignedAt, Meaning: ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString(), s.EntityType)),
                     ct);
 
         foreach (var orderDto in dto.TestOrders)
@@ -880,8 +880,8 @@ public class SampleSummaryService
 
             foreach (var competencyOverride in order.CompetencyOverrides)
             {
-                lines.Add($"  {competencyOverride.Meaning} for {competencyOverride.AnalystName}");
-                lines.Add($"  Signed by {competencyOverride.GrantedByFullName} at {ReportDocumentMapper.Dt(competencyOverride.GrantedAtUtc, labZone)}");
+                lines.Add($"  Competency override for {competencyOverride.AnalystName}");
+                lines.Add($"  Signed by {competencyOverride.GrantedByFullName}: {competencyOverride.Meaning} · {ReportDocumentMapper.Dt(competencyOverride.GrantedAtUtc, labZone)}");
                 lines.Add($"  Reason: {competencyOverride.Reason}");
                 if (competencyOverride.EndedAtUtc is { } endedAt)
                     lines.Add($"  Ended at {ReportDocumentMapper.Dt(endedAt, labZone)}");
@@ -994,7 +994,7 @@ public class SampleSummaryService
             foreach (var sig in s.Signatures)
             {
                 var commentSuffix = string.IsNullOrWhiteSpace(sig.Comment) ? "" : $" - \"{sig.Comment}\"";
-                lines.Add($"{sig.PrintedName} ({sig.Role}) - {sig.Meaning} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{commentSuffix}");
+                lines.Add($"{sig.PrintedName} ({sig.Role}) - {sig.MeaningText} - {ReportDocumentMapper.Dt(sig.SignedAt, labZone)}{commentSuffix}");
             }
             if (s.HiddenSignatureCount is > 0)
             {

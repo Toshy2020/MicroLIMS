@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 import { FormDialog } from "../../components/lab";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { useTranslation } from "../../i18n";
 import { competencyService } from "../../services/competencyService";
 
@@ -47,6 +48,7 @@ export function OverrideDialog({
   const [reason, setReason] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ analyst?: string; reason?: string }>({});
   const [signingOpen, setSigningOpen] = useState(false);
+  const meaning = useSignatureMeaning(open && signingOpen ? "CompetencyOverride" : null);
 
   useEffect(() => {
     if (!open) return;
@@ -146,8 +148,21 @@ export function OverrideDialog({
       {open && signingOpen && (
         <SignatureDialog
           open
-          meaningStatement={t("override.meaningStatement", { lng: "en" })}
-          meaningStatementTranslation={t("override.meaningStatementAr")}
+          stepName={t("override.title")}
+          confirmLabel={t("signature.overrideConfirm")}
+          details={{
+            facts: [
+              { label: t("override.testLabel"), value: testLabel },
+              ...(analystUserId !== ""
+                ? [{
+                    label: t("override.analystLabel"),
+                    value: candidates.find((c) => c.userId === analystUserId)?.fullName ?? String(analystUserId)
+                  }]
+                : [])
+            ],
+            reason: { label: t("override.reasonLabel"), value: reason.trim() }
+          }}
+          meaningStatement={meaning.text ?? ""}
           onCancel={() => setSigningOpen(false)}
           onConfirm={handleSignConfirm}
         />

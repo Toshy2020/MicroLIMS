@@ -338,8 +338,8 @@
     "retireIntro": "سيؤدي الاعتماد إلى إيقاف <ltr>{{count}}</ltr> من المهام الدورية الحالية التي لم تعد تطابق البيانات الرئيسية.",
     "exceptionsHeading": "غير مخطط أو مُعدَّل (<ltr>{{count}}</ltr>)",
     "revisionReasonLabel": "سبب المراجعة",
-    "signatureMeaning": "أقرّ باعتماد خطة المراقبة لسنة {{year}} (المراجعة {{rev}})، التي تبدأ في {{date}} مع {{count}} مهمة دورية جديدة.{{reasonSuffix}}",
-    "reasonSuffix": " السبب: {{reason}}"
+    "reasonSuffix": " السبب: {{reason}}",
+    "approveConfirmLabel": "توقيع واعتماد الخطة"
   },
   "equipmentPlan": {
     "title": "خطة معايرة وصيانة المعدات",
@@ -361,7 +361,7 @@
     "noInterval_many": "<ltr>{{count}}</ltr> جهازًا بدون فترة معايرة أو صيانة",
     "noInterval_other": "<ltr>{{count}}</ltr> جهاز بدون فترة معايرة أو صيانة",
     "sameUserWarning": "يجب اعتماد الخطة من شخص آخر غير من أنشأها.",
-    "signatureMeaning": "أقرّ باعتماد خطة معايرة وصيانة المعدات لسنة {{year}} (المراجعة {{rev}})، التي تبدأ في {{date}} مع {{count}} مهمة مخططة.{{reasonSuffix}}"
+    "approveConfirmLabel": "توقيع واعتماد الخطة"
   },
   "settings": {
     "workingDays": "أيام العمل",

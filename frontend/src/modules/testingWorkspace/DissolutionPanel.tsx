@@ -28,6 +28,7 @@ import type { CriteriaRow, Verdict } from "../../components/lab";
 import { UnitEntryGrid, UnitEntryGridColumn } from "../../components/UnitEntryGrid";
 import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeField24";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { TestWorkflowService } from "./services/TestWorkflowService";
 import { SampleSummaryService } from "./services/SampleSummaryService";
@@ -49,6 +50,7 @@ import {
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -57,6 +59,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -73,6 +76,7 @@ const errorMessage = (e: unknown, fallback: string) =>
 export function DissolutionPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   sampleId,
@@ -791,10 +795,46 @@ export function DissolutionPanel({
       {/* Signature Dialog */}
       <SignatureDialog
         open={signing}
+        stepName={t("signature.dissolutionStep", { stage: signingStage })}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const activeVessels = signingStage === 1 ? vesselAreasS1 : nextStageValues;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              { label: t("signature.stage"), value: t("signature.stageValue", { stage: signingStage }) },
+              { label: t("signature.vessels"), value: String(activeVessels.length) },
+              ...(activeVessels.length <= 6
+                ? [{ label: t("signature.peakAreas"), value: activeVessels.map((r) => r.area || "—").join(", ") }]
+                : []),
+              ...(signingStage === 1 && hplcStandard?.standard?.runCode
+                ? [{ label: t("signature.hplcRun"), value: hplcStandard.standard.runCode }]
+                : []),
+              ...(signingStage === 1 && mediumVolumeMl.trim()
+                ? [{ label: t("signature.mediumVolume"), value: `${mediumVolumeMl.trim()} mL` }]
+                : []),
+              ...(signingStage === 1
+                ? [{ label: t("signature.dilutionFactor"), value: dilutionFactor.trim() || "1" }]
+                : []),
+              ...(signingStage === 1 && selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(signingStage === 1 && parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(signingStage === 1
+                ? conditionLabels
+                    .filter((label) => (conditions[label] ?? "").trim() !== "")
+                    .map((label) => ({ label, value: conditions[label].trim() }))
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={signingStage === 1
-          ? t("dissolution.signatureMeaningStage1")
-          : t("dissolution.signatureMeaningOtherStage", { stage: signingStage })}
         showComment
         comment={comment}
         onCommentChange={setComment}

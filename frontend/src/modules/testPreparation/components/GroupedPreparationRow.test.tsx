@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { GroupedPreparationRow } from "./GroupedPreparationRow";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -102,10 +102,15 @@ describe("GroupedPreparationRow lots", () => {
     expect((btn as HTMLButtonElement).disabled).toBe(false);
 
     await userEvent.click(btn);
-    expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I confirm the preparation steps shown above are the steps performed for all 2 samples of Item A listed in this group (S-7, S-8). The diluent and neutralizer lots selected apply to every sample in the group.").closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded PreparationConfirmed")).toBeTruthy();
+    expect(sig.queryByText(/listed in this group/)).toBeNull();
+    expect(sig.getByText(/Selected diluent and neutralizer lots apply to every sample/)).toBeTruthy();
+    expect(sig.getByText(/S-7, S-8/)).toBeTruthy();
+    expect(sig.getByText(/SP-101/)).toBeTruthy();
+    expect(sig.getByText(/RM-201/)).toBeTruthy();
+    await userEvent.type(await sig.findByLabelText(/Password/), "pw");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and start (2)" }));
     await waitFor(() => expect(svc.confirmBatch).toHaveBeenCalledWith({
       sampleIds: [7, 8], configurationId: 1, password: "pw", diluentLotId: 101, neutralizerLotId: 201
     }));

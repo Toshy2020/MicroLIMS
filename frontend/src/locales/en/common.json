@@ -85,7 +85,12 @@
     "secondPassword": "Second signer password",
     "failed": "Signature failed.",
     "arabicTranslation": "Arabic translation of the statement",
-    "englishRecorded": "The English statement is recorded."
+    "englishRecorded": "The English statement is recorded.",
+    "heading": "Electronic signature",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
+    "showPasswordLabel": "Show password",
+    "hidePasswordLabel": "Hide password"
   },
   "layout": {
     "skipToMain": "Skip to main content",

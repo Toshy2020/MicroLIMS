@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -172,10 +172,16 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText('I am creating the role "QA Reviewer" and granting it 2 permission(s). Reason: Add QA delegate')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    expect(await within(sigDialog).findByText("Role permissions changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRole permissions changed");
+    expect(within(sigDialog).getByText("QA Reviewer")).toBeTruthy();
+    expect(within(sigDialog).getByText(/Audit\.Review/)).toBeTruthy();
+    expect(within(sigDialog).getByText(/Documents\.Approve/)).toBeTruthy();
+    expect(within(sigDialog).getByText("Add QA delegate")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am creating the role/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and create role" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalled());
     const [, sentCodes] = vi.mocked(RoleService.updatePermissions).mock.calls[0];
@@ -210,9 +216,10 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    expect(await within(sigDialog).findByText("Role permissions changed")).toBeTruthy();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and create role" }));
 
     expect(await screen.findByText("A Quality Assurance role cannot hold: Samples.Approve.")).toBeTruthy();
     expect(screen.queryByText("Role detail page")).toBeNull();
@@ -364,8 +371,9 @@ describe("CreateRolePage QA base type", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Valid reason");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
-    await user.type(await screen.findByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog1 = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await user.type(within(sigDialog1).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog1).getByRole("button", { name: "Sign and create role" }));
 
     expect(await screen.findByText("Role detail page")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -421,8 +429,9 @@ describe("CreateRolePage QA base type", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Copy analyst");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
-    await user.type(await screen.findByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog2 = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await user.type(within(sigDialog2).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog2).getByRole("button", { name: "Sign and create role" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalled());
     const [, sentCodes] = vi.mocked(RoleService.updatePermissions).mock.calls[0];

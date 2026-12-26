@@ -154,8 +154,25 @@ export function SelectRetestTestsDialog({ open, sample, canSelect, onClose, onSu
 
       <SignatureDialog
         open={signing}
+        stepName={t("selectRetest.signatureStepName")}
+        confirmLabel={t("selectRetest.signatureConfirmLabel")}
+        details={{
+          facts: (() => {
+            const selectedTests = (tests ?? [])
+              .filter((test) => chosen.has(test.testCode))
+              .map((test) => test.displayName && test.displayName !== test.testCode ? `${test.testCode} (${test.displayName})` : test.testCode);
+            return [
+              { label: t("selectRetest.sampleFact"), value: sample.referenceNumber },
+              ...(sample.displayName ? [{ label: t("selectRetest.itemFact"), value: sample.displayName }] : []),
+              ...(sample.grade ? [{ label: t("selectRetest.gradeFact"), value: sample.grade }] : []),
+              { label: t("selectRetest.selectedCountFact"), value: String(chosen.size) },
+              ...(selectedTests.length > 0 && selectedTests.length <= 5
+                ? [{ label: t("selectRetest.selectedTestsFact"), value: selectedTests.join(t("common:listSeparator")) }]
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("selectRetest.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

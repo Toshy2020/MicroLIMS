@@ -190,8 +190,20 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
 
       <SignatureDialog
         open={signing}
+        stepName={maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
+        confirmLabel={maintenanceOn ? t("maintenance.signTurnOff") : t("maintenance.signTurnOn")}
         meaningStatement={meaning.text ?? ""}
-        context={t("maintenance.meaning", { state: maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn"), reason: toggleReason.trim() })}
+        details={{
+          facts: [
+            { label: t("settings.setting"), value: MAINTENANCE_KEYS.mode },
+            {
+              label: t("settings.changeLabel"),
+              value: `${maintenanceOn ? t("maintenance.stateOn") : t("maintenance.stateOff")} → ${maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn")}`
+            }
+          ],
+          ...(toggleReason.trim() ? { reason: { label: t("common.reasonForChange"), value: toggleReason.trim() } } : {}),
+          warning: maintenanceOn ? undefined : t("maintenance.dialogOff")
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={confirmToggle}
       />

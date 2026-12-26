@@ -137,12 +137,18 @@ describe("AccessReviewPage", () => {
     await openReview();
     vi.mocked(AccessReviewService.sign).mockResolvedValue(detail({ status: "Signed", reviewerName: "Quinn QA", signedAt: "2026-10-28T11:00:00Z", conclusion: "Appropriate" }));
     await u.click(screen.getByRole("button", { name: "Sign review" }));
-    expect((await screen.findByText("Access review signed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I have reviewed this access review report and its findings and attest to the conclusion below.")).toBeTruthy();
-    await u.type(screen.getByLabelText("Conclusion"), "Appropriate");
-    await u.type(screen.getByLabelText(/Password/), "Secret#1");
-    await u.click(screen.getByRole("button", { name: /^Sign$/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Sign review$/ });
+    // Detailed layout shows the server meaning in the Signature meaning card, and structured record facts.
+    expect(await within(dialog).findByText("Access review signed")).toBeTruthy();
+    expect(within(dialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningAccess review signed");
+    expect(within(dialog).getByText("2026 Q4")).toBeTruthy();
+    expect(within(dialog).getByText("1 dormant, 0 never signed in, 1 SoD")).toBeTruthy();
+    expect(within(dialog).queryByText("I have reviewed this access review report and its findings and attest to the conclusion below.")).toBeNull();
+    await u.type(within(dialog).getByLabelText("Conclusion"), "Appropriate");
+    await u.type(within(dialog).getByLabelText(/^Password/), "Secret#1");
+    await u.click(within(dialog).getByRole("button", { name: "Sign review" }));
     await waitFor(() => expect(AccessReviewService.sign).toHaveBeenCalledWith(7, "Secret#1", "Appropriate"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText(/Signed by Quinn QA/)).toBeTruthy();
     // A signed review offers neither signing nor findings.
     expect(screen.queryByRole("button", { name: "Sign review" })).toBeNull();

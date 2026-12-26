@@ -44,6 +44,16 @@ export const GALLERY_COPY = {
   openLoadingConfirmDialog: "Open loading ConfirmationDialog",
   openSignatureDialog: "Open SignatureDialog (preview only)",
   openSignatureSecondDialog: "Open dual-signer preview",
+  openSignatureDetailsDialog: "Open detailed layout preview",
+  signatureStepName: "Example step",
+  signatureConfirmLabel: "Sign and record example",
+  signatureFacts: [
+    { label: "Example record", value: "SAMPLE-0001 (example)" },
+    { label: "Example readings", value: "6.82, 6.84, 6.83" }
+  ],
+  signatureReason: { label: "Example reason", value: "Invented reason shown across the full width." },
+  signatureWarningTitle: "Example warning title",
+  signatureWarning: "Preview only: this warning is invented.",
   openSignatureMissingMeaningDialog: "Open missing-meaning state",
   closePreview: "Close",
   cancelPreview: "Cancel",

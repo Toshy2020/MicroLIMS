@@ -94,8 +94,8 @@ it("runs the draft, conclusion signature, and independent approval flow with ser
   let dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server conclusion statement")).toBeTruthy();
   await user.type(within(dialog).getByLabelText("Conclusion", { exact: false }), "All batches meet shelf-life criteria.");
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "sec-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "sec-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign conclusion" }));
   expect(signConclusion).toHaveBeenCalledWith(42, 3, "All batches meet shelf-life criteria.", "sec-secret");
   unmount();
 
@@ -103,8 +103,8 @@ it("runs the draft, conclusion signature, and independent approval flow with ser
   await user.click(await screen.findByRole("button", { name: "Approve report" }));
   dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server report approval statement")).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "rd-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "rd-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign and approve report" }));
   expect(approveReport).toHaveBeenCalledWith(42, 4, "rd-secret");
 });
 

@@ -264,8 +264,19 @@ export function SettingsPage() {
 
       <SignatureDialog
         open={signing}
+        stepName={editing ? t("settings.changeTitle", { key: editing.key }) : t("settings.changeTitleFallback")}
+        confirmLabel={t("settings.confirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={t("settings.signatureMeaning", { key: editing?.key ?? "", oldValue: editing?.value ?? "", newValue: draft, reason: reason.trim() })}
+        details={{
+          facts: editing ? [
+            { label: t("settings.setting"), value: editing.key },
+            {
+              label: t("settings.changeLabel"),
+              value: `${editing.valueType === "EmailList" ? (editing.value ? editing.value.split(",").join(", ") : t("settings.nobody")) : withUnit(editing.value, editing.unit)} → ${editing.valueType === "EmailList" ? (draft.trim() ? draft : t("settings.nobody")) : withUnit(draft, editing.unit)}`
+            }
+          ] : [],
+          ...(reason.trim() ? { reason: { label: t("common.reasonForChange"), value: reason.trim() } } : {})
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

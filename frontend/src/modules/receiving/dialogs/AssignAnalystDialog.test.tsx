@@ -7,6 +7,7 @@ import { SampleAssignmentOptions, SampleRecord } from "../types/receivingTypes";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { competencyService } from "../../../services/competencyService";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: {
@@ -14,6 +15,7 @@ vi.mock("../services/ReceiveService", () => ({
     assignTestAnalysts: vi.fn()
   }
 }));
+vi.mock("../../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
 vi.mock("../../../services/competencyService", () => ({
   competencyService: {
     grantOverride: vi.fn()
@@ -68,6 +70,9 @@ async function pick(user: ReturnType<typeof userEvent.setup>, comboboxName: stri
 
 describe("AssignAnalystDialog", () => {
   beforeEach(() => {
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated."
+    } as SignatureMeaningCatalogue);
     vi.mocked(ReceiveService.getAssignmentOptions).mockResolvedValue(options);
     vi.mocked(ReceiveService.assignTestAnalysts).mockResolvedValue(sample);
   });
@@ -220,8 +225,8 @@ describe("AssignAnalystDialog", () => {
 
     await user.type(await screen.findByRole("textbox", { name: /Reason for override/i }), "Supervised run");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    await user.type(await screen.findByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() =>
       expect(competencyService.grantOverride).toHaveBeenCalledWith(1, {

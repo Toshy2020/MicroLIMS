@@ -353,11 +353,13 @@ describe("CryovialsPage register", () => {
       "Approve batch", "Reject batch", "View laboratory report record"
     ]);
     await user.click(screen.getByRole("menuitem", { name: "Approve batch" }));
-    const approveDialog = await screen.findByRole("dialog");
-    expect(within(approveDialog).getByText("I am approving Cryovial Batch CV-002 for laboratory testing and media evaluation.")).toBeTruthy();
+    const approveDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve cryovial batch$/ });
+    expect(approveDialog.textContent).toContain("CV-002");
+    expect(approveDialog.textContent).toContain("Bacillus subtilis");
+    expect(approveDialog.textContent).not.toContain("I am approving Cryovial Batch");
     await user.type(within(approveDialog).getByLabelText(/Comment/i), "Looks good");
     await user.type(within(approveDialog).getByLabelText(/Password/), "pw-123");
-    await user.click(within(approveDialog).getByRole("button", { name: /Sign|Confirm/ }));
+    await user.click(within(approveDialog).getByRole("button", { name: "Sign and approve" }));
     await waitFor(() => expect(CryovialService.approve).toHaveBeenCalledWith(2, true, "pw-123", "Looks good"));
     expect(await screen.findByText("Cryovial batch CV-002 has been Approved.")).toBeTruthy();
 

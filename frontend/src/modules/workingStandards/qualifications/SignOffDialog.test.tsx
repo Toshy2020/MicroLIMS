@@ -17,8 +17,17 @@ vi.mock("../services/WorkingStandardService", () => ({
   }
 }));
 
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 const EN_APPROVE_MEANING =
-  "I approve this working standard qualification and release the standard for analytical testing use.";
+  "I approve this working standard qualification and release the standard for analytical testing.";
 const AR_APPROVE_MEANING =
   "أعتمد تأهيل المادة القياسية العاملة هذا وأفرج عن المادة القياسية للاستخدام في الاختبارات التحليلية.";
 

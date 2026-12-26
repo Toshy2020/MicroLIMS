@@ -3,6 +3,7 @@ import { TextField, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
 import { PanelFrame } from "../components/PanelFrame";
 import { qualityService, type QualityRecordDetailDto } from "../../../services/qualityService";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { GatedButton, SignStepDialog, StepForm, TEXT_MAX, isRaiserOrOwner, useStepRunner } from "../steps/stepKit";
 
 interface CapaPlanDecisionProps {
@@ -64,6 +65,16 @@ export function CapaPlanDecision({ record, currentUserId, onChanged }: CapaPlanD
       <SignStepDialog
         open={signing}
         meaning="CapaPlanApproved"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.capa.decision.title")}
+        confirmLabel={t("steps.capa.decision.approveConfirm")}
+        facts={[
+          { label: t("actions.title"), value: String(record.actions.length) },
+          ...(capa?.effectivenessPlannedDate
+            ? [{ label: t("details.capa.effectivenessPlannedDate"), value: formatLabCalendarDate(capa.effectivenessPlannedDate) }]
+            : [])
+        ]}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.approveCapaPlan(record.id, { password }, record.version);

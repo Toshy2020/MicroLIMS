@@ -3,6 +3,7 @@ import { Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Te
 import { useTranslation } from "../../../i18n";
 import { PanelFrame } from "../components/PanelFrame";
 import { qualityService, type CapaEffectiveness, type QualityRecordDetailDto } from "../../../services/qualityService";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { GatedButton, SignStepDialog, StepForm, TEXT_MAX, isRaiserOrOwner, todayIsoDate } from "../steps/stepKit";
 import { CreateCapaDialog } from "./CreateCapaDialog";
 
@@ -98,6 +99,23 @@ export function CapaEffectivenessForm({ record, currentUserId, onChanged }: Capa
       <SignStepDialog
         open={signing}
         meaning="CapaEffectivenessChecked"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.capa.effectiveness.title")}
+        confirmLabel={t("steps.capa.effectiveness.signConfirm")}
+        facts={[
+          ...(result !== ""
+            ? [{
+                label: t("steps.capa.effectiveness.result"),
+                value: result === "Effective" ? t("steps.capa.effectiveness.effective") : t("steps.capa.effectiveness.notEffective")
+              }]
+            : []),
+          ...(plannedDate ? [{ label: t("details.capa.effectivenessPlannedDate"), value: formatLabCalendarDate(plannedDate) }] : []),
+          ...(result === "NotEffective" && successor
+            ? [{ label: t("details.capa.successor"), value: successor.number }]
+            : [])
+        ]}
+        reason={findings.trim() ? { label: t("steps.capa.effectiveness.findings"), value: findings.trim() } : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           if (result === "") return;

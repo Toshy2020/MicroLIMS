@@ -20,6 +20,7 @@ import type {
   MaintenanceLogEntryResponse
 } from "../types/equipmentTypes";
 import { DateField } from "../../../../components/DateField";
+import { formatLabCalendarDate } from "../../../../utils/formatDate";
 import { useTranslation } from "../../../../i18n";
 
 interface Props {
@@ -96,12 +97,6 @@ export function AddLogEntryDialog({
 
     setSigning(true);
   };
-
-  const context = t("equipment.addLogDialog.meaningStatement", {
-    type: t(`equipment.maintenance.entryTypes.${entryType}`).toLowerCase(),
-    code: equipmentCode,
-    date: performedOn
-  });
 
   const handleSignConfirm = async (password: string) => {
     const payload: AddLogEntryRequest = {
@@ -218,8 +213,19 @@ export function AddLogEntryDialog({
 
       <SignatureDialog
         open={open && signing}
+        stepName={t("signature.addLogStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: [
+            ...(equipmentCode ? [{ label: t("signature.equipment"), value: equipmentCode }] : []),
+            { label: t("signature.entryType"), value: t(`equipment.maintenance.entryTypes.${entryType}`) },
+            ...(performedOn ? [{ label: t("signature.datePerformed"), value: formatLabCalendarDate(performedOn) }] : []),
+            ...(workDone.trim() ? [{ label: t("signature.workDone"), value: workDone.trim() }] : []),
+            ...(partsReplaced.trim() ? [{ label: t("signature.partsReplaced"), value: partsReplaced.trim() }] : []),
+            ...(findings.trim() ? [{ label: t("signature.findings"), value: findings.trim() }] : [])
+          ]
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={context}
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />

@@ -157,11 +157,11 @@ it("blocks Sign when StabilityConclusionSigned or StabilityReportApproved meanin
   const r1 = renderPage(["Stability.View", "Stability.Manage"], 12);
   await waitFor(() => expect(net1.gets).toContain("/stability/protocols/42/report"));
   await user.click(await screen.findByRole("button", { name: "Sign conclusion" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig1 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig1.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig1.getByLabelText(/Conclusion/i), "Supports shelf life.");
   await user.type(sig1.getByLabelText(/^Password/), "secret");
-  expect(sig1.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig1.getByRole("button", { name: "Sign conclusion" })).toHaveProperty("disabled", true);
   expect(net1.requests).toEqual([]);
   r1.unmount();
 
@@ -185,10 +185,10 @@ it("blocks Sign when StabilityConclusionSigned or StabilityReportApproved meanin
   renderPage(["Stability.View", "Stability.Approve"], 99);
   await waitFor(() => expect(net2.gets).toContain("/stability/protocols/42/report"));
   await user.click(await screen.findByRole("button", { name: "Approve report" }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig2 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig2.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig2.getByLabelText(/^Password/), "secret");
-  expect(sig2.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig2.getByRole("button", { name: "Sign and approve report" })).toHaveProperty("disabled", true);
   expect(net2.requests).toEqual([]);
 });
 
@@ -236,17 +236,17 @@ it("GMP DEFECT (pinned) + GMP RISK (pinned): create report refusal stays on scre
 
   // Sign conclusion: whitespace-only keeps Sign disabled; untrimmed conclusion sent raw; autoComplete + paste; 400 kept 60s; retry -> 200 server text
   await user.click(await screen.findByRole("button", { name: "Sign conclusion" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server conclusion statement");
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sig.getByText("Server conclusion statement")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("sec-pass");
-  expect(sig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig.getByRole("button", { name: "Sign conclusion" })).toHaveProperty("disabled", true);
   await user.type(sig.getByLabelText(/Conclusion/i), "   ");
-  expect(sig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig.getByRole("button", { name: "Sign conclusion" })).toHaveProperty("disabled", true);
   await user.type(sig.getByLabelText(/Conclusion/i), "Supports 24M shelf life.");
-  expect(sig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", false);
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  expect(sig.getByRole("button", { name: "Sign conclusion" })).toHaveProperty("disabled", false);
+  await user.click(sig.getByRole("button", { name: "Sign conclusion" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(3));
   expect(net.requests[2]).toStrictEqual({
@@ -269,7 +269,7 @@ it("GMP DEFECT (pinned) + GMP RISK (pinned): create report refusal stays on scre
 
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("sec-pass-2");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign conclusion" }));
   await waitFor(() => expect(net.requests).toHaveLength(4));
   expect(net.requests[3]).toStrictEqual({
     method: "post",
@@ -400,13 +400,13 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
 
   // Same-actor SoD refusal (99 === 99 authoritative owner) kept 60s + password cleared + write count unchanged
   await user.click(screen.getByRole("button", { name: "Approve report" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(document.activeElement).toBe(sig.getByRole("button", { name: "Cancel" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server report approval statement");
+  expect(sig.getByText("Server report approval statement")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("rd-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and approve report" }));
   await waitFor(() => expect(net.requests).toHaveLength(3));
   expect(net.requests[2]).toStrictEqual({
     method: "post",
@@ -430,17 +430,17 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   const netIndep = installAdapter(withAttachment);
   renderPage(["Stability.View", "Stability.Approve"], 105);
   await user.click(await screen.findByRole("button", { name: "Approve report" }));
-  const sigIndep = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigIndep = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   await user.click(sigIndep.getByLabelText(/^Password/));
   await user.paste("rd-bad");
-  await user.click(sigIndep.getByRole("button", { name: "Sign" }));
+  await user.click(sigIndep.getByRole("button", { name: "Sign and approve report" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(1));
   netIndep.pending[0].resolve(400, { message: "Invalid signing password." });
   expect(await sigIndep.findByText("Invalid signing password.")).toBeTruthy();
 
   await user.click(sigIndep.getByLabelText(/^Password/));
   await user.paste("rd-pass-2");
-  await user.click(sigIndep.getByRole("button", { name: "Sign" }));
+  await user.click(sigIndep.getByRole("button", { name: "Sign and approve report" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(2));
   expect(netIndep.requests[1]).toStrictEqual({
     method: "post",

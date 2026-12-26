@@ -156,6 +156,7 @@
   },
   "dialog": {
     "reviewAndSign": "Review and sign",
+    "signDraft": "Sign draft",
     "addVersion": "Add version",
     "cancel": "Cancel",
     "continueToSign": "Continue to sign",
@@ -169,12 +170,14 @@
     "effectiveFrom": "Effective from",
     "effectiveHelp": "Cannot be in the past, except for the first version of this profile",
     "reason": "Reason for change",
-    "reasonPlaceholder": "e.g. SOP time study 2026"
+    "reasonPlaceholder": "e.g. SOP time study 2026",
+    "signAddVersion": "Sign and add version"
   },
   "signature": {
     "meaning": "I am {{action}} a workflow profile version for {{scope}}: {{units}} work units (1 unit = 1 standard analyst-hour), {{target}} target analyst days, effective {{from}}. Reason: {{reason}}",
     "signing": "signing",
     "adding": "adding",
+    "scopeLabel": "Scope",
     "scopeTest": "test {{code}}",
     "scopeType": "{{type}} type default",
     "inherited": "inherited"

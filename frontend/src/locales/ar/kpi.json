@@ -159,7 +159,8 @@
     "effectiveFrom": "نافذ من",
     "effectiveHelp": "لا يمكن أن يكون في الماضي، إلا للإصدار الأول لهذا الملف",
     "reason": "سبب التغيير",
-    "reasonPlaceholder": "مثال: دراسة توقيت SOP لعام 2026"
+    "reasonPlaceholder": "مثال: دراسة توقيت SOP لعام 2026",
+    "signAddVersion": "توقيع وإضافة إصدار"
   },
   "signature": {
     "meaning": "أنا {{action}} إصدار ملف سير عمل لـ {{scope}}: {{units}} وحدة عمل (1 وحدة = ساعة عمل قياسية واحدة للمحلل)، {{target}} يوم هدف للمحلل، نافذ من {{from}}. السبب: {{reason}}",

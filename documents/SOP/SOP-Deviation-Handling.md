@@ -37,8 +37,8 @@
 ## 4. Assessment (QA)
 
 1. QA opens the Raised deviation and chooses **Accept** or **Reject**.
-2. **Accept:** QA selects an active classification (default names Minor, Major, Critical; [SITE: confirm names]), names the owner, and optionally sets a due date. The owner must be an active laboratory user with the raise permission, not a QA user, a member of the deviation's section, and must not have performed a test linked to the deviation. A due date cannot be before the laboratory date. If no date is entered, the site due rule is used ([SITE: due rule in working days per classification]). QA signs the step with the meaning **Deviation assessed**. Status becomes Investigation.
-3. **Reject:** QA gives a reason (1 to 4000 characters) and signs the step with the meaning **Deviation rejected**. Status becomes Rejected and the record is closed to further steps.
+2. **Accept:** QA selects an active classification (default names Minor, Major, Critical; [SITE: confirm names]), names the owner, and optionally sets a due date. The owner must be an active laboratory user with the raise permission, not a QA user, a member of the deviation's section, and must not have performed a test linked to the deviation. A due date cannot be before the laboratory date. If no date is entered, the site due rule is used ([SITE: due rule in working days per classification]). QA signs the step with the meaning **"I have assessed this deviation."** Status becomes Investigation.
+3. **Reject:** QA gives a reason (1 to 4000 characters) and signs the step with the meaning **"I reject this deviation report."** Status becomes Rejected and the record is closed to further steps.
 4. [SITE: decide whether the raiser may be QA and assess their own deviation. The system does not refuse it; see open conflict CONF-228.]
 
 ## 5. Investigation (owner)
@@ -50,32 +50,32 @@
 ## 6. Laboratory conclusion (Section Head or QC Manager)
 
 1. The signer opens the deviation. The system refuses the signature if the signer is the owner, or if any of the four investigation fields is empty.
-2. The signer enters the password and signs the step **Laboratory conclusion signed**. Status becomes LabConcluded. The conclusion, and the linked records at that time, are kept in the signed snapshot.
+2. The signer enters the password and signs the step **"I sign the laboratory conclusion of this quality record."** Status becomes LabConcluded. The conclusion, and the linked records at that time, are kept in the signed snapshot.
 3. [SITE: name the Section Head or QC Manager who signs for each laboratory. The owner is never the signer.]
 
 ## 7. QA approval or return
 
 1. QA reviews the investigation and the laboratory conclusion.
-2. **Approve:** QA states whether a CAPA is required, adds an optional comment, and signs **Quality record approved**. Status becomes Approved. QA cannot be the raiser or the owner.
+2. **Approve:** QA states whether a CAPA is required, adds an optional comment, and signs **"I approve this quality record."** Status becomes Approved. QA cannot be the raiser or the owner.
 3. **Return:** QA gives a comment (1 to 2000 characters). The status goes back to Investigation. The earlier laboratory conclusion stays in the timeline, and a new conclusion must be signed after the investigation is updated.
 4. If a CAPA is required, the CAPA must be created and its plan approved before closure (SOP-CAPA template).
 
 ## 8. Closure (QA)
 
 1. QA closes the deviation only when: no action of the deviation is unfinished, and, if a CAPA is required, a non-cancelled linked CAPA has an approved plan (status PlanApproved, CompletionVerified or Closed). A cancelled CAPA never satisfies this.
-2. QA enters the password and signs **Quality record closed**. Status becomes Closed. The step is final.
+2. QA enters the password and signs **"I close this quality record."** Status becomes Closed. The step is final.
 3. QA cannot close a deviation they raised or own.
 
 ## 9. Cancellation (QA)
 
 1. QA may cancel a deviation that is Raised, Investigation, LabConcluded or Approved. A closed or rejected deviation cannot be cancelled.
-2. QA gives a reason and signs **Quality record cancelled**. The deviation stays visible with status Cancelled.
+2. QA gives a reason and signs **"I cancel this quality record."** The deviation stays visible with status Cancelled.
 3. [SITE: decide whether the raiser or the owner may cancel; the system does not refuse it; see CONF-229.]
 
 ## 10. Extensions of the due date
 
 1. The owner requests an extension of the deviation's due date with a reason (1 to 4000 characters) and a later date. An extension of an action's due date is requested by the action's responsible person (CONF-237).
-2. QA approves or refuses the request, gives an optional comment, and signs **Due-date extension decided**. A request cannot be decided by the person who requested it.
+2. QA approves or refuses the request, gives an optional comment, and signs **"I sign the recorded decision on this due date extension."** A request cannot be decided by the person who requested it.
 3. On approval the new date replaces the due date. Every request and decision stays in the record's history.
 
 ## 11. Sources of a deviation

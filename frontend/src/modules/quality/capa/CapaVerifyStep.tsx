@@ -36,6 +36,11 @@ export function CapaVerifyStep({ record, currentUserId, onChanged }: CapaVerifyS
       <SignStepDialog
         open={signing}
         meaning="CapaCompletionVerified"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.capa.verify.title")}
+        confirmLabel={t("steps.capa.verify.verifyConfirm")}
+        facts={[{ label: t("actions.title"), value: String(record.actions.length) }]}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.verifyCapaCompletion(record.id, { password }, record.version);

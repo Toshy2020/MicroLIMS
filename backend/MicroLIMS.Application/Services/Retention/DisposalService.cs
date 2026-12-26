@@ -389,7 +389,7 @@ public sealed class DisposalService(IMicroLimsDbContext db, IUserSectionScopeSer
             .Select(s => new { s.Id, s.UserFullNameSnapshot, s.SignedAt, s.MeaningOfSignature, s.Comment }).ToListAsync(ct);
         var manifestations = signed.Select(s => new DisposalSignatureDto(s.Id, s.UserFullNameSnapshot,
             new DateTimeOffset(DateTime.SpecifyKind(s.SignedAt, DateTimeKind.Utc), TimeSpan.Zero), s.MeaningOfSignature,
-            ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString()), s.Comment)).ToList();
+            ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString(), nameof(DisposalRequest)), s.Comment)).ToList();
         return new(summary, items, manifestations);
     }
 

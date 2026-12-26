@@ -21,6 +21,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { PrintLabelsDialog } from "../../../components/labels/PrintLabelsDialog";
 import { usePostCreateLabelPrint } from "../../../components/labels/usePostCreateLabelPrint";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 
 const TABLE_KEY = "labConfig.cryovials";
 const DROPDOWN_FILTERS = ["organism", "status", "expiryRange"] as const;
@@ -132,7 +133,7 @@ function CryovialsRegisterContent({
   const [destroyItem, setDestroyItem] = useState<CryovialItem | null>(null);
   const [moveItem, setMoveItem] = useState<CryovialItem | null>(null);
   const [pendingDecision, setPendingDecision] = useState<{ cryovial: CryovialItem; approved: boolean } | null>(null);
-  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected") : null);
+  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected:Cryovial") : null);
   const [decisionComment, setDecisionComment] = useState("");
   const postCreatePrint = usePostCreateLabelPrint();
 
@@ -352,11 +353,25 @@ function CryovialsRegisterContent({
       {pendingDecision && (
         <SignatureDialog
           open={true}
+          stepName={pendingDecision.approved ? t("signature.approveCryovialStep") : t("signature.rejectCryovialStep")}
+          confirmLabel={pendingDecision.approved ? t("signature.signAndApprove") : t("signature.signAndReject")}
+          confirmColor={pendingDecision.approved ? "primary" : "error"}
+          details={{
+            facts: (() => {
+              const c = pendingDecision.cryovial;
+              const organism = c.organism?.scientificName ?? c.organismNameSnapshot;
+              return [
+                { label: t("signature.batchCode"), value: c.code },
+                ...(organism ? [{ label: t("signature.organism"), value: organism }] : []),
+                ...(c.material?.batchNumber ? [{ label: t("signature.sourceBatch"), value: c.material.batchNumber }] : []),
+                { label: t("signature.vialsPrepared"), value: String(c.numberOfVialsPrepared) },
+                ...(c.expiryDate ? [{ label: t("signature.expiryDate"), value: formatLabCalendarDate(c.expiryDate) }] : []),
+                { label: t("signature.decision"), value: pendingDecision.approved ? t("signature.approve") : t("signature.reject") }
+              ];
+            })(),
+            ...(pendingDecision.approved ? {} : { warning: t("signature.cryovialRejectWarning") })
+          }}
           meaningStatement={meaning.text ?? ""}
-          context={t(
-            pendingDecision.approved ? "cryovials.page.approveStatement" : "cryovials.page.rejectStatement",
-            { code: pendingDecision.cryovial.code }
-          )}
           showComment={true}
           comment={decisionComment}
           onCommentChange={setDecisionComment}

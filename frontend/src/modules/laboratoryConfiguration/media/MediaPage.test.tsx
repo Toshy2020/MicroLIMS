@@ -199,7 +199,7 @@ beforeEach(() => {
   startNewLabsSession();
   vi.mocked(getSignatureMeanings).mockResolvedValue({
     Approved: "I approve the release of this record for its intended use.",
-    Rejected: "I reject this record; it does not conform to specification."
+    "Rejected:Media": "I reject this record; it does not conform to specification."
   } as SignatureMeaningCatalogue);
   vi.mocked(uiStateService.getAll).mockResolvedValue({});
   vi.mocked(uiStateService.set).mockResolvedValue(undefined);
@@ -384,7 +384,7 @@ describe("MediaPage release signatures", () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { data: null } });
     vi.mocked(getSignatureMeanings).mockResolvedValue({
       Approved: "I approve the release of this record for its intended use.",
-      Rejected: "I reject this record; it does not conform to specification."
+      "Rejected:Media": "I reject this record; it does not conform to specification."
     } as SignatureMeaningCatalogue);
   });
 
@@ -402,13 +402,19 @@ describe("MediaPage release signatures", () => {
 
     await user.click(screen.getByRole("button", { name: /Row actions/i }));
     await user.click(await screen.findByRole("menuitem", { name: /Release/i }));
-    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am releasing media lot ML-2026-0099 for use in routine testing.")).toBeTruthy();
+    const approveDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
+    expect(approveDialog.textContent).toContain("I approve the release of this record for its intended use.");
+    expect(approveDialog.textContent).toContain("ML-2026-0099");
+    expect(approveDialog.textContent).toContain("Tryptic Soy Agar Powder");
+    expect(approveDialog.textContent).toContain("30 Jun 2027");
+    expect(approveDialog.textContent).not.toContain("I am releasing media lot");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await user.click(screen.getByRole("button", { name: /Row actions/i }));
     await user.click(await screen.findByRole("menuitem", { name: /Reject/i }));
-    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am rejecting media lot ML-2026-0099.")).toBeTruthy();
+    const rejectDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Reject media lot release$/ });
+    expect(rejectDialog.textContent).toContain("I reject this record; it does not conform to specification.");
+    expect(rejectDialog.textContent).toContain("ML-2026-0099");
+    expect(rejectDialog.textContent).not.toContain("I am rejecting media lot");
   });
 });

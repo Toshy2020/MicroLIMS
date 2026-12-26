@@ -927,7 +927,7 @@ ServiceAccountsController.Update(Int32, ServiceAccountSettings, CancellationToke
 SignatureMeaningsController.Get(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignatureRequestsController.ForRecord(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignatureRequestsController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-SignatureRequestsController.List(Nullable`1, Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.List(Nullable`1, Int32, Int32, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignatureRequestsController.Refuse(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignatureRequestsController.Sign(Int32, SignSignatureRequestBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignatureRequestsController.Withdraw(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager

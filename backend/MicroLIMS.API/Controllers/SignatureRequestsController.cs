@@ -26,8 +26,9 @@ public sealed class SignatureRequestsController(SignatureRequestService service)
         [FromQuery] SignatureRequestStatus? status = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
+        [FromQuery] string? search = null,
         CancellationToken ct = default) =>
-        Ok(ApiResponse<PagedResult<SignatureRequestDto>>.Ok(await service.ListAsync(CurrentUserId, status, page, pageSize, ct)));
+        Ok(ApiResponse<PagedResult<SignatureRequestDto>>.Ok(await service.ListAsync(CurrentUserId, status, page, pageSize, ct, search)));
 
     [HttpGet("for-record")]
     public async Task<IActionResult> ForRecord(

@@ -119,6 +119,7 @@ export function toOutcome<T>(response: AxiosResponse): SignatureRequestOutcome<T
 
 export interface SignatureRequestListParams {
   status?: SignatureRequestStatus;
+  search?: string;
   page?: number;
   pageSize?: number;
   signal?: AbortSignal;
@@ -151,9 +152,10 @@ export const signatureRequestService = {
     return requireData(res);
   },
 
-  async list({ status, page = 1, pageSize = 25, signal }: SignatureRequestListParams = {}): Promise<SignatureRequestPagedResult> {
+  async list({ status, search, page = 1, pageSize = 25, signal }: SignatureRequestListParams = {}): Promise<SignatureRequestPagedResult> {
+    const trimmed = search?.trim();
     const res = await apiClient.get<ApiResponse<SignatureRequestPagedResult>>("/signature-requests", {
-      params: { ...(status ? { status } : {}), page, pageSize },
+      params: { ...(status ? { status } : {}), ...(trimmed ? { search: trimmed } : {}), page, pageSize },
       signal
     });
     return requireData(res);

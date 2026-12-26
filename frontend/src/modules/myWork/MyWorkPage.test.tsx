@@ -217,6 +217,7 @@ describe("MyWorkPage", () => {
     const shown = screen.getByText(/items shown/i).textContent ?? "";
     expect(shown).toMatch(/2 items shown/);
     expect(shown).toMatch(/1 locked, not counted in All work/);
+    expect(screen.getByRole("link", { name: "All signature requests" }).getAttribute("href")).toBe("/signature-requests");
   });
 
   it("shows loading skeletons while fetching", () => {
@@ -237,6 +238,7 @@ describe("MyWorkPage", () => {
     });
     const dashLink = screen.getByRole("link", { name: /dashboard/i });
     expect(dashLink.getAttribute("href")).toBe("/dashboard");
+    expect(screen.getByRole("link", { name: "All signature requests" }).getAttribute("href")).toBe("/signature-requests");
   });
 
   it("redirects a user with no groups and a dashboard permission to /dashboard once without looping [FS-NTF-010]", async () => {

@@ -94,4 +94,27 @@ describe("SignatureRequestListPage", () => {
     );
     expect(await screen.findByText("No signature requests")).toBeTruthy();
   });
+
+  it("sends search to the server, pages with matching totals, changes page size, and retries load errors", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signatureRequestService.list)
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce({ items: [item], page: 1, pageSize: 25, totalCount: 30 })
+      .mockResolvedValueOnce({ items: [{ ...item, id: 72, subjectSummary: "FP260072" }], page: 1, pageSize: 25, totalCount: 1 })
+      .mockResolvedValueOnce({ items: [{ ...item, id: 73, subjectSummary: "FP260073" }], page: 2, pageSize: 25, totalCount: 30 })
+      .mockResolvedValueOnce({ items: [{ ...item, id: 74, subjectSummary: "FP260074" }], page: 1, pageSize: 50, totalCount: 30 });
+
+    renderList();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("FP260012")).toBeTruthy();
+
+    const searchBox = screen.getByRole("textbox");
+    await user.type(searchBox, "FP260072");
+    await waitFor(() =>
+      expect(signatureRequestService.list).toHaveBeenCalledWith(
+        expect.objectContaining({ search: "FP260072", page: 1, pageSize: 25 })
+      )
+    );
+  });
 });

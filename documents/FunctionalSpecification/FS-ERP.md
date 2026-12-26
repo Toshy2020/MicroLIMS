@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ERP |
 | Title | SAP QM integration functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
 | 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-ERP-002. |
 | 0.3 | 2026-12-25 | AI coding agent | W5-3.4d screens: FS-ERP-001 (key window), FS-ERP-002 (monitor page), FS-ERP-003 (expected samples total), FS-ERP-004 (mapping page), FS-ERP-006 and FS-ERP-007 (approval window and recorded signature sentences). |
+| 0.4 | 2026-12-26 | AI coding agent | QA signs post-decision changes on their own screen; SAP messages held while waiting (user decision 2026-12-26): FS-ERP-005, FS-ERP-006, FS-ERP-007. |
 
 ## Functions
 
@@ -48,21 +49,21 @@
 
 ### FS-ERP-005
 **Satisfies:** URS-ERP-005
-**Function:** The dispatcher uses the lot number as OrderingKey, applies backoff and records failures. REST uses a stable idempotency key. Agent pickup binds confirmation to the claiming agent.
+**Function:** The dispatcher uses the lot number as OrderingKey, applies backoff and records failures. REST uses a stable idempotency key. Agent pickup binds confirmation to the claiming agent. Neither the dispatcher nor agent pickup takes an ERP message of a sample that has a waiting signature request, including a message created while it waits.
 **Code:** `backend/MicroLIMS.Application/Services/Erp/IntegrationOutboxDispatcher.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpOutboundAgentService.cs`, `backend/MicroLIMS.Infrastructure/Erp/RestErpTransport.cs`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-244
 
 ### FS-ERP-006
-**Satisfies:** URS-ERP-006
-**Function:** The correction gate verifies a distinct QA signer and records a manual task and holds. The final-decision hook suppresses new ERP rows when the sample already has a usage decision row. QA closes the manual task with a comment. Voiding a sample, changing its customer and adding a laboratory open the approval window; identification changes use their own window. When the customer is changed, QA signing is blocked until the current customer is named; a retired one is read from the sample (`GET api/testorders/{id}`), which returns its code and name only to a user with `Samples.Correct` who may read the sample, whatever the certificate setting. The approval window shows the sample reference and the change, states that a different authorised QA person signs, and shows the server's sentence, which is also the sentence on the recorded signature: "I approve this change to the ERP-linked sample after its final decision." Signing is blocked while the sentence cannot be loaded.
-**Code:** `backend/MicroLIMS.Application/Services/Erp/PostDecisionCorrectionGate.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpCorrectionService.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpFinalDecisionHook.cs`
-**Verified by:** reading (not run)
+**Satisfies:** URS-ERP-006, URS-SIG-005
+**Function:** QA correction gate (user decision 2026-12-26). The gate applies to a SAP-linked sample that is Approved or Rejected or has a usage decision row (for a replaced identity also when its laboratory section review is signed; FS-IDN-004), to voiding, changing the customer, adding a laboratory and replacing a final identity. The action is not performed: it is submitted as a signature request (FS-SIG-006), and no window asks for a QA user name or password. At submission the sample's Pending, Sending and Failed ERP messages are held with the text "Pending QA request #n (kind): reason"; a void also takes over configuration-held messages. A message already being sent is held too, and the requester is warned that it may already have been delivered. QA signs the request on their own screen, with the statement "I approve this change to the ERP-linked sample after its final decision." The change, the passing of the holds to QA, the open manual SAP correction task and the audit event `ERP_POST_DECISION_CORRECTION_APPROVED` are saved together. Refusal, withdrawal or an outdated request returns the messages it held to their earlier state, except a message that was already being sent, which stays held with a note to verify it in SAP before release. Without a gate the three sample actions are performed at once as before. The final-decision hook suppresses new ERP rows when the sample already has a usage decision row. QA closes the manual task with a comment.
+**Code:** `backend/MicroLIMS.Application/Services/Erp/PostDecisionCorrectionGate.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpCorrectionService.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpFinalDecisionHook.cs`, `backend/MicroLIMS.Application/Services/SignatureRequests/SignatureRequestService.cs`
+**Verified by:** PostgreSQL tests `ErpCorrectionPostgresTests`, `SignatureRequestPostgresTests`, `SignatureRequestVoidAndCustomerPostgresTests`; OQ-ERP-06, OQ-SIG-03
 **Conflicts:** CONF-246
 
 ### FS-ERP-007
 **Satisfies:** URS-ERP-007
-**Function:** QA signs the release with a reason after the sample reaches a final decision and open correction work is closed. Mapping-held decision and result payloads are rebuilt and validated. Correction-held rows retain their payload. Only the signed-in QA user can sign a release: the window shows that signer read-only, together with the message, its type, the lot, the sample and the hold reason. The signature reads "I approve releasing this held ERP message for delivery."
+**Function:** QA signs the release with a reason after the sample reaches a final decision, open correction work is closed and no signature request is waiting for the sample (`Erp.OutboxReleaseWaitingRequestExists`). The release is signed by one person, in their own session. Mapping-held decision and result payloads are rebuilt and validated. Correction-held rows retain their payload. Only the signed-in QA user can sign a release: the window shows that signer read-only, together with the message, its type, the lot, the sample and the hold reason. The signature reads "I approve releasing this held ERP message for delivery."
 **Code:** `backend/MicroLIMS.API/Controllers/Erp/ErpOutboxController.cs`, `backend/MicroLIMS.Application/Services/Erp/ErpCorrectionService.cs`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-246

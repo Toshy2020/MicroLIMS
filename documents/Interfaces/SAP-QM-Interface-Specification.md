@@ -4,7 +4,7 @@
 |---|---|
 | Document number | IF-ERP |
 | Title | SAP QM interface specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
 | 0.2 | 2026-12-25 | AI coding agent | Recorded signature sentences for release and post-decision correction; expected samples list returns a page with its total. |
+| 0.3 | 2026-12-26 | AI coding agent | Post-decision corrections are signed by QA on their own screen; messages are held while a change waits; release refused while waiting; removed error codes (user decision 2026-12-26). |
 
 ## Purpose and actors
 
@@ -194,8 +195,8 @@ After writing, the owning agent calls `POST /api/erp/outbound/{guid}/written` wi
 - `OrderingKey` is the inspection lot number. UsageDecision, Results and Certificate queue in that order. Older undelivered rows, including held or failed rows, block later rows for the same key. Network delivery runs outside the transaction.
 - Any REST 2xx marks delivery successful. All non-2xx responses received by the transport are retryable, including 4xx. Timeouts, transport errors and expired send or pickup leases also enter retry handling. Retry delays are 1, 5, 15 and then 60 minutes. Default maximum is 24 attempts, after which the row is Failed. Unsupported transport mode is a permanent failure. `POST /api/erp/outbox/{id}/retry` permits manual retry of failed rows with `Erp.Configure`.
 - Missing decision mapping holds UsageDecision. No mapped results or duplicate mapped characteristics (case-insensitive) hold Results. Missing certificate archive holds Certificate. The hook publishes notifications for held rows.
-- `POST /api/erp/outbox/{id}/release-hold` requires `Erp.ApproveCorrection`, the acting QA user's `qaUsername` and `qaPassword`, and a `reason` up to 1,000 characters. The sample must be Approved or Rejected and have no open manual correction task. Release rebuilds mapping-held decision/results rows using current mappings. Certificate release requires attachment path and hash. A successful release signs `ErpHeldMessageReleased` ("I approve releasing this held ERP message for delivery.") and requeues the existing row.
-- The correction gate applies to SAP-linked samples once Approved or Rejected or once a UsageDecision outbox row exists, even before delivery. The QA approver must be distinct from the acting user and original approvers and must sign with reason as `ErpCorrectionApproved` ("I approve this change to the ERP-linked sample after its final decision."). The gate holds affected rows and records a manual SAP correction task. In-flight delivery may already have reached SAP.
+- `POST /api/erp/outbox/{id}/release-hold` requires `Erp.ApproveCorrection`, the acting QA user's own `qaUsername` and `qaPassword` (one signer, the signed-in user), and a `reason` up to 1,000 characters. The sample must be Approved or Rejected, have no open manual correction task and have no waiting signature request. Release rebuilds mapping-held decision/results rows using current mappings. Certificate release requires attachment path and hash. A successful release signs `ErpHeldMessageReleased` ("I approve releasing this held ERP message for delivery.") and requeues the existing row.
+- The correction gate applies to SAP-linked samples once Approved or Rejected or once a UsageDecision outbox row exists, even before delivery. The action is submitted as a signature request and answered with 202 Accepted (status `Waiting`); no QA credentials are sent with it. QA, distinct from the requester and the original approvers, signs the request in their own session with a reason as `ErpCorrectionApproved` ("I approve this change to the ERP-linked sample after its final decision."). Affected rows are held from submission and no ERP message of the sample is delivered or offered for pickup while the request waits; signing records a manual SAP correction task. Refusal, withdrawal or an outdated request restores the held rows, except rows that were being sent when held, which stay held for QA to verify in SAP. In-flight delivery may already have reached SAP. These requests are part of the MicroLIMS user interface and do not change the SAP messages or their payloads.
 - After SAP has the decision, perform the SAP correction manually following the QA-approved MicroLIMS change. After a QA-approved reopen and re-decision, an existing UsageDecision row suppresses all new ERP decision, results and certificate rows. Existing correction-held rows can be released after the task closes and the sample has a final decision. Release preserves their stored payload, so QA must verify the payload and SAP state before any release. See [Deviation handling SOP](../SOP/SOP-Deviation-Handling.md).
 
 The worker alerts QA and administrators when an ERP row fails. A certificate SHA-256 mismatch fails the row without delivery. During pickup a hash mismatch returns no message to the agent. Agent throttling returns HTTP 429.
@@ -287,20 +288,16 @@ English locale text is shown below. Double braces identify substitution paramete
 | `Erp.ResultsNoMappedResults` | No mapped effective results remain to send to ERP. |
 | `Erp.ResultsDuplicateCharacteristic` | Multiple effective results map to the same SAP characteristic ({{characteristic}}). |
 | `Erp.CorrectionApprovalRequired` | QA approval is required to modify an ERP-linked sample after its final decision. |
-| `Erp.CorrectionActingUserRequired` | An authenticated acting user is required before evaluating the post-decision correction gate. |
 | `Erp.CorrectionQaUsernameRequired` | QA approver username is required. |
 | `Erp.CorrectionQaPasswordRequired` | QA approver password is required. |
-| `Erp.CorrectionReasonRequired` | A reason for QA correction approval is required. |
-| `Erp.CorrectionReasonTooLong` | QA correction approval reason cannot exceed {{maxLength}} characters. |
 | `Erp.CorrectionApproverUnauthorized` | The specified user is not authorized to approve ERP post-decision corrections. |
-| `Erp.CorrectionSelfApprovalRefused` | Segregation of duties: the QA approver cannot be the same user performing the change. |
-| `Erp.CorrectionOriginalApproverRefused` | Segregation of duties: the QA approver cannot be an original approver of this sample. |
 | `Erp.OutboxNotHeld` | Only held ERP outbox messages can be released. |
 | `Erp.OutboxReleaseReasonRequired` | A reason is required to release a held ERP outbox message. |
 | `Erp.OutboxReleaseReasonTooLong` | Held message release reason cannot exceed {{maxLength}} characters. |
 | `Erp.OutboxReleaseSampleNotDecided` | The sample must be approved or rejected before a held ERP message can be released. |
 | `Erp.OutboxReleaseOpenTaskExists` | Cannot release a held ERP message while an open manual SAP correction task exists for this sample. |
 | `Erp.OutboxReleaseCertificateIncomplete` | Cannot release a held certificate message because the archived certificate attachment is missing. |
+| `Erp.OutboxReleaseWaitingRequestExists` | Cannot release a held ERP message while a signature request is waiting for this sample. |
 | `Erp.ManualTaskNotFound` | Manual SAP correction task {{taskId}} was not found. |
 | `Erp.ManualTaskAlreadyClosed` | This manual SAP correction task is already closed. |
 | `Erp.ManualTaskCloseCommentRequired` | A closing comment is required to close a manual SAP correction task. |

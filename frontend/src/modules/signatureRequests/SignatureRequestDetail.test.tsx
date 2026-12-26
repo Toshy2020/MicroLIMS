@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -426,5 +427,67 @@ describe("SignatureRequestDetail", () => {
       }
       view.unmount();
     }
+  });
+
+  it("clears the refuse reason on Discard while keeping it on error", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signatureRequestService.refuse).mockRejectedValueOnce(new Error("Server failed"));
+
+    renderDetail(makeRequest());
+    await user.click(screen.getByRole("button", { name: "Refuse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Refuse signature request" }));
+    const input = dialog.getByRole("textbox", { name: /Reason for refusal/ }) as HTMLTextAreaElement;
+    await user.type(input, "Temporary reason");
+    await user.click(dialog.getByRole("button", { name: "Refuse request" }));
+    expect(await dialog.findByText("Could not refuse this request.")).toBeTruthy();
+    expect(input.value).toBe("Temporary reason");
+
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await user.click(confirm.getByRole("button", { name: /Discard/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Refuse signature request" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Refuse" }));
+    const reopened = within(await screen.findByRole("dialog", { name: "Refuse signature request" }));
+    expect((reopened.getByRole("textbox", { name: /Reason for refusal/ }) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("moves focus to the read-only status notice after a successful signature", async () => {
+    const user = userEvent.setup();
+    const signed = makeRequest({
+      status: "Signed",
+      canSign: false,
+      canRefuse: false,
+      canWithdraw: false,
+      decidedByName: "QA Reviewer",
+      decidedAtUtc: "2026-12-26T12:00:00Z",
+      decisionReason: "Verified"
+    });
+    vi.mocked(signatureRequestService.sign).mockResolvedValueOnce(signed);
+
+    function Host() {
+      const [req, setReq] = useState(makeRequest());
+      return <SignatureRequestDetail request={req} onUpdated={setReq} onReload={vi.fn()} />;
+    }
+
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <MemoryRouter>
+          <AuthProvider>
+            <Host />
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Sign and apply" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    await user.type(dialog.getByRole("textbox", { name: /Reason for signing/ }), "Verified");
+    await user.type(dialog.getByLabelText(/Password/), "pw-1");
+    await user.click(dialog.getByRole("button", { name: "Sign" }));
+
+    const notice = await screen.findByText(/Signed and applied\. This request is now read-only\./);
+    await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));
   });
 });

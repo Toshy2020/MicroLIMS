@@ -189,16 +189,29 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
                   <Button variant="outlined" aria-describedby={headingId} disabled={!read.fresh}
                     onClick={() => setChoosing({ attempt: row, propose: false })}>{t("chooseAttempt")}</Button>
                 )}
-                {row.status === "AwaitingConfirmation" && row.id === queueItem?.attemptId && row.analystChoice
-                  && [true, false].map((approve) => (
-                    <Button key={String(approve)} variant={approve ? "contained" : "outlined"} color={approve ? "primary" : "error"}
-                      aria-describedby={headingId} disabled={!read.fresh}
-                      onClick={() => {
-                        setComment("");
-                        setSectionHeadUsername("");
-                        setSigning({ attempt: row, approve });
-                      }}>{t(approve ? "confirmAttempt" : "rejectAttempt")}</Button>
-                  ))}
+                {row.status === "AwaitingConfirmation" && row.id === queueItem?.attemptId && row.analystChoice && (() => {
+                  const waitingForQa = (read.data?.waitingRequests ?? []).some(
+                    (r) => r.kind === "IdentificationReplacement" && (r.entityId == null || r.entityId === row.id)
+                  );
+                  return (
+                    <>
+                      {[true, false].map((approve) => (
+                        <Button key={String(approve)} variant={approve ? "contained" : "outlined"} color={approve ? "primary" : "error"}
+                          aria-describedby={headingId} disabled={!read.fresh || waitingForQa}
+                          onClick={() => {
+                            setComment("");
+                            setSectionHeadUsername("");
+                            setSigning({ attempt: row, approve });
+                          }}>{t(approve ? "confirmAttempt" : "rejectAttempt")}</Button>
+                      ))}
+                      {waitingForQa && (
+                        <Typography variant="caption" role="status" sx={{ color: "text.secondary" }}>
+                          {t("replacementWaitingBlocked")}
+                        </Typography>
+                      )}
+                    </>
+                  );
+                })()}
               </>
             )} />
         ))}

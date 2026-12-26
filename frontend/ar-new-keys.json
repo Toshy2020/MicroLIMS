@@ -39,6 +39,7 @@
     "statuses.Outdated": "Outdated"
   },
   "myWork": {
+    "allSignatureRequests": "All signature requests",
     "group.titles.signatureRequests": "Signature requests",
     "sources.signatureRequests": "Signature requests"
   },
@@ -101,6 +102,9 @@
     "sentBanner.title": "Sent for signature. Nothing has changed yet.",
     "sentBanner.detail": "Request #{{id}} is waiting for {{signer}}.",
     "recordNotice.text": "{{kind}} requested by {{name}} at {{time}}, waiting for {{signer}}.",
+    "recordNotice.chipLabel": "{{status}}: {{kind}}",
+    "recordNotice.chipDetail": "{{kind}} — {{name}} · {{time}}",
+    "recordNotice.chipAria": "{{label}}. {{details}}",
     "actions.sign": "Sign and apply",
     "actions.refuse": "Refuse",
     "actions.withdraw": "Withdraw request",
@@ -129,6 +133,10 @@
     "toasts.withdrawn": "Request withdrawn. The record was not changed.",
     "noChanges": "No change details were returned by the server.",
     "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
-    "approvalPreviewFailed": "Could not check whether QA approval is required."
+    "approvalPreviewFailed": "Could not check whether QA approval is required.",
+    "allRequests": "All signature requests"
+  },
+  "identification": {
+    "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA."
   }
 }

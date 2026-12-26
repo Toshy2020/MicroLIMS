@@ -22,7 +22,8 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
-public sealed class SignatureRequestRound1PostgresTests(PostgresTestFixture fixture)
+[Trait("Requirement", "FS-SIG-008")]
+public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly FixedTimeProvider Clock = new(ActionGuardScenarios.Now);
     private static readonly LabClock LabClock = new(Clock, TimeZoneInfo.Utc);
@@ -943,5 +944,62 @@ public sealed class SignatureRequestRound1PostgresTests(PostgresTestFixture fixt
                 seed.SampleId, PostDecisionChangeKind.IdentificationChange, null, new PermissionService(db), Requests(db));
             Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(missingRes);
         }
+    }
+
+    // ---- S6: server search, pageSize clamping, and matching totals on visible requests only ----
+
+    [PostgresFact]
+    public async Task ListAsync_filters_visible_requests_by_subject_summary_clamps_page_size_and_reports_totals()
+    {
+        var token = TestData.Unique("SRCH");
+        var seed1 = await SeedTwoLabDecidedSapSampleAsync();
+        var seed2 = await SeedTwoLabDecidedSapSampleAsync();
+        var seed3 = await SeedTwoLabDecidedSapSampleAsync();
+        var outsiderLab = await _scenarios.SectionAsync();
+        var outsider = await _scenarios.UserAsync(RoleType.Analyst, [PermissionConstants.SignaturesManage], outsiderLab);
+
+        await using (var db = fixture.CreateDbContext(Clock))
+        {
+            await Requests(db).SubmitAsync(new SubmitSignatureRequestCommand(
+                Kind: SignatureRequestKind.SampleVoid, EntityType: ReviewEntityTypes.Sample, EntityId: seed1.SampleId,
+                SampleId: seed1.SampleId, SectionId: null, ExpectedVersion: 1, ProposedPayloadJson: "{}",
+                SubjectSummary: $"{token}-ALPHA-1", Reason: "R1", RequiredPermission: PermissionConstants.ErpApproveCorrection,
+                RequesterUserId: seed1.HeadAB.Id, Targets: [], FirstSignatureMeaning: null, RequesterPassword: null));
+            await Requests(db).SubmitAsync(new SubmitSignatureRequestCommand(
+                Kind: SignatureRequestKind.SampleVoid, EntityType: ReviewEntityTypes.Sample, EntityId: seed2.SampleId,
+                SampleId: seed2.SampleId, SectionId: null, ExpectedVersion: 1, ProposedPayloadJson: "{}",
+                SubjectSummary: $"{token}-ALPHA-2", Reason: "R2", RequiredPermission: PermissionConstants.ErpApproveCorrection,
+                RequesterUserId: seed1.HeadAB.Id, Targets: [], FirstSignatureMeaning: null, RequesterPassword: null));
+            await Requests(db).SubmitAsync(new SubmitSignatureRequestCommand(
+                Kind: SignatureRequestKind.SampleVoid, EntityType: ReviewEntityTypes.Sample, EntityId: seed3.SampleId,
+                SampleId: seed3.SampleId, SectionId: null, ExpectedVersion: 1, ProposedPayloadJson: "{}",
+                SubjectSummary: $"{token}-BETA-3", Reason: "R3", RequiredPermission: PermissionConstants.ErpApproveCorrection,
+                RequesterUserId: seed1.HeadAB.Id, Targets: [], FirstSignatureMeaning: null, RequesterPassword: null));
+        }
+
+        await using var assertDb = fixture.CreateDbContext(Clock);
+        var svc = Requests(assertDb);
+
+        // Case-insensitive search across pages returns exact TotalCount.
+        var page1 = await svc.ListAsync(seed1.HeadAB.Id, SignatureRequestStatus.Waiting, page: 1, pageSize: 1, search: $"{token.ToLowerInvariant()}-alpha");
+        Assert.Equal(2, page1.TotalCount);
+        Assert.Single(page1.Items);
+        Assert.Equal($"{token}-ALPHA-2", page1.Items[0].SubjectSummary);
+
+        var page2 = await svc.ListAsync(seed1.HeadAB.Id, SignatureRequestStatus.Waiting, page: 2, pageSize: 1, search: $"{token}-ALPHA");
+        Assert.Equal(2, page2.TotalCount);
+        Assert.Single(page2.Items);
+        Assert.Equal($"{token}-ALPHA-1", page2.Items[0].SubjectSummary);
+
+        // PageSize is clamped to Paging.MaxPageSize (100).
+        var clamped = await svc.ListAsync(seed1.HeadAB.Id, SignatureRequestStatus.Waiting, page: 1, pageSize: 500, search: token);
+        Assert.Equal(Paging.MaxPageSize, clamped.PageSize);
+        Assert.Equal(3, clamped.TotalCount);
+        Assert.Equal(3, clamped.Items.Count);
+
+        // Outsider who is neither requester nor eligible signer sees zero results even with exact search term.
+        var hidden = await svc.ListAsync(outsider.Id, SignatureRequestStatus.Waiting, page: 1, pageSize: 25, search: token);
+        Assert.Equal(0, hidden.TotalCount);
+        Assert.Empty(hidden.Items);
     }
 }

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-RCV |
 | Title | Sample Receiving and Assignment Risk Assessment |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-RCV. |
+| 0.2 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010 controls updated for the QA signature request. Scores unchanged, pending QA review. |
 
 ## Risk assessment
 
@@ -30,9 +31,9 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-RCV-005 | The wrong grade can silently exclude the tests required to release a sample. | 3 | 2 | 3 | 18 | High | Grade validation and approved applicability rules filter orders, while a plausible order list can conceal an omission. | OQ-RCV-01 — Verify receipt scope, reference and configured order derivation. |
 | URS-RCV-006 | An omitted minimum quantity warning can leave too little material for testing. | 2 | 2 | 2 | 8 | Medium | The engine compares compatible units against configured minima and exposes a warning, whose absence requires comparison with the master data. | Check warnings against configured regular and retest minima, including compatible unit conversion. |
 | URS-RCV-007 | Unsigned or wrong-laboratory retest selection can omit required tests under a plausible order list. | 3 | 2 | 3 | 18 | High | Selection checks role, pending section, eligible codes and password, while omissions require reconciliation to the configuration and signed selection. | OQ-RCV-02 — Verify signed test selection and laboratory addition. |
-| URS-RCV-008 | An unsigned or misdirected laboratory addition can change the tests under an existing reference. | 3 | 2 | 3 | 18 | High | The service checks reason, credentials and eligible section tests, while the scope and added orders need comparison with the original receipt. | OQ-RCV-02 — Verify signed test selection and laboratory addition. |
+| URS-RCV-008 | An unsigned or misdirected laboratory addition can change the tests under an existing reference. | 3 | 2 | 3 | 18 | High | The service checks reason, credentials and eligible section tests and, for a decided SAP-linked sample, waits for QA to sign on their own screen, while the scope and added orders need comparison with the original receipt. | OQ-RCV-02 — Verify signed test selection and laboratory addition. |
 | URS-RCV-009 | An unsigned or untraceable correction can overwrite batch or sample facts relied on later. | 3 | 2 | 3 | 18 | High | Status and version gates, signature and old/new audit values provide evidence, while a changed field may look valid until the audit is inspected. | OQ-RCV-03 — Verify controlled correction and void of received records. |
-| URS-RCV-010 | An unauthorized void can remove a regulated record from active processing under a legitimate-looking status. | 3 | 2 | 3 | 18 | High | The service requires a reason and signature and maintains a distinct Voided status, while responsibility and the prior state need audit reconciliation. | OQ-RCV-03 — Verify controlled correction and void of received records. |
+| URS-RCV-010 | An unauthorized void can remove a regulated record from active processing under a legitimate-looking status. | 3 | 2 | 3 | 18 | High | The service requires a reason and signature (and QA's own signature for a decided SAP-linked sample) and maintains a distinct Voided status, while responsibility and the prior state need audit reconciliation. | OQ-RCV-03 — Verify controlled correction and void of received records. |
 | URS-RCV-011 | An ineligible analyst or a post-submission reassignment can compromise accountability for a test. | 3 | 2 | 2 | 12 | High | Assignment checks order state, user eligibility and section, but an invalid saved assignment appears ordinary in the worklist. | OQ-RCV-04 — Verify assignment gates, mixed bulk results and assignment history. |
 | URS-RCV-012 | An incomplete assignment history can prevent reconstruction of who changed responsibility and why. | 3 | 2 | 3 | 18 | High | The service records per-order assignment changes, while missing history is detectable only against the action and original assignment. | OQ-RCV-04 — Verify assignment gates, mixed bulk results and assignment history. |
 | URS-RCV-013 | A partial batch save or duplicate batch/control pair can produce misleading or incomplete receipt records. | 3 | 2 | 3 | 18 | High | Batch validation and transactional processing protect the submission, while verification requires reconciling all rows and existing records. | OQ-RCV-05 — Verify atomic batch receipt and useful validation errors. |

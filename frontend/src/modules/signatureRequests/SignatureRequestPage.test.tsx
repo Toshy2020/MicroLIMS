@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
@@ -86,7 +86,43 @@ describe("SignatureRequestPage", () => {
 
     expect(await screen.findByText("RM-0011")).toBeTruthy();
     expect(screen.getByText("Microbiology")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "All signature requests" }).getAttribute("href")).toBe("/signature-requests");
     expect(signatureRequestService.getById).toHaveBeenCalledWith(55, expect.any(AbortSignal));
+  });
+
+  it("clears the old request immediately when the route id changes", async () => {
+    let resolveSecond!: (value: SignatureRequestDto) => void;
+    const secondPromise = new Promise<SignatureRequestDto>((resolve) => { resolveSecond = resolve; });
+    vi.mocked(signatureRequestService.getById)
+      .mockResolvedValueOnce(dto)
+      .mockReturnValueOnce(secondPromise);
+
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <MemoryRouter initialEntries={["/signature-requests/55"]}>
+          <AuthProvider>
+            <Routes>
+              <Route
+                path="/signature-requests/:id"
+                element={
+                  <>
+                    <SignatureRequestPage />
+                    <Link to="/signature-requests/99">Go 99</Link>
+                  </>
+                }
+              />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    expect(await screen.findByText("RM-0011")).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "Go 99" }));
+    await waitFor(() => expect(signatureRequestService.getById).toHaveBeenCalledWith(99, expect.any(AbortSignal)));
+    expect(screen.queryByText("RM-0011")).toBeNull();
+    resolveSecond({ ...dto, id: 99, subjectSummary: "RM-0099" });
+    expect(await screen.findByText("RM-0099")).toBeTruthy();
   });
 
   it("shows an error and retries when loading fails", async () => {

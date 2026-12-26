@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Chip, Divider, Paper, Stack, TextField, Typography } from "@mui/material";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -109,14 +109,25 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [withdrawConflict, setWithdrawConflict] = useState(false);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const statusNoticeRef = useRef<HTMLDivElement | null>(null);
+  const focusStatusAfterDecisionRef = useRef(false);
+
+  useEffect(() => {
+    if (focusStatusAfterDecisionRef.current && request.status !== "Waiting") {
+      focusStatusAfterDecisionRef.current = false;
+      statusNoticeRef.current?.focus();
+    }
+  }, [request.status]);
 
   const refuseGuard = useDiscardGuard(Boolean(refuseReason.trim()), () => {
     setRefusing(false);
+    setRefuseReason("");
     setRefuseError(null);
     setRefuseConflict(false);
   });
   const withdrawGuard = useDiscardGuard(Boolean(withdrawReason.trim()), () => {
     setWithdrawing(false);
+    setWithdrawReason("");
     setWithdrawError(null);
     setWithdrawConflict(false);
   });
@@ -130,6 +141,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
     const updated = await signatureRequestService.sign(request.id, request.version, password, signReason.trim());
     setSigning(false);
     setSignReason("");
+    focusStatusAfterDecisionRef.current = true;
     toast.success(t("toasts.signed"));
     onUpdated(updated);
   };
@@ -144,6 +156,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
       const updated = await signatureRequestService.refuse(request.id, request.version, trimmed);
       setRefusing(false);
       setRefuseReason("");
+      focusStatusAfterDecisionRef.current = true;
       toast.success(t("toasts.refused"));
       onUpdated(updated);
     } catch (err: unknown) {
@@ -165,6 +178,7 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
       const updated = await signatureRequestService.withdraw(request.id, request.version, trimmed);
       setWithdrawing(false);
       setWithdrawReason("");
+      focusStatusAfterDecisionRef.current = true;
       toast.success(t("toasts.withdrawn"));
       onUpdated(updated);
     } catch (err: unknown) {
@@ -226,7 +240,14 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
         </Alert>
       )}
 
-      {readOnlyNotice()}
+      {(() => {
+        const notice = readOnlyNotice();
+        return notice ? (
+          <Box ref={statusNoticeRef} tabIndex={-1} sx={{ outline: "none" }}>
+            {notice}
+          </Box>
+        ) : null;
+      })()}
 
       {isWaiting && request.canWithdraw && !request.canSign && (
         <Alert severity="info" role="status">
@@ -443,7 +464,10 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
           setSigning(false);
           onReload();
         }}
-        onCancel={() => setSigning(false)}
+        onCancel={() => {
+          setSigning(false);
+          setSignReason("");
+        }}
         onConfirm={handleSignConfirm}
       />
 

@@ -74,6 +74,11 @@ describe("routeForTarget", () => {
     expect(routeForTarget({ type: "identification-queue", sampleId: 12 }, "MICRO")).toBe("/identification/queues");
   });
 
+  it("opens the exact signature request page for a signature-request row", () => {
+    expect(routeForTarget({ type: "signature-request", signatureRequestId: 42 })).toBe("/signature-requests/42");
+    expect(routeForTarget({ type: "signature-request" })).toBe("/signature-requests");
+  });
+
   it("returns null for an unknown target type", () => {
     expect(routeForTarget({ type: "unknown-future-type" })).toBeNull();
   });

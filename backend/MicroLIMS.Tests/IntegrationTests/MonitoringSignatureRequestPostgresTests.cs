@@ -38,7 +38,7 @@ public class MonitoringSignatureRequestPostgresTests(PostgresTestFixture fixture
     // ---- window change ----
 
     [PostgresFact]
-    [Trait("Requirement", "FS-MON-007")]
+    [Trait("Requirement", "FS-MON-012")]
     public async Task Window_change_waits_for_the_second_person_and_keeps_both_signatures()
     {
         var w = await ArrangeAsync();

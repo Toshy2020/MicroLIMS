@@ -10,6 +10,7 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
+[Trait("Requirement", "FS-SIG-006")]
 public sealed class SignatureRequestImmutabilityPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly DateTime Now = new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);

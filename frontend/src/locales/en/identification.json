@@ -174,5 +174,6 @@
   "noLongerRecordable": "A choice can no longer be recorded for this attempt. Your text is kept here so that you can copy it.",
   "alreadyVoided": "This isolate is already voided.",
   "notChanged": "Not changed",
-  "placeUnknown": "Place not configured"
+  "placeUnknown": "Place not configured",
+  "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA."
 }

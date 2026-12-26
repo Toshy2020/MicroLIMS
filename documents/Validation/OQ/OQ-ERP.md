@@ -151,11 +151,11 @@ Record any failed step on the deviation form and retain the original result.
 
 **Objective:** Verify post-decision correction custody and signed mapping-hold release.
 
-**Preconditions and test data:** ERP-linked decided sample, separate Section Head and QA signers, open correction work and approved mapping or archive fixtures.
+**Preconditions and test data:** ERP-linked decided sample, separate Section Head and QA signers in separate sessions, open correction work and approved mapping or archive fixtures.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Attempt post-decision reopening without distinct QA authorization, then perform the authorized correction and inspect SAP manual correction tasks and ERP Messages. | The first attempt is refused. The authorized correction retains the signature, opens a task and holds undelivered messages. | | | |
+| 1 | As the Section Head, submit a post-decision reopening (add a laboratory) and check the sample and ERP Messages. Try to sign the request as the Section Head, then sign it as QA on QA's own screen and inspect SAP manual correction tasks and ERP Messages. | Nothing on the sample changes while the request waits and undelivered messages are held. The requester cannot sign. After QA signs, the change is applied, both signatures are retained, a task is open and the messages stay held. | | | |
 | 2 | Re-decide the sample and challenge release while the correction task is open. Close the manual task with a documented comment. | Re-decision does not create a duplicate usage-decision set, the open task blocks release and commented closure remains attributable. | | | |
 | 3 | On separate mapping-held fixtures, use the release action in ERP Messages. Challenge an unresolved mapping or missing archive and a bad signature, then fix the fixture and sign with a reason. | Invalid releases remain held. The authorized valid release has attributed signature and reason and rebuilt mapped content. Keep correction-held stale payload disposition on hold. | | | |
 

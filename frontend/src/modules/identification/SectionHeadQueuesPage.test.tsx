@@ -161,6 +161,31 @@ it("sends expectedMeaning when server provides signatureMeaningCode on identity 
   });
 });
 
+it("disables Confirm and Reject and shows the reason while a replacement request waits for QA", async () => {
+  const user = userEvent.setup();
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
+  vi.mocked(identificationService.getIsolate).mockResolvedValue({
+    ...detailsFixture({ signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: meaning }, 13),
+    waitingRequests: [
+      {
+        requestId: 90,
+        kind: "IdentificationReplacement",
+        requestedByUserId: 7,
+        requestedBy: "Head One",
+        requestedAtUtc: "2026-12-26T10:00:00Z",
+        entityType: "IdentificationAttempt",
+        entityId: 14
+      }
+    ]
+  });
+  renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
+  await user.click(await screen.findByRole("button", { name: "ISO-001" }));
+  expect((await screen.findByRole("button", { name: "Confirm choice" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Reject choice" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText(/Confirm and Reject are unavailable while a replacement request is waiting for QA\./)).toBeTruthy();
+  expect(screen.getByText(/Replace final identity requested by Head One/)).toBeTruthy();
+});
+
 it("saves a name mapping, shows the mapped organism by name, and saves and deletes thresholds", async () => {
   const user = userEvent.setup();
   vi.mocked(identificationService.listQueue).mockResolvedValue({ items: [{

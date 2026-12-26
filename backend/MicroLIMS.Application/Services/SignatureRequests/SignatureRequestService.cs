@@ -59,13 +59,23 @@ public sealed class SignatureRequestService
     // A request is visible to its requester, to a person who may sign it (permission and independence, the same
     // rules as at signing), and on the record's own screen to whoever may read that record.
     public async Task<PagedResult<SignatureRequestDto>> ListAsync(
-        int userId, SignatureRequestStatus? status = null, int page = 1, int pageSize = 25, CancellationToken ct = default)
+        int userId,
+        SignatureRequestStatus? status = null,
+        int page = 1,
+        int pageSize = 25,
+        CancellationToken ct = default,
+        string? search = null)
     {
         (page, pageSize) = Paging.Normalize(page, pageSize, 25);
 
         var query = await VisibleInListsAsync(userId, ct);
         if (status.HasValue)
             query = query.Where(r => r.Status == status.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(r => r.SubjectSummary.ToLower().Contains(term));
+        }
 
         var total = await query.CountAsync(ct);
         var rows = await query

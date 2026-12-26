@@ -460,12 +460,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-071
 - **Area:** MON
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** When several deviations are closed in one request, one pair of signatures is created and bound to the first deviation's ID only; the other deviations link to the same two signatures. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringDeviationService.cs` — `CloseAsync`; `backend/MicroLIMS.Application/Services/Monitoring/DualSignature.cs` — `SignAsync`.
 - **What the other source says:** `CLAUDE.md` Rule 3.3 item 5 says a signature must be permanently bound to the exact signed record version and not be transferable to another record. The same pair of signatures covers up to 500 deviations.
 - **Question:** Is one signature pair for a batch of deviations acceptable, or must each deviation carry its own signature?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Resolved by the user decision of 2026-12-26 that the second person signs on their own screen, as built: one signature pair is bound to the signature request, which lists every deviation of the closure with its version (`SignatureRequestTargets`), and cannot be changed or moved to other records. `DualSignature` no longer exists; the closure code is `MonitoringDeviationService.CloseAsync` and `MonitoringSignatureRequests` (FS-MON-010).
+- **Date:** 2026-12-26
 
 ### CONF-072
 - **Area:** ENV

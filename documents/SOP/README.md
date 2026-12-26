@@ -26,6 +26,12 @@ Status **Template**. Complete the header and each site decision, then obtain sit
 
 These notes are inputs for the SOP authors. They are not approved procedures. Site-specific values are for the laboratory and QA to set.
 
+### Changes that need a second person (FS-SIG-006 to FS-SIG-008)
+
+- **Each person signs on their own screen.** No window asks for a second person's name or password. The first person submits a request; the second person signs or refuses it from My Work or **Signature requests**. The SOP should forbid entering a password in another person's session.
+- **Nothing changes until signed.** A sent request is not the change. The SOP should say who watches waiting requests, when the requester withdraws one, and that no notification or e-mail is sent: My Work and the record show it.
+- **SAP messages wait too.** Undelivered SAP messages of the sample are held while the request waits. The SOP should say how quickly QA is expected to decide, and that a message already being sent must be verified in SAP (see [Deviation handling](SOP-Deviation-Handling.md)).
+
 ### Notifications, escalation and working hours (package C5; FS-NTF-012 to FS-NTF-021)
 
 - **Notifications are aids, not records.** A notification, a notification e-mail, the bell count, the "Live updates paused" status and the "record changed" banner help a person to find work. They are not part of the laboratory record, they are not audited, and they are removed after the retention period (`notifications.retentionDays`). The SOP must not rely on a notification or an e-mail as evidence that a task was assigned, seen or done, and must say that the review, approval and result records remain the record. A person who has no e-mail address, or whose e-mail is not delivered, is still bound by the same duties; the Integrations page ("Email delivery") shows failed e-mails and users without an address.

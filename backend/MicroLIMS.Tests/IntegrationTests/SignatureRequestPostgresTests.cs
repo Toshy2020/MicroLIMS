@@ -21,6 +21,8 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
+[Trait("Requirement", "FS-SIG-006")]
+[Trait("Requirement", "FS-SIG-007")]
 public sealed class SignatureRequestPostgresTests(PostgresTestFixture fixture)
 {
     private static readonly FixedTimeProvider Clock = new(ActionGuardScenarios.Now);

@@ -4,6 +4,7 @@
   "listSubtitle": "Changes waiting for a second person to sign, and recent decisions.",
   "requestNumber": "Request #{{id}}",
   "backToMyWork": "Back to My Work",
+  "allRequests": "All signature requests",
   "openRecord": "Open record",
   "viewRequest": "View request",
   "reload": "Reload",
@@ -63,7 +64,10 @@
     "detail": "Request #{{id}} is waiting for {{signer}}."
   },
   "recordNotice": {
-    "text": "{{kind}} requested by {{name}} at {{time}}, waiting for {{signer}}."
+    "text": "{{kind}} requested by {{name}} at {{time}}, waiting for {{signer}}.",
+    "chipLabel": "{{status}}: {{kind}}",
+    "chipDetail": "{{kind}} — {{name}} · {{time}}",
+    "chipAria": "{{label}}. {{details}}"
   },
   "actions": {
     "sign": "Sign and apply",

@@ -2,6 +2,7 @@
   "title": "My Work",
   "subtitle": "Tests, reviews, approvals, and tasks waiting for your action.",
   "refresh": "Refresh",
+  "allSignatureRequests": "All signature requests",
   "searchLabel": "Search by identifier",
   "loading": "Loading work items...",
   "itemsShown_one": "<ltr>{{count}}</ltr> item shown",

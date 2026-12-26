@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, Chip, Stack, Tooltip, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
@@ -9,6 +9,38 @@ function requiredSignerOf(request: PendingSignatureRequest): RequiredSigner {
   return request.kind === "MonitoringWindowChange" || request.kind === "MonitoringDeviationClose"
     ? "MonitoringApprover"
     : "Qa";
+}
+
+export function WaitingForQaChip({ requests }: { requests?: PendingSignatureRequest[] | null }) {
+  const { t } = useTranslation(["signatureRequests", "receiving"]);
+  if (!requests || requests.length === 0) return null;
+  const details = requests
+    .map((r) =>
+      t("recordNotice.chipDetail", {
+        kind: t(`kinds.${r.kind}`, { defaultValue: r.kind }),
+        name: r.requestedBy,
+        time: formatUtcDateTime(r.requestedAtUtc)
+      })
+    )
+    .join(" | ");
+  const firstKind = t(`kinds.${requests[0].kind}`, { defaultValue: requests[0].kind });
+  const label = t("recordNotice.chipLabel", {
+    status: t("receiving:register.nextAction.waitingForQa"),
+    kind: firstKind
+  });
+  return (
+    <Tooltip title={details}>
+      <Chip
+        size="small"
+        color="info"
+        variant="outlined"
+        tabIndex={0}
+        aria-label={t("recordNotice.chipAria", { label, details })}
+        label={label}
+        sx={{ height: 20, fontSize: 12, fontWeight: 700 }}
+      />
+    </Tooltip>
+  );
 }
 
 export function SignatureRequestNotice({ requests }: { requests?: PendingSignatureRequest[] | null }) {
@@ -66,26 +98,24 @@ export function SentForSignatureAlert({
 
   return (
     <Stack spacing={1}>
-      <Alert
-        severity="info"
-        role="status"
-        onClose={onClose}
-        action={
+      <Alert severity="info" role="status" onClose={onClose}>
+        <Stack spacing={0.75} sx={{ alignItems: "flex-start" }}>
+          <div>
+            <Typography variant="subtitle2" component="span" sx={{ display: "block", fontWeight: 700 }}>
+              {t("sentBanner.title")}
+            </Typography>
+            <Ltr>{t("sentBanner.detail", { id: requestId, signer: signerLabel })}</Ltr>
+          </div>
           <Button
             component={Link}
             to={`/signature-requests/${requestId}`}
             color="inherit"
             size="small"
-            sx={{ textTransform: "none", fontWeight: 600, whiteSpace: "nowrap" }}
+            sx={{ textTransform: "none", fontWeight: 600, px: 0.75, minWidth: 0 }}
           >
             {t("viewRequest")}
           </Button>
-        }
-      >
-        <Typography variant="subtitle2" component="span" sx={{ display: "block", fontWeight: 700 }}>
-          {t("sentBanner.title")}
-        </Typography>
-        <Ltr>{t("sentBanner.detail", { id: requestId, signer: signerLabel })}</Ltr>
+        </Stack>
       </Alert>
       {deliveryWarning && (
         <Alert severity="warning" role="status">

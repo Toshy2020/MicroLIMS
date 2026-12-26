@@ -712,4 +712,31 @@ describe("SampleRegisterTable retest chain expand and collapse (characterisation
     expect(screen.queryByText("Retest Child")).toBeNull();
   });
 
+  it("names the waiting change and exposes keyboard-accessible details on the Waiting for QA mark", async () => {
+    renderTable([
+      sample({
+        waitingRequests: [
+          {
+            requestId: 501,
+            kind: "SampleVoid",
+            requestedByUserId: 9,
+            requestedBy: "Alice Head",
+            requestedAtUtc: "2026-12-26T10:00:00Z",
+            entityType: "Sample",
+            entityId: 91
+          }
+        ]
+      })
+    ]);
+
+    const mark = await screen.findByText("Waiting for QA: Void sample");
+    const chip = mark.closest("[tabindex='0']") as HTMLElement;
+    expect(chip).toBeTruthy();
+    expect(chip.getAttribute("aria-label")).toContain("Void sample");
+    expect(chip.getAttribute("aria-label")).toContain("Alice Head");
+    expect(chip.getAttribute("aria-label")).toContain("UTC");
+    chip.focus();
+    expect(document.activeElement).toBe(chip);
+  });
+
 });

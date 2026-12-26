@@ -28,6 +28,7 @@ export function SignatureRequestPage() {
       return;
     }
     const controller = new AbortController();
+    setRequest(null);
     setLoading(true);
     setError(null);
     signatureRequestService
@@ -50,9 +51,14 @@ export function SignatureRequestPage() {
     <LabPage
       title={validId ? t("requestNumber", { id: requestId }) : t("title")}
       actions={
-        <Button component={Link} to="/my-work" startIcon={<ArrowBackIcon />} variant="text">
-          {t("backToMyWork")}
-        </Button>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+          <Button component={Link} to="/signature-requests" variant="outlined" size="small">
+            {t("allRequests")}
+          </Button>
+          <Button component={Link} to="/my-work" startIcon={<ArrowBackIcon />} variant="text" size="small">
+            {t("backToMyWork")}
+          </Button>
+        </Stack>
       }
     >
       {loading && !request ? (

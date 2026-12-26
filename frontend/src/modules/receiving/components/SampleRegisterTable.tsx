@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { SampleStabilityChip } from "../../stability/SampleStabilityChip";
+import { WaitingForQaChip } from "../../signatureRequests/SignatureRequestNotice";
 import {
   Table,
   TableBody,
@@ -630,21 +631,7 @@ function SampleRegisterTableInner({
               <Ltr>{sample.referenceNumber}</Ltr>
             </Typography>
             <SampleStabilityChip stability={sample.stability} />
-            {sample.waitingRequests && sample.waitingRequests.length > 0 && (
-              <Tooltip
-                title={sample.waitingRequests
-                  .map((r) => `${r.requestedBy} · ${formatDateTimeWithTimeZone(r.requestedAtUtc, { timeZone: "UTC" })}`)
-                  .join(" | ")}
-              >
-                <Chip
-                  size="small"
-                  color="info"
-                  variant="outlined"
-                  label={t("register.nextAction.waitingForQa")}
-                  sx={{ height: 20, fontSize: 12, fontWeight: 700 }}
-                />
-              </Tooltip>
-            )}
+            <WaitingForQaChip requests={sample.waitingRequests} />
             {isNested && (
               <Chip
                 size="small"

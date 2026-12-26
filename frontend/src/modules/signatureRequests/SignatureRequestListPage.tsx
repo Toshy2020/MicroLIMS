@@ -16,13 +16,15 @@ import { serverMessage } from "../../utils/errorMessage";
 import { formatUtcDateTime } from "../../utils/formatDate";
 
 const STATUS_OPTIONS: SignatureRequestStatus[] = ["Waiting", "Signed", "Refused", "Withdrawn", "Outdated"];
-const PAGE_SIZE = 25;
+type AllowedPageSize = 25 | 50 | 100;
+const PAGE_SIZE: AllowedPageSize = 25;
 
 export function SignatureRequestListPage() {
   const { t } = useTranslation(["signatureRequests", "common"]);
   const [status, setStatus] = useState<SignatureRequestStatus | "">("Waiting");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<AllowedPageSize>(PAGE_SIZE);
   const [rows, setRows] = useState<SignatureRequestDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -38,8 +40,9 @@ export function SignatureRequestListPage() {
     signatureRequestService
       .list({
         status: status || undefined,
+        search: search.trim() || undefined,
         page,
-        pageSize: PAGE_SIZE,
+        pageSize,
         signal: controller.signal
       })
       .then((res) => {
@@ -56,18 +59,7 @@ export function SignatureRequestListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [status, page, reloadKey, t]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.subjectSummary.toLowerCase().includes(q) ||
-        (r.requestedByName ?? "").toLowerCase().includes(q) ||
-        String(r.id).includes(q)
-    );
-  }, [rows, search]);
+  }, [status, search, page, pageSize, reloadKey, t]);
 
   const columns: RegisterColumn<SignatureRequestDto>[] = useMemo(
     () => [
@@ -148,7 +140,10 @@ export function SignatureRequestListPage() {
       filters={
         <FilterBar
           search={search}
-          onSearch={setSearch}
+          onSearch={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
           placeholder={t("searchPlaceholder")}
           resultCount={totalCount}
           loading={loading}
@@ -198,16 +193,20 @@ export function SignatureRequestListPage() {
         )}
         <RegisterTable
           columns={columns}
-          rows={filtered}
+          rows={rows}
           getRowId={(r) => r.id}
           loading={loading}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           serverPaged={{
             page,
-            pageSize: PAGE_SIZE,
+            pageSize,
             totalCount,
             onPageChange: setPage,
-            onPageSizeChange: () => undefined
+            onPageSizeChange: (next) => {
+              const clamped: AllowedPageSize = next === 50 || next === 100 ? next : 25;
+              setPageSize(clamped);
+              setPage(1);
+            }
           }}
           empty={{
             title: t("emptyTitle"),

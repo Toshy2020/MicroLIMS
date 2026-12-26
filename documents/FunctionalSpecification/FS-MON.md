@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MON |
 | Title | Annual monitoring plan and deviations functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,14 +16,15 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-26 | AI coding agent | Second signature on the signer's own screen (user decision 2026-12-26): FS-MON-010 rewritten, FS-MON-012 (window change) added, FS-MON-009 and scope notes updated. |
 
 ## Scope and reading notes
 
-- This document covers `MonitoringPlanController` (route `api/monitoring-plan`), `MonitoringDeviationsController` (route `api/monitoring-deviations`) and the services behind them in `backend/MicroLIMS.Application/Services/Monitoring/`: `MonitoringPlanService`, `PlanGenerator`, `PlanWindowCalculator`, `FrequencyRules`, `MonitoringLinkService`, `OccurrenceStatus`, `OccurrenceStatusService`, `MonitoringDeviationService`, `DualSignature`, and the background worker `MonitoringDeviationWorker`.
-- Not read in this task and therefore not described: `MonitoringOccurrenceService` and its controller (manual occurrences, skip, change window, calendar), `MonitoringSettingsService`, `MonitoringReportService`, `MonitoringReminderService` and `LegacyFrequencyParser`.
+- This document covers `MonitoringPlanController` (route `api/monitoring-plan`), `MonitoringDeviationsController` (route `api/monitoring-deviations`) and the services behind them in `backend/MicroLIMS.Application/Services/Monitoring/`: `MonitoringPlanService`, `PlanGenerator`, `PlanWindowCalculator`, `FrequencyRules`, `MonitoringLinkService`, `OccurrenceStatus`, `OccurrenceStatusService`, `MonitoringDeviationService`, `MonitoringSignatureRequests`, and the background worker `MonitoringDeviationWorker`.
+- Not read in this task and therefore not described: `MonitoringOccurrenceService` and its controller (manual occurrences, skip and calendar; window change is in FS-MON-012), `MonitoringSettingsService`, `MonitoringReportService`, `MonitoringReminderService` and `LegacyFrequencyParser`.
 - Every statement was written from the code files named in each entry. Nothing was run. Guideline chapters are pointers only (to be confirmed by QA).
 - Frequencies, tolerance days, grace days, working weekdays, laboratory week start, deviation due days, follow-up window days and the laboratory calendar are configured (frequencies by the Section Head; settings and calendar in the monitoring settings). None of those values is in the code, except that a settings object with defaults is used when no settings row exists (the defaults were not read).
-- Concurrency: `MonitoringPlanService.ApproveAsync` calls `RecordVersion.EnsureCurrent` on the revision. No other method in this document does (no stale-form version check). Overlapping saves of one row are still refused by the `xmin` token on entities that carry a version column.
+- Concurrency: `MonitoringPlanService.ApproveAsync` calls `RecordVersion.EnsureCurrent` on the revision. Window change and deviation closure requests keep the record versions and check them again at signing (FS-SIG-007). No other method in this document calls it. Overlapping saves of one row are still refused by the `xmin` token on entities that carry a version column.
 - None of the methods here writes an explicit `AuditLog` row. They write `MonitoringOccurrenceEvent` rows (event type, old and new value, user, time, reason, signature) and signed fields on the revision and deviation. Whether the context's automatic audit capture covers these tables was not checked in this task.
 - There is no laboratory-section scope check in any method of this document. The permissions are the only access control.
 
@@ -85,15 +86,15 @@
 
 ### FS-MON-009
 **Satisfies:** URS-MON-013
-**Function:** List deviations (`GET api/monitoring-deviations?status=&kind=`). Permission `MonitoringPlan.View`. Optional status and kind filters. Returns the count of all open deviations, the count of open deviations past their due date (laboratory date), and up to 1000 rows ordered by status, due date and ID, each with number, kind, status, target and group names, period, window, text, opened time, due date, follow-up occurrence, closure type, reason and time, and the row version. There is no paging and no section filter.
+**Function:** List deviations (`GET api/monitoring-deviations?status=&kind=`). Permission `MonitoringPlan.View`. Optional status and kind filters. Returns the count of all open deviations, the count of open deviations past their due date (laboratory date), and up to 1000 rows ordered by status, due date and ID, each with number, kind, status, target and group names, period, window, text, opened time, due date, follow-up occurrence, closure type, reason and time, the row version and, when a closure request is waiting, that request. There is no paging and no section filter.
 **Code:** `backend/MicroLIMS.Application/Services/Monitoring/MonitoringDeviationService.cs` — `ListAsync`
 **Verified by:** reading (not run)
 
 ### FS-MON-010
-**Satisfies:** URS-MON-011
-**Function:** Close deviations (`POST api/monitoring-deviations/close`; `MonitoringDeviationService.CloseAsync`). Permission `MonitoringPlan.Approve`. Inputs: deviation IDs (at most 500), closure type, reason, the caller's password, the second signer's username and password. Rules: the reason must be at least five characters after trimming; at least one ID; every ID must exist; every deviation must be open; a MissedOccurrence deviation may be closed only as NotApplicableBeforeGoLive or Justified, an ActionLimitExceeded deviation only as Investigated. Closing as NotApplicableBeforeGoLive is refused when any expected test of the occurrence was started or the occurrence is already skipped or retired, and marks the occurrence Skipped with a `Skipped` event. In one transaction `DualSignature.SignAsync` is called: a second username is required; the second user must exist and be active, must be a different person from the caller, and must hold `MonitoringPlan.Approve` (checked in the role's permissions); both passwords are verified through `IElectronicSignatureService.SignAsync` with meaning `MonitoringDeviationClosed`. A wrong second password gives the same refusal as any failed signature. The deviation is then set to Closed with the closure type, reason, time, closing user and both signature links. Both signatures are created with the first deviation of the request as their entity ID, even when several deviations are closed together; the other deviations point to the same two signatures. The request has no record version, so there is no stale-form version check on the deviations.
-**Code:** `backend/MicroLIMS.Application/Services/Monitoring/MonitoringDeviationService.cs` — `CloseAsync`; `backend/MicroLIMS.Application/Services/Monitoring/DualSignature.cs` — `SignAsync`
-**Verified by:** reading (not run)
+**Satisfies:** URS-MON-011, URS-SIG-005
+**Function:** Close deviations in two steps (user decision 2026-12-26). `POST api/monitoring-deviations/close` (`MonitoringDeviationService.CloseAsync`; permission `MonitoringPlan.Approve`) takes deviation IDs (at most 500), closure type, reason and the requester's password; no second name or password is accepted. Rules: the reason must be at least five characters after trimming; at least one ID; every ID must exist; every deviation must be open and not already waiting (`Monitoring.DeviationAwaitingSignature`); a MissedOccurrence deviation may be closed only as NotApplicableBeforeGoLive or Justified, an ActionLimitExceeded deviation only as Investigated. NotApplicableBeforeGoLive is refused when any expected test of the occurrence was started or the occurrence is already skipped or retired. One signature request (FS-SIG-006) lists every deviation with its version, the requester signs it, and nothing is closed. A second holder of `MonitoringPlan.Approve` signs on their own screen: all listed deviations are then closed in one transaction, or none, with the closure type, reason, the requester as closing user, the time of the second signature as closing time and both signature links; NotApplicableBeforeGoLive also marks the occurrence Skipped. The pair of signatures is bound to the request that lists all the records (CONF-071). If any listed deviation changes before signing, or an occurrence is skipped or retired so that a NotApplicableBeforeGoLive closure no longer applies, the request is outdated (FS-SIG-007); a waiting Justified closure remains.
+**Code:** `backend/MicroLIMS.Application/Services/Monitoring/MonitoringDeviationService.cs` — `CloseAsync`; `backend/MicroLIMS.Application/Services/Monitoring/MonitoringSignatureRequests.cs`
+**Verified by:** PostgreSQL tests `MonitoringSignatureRequestPostgresTests`; OQ-MON-04, OQ-SIG-03
 **Conflicts:** CONF-071
 
 ### FS-MON-011
@@ -101,3 +102,9 @@
 **Function:** Automatic scan. `MonitoringDeviationWorker` is a hosted background service. It is enabled unless the configuration key `MonitoringDeviations:Enabled` is false. It waits 30 seconds after start, then calls `MonitoringDeviationService.DetectAsync` every `MonitoringDeviations:IntervalMinutes` minutes (60 when the key is missing or not above zero). The database context is marked with the process name "MonitoringDeviationWorker" so that changes are attributed to the process. A failed pass is logged and retried at the next tick; the pass is recorded when a job-run recorder is present. The scan has no user, so deviations it opens have no opening user.
 **Code:** `backend/MicroLIMS.API/BackgroundServices/MonitoringDeviationWorker.cs` — `ExecuteAsync`, `ScanAsync`
 **Verified by:** reading (not run)
+
+### FS-MON-012
+**Satisfies:** URS-SIG-005
+**Function:** Change the window or target date of an occurrence (`MonitoringOccurrenceService.ChangeWindowAsync`; permission `MonitoringPlan.Manage`; user decision 2026-12-26). The service checks that the end is not before the start, the target date is inside the window, something changes and the working-day rules are met, then creates one signature request signed by the requester; the occurrence is not changed. A different holder of `MonitoringPlan.Approve` signs on their own screen. Signing applies the change and writes the `TargetDateChanged` or `WindowExtended` event with the requester as the performer, the time of signing and both signatures. Skipping the occurrence or retiring it by a new plan revision outdates the waiting request. A waiting request does not stop the missed-work scan (FS-MON-007): the current window applies until signing, and a deviation already opened stays open after the change.
+**Code:** `backend/MicroLIMS.Application/Services/Monitoring/MonitoringOccurrenceService.cs` — `ChangeWindowAsync`; `backend/MicroLIMS.Application/Services/Monitoring/MonitoringSignatureRequests.cs`
+**Verified by:** PostgreSQL tests `MonitoringSignatureRequestPostgresTests`; OQ-SIG-03

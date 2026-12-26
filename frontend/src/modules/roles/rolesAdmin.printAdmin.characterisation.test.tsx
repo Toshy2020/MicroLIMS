@@ -218,6 +218,7 @@ describe("Row 53 — CreateRolePage two-step create, retry reuse, SoD & QA indep
 
     // Step 2: Choose Qa base type -> QA forbidden codes stripped/disabled in matrix
     await ctx.user.click(screen.getByRole("radio", { name: "Quality Assurance" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toHaveProperty("disabled", false));
     await ctx.user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(await screen.findAllByText("Not available to a Quality Assurance role")).toHaveLength(2);

@@ -5,7 +5,7 @@ import { RecordSearchTab } from "./RecordSearchTab";
 import { MediaGptReportTab } from "./MediaGptReportTab";
 import { ReportingService } from "./services/ReportingService";
 import { MediaGptReportService } from "./services/MediaGptReportService";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import * as fx from "./reportsTestFixtures";
 import { showReport, signInSectionHead } from "./reportsTestRender";
 
@@ -16,7 +16,7 @@ vi.mock("./services/MediaGptReportService", () => ({
   MediaGptReportService: { search: vi.fn(), getSummary: vi.fn(), getFilterOptions: vi.fn(), getById: vi.fn() }
 }));
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllEnvs(); });
 
 const range = { fromDate: "2026-01-01", toDate: "2026-06-30" };
 
@@ -34,6 +34,7 @@ describe("record search and media reports", () => {
   });
 
   it("names the view button of each lot and shows the approval time with its zone", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     signInSectionHead();
     vi.mocked(MediaGptReportService.getFilterOptions).mockResolvedValue({ mediaTypes: [], evaluationTypes: [], evaluationOutcomes: [] } as never);
     vi.mocked(MediaGptReportService.search).mockResolvedValue(fx.searchResponse([fx.mediaLot]) as never);
@@ -42,7 +43,7 @@ describe("record search and media reports", () => {
     } as never);
     showReport(<MediaGptReportTab {...range} />);
     expect(await screen.findByRole("button", { name: /MED-001$/ })).toBeTruthy();
-    expect(screen.getByText(formatDateTimeWithTimeZone(fx.mediaLot.approvedAt))).toBeTruthy();
+    expect(screen.getByText(formatUtcDateTime(fx.mediaLot.approvedAt))).toBeTruthy();
     expect(screen.getByRole("region", { name: /./ })).toBeTruthy();
   });
 });

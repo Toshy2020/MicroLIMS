@@ -255,7 +255,7 @@ it("create disposal request sends POST without If-Match, stays pending until res
   const net = installAdapter({ detail: null, due: [dueSample], requests: [] });
   const user = userEvent.setup();
   renderPage("/retention/disposal");
-  expect(await screen.findByText("2027-06-30")).toBeTruthy();
+  expect(await screen.findByText("30 Jun 2027")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "New disposal request" }));
   const dialog = within(await screen.findByRole("dialog", { name: "New disposal request" }));
   expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);

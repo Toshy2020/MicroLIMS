@@ -45,7 +45,7 @@ import { SectionTitle } from "../../../../components/SectionTitle";
 import { StatusBadge } from "../../../../components/StatusBadge";
 import { ApplyCandidate, ApplyLimitsDialog } from "./ApplyLimitsDialog";
 import { ReportBuilderDrawer } from "./ReportBuilderDrawer";
-import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatUtcDateTime } from "../../../../utils/formatDate";
 import { useTranslation } from "../../../../i18n";
 import type { StatusTone } from "../../../../theme/statusTokens";
 
@@ -1035,7 +1035,7 @@ export function ControlChartTab() {
                   <TableBody>
                     {events.map((ev) => (
                       <TableRow key={ev.id} hover sx={{ cursor: "pointer" }} onClick={() => openRecord(ev.id)}>
-                        <TableCell>{formatDateTimeWithTimeZone(ev.resultEnteredAt)}</TableCell>
+                        <TableCell>{formatUtcDateTime(ev.resultEnteredAt)}</TableCell>
                         <TableCell><RecordLink reference={ev.referenceNumber} onOpen={() => openRecord(ev.id)} /></TableCell>
                         <TableCell>{ev.subjectName}{ev.subjectDetail ? ` (${ev.subjectDetail})` : ""}</TableCell>
                         <TableCell>{ev.testDisplayName}</TableCell>

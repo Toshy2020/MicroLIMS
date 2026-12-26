@@ -14,7 +14,7 @@ import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { ToneBadge } from "../../components/StatusBadge";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { formatRoleName } from "../../utils/userDisplay";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import type { TFunction } from "i18next";
@@ -84,7 +84,7 @@ export function CompanySignInPage() {
     setTestAlert(null);
     try {
       const res = await SsoAdminService.testConnection();
-      setTestAlert({ severity: "success", message: t("companySignIn.testPassed", { time: formatDateTimeWithTimeZone(res.testedAt) }) });
+      setTestAlert({ severity: "success", message: t("companySignIn.testPassed", { time: formatUtcDateTime(res.testedAt) }) });
       setOverview((o) => (o ? { ...o, lastTestPassedAt: res.testedAt } : o));
     } catch (err: unknown) {
       setTestAlert({ severity: "error", message: serverMessage(err) ?? getErrorMessage(err, t("companySignIn.testFailed")) });
@@ -171,7 +171,7 @@ export function CompanySignInPage() {
               <Box>
                 <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{t("companySignIn.mode", { mode: overview.mode })}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                  {t("companySignIn.lastTest", { time: overview.lastTestPassedAt ? formatDateTimeWithTimeZone(overview.lastTestPassedAt) : t("companySignIn.neverTested") })}
+                  {t("companySignIn.lastTest", { time: overview.lastTestPassedAt ? formatUtcDateTime(overview.lastTestPassedAt) : t("companySignIn.neverTested") })}
                 </Typography>
               </Box>
               <Button variant="outlined" onClick={testConnection} disabled={testing}>

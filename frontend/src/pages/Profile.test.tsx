@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
@@ -94,6 +94,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("ProfilePage Security section", () => {
@@ -178,6 +179,7 @@ describe("ProfilePage Security section", () => {
 
     await waitFor(() => expect(mfaService.removeFactor).toHaveBeenCalledWith("MyPass#1", "123456"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
   });
 
   it("Regenerate asks for password and code, then shows the new codes once", async () => {
@@ -205,10 +207,12 @@ describe("ProfilePage Security section", () => {
 
     await waitFor(() => expect(screen.getByText("NEW-1111")).toBeTruthy());
     expect(screen.getByText("NEW-2222")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "I have saved these codes" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => expect(mfaService.getStatus).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
   });
 
   it("Forget removes a trusted computer after confirmation", async () => {
@@ -299,6 +303,60 @@ describe("ProfilePage Security section", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(refusal);
     expect(screen.queryByAltText("QR code to add MicroLIMS to your authenticator app")).toBeNull();
+  });
+
+  it("shows lastLoginAt and passwordChangedAt in UTC", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    vi.mocked(authenticationService.me).mockResolvedValue(sampleUser);
+    vi.mocked(mfaService.getStatus).mockResolvedValue(enrolledStatus);
+    renderPage();
+
+    expect(await screen.findByText("12 Nov 2026, 08:00 UTC")).toBeTruthy();
+    expect(screen.getByText("01 Nov 2026, 08:00 UTC")).toBeTruthy();
+  });
+
+  it("asks before discarding typed input in Remove second factor and Regenerate recovery codes dialogs", async () => {
+    const user = userEvent.setup();
+    vi.mocked(authenticationService.me).mockResolvedValue(sampleUser);
+    vi.mocked(mfaService.getStatus).mockResolvedValue(enrolledStatus);
+    renderPage();
+
+    // Remove second factor: untouched closes, typed asks and Cancel keeps input.
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /Remove second factor/ })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.type(await screen.findByLabelText("Password"), "Secret#1");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    let ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("Secret#1");
+    await user.keyboard("{Escape}");
+    ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /Remove second factor/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+
+    // Regenerate recovery codes: untouched closes, typed asks and Cancel keeps input.
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Regenerate recovery codes" })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
+    await user.type(await screen.findByLabelText("Password"), "Secret#2");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("Secret#2");
+    await user.keyboard("{Escape}");
+    ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Regenerate recovery codes" })).toBeNull());
   });
 });
 

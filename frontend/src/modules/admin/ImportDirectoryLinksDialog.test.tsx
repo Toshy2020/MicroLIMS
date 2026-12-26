@@ -132,4 +132,37 @@ describe("ImportDirectoryLinksDialog", () => {
     await user.click(screen.getByRole("button", { name: "Preview" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Too many rows.");
   });
+
+  it("asks before discarding typed entries, keeps them on Cancel, closes untouched and after import", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    vi.mocked(SsoAdminService.importLinks).mockResolvedValue({ ...MIXED, applied: 1 });
+    render(<PinnedLightTheme><ImportDirectoryLinksDialog open onClose={onClose} onImported={vi.fn()} /></PinnedLightTheme>);
+
+    // Untouched closes at once.
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed text asks on Close and keeps editing on Cancel.
+    await user.type(screen.getByLabelText("CSV rows"), "jdoe,john.doe");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText("CSV rows") as HTMLTextAreaElement).value).toBe("jdoe,john.doe");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // After a successful import, closing does not ask.
+    vi.mocked(SsoAdminService.previewLinks).mockResolvedValue(MIXED);
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByRole("table", { name: "Directory link preview" });
+    await user.click(screen.getByRole("checkbox", { name: "Skip invalid rows" }));
+    await user.type(screen.getByLabelText(/Reason for change/), "Sync");
+    await user.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Imported 1 directory link; 1 row skipped."));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
 });

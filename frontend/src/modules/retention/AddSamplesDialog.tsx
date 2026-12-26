@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n";
 import { retentionService } from "../../services/retentionService";
 import type { DisposalRequestDetailDto } from "../../services/retentionService";
 import { useStabilityRead } from "../stability/useStabilityRead";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { ReadState, RetentionForm } from "./RetentionFields";
 
 /** The samples due for the request's laboratory that are not in it yet. */
@@ -58,7 +59,7 @@ export function AddSamplesDialog({
                   slotProps={{ input: { "aria-label": t("disposal.selectSampleAria", { number: row.number }) } }}
                 />
               }
-              label={[row.number, row.itemName, row.batchNumber, row.retentionEndDate].filter(Boolean).join(" · ")}
+              label={[row.number, row.itemName, row.batchNumber, row.retentionEndDate ? formatLabCalendarDate(row.retentionEndDate) : null].filter(Boolean).join(" · ")}
             />
           ))}
         </Stack>

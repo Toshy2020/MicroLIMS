@@ -18,7 +18,7 @@ import { ReportingService } from "../services/ReportingService";
 import { ResultRecordItem, ResultRecordSearchParams, ResultRecordSearchResponse, SampleCategory } from "../types/reportingTypes";
 import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
 import { useRowSelection } from "../../../components/lab/table/useRowSelection";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
@@ -41,14 +41,6 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   approvalDate: "Approval Date"
 };
 const ALL_COLUMNS = Object.keys(COLUMN_LABELS) as ColumnKey[];
-
-function formatDateTime(iso: string): { date: string; time: string } {
-  const d = new Date(iso);
-  return {
-    date: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-    time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" })
-  };
-}
 
 interface ReportResultsTableProps {
   results: ResultRecordSearchResponse | null;
@@ -139,15 +131,9 @@ export function ReportResultsTable({
   // it's handed to RegisterTable; the trailing Actions column is appended
   // unconditionally since it isn't part of the toggle set.
   const columnDefs: { colKey: ColumnKey; column: RegisterColumn<ResultRecordItem> }[] = [
-    { colKey: "dateTime", column: { key: "resultEnteredAt", label: t("search.table.columns.dateTime"), render: (row) => {
-      const dt = formatDateTime(row.resultEnteredAt);
-      return (
-        <>
-          <Typography sx={{ fontSize: 13 }}>{dt.date}</Typography>
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{dt.time}</Typography>
-        </>
-      );
-    } } },
+    { colKey: "dateTime", column: { key: "resultEnteredAt", label: t("search.table.columns.dateTime"), render: (row) => (
+      <Typography sx={{ fontSize: 13, width: 92 }}>{formatUtcDateTime(row.resultEnteredAt)}</Typography>
+    ) } },
     { colKey: "reference", column: { key: "referenceNumber", label: t("search.table.columns.reference"), render: (row) => (
       <Link
         component="button"
@@ -174,7 +160,7 @@ export function ReportResultsTable({
     ) } },
     { colKey: "status", column: { key: "approvalStatus", label: t("search.table.columns.status"), render: (row) => <StatusBadge status={row.approvalStatus} /> } },
     { colKey: "approvedBy", column: { key: "approvedByName", label: t("search.table.columns.approvedBy"), render: (row) => row.approvedByName ?? "—" } },
-    { colKey: "approvalDate", column: { key: "approvedAt", label: t("search.table.columns.approvalDate"), render: (row) => row.approvedAt ? formatDateTimeWithTimeZone(row.approvedAt) : "—" } }
+    { colKey: "approvalDate", column: { key: "approvedAt", label: t("search.table.columns.approvalDate"), render: (row) => formatUtcDateTime(row.approvedAt) } }
   ];
 
   const tableColumns: RegisterColumn<ResultRecordItem>[] = [

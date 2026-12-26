@@ -14,6 +14,7 @@ import { allowedPageSize, pageHeading, positiveInt } from "./pageAddress";
 import { UnknownRecord } from "./UnknownRecord";
 import { useStabilityRead } from "../stability/useStabilityRead";
 import { formatLocation } from "./recordFacts";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { Choice, Ellipsis, formatUtcTimestamp, idStyle, numericStyle, ReadState, RetentionStatus } from "./RetentionFields";
 import { ScanMoveDialog } from "./ScanMoveDialog";
 import { WithdrawDialog } from "./WithdrawDialog";
@@ -297,7 +298,7 @@ function RetainedSampleRegister() {
                 render: (row) =>
                   row.retentionEndDate ? (
                     <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>
-                      {row.retentionEndDate}
+                      {formatLabCalendarDate(row.retentionEndDate)}
                     </Box>
                   ) : (
                     // Two lines at most.

@@ -10,7 +10,7 @@ vi.mock("../services/kpiDashboardService", () => ({
   kpiDashboardService: { dashboard: vi.fn(), records: vi.fn(), definitions: vi.fn() }
 }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 beforeEach(() => vi.mocked(kpiDashboardService.definitions).mockReset());
 
 const defs: KpiDefinitions = {
@@ -56,9 +56,12 @@ describe("DefinitionsDrawer", () => {
   });
 
   it("shows the profile versions in force for the chosen period, with inherited values marked", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     vi.mocked(kpiDashboardService.definitions).mockResolvedValue(defs);
     renderDrawer();
-    expect(await screen.findByRole("heading", { name: "Profile versions in force on 2026-10-11" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Profile versions in force on 11 Oct 2026" })).toBeTruthy();
+    expect(screen.getByText("01 Oct 2026")).toBeTruthy();
+    expect(screen.getByText("03 Oct 2026")).toBeTruthy();
     expect(screen.getByText("CountTest")).toBeTruthy();
     expect(screen.getByText("Type default")).toBeTruthy();
     expect(screen.getByText("1.5")).toBeTruthy();
@@ -89,5 +92,16 @@ describe("DefinitionsDrawer", () => {
     await screen.findByText("Days from receipt to approval.");
     await userEvent.click(screen.getByRole("button", { name: "Close definitions" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows a dash instead of Invalid Date when to is empty", async () => {
+    vi.mocked(kpiDashboardService.definitions).mockResolvedValue(defs);
+    render(
+      <PinnedLightTheme>
+        <DefinitionsDrawer open onClose={vi.fn()} from="2026-09-12" to="" />
+      </PinnedLightTheme>
+    );
+    expect(await screen.findByRole("heading", { name: "Profile versions in force on —" })).toBeTruthy();
+    expect(screen.queryByText(/Invalid Date/i)).toBeNull();
   });
 });

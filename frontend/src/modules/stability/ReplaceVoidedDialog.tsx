@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Stack, TextField } from "@mui/material";
 import { useTranslation } from "../../i18n";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import type { Chamber, Pull, ReplaceVoidedInput } from "../../services/stabilityService";
 import { Choice, NumberField, StabilityForm } from "./StabilityFields";
 import type { Fact } from "./recordContext";
@@ -54,7 +55,7 @@ export function ReplaceVoidedDialog({ pull, facts, chambers, canManage, lateMean
       <Choice label={t("chamber")} value={equipment} onChange={setEquipment}
         items={chambers.map(c => ({ value: String(c.id), label: `${c.code} · ${c.name}` }))} />
       <NumberField label={t("unitsTaken")} value={units} onChange={setUnits} />
-      {late && <Alert severity="warning">{t(canManage ? "lateReplacementWarning" : "lateReplacementLocked", { date: pull.windowEnd })}</Alert>}
+      {late && <Alert severity="warning">{t(canManage ? "lateReplacementWarning" : "lateReplacementLocked", { date: formatLabCalendarDate(pull.windowEnd) })}</Alert>}
       {late && <TextField required multiline label={t("lateReason")} value={lateReason} onChange={e => setLateReason(e.target.value)}
         helperText={t("reasonLimit", { max: REASON_LIMIT })} slotProps={{ htmlInput: { maxLength: REASON_LIMIT } }} />}
       {expiryGate && <Alert severity="warning">{t(canManage ? "calibrationSign" : "calibrationLocked")}</Alert>}

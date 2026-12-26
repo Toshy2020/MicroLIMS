@@ -33,6 +33,8 @@ interface PermissionMatrixProps {
   // Codes disallowed for a Quality Assurance role; shown disabled and
   // unchecked with the reason exposed to assistive tech.
   qaForbiddenCodes?: ReadonlySet<string>;
+  // Disables all checkboxes while a base/copied role's permissions are loading.
+  disabled?: boolean;
 }
 
 // The checked code that `code` may not be combined with, if any.
@@ -44,7 +46,7 @@ function conflictingCode(code: string, checkedCodes: Set<string>, rules: SodRule
   return opposite.find((c) => checkedCodes.has(c));
 }
 
-export function PermissionMatrix({ permissions, checkedCodes, onToggle, sodRules, qaForbiddenCodes }: PermissionMatrixProps) {
+export function PermissionMatrix({ permissions, checkedCodes, onToggle, sodRules, qaForbiddenCodes, disabled = false }: PermissionMatrixProps) {
   const { t } = useTranslation("roles");
   const groups = new Map<string, PermissionRecord[]>();
   for (const p of permissions) {
@@ -80,13 +82,13 @@ export function PermissionMatrix({ permissions, checkedCodes, onToggle, sodRules
                   <Box component="span" sx={{ flex: 1 }}>
                     <FormControlLabel
                       sx={{ m: 0, width: "100%" }}
-                      disabled={isQaForbidden || !!blockedBy}
+                      disabled={disabled || isQaForbidden || !!blockedBy}
                       control={
                         <Checkbox
                           size="small"
                           checked={!isQaForbidden && checkedCodes.has(p.code)}
                           onChange={(e) => {
-                            if (isQaForbidden) return;
+                            if (disabled || isQaForbidden) return;
                             onToggle(p.code, e.target.checked);
                           }}
                           slotProps={reasonId ? { input: { "aria-describedby": reasonId } } : undefined}

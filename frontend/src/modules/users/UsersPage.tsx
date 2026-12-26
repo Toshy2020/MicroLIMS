@@ -5,7 +5,9 @@ import {
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { toast } from "sonner";
+import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { Ltr } from "../../components/Ltr";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
@@ -40,7 +42,7 @@ import HardwareIcon from "@mui/icons-material/Memory";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import { getMfaStateDisplay } from "../../utils/mfaStateDisplay";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 
 export function UsersPage() {
   const { t } = useTranslation("users");
@@ -100,6 +102,7 @@ export function UsersPage() {
 
   const [forcePwdUser, setForcePwdUser] = useState<UserRecord | null>(null);
   const [forcePwdReason, setForcePwdReason] = useState("");
+  const [askCloseRecoveryCode, setAskCloseRecoveryCode] = useState(false);
 
   const [actionSaving, setActionSaving] = useState(false);
   const actionInFlightRef = useRef(false);
@@ -373,10 +376,54 @@ export function UsersPage() {
 
   const closeAdminRecoveryDialog = () => {
     if (actionSaving) return;
+    setAskCloseRecoveryCode(false);
     setAdminRecoveryUser(null);
     setAdminRecoveryReason("");
     setGeneratedCodeEntry(null);
     setCodeCopied(false);
+  };
+
+  const editProfileDirty =
+    editProfileUser !== null &&
+    (editReason !== "" ||
+      editFullName !== editProfileUser.fullName ||
+      editUsername !== editProfileUser.username ||
+      editEmail !== (editProfileUser.email ?? "") ||
+      editJobTitle !== (editProfileUser.jobTitle ?? "") ||
+      (Boolean(editProfileUser.signInMethod) &&
+        (editMethod !== (editProfileUser.signInMethod ?? "Local") ||
+          editDirectoryUsername !== (editProfileUser.directoryUsername ?? "") ||
+          editEmergency !== Boolean(editProfileUser.isEmergencyAccount))));
+  const editProfileGuard = useDiscardGuard(editProfileDirty, () => { if (!actionSaving) setEditProfileUser(null); });
+  const roleGuard = useDiscardGuard(
+    roleDialogUser !== null && signing === null && (roleReason !== "" || newRoleId !== roleDialogUser.roleId),
+    () => { setRoleDialogUser(null); setSigning(null); }
+  );
+  const statusGuard = useDiscardGuard(
+    statusDialogUser !== null && statusReason !== "",
+    () => { if (!actionSaving) setStatusDialogUser(null); }
+  );
+  const unlockGuard = useDiscardGuard(
+    unlockDialogUser !== null && unlockReason !== "",
+    () => { if (!actionSaving) setUnlockDialogUser(null); }
+  );
+  const resetGuard = useDiscardGuard(
+    resetDialogUser !== null && resetReason !== "",
+    () => { if (!actionSaving) setResetDialogUser(null); }
+  );
+  const adminRecoveryReasonGuard = useDiscardGuard(
+    adminRecoveryUser !== null && !generatedCode && adminRecoveryReason !== "",
+    closeAdminRecoveryDialog
+  );
+  const forcePwdGuard = useDiscardGuard(
+    forcePwdUser !== null && forcePwdReason !== "",
+    () => { if (!actionSaving) setForcePwdUser(null); }
+  );
+
+  const requestCloseAdminRecovery = () => {
+    if (actionSaving) return;
+    if (generatedCode) setAskCloseRecoveryCode(true);
+    else adminRecoveryReasonGuard.requestClose();
   };
 
   // Force Password Change
@@ -572,8 +619,8 @@ export function UsersPage() {
     {
       key: "lastLogin", label: t("list.columns.lastLogin"),
       render: (u) => (
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {u.lastLoginAt ? formatDateTimeWithTimeZone(u.lastLoginAt) : t("list.neverLoggedIn")}
+        <Typography sx={{ fontSize: 12, color: "text.secondary", minWidth: 84 }}>
+          {u.lastLoginAt ? formatUtcDateTime(u.lastLoginAt) : t("list.neverLoggedIn")}
         </Typography>
       )
     },
@@ -716,12 +763,12 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(editProfileUser)}
         busy={actionSaving}
-        onClose={() => { if (!actionSaving) setEditProfileUser(null); }}
+        onClose={() => { if (!actionSaving) editProfileGuard.requestClose(); }}
         maxWidth="xs"
         title={t("editProfile.title", { username: editProfileUser?.username ?? "" })}
         actions={
           <>
-            <Button onClick={() => setEditProfileUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={editProfileGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={handleSaveProfile} disabled={actionSaving || !editReason.trim()}>{t("editProfile.save")}</Button>
           </>
         }
@@ -750,12 +797,12 @@ export function UsersPage() {
       {/* Change Role Dialog */}
       <FloatingDialog
         open={Boolean(roleDialogUser)}
-        onClose={() => setRoleDialogUser(null)}
+        onClose={roleGuard.requestClose}
         maxWidth="xs"
         title={t("roleChange.title", { username: roleDialogUser?.username ?? "" })}
         actions={
           <>
-            <Button onClick={() => setRoleDialogUser(null)}>{tc("actions.cancel")}</Button>
+            <Button onClick={roleGuard.requestClose}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color="primary" onClick={handleSaveRole} disabled={!newRoleId || !roleReason.trim()}>{t("roleChange.submit")}</Button>
           </>
         }
@@ -776,12 +823,12 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(statusDialogUser)}
         busy={actionSaving}
-        onClose={() => { if (!actionSaving) setStatusDialogUser(null); }}
+        onClose={() => { if (!actionSaving) statusGuard.requestClose(); }}
         maxWidth="xs"
         title={statusDialogUser?.isActive ? t("statusDialog.disableTitle") : t("statusDialog.reactivateTitle")}
         actions={
           <>
-            <Button onClick={() => setStatusDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={statusGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color={statusDialogUser?.isActive ? "error" : "success"} onClick={handleSaveStatus} disabled={actionSaving || !statusReason.trim()}>
               {statusDialogUser?.isActive ? t("statusDialog.disableButton") : t("statusDialog.reactivateButton")}
             </Button>
@@ -805,12 +852,12 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(unlockDialogUser)}
         busy={actionSaving}
-        onClose={() => { if (!actionSaving) setUnlockDialogUser(null); }}
+        onClose={() => { if (!actionSaving) unlockGuard.requestClose(); }}
         maxWidth="xs"
         title={t("unlock.title")}
         actions={
           <>
-            <Button onClick={() => setUnlockDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={unlockGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color="warning" onClick={handleSaveUnlock} disabled={actionSaving || !unlockReason.trim()}>{t("unlock.submit")}</Button>
           </>
         }
@@ -832,12 +879,12 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(resetDialogUser)}
         busy={actionSaving}
-        onClose={() => { if (!actionSaving) setResetDialogUser(null); }}
+        onClose={() => { if (!actionSaving) resetGuard.requestClose(); }}
         maxWidth="xs"
         title={t("emailReset.title")}
         actions={
           <>
-            <Button onClick={() => setResetDialogUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={resetGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color="secondary" onClick={handleSavePasswordReset} disabled={actionSaving || !resetReason.trim()}>{t("emailReset.submit")}</Button>
           </>
         }
@@ -862,13 +909,13 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(adminRecoveryUser)}
         busy={actionSaving}
-        onClose={closeAdminRecoveryDialog}
+        onClose={requestCloseAdminRecovery}
         maxWidth="sm"
         title={t("adminRecovery.title")}
         actions={
           !generatedCode ? (
             <>
-              <Button onClick={closeAdminRecoveryDialog} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+              <Button onClick={adminRecoveryReasonGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
               <Button
                 variant="contained"
                 color="warning"
@@ -971,12 +1018,12 @@ export function UsersPage() {
       <FloatingDialog
         open={Boolean(forcePwdUser)}
         busy={actionSaving}
-        onClose={() => { if (!actionSaving) setForcePwdUser(null); }}
+        onClose={() => { if (!actionSaving) forcePwdGuard.requestClose(); }}
         maxWidth="xs"
         title={t("forcePassword.title")}
         actions={
           <>
-            <Button onClick={() => setForcePwdUser(null)} disabled={actionSaving}>{tc("actions.cancel")}</Button>
+            <Button onClick={forcePwdGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color="info" onClick={handleSaveForcePwd} disabled={actionSaving || !forcePwdReason.trim()}>{t("forcePassword.submit")}</Button>
           </>
         }
@@ -993,6 +1040,22 @@ export function UsersPage() {
           <TextField label={t("fields.reason")} size="small" value={forcePwdReason} onChange={(e) => setForcePwdReason(e.target.value)} required fullWidth />
         </Stack>
       </FloatingDialog>
+      {editProfileGuard.confirmation}
+      {roleGuard.confirmation}
+      {statusGuard.confirmation}
+      {unlockGuard.confirmation}
+      {resetGuard.confirmation}
+      {adminRecoveryReasonGuard.confirmation}
+      {forcePwdGuard.confirmation}
+      <ConfirmationDialog
+        open={askCloseRecoveryCode}
+        destructive
+        title={t("adminRecovery.secretCloseTitle")}
+        message={t("adminRecovery.secretCloseMessage")}
+        confirmText={t("adminRecovery.secretCloseConfirm")}
+        onCancel={() => setAskCloseRecoveryCode(false)}
+        onConfirm={closeAdminRecoveryDialog}
+      />
 
       {/* Electronic signature for the role change */}
       <SignatureDialog

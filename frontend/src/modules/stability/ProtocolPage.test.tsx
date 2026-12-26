@@ -87,17 +87,55 @@ it("drafts, saves, authors and approves an amendment with its own record version
 });
 
 it("shows a missed pull and links to its deviation", async () => {
-  vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
-  const user = userEvent.setup();
-  vi.mocked(stabilityService.inventory).mockResolvedValue([{
-    placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
-    unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
-    pulls: [{ ...pull, status: "Missed", canPullNow: false, pullBlockedReason: "Stability.PullWindowClosed", deviationRecordId: 44 }]
-  }]);
-  renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
-  await openTab(user, "Pulls");
-  expect(await screen.findByText("Missed")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open deviation" }).getAttribute("href")).toBe("/quality/44");
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    vi.spyOn(stabilityService, "detail").mockResolvedValue(detail);
+    const user = userEvent.setup();
+    vi.mocked(stabilityService.inventory).mockResolvedValue([{
+      placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
+      unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
+      pulls: [{ ...pull, status: "Missed", canPullNow: false, pullBlockedReason: "Stability.PullWindowClosed", deviationRecordId: 44 }]
+    }]);
+    renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+    await openTab(user, "Pulls");
+    expect(await screen.findByText("Missed")).toBeTruthy();
+    expect(screen.getByText("08 Sept 2036")).toBeTruthy();
+    expect(screen.getByText("09 Sept 2036")).toBeTruthy();
+    expect(screen.getByText("08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
+    expect(screen.queryByText("2036-09-09")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open deviation" }).getAttribute("href")).toBe("/quality/44");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("formats manufactured, expiry, and next scheduled dates as calendar days under America/Los_Angeles", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    vi.spyOn(stabilityService, "detail").mockResolvedValue({
+      ...detail,
+      batches: [{
+        id: 4, batchNumber: "LOT-04", mfgDate: "2036-01-15", expDate: "2038-01-15",
+        batchSize: "1000", packagingDescription: "Blister"
+      }]
+    });
+    const user = userEvent.setup();
+    vi.mocked(stabilityService.inventory).mockResolvedValue([{
+      placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
+      unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
+      pulls: [{ ...pull, status: "Scheduled", canPullNow: false, pullBlockedReason: "Stability.PullWindowClosed" }]
+    }]);
+    renderStability(<ProtocolPage />, ["Stability.View", "Stability.Pull"]);
+    expect(await screen.findByText(/Next scheduled pull: 09 Sept 2036/)).toBeTruthy();
+    expect(screen.queryByText(/2036-09-09/)).toBeNull();
+    await openTab(user, "Study design");
+    expect(await screen.findByText("15 Jan 2036")).toBeTruthy();
+    expect(screen.getByText("15 Jan 2038")).toBeTruthy();
+    expect(screen.queryByText("2036-01-15")).toBeNull();
+    expect(screen.queryByText("2038-01-15")).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 it("shows loading skeletons, error recovery with retry, partial outage banner and empty section states", async () => {

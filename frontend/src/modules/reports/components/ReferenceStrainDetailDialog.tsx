@@ -13,7 +13,7 @@ import HubIcon from "@mui/icons-material/Hub";
 import { ReferenceStrainDetail } from "../types/referenceStrainTypes";
 import { brandColors } from "../../../theme";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
 
@@ -23,17 +23,13 @@ interface ReferenceStrainDetailDialogProps {
   detail: ReferenceStrainDetail | null;
 }
 
-function formatDate(iso?: string | null): string {
+function formatCalendarDate(iso?: string | null): string {
   if (!iso || iso.startsWith("0001")) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
+  return formatLabCalendarDate(iso);
 }
 
 function formatDateTime(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso || iso.startsWith("0001")) return "—";
   return formatDateTimeWithTimeZone(iso);
 }
 
@@ -128,7 +124,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
             }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("referenceStrain.detail.discReceipt")}</Typography>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-              {formatDate(detail.sourceMaterialReceivingDate)} {t("referenceStrain.detail.receivedCount", { count: detail.sourceMaterialQuantityReceived })}
+              {formatCalendarDate(detail.sourceMaterialReceivingDate)} {t("referenceStrain.detail.receivedCount", { count: detail.sourceMaterialQuantityReceived })}
             </Typography>
           </Grid>
           <Grid
@@ -148,7 +144,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
             }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("referenceStrain.detail.prepExpiryDate")}</Typography>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-              {formatDate(detail.preparedAt)} • {t("referenceStrain.detail.expPrefix", { date: formatDate(detail.expiryDate) })}
+              {formatDateTime(detail.preparedAt)} • {t("referenceStrain.detail.expPrefix", { date: formatCalendarDate(detail.expiryDate) })}
             </Typography>
           </Grid>
           <Grid
@@ -188,7 +184,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
             }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("referenceStrain.detail.approvedBy")}</Typography>
             <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>
-              {detail.approvedByName ? t("referenceStrain.detail.approvedByOn", { name: detail.approvedByName, date: formatDateTime(detail.approvedAt) }) : t("referenceStrain.detail.pendingApproval")}
+              {detail.approvedByName ? t("referenceStrain.detail.approvedByOn", { name: detail.approvedByName, date: formatUtcDateTime(detail.approvedAt) }) : t("referenceStrain.detail.pendingApproval")}
             </Typography>
           </Grid>
         </Grid>
@@ -221,7 +217,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
                   </TableCell>
                   <TableCell sx={{ fontSize: 12 }}>{i.incubatorName || "—"}</TableCell>
                   <TableCell sx={{ fontSize: 12 }}>
-                    {formatDate(i.incubationStart)} – {formatDate(i.incubationEnd)}
+                    {formatDateTime(i.incubationStart)} – {formatDateTime(i.incubationEnd)}
                   </TableCell>
                   <TableCell sx={{ fontSize: 12 }}>
                     <strong>{i.observationText}</strong>
@@ -317,7 +313,7 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
                     />
                   </TableCell>
                   <TableCell sx={{ fontSize: 12 }}>
-                    {u.readByName ? `${u.readByName} (${formatDateTime(u.readAt)})` : t("referenceStrain.detail.pending")}
+                    {u.readByName ? `${u.readByName} (${formatUtcDateTime(u.readAt)})` : t("referenceStrain.detail.pending")}
                   </TableCell>
                 </TableRow>
               ))}

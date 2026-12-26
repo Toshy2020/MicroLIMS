@@ -19,6 +19,7 @@ import { Trans } from "react-i18next";
 import { Ltr } from "../../../components/Ltr";
 import { i18n, useTranslation } from "../../../i18n";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { DialogBodySkeleton } from "../../../components/DialogBodySkeleton";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SectionTitle } from "../../../components/SectionTitle";
@@ -71,6 +72,7 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const discardGuard = useDiscardGuard(open && (password !== "" || code !== ""), () => { if (!submitting) onClose(); });
 
   useEffect(() => {
     if (!open) {
@@ -100,9 +102,9 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
   };
 
   return (
-    <Dialog
+    <><Dialog
       open={open}
-      onClose={submitting ? undefined : onClose}
+      onClose={submitting ? undefined : discardGuard.requestClose}
       maxWidth="xs"
       fullWidth
       role="alertdialog"
@@ -142,7 +144,7 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={submitting} autoFocus>
+        <Button onClick={discardGuard.requestClose} disabled={submitting} autoFocus>
           {t("security.cancel")}
         </Button>
         <Button
@@ -157,6 +159,7 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
         </Button>
       </DialogActions>
     </Dialog>
+    {discardGuard.confirmation}</>
   );
 }
 
@@ -254,6 +257,10 @@ export function ProfileSecuritySection() {
     setRegenSubmitting(false);
     setRegeneratedCodes(null);
   };
+  const regenGuard = useDiscardGuard(
+    regenOpen && !regeneratedCodes && (regenPassword !== "" || regenCode !== ""),
+    () => { if (!regenSubmitting) closeRegenDialog(); }
+  );
 
   const handleRegenSubmit = async () => {
     setRegenSubmitting(true);
@@ -539,9 +546,9 @@ export function ProfileSecuritySection() {
           </Box>
         </FloatingDialog>
       ) : (
-        <FormDialog
+        <><FormDialog
           open={regenOpen}
-          onClose={closeRegenDialog}
+          onClose={() => { if (!regenSubmitting) regenGuard.requestClose(); }}
           onSubmit={handleRegenSubmit}
           title={t("security.regenerateTitle")}
           submitLabel={t("security.regenerate")}
@@ -569,6 +576,7 @@ export function ProfileSecuritySection() {
           />
           <MfaCodeField value={regenCode} onChange={setRegenCode} disabled={regenSubmitting} />
         </FormDialog>
+        {regenGuard.confirmation}</>
       )}
 
       <ConfirmationDialog

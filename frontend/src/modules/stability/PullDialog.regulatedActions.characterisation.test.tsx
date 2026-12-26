@@ -149,12 +149,12 @@ it("gates early pull and expired calibration without manage permission through P
     makeInventory({ ...pull, canPullNow: false, pullBlockedReason: "Stability.PullNotOpen" })
   );
   const { unmount } = renderProtocol(["Stability.View", "Stability.Pull"]);
-  expect(await screen.findByText("2036-09-09")).toBeTruthy();
-  expect(screen.getByText("2036-09-08 to 2036-09-10")).toBeTruthy();
+  expect(await screen.findByText("09 Sept 2036")).toBeTruthy();
+  expect(screen.getByText("08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "View pull window" }));
   const earlyDlg = within(await screen.findByRole("dialog"));
   expect(earlyDlg.getByText("The pull is unavailable until the window opens.")).toBeTruthy();
-  expect(earlyDlg.getByText("2036-09-08 to 2036-09-10")).toBeTruthy();
+  expect(earlyDlg.getByText("08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
   // Nothing can be entered or sent before the window opens.
   expect(earlyDlg.queryByRole("combobox")).toBeNull();
   expect(earlyDlg.queryByRole("spinbutton")).toBeNull();

@@ -70,6 +70,7 @@ const coverage: WorkflowProfileCoverage = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   auth.canConfigure = false;
 });
 
@@ -85,12 +86,15 @@ function renderPanel() {
 
 describe("WorkflowProfilesPanel", () => {
   it("shows the effective values per workflow type and marks what is not set", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     renderPanel();
 
     await waitFor(() => expect(screen.getByText("Count Test")).toBeTruthy());
     expect(screen.getByText("Measurement")).toBeTruthy();
     expect(screen.getAllByText("Not set").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Jane Head")).toBeTruthy();
+    expect(screen.getByText("01 Jan 2026")).toBeTruthy();
+    expect(screen.queryByText("2026-01-01")).toBeNull();
     expect(screen.getByText("1 draft")).toBeTruthy();
     expect(screen.getByText(/1 workflow type without work units/i)).toBeTruthy();
   });

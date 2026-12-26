@@ -107,4 +107,35 @@ describe("UserSessionsDialog", () => {
     expect(screen.getByText("Second factor: Yes")).toBeTruthy();
     expect(await screen.findByText(/Some data could not be loaded: trusted computers/i)).toBeTruthy();
   });
+
+  it("asks before discarding a typed revocation reason, closes untouched and after revoking", async () => {
+    const userActor = userEvent.setup();
+    const onClose = vi.fn();
+    vi.mocked(UserService.getSessions).mockResolvedValueOnce([session]).mockResolvedValueOnce([]);
+    vi.mocked(UserService.getTrustedDevices).mockResolvedValue([]);
+    vi.mocked(UserService.revokeSessions).mockResolvedValue({ revokedCount: 1 });
+    render(<ThemeProvider theme={lightTheme}><UserSessionsDialog open onClose={onClose} user={user} onRevoked={vi.fn()} /></ThemeProvider>);
+    await screen.findByText("10.0.0.5");
+
+    // Untouched closes at once.
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed reason asks, Cancel keeps text.
+    const reasonField = screen.getByLabelText(/Reason/);
+    await userActor.type(reasonField, "Suspicious IP");
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await userActor.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText(/Reason/) as HTMLInputElement).value).toBe("Suspicious IP");
+
+    // After revoking, reason is cleared and Close does not ask.
+    await userActor.click(screen.getByRole("button", { name: "Revoke all sessions" }));
+    await screen.findByText("No active sessions.");
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 import { RoleDetailPage } from "./RoleDetailPage";
@@ -119,5 +119,115 @@ describe("RoleDetailPage reasons and signatures", () => {
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(RoleService.remove).toHaveBeenCalledWith(9, "Role retired", "my-password"));
+  });
+
+  it("guards route navigation with DraftGuard when dirty, and navigates freely when untouched or after delete", async () => {
+    const user = userEvent.setup();
+    const mountDataRouter = () => {
+      const router = createMemoryRouter([
+        { path: "/roles/:id", element: <RoleDetailPage /> },
+        { path: "/roles", element: <div>Roles list</div> }
+      ], { initialEntries: ["/roles/9"] });
+      return render(<RouterProvider router={router} />);
+    };
+
+    const view = mountDataRouter();
+    await user.click(await screen.findByRole("button", { name: "Back to Roles" }));
+    expect(await screen.findByText("Roles list")).toBeTruthy();
+    view.unmount();
+
+    mountDataRouter();
+    const nameInput = await screen.findByLabelText("Name");
+    await user.type(nameInput, " Edited");
+    await user.click(screen.getByRole("button", { name: "Back to Roles" }));
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("QC Trainee Edited");
+
+    await user.click(screen.getByRole("button", { name: "Delete Role" }));
+    const deleteDialog = await screen.findByRole("dialog");
+    await user.type(within(deleteDialog).getByLabelText(/Reason for Deletion/), "Retire");
+    await user.click(within(deleteDialog).getByRole("button", { name: "Continue to Sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "my-password");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+
+    expect(await screen.findByText("Roles list")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("asks before discarding a typed delete reason, and closes untouched delete dialog at once", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Delete Role" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Delete Role" }));
+    dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Reason for Deletion/), "Draft delete reason");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((within(dialog).getByLabelText(/Reason for Deletion/) as HTMLTextAreaElement).value).toBe("Draft delete reason");
+  });
+
+  it("is not dirty after a successful save even when the follow-up reload fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(RoleService.getById)
+      .mockResolvedValueOnce(role)
+      .mockRejectedValueOnce(new Error("reload failed"));
+    vi.mocked(RoleService.update).mockResolvedValue({ ...role, name: "QC Trainee 2", version: 4 });
+    const router = createMemoryRouter([
+      { path: "/roles/:id", element: <RoleDetailPage /> },
+      { path: "/roles", element: <div>Roles list</div> }
+    ], { initialEntries: ["/roles/9"] });
+    render(<RouterProvider router={router} />);
+
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "QC Trainee 2");
+    await user.type(screen.getByLabelText(/Reason for Change/), "Rename");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Could not load this role.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("No unsaved changes.");
+
+    await user.click(screen.getByRole("button", { name: "Back to Roles" }));
+    expect(await screen.findByText("Roles list")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("is not dirty while follow-up reload is slow, accepts server values, and does not overwrite post-save edits", async () => {
+    const user = userEvent.setup();
+    let resolveReload!: (d: RoleDetail) => void;
+    const slowReload = new Promise<RoleDetail>((resolve) => { resolveReload = resolve; });
+    vi.mocked(RoleService.getById)
+      .mockResolvedValueOnce(role)
+      .mockReturnValueOnce(slowReload);
+    vi.mocked(RoleService.update).mockResolvedValue({ ...role, name: "QC Trainee 2", description: "d", version: 4 });
+    renderPage();
+
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "QC Trainee 2");
+    await user.type(screen.getByLabelText(/Reason for Change/), "Rename");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("No unsaved changes."));
+
+    // Make a new edit before the follow-up reload arrives.
+    const nameAfterSave = screen.getByLabelText("Name");
+    await user.clear(nameAfterSave);
+    await user.type(nameAfterSave, "QC Trainee Post-Save Edit");
+    expect(screen.getByRole("status").textContent).toBe("You have unsaved changes.");
+
+    resolveReload({ ...role, name: "QC Trainee Server Name", description: "Server desc", version: 4 });
+    await waitFor(() => expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Server desc"));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("QC Trainee Post-Save Edit");
+    expect(screen.getByRole("status").textContent).toBe("You have unsaved changes.");
   });
 });

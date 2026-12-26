@@ -16,7 +16,7 @@ import { FormDialog } from "../../../components/lab/FormDialog";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { withUnit } from "../../../utils/reportedValue";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -276,7 +276,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.enteredByAnalyst")}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{record.resultEnteredByName}</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {formatDateTimeWithTimeZone(record.resultEnteredAt)}
+                {formatUtcDateTime(record.resultEnteredAt)}
               </Typography>
             </Grid>
 
@@ -288,7 +288,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.approvedBySectionHead")}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{record.approvedByName ?? t("recordDetail.pendingApproval")}</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {record.approvedAt ? formatDateTimeWithTimeZone(record.approvedAt) : "—"}
+                {formatUtcDateTime(record.approvedAt)}
               </Typography>
             </Grid>
           </Grid>

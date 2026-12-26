@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.mocked(UserService.resetMfa).mockResolvedValue();
   vi.mocked(UserService.assignHardwareToken).mockResolvedValue();
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 function renderPage() {
   localStorage.setItem("microlims_user_id", "1");
@@ -324,5 +324,83 @@ describe("UsersPage reasons and signatures", () => {
     await user.type(within(dialog).getByLabelText(/^Reason/), "Company username changed");
     await user.click(relink);
     await waitFor(() => expect(UserService.relinkDirectory).toHaveBeenCalledWith(21, "Company username changed"));
+  });
+
+  it("shows lastLoginAt in UTC", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    vi.mocked(UserService.getAll).mockResolvedValue([
+      { ...target, lastLoginAt: "2026-11-12T08:30:00Z" }
+    ]);
+    renderPage();
+    expect(await screen.findByText("12 Nov 2026, 08:30 UTC")).toBeTruthy();
+  });
+
+  it.each([
+    { action: "Edit Profile: janalyst", field: /Reason for Change/, title: "Edit Profile: janalyst" },
+    { action: "Change Role: janalyst", field: /Reason for Change/, title: "Change Role: janalyst" },
+    { action: "Disable Account: janalyst", field: /Reason for Disabling/, title: "Disable User Account" },
+    { action: "Unlock Account: janalyst", field: /Reason for Unlock/, title: "Unlock User Account" },
+    { action: "Reset Password via Email: janalyst", field: /Reason for Reset/, title: "Initiate Email Password Reset" },
+    { action: "Admin-Assisted Password Recovery: janalyst", field: /Reason for Recovery/, title: "Administrator-Assisted Password Recovery" },
+    { action: "Force Password Change at Next Login: janalyst", field: /^Reason/, title: "Force Password Change" }
+  ])("asks before discarding typed text in $title", async ({ action, field, title }) => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Jane Analyst");
+
+    // Untouched closes at once.
+    let dialog = await openAction(action);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed reason asks, Cancel keeps text, Discard closes.
+    dialog = await openAction(action);
+    await user.type(within(dialog).getByLabelText(field), "Draft reason");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((within(dialog).getByLabelText(field) as HTMLInputElement).value).toBe("Draft reason");
+
+    await user.keyboard("{Escape}");
+    const again = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(again).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+  });
+
+  it("admin recovery one-time code asks on Escape/close while visible, and closes directly on Close & Done", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.adminPasswordRecovery).mockResolvedValue({
+      recoveryCode: "REC-1234-ABCD",
+      expiresAt: "2026-12-25T21:15:00Z"
+    });
+    renderPage();
+    const dialog = await openAction("Admin-Assisted Password Recovery: janalyst");
+    await user.type(within(dialog).getByLabelText(/Reason for Recovery/), "Lost phone");
+    await user.click(within(dialog).getByRole("button", { name: "Generate Recovery Code" }));
+    await within(dialog).findByText("REC-1234-ABCD");
+
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("alertdialog", { name: "Close this window?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(within(dialog).getByText("REC-1234-ABCD")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Close & Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("closes without asking after a successful save in Edit Profile", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openAction("Edit Profile: janalyst");
+    await user.type(within(dialog).getByLabelText(/Reason for Change/), "Updated info");
+    await user.click(within(dialog).getByRole("button", { name: "Save Profile" }));
+
+    await waitFor(() => expect(UserService.updateProfile).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Profile: janalyst" })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
   });
 });

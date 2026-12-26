@@ -37,6 +37,9 @@
     "subtitle": "Define a new role's identity, base type, and granted permissions.",
     "breadcrumb": "New role",
     "rolesLoadError": "The existing roles could not be loaded.",
+    "basePermissionsLoadError": "Could not load the permissions for {{role}}. The selected permissions were not changed.",
+    "clonePermissionsLoadError": "Could not load the permissions to copy from {{role}}. The selected permissions were not changed.",
+    "loadingPermissions": "Loading permissions for {{role}}…",
     "steps": {
       "name": "Name",
       "baseType": "Base Type",

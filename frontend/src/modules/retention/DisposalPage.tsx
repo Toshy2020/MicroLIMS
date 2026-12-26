@@ -11,6 +11,7 @@ import type { DisposalRequestSummaryDto, RetainedSampleSummaryDto } from "../../
 import { useStabilityRead } from "../stability/useStabilityRead";
 import { allowedPageSize, positiveInt } from "./pageAddress";
 import { UnknownRecord } from "./UnknownRecord";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { Choice, Ellipsis, idStyle, numericStyle, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
 
 const requestPath = (id: number) => `/retention/disposal/${id}`;
@@ -182,7 +183,7 @@ function DisposalLists() {
                 sortable: true,
                 render: (row) => (
                   <Box component="span" sx={numericStyle}>
-                    {row.retentionEndDate ?? t("common:retentionPeriodNotSet")}
+                    {row.retentionEndDate ? formatLabCalendarDate(row.retentionEndDate) : t("common:retentionPeriodNotSet")}
                   </Box>
                 )
               },

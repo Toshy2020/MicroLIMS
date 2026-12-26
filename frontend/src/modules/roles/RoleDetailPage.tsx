@@ -7,6 +7,8 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { PageHeader } from "../../components/PageHeader";
+import { DraftGuard } from "../../components/DraftGuard";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { SectionTitle } from "../../components/SectionTitle";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
@@ -44,6 +46,9 @@ export function RoleDetailPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [checkedCodes, setCheckedCodes] = useState<Set<string>>(new Set());
+  const roleRequest = useRef(0);
+  const draftRef = useRef({ name: "", description: "", checkedCodes: new Set<string>() });
+  draftRef.current = { name, description, checkedCodes };
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   useBreadcrumb(role?.name ?? (message && !message.ok ? t("detail.unavailable") : null));
   const [saving, setSaving] = useState(false);
@@ -51,8 +56,11 @@ export function RoleDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [reason, setReason] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
+  const [deletedName, setDeletedName] = useState<string | null>(null);
   // Permission edits and role deletion are electronically signed (password re-entry).
   const [signing, setSigning] = useState<"permissions" | "delete" | null>(null);
+  const closeDeleteDialog = () => { setConfirmDelete(false); setDeleteReason(""); };
+  const deleteGuard = useDiscardGuard(confirmDelete && signing === null && deleteReason !== "", closeDeleteDialog);
   const permissionsMeaning = useSignatureMeaning(signing === "permissions" ? "RolePermissionsChanged" : null);
   const deleteMeaning = useSignatureMeaning(signing === "delete" ? "RoleDeleted" : null);
 
@@ -67,14 +75,24 @@ export function RoleDetailPage() {
       .catch(() => { if (request === usersRequest.current) { setUsers(null); setUsersFailed(true); } });
   };
 
-  const load = () => {
+  const sameCodes = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+    a.size === b.size && Array.from(a).every((c) => b.has(c));
+
+  const load = (options?: { preserveEditsSince?: { name: string; description: string; checkedCodes: Set<string> } }) => {
     resetFailures();
+    const request = ++roleRequest.current;
+    const baseline = options?.preserveEditsSince;
     RoleService.getById(roleId).then((r) => {
+      if (request !== roleRequest.current) return;
       setRole(r);
-      setName(r.name);
-      setDescription(r.description ?? "");
-      setCheckedCodes(new Set(r.permissionCodes));
-    }).catch(() => setMessage({ text: t("detail.loadError"), ok: false }));
+      const current = draftRef.current;
+      if (!baseline || current.name === baseline.name) setName(r.name);
+      if (!baseline || current.description === baseline.description) setDescription(r.description ?? "");
+      if (!baseline || sameCodes(current.checkedCodes, baseline.checkedCodes)) setCheckedCodes(new Set(r.permissionCodes));
+    }).catch(() => {
+      if (request !== roleRequest.current) return;
+      setMessage({ text: t("detail.loadError"), ok: false });
+    });
     RoleService.getAllPermissions().then(setPermissions).catch(fail("the permission list"));
     loadUsers();
     RoleService.getSodRules().then(setSodRules).catch(fail("the segregation-of-duties rules"));
@@ -136,11 +154,36 @@ export function RoleDetailPage() {
     return role.permissionCodes.some((c) => !checkedCodes.has(c));
   }, [role, checkedCodes]);
 
-  const saveRename = async () => {
-    if (!role) return;
+  const saveRename = async (): Promise<RoleDetail | undefined> => {
+    if (!role) return undefined;
     if (name !== role.name || description !== (role.description ?? "")) {
-      await RoleService.update(role.id, name, description || null, reason.trim(), role.version);
+      return await RoleService.update(role.id, name, description || null, reason.trim(), role.version);
     }
+    return undefined;
+  };
+
+  const applySavedBaseline = (
+    acceptedName: string,
+    acceptedDescription: string,
+    acceptedCodes: string[],
+    updated?: RoleDetail
+  ) => {
+    setRole((prev) =>
+      prev
+        ? {
+            ...prev,
+            name: acceptedName,
+            description: acceptedDescription || null,
+            permissionCodes: acceptedCodes,
+            version: updated?.version ?? prev.version
+          }
+        : prev
+    );
+    return {
+      name: acceptedName,
+      description: acceptedDescription,
+      checkedCodes: new Set(acceptedCodes)
+    };
   };
 
   const handleSave = async () => {
@@ -159,12 +202,16 @@ export function RoleDetailPage() {
       setSigning("permissions");
       return;
     }
+    const acceptedName = name;
+    const acceptedDescription = description;
+    const acceptedCodes = Array.from(checkedCodes);
     setSaving(true);
     try {
-      await saveRename();
+      const updated = await saveRename();
+      const baseline = applySavedBaseline(acceptedName, acceptedDescription, acceptedCodes, updated);
       setMessage({ text: t("detail.saved"), ok: true });
       setReason("");
-      load();
+      load({ preserveEditsSince: baseline });
     } catch (err: unknown) {
       setMessage({ text: serverMessage(err) ?? t("detail.saveError"), ok: false });
     } finally {
@@ -175,14 +222,18 @@ export function RoleDetailPage() {
   // Errors are thrown back to the signature dialog, which shows them and stays open.
   const confirmPermissionsSignature = async (password: string) => {
     if (!role) return;
+    const acceptedName = name;
+    const acceptedDescription = description;
+    const acceptedCodes = Array.from(checkedCodes);
     setSaving(true);
     try {
-      await RoleService.updatePermissions(role.id, Array.from(checkedCodes), reason.trim(), password);
-      await saveRename();
+      const updatedPerms = await RoleService.updatePermissions(role.id, acceptedCodes, reason.trim(), password);
+      const updatedRename = await saveRename();
+      const baseline = applySavedBaseline(acceptedName, acceptedDescription, acceptedCodes, updatedRename ?? updatedPerms);
       setSigning(null);
       setMessage({ text: t("detail.saved"), ok: true });
       setReason("");
-      load();
+      load({ preserveEditsSince: baseline });
     } finally {
       setSaving(false);
     }
@@ -193,7 +244,10 @@ export function RoleDetailPage() {
     setDeleting(true);
     try {
       await RoleService.remove(role.id, deleteReason.trim(), password);
-      navigate("/roles", { state: { message: t("detail.deleted", { name: role.name }) } });
+      setSigning(null);
+      setConfirmDelete(false);
+      setDeleteReason("");
+      setDeletedName(role.name);
     } catch (err: unknown) {
       setDeleting(false);
       const msg: string = serverMessage(err) ?? t("detail.deleteError");
@@ -204,6 +258,12 @@ export function RoleDetailPage() {
       setMessage({ text: msg, ok: false });
     }
   };
+
+  useEffect(() => {
+    if (deletedName !== null) {
+      navigate("/roles", { state: { message: t("detail.deleted", { name: deletedName }) } });
+    }
+  }, [deletedName, navigate, t]);
 
   if (!role) {
     return (
@@ -315,12 +375,12 @@ export function RoleDetailPage() {
 
       <FloatingDialog
         open={confirmDelete && signing === null}
-        onClose={() => setConfirmDelete(false)}
+        onClose={deleteGuard.requestClose}
         maxWidth="xs"
         title={t("detail.deleteTitle")}
         actions={
           <>
-            <Button onClick={() => setConfirmDelete(false)}>{tc("actions.cancel")}</Button>
+            <Button onClick={deleteGuard.requestClose}>{tc("actions.cancel")}</Button>
             <Button variant="contained" color="error" disabled={!deleteReason.trim()} onClick={() => setSigning("delete")}>
               {t("detail.continueToSign")}
             </Button>
@@ -334,6 +394,9 @@ export function RoleDetailPage() {
           <TextField label={t("detail.deleteReasonLabel")} size="small" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} required fullWidth multiline rows={2} placeholder={t("common.justificationPlaceholder")} />
         </Stack>
       </FloatingDialog>
+      {deleteGuard.confirmation}
+
+      <DraftGuard dirty={isDirty && deletedName === null} />
 
       <SignatureDialog
         open={signing === "permissions"}

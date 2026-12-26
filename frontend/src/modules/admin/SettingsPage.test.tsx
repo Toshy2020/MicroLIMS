@@ -15,7 +15,7 @@ vi.mock("./services/IntegrationsService", () => ({ IntegrationsService: { sendTe
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => { startNewLabsSession(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 function renderPage() {
   return render(<MemoryRouter><AuthProvider><PinnedLightTheme><SettingsPage /></PinnedLightTheme></AuthProvider></MemoryRouter>);
@@ -101,7 +101,8 @@ describe("SettingsPage", () => {
     expect(SettingsService.update).not.toHaveBeenCalled();
   });
 
-  it("shows the history of a setting", async () => {
+  it("shows the history of a setting in UTC", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     const user = userEvent.setup();
     mockOverview();
     vi.mocked(SettingsService.history).mockResolvedValue([
@@ -111,6 +112,7 @@ describe("SettingsPage", () => {
     await user.click(await screen.findByLabelText("History of security.lockout.maxFailedAttempts"));
     expect(await screen.findByText("Reason: Tighten lockout")).toBeTruthy();
     expect(screen.getByText(/\(e-signed\)/)).toBeTruthy();
+    expect(screen.getByText(/27 Oct 2026, 10:00 UTC/)).toBeTruthy();
   });
 
   it("says so when the settings cannot be loaded", async () => {

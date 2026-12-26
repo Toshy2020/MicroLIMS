@@ -103,14 +103,14 @@ it("names batch, condition, pack, time point and window in the pull window and a
   renderStability(<ProtocolPage />, all, 12, address);
   await user.click(await screen.findByRole("button", { name: "Record pull" }));
   const dialog = within(await screen.findByRole("dialog"));
-  for (const fact of ["LOT-04", "25 C / 60% RH / Blister", "0 M", "2036-09-09", "2036-09-08 to 2036-09-10"]) {
+  for (const fact of ["LOT-04", "25 C / 60% RH / Blister", "0 M", "09 Sept 2036", "08 Sept 2036 to 10 Sept 2036"]) {
     expect(dialog.getByText(fact)).toBeTruthy();
   }
   await user.selectOptions(dialog.getByRole("combobox", { name: "Chamber" }), "24");
   await user.type(dialog.getByRole("spinbutton", { name: "Units taken" }), "2");
   await user.click(dialog.getByRole("button", { name: "Record pull" }));
   const signing = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(signing.getByText("Batch: LOT-04 · Storage condition: 25 C / 60% RH / Blister · Time point: 0 M · Target date: 2036-09-09 · Pull window: 2036-09-08 to 2036-09-10")).toBeTruthy();
+  expect(signing.getByText("Batch: LOT-04 · Storage condition: 25 C / 60% RH / Blister · Time point: 0 M · Target date: 09 Sept 2036 · Pull window: 08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
 });
 
 it("shows a pull that cannot be recorded read only, with the server's reason", async () => {

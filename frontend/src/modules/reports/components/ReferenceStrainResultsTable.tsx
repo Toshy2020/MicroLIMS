@@ -1,9 +1,10 @@
 import { useReportDownload } from "../services/useReportDownload";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import type { StatusTone } from "../../../theme/statusTokens";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { SectionTitle } from "../../../components/SectionTitle";
-import { useState } from "react";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useEffect, useRef, useState } from "react";
 import {
   Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
@@ -19,15 +20,6 @@ import { useTranslation } from "../../../i18n";
 import { formatCount } from "../../../utils/formatCount";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-function formatDate(iso?: string | null): string {
-  if (!iso || iso.startsWith("0001")) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
-}
 
 interface ReferenceStrainResultsTableProps {
   results: ReferenceStrainSearchResponse | null;
@@ -62,23 +54,50 @@ export function ReferenceStrainResultsTable({
     usageToDate: appliedParams.usageToDate
   });
   const selection = useRowSelection<string | number>(resetKey);
+  const queryKey = JSON.stringify({
+    resetKey,
+    page: appliedParams.page,
+    pageSize: appliedParams.pageSize,
+    sortBy: appliedParams.sortBy,
+    sortDescending: appliedParams.sortDescending
+  });
   const [detailBatch, setDetailBatch] = useState<ReferenceStrainDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailError, setDetailError] = useState<{ id: number; cryovialCode: string } | null>(null);
+  const detailRequestRef = useRef(0);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  // Drop any in-flight detail request and clear stale errors when the query
+  // (search, filters, page, pageSize, sort) changes or the table unmounts.
+  useEffect(() => {
+    setDetailError(null);
+    return () => {
+      detailRequestRef.current += 1;
+    };
+  }, [queryKey]);
+
+  const closeDetail = () => {
+    detailRequestRef.current += 1;
+    setDetailOpen(false);
+  };
 
   const items = results?.items ?? [];
   const totalCount = results?.totalCount ?? 0;
   const page = results?.page ?? appliedParams.page ?? 1;
   const pageSize = results?.pageSize ?? appliedParams.pageSize ?? 25;
 
-  const handleViewDetail = async (id: number) => {
+  const handleViewDetail = async (id: number, cryovialCode: string) => {
+    const requestId = ++detailRequestRef.current;
+    setDetailError(null);
     try {
       const detail = await ReferenceStrainReportService.getById(id);
+      if (requestId !== detailRequestRef.current) return;
       setDetailBatch(detail);
       setDetailOpen(true);
     } catch {
-      // Error loading detail
+      if (requestId !== detailRequestRef.current) return;
+      setDetailError({ id, cryovialCode });
     }
   };
 
@@ -132,9 +151,9 @@ export function ReferenceStrainResultsTable({
         )}
       </Box>
     ) },
-    { key: "receiptDate", label: t("referenceStrain.table.columns.receiptDate"), render: (r) => formatDate(r.receiptDate) },
-    { key: "preparedAt", label: t("referenceStrain.table.columns.prepDate"), render: (r) => formatDate(r.preparedAt) },
-    { key: "expiryDate", label: t("referenceStrain.table.columns.expiryDate"), render: (r) => formatDate(r.expiryDate) },
+    { key: "receiptDate", label: t("referenceStrain.table.columns.receiptDate"), render: (r) => (r.receiptDate && !r.receiptDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.receiptDate)}</Box> : "—") },
+    { key: "preparedAt", label: t("referenceStrain.table.columns.prepDate"), render: (r) => (r.preparedAt && !r.preparedAt.startsWith("0001") ? <Box component="span" sx={{ display: "inline-block", minWidth: 96 }}>{formatDateTimeWithTimeZone(r.preparedAt)}</Box> : "—") },
+    { key: "expiryDate", label: t("referenceStrain.table.columns.expiryDate"), render: (r) => (r.expiryDate && !r.expiryDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.expiryDate)}</Box> : "—") },
     { key: "vialsRemaining", label: t("referenceStrain.table.columns.vialsRemaining"), align: "center", render: (r) => (
       <Chip
         size="small"
@@ -159,7 +178,7 @@ export function ReferenceStrainResultsTable({
         {r.approvedByName || "—"}
         {r.approvedAt && (
           <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatDateTimeWithTimeZone(r.approvedAt)}
+            {formatUtcDateTime(r.approvedAt)}
           </Typography>
         )}
       </Box>
@@ -174,7 +193,7 @@ export function ReferenceStrainResultsTable({
     { key: "id", label: t("referenceStrain.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
         <Tooltip title={t("referenceStrain.table.viewTooltip")}>
-          <IconButton size="small" aria-label={`${t("referenceStrain.table.viewTooltip")}: ${r.cryovialCode}`} onClick={() => handleViewDetail(r.id)} color="primary">
+          <IconButton size="small" aria-label={`${t("referenceStrain.table.viewTooltip")}: ${r.cryovialCode}`} onClick={() => void handleViewDetail(r.id, r.cryovialCode)} color="primary">
             <VisibilityIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -232,6 +251,14 @@ export function ReferenceStrainResultsTable({
         </Alert>
       )}
 
+      {detailError && (
+        <LoadErrorAlert
+          sx={{ mb: 2 }}
+          message={t("referenceStrain.errors.loadDetail", { code: detailError.cryovialCode })}
+          onRetry={() => void handleViewDetail(detailError.id, detailError.cryovialCode)}
+        />
+      )}
+
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -245,7 +272,7 @@ export function ReferenceStrainResultsTable({
           columns={columns}
           rows={items}
           getRowId={(r) => r.id}
-          onRowClick={(r) => void handleViewDetail(r.id)}
+          onRowClick={(r) => void handleViewDetail(r.id, r.cryovialCode)}
           loading={loading}
           empty={{
             title: t("referenceStrain.table.emptyTitle"),
@@ -270,7 +297,7 @@ export function ReferenceStrainResultsTable({
       {/* Detail Dialog */}
       <ReferenceStrainDetailDialog
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={closeDetail}
         detail={detailBatch}
       />
     </Paper>

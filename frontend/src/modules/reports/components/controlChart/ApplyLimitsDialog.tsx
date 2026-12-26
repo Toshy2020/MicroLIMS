@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, Chip, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography
 } from "@mui/material";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { useTranslation } from "../../../../i18n";
@@ -74,16 +75,31 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
   const setDraft = (k: string, patch: Partial<Draft>) =>
     setDrafts((prev) => ({ ...prev, [k]: { ...(prev[k] ?? { alert: "", action: "" }), ...patch } }));
 
+  const isDirty = open && !signing && (
+    reason !== "" ||
+    candidates.some((c) => {
+      const d = drafts[key(c)];
+      if (!d) return false;
+      return d.alert !== toText(c.proposedAlert) || d.action !== toText(c.proposedAction);
+    })
+  );
+  const closeDialog = () => {
+    setSigning(false);
+    setReason("");
+    onCancel();
+  };
+  const discardGuard = useDiscardGuard(isDirty, closeDialog);
+
   return (
     <>
       <FloatingDialog
         open={open && !signing}
         title={t("controlChart.applyLimits.title")}
-        onClose={onCancel}
+        onClose={discardGuard.requestClose}
         maxWidth="lg"
         actions={
           <>
-            <Button onClick={onCancel}>{t("controlChart.applyLimits.cancel")}</Button>
+            <Button onClick={discardGuard.requestClose}>{t("controlChart.applyLimits.cancel")}</Button>
             <Button variant="contained" disabled={!allValid || !reason.trim()} onClick={() => setSigning(true)}>
               {t("controlChart.applyLimits.signAndApply", { count: items.length })}
             </Button>
@@ -156,6 +172,7 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
           sx={{ mt: 2 }}
         />
       </FloatingDialog>
+      {discardGuard.confirmation}
 
       <SignatureDialog
         open={open && signing}

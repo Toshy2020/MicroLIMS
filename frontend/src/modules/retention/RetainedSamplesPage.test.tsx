@@ -109,11 +109,19 @@ it("shows custody history, locked gate for DisposalRequested, and records event 
     .spyOn(retentionService, "correct")
     .mockResolvedValue({ ...retainedDetail, summary: { ...retainedSummary, remainingQuantity: 38, version: 5 } });
 
-  renderPages(["Retention.View", "Retention.Move", "Retention.Manage"]);
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    renderPages(["Retention.View", "Retention.Move", "Retention.Manage"]);
 
-  expect(await screen.findByText("Ana Analyst")).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: "RS-2026-00010" }));
-  expect(await screen.findByText("Sam Section")).toBeTruthy();
+    expect(await screen.findByText("Ana Analyst")).toBeTruthy();
+    expect(screen.getAllByText("30 Jun 2027").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("2027-06-30")).toBeNull();
+    await user.click(screen.getByRole("link", { name: "RS-2026-00010" }));
+    expect(await screen.findByText("Sam Section")).toBeTruthy();
+    expect(screen.getByText("30 Jun 2027")).toBeTruthy();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 
   await user.click(await screen.findByRole("button", { name: "Row actions for 101" }));
   await user.click(await screen.findByText("Correct"));

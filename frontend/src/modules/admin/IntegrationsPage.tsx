@@ -8,6 +8,7 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
 import { ToneBadge } from "../../components/StatusBadge";
+import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
 import type { StatusTone } from "../../theme/statusTokens";
@@ -88,8 +89,19 @@ export function IntegrationsPage() {
   const [revokeTarget, setRevokeTarget] = useState<IntegrationAgent | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [newKey, setNewKey] = useState<{ code: string; key: string } | null>(null);
+  const [askCloseNewKey, setAskCloseNewKey] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const revokeGuard = useDiscardGuard(revokeReason !== "", () => setRevokeTarget(null));
+
+  const copyNewKey = async () => {
+    if (!newKey?.key) return;
+    try {
+      await navigator.clipboard.writeText(newKey.key);
+      toast.success(t("integrations.copied"));
+    } catch {
+      toast.error(t("integrations.copyFailed"));
+    }
+  };
 
   const load = useCallback(() => {
     Promise.all([IntegrationsService.agents(), IntegrationsService.smtp(), IntegrationsService.storage()])
@@ -317,14 +329,28 @@ export function IntegrationsPage() {
 
       <FloatingDialog
         open={Boolean(newKey)}
-        onClose={() => setNewKey(null)}
+        onClose={() => { if (newKey?.key) setAskCloseNewKey(true); else setNewKey(null); }}
         maxWidth="sm"
         title={t("integrations.newKeyTitle", { code: newKey?.code ?? "" })}
-        actions={<Button onClick={() => setNewKey(null)}>{t("common.done")}</Button>}
+        actions={
+          <>
+            <Button disabled={!newKey?.key} onClick={() => void copyNewKey()}>{t("integrations.copy")}</Button>
+            <Button onClick={() => setNewKey(null)}>{t("common.done")}</Button>
+          </>
+        }
       >
         <Alert severity="warning" sx={{ mb: 2 }}>{t("integrations.copyNow")}</Alert>
         <TextField fullWidth size="small" value={newKey?.key ?? ""} slotProps={{ htmlInput: { readOnly: true, "aria-label": t("integrations.newKeyAria") } }} />
       </FloatingDialog>
+      <ConfirmationDialog
+        open={askCloseNewKey}
+        destructive
+        title={t("integrations.secretCloseTitle")}
+        message={t("integrations.secretCloseMessage")}
+        confirmText={t("integrations.secretCloseConfirm")}
+        onCancel={() => setAskCloseNewKey(false)}
+        onConfirm={() => { setAskCloseNewKey(false); setNewKey(null); }}
+      />
     </>
   );
 }

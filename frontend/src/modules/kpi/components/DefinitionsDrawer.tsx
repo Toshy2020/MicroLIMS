@@ -7,6 +7,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { kpiDashboardService } from "../services/kpiDashboardService";
 import type { KpiDefinitions, ProfileInForce } from "../types/kpiTypes";
 import { formatUnits } from "../utils/kpiFormat";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { kpiDefinition, kpiName } from "../utils/kpiText";
 
@@ -59,7 +60,7 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
     { key: "test", label: t("definitions.columns.test"), render: (p) => p.testCode ?? t("definitions.typeDefault") },
     { key: "units", label: t("definitions.columns.workUnits"), numeric: true, render: (p) => (p.workUnits == null ? t("definitions.inherited") : formatUnits(p.workUnits)) },
     { key: "target", label: t("definitions.columns.target"), numeric: true, render: (p) => (p.targetAnalystDays == null ? t("definitions.inherited") : formatUnits(p.targetAnalystDays)) },
-    { key: "from", label: t("definitions.columns.effectiveFrom"), render: (p) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{p.effectiveFrom}</Box> }
+    { key: "from", label: t("definitions.columns.effectiveFrom"), render: (p) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(p.effectiveFrom)}</Box> }
   ];
 
   return (
@@ -87,14 +88,14 @@ export function DefinitionsDrawer({ open, onClose, from, to }: DefinitionsDrawer
           ))}
 
           <Typography component="h3" sx={{ fontSize: 15, fontWeight: 700, mb: 1 }}>
-            {t("definitions.inForce", { date: to })}
+            {t("definitions.inForce", { date: to ? formatLabCalendarDate(to) : "—" })}
           </Typography>
           {data.profilesInForce.length === 0 ? (
             <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
               {t("definitions.noProfiles")}
             </Typography>
           ) : (
-            <DetailTable label={t("definitions.inForce", { date: to })} columns={columns} rows={data.profilesInForce} getRowId={(p) => p.versionId} />
+            <DetailTable label={t("definitions.inForce", { date: to ? formatLabCalendarDate(to) : "—" })} columns={columns} rows={data.profilesInForce} getRowId={(p) => p.versionId} />
           )}
         </Box>
       )}

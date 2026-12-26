@@ -12,7 +12,7 @@ import { CurrentUserInfo } from "../modules/authentication/types/authTypes";
 import { NotificationPreferences } from "../modules/notifications/NotificationPreferences";
 import { NotificationMandatoryPanel } from "../modules/notifications/NotificationMandatoryPanel";
 import { formatRoleName } from "../utils/userDisplay";
-import { formatDateTimeWithTimeZone } from "../utils/formatDate";
+import { formatUtcDateTime } from "../utils/formatDate";
 import { useTranslation } from "../i18n";
 import { Ltr } from "../components/Ltr";
 
@@ -73,10 +73,10 @@ export function ProfilePage() {
               <Field label={t("profile.fullName")} value={info.fullName} />
               <Field label={t("profile.userId")} value={<Ltr>{info.username}</Ltr>} />
               <Field label={t("profile.role")} value={formatRoleName(info.role, info.roleName, t)} />
-              <Field label={t("profile.lastLogin")} value={info.lastLoginAt ? <Ltr>{formatDateTimeWithTimeZone(info.lastLoginAt)}</Ltr> : t("profile.never")} />
+              <Field label={t("profile.lastLogin")} value={info.lastLoginAt ? <Ltr>{formatUtcDateTime(info.lastLoginAt)}</Ltr> : t("profile.never")} />
               <Field
                 label={t("profile.passwordLastChanged")}
-                value={info.passwordChangedAt ? <Ltr>{formatDateTimeWithTimeZone(info.passwordChangedAt)}</Ltr> : t("profile.never")}
+                value={info.passwordChangedAt ? <Ltr>{formatUtcDateTime(info.passwordChangedAt)}</Ltr> : t("profile.never")}
                 action={
                   <Button component={RouterLink} to="/change-password" variant="outlined" size="small">
                     {info.signInMethod === "Directory" ? t("changePassword.signingTitle") : t("changePassword.title")}

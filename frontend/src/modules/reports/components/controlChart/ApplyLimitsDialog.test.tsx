@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startNewLabsSession } from "../../../../hooks/myLabsCache";
@@ -74,5 +74,47 @@ describe("ApplyLimitsDialog", () => {
       [{ kind: "RoomTestConfiguration", configurationId: 7, version: 3, subjectName: "Filling Room", alertLimit: 6, actionLimit: 12 }],
       "Annual review", "pw-1"));
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
+  });
+
+  it("closes immediately when untouched, asks before discarding typed text, keeps text on Keep editing, and cancels signing back to the kept form", async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    const onApplied = vi.fn();
+    const onSubmit = vi.fn().mockResolvedValue([]);
+    render(
+      <ApplyLimitsDialog open candidates={[candidate]} basisSummary="mean + 2 / 3 σ"
+        onCancel={onCancel} onSubmit={onSubmit} onApplied={onApplied} />
+    );
+
+    // Untouched closes at once
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // Typed text asks before discarding
+    const reasonInput = screen.getByLabelText(/Reason for change/);
+    await user.type(reasonInput, "Draft reason");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const confirmDialog = within(await screen.findByRole("alertdialog"));
+    expect(confirmDialog.getByText("Discard entries?")).toBeTruthy();
+
+    await user.click(confirmDialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText(/Reason for change/) as HTMLTextAreaElement).value).toBe("Draft reason");
+
+    // Signature step cancel returns to kept form without discard question
+    await user.click(screen.getByRole("button", { name: /Sign & apply/ }));
+    expect(await screen.findByLabelText(/^Password/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText(/^Password/)).toBeNull());
+    expect((await screen.findByLabelText(/Reason for change/) as HTMLTextAreaElement).value).toBe("Draft reason");
+    expect(screen.queryByText("Discard entries?")).toBeNull();
+
+    // After successful save there is no discard question
+    await user.click(await screen.findByRole("button", { name: /Sign & apply/ }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(screen.queryByText("Discard entries?")).toBeNull();
   });
 });

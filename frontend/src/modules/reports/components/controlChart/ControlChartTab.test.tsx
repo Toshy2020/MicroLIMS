@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInArabic, resetLanguage } from "../../../../i18n/testUtils";
 import { ControlChartTab, presetControlChart } from "./ControlChartTab";
 import { ControlChartService } from "../../services/ControlChartService";
+import { ReportingService } from "../../services/ReportingService";
 
 vi.mock("../../../../contexts/AuthContext", () => ({
   useHasPermission: () => true,
@@ -14,7 +15,10 @@ vi.mock("../../../../contexts/AuthContext", () => ({
   useOptionalAuth: () => null
 }));
 vi.mock("../../services/ReportingService", () => ({
-  ReportingService: { getFilterOptions: vi.fn().mockResolvedValue({ testCodes: [], subjectNames: [], categories: [] }) }
+  ReportingService: {
+    getFilterOptions: vi.fn().mockResolvedValue({ testCodes: [], subjectNames: [], categories: [] }),
+    getQualitativeEvents: vi.fn().mockResolvedValue({ testCode: "TEST", testDisplayName: "Test", events: [] })
+  }
 }));
 // Never resolves: the test is about which criteria are requested, not the chart drawn.
 vi.mock("../../services/ControlChartService", () => ({
@@ -140,5 +144,40 @@ it("ignores double click on control chart CSV, shows spinner without changing na
     expect(pointsButton.disabled).toBe(false);
   } finally {
     errorSpy.mockRestore();
+  }
+});
+
+it("shows qualitative event resultEnteredAt in UTC", async () => {
+  const user = userEvent.setup();
+  presetControlChart({ category: "FinishedProduct", testCode: "TEST", subjectName: "Room A" });
+  vi.mocked(ControlChartService.getChart).mockResolvedValueOnce({
+    testCode: "TEST", testDisplayName: "Test", subjectName: "Room A", unit: "U", settings: DEFAULT_SETTINGS,
+    capabilityBasis: "SpecLimit", imputedPointCount: 0,
+    currentLimits: { alert: null, action: null, specLower: null, specUpper: null },
+    statistics: { count: 1, mean: 1, median: 1, min: 1, max: 1, standardDeviation: null,
+      sigmaWithin: null, sigmaUsed: null, movingRangeMean: null, movingRangeUcl: null, movingRangeLcl: null,
+      belowMinimumPoints: true, limits: { alertUpper: null, actionUpper: null, alertLower: null, actionLower: null },
+      movingRanges: [null], ruleViolations: [[]], capability: { lsl: null, usl: null, cp: null, cpk: null, cpu: null,
+        cpl: null, pp: null, ppk: null, observedPercentOutside: null, expectedPercentOutside: null }, histogram: [], box: null },
+    points: [{ recordId: 1, referenceNumber: "R1", date: "2026-12-08T00:00:00Z", value: 1, reportedValue: "1",
+      isImputed: false, movingRange: null, resultLevel: "WithinLimit", inCalculation: true, rules: [],
+      alertLimit: null, actionLimit: null, specLimit: null }], monthly: [], limitTargets: []
+  });
+  vi.mocked(ReportingService.getQualitativeEvents).mockResolvedValueOnce({
+    testCode: "TEST",
+    testDisplayName: "Appearance",
+    events: [{
+      id: 1, referenceNumber: "FP-EV-1", category: "FinishedProduct", subjectName: "Room A", subjectDetail: null,
+      testCode: "TEST", testDisplayName: "Appearance", reportedValue: "Fail", resultEnteredAt: "2026-11-17T22:30:00Z",
+      resultEnteredByName: "Analyst One", sampleStatus: "Approved", approvalStatus: "Approved", approvedByName: "Head One", approvedAt: "2026-11-18T01:00:00Z"
+    }]
+  });
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    render(<PinnedLightTheme><ControlChartTab /></PinnedLightTheme>);
+    await user.click(await screen.findByRole("tab", { name: /detection events/i }));
+    expect(await screen.findByText("17 Nov 2026, 22:30 UTC")).toBeTruthy();
+  } finally {
+    vi.unstubAllEnvs();
   }
 });

@@ -1,9 +1,10 @@
 import { useReportDownload } from "../services/useReportDownload";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import type { StatusTone } from "../../../theme/statusTokens";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { SectionTitle } from "../../../components/SectionTitle";
-import { useState } from "react";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useEffect, useRef, useState } from "react";
 import {
   Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
@@ -19,15 +20,6 @@ import { useTranslation } from "../../../i18n";
 import { formatCount } from "../../../utils/formatCount";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
-}
 
 interface MediaGptResultsTableProps {
   results: MediaGptSearchResponse | null;
@@ -61,23 +53,50 @@ export function MediaGptResultsTable({
     toDate: appliedParams.toDate
   });
   const selection = useRowSelection<string | number>(resetKey);
+  const queryKey = JSON.stringify({
+    resetKey,
+    page: appliedParams.page,
+    pageSize: appliedParams.pageSize,
+    sortBy: appliedParams.sortBy,
+    sortDescending: appliedParams.sortDescending
+  });
   const [detailLot, setDetailLot] = useState<MediaGptDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailError, setDetailError] = useState<{ id: number; lotNumber: string } | null>(null);
+  const detailRequestRef = useRef(0);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  // Drop any in-flight detail request and clear stale errors when the query
+  // (search, filters, page, pageSize, sort) changes or the table unmounts.
+  useEffect(() => {
+    setDetailError(null);
+    return () => {
+      detailRequestRef.current += 1;
+    };
+  }, [queryKey]);
+
+  const closeDetail = () => {
+    detailRequestRef.current += 1;
+    setDetailOpen(false);
+  };
 
   const items = results?.items ?? [];
   const totalCount = results?.totalCount ?? 0;
   const page = results?.page ?? appliedParams.page ?? 1;
   const pageSize = results?.pageSize ?? appliedParams.pageSize ?? 25;
 
-  const handleViewDetail = async (id: number) => {
+  const handleViewDetail = async (id: number, lotNumber: string) => {
+    const requestId = ++detailRequestRef.current;
+    setDetailError(null);
     try {
       const detail = await MediaGptReportService.getById(id);
+      if (requestId !== detailRequestRef.current) return;
       setDetailLot(detail);
       setDetailOpen(true);
     } catch {
-      // Error fetching details
+      if (requestId !== detailRequestRef.current) return;
+      setDetailError({ id, lotNumber });
     }
   };
 
@@ -107,8 +126,8 @@ export function MediaGptResultsTable({
       <Box sx={{ fontWeight: 700, color: theme.palette.primary.main }}>{r.lotNumber}</Box>
     ) },
     { key: "mediaType", label: t("mediaGpt.table.columns.mediaType"), render: (r) => <Box sx={{ fontWeight: 600 }}>{r.mediaType}</Box> },
-    { key: "preparedAt", label: t("mediaGpt.table.columns.prepDate"), render: (r) => formatDate(r.preparedAt) },
-    { key: "expiryDate", label: t("mediaGpt.table.columns.expiryDate"), render: (r) => formatDate(r.expiryDate) },
+    { key: "preparedAt", label: t("mediaGpt.table.columns.prepDate"), render: (r) => (r.preparedAt && !r.preparedAt.startsWith("0001") ? <Box component="span" sx={{ display: "inline-block", minWidth: 96 }}>{formatDateTimeWithTimeZone(r.preparedAt)}</Box> : "—") },
+    { key: "expiryDate", label: t("mediaGpt.table.columns.expiryDate"), render: (r) => (r.expiryDate && !r.expiryDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.expiryDate)}</Box> : "—") },
     { key: "evaluationType", label: t("mediaGpt.table.columns.evaluation"), render: (r) => (
       <Chip
         size="small"
@@ -150,7 +169,7 @@ export function MediaGptResultsTable({
         {r.approvedByName || "—"}
         {r.approvedAt && (
           <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatDateTimeWithTimeZone(r.approvedAt)}
+            {formatUtcDateTime(r.approvedAt)}
           </Typography>
         )}
       </Box>
@@ -158,7 +177,7 @@ export function MediaGptResultsTable({
     { key: "id", label: t("mediaGpt.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
         <Tooltip title={t("mediaGpt.table.viewTooltip")}>
-          <IconButton size="small" aria-label={`${t("mediaGpt.table.viewTooltip")}: ${r.lotNumber}`} onClick={() => handleViewDetail(r.id)} color="primary">
+          <IconButton size="small" aria-label={`${t("mediaGpt.table.viewTooltip")}: ${r.lotNumber}`} onClick={() => void handleViewDetail(r.id, r.lotNumber)} color="primary">
             <VisibilityIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -216,6 +235,14 @@ export function MediaGptResultsTable({
         </Alert>
       )}
 
+      {detailError && (
+        <LoadErrorAlert
+          sx={{ mb: 2 }}
+          message={t("mediaGpt.errors.loadDetail", { lot: detailError.lotNumber })}
+          onRetry={() => void handleViewDetail(detailError.id, detailError.lotNumber)}
+        />
+      )}
+
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -229,7 +256,7 @@ export function MediaGptResultsTable({
           columns={columns}
           rows={items}
           getRowId={(r) => r.id}
-          onRowClick={(r) => void handleViewDetail(r.id)}
+          onRowClick={(r) => void handleViewDetail(r.id, r.lotNumber)}
           loading={loading}
           empty={{
             title: t("mediaGpt.table.emptyTitle"),
@@ -254,7 +281,7 @@ export function MediaGptResultsTable({
       {/* Detail Dialog */}
       <MediaGptDetailDialog
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={closeDetail}
         detail={detailLot}
       />
     </Paper>

@@ -34,6 +34,18 @@ it("replaces inside the window without a signature and names the voided sample",
   await waitFor(() => expect(onReplace).toHaveBeenCalledWith({ equipmentId: 24, unitsTaken: 2 }));
 });
 
+it("formats windowEnd as a calendar date in the late replacement warning", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    renderReplace({ replaceNeedsLateReason: true, windowEnd: "2036-09-10" });
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/10 Sept 2036/)).toBeTruthy();
+    expect(dialog.queryByText(/2036-09-10/)).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("asks for the late reason and a password after the window and keeps the input when the server refuses", async () => {
   const user = userEvent.setup();
   const onReplace = vi.fn<(input: ReplaceVoidedInput) => Promise<void>>().mockRejectedValueOnce(refusal("The signature was not applied.")).mockResolvedValue(undefined);

@@ -25,7 +25,7 @@ import { useStabilityRead } from "./useStabilityRead";
 import { useReturnFocus } from "./useReturnFocus";
 import { placementFacts } from "./recordContext";
 import { findProblems, pickPlacement, summarisePulls } from "./studyPlacements";
-import { formatUtcDateTime } from "../../utils/formatDate";
+import { formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate";
 
 type Action =
   | { kind: "sign"; meaning: Meaning; submit: (password: string) => Promise<unknown> }
@@ -41,8 +41,8 @@ export function ProtocolOverview({ detail, conditions }: { detail: ProtocolDetai
     <SectionTitle>{t("studyDesign")}</SectionTitle>
     <RegisterTable label={t("batches")} rows={detail.batches} getRowId={row => row.id} empty={{ title: t("noBatches") }} columns={[
       { key: "batchNumber", label: t("batch"), sortable: true, render: row => <Box sx={idStyle}>{row.batchNumber}</Box> },
-      { key: "mfgDate", label: t("manufactured"), numeric: true },
-      { key: "expDate", label: t("expiry"), numeric: true },
+      { key: "mfgDate", label: t("manufactured"), numeric: true, render: row => row.mfgDate ? formatLabCalendarDate(row.mfgDate) : "—" },
+      { key: "expDate", label: t("expiry"), numeric: true, render: row => row.expDate ? formatLabCalendarDate(row.expDate) : "—" },
       { key: "batchSize", label: t("batchSize") },
       { key: "packagingDescription", label: t("packaging") }
     ]} />
@@ -98,7 +98,7 @@ export function InventoryView({ detail, inventory, onAction, blocked = false }: 
         sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.5 }}>
         <Stack direction="row" sx={{ gap: 2, alignItems: "baseline", flexWrap: "wrap" }}>
           <Typography component="h3" variant="subtitle1" sx={idStyle}>{description}</Typography>
-          {entry.placementDate && <time dateTime={entry.placementDate} style={numericStyle}>{entry.placementDate}</time>}
+          {entry.placementDate && <time dateTime={entry.placementDate} style={numericStyle}>{formatLabCalendarDate(entry.placementDate)}</time>}
           {canPull && <Button disabled={blocked} onClick={() => onAction({ kind: "move", entry })}>{t("moveUnits")}</Button>}
         </Stack>
         <Typography sx={numericStyle}>{t("inventoryCounts", { placed: entry.unitsPlaced, left: entry.unitsLeft, needed: entry.unitsNeeded })}</Typography>
@@ -115,8 +115,8 @@ export function InventoryView({ detail, inventory, onAction, blocked = false }: 
         ]} />
         <RegisterTable label={t("pullsFor", { placement: description })} rows={entry.pulls} getRowId={row => row.id} empty={{ title: t("noPulls") }} columns={[
           { key: "timePointId", label: t("timePoint"), render: row => t("monthValue", { months: detail.timePoints.find(p => p.id === row.timePointId)?.months }) },
-          { key: "targetDate", label: t("targetDate"), numeric: true, sortable: true },
-          { key: "window", label: t("window"), render: row => <Box sx={numericStyle}>{t("pullWindow", { from: row.windowStart, to: row.windowEnd })}</Box> },
+          { key: "targetDate", label: t("targetDate"), numeric: true, sortable: true, render: row => formatLabCalendarDate(row.targetDate) },
+          { key: "window", label: t("window"), render: row => <Box sx={numericStyle}>{t("pullWindow", { from: formatLabCalendarDate(row.windowStart), to: formatLabCalendarDate(row.windowEnd) })}</Box> },
           { key: "status", label: t("protocolStatus"), render: row => <Stack sx={{ alignItems: "flex-start" }}>
             <Status value={row.status} />
             {row.sampleVoided && <Typography variant="body2">
@@ -316,7 +316,7 @@ function StudyView({ id }: { id: number }) {
         <Typography>{protocol.reason}</Typography>
       </Stack>
       {inventory.data && <Stack direction="row" sx={{ gap: 3, flexWrap: "wrap", ...numericStyle }}>
-        <Typography>{nextTargetDate ? t("nextScheduled", { date: nextTargetDate }) : t("noScheduledPull")}</Typography>
+        <Typography>{nextTargetDate ? t("nextScheduled", { date: formatLabCalendarDate(nextTargetDate) }) : t("noScheduledPull")}</Typography>
         <Typography>{t("missedCount", { total: missed })}</Typography>
       </Stack>}
       {approve && protocol.status === "Authored" && protocol.authoredByUserId === userId && <Alert severity="info">{t("independentApproval")}</Alert>}

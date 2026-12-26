@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box, Button, Chip, Drawer, IconButton,
   TablePagination, TextField, Typography
@@ -45,7 +45,9 @@ export function JobsPage() {
   const [running, setRunning] = useState(false);
   const [historyJob, setHistoryJob] = useState<BackgroundJobStatus | null>(null);
   const [history, setHistory] = useState<BackgroundJobRunPage | null>(null);
+  const [historyError, setHistoryError] = useState(false);
   const [historyPage, setHistoryPage] = useState(0);
+  const historyRequest = useRef(0);
   const runGuard = useDiscardGuard(reason !== "", () => setRunTarget(null));
 
   const load = useCallback(() => {
@@ -53,11 +55,22 @@ export function JobsPage() {
   }, []);
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (!historyJob) return;
+  const loadHistory = useCallback((jobName: string, page: number) => {
+    const request = ++historyRequest.current;
     setHistory(null);
-    BackgroundJobService.runs(historyJob.name, historyPage + 1, 20).then(setHistory).catch(() => toast.error(tl("jobs.historyError")));
-  }, [historyJob, historyPage]);
+    setHistoryError(false);
+    BackgroundJobService.runs(jobName, page + 1, 20)
+      .then((res) => { if (request === historyRequest.current) setHistory(res); })
+      .catch(() => { if (request === historyRequest.current) setHistoryError(true); });
+  }, []);
+
+  useEffect(() => {
+    if (!historyJob) {
+      historyRequest.current += 1;
+      return;
+    }
+    loadHistory(historyJob.name, historyPage);
+  }, [historyJob, historyPage, loadHistory]);
 
   const confirmRun = async () => {
     if (!runTarget || !reason.trim()) return;
@@ -211,8 +224,14 @@ export function JobsPage() {
             <Typography variant="h6" component="h2">{t("jobs.runsTitle", { name: historyJob?.name ?? "" })}</Typography>
             <IconButton aria-label={tc("actions.close")} onClick={() => setHistoryJob(null)}><CloseIcon /></IconButton>
           </Box>
-          {!history && <LoadingSpinner />}
-          {history && (
+          {!history && !historyError && <LoadingSpinner />}
+          {historyError && historyJob && (
+            <LoadErrorAlert
+              message={t("jobs.historyError")}
+              onRetry={() => loadHistory(historyJob.name, historyPage)}
+            />
+          )}
+          {history && !historyError && (
             <>
               <DetailTable
                 label={t("jobs.historyTable")}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { UserRecord, UserService } from "../services/UserService";
@@ -132,5 +132,36 @@ describe("AssignHardwareTokenDialog", () => {
     expect(document.body.textContent).not.toContain(secretBase32Seed);
     expect(onClose).not.toHaveBeenCalled();
     expect(onAssigned).not.toHaveBeenCalled();
+  });
+
+  it("asks before discarding typed fields, keeps text on Cancel, closes untouched and after submit", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.assignHardwareToken).mockResolvedValue();
+    const onClose = vi.fn();
+    render(
+      <PinnedLightTheme>
+        <AssignHardwareTokenDialog open user={targetUser} onClose={onClose} onAssigned={vi.fn()} />
+      </PinnedLightTheme>
+    );
+
+    // Untouched closes at once.
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed text asks, Cancel keeps text.
+    await user.type(screen.getByLabelText(/Serial number/i), "HW-1");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText(/Serial number/i) as HTMLInputElement).value).toBe("HW-1");
+
+    // After submit, closes without asking.
+    await user.type(screen.getByLabelText(/^Seed/i), "JBSWY3DPEHPK3PXP");
+    await user.type(screen.getByLabelText(/^Reason/i), "Issued token");
+    await user.click(screen.getByRole("button", { name: "Assign hardware token" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
   });
 });

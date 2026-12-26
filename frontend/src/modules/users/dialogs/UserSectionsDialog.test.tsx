@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UserSectionsDialog } from "./UserSectionsDialog";
 import * as labService from "../../../services/laboratorySectionService";
 import { UserRecord } from "../services/UserService";
@@ -285,5 +286,31 @@ describe("UserSectionsDialog - Lane F5 S3 physchemArea", () => {
     await waitFor(() => {
       expect(screen.getByText("Failed to connect to laboratory service database.")).toBeTruthy();
     });
+  });
+
+  it("asks before discarding edited memberships or reason, closes untouched and after save", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ onClose });
+    await screen.findByText(/Physicochemical \(FP\)/i);
+
+    // Untouched closes at once.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Toggled checkbox asks and keeps edits on Cancel.
+    await user.click(screen.getByRole("checkbox", { name: /Microbiology \(MB\)/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByRole("checkbox", { name: /Microbiology \(MB\)/i }) as HTMLInputElement).checked).toBe(true);
+
+    // After save, closes without asking.
+    await user.type(screen.getByLabelText(/reason for change/i), "Assigned to micro");
+    await user.click(screen.getByRole("button", { name: /save memberships/i }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
   });
 });

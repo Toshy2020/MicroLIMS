@@ -18,6 +18,7 @@ import { UnknownRecord } from "./UnknownRecord";
 import { useStabilityRead } from "../stability/useStabilityRead";
 import { CorrectEventDialog } from "./CorrectEventDialog";
 import { formatLocation, retainedFacts } from "./recordFacts";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { Ellipsis, formatUtcTimestamp, numericStyle, ReadState, RetentionStatus } from "./RetentionFields";
 import { ScanMoveDialog } from "./ScanMoveDialog";
 import { WithdrawDialog } from "./WithdrawDialog";
@@ -93,7 +94,7 @@ function RetainedSampleRecord({ id, backLink }: { id: number; backLink: React.Re
                     { label: t("fields.section"), value: sectionNameById.get(sample.sectionId) ?? `#${sample.sectionId}` },
                     { label: t("register.quantity"), value: `${sample.remainingQuantity} / ${sample.initialQuantity} ${sample.unit}` },
                     ...retainedFacts(t, sample).slice(4),
-                    { label: t("register.retentionEndDate"), value: sample.retentionEndDate ?? t("common:retentionPeriodNotSet") }
+                    { label: t("register.retentionEndDate"), value: sample.retentionEndDate ? formatLabCalendarDate(sample.retentionEndDate) : t("common:retentionPeriodNotSet") }
                   ]}
                 />
                 <PrintLabelButton

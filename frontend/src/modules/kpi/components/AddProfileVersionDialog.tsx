@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Button, Stack, TextField, Typography } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { workflowProfileService } from "../services/workflowProfileService";
 import { workflowTypeLabel, type LiveWorkflowType, type WorkflowProfileVersion } from "../types/workflowProfileTypes";
 import { DateField } from "../../../components/DateField";
@@ -29,20 +31,33 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
   const [units, setUnits] = useState("");
   const [target, setTarget] = useState("");
   const [effectiveFrom, setEffectiveFrom] = useState(todayUtc());
+  const [initial, setInitial] = useState({ units: "", target: "", effectiveFrom: todayUtc() });
   const [reason, setReason] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
   const meaning = useSignatureMeaning(open && signatureOpen ? "MasterDataChanged" : null);
 
   useEffect(() => {
     if (!open) return;
-    setUnits(draft?.workUnits?.toString() ?? "");
-    setTarget(draft?.targetAnalystDays?.toString() ?? "");
+    const initUnits = draft?.workUnits?.toString() ?? "";
+    const initTarget = draft?.targetAnalystDays?.toString() ?? "";
     // An imported Draft carries the migration day; a past date would be refused, so offer today.
     const today = todayUtc();
-    setEffectiveFrom(draft && draft.effectiveFrom >= today ? draft.effectiveFrom : today);
+    const initEffectiveFrom = draft && draft.effectiveFrom >= today ? draft.effectiveFrom : today;
+    setUnits(initUnits);
+    setTarget(initTarget);
+    setEffectiveFrom(initEffectiveFrom);
+    setInitial({ units: initUnits, target: initTarget, effectiveFrom: initEffectiveFrom });
     setReason("");
     setSignatureOpen(false);
   }, [open, draft]);
+
+  const isDirty = open && !signatureOpen && (
+    reason !== "" ||
+    units !== initial.units ||
+    target !== initial.target ||
+    effectiveFrom !== initial.effectiveFrom
+  );
+  const discardGuard = useDiscardGuard(isDirty, onClose);
 
   const u = parse(units);
   const targetValue = parse(target);
@@ -57,7 +72,7 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
     scope: testCode ? tf("signature.scopeTest", { code: testCode }) : tf("signature.scopeType", { type: workflowTypeLabel(workflowType) }),
     units: u ?? tf("signature.inherited"),
     target: targetValue ?? tf("signature.inherited"),
-    from: effectiveFrom,
+    from: effectiveFrom ? formatLabCalendarDate(effectiveFrom) : "",
     reason: reason.trim()
   });
   const signatureContext = t("signature.meaning", meaningValues(t));
@@ -92,11 +107,11 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
       <FloatingDialog
         open={open && !signatureOpen}
         title={`${draft ? t("dialog.reviewAndSign") : t("dialog.addVersion")}: ${testCode ?? workflowTypeLabel(workflowType)}`}
-        onClose={onClose}
+        onClose={discardGuard.requestClose}
         maxWidth="xs"
         actions={
           <>
-            <Button onClick={onClose}>{t("dialog.cancel")}</Button>
+            <Button onClick={discardGuard.requestClose}>{t("dialog.cancel")}</Button>
             <Button variant="contained" disabled={!canContinue} onClick={() => setSignatureOpen(true)}>
               {t("dialog.continueToSign")}
             </Button>
@@ -146,6 +161,7 @@ export function AddProfileVersionDialog({ open, onClose, onDone, workflowType, t
           />
         </Stack>
       </FloatingDialog>
+      {discardGuard.confirmation}
 
       <SignatureDialog
         open={open && signatureOpen}

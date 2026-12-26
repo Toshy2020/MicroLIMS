@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AddProfileVersionDialog } from "./AddProfileVersionDialog";
 import { workflowProfileService } from "../services/workflowProfileService";
@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 
@@ -104,6 +105,7 @@ describe("AddProfileVersionDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.queryByText("Discard entries?")).toBeNull();
     expect(workflowProfileService.create).toHaveBeenCalledWith({
       workflowType: "CountTest",
       testCode: null,
@@ -134,5 +136,41 @@ describe("AddProfileVersionDialog", () => {
       password: "pw-123"
     });
     expect(workflowProfileService.create).not.toHaveBeenCalled();
+  });
+
+  it("formats effectiveFrom in the signature context and guards unsaved edits on close", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    const user = userEvent.setup();
+    const { onClose } = renderDialog({ draft: draft({ effectiveFrom: "2026-10-20" }), testCode: "TAMC" });
+
+    // Untouched closes directly
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Typed text asks before discarding
+    await user.type(screen.getByLabelText(/Reason for change/i), "SOP check");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const confirmDialog = within(await screen.findByRole("alertdialog"));
+    expect(confirmDialog.getByText("Discard entries?")).toBeTruthy();
+    await user.click(confirmDialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText(/Reason for change/i) as HTMLTextAreaElement).value).toBe("SOP check");
+
+    // Signature context shows formatted calendar date, not raw ISO
+    await user.click(continueButton());
+    expect(await screen.findByText(/20 Oct 2026/)).toBeTruthy();
+    expect(screen.queryByText(/2026-10-20/)).toBeNull();
+
+    // Cancel on signature step returns to kept form without discard question
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText(/Password/)).toBeNull());
+    expect((await screen.findByLabelText(/Reason for change/i) as HTMLTextAreaElement).value).toBe("SOP check");
+    expect(screen.queryByText("Discard entries?")).toBeNull();
+
+    // Confirming discard closes
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

@@ -62,6 +62,7 @@ afterEach(() => {
   cleanup();
   apiClient.defaults.adapter = originalAdapter;
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const LIST = "/error-monitoring/incidents";
@@ -102,15 +103,30 @@ describe("error monitoring requests", () => {
     await expectList({ ...params, ...first });
   });
 
-  it("sends the dates, the end date covering the whole day", async () => {
+  it("sends the full 25-hour fall-back day in Africa/Cairo (2026-10-29)", async () => {
+    vi.stubEnv("TZ", "Africa/Cairo");
+    await mount();
+    changeDateField("Active from", "2026-10-29");
+    await expectList({ fromUtc: "2026-10-28T21:00:00.000Z", ...first });
+    changeDateField("Active to", "2026-10-29");
+    await expectList({
+      fromUtc: "2026-10-28T21:00:00.000Z",
+      toUtc: "2026-10-29T21:59:59.999Z",
+      ...first,
+    });
+  });
+
+  it("sends the dates as the start and end of the chosen day in America/New_York", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     await mount();
     changeDateField("Active from", "2026-01-05");
-    const fromUtc = new Date("2026-01-05").toISOString();
-    await expectList({ fromUtc, ...first });
+    await expectList({ fromUtc: "2026-01-05T05:00:00.000Z", ...first });
     changeDateField("Active to", "2026-01-09");
-    const to = new Date("2026-01-09");
-    to.setHours(23, 59, 59, 999);
-    await expectList({ fromUtc, toUtc: to.toISOString(), ...first });
+    await expectList({
+      fromUtc: "2026-01-05T05:00:00.000Z",
+      toUtc: "2026-01-10T04:59:59.999Z",
+      ...first,
+    });
   });
 
   it("sends the trimmed search text", async () => {

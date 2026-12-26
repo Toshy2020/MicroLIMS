@@ -10,6 +10,7 @@ import {
   Typography
 } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { ToneBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
@@ -83,6 +84,9 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
     onClose();
   };
 
+  const dirty = open && !done && (csvText !== "" || reason !== "" || skipInvalidRows || previewRows.length > 0);
+  const closeGuard = useDiscardGuard(dirty, handleClose);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -150,15 +154,15 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
   ];
 
   return (
-    <FloatingDialog
+    <><FloatingDialog
       open={open}
-      onClose={handleClose}
+      onClose={() => { if (!importing) closeGuard.requestClose(); }}
       busy={importing}
       maxWidth="md"
       title={t("importLinks.title")}
       actions={
         <>
-          <Button onClick={handleClose} disabled={importing}>{tc("actions.close")}</Button>
+          <Button onClick={closeGuard.requestClose} disabled={importing}>{tc("actions.close")}</Button>
           <Button variant="outlined" onClick={handlePreview} disabled={previewing || !csvText.trim()}>
             {previewing ? t("importLinks.previewing") : t("importLinks.preview")}
           </Button>
@@ -237,5 +241,6 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
         )}
       </Stack>
     </FloatingDialog>
+    {closeGuard.confirmation}</>
   );
 }

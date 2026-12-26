@@ -97,6 +97,20 @@ describe("SpcChart tooltip", () => {
       // The reported value already carries its unit; the tooltip must not add it again.
       expect(tooltipText()).toContain(`Result: ${POINTS[index].reportedValue}`);
       expect(tooltipText()).not.toMatch(/cfu\/g\s+cfu\/g/i);
+      // Tooltip carries full calendar date with 4-digit year, clock time and zone.
+      expect(tooltipText()).toMatch(/\d{2} Sept? 2026, \d{2}:\d{2} [A-Za-z][A-Za-z0-9+:-]*/);
     }
   );
+
+  it("keeps the short year on the X axis, which is part of the printed chart picture", async () => {
+    const { container } = render(
+      <PinnedLightTheme><SpcChart kind="individuals" result={RESULT} options={OPTIONS} width={CHART_WIDTH} height={CHART_HEIGHT} /></PinnedLightTheme>
+    );
+    await waitFor(() => {
+      const texts = Array.from(container.querySelectorAll("svg text")).map((el) => el.textContent ?? "");
+      const dateTicks = texts.filter((t) => /^\d{2} Sept? \d{2,4}$/.test(t));
+      expect(dateTicks.length).toBeGreaterThan(0);
+      expect(dateTicks.every((t) => / 26$/.test(t))).toBe(true);
+    });
+  });
 });

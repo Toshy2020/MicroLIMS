@@ -8,7 +8,6 @@ import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../serv
 import { CompanySignInPage } from "./CompanySignInPage";
 import { SsoAdminService, type SsoAdminOverview } from "./services/SsoAdminService";
 import { SettingsService, type SystemSetting, type SystemSettingsOverview } from "./services/SettingsService";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 
 vi.mock("./services/SsoAdminService", () => ({
   SsoAdminService: { getOverview: vi.fn(), testConnection: vi.fn(), previewLinks: vi.fn(), importLinks: vi.fn() }
@@ -47,12 +46,13 @@ beforeEach(() => {
   vi.mocked(SettingsService.getAll).mockResolvedValue(settings());
   vi.mocked(getSignatureMeanings).mockResolvedValue({ SystemSettingChanged: "System setting changed" } as SignatureMeaningCatalogue);
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 const renderPage = () => render(<PinnedLightTheme><AuthProvider><CompanySignInPage /></AuthProvider></PinnedLightTheme>);
 
 describe("CompanySignInPage", () => {
   it("page shows mode, read-only configuration, last test time with time zone, and each blocker as text [FS-SEC-034]", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     vi.mocked(SsoAdminService.getOverview).mockResolvedValue(overview({
       blockers: ["No emergency account has a second factor.", "2 company-login users are not linked."]
     }));
@@ -67,9 +67,7 @@ describe("CompanySignInPage", () => {
     // Read-only: no field to edit a value.
     expect(within(config).queryByRole("textbox")).toBeNull();
 
-    const expectedTime = formatDateTimeWithTimeZone(TESTED_AT);
-    expect(expectedTime).toMatch(/(UTC|GMT[+-]?\d*|[A-Z]{2,5})$/);
-    expect(screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").includes(expectedTime))).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").includes("12 Nov 2026, 08:30 UTC"))).toBeTruthy();
 
     const list = screen.getByRole("list", { name: "Readiness blockers" });
     expect(within(list).getByText("No emergency account has a second factor.")).toBeTruthy();
@@ -77,6 +75,7 @@ describe("CompanySignInPage", () => {
   });
 
   it("Test connection shows success, or the failure reason in an alert", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     const user = userEvent.setup();
     vi.mocked(SsoAdminService.testConnection)
       .mockResolvedValueOnce({ passed: true, testedAt: "2026-11-13T09:00:00Z" })
@@ -86,7 +85,7 @@ describe("CompanySignInPage", () => {
     await user.click(await screen.findByRole("button", { name: "Test connection" }));
     const ok = await screen.findByRole("alert");
     expect(ok.textContent).toContain("Connection test passed at");
-    expect(ok.textContent).toContain(formatDateTimeWithTimeZone("2026-11-13T09:00:00Z"));
+    expect(ok.textContent).toContain("13 Nov 2026, 09:00 UTC");
 
     await user.click(screen.getByRole("button", { name: "Test connection" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Directory server refused the bind."));

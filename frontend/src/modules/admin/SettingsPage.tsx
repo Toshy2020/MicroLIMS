@@ -19,7 +19,7 @@ import { TestActionDialog } from "./TestActionDialog";
 import { TestSendOutcome } from "./TestSendOutcome";
 import { IntegrationsService } from "./services/IntegrationsService";
 import { SettingsService, SystemSetting, SystemSettingFixedItem, SystemSettingVersion } from "./services/SettingsService";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { serverMessage } from "../../utils/errorMessage";
 import { i18n, useTranslation } from "../../i18n";
 
@@ -281,7 +281,7 @@ export function SettingsPage() {
                 v{h.version}: {h.previousValue} {"->"} {h.value}
               </Typography>
               <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block" }}>
-                {t("settings.changedBy", { name: h.changedByName ?? t("settings.userFallback", { id: h.changedByUserId }), date: formatDateTimeWithTimeZone(h.changedAt) })}
+                {t("settings.changedBy", { name: h.changedByName ?? t("settings.userFallback", { id: h.changedByUserId }), date: formatUtcDateTime(h.changedAt) })}
                 {h.electronicSignatureId ? t("settings.eSigned") : ""}
               </Typography>
               <Typography variant="body2">{t("settings.reasonLine", { reason: h.reason })}</Typography>

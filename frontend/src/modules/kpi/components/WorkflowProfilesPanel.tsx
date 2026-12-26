@@ -35,6 +35,7 @@ import {
 } from "../types/workflowProfileTypes";
 import { AddProfileVersionDialog } from "./AddProfileVersionDialog";
 import { ProfileHistoryDrawer } from "./ProfileHistoryDrawer";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 interface Scope {
@@ -145,7 +146,7 @@ export function WorkflowProfilesPanel() {
                     <TableCell>
                       {row.lastEffectiveFrom ? (
                         <>
-                          <Typography variant="body2">{row.lastEffectiveFrom}</Typography>
+                          <Typography variant="body2">{formatLabCalendarDate(row.lastEffectiveFrom)}</Typography>
                           <Typography variant="caption" color="text.secondary">
                             {row.lastChangeByName}
                           </Typography>

@@ -18,6 +18,7 @@ import { Trans } from "react-i18next";
 import { toast } from "sonner";
 import { Ltr } from "../../../components/Ltr";
 import { FormDialog } from "../../../components/lab/FormDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 import { UserRecord, UserService } from "../services/UserService";
@@ -131,10 +132,13 @@ export function AssignHardwareTokenDialog({ open, user, onClose, onAssigned }: A
     }
   };
 
+  const dirty = open && (serialNumber !== "" || seed !== "" || seedFormat !== "base32" || stepSeconds !== 30 || reason !== "");
+  const discardGuard = useDiscardGuard(dirty, () => { if (!submitting) onClose(); });
+
   return (
-    <FormDialog
+    <><FormDialog
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!submitting) discardGuard.requestClose(); }}
       onSubmit={handleSubmit}
       title={t("hardwareToken.title")}
       submitLabel={t("hardwareToken.submit")}
@@ -247,5 +251,6 @@ export function AssignHardwareTokenDialog({ open, user, onClose, onAssigned }: A
         placeholder={t("hardwareToken.reasonPlaceholder")}
       />
     </FormDialog>
+    {discardGuard.confirmation}</>
   );
 }

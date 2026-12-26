@@ -10,7 +10,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import { MediaGptDetail } from "../types/mediaGptTypes";
 import { brandColors } from "../../../theme";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 interface MediaGptDetailDialogProps {
@@ -19,17 +19,8 @@ interface MediaGptDetailDialogProps {
   detail: MediaGptDetail | null;
 }
 
-function formatDate(iso?: string | null): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
-}
-
 function formatDateTime(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso || iso.startsWith("0001")) return "—";
   return formatDateTimeWithTimeZone(iso);
 }
 
@@ -108,7 +99,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
             }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("mediaGpt.detail.prepExpiryDate")}</Typography>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-              {formatDate(detail.preparedAt)} • {t("mediaGpt.detail.expPrefix", { date: formatDate(detail.expiryDate) })}
+              {formatDateTime(detail.preparedAt)} • {t("mediaGpt.detail.expPrefix", { date: detail.expiryDate && !detail.expiryDate.startsWith("0001") ? formatLabCalendarDate(detail.expiryDate) : "—" })}
             </Typography>
           </Grid>
           <Grid
@@ -161,7 +152,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
               <span style={{ color: detail.isReleasedForUse ? brandColors.ok : "inherit" }}>
                 {detail.approvalStatus} {detail.isReleasedForUse && t("mediaGpt.detail.releasedForRoutine")}
               </span>
-              {detail.approvedByName && ` ${t("mediaGpt.detail.decidedByOn", { name: detail.approvedByName, date: formatDateTime(detail.approvedAt) })}`}
+              {detail.approvedByName && ` ${t("mediaGpt.detail.decidedByOn", { name: detail.approvedByName, date: formatUtcDateTime(detail.approvedAt) })}`}
             </Typography>
           </Grid>
         </Grid>
@@ -175,7 +166,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
           </Typography>
           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
             {t("mediaGpt.detail.evaluationTypeLabel")} <strong>{detail.evaluationType}</strong>
-            {detail.evaluationCompletedByName && ` ${t("mediaGpt.detail.completedByOn", { name: detail.evaluationCompletedByName, date: formatDateTime(detail.evaluationCompletedAt) })}`}
+            {detail.evaluationCompletedByName && ` ${t("mediaGpt.detail.completedByOn", { name: detail.evaluationCompletedByName, date: formatUtcDateTime(detail.evaluationCompletedAt) })}`}
           </Typography>
         </Box>
 
@@ -264,7 +255,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
                         <>
                           <div>{c.readByName}</div>
                           <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 12 }}>
-                            {formatDateTime(c.readAt)}
+                            {formatUtcDateTime(c.readAt)}
                           </Typography>
                         </>
                       ) : (

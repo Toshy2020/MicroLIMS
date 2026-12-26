@@ -291,4 +291,22 @@ describe("ReportResultsTable", () => {
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(within(button).queryByRole("progressbar")).toBeNull();
   });
+
+  it("shows result entered and approval times in UTC", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    try {
+      renderTable({
+        items: [makeRecord({
+          id: 1, referenceNumber: "FP-UTC",
+          resultEnteredAt: "2026-10-01T22:15:00Z",
+          approvedAt: "2026-10-02T23:30:00Z"
+        })],
+        totalCount: 1, page: 1, pageSize: 25
+      });
+      expect(screen.getByText("01 Oct 2026, 22:15 UTC")).toBeTruthy();
+      expect(screen.getByText("02 Oct 2026, 23:30 UTC")).toBeTruthy();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

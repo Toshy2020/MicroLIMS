@@ -170,6 +170,9 @@
     "provideCodeTo": "Provide this recovery code to <user>{{fullName}}</user>:",
     "copied": "Copied!",
     "copyCode": "Copy Code",
+    "secretCloseTitle": "Close this window?",
+    "secretCloseMessage": "This value is shown once and cannot be retrieved after you close it.",
+    "secretCloseConfirm": "Close anyway",
     "expiresChip": "Expires in 15 minutes",
     "importantNote": "<bold>IMPORTANT:</bold> This code will NOT be displayed again after closing this dialog. Ensure the code is transmitted securely to the user."
   },

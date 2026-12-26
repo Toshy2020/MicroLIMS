@@ -208,7 +208,7 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   expect(dlg.getByRole("button", { name: "Record withdrawal" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
   expect(screen.queryByText("31.25 / 50 g")).toBeNull();
-  expect(screen.queryByText("2031-03-04")).toBeNull();
+  expect(screen.queryByText("04 Mar 2031")).toBeNull();
 
   // Non-derivable server values (40 - 5 would be 35; server returns 31.25, Out, 2031-03-04, -8.75)
   const updatedSummary: RetainedSampleSummaryDto = {
@@ -237,7 +237,7 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   net.pending[0].resolve(200, { data: updatedDetail });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect((await screen.findAllByText("31.25 / 50 g")).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("2031-03-04").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("04 Mar 2031").length).toBeGreaterThan(0);
   expect(screen.getByText("-8.75")).toBeTruthy();
   expect(screen.getByText("02 Jul 2026, 00:00:05 UTC")).toBeTruthy();
 });

@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { LabPage, RegisterTable } from "../../components/lab";
 import { protocolStatuses, stabilityService } from "../../services/stabilityService";
 import type { ProtocolStatus, StudyRow } from "../../services/stabilityService";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { Choice, Ellipsis, ReadState, Status, StudyLink } from "./StabilityFields";
 import { useStabilityRead } from "./useStabilityRead";
 
@@ -37,7 +38,7 @@ export function StudyRegister({ dashboard = false }: { dashboard?: boolean }) {
           { key: "itemName", label: t("item"), render: row => <Ellipsis value={row.itemName} width={120} /> },
           { key: "sectionName", label: t("section") },
           { key: "status", label: t("protocolStatus"), render: row => <Status value={row.status} /> },
-          { key: "nextDuePullDate", label: t("nextDue"), numeric: true },
+          { key: "nextDuePullDate", label: t("nextDue"), numeric: true, render: row => row.nextDuePullDate ? formatLabCalendarDate(row.nextDuePullDate) : "—" },
           { key: "openPulls", label: t("openPulls"), numeric: true },
           { key: "missedPulls", label: t("missedPulls"), numeric: true },
           { key: "batchesCount", label: t("batches"), numeric: true },

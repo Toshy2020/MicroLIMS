@@ -1,6 +1,7 @@
 import { Box } from "@mui/material";
 import type { useTranslation } from "../../i18n";
 import type { Inventory, ProtocolDetail, Pull, StorageCondition } from "../../services/stabilityService";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { numericStyle, studyConditionLabel } from "./StabilityFields";
 
 export interface Fact { label: string; value: string }
@@ -16,8 +17,8 @@ export function placementFacts(t: Translate, detail: ProtocolDetail, conditions:
       ? studyConditionLabel(condition, conditions.find(c => c.id === condition.storageConditionId)?.name) : String(entry.studyConditionId) },
     ...(pull ? [
       { label: t("timePoint"), value: months === undefined ? t("unavailable") : t("monthValue", { months }) },
-      { label: t("targetDate"), value: pull.targetDate },
-      { label: t("window"), value: t("pullWindow", { from: pull.windowStart, to: pull.windowEnd }) }
+      { label: t("targetDate"), value: formatLabCalendarDate(pull.targetDate) },
+      { label: t("window"), value: t("pullWindow", { from: formatLabCalendarDate(pull.windowStart), to: formatLabCalendarDate(pull.windowEnd) }) }
     ] : [])
   ];
 }

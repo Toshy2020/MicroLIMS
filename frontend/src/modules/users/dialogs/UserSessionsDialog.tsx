@@ -6,6 +6,7 @@ import { Trans } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { Ltr } from "../../../components/Ltr";
 import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
 import { EmptyState } from "../../../components/lab/EmptyState";
@@ -43,6 +44,8 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
   const [revokeTarget, setRevokeTarget] = useState<TrustedDeviceInfo | null>(null);
   const [revokingDevice, setRevokingDevice] = useState(false);
   const devicesAbortRef = useRef<AbortController | null>(null);
+  const busy = revoking || revokingDevice;
+  const discardGuard = useDiscardGuard(open && reason !== "", () => { if (!busy) onClose(); });
 
   const loadSessions = useCallback(async (id: number) => {
     setLoading(true);
@@ -146,13 +149,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
     <>
       <FloatingDialog
         open={open}
-        busy={revoking || revokingDevice}
-        onClose={onClose}
+        busy={busy}
+        onClose={() => { if (!busy) discardGuard.requestClose(); }}
         maxWidth="md"
         title={t("sessions.title", { username: user?.username ?? "" })}
         actions={
           <>
-            <Button onClick={onClose} disabled={revoking || revokingDevice}>{tc("actions.close")}</Button>
+            <Button onClick={discardGuard.requestClose} disabled={busy}>{tc("actions.close")}</Button>
             <Button
               variant="contained"
               color="error"
@@ -266,6 +269,7 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
           </Box>
         </Stack>
       </FloatingDialog>
+      {discardGuard.confirmation}
 
       <ConfirmationDialog
         open={Boolean(revokeTarget)}

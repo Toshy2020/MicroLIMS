@@ -1,6 +1,6 @@
 import { OverviewDashboardData, SampleCategory, SampleStatus } from "../types/reportingTypes";
 import { ReportingService } from "./ReportingService";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { formatCount } from "../../../utils/formatCount";
 
 // Exported so other Reports tabs (e.g. the KPI tab's category filter and
@@ -72,9 +72,7 @@ export const OverviewService = {
       category: r.category as SampleCategory,
       testCode: r.testCode,
       testDisplayName: r.testDisplayName || r.testCode,
-      dateEntered: r.resultEnteredAt
-        ? formatDateTimeWithTimeZone(r.resultEnteredAt)
-        : "—",
+      dateEntered: formatUtcDateTime(r.resultEnteredAt),
       enteredBy: r.resultEnteredByName || null,
       sampleStatus: r.sampleStatus as SampleStatus,
       approvalStatus: r.approvalStatus

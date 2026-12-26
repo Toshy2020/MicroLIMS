@@ -5,6 +5,7 @@ import {
   ReferenceLine, ResponsiveContainer, Tooltip as RechartsTooltip, TooltipContentProps, XAxis, YAxis
 } from "recharts";
 import { withUnit } from "../../../../utils/reportedValue";
+import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
 import { useTranslation } from "../../../../i18n";
 import { ChartKind, ControlChartPoint, ControlChartResult, HistogramBin, MonthlyBox } from "../../types/controlChartTypes";
 
@@ -35,7 +36,9 @@ export function fmt(v: number | null | undefined, digits = 2): string {
   return String(Number(v.toFixed(digits)));
 }
 
-function dateLabel(iso: string): string {
+// The axis is part of the chart picture captured into printed reports (printParity.test.tsx).
+// Its two-digit year stays until the printed change has GMP sign-off.
+function axisDateLabel(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
 }
@@ -102,7 +105,7 @@ function PointTooltip({ active, payload, unit, mrMode }: Partial<TooltipContentP
   const p = payload[0].payload as Row;
   return (
     <Paper sx={{ p: 1.25, fontSize: 12 }}>
-      <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{dateLabel(p.date)} · {p.referenceNumber}</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 12 }}>{formatDateTimeWithTimeZone(p.date)} · {p.referenceNumber}</Typography>
       <Typography sx={{ fontSize: 12 }}>
         {t("controlChart.spc.resultLabel")} <strong>{withUnit(p.reportedValue, unit)}</strong>{p.isImputed ? t("controlChart.spc.plottedAt", { value: fmt(p.value) }) : ""}
       </Typography>
@@ -154,7 +157,7 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
   const { t } = useTranslation("reports");
   const c = useSpcColors();
   const rows: Row[] = useMemo(
-    () => result.points.map((p, index) => ({ ...p, index, label: dateLabel(p.date), flagged: p.rules.length > 0 })),
+    () => result.points.map((p, index) => ({ ...p, index, label: axisDateLabel(p.date), flagged: p.rules.length > 0 })),
     [result.points]
   );
   const stats = result.statistics;

@@ -162,4 +162,21 @@ describe("OverviewService.getOverviewData characterization", () => {
     });
     await expect(OverviewService.getOverviewData()).rejects.toThrow();
   });
+
+  it("formats recent result entered time in UTC", async () => {
+    vi.mocked(ReportingService.getOverview).mockResolvedValue({
+      ...SAMPLE_RESPONSE,
+      recentResults: [{
+        ...SAMPLE_RESPONSE.recentResults[0],
+        resultEnteredAt: "2026-11-17T20:30:00Z"
+      }]
+    });
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    try {
+      const data = await OverviewService.getOverviewData("2026-01-01", "2026-01-31");
+      expect(data.recentResults[0].dateEntered).toBe("17 Nov 2026, 20:30 UTC");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

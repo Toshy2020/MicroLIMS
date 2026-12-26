@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Paper, TextField, Button, Stack, Typography, Alert, Box, Stepper, Step, StepLabel,
@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PageHeader } from "../../components/PageHeader";
+import { DraftGuard } from "../../components/DraftGuard";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { RoleService, RoleRecord, PermissionRecord, SodRules } from "./services/RoleService";
@@ -46,6 +47,17 @@ export function CreateRolePage() {
   const meaning = useSignatureMeaning(signing ? "RolePermissionsChanged" : null);
   // Kept so a refused password can be retried without creating the role twice.
   const [createdId, setCreatedId] = useState<number | null>(null);
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [permissionsLoadError, setPermissionsLoadError] = useState<
+    | { kind: "base"; type: RoleType; roleName: string }
+    | { kind: "clone"; roleId: number; roleName: string }
+    | null
+  >(null);
+  const [loadingPermissionsRole, setLoadingPermissionsRole] = useState<string | null>(null);
+  const permissionsLoading = loadingPermissionsRole !== null;
+  const permissionsLoadRequest = useRef(0);
+  const qaForbiddenCodesRef = useRef<string[]>([]);
+  qaForbiddenCodesRef.current = qaForbiddenCodes;
 
   const { failed: failedLists, fail } = useLoadFailures();
 
@@ -82,8 +94,9 @@ export function CreateRolePage() {
   }, [qaForbiddenSet]);
 
   const withoutQaForbidden = (codes: string[], type: RoleType): string[] => {
-    if ((type !== "Qa" && type !== "RdManager") || qaForbiddenCodes.length === 0) return codes;
-    const forbidden = new Set(qaForbiddenCodes);
+    const currentForbidden = qaForbiddenCodesRef.current;
+    if ((type !== "Qa" && type !== "RdManager") || currentForbidden.length === 0) return codes;
+    const forbidden = new Set(currentForbidden);
     return codes.filter((c) => !forbidden.has(c));
   };
 
@@ -92,12 +105,23 @@ export function CreateRolePage() {
   // from what the base role actually holds.
   const applyBaseTypeDefaults = async (type: RoleType) => {
     const baseRole = existingRoles.find((r) => r.isSystemRole && r.type === type);
-    if (!baseRole) return;
+    const request = ++permissionsLoadRequest.current;
+    setPermissionsLoadError(null);
+    if (!baseRole) {
+      setLoadingPermissionsRole(null);
+      return;
+    }
+    const roleName = formatRoleName(type, undefined, t);
+    setLoadingPermissionsRole(roleName);
     try {
       const detail = await RoleService.getById(baseRole.id);
+      if (request !== permissionsLoadRequest.current) return;
       setCheckedCodes(new Set(withoutQaForbidden(detail.permissionCodes, type)));
+      setLoadingPermissionsRole(null);
     } catch {
-      // Leave whatever was selected before - not worth blocking the wizard over.
+      if (request !== permissionsLoadRequest.current) return;
+      setPermissionsLoadError({ kind: "base", type, roleName });
+      setLoadingPermissionsRole(null);
     }
   };
 
@@ -108,21 +132,36 @@ export function CreateRolePage() {
       const forbidden = new Set(qaForbiddenCodes);
       setCheckedCodes((prev) => new Set(Array.from(prev).filter((c) => !forbidden.has(c))));
     }
-    applyBaseTypeDefaults(type);
+    void applyBaseTypeDefaults(type);
   };
 
-  const handleCloneFrom = async (roleId: number) => {
+  const handleCloneFrom = async (rawValue: string | number) => {
+    const request = ++permissionsLoadRequest.current;
+    setPermissionsLoadError(null);
+    if (rawValue === "" || rawValue === 0) {
+      setCloneFromRoleId("");
+      setLoadingPermissionsRole(null);
+      return;
+    }
+    const roleId = Number(rawValue);
     setCloneFromRoleId(roleId);
+    const roleName = existingRoles.find((r) => r.id === roleId)?.name ?? String(roleId);
+    setLoadingPermissionsRole(roleName);
     try {
       const detail = await RoleService.getById(roleId);
+      if (request !== permissionsLoadRequest.current) return;
       setCheckedCodes(new Set(withoutQaForbidden(detail.permissionCodes, baseType)));
+      setLoadingPermissionsRole(null);
     } catch {
-      // Leave the matrix as-is on failure.
+      if (request !== permissionsLoadRequest.current) return;
+      setCloneFromRoleId("");
+      setPermissionsLoadError({ kind: "clone", roleId, roleName });
+      setLoadingPermissionsRole(null);
     }
   };
 
   const handleToggle = (code: string, checked: boolean) => {
-    if (qaForbiddenSet?.has(code)) return;
+    if (permissionsLoading || qaForbiddenSet?.has(code)) return;
     setCheckedCodes((prev) => {
       const next = new Set(prev);
       if (checked) next.add(code); else next.delete(code);
@@ -137,6 +176,7 @@ export function CreateRolePage() {
 
   // The permission grant is electronically signed, so creating opens the signature step.
   const handleSubmit = () => {
+    if (permissionsLoading) return;
     if (!reason.trim()) {
       setError(t("create.reasonRequired"));
       return;
@@ -158,11 +198,17 @@ export function CreateRolePage() {
       const codesToSave = withoutQaForbidden(Array.from(checkedCodes), baseType);
       await RoleService.updatePermissions(id, codesToSave, reason.trim(), password);
       setSigning(false);
-      navigate(`/roles/${id}`);
+      setSavedId(id);
     } finally {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (savedId !== null) navigate(`/roles/${savedId}`);
+  }, [savedId, navigate]);
+
+  const dirty = savedId === null && (name !== "" || description !== "" || reason !== "" || checkedCodes.size > 0);
 
   return (
     <>
@@ -177,6 +223,25 @@ export function CreateRolePage() {
 
       {rolesFailed && <LoadErrorAlert message={t("create.rolesLoadError")} onRetry={loadRoles} sx={{ mb: 2 }} />}
       <LoadFailuresAlert failed={failedLists} retryHint={t("common.retryHint")} sx={{ mb: 2 }} />
+      {loadingPermissionsRole && (
+        <Alert severity="info" role="status" sx={{ mb: 2 }}>
+          {t("create.loadingPermissions", { role: loadingPermissionsRole })}
+        </Alert>
+      )}
+      {permissionsLoadError && (
+        <LoadErrorAlert
+          message={
+            permissionsLoadError.kind === "base"
+              ? t("create.basePermissionsLoadError", { role: permissionsLoadError.roleName })
+              : t("create.clonePermissionsLoadError", { role: permissionsLoadError.roleName })
+          }
+          onRetry={() => {
+            if (permissionsLoadError.kind === "base") void applyBaseTypeDefaults(permissionsLoadError.type);
+            else void handleCloneFrom(permissionsLoadError.roleId);
+          }}
+          sx={{ mb: 2 }}
+        />
+      )}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {step === 0 && (
@@ -215,7 +280,7 @@ export function CreateRolePage() {
                 size="small"
                 displayEmpty
                 value={cloneFromRoleId}
-                onChange={(e) => handleCloneFrom(Number(e.target.value))}
+                onChange={(e) => { void handleCloneFrom(e.target.value); }}
                 sx={{ minWidth: 220 }}
                 inputProps={{ "aria-label": t("create.cloneAria") }}
               >
@@ -230,6 +295,7 @@ export function CreateRolePage() {
             onToggle={handleToggle}
             sodRules={sodRules}
             qaForbiddenCodes={qaForbiddenSet}
+            disabled={permissionsLoading}
           />
         </>
       )}
@@ -272,11 +338,11 @@ export function CreateRolePage() {
       <Stack direction="row" spacing={1.5} sx={{ mt: 3 }}>
         <Button disabled={step === 0} onClick={() => setStep((s) => s - 1)}>{t("create.back")}</Button>
         {step < STEP_KEYS.length - 1 ? (
-          <Button variant="contained" disabled={!canAdvanceFromStep(step)} onClick={() => setStep((s) => s + 1)}>
+          <Button variant="contained" disabled={permissionsLoading || !canAdvanceFromStep(step)} onClick={() => setStep((s) => s + 1)}>
             {t("create.next")}
           </Button>
         ) : (
-          <Button variant="contained" color="primary" disabled={submitting || !reason.trim()} onClick={handleSubmit}>
+          <Button variant="contained" color="primary" disabled={submitting || permissionsLoading || !reason.trim()} onClick={handleSubmit}>
             {submitting ? t("create.creating") : t("create.submit")}
           </Button>
         )}
@@ -289,6 +355,7 @@ export function CreateRolePage() {
         onCancel={() => setSigning(false)}
         onConfirm={confirmSignature}
       />
+      <DraftGuard dirty={dirty} />
     </>
   );
 }

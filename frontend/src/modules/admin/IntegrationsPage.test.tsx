@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { IntegrationsPage } from "./IntegrationsPage";
@@ -116,5 +116,38 @@ describe("IntegrationsPage", () => {
     await user.type(screen.getByLabelText(/Reason/), "Check");
     await user.click(screen.getByRole("button", { name: "Run probe" }));
     expect(await screen.findByText("Write, read and delete all succeeded.")).toBeTruthy();
+  });
+
+  it("new agent key dialog has Copy, asks on Escape/close while visible, and closes directly on Done", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    auth.permissions = ["System.ConfigureSettings", "MasterData.Manage"];
+    mockStatus();
+    vi.mocked(IntegrationsService.rotateAgentKey).mockResolvedValue({
+      agent: {
+        id: 1, code: "AGT-HPLC1", name: "Lab PC", equipmentId: 4, equipmentCode: "HPLC-01", keyPrefix: "newp1234",
+        status: "Online", lastSeenAt: "2026-10-28T08:00:00Z", createdAt: "2026-10-01T08:00:00Z", revokedAt: null, revokeReason: null
+      },
+      plainKey: "AGENT-SECRET-KEY-123"
+    });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Rotate key of AGT-HPLC1" }));
+    const dialog = await screen.findByRole("dialog", { name: /New key for AGT-HPLC1/ });
+    expect((within(dialog).getByLabelText("New agent key") as HTMLInputElement).value).toBe("AGENT-SECRET-KEY-123");
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("AGENT-SECRET-KEY-123"));
+
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("alertdialog", { name: "Close this window?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByRole("dialog", { name: /New key for AGT-HPLC1/ })).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New key for AGT-HPLC1/ })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

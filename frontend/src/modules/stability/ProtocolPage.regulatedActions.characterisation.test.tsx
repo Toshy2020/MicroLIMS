@@ -806,5 +806,5 @@ it("StudiesPage renders bare DateOnly nextDuePullDate under near-midnight UTC", 
       </AuthProvider>
     </PinnedLightTheme>
   );
-  expect(await screen.findByText("2036-09-08")).toBeTruthy();
+  expect(await screen.findByText("08 Sept 2036")).toBeTruthy();
 });

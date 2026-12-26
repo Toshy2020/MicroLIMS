@@ -11,7 +11,7 @@ import {
 import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { StatusBadge } from "../../../components/StatusBadge";
-import { formatUtcDateTime } from "../../../utils/formatDate";
+import { formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import { useGuardedFetch } from "../hooks/useGuardedFetch";
 import CloseIcon from "@mui/icons-material/Close";
 import { useHasPermission } from "../../../contexts/AuthContext";
@@ -52,7 +52,7 @@ export function ProfileHistoryDrawer({ open, onClose, workflowType, testCode, on
 
   const nowrap = { whiteSpace: "nowrap" } as const;
   const columns: DetailColumn<WorkflowProfileVersion>[] = [
-    { key: "from", label: t("history.columns.effectiveFrom"), render: (r) => <Box component="span" sx={nowrap}>{r.effectiveFrom}</Box> },
+    { key: "from", label: t("history.columns.effectiveFrom"), render: (r) => <Box component="span" sx={nowrap}>{formatLabCalendarDate(r.effectiveFrom)}</Box> },
     { key: "units", label: t("history.columns.workUnits"), numeric: true, render: (r) => fmt(r.workUnits) },
     { key: "target", label: t("history.columns.target"), numeric: true, render: (r) => fmt(r.targetAnalystDays) },
     { key: "status", label: t("history.columns.status"), render: (r) => <StatusBadge status={r.status} /> },

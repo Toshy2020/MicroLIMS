@@ -65,8 +65,14 @@ public sealed record IdentificationManifestation(string PrintedName, DateTime Si
 
 public sealed record IdentityReplacementContext(bool SignatureRequired, bool QaApprovalRequired, uint? SampleVersion)
 {
+    public string SignatureMeaningCode => QaApprovalRequired
+        ? nameof(Domain.Enums.SignatureMeaning.IdentificationReplacementRequested)
+        : nameof(Domain.Enums.SignatureMeaning.IdentificationConfirmed);
+
     // The sentence for the replacement signature; this context is only used when an identity is replaced.
-    public string SignatureMeaning => IdentificationSignatureComment.ReplaceSentence;
+    public string SignatureMeaning => QaApprovalRequired
+        ? ReportVocabulary.SignatureMeaning(nameof(Domain.Enums.SignatureMeaning.IdentificationReplacementRequested))
+        : IdentificationSignatureComment.ReplaceSentence;
 }
 
 // A QA approval of a post-decision identification change. It binds to the sample, not to one attempt,

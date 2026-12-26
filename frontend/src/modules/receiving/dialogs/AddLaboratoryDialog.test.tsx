@@ -4,14 +4,25 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
-import type { SignatureRequestDto } from "../../../services/signatureRequestService";
+import { type SignatureRequestDto } from "../../../services/signatureRequestService";
 import { ReceiveService } from "../services/ReceiveService";
 import { AddLaboratoryDialog } from "./AddLaboratoryDialog";
 import type { SampleRecord } from "../types/receivingTypes";
 
-vi.mock("../../../services/signatureMeaningService", () => ({
-  getSignatureMeanings: vi.fn().mockResolvedValue({ LaboratoryAdded: "Recorded LaboratoryAdded" })
-}));
+vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../services/signatureRequestService")>();
+  return {
+    ...actual,
+    signatureRequestService: {
+      ...actual.signatureRequestService,
+      getSampleChangeApproval: vi.fn().mockResolvedValue({
+        qaRequired: true,
+        meaning: "LaboratoryAddedRequested",
+        meaningText: "I request adding a laboratory to this sample. It takes effect only after QA signs."
+      })
+    }
+  };
+});
 
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: {
@@ -38,16 +49,17 @@ it("shows the recorded meaning and transitions to Sent for signature on 202 Wait
       <AddLaboratoryDialog open sample={sample} onClose={vi.fn()} onSuccess={onSuccess} onWaiting={onWaiting} />
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
+  expect(await screen.findByText(/QA approval is required\. Nothing changes until QA signs on their own screen\./)).toBeTruthy();
   await user.click(await screen.findByRole("combobox"));
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Additional testing");
   await user.click(screen.getByRole("button", { name: /sign & add/i }));
-  expect((await screen.findByText("Recorded LaboratoryAdded")).closest('[role="alert"]')).toBeTruthy();
+  expect((await screen.findByText("I request adding a laboratory to this sample. It takes effect only after QA signs.")).closest('[role="alert"]')).toBeTruthy();
   expect(screen.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(screen.getByLabelText(/Password/), "first-password");
   await user.click(screen.getByRole("button", { name: "Sign" }));
 
-  await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenCalledWith(1, 9, "Additional testing", "first-password", 5));
+  await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenCalledWith(1, 9, "Additional testing", "first-password", 5, "LaboratoryAddedRequested"));
   expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
   expect(screen.getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/signature-requests/64");
   expect(onSuccess).not.toHaveBeenCalled();

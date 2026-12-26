@@ -39,8 +39,9 @@ public class AddLaboratoryService
         string password,
         string reason,
         string? ipAddress,
-        CancellationToken ct = default) =>
-        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress, ct), ct);
+        CancellationToken ct = default,
+        string? expectedMeaning = null) =>
+        UnitOfWork.RunAsync(_db, () => AddCoreAsync(sampleId, sectionId, userId, password, reason, ipAddress, ct, expectedMeaning), ct);
 
     private async Task<AddLaboratoryOutcome> AddCoreAsync(
         int sampleId,
@@ -49,7 +50,8 @@ public class AddLaboratoryService
         string password,
         string reason,
         string? ipAddress,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? expectedMeaning = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
@@ -64,6 +66,9 @@ public class AddLaboratoryService
         _db.CurrentUserId = userId;
         var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
             _db, sample.Id, PostDecisionChangeKind.Reopen, null, ct);
+        PostDecisionCorrectionGate.EnsureExpectedMeaning(
+            expectedMeaning,
+            qaRequired ? SignatureMeaning.LaboratoryAddedRequested : SignatureMeaning.LaboratoryAdded);
         if (qaRequired)
         {
             // Bind to the record version the requester saw.

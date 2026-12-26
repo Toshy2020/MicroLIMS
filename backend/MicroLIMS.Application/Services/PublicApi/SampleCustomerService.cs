@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.PublicApi;
 
-public sealed record ChangeSampleCustomerRequest(int? CustomerId, string Reason);
+public sealed record ChangeSampleCustomerRequest(int? CustomerId, string Reason, bool? ExpectedQaRequired = null);
 public sealed record SampleCustomerDto(int SampleId, int? CustomerId, uint Version);
 public sealed record SampleCustomerOutcome(bool Waiting, SampleCustomerDto? Result, SignatureRequestDto? Request);
 
@@ -39,6 +39,12 @@ public sealed class SampleCustomerService(
         var sample = await db.Samples.SingleOrDefaultAsync(s => s.Id == sampleId, ct)
             ?? throw new NotFoundException(MessageCodes.SampleNotFound, "The sample could not be found.",
                 new Dictionary<string, string> { ["sampleId"] = sampleId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
+            db, sampleId, PostDecisionChangeKind.CustomerChange, null, ct);
+        if (request.ExpectedQaRequired is bool expectedQa && expectedQa != qaRequired)
+            throw new BusinessRuleException(
+                MessageCodes.SignatureRequestMeaningChanged,
+                "Whether QA approval is required changed because the sample state changed. Reload and try again.");
         RecordVersion.EnsureCurrent(db, sample);
         ClosedSampleGuard.EnsureNotVoided(sample.Status);
 
@@ -46,9 +52,6 @@ public sealed class SampleCustomerService(
             return new SampleCustomerOutcome(false, new SampleCustomerDto(sample.Id, sample.CustomerId, sample.Version), null);
 
         await CheckCustomerRulesAsync(db, sample, request.CustomerId, userId, ct);
-
-        var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
-            db, sampleId, PostDecisionChangeKind.CustomerChange, null, ct);
 
         if (qaRequired)
         {

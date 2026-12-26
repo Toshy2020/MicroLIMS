@@ -23,7 +23,7 @@ public sealed record IdentificationReplacementPayload(int IsolateId, string Isol
     int OldAttemptId, string? OldIdentity, int NewAttemptId, string? NewIdentity, string? Comment);
 public sealed record ChooseIdentificationRequest(IdentificationChoice Choice, string Reason, string? Genus);
 public sealed record ConfirmIdentificationRequest(bool Approve, string Password, string? Comment, uint AttemptVersion,
-    IdentityReplacement? Replacement);
+    IdentityReplacement? Replacement, string? ExpectedMeaning = null);
 
 public sealed class IdentificationAcceptance(IMicroLimsDbContext db, IdentificationRecording recording,
     IUserSectionScopeService scope, PermissionService permissions, IElectronicSignatureService signatures,
@@ -110,7 +110,7 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         var replaces = accepted && isolate.FinalAttemptId is int current && current != attempt.Id;
         await EnsureNoReplacementWaitingAsync(isolate.Id, attempt.Id, accepted, ct);
         var (approvalRequired, signedAsReplacement, waiting) = accepted
-            ? await EnsureReplacementAsync(attempt, isolate, request.Replacement, userId, request.Password, request.Comment, ct)
+            ? await EnsureReplacementAsync(attempt, isolate, request.Replacement, userId, request.Password, request.Comment, request.ExpectedMeaning, ct)
             : (false, false, null);
         // Replacement data the server does not ask for means the window showed another record state than this one.
         // Refused, so that the statement the signer read is the one recorded.
@@ -199,7 +199,7 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
     // Whether replacing the final identity needs the decided-record signature, whether that signature was also the
     // confirmer's own, and, when QA must sign too, the request that now waits for them.
     private async Task<(bool Required, bool SignedByConfirmer, SignatureRequestDto? Waiting)> EnsureReplacementAsync(IdentificationAttempt attempt, Isolate isolate,
-        IdentityReplacement? approval, int confirmer, string? confirmationPassword, string? confirmationComment, CancellationToken ct)
+        IdentityReplacement? approval, int confirmer, string? confirmationPassword, string? confirmationComment, string? expectedMeaning, CancellationToken ct)
     {
         if (isolate.FinalAttemptId is null)
             return (false, false, null);
@@ -208,6 +208,11 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
             .Select(o => new { o.SampleId, o.SectionId }).SingleAsync(ct);
         await OosGate.LockSampleDecisionAsync(db, order.SampleId, ct);
         var context = await ReadReplacementContextAsync(db, order.SampleId, order.SectionId, ct);
+        PostDecisionCorrectionGate.EnsureExpectedMeaning(
+            expectedMeaning,
+            context.QaApprovalRequired
+                ? SignatureMeaning.IdentificationReplacementRequested
+                : SignatureMeaning.IdentificationConfirmed);
         if (!context.SignatureRequired)
             return (false, false, null);
 
@@ -294,15 +299,22 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
             FinalIdentityText.OrganismOrGenus(row.AnalystChoice, row.ChosenGenus, row.GenusOnly, row.MappedName));
     }
 
-    internal static Task<IdentityReplacementContext> ReadReplacementContextAsync(IMicroLimsDbContext db,
-        int sampleId, int sectionId, CancellationToken ct) =>
-        (from sample in db.Samples.AsNoTracking()
-         where sample.Id == sampleId
-         let required = sample.Status == SampleStatus.Approved || sample.Status == SampleStatus.Rejected
-             || db.SampleSectionSignoffs.AsNoTracking().Any(s => s.SampleId == sampleId
-                 && s.SectionId == sectionId && s.ReviewSignatureId != null)
-         select new IdentityReplacementContext(required, required && sample.ExpectedSampleId != null, sample.Version))
-        .SingleAsync(ct);
+    internal static async Task<IdentityReplacementContext> ReadReplacementContextAsync(IMicroLimsDbContext db,
+        int sampleId, int sectionId, CancellationToken ct)
+    {
+        var sample = await db.Samples.AsNoTracking()
+            .Where(s => s.Id == sampleId)
+            .Select(s => new { s.Status, s.Version })
+            .SingleAsync(ct);
+        var required = sample.Status is SampleStatus.Approved or SampleStatus.Rejected
+            || await db.SampleSectionSignoffs.AsNoTracking().AnyAsync(s => s.SampleId == sampleId
+                && s.SectionId == sectionId && s.ReviewSignatureId != null, ct);
+        var (qaRequired, _) = required
+            ? await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
+                db, sampleId, PostDecisionChangeKind.IdentificationChange, sectionId, ct)
+            : (false, null);
+        return new IdentityReplacementContext(required, qaRequired, sample.Version);
+    }
 
     private uint AttemptVersion(IdentificationAttempt attempt) => attempt.Version;
 

@@ -52,6 +52,45 @@ public static class PostDecisionCorrectionGate
         return (required, sample);
     }
 
+    // Pre-submit preview for the four sample change windows: whether QA is required and which signature meaning
+    // code and text will be recorded. Reuses RequiresQaApprovalAsync so there is no second copy of the rule.
+    public sealed record SampleChangeApprovalPreview(bool QaRequired, string? Meaning, string? MeaningText);
+
+    public static async Task<SampleChangeApprovalPreview> GetChangeApprovalPreviewAsync(
+        IMicroLimsDbContext db,
+        int sampleId,
+        PostDecisionChangeKind kind,
+        int? sectionId,
+        CancellationToken ct = default)
+    {
+        var (qaRequired, _) = await RequiresQaApprovalAsync(db, sampleId, kind, sectionId, ct);
+        return kind switch
+        {
+            PostDecisionChangeKind.Void => qaRequired
+                ? new(true, nameof(SignatureMeaning.SampleVoidRequested), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.SampleVoidRequested)))
+                : new(false, nameof(SignatureMeaning.SampleVoided), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.SampleVoided))),
+            PostDecisionChangeKind.Reopen => qaRequired
+                ? new(true, nameof(SignatureMeaning.LaboratoryAddedRequested), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.LaboratoryAddedRequested)))
+                : new(false, nameof(SignatureMeaning.LaboratoryAdded), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.LaboratoryAdded))),
+            PostDecisionChangeKind.CustomerChange => new(qaRequired, null, null),
+            PostDecisionChangeKind.IdentificationChange => qaRequired
+                ? new(true, nameof(SignatureMeaning.IdentificationReplacementRequested), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.IdentificationReplacementRequested)))
+                : new(false, nameof(SignatureMeaning.IdentificationConfirmed), Identification.IdentificationSignatureComment.ReplaceSentence),
+            _ => new(qaRequired, null, null)
+        };
+    }
+
+    public static void EnsureExpectedMeaning(string? expectedMeaning, SignatureMeaning actualMeaning)
+    {
+        if (!string.IsNullOrWhiteSpace(expectedMeaning)
+            && !string.Equals(expectedMeaning.Trim(), actualMeaning.ToString(), StringComparison.Ordinal))
+        {
+            throw new Shared.Exceptions.BusinessRuleException(
+                Shared.Messages.MessageCodes.SignatureRequestMeaningChanged,
+                "The required signature changed because the sample state changed. Reload the signing text and try again.");
+        }
+    }
+
     // Segregation of duties: QA signer cannot be an original approver of the sample.
     // Returns null if independent, or the refusal message if disqualified.
     public static async Task<string?> CheckQaIndependenceAsync(

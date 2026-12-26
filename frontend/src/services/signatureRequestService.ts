@@ -124,7 +124,33 @@ export interface SignatureRequestListParams {
   signal?: AbortSignal;
 }
 
+export type PostDecisionChangeKind =
+  | "ResultCorrection"
+  | "Reopen"
+  | "Void"
+  | "CustomerChange"
+  | "IdentificationChange";
+
+export interface SampleChangeApprovalPreview {
+  qaRequired: boolean;
+  meaning: string | null;
+  meaningText: string | null;
+}
+
 export const signatureRequestService = {
+  async getSampleChangeApproval(
+    sampleId: number,
+    kind: PostDecisionChangeKind,
+    sectionId?: number | null,
+    signal?: AbortSignal
+  ): Promise<SampleChangeApprovalPreview> {
+    const res = await apiClient.get<ApiResponse<SampleChangeApprovalPreview>>(
+      `/samples/${sampleId}/change-approval`,
+      { params: { kind, ...(sectionId != null ? { sectionId } : {}) }, signal }
+    );
+    return requireData(res);
+  },
+
   async list({ status, page = 1, pageSize = 25, signal }: SignatureRequestListParams = {}): Promise<SignatureRequestPagedResult> {
     const res = await apiClient.get<ApiResponse<SignatureRequestPagedResult>>("/signature-requests", {
       params: { ...(status ? { status } : {}), page, pageSize },

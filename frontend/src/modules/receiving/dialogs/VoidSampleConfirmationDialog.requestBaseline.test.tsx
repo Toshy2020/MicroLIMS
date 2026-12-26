@@ -35,7 +35,6 @@ const signatureMeanings = {
   LaboratoryAdded: "Catalogue statement for adding a laboratory.",
   ErpCorrectionApproved: "Catalogue statement for the independent QA signer."
 };
-const unavailableMeaning = "The recorded signature statement is unavailable. Close and reload before signing.";
 
 function arrange(meanings: Partial<typeof signatureMeanings>) {
   const requests: unknown[] = [];
@@ -45,6 +44,15 @@ function arrange(meanings: Partial<typeof signatureMeanings>) {
       config, data, status, statusText: String(status), headers: new AxiosHeaders()
     });
     if (config.method === "get") {
+      if (config.url === "/samples/7/change-approval") {
+        const kind = (config.params as { kind?: string } | undefined)?.kind;
+        const preview = kind === "Void"
+          ? { qaRequired: false, meaning: "SampleVoided", meaningText: "I void this sample record; it is struck from the register." }
+          : kind === "Reopen"
+            ? { qaRequired: false, meaning: "LaboratoryAdded", meaningText: meanings.LaboratoryAdded ?? "" }
+            : { qaRequired: false, meaning: null, meaningText: null };
+        return Promise.resolve(reply(200, { data: preview }));
+      }
       const reads: Record<string, object> = {
         "/samples/receipt-labs": [{ sectionId: 23, sectionName: "Chemistry", testCount: 2 }],
         "/customers/active": [{ id: 12, code: "OLD", name: "Original Customer" }, { id: 29, code: "NEW", name: "New Customer" }],
@@ -78,7 +86,7 @@ const cases = [
     action: "void", title: /Void Sample Confirmation/, reason: /Reason for Voiding/, button: "Sign & Void",
     meaning: "I void this sample record; it is struck from the register.", qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: undefined,
-    request: { method: "post", url: "/samples/7/void", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { reason: "x", password: "actor-pass" } },
+    request: { method: "post", url: "/samples/7/void", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { reason: "x", password: "actor-pass", expectedMeaning: "SampleVoided" } },
     render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} />
   },
   {
@@ -86,14 +94,14 @@ const cases = [
     meaning: "Catalogue statement for adding a laboratory.", qaMeaning: "Catalogue statement for the independent QA signer.",
     signatureContext: "I add this laboratory to the sample; it creates that lab's test orders.",
     select: { name: "Laboratory", option: "Chemistry (2 tests)" },
-    request: { method: "post", url: "/samples/7/laboratories", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { sectionId: 23, reason: "x", password: "actor-pass" } },
+    request: { method: "post", url: "/samples/7/laboratories", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { sectionId: 23, reason: "x", password: "actor-pass", expectedMeaning: "LaboratoryAdded" } },
     render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} />
   },
   {
     action: "change customer", title: /Change customer/i, reason: /^Reason/, button: "Save",
     meaning: undefined, qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: { name: "Customer", option: /New Customer/ },
-    request: { method: "put", url: "/samples/7/customer", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { customerId: 29, reason: "x" } },
+    request: { method: "put", url: "/samples/7/customer", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { customerId: 29, reason: "x", expectedQaRequired: false } },
     render: (saved: () => void, close: () => void) => <ChangeCustomerDialog sample={sample} onSaved={saved} onClose={close} />
   }
 ];
@@ -131,7 +139,14 @@ async function openReceivingForm(action: (typeof cases)[number], meanings: Parti
   expect(network.requests).toEqual([]);
   expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
   await user.type(reason, "x ");
-  await user.click(submit());
+  const meaningText = action.action === "add laboratory" ? meanings.LaboratoryAdded : action.meaning;
+  if (action.meaning && meaningText?.trim()) {
+    await waitFor(() => expect(submit()).toHaveProperty("disabled", false));
+    await user.click(submit());
+  } else if (!action.meaning) {
+    await waitFor(() => expect(submit()).toHaveProperty("disabled", false));
+    await user.click(submit());
+  }
   return { ...network, user, saved, close, dialog };
 }
 
@@ -215,10 +230,8 @@ it.each(cases)("$action shows a server refusal without opening QA", async action
 const addLaboratory = cases[1];
 
 it("blocks add-lab signing when LaboratoryAdded is blank", async () => {
-  const { user, requests } = await openReceivingForm(addLaboratory, { ...signatureMeanings, LaboratoryAdded: "  " });
-  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  await user.type(signature.getByLabelText(/^Password/), "actor-pass{Enter}");
-  expect(signature.getByRole("alert").textContent).toBe(unavailableMeaning);
-  expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  const { requests } = await openReceivingForm(addLaboratory, { ...signatureMeanings, LaboratoryAdded: "  " });
+  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
   await waitFor(() => expect(requests).toStrictEqual([]));
 });

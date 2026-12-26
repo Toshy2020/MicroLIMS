@@ -19,11 +19,11 @@ import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
-import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage } from "../../../utils/errorMessage";
+import { getErrorMessage, hasServerCode } from "../../../utils/errorMessage";
 import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
+import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
 
 interface Props {
@@ -40,7 +40,7 @@ interface Props {
 // labs already have a TestOrder on this sample.
 export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation(["receiving", "common"]);
+  const { t } = useTranslation(["receiving", "common", "signatureRequests"]);
   const [options, setOptions] = useState<ReceiptLabOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
     requiredSigner: RequiredSigner;
     deliveryWarning: string | null;
   } | null>(null);
-  const meaning = useSignatureMeaning(signing ? "LaboratoryAdded" : null);
+  const approval = useSampleChangeApproval(open, sample?.sampleId, "Reopen");
 
   useEffect(() => {
     if (!open || !sample) {
@@ -100,20 +100,34 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
 
   const handleSign = async (password: string) => {
     if (!sectionId) return;
-    const outcome = await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password, sample.version);
-    setSigning(false);
-    setReason("");
-    setSectionId("");
-    if (outcome.kind === "waiting") {
-      setWaitingRequest({
-        requestId: outcome.requestId,
-        requiredSigner: outcome.request.requiredSigner,
-        deliveryWarning: outcome.deliveryWarning
-      });
-      onWaiting?.();
-      return;
+    try {
+      const outcome = await ReceiveService.addLaboratory(
+        sample.sampleId,
+        Number(sectionId),
+        reason.trim(),
+        password,
+        sample.version,
+        approval.preview?.meaning
+      );
+      setSigning(false);
+      setReason("");
+      setSectionId("");
+      if (outcome.kind === "waiting") {
+        setWaitingRequest({
+          requestId: outcome.requestId,
+          requiredSigner: outcome.request.requiredSigner,
+          deliveryWarning: outcome.deliveryWarning
+        });
+        onWaiting?.();
+        return;
+      }
+      onSuccess();
+    } catch (err) {
+      if (hasServerCode(err, "SignatureRequest.MeaningChanged")) {
+        approval.reload();
+      }
+      throw err;
     }
-    onSuccess();
   };
 
   const handleCancel = () => {
@@ -190,7 +204,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
             </Button>
             <Button
               onClick={handleConfirm}
-              disabled={!sectionId || !reason.trim()}
+              disabled={!sectionId || !reason.trim() || approval.loading || approval.error || !approval.preview?.meaningText?.trim()}
               variant="contained"
               color="primary"
               startIcon={<LibraryAddOutlinedIcon />}
@@ -201,6 +215,22 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
           </>
         }
       >
+        {approval.error && (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={approval.reload}>{t("signatureRequests:retry")}</Button>}
+          >
+            {t("signatureRequests:approvalPreviewFailed")}
+          </Alert>
+        )}
+
+        {approval.preview?.qaRequired && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("signatureRequests:qaRequiredNotice")}
+          </Alert>
+        )}
+
         {loadError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {loadError}
@@ -285,7 +315,15 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
 
       <SignatureDialog
         open={signing}
-        meaningStatement={meaning.text ?? ""}
+        meaningStatement={approval.preview?.meaningText ?? ""}
+        meaningStatus={
+          approval.loading || approval.error
+            ? { loading: approval.loading, onRetry: approval.reload }
+            : undefined
+        }
+        warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
+        reloadCodes={["SignatureRequest.MeaningChanged"]}
+        onReload={approval.reload}
         context={t("addLab.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}

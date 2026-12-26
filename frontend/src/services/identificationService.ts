@@ -175,6 +175,7 @@ export interface IsolateDetails {
     signatureRequired: boolean;
     qaApprovalRequired: boolean;
     sampleVersion: number | null;
+    signatureMeaningCode?: string;
     signatureMeaning: string;
   };
   sampleQaApprovals?: QaApprovalManifestation[];
@@ -232,7 +233,8 @@ export const identificationService = {
     await apiClient.post(`/identification/attempts/${id}/choose`, request, ifMatch(version));
   },
   async confirm(id: number, version: number, request: {
-    approve: boolean; password: string; comment: string | null; attemptVersion: number; replacement: IdentityReplacement | null;
+    approve: boolean; password: string; comment: string | null; attemptVersion: number;
+    replacement: IdentityReplacement | null; expectedMeaning?: string | null;
   }): Promise<SignatureRequestOutcome<void>> {
     const res = await apiClient.post(`/identification/attempts/${id}/confirm`, request, ifMatch(version));
     return toOutcome<void>(res);

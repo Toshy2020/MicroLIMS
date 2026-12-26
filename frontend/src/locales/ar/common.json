@@ -79,10 +79,6 @@
     "password": "كلمة المرور",
     "signingPassword": "كلمة مرور التوقيع",
     "signingPasswordHelp": "هذه كلمة مرور التوقيع في MicroLIMS، وليست كلمة مرور الشركة.",
-    "second": "التوقيع الثاني",
-    "secondHint": "يوقّع أيضًا شخص آخر مخوّل بالاعتماد.",
-    "secondUsername": "اسم مستخدم الموقّع الثاني",
-    "secondPassword": "كلمة مرور الموقّع الثاني",
     "failed": "فشل التوقيع.",
     "arabicTranslation": "الترجمة العربية للإقرار",
     "englishRecorded": "الإقرار المسجَّل هو النص الإنجليزي."

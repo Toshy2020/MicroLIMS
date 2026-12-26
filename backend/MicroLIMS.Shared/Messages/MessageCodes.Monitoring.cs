@@ -117,9 +117,6 @@ public static partial class MessageCodes
     public const string MonitoringSamplingPointInUse = "Monitoring.SamplingPointInUse";
     public const string MonitoringSamplingPointNotFound = "Monitoring.SamplingPointNotFound";
     public const string MonitoringSamplingTimeAfterReceipt = "Monitoring.SamplingTimeAfterReceipt";
-    public const string MonitoringSecondSignerLacksPermission = "Monitoring.SecondSignerLacksPermission";
-    public const string MonitoringSecondSignerMustBeDifferent = "Monitoring.SecondSignerMustBeDifferent";
-    public const string MonitoringSecondSignerRequired = "Monitoring.SecondSignerRequired";
     public const string MonitoringTargetDateInPast = "Monitoring.TargetDateInPast";
     public const string MonitoringTargetDateNotWorkingDay = "Monitoring.TargetDateNotWorkingDay";
     public const string MonitoringTargetDateOutsideWindow = "Monitoring.TargetDateOutsideWindow";
@@ -262,9 +259,6 @@ public static partial class MessageCodes
         [MonitoringSamplingPointInUse] = ["code", "configCount", "locationCount", "sampleCount"],
         [MonitoringSamplingPointNotFound] = ["id"],
         [MonitoringSamplingTimeAfterReceipt] = [],
-        [MonitoringSecondSignerLacksPermission] = ["username"],
-        [MonitoringSecondSignerMustBeDifferent] = [],
-        [MonitoringSecondSignerRequired] = [],
         [MonitoringTargetDateInPast] = [],
         [MonitoringTargetDateNotWorkingDay] = ["date"],
         [MonitoringTargetDateOutsideWindow] = [],

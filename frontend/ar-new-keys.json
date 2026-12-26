@@ -23,6 +23,8 @@
     "SignatureRequest.HandlerMissing": "This signature request type cannot be processed right now.",
     "SignatureRequest.OriginalApproverRefused": "Segregation of duties: the QA approver cannot be an original approver of this sample.",
     "SignatureRequest.TransactionRequired": "This operation must run inside a database transaction.",
+    "SignatureRequest.MeaningChanged": "The sample changed while this window was open. Review the updated signature statement and sign again.",
+    "Erp.OutboxReleaseWaitingRequestExists": "Cannot release a held ERP message while a signature request is waiting for this sample.",
     "Identification.ReplacementAwaitingQa": "A replacement of this isolate's final identity is waiting for QA. It can be decided again after QA refuses it or the requester withdraws it."
   },
   "stability": {
@@ -125,6 +127,8 @@
     "toasts.signed": "Signed and applied.",
     "toasts.refused": "Request refused. The record was not changed.",
     "toasts.withdrawn": "Request withdrawn. The record was not changed.",
-    "noChanges": "No change details were returned by the server."
+    "noChanges": "No change details were returned by the server.",
+    "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
+    "approvalPreviewFailed": "Could not check whether QA approval is required."
   }
 }

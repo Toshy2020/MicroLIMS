@@ -18,6 +18,7 @@ public static partial class MessageCodes
     public const string SignatureRequestHandlerMissing = "SignatureRequest.HandlerMissing";
     public const string SignatureRequestOriginalApproverRefused = "SignatureRequest.OriginalApproverRefused";
     public const string SignatureRequestTransactionRequired = "SignatureRequest.TransactionRequired";
+    public const string SignatureRequestMeaningChanged = "SignatureRequest.MeaningChanged";
 
     private static Dictionary<string, string[]> SignatureRequestParameters() => new()
     {
@@ -36,5 +37,6 @@ public static partial class MessageCodes
         [SignatureRequestHandlerMissing] = [],
         [SignatureRequestOriginalApproverRefused] = [],
         [SignatureRequestTransactionRequired] = [],
+        [SignatureRequestMeaningChanged] = [],
     };
 }

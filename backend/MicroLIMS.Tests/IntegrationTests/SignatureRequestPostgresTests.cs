@@ -307,7 +307,7 @@ public sealed class SignatureRequestPostgresTests(PostgresTestFixture fixture)
         await using (var act = fixture.CreateDbContext(Clock))
         {
             var handler = new TestHandler(SignatureRequestKind.SampleCustomerChange, act,
-                apply: (_, _, _, _, _) => throw new BusinessRuleException(MessageCodes.ErpCorrectionReasonRequired, "Boom"));
+                apply: (_, _, _, _, _) => throw new BusinessRuleException(MessageCodes.SignatureRequestReasonRequired, "Boom"));
             await Assert.ThrowsAsync<BusinessRuleException>(() => BuildService(act, handler).SignAsync(
                 new SignRequestCommand(submitted.Id, submitted.Version, qa.Id, ActionGuardScenarios.Password, "Approving")));
         }

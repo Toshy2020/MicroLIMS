@@ -87,10 +87,12 @@ public sealed class SignatureRequestService
     public async Task<IReadOnlyList<SignatureRequestDto>> ForRecordAsync(
         string entityType, int entityId, int userId, CancellationToken ct = default)
     {
+        var visible = await VisibleInListsAsync(userId, ct);
         var readsRecord = entityType == ReviewEntityTypes.Sample && await CanReadSampleAsync(userId, entityId, ct);
         var query = readsRecord
             ? _db.SignatureRequests.AsNoTracking()
-            : await VisibleInListsAsync(userId, ct);
+                .Where(r => r.Kind != SignatureRequestKind.IdentificationReplacement || visible.Any(v => v.Id == r.Id))
+            : visible;
         // A request covering several records (a deviation closure) belongs to each of them.
         var rows = await query
             .Where(r => (r.EntityType == entityType && r.EntityId == entityId)
@@ -114,7 +116,9 @@ public sealed class SignatureRequestService
 
         var visible = await (await VisibleInListsAsync(userId, ct))
             .AnyAsync(r => r.Id == requestId, ct)
-            || (request.SampleId is int sampleId && await CanReadSampleAsync(userId, sampleId, ct));
+            || (request.Kind != SignatureRequestKind.IdentificationReplacement
+                && request.SampleId is int sampleId
+                && await CanReadSampleAsync(userId, sampleId, ct));
         if (!visible)
             throw new CodedAccessDeniedException(
                 MessageCodes.SignatureRequestUnauthorized,
@@ -132,19 +136,59 @@ public sealed class SignatureRequestService
                 .Select(rp => rp.Permission!.Code))
             .ToArrayAsync(ct);
 
-    // The requester, an eligible signer, and for a monitoring change whoever may read that monitoring record
-    // (the plan's view permission; water occurrences also follow the reader's sections).
-    private async Task<IQueryable<SignatureRequest>> VisibleInListsAsync(int userId, CancellationToken ct)
+    // Guards the signature trail of an IdentificationAttempt so a reader from another laboratory cannot see
+    // replacement signatures belonging to an isolate outside their readable section.
+    public async Task EnsureCanReadAttemptTrailAsync(int attemptId, int userId, CancellationToken ct = default)
     {
+        var sectionId = await _db.Set<MicroLIMS.Domain.Entities.Identification.IdentificationAttempt>().AsNoTracking()
+            .Where(a => a.Id == attemptId)
+            .Join(_db.Set<MicroLIMS.Domain.Entities.Identification.Isolate>().AsNoTracking(), a => a.IsolateId, i => i.Id, (_, i) => i.TestOrderId)
+            .Join(_db.TestOrders.AsNoTracking(), oid => oid, o => o.Id, (_, o) => (int?)o.SectionId)
+            .SingleOrDefaultAsync(ct);
+        if (sectionId is not int targetSectionId)
+            return;
+
+        var active = await _db.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && u.IsActive && u.Role != null && u.Role.IsActive, ct);
+        if (active)
+        {
+            var readable = await _scope.GetReadableSectionIdsAsync(userId, ct);
+            if (readable is null || readable.Contains(targetSectionId))
+                return;
+        }
+
         var permissions = await PermissionsOfAsync(userId, ct);
         var signable = SignableBy(_db, userId, permissions).Select(r => r.Id);
-        var readsMonitoring = permissions.Contains(PermissionConstants.MonitoringPlanView);
-        var sections = readsMonitoring ? await _scope.GetReadableSectionIdsAsync(userId, ct) : null;
-        var allSections = sections is null;
+        var allowedViaRequest = await _db.SignatureRequests.AsNoTracking()
+            .AnyAsync(r => r.Kind == SignatureRequestKind.IdentificationReplacement
+                && r.EntityType == nameof(MicroLIMS.Domain.Entities.Identification.IdentificationAttempt)
+                && r.EntityId == attemptId
+                && (r.RequestedByUserId == userId || signable.Contains(r.Id)), ct);
+        if (!allowedViaRequest)
+            throw new CodedAccessDeniedException(
+                MessageCodes.SignatureRequestUnauthorized,
+                "You are not authorized to view this signature trail.");
+    }
+
+    // The requester, an eligible signer, for a monitoring change whoever may read that monitoring record
+    // (the plan's view permission; water occurrences also follow the reader's sections), and for an identification
+    // replacement whoever may read that isolate's own test order section.
+    private async Task<IQueryable<SignatureRequest>> VisibleInListsAsync(int userId, CancellationToken ct)
+    {
+        var active = await _db.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && u.IsActive && u.Role != null && u.Role.IsActive, ct);
+        var permissions = await PermissionsOfAsync(userId, ct);
+        var signable = SignableBy(_db, userId, permissions).Select(r => r.Id);
+        var readsMonitoring = active && permissions.Contains(PermissionConstants.MonitoringPlanView);
+        var sections = active ? await _scope.GetReadableSectionIdsAsync(userId, ct) : [];
+        var allSections = active && sections is null;
         var sectionIds = sections?.ToArray() ?? [];
         return _db.SignatureRequests.AsNoTracking()
             .Where(r => r.RequestedByUserId == userId
                 || signable.Contains(r.Id)
+                || (r.Kind == SignatureRequestKind.IdentificationReplacement
+                    && r.SectionId != null
+                    && (allSections || sectionIds.Contains(r.SectionId.Value)))
                 || (readsMonitoring && r.Kind == SignatureRequestKind.MonitoringDeviationClose)
                 || (readsMonitoring && r.Kind == SignatureRequestKind.MonitoringWindowChange
                     && _db.MonitoringOccurrences.Any(o => o.Id == r.EntityId
@@ -253,6 +297,10 @@ public sealed class SignatureRequestService
                 SignatureRequestChanges.For(r, r.SectionId is int section ? sections.GetValueOrDefault(section) : null));
         }).ToList();
     }
+
+    public Task<PostDecisionCorrectionGate.SampleChangeApprovalPreview> GetSampleChangeApprovalPreviewAsync(
+        int sampleId, PostDecisionChangeKind kind, int? sectionId, CancellationToken ct = default) =>
+        PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(_db, sampleId, kind, sectionId, ct);
 
     private async Task<bool> CanReadSampleAsync(int userId, int sampleId, CancellationToken ct)
     {

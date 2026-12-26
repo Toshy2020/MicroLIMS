@@ -110,8 +110,6 @@
   "printedSigner": "Printed signer name",
   "signedAt": "Signed at",
   "signatureMeaning": "Signature meaning",
-  "qaSignature": "QA approval is required for this replacement.",
-  "qaReason": "QA approval reason",
   "confirmedBy": "Confirmed by {{name}}, {{time}}, {{meaning}}",
   "unreadSourcePlate": "Record the source plate reading before adding an isolate.",
   "loadingSimpleTests": "Loading allowed simple tests",

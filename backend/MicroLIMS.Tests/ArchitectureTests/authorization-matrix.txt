@@ -872,6 +872,7 @@ SampleController.AssignTestAnalysts(Int32, AssignTestAnalystsRequest, Cancellati
 SampleController.AssignmentOptions(Int32, CancellationToken): SectionHead
 SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
+SampleController.GetChangeApproval(Int32, PostDecisionChangeKind, Nullable`1, PermissionService, SignatureRequestService, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.ReceiptLabs(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst

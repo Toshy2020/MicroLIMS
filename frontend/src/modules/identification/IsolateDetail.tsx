@@ -10,7 +10,7 @@ import { useTranslation } from "../../i18n";
 import type { OrganismOption } from "../../hooks/useOrganisms";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { identificationService, type AttemptDto, type IdentificationChoice, type IdentificationQueueItem } from "../../services/identificationService";
-import { getErrorMessage } from "../../utils/errorMessage";
+import { getErrorMessage, hasServerCode } from "../../utils/errorMessage";
 import { formatUtcDateTime } from "../../utils/formatDate";
 import { useRetentionRead } from "../retention/useRetentionRead";
 import { AttemptCard } from "./AttemptCard";
@@ -31,7 +31,7 @@ const ACCEPTING_CHOICES: IdentificationChoice[] = ["Accept", "GenusOnly", "NotId
 export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
   id: number; canRecord: boolean; queueItem?: IdentificationQueueItem; onClose: () => void;
 }) {
-  const { t } = useTranslation("identification");
+  const { t } = useTranslation(["identification", "signatureRequests"]);
   const { username } = useAuth();
   const [page, setPage] = useState(1);
   const [recording, setRecording] = useState(false);
@@ -226,7 +226,8 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
           meaningStatement={replaces ? replacementContext?.signatureMeaning ?? ""
             : signing.approve ? queueItem.signatureMeaning : queueItem.rejectSignatureMeaning}
           showComment commentRequired commentFieldRequired askBeforeDiscard onReload={reload}
-          reloadCodes={[REPLACEMENT_REQUIRED]}
+          reloadCodes={[REPLACEMENT_REQUIRED, "SignatureRequest.MeaningChanged"]}
+          warning={replaces && replacementContext?.qaApprovalRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
           blockedReason={blocked(signingAttempt.status === "AwaitingConfirmation" && !!signingAttempt.analystChoice,
             t("noLongerSignable"))}
           blockedAction={retryRead}
@@ -238,23 +239,33 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
           onCancel={() => setSigning(undefined)}
           onConfirm={async (password) => {
             const reason = comment.trim();
-            const outcome = await identificationService.confirm(signingAttempt.id, isolate.version, {
-              approve: signing.approve, password, comment: sectionHeadSigns ? null : reason,
-              attemptVersion: signingAttempt.version,
-              replacement: sectionHeadSigns ? {
-                sectionHeadUsername: (username?.trim() || sectionHeadUsername).trim(), password, reason,
-                sampleVersion: replacementContext?.sampleVersion ?? queueItem.sampleVersion
-              } : null
-            });
-            setSigning(undefined);
-            if (outcome.kind === "waiting") {
-              setWaitingRequest({
-                requestId: outcome.requestId,
-                requiredSigner: outcome.request.requiredSigner,
-                deliveryWarning: outcome.deliveryWarning
+            try {
+              const outcome = await identificationService.confirm(signingAttempt.id, isolate.version, {
+                approve: signing.approve, password, comment: sectionHeadSigns ? null : reason,
+                attemptVersion: signingAttempt.version,
+                replacement: sectionHeadSigns ? {
+                  sectionHeadUsername: (username?.trim() || sectionHeadUsername).trim(), password, reason,
+                  sampleVersion: replacementContext?.sampleVersion ?? queueItem.sampleVersion
+                } : null,
+                ...(replaces && replacementContext?.signatureMeaningCode
+                  ? { expectedMeaning: replacementContext.signatureMeaningCode }
+                  : {})
               });
+              setSigning(undefined);
+              if (outcome.kind === "waiting") {
+                setWaitingRequest({
+                  requestId: outcome.requestId,
+                  requiredSigner: outcome.request.requiredSigner,
+                  deliveryWarning: outcome.deliveryWarning
+                });
+              }
+              read.retry();
+            } catch (err) {
+              if (hasServerCode(err, "SignatureRequest.MeaningChanged")) {
+                read.retry();
+              }
+              throw err;
             }
-            read.retry();
           }} />
       )}
     </FloatingDialog>

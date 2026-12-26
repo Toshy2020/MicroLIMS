@@ -107,9 +107,14 @@ export const ReceiveService = {
     sectionId: number,
     reason: string,
     password: string,
-    version?: number
+    version?: number,
+    expectedMeaning?: string | null
   ): Promise<SignatureRequestOutcome<void>> {
-    const res = await apiClient.post(`/samples/${sampleId}/laboratories`, { sectionId, reason, password }, ifMatch(version));
+    const res = await apiClient.post(
+      `/samples/${sampleId}/laboratories`,
+      { sectionId, reason, password, ...(expectedMeaning ? { expectedMeaning } : {}) },
+      ifMatch(version)
+    );
     return toOutcome<void>(res);
   },
 
@@ -201,9 +206,14 @@ export const ReceiveService = {
     sampleId: number,
     reason: string,
     password: string,
-    version?: number
+    version?: number,
+    expectedMeaning?: string | null
   ): Promise<SignatureRequestOutcome<SampleRecord>> {
-    const res = await apiClient.post(`/samples/${sampleId}/void`, { reason, password }, ifMatch(version));
+    const res = await apiClient.post(
+      `/samples/${sampleId}/void`,
+      { reason, password, ...(expectedMeaning ? { expectedMeaning } : {}) },
+      ifMatch(version)
+    );
     return toOutcome<SampleRecord>(res);
   },
 

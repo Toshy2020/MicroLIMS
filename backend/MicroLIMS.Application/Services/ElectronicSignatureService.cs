@@ -123,6 +123,7 @@ public class ElectronicSignatureService : IElectronicSignatureService
         {
             ReviewEntityTypes.Sample => _db.SignaturesOfSample(entityId),
             nameof(IdentificationAttempt) => _db.SignaturesOfAttempt(entityId),
+            nameof(MonitoringOccurrence) or nameof(MonitoringDeviation) => _db.SignaturesOfTarget(entityType, entityId),
             _ => _db.ElectronicSignatures.Where(s => s.EntityType == entityType && s.EntityId == entityId)
         })
             .OrderBy(s => s.SignedAt)

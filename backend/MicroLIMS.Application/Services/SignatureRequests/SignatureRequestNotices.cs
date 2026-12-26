@@ -35,14 +35,20 @@ public static class SignatureRequestNotices
     }
 
     // Every waiting request about a sample: void, customer, laboratory and identity replacements.
+    // Identity replacements belonging to a section outside readableSectionIds are left out.
     public static async Task<ILookup<int, PendingSignatureRequest>> BySampleAsync(
-        IMicroLimsDbContext db, int[] sampleIds, CancellationToken ct = default)
+        IMicroLimsDbContext db, int[] sampleIds, CancellationToken ct = default,
+        IReadOnlyCollection<int>? readableSectionIds = null)
     {
+        var sectionArray = readableSectionIds?.ToArray();
         var rows = sampleIds.Length == 0 ? [] : await (
             from request in db.SignatureRequests.AsNoTracking()
             join user in db.Users.AsNoTracking() on request.RequestedByUserId equals user.Id
             where request.Status == SignatureRequestStatus.Waiting
                 && request.SampleId != null && sampleIds.Contains(request.SampleId.Value)
+                && (request.Kind != SignatureRequestKind.IdentificationReplacement
+                    || sectionArray == null
+                    || (request.SectionId != null && sectionArray.Contains(request.SectionId.Value)))
             orderby request.RequestedAtUtc, request.Id
             select new
             {

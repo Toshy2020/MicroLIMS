@@ -114,8 +114,6 @@
   "printedSigner": "الاسم المطبوع للموقّع",
   "signedAt": "وقت التوقيع",
   "signatureMeaning": "معنى التوقيع",
-  "qaSignature": "يلزم اعتماد ضمان الجودة (QA) لهذا الاستبدال.",
-  "qaReason": "سبب اعتماد ضمان الجودة (QA)",
   "confirmedBy": "أكّده {{name}}، {{time}}، {{meaning}}",
   "unreadSourcePlate": "سجّل قراءة طبق المصدر قبل إضافة عزلة.",
   "loadingSimpleTests": "جارٍ تحميل الاختبارات البسيطة المسموح بها",

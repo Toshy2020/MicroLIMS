@@ -139,9 +139,14 @@ export const publicApiService = {
     id: number,
     version: number | undefined,
     customerId: number | null,
-    reason: string
+    reason: string,
+    expectedQaRequired?: boolean | null
   ): Promise<SignatureRequestOutcome<{ sampleId: number; customerId: number | null; version: number }>> => {
-    const res = await apiClient.put(`/samples/${id}/customer`, { customerId, reason }, ifMatch(version));
+    const res = await apiClient.put(
+      `/samples/${id}/customer`,
+      { customerId, reason, ...(expectedQaRequired !== undefined && expectedQaRequired !== null ? { expectedQaRequired } : {}) },
+      ifMatch(version)
+    );
     return toOutcome<{ sampleId: number; customerId: number | null; version: number }>(res);
   },
   subscriptions: (id: number, afterId: number, signal: AbortSignal) =>

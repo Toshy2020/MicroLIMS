@@ -133,8 +133,7 @@
     "back": "Back",
     "cancel": "Cancel",
     "close": "Close",
-    "addAnyway": "Add anyway",
-    "secondSignerHint": "A different person who is allowed to approve monitoring plan changes signs as well."
+    "addAnyway": "Add anyway"
   },
   "errors": {
     "loadPlan": "Could not load the monitoring plan.",

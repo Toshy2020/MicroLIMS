@@ -342,8 +342,9 @@ public class SampleCorrectionService
         string password,
         int actingUserId,
         string? ipAddress,
-        CancellationToken ct = default) =>
-        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, ct), ct);
+        CancellationToken ct = default,
+        string? expectedMeaning = null) =>
+        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, ct, expectedMeaning), ct);
 
     private async Task<SampleVoidOutcome> VoidCoreAsync(
         int sampleId,
@@ -351,7 +352,8 @@ public class SampleCorrectionService
         string password,
         int actingUserId,
         string? ipAddress,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? expectedMeaning = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
@@ -373,6 +375,9 @@ public class SampleCorrectionService
         _db.CurrentUserId = actingUserId;
         var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
             _db, sample.Id, PostDecisionChangeKind.Void, null, ct);
+        PostDecisionCorrectionGate.EnsureExpectedMeaning(
+            expectedMeaning,
+            qaRequired ? SignatureMeaning.SampleVoidRequested : SignatureMeaning.SampleVoided);
 
         if (qaRequired)
         {

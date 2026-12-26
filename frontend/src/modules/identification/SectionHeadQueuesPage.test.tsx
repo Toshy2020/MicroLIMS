@@ -107,6 +107,7 @@ it("submits replacement with own Section Head signature only and shows Sent for 
   });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Confirm choice");
+  expect(await screen.findByText(/QA approval is required\. Nothing changes until QA signs on their own screen\./)).toBeTruthy();
   expect(screen.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
   expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
@@ -121,6 +122,43 @@ it("submits replacement with own Section Head signature only and shows Sent for 
   });
   expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
   expect(screen.getByText("Message 2 may already have been sent.")).toBeTruthy();
+});
+
+it("sends expectedMeaning when server provides signatureMeaningCode on identity replacement", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("microlims_username", "head.user");
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
+  vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(
+    {
+      signatureRequired: true,
+      qaApprovalRequired: true,
+      sampleVersion: 91,
+      signatureMeaningCode: "IdentificationReplacementRequested",
+      signatureMeaning: "I request replacing the final identity of this isolate. It takes effect only after QA signs."
+    },
+    13
+  ));
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({
+    kind: "waiting",
+    requestId: 89,
+    deliveryWarning: null,
+    request: {
+      id: 89, version: 1, kind: "IdentificationReplacement", status: "Waiting", requiredSigner: "Qa"
+    } as import("../../services/signatureRequestService").SignatureRequestDto
+  });
+  renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
+  await openConfirmation(user, "Confirm choice");
+  expect(await screen.findByText("I request replacing the final identity of this isolate. It takes effect only after QA signs.")).toBeTruthy();
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
+  await user.type(screen.getByLabelText(/^Password/), "head password");
+  await user.click(screen.getByRole("button", { name: "Sign" }));
+  expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
+    approve: true, password: "head password", comment: null, attemptVersion: 24,
+    replacement: {
+      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91
+    },
+    expectedMeaning: "IdentificationReplacementRequested"
+  });
 });
 
 it("saves a name mapping, shows the mapped organism by name, and saves and deletes thresholds", async () => {

@@ -32,10 +32,12 @@ public class SignaturesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetTrail([FromQuery] string entityType, [FromQuery] int entityId)
     {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0", CultureInfo.InvariantCulture);
         // A request's signatures are shown to whoever may see the request itself (refuses everyone else).
         if (entityType == nameof(SignatureRequest))
-            await _requests.GetByIdAsync(entityId,
-                int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0", CultureInfo.InvariantCulture));
+            await _requests.GetByIdAsync(entityId, userId);
+        else if (entityType == nameof(MicroLIMS.Domain.Entities.Identification.IdentificationAttempt))
+            await _requests.EnsureCanReadAttemptTrailAsync(entityId, userId);
         return Ok(ApiResponse<object>.Ok(await _signatures.GetTrailAsync(entityType, entityId)));
     }
 }

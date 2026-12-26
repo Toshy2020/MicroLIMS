@@ -39,9 +39,9 @@ public record AssignAnalystRequest(int? AnalystUserId, string? Reason);
 
 public record AssignTestAnalystsRequest(List<TestAnalystAssignment> Assignments, string? Reason);
 
-public record VoidSampleRequest(string Reason, string Password);
+public record VoidSampleRequest(string Reason, string Password, string? ExpectedMeaning = null);
 
-public record AddLaboratoryRequest(int SectionId, string Password, string Reason);
+public record AddLaboratoryRequest(int SectionId, string Password, string Reason, string? ExpectedMeaning = null);
 
 public record SelectSampleTestsRequest(List<string> TestCodes, string Password, string? Comment);
 
@@ -175,13 +175,41 @@ public class SampleController : ControllerBase
         return Ok(ApiResponse<object>.Ok(sample));
     }
 
+    [HttpGet("{id}/change-approval")]
+    public async Task<IActionResult> GetChangeApproval(
+        int id,
+        [FromQuery] PostDecisionChangeKind kind,
+        [FromQuery] int? sectionId,
+        [FromServices] PermissionService permissions,
+        [FromServices] MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService signatureRequests,
+        CancellationToken ct = default)
+    {
+        var requiredPermission = kind switch
+        {
+            PostDecisionChangeKind.Void or PostDecisionChangeKind.CustomerChange => PermissionConstants.SamplesCorrect,
+            PostDecisionChangeKind.Reopen => PermissionConstants.SamplesReceive,
+            PostDecisionChangeKind.IdentificationChange => PermissionConstants.IdentificationConfirm,
+            _ => PermissionConstants.SamplesCorrect
+        };
+        if (!await permissions.UserHasPermissionAsync(CurrentUserId, requiredPermission, ct))
+            return Forbid();
+        if (kind == PostDecisionChangeKind.IdentificationChange && sectionId is int sid)
+            await _scopeService.EnsureSectionsAccessAsync(CurrentUserId, [sid], ct);
+        else
+            await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
+
+        return Ok(ApiResponse<object>.Ok(
+            await signatureRequests.GetSampleChangeApprovalPreviewAsync(id, kind, sectionId, ct)));
+    }
+
     [HttpPost("{id}/void")]
     [Authorize(Policy = PermissionConstants.SamplesCorrect)]
     public async Task<IActionResult> Void(int id, [FromBody] VoidSampleRequest request, CancellationToken ct = default)
     {
         await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
         var outcome = await _correctionService.VoidAsync(
-            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct,
+            request.ExpectedMeaning);
         if (outcome.Waiting)
         {
             return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
@@ -220,7 +248,7 @@ public class SampleController : ControllerBase
     public async Task<IActionResult> AddLaboratory(int id, AddLaboratoryRequest request, CancellationToken ct = default)
     {
         var outcome = await _addLaboratory.AddAsync(id, request.SectionId, CurrentUserId, request.Password, request.Reason,
-            HttpContext.Connection.RemoteIpAddress?.ToString(), ct);
+            HttpContext.Connection.RemoteIpAddress?.ToString(), ct, request.ExpectedMeaning);
         if (outcome.Waiting)
         {
             return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new

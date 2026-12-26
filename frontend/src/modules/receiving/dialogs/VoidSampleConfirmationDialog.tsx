@@ -19,7 +19,9 @@ import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
+import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
+import { hasServerCode } from "../../../utils/errorMessage";
 
 interface Props {
   open: boolean;
@@ -29,12 +31,9 @@ interface Props {
   onWaiting?: () => void;
 }
 
-// The statement the backend records for SignatureMeaning.SampleVoided.
-const MEANING_STATEMENT = "I void this sample record; it is struck from the register.";
-
 export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation(["receiving", "common"]);
+  const { t } = useTranslation(["receiving", "common", "signatureRequests"]);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -44,6 +43,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
     deliveryWarning: string | null;
   } | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const approval = useSampleChangeApproval(open, sample?.sampleId, "Void");
 
   if (!sample) return null;
 
@@ -58,19 +58,32 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
   // A failed signature or a refusal is thrown back to the signature dialog,
   // which shows the server's message and stays open.
   const handleSign = async (password: string) => {
-    const outcome = await ReceiveService.voidSample(sample.sampleId, reason.trim(), password, sample.version);
-    setSigning(false);
-    setReason("");
-    if (outcome.kind === "waiting") {
-      setWaitingRequest({
-        requestId: outcome.requestId,
-        requiredSigner: outcome.request.requiredSigner,
-        deliveryWarning: outcome.deliveryWarning
-      });
-      onWaiting?.();
-      return;
+    try {
+      const outcome = await ReceiveService.voidSample(
+        sample.sampleId,
+        reason.trim(),
+        password,
+        sample.version,
+        approval.preview?.meaning
+      );
+      setSigning(false);
+      setReason("");
+      if (outcome.kind === "waiting") {
+        setWaitingRequest({
+          requestId: outcome.requestId,
+          requiredSigner: outcome.request.requiredSigner,
+          deliveryWarning: outcome.deliveryWarning
+        });
+        onWaiting?.();
+        return;
+      }
+      onSuccess();
+    } catch (err) {
+      if (hasServerCode(err, "SignatureRequest.MeaningChanged")) {
+        approval.reload();
+      }
+      throw err;
     }
-    onSuccess();
   };
 
   const handleCancel = () => {
@@ -157,7 +170,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
             </Button>
             <Button
               onClick={handleConfirm}
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || approval.loading || approval.error || !approval.preview?.meaningText?.trim()}
               variant="contained"
               color="error"
               startIcon={<BlockOutlinedIcon />}
@@ -172,6 +185,22 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
           </>
         }
       >
+        {approval.error && (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={approval.reload}>{t("signatureRequests:retry")}</Button>}
+          >
+            {t("signatureRequests:approvalPreviewFailed")}
+          </Alert>
+        )}
+
+        {approval.preview?.qaRequired && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("signatureRequests:qaRequiredNotice")}
+          </Alert>
+        )}
+
         <Alert
           severity="warning"
           icon={<WarningAmberOutlinedIcon />}
@@ -268,8 +297,16 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
 
       <SignatureDialog
         open={signing}
-        meaningStatement={MEANING_STATEMENT}
-        meaningStatementTranslation={t("voidSample.signatureMeaning")}
+        meaningStatement={approval.preview?.meaningText ?? ""}
+        meaningStatementTranslation={approval.preview?.qaRequired ? undefined : t("voidSample.signatureMeaning")}
+        meaningStatus={
+          approval.loading || approval.error
+            ? { loading: approval.loading, onRetry: approval.reload }
+            : undefined
+        }
+        warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
+        reloadCodes={["SignatureRequest.MeaningChanged"]}
+        onReload={approval.reload}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

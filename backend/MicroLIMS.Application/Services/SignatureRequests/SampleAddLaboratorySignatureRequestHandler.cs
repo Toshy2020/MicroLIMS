@@ -33,10 +33,21 @@ public sealed class SampleAddLaboratorySignatureRequestHandler(
 
     public async Task<string?> CheckCurrentAsync(SignatureRequest request, CancellationToken ct)
     {
-        var version = await CurrentSampleVersionAsync(request.SampleId!.Value, ct);
-        return version == request.ExpectedVersion
-            ? null
-            : $"The sample changed after this request was submitted (expected v{request.ExpectedVersion}, now v{version}).";
+        var sampleId = request.SampleId!.Value;
+        var version = await CurrentSampleVersionAsync(sampleId, ct);
+        if (version != request.ExpectedVersion)
+            return $"The sample changed after this request was submitted (expected v{request.ExpectedVersion}, now v{version}).";
+
+        // What the requester signed for is what is added: a changed test list needs a new request (Outdated + restore holds).
+        var sectionId = request.SectionId!.Value;
+        var sample = await AddLaboratoryService.LoadAsync(db, sampleId, ct);
+        var tests = await AddLaboratoryService.CheckAddAsync(db, sample, sectionId, ct);
+        var requested = JsonSerializer.Deserialize<AddLaboratoryPayload>(request.ProposedPayloadJson)
+            ?? throw new JsonException("The add-laboratory request has no payload.");
+        if (!requested.TestCodes.ToHashSet(StringComparer.Ordinal).SetEquals(tests))
+            return "The item's tests for this laboratory changed after this request was submitted; submit a new request.";
+
+        return null;
     }
 
     public async Task<long?> GetSampleVersionForSecondSignatureAsync(SignatureRequest request, CancellationToken ct) =>
@@ -53,13 +64,6 @@ public sealed class SampleAddLaboratorySignatureRequestHandler(
         var sectionId = request.SectionId!.Value;
         var sample = await AddLaboratoryService.LoadAsync(db, request.SampleId!.Value, ct);
         var tests = await AddLaboratoryService.CheckAddAsync(db, sample, sectionId, ct);
-
-        // What the requester signed for is what is added: a changed test list needs a new request.
-        var requested = JsonSerializer.Deserialize<AddLaboratoryPayload>(request.ProposedPayloadJson)
-            ?? throw new JsonException("The add-laboratory request has no payload.");
-        if (!requested.TestCodes.ToHashSet(StringComparer.Ordinal).SetEquals(tests))
-            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException(
-                "The item's tests for this laboratory changed after this request was submitted; withdraw it and submit a new one.");
 
         // db.CurrentUserId is the requester here (SignatureRequestService.SignAsync), who is recorded as adding it.
         await ReviewEventLog.LogAsync(db, ReviewEntityTypes.Sample, sample.Id, request.RequestedByUserId,

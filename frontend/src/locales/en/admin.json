@@ -4,7 +4,6 @@
     "retryMeaning": "Load the statement again",
     "signer": "Signer",
     "signingPassword": "Your signing password",
-    "otherSigner": "A different, authorised QA person must sign here personally. That person types their own username and password.",
     "message": "Message",
     "messageNumber": "Message {{id}}",
     "attemptCount": "Attempts: {{n}}",

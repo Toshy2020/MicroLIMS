@@ -11,6 +11,20 @@ import type { SampleRecord } from "../types/receivingTypes";
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: { voidSample: vi.fn() }
 }));
+vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../services/signatureRequestService")>();
+  return {
+    ...actual,
+    signatureRequestService: {
+      ...actual.signatureRequestService,
+      getSampleChangeApproval: vi.fn().mockResolvedValue({
+        qaRequired: false,
+        meaning: "SampleVoided",
+        meaningText: "I void this sample record; it is struck from the register."
+      })
+    }
+  };
+});
 
 afterEach(async () => {
   cleanup();
@@ -79,7 +93,7 @@ describe("VoidSampleConfirmationDialog", () => {
     await user.type(within(sigDialog).getByLabelText(/^كلمة المرور/), "pw-1");
     await user.click(within(sigDialog).getByRole("button", { name: "توقيع" }));
 
-    await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenCalledWith(7, "Duplicate entry", "pw-1", undefined));
+    await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenCalledWith(7, "Duplicate entry", "pw-1", undefined, "SampleVoided"));
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });

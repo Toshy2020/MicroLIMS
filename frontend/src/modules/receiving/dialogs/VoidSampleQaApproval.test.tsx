@@ -2,14 +2,25 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { AxiosError, AxiosHeaders } from "axios";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
-import type { SignatureRequestDto } from "../../../services/signatureRequestService";
+import { signatureRequestService, type SignatureRequestDto } from "../../../services/signatureRequestService";
 import { ReceiveService } from "../services/ReceiveService";
 import { VoidSampleConfirmationDialog } from "./VoidSampleConfirmationDialog";
 import type { SampleRecord } from "../types/receivingTypes";
 
 vi.mock("../services/ReceiveService", () => ({ ReceiveService: { voidSample: vi.fn() } }));
+vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../services/signatureRequestService")>();
+  return {
+    ...actual,
+    signatureRequestService: {
+      ...actual.signatureRequestService,
+      getSampleChangeApproval: vi.fn()
+    }
+  };
+});
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 const waitingDto = {
@@ -25,6 +36,11 @@ it("shows Sent for signature (never calls onSuccess) when void returns 202 Waiti
   const sample = {
     sampleId: 7, version: 12, referenceNumber: "RM-7", displayName: "Receipt", category: "RawMaterial", batchNumber: "B1",
   } as SampleRecord;
+  vi.mocked(signatureRequestService.getSampleChangeApproval).mockResolvedValue({
+    qaRequired: true,
+    meaning: "SampleVoidRequested",
+    meaningText: "I request voiding this sample. It takes effect only after QA signs."
+  });
   vi.mocked(ReceiveService.voidSample).mockResolvedValueOnce({
     kind: "waiting",
     requestId: 31,
@@ -37,19 +53,71 @@ it("shows Sent for signature (never calls onSuccess) when void returns 202 Waiti
     <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={onSuccess} onWaiting={onWaiting} />
   </AuthProvider></MemoryRouter></PinnedLightTheme>);
 
+  expect(await screen.findByText(/QA approval is required\. Nothing changes until QA signs on their own screen\./)).toBeTruthy();
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
   await user.type(reason, "Duplicate");
   await user.click(screen.getByRole("button", { name: "Sign & Void" }));
   const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  expect(signature.getByText("I request voiding this sample. It takes effect only after QA signs.")).toBeTruthy();
   expect(signature.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(signature.getByLabelText(/Password/), "actor-password");
   await user.click(signature.getByRole("button", { name: "Sign" }));
 
-  await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenCalledWith(7, "Duplicate", "actor-password", 12));
+  await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenCalledWith(7, "Duplicate", "actor-password", 12, "SampleVoidRequested"));
   expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
   expect(screen.getByText("Message 4 was sending.")).toBeTruthy();
   expect(screen.getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/signature-requests/31");
   expect(onSuccess).not.toHaveBeenCalled();
   expect(onWaiting).toHaveBeenCalledTimes(1);
+});
+
+it("reloads sentence and keeps reason when server returns SignatureRequest.MeaningChanged", async () => {
+  const user = userEvent.setup();
+  const sample = {
+    sampleId: 7, version: 12, referenceNumber: "RM-7", displayName: "Receipt", category: "RawMaterial", batchNumber: "B1",
+  } as SampleRecord;
+  vi.mocked(signatureRequestService.getSampleChangeApproval)
+    .mockResolvedValueOnce({
+      qaRequired: false,
+      meaning: "SampleVoided",
+      meaningText: "I void this sample record; it is struck from the register."
+    })
+    .mockResolvedValueOnce({
+      qaRequired: true,
+      meaning: "SampleVoidRequested",
+      meaningText: "I request voiding this sample. It takes effect only after QA signs."
+    });
+  const err = new AxiosError("Meaning changed", undefined, undefined, undefined, {
+    status: 400,
+    statusText: "Bad Request",
+    headers: new AxiosHeaders(),
+    config: { headers: new AxiosHeaders() },
+    data: {
+      message: "The sample changed while this window was open.",
+      errorDetails: [{ code: "SignatureRequest.MeaningChanged" }]
+    }
+  });
+  vi.mocked(ReceiveService.voidSample).mockRejectedValueOnce(err);
+
+  render(<PinnedLightTheme><MemoryRouter><AuthProvider>
+    <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={vi.fn()} />
+  </AuthProvider></MemoryRouter></PinnedLightTheme>);
+
+  const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
+  expect(screen.queryByText(/QA approval is required/)).toBeNull();
+  await user.type(reason, "Keep this reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & Void" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign & Void" }));
+
+  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  expect(signature.getByText("I void this sample record; it is struck from the register.")).toBeTruthy();
+  await user.type(signature.getByLabelText(/Password/), "actor-password");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+
+  expect(await signature.findByText("The sample changed while this window was open.")).toBeTruthy();
+  expect(await signature.findByText("I request voiding this sample. It takes effect only after QA signs.")).toBeTruthy();
+  await user.click(signature.getByRole("button", { name: "Cancel" }));
+  expect((await screen.findByRole("textbox", { name: /Reason for Voiding/ }) as HTMLTextAreaElement).value).toBe("Keep this reason");
 });

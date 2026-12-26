@@ -103,5 +103,7 @@
     "refused": "Request refused. The record was not changed.",
     "withdrawn": "Request withdrawn. The record was not changed."
   },
-  "noChanges": "No change details were returned by the server."
+  "noChanges": "No change details were returned by the server.",
+  "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
+  "approvalPreviewFailed": "Could not check whether QA approval is required."
 }

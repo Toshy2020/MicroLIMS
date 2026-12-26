@@ -1,5 +1,6 @@
 import { apiClient, ifMatch } from "./apiClient";
 import type { ApiResponse } from "./apiTypes";
+import { toOutcome, type PendingSignatureRequest, type SignatureRequestOutcome } from "./signatureRequestService";
 
 export interface OpenIdentification {
   sampleId: number;
@@ -117,7 +118,6 @@ export interface IdentityReplacement {
   password: string;
   reason: string;
   sampleVersion: number | null;
-  qaApproval: { qaUsername: string; qaPassword: string; reason: string } | null;
 }
 
 export interface KitDetails {
@@ -178,6 +178,7 @@ export interface IsolateDetails {
     signatureMeaning: string;
   };
   sampleQaApprovals?: QaApprovalManifestation[];
+  waitingRequests?: PendingSignatureRequest[];
 }
 
 export type SimpleTestType = "Gram" | "Catalase" | "Oxidase" | "Coagulase";
@@ -232,8 +233,9 @@ export const identificationService = {
   },
   async confirm(id: number, version: number, request: {
     approve: boolean; password: string; comment: string | null; attemptVersion: number; replacement: IdentityReplacement | null;
-  }) {
-    await apiClient.post(`/identification/attempts/${id}/confirm`, request, ifMatch(version));
+  }): Promise<SignatureRequestOutcome<void>> {
+    const res = await apiClient.post(`/identification/attempts/${id}/confirm`, request, ifMatch(version));
+    return toOutcome<void>(res);
   },
   async listForLocation(id: number, page: number, pageSize: number, signal?: AbortSignal) {
     const response = await apiClient.get<ApiResponse<IsolateDto[]>>(`/identification/sample-locations/${id}/isolates`, {

@@ -630,6 +630,21 @@ function SampleRegisterTableInner({
               <Ltr>{sample.referenceNumber}</Ltr>
             </Typography>
             <SampleStabilityChip stability={sample.stability} />
+            {sample.waitingRequests && sample.waitingRequests.length > 0 && (
+              <Tooltip
+                title={sample.waitingRequests
+                  .map((r) => `${r.requestedBy} · ${formatDateTimeWithTimeZone(r.requestedAtUtc, { timeZone: "UTC" })}`)
+                  .join(" | ")}
+              >
+                <Chip
+                  size="small"
+                  color="info"
+                  variant="outlined"
+                  label={t("register.nextAction.waitingForQa")}
+                  sx={{ height: 20, fontSize: 12, fontWeight: 700 }}
+                />
+              </Tooltip>
+            )}
             {isNested && (
               <Chip
                 size="small"

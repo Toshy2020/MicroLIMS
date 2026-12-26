@@ -14,11 +14,11 @@ describe("SignatureDialog in English", () => {
     localStorage.setItem("microlims_username", "head");
     render(
       <PinnedLightTheme><MemoryRouter><AuthProvider>
-        <SignatureDialog open requireSecondSigner meaningStatement="I approve." meaningStatementTranslation="أوافق." onCancel={() => {}} onConfirm={async () => {}} />
+        <SignatureDialog open meaningStatement="I approve." meaningStatementTranslation="أوافق." onCancel={() => {}} onConfirm={async () => {}} />
       </AuthProvider></MemoryRouter></PinnedLightTheme>
     );
     expect(screen.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
-    expect(screen.getByLabelText(/^Second signer password/).getAttribute("autocomplete")).toBe("off");
+    expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
     expect(screen.getByText("I approve.")).toBeTruthy();
     expect(screen.queryByText("أوافق.")).toBeNull();
     expect(screen.queryByText("The English statement is recorded.")).toBeNull();

@@ -264,6 +264,7 @@ export function ReceivingPage() {
           open={Boolean(voidingSample)}
           sample={voidingSample}
           onClose={() => setVoidingSample(null)}
+          onWaiting={() => { void loadRecords(); }}
           onSuccess={() => {
             setVoidingSample(null);
             setNotification({ text: t("toast.voided"), severity: "success" });
@@ -273,6 +274,7 @@ export function ReceivingPage() {
       )}
 
       {canCorrect && changingCustomer && <ChangeCustomerDialog sample={changingCustomer}
+        onWaiting={() => { void loadRecords(); }}
         onClose={() => setChangingCustomer(null)} onSaved={() => { setChangingCustomer(null); void loadRecords(); }} />}
 
       {canReceive && (
@@ -280,6 +282,7 @@ export function ReceivingPage() {
           open={Boolean(addingLabSample)}
           sample={addingLabSample}
           onClose={() => setAddingLabSample(null)}
+          onWaiting={() => { void loadRecords(); }}
           onSuccess={() => {
             setAddingLabSample(null);
             setNotification({ text: t("toast.labAdded"), severity: "success" });

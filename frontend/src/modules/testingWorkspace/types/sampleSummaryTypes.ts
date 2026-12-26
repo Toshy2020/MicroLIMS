@@ -265,8 +265,9 @@ export type OverallSampleStatus =
   | "Cancelled";
 
 export interface SampleSummary {
-  // Replacements of a final identity waiting for a Section Head; the signing windows warn, never block.
-  pendingReplacements?: { sectionId: number; isolateNumber: string }[];
+  // Replacements of a final identity waiting for a Section Head or QA; the signing windows warn, never block.
+  pendingReplacements?: { sectionId: number; isolateNumber: string; waitingForQa?: boolean }[];
+  waitingRequests?: import("../../../services/signatureRequestService").PendingSignatureRequest[];
   reviewSignature?: SampleSignatureMeaning;
   decisionSignatures?: Partial<Record<SampleApprovalDecision, SampleSignatureMeaning>>;
   stability?: import("../../../services/stabilityService").SampleStability | null;

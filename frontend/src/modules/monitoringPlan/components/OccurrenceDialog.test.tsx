@@ -39,7 +39,7 @@ describe("OccurrenceDialog", () => {
     startNewLabsSession();
     vi.mocked(getSignatureMeanings).mockResolvedValue({
       MonitoringOccurrenceSkipped: "Monitoring occurrence skipped",
-      MonitoringOccurrenceWindowChanged: "Monitoring occurrence window changed"
+      MonitoringOccurrenceWindowChangeRequested: "Monitoring occurrence window change requested"
     } as SignatureMeaningCatalogue);
     vi.mocked(MonitoringPlanService.getDetail).mockResolvedValue(detail);
   });
@@ -94,7 +94,7 @@ describe("OccurrenceDialog", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Shift window for maintenance");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Monitoring occurrence window changed")).closest('[role="alert"]')).toBeTruthy();
+    expect((await screen.findByText("Monitoring occurrence window change requested")).closest('[role="alert"]')).toBeTruthy();
     expect(screen.getByText(/I am changing the window of SP 206 \(Week 43, 2026\)/)).toBeTruthy();
   });
 

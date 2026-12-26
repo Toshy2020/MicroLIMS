@@ -107,27 +107,24 @@ describe("Shared dialogs current-behaviour characterisation (G62)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("SignatureDialog sends password and optional second signer payload unchanged", async () => {
+  it("SignatureDialog sends own password payload", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(
       <SignatureDialog
         open
         meaningStatement="I approve this test record."
-        requireSecondSigner
         onCancel={vi.fn()}
         onConfirm={onConfirm}
       />
     );
 
     await user.type(screen.getByLabelText(/^Password/), "secret-1");
-    await user.type(screen.getByLabelText(/^Second signer username/), " reviewer ");
-    await user.type(screen.getByLabelText(/^Second signer password/), "secret-2");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => {
       expect(onConfirm).toHaveBeenCalledTimes(1);
-      expect(onConfirm).toHaveBeenCalledWith("secret-1", { username: "reviewer", password: "secret-2" });
+      expect(onConfirm).toHaveBeenCalledWith("secret-1");
     });
   });
 

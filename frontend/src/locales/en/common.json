@@ -735,6 +735,7 @@
     "Unresolved": "Unresolved",
     "RequiresReview": "RequiresReview",
     "Withdrawn": "Withdrawn",
+    "Outdated": "Outdated",
     "ExpiringSoon": "Expiring Soon",
     "NotQualified": "Not Qualified",
     "Signed": "Signed",

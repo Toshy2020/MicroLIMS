@@ -1,4 +1,5 @@
 import { apiClient } from "../../../services/apiClient";
+import { toOutcome, type SignatureRequestDto, type SignatureRequestOutcome } from "../../../services/signatureRequestService";
 import type {
   CoverageReport,
   Deviation,
@@ -101,8 +102,12 @@ export const MonitoringPlanService = {
   skip: (id: number, version: number, body: { reason: string; password: string }) =>
     apiClient.post(`${BASE}/${id}/skip`, body, ifMatch(version)).then((r) => r.data.data as OccurrenceSummary),
 
-  changeWindow: (id: number, version: number, body: SignedChange & { newTargetDate: string | null; newWindowEnd: string }) =>
-    apiClient.post(`${BASE}/${id}/change-window`, body, ifMatch(version)).then((r) => r.data.data as OccurrenceSummary)
+  changeWindow: (
+    id: number,
+    version: number,
+    body: SignedChange & { newTargetDate: string | null; newWindowEnd: string }
+  ): Promise<SignatureRequestOutcome<SignatureRequestDto>> =>
+    apiClient.post(`${BASE}/${id}/change-window`, body, ifMatch(version)).then((r) => toOutcome<SignatureRequestDto>(r))
 };
 
 export const MonitoringDeviationApi = {
@@ -111,8 +116,14 @@ export const MonitoringDeviationApi = {
 
   scan: () => apiClient.post("/monitoring-deviations/scan").then((r) => r.data.data as DeviationScan),
 
-  close: (deviationIds: number[], closure: DeviationClosure, body: SignedChange) =>
-    apiClient.post("/monitoring-deviations/close", { deviationIds, closure, ...body }).then((r) => r.data.data as number)
+  close: (
+    deviationIds: number[],
+    closure: DeviationClosure,
+    body: SignedChange
+  ): Promise<SignatureRequestOutcome<SignatureRequestDto>> =>
+    apiClient
+      .post("/monitoring-deviations/close", { deviationIds, closure, ...body })
+      .then((r) => toOutcome<SignatureRequestDto>(r))
 };
 
 export type { Deviation };

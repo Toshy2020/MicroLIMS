@@ -34,6 +34,10 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
     case "StabilityPull":
       return t.stabilityProtocolId == null ? "/stability/studies"
         : buildWorkspaceUrl(`/stability/studies/${t.stabilityProtocolId}`, { pull: t.stabilityPullId });
+    case "signature-request":
+      return t.signatureRequestId != null
+        ? `/signature-requests/${t.signatureRequestId}`
+        : "/signature-requests";
     case "identification-queue":
       return "/identification/queues";
     case "Identification":
@@ -127,6 +131,8 @@ export function routeForGroup(groupKey: string, lab?: string): string {
       return "/laboratory-configuration/media";
     case "competency":
       return "/competency/my";
+    case "signatureRequests":
+      return "/signature-requests";
     default:
       return "/receiving-testing";
   }

@@ -71,7 +71,7 @@ it.each([
     expect(fields().getByText("Configured Chemistry Reviewer")).toBeInstanceOf(HTMLElement);
   }
   await user.click(sign());
-  expect(confirm.mock.calls).toEqual([["  ", undefined]]);
+  expect(confirm.mock.calls).toEqual([["  "]]);
 });
 
 it("gates on trimmed controlled text, keeps it on refusal, and clears only local state on retry and cancel", async () => {
@@ -87,14 +87,11 @@ it("gates on trimmed controlled text, keeps it on refusal, and clears only local
   const cancel = vi.fn();
   function Host() {
     const [comment, setComment] = useState(" ");
-    const [reason, setReason] = useState(" ");
     const [open, setOpen] = useState(false);
     return <>
       <button onClick={() => setOpen(true)}>Open signing</button>
       <SignatureDialog open={open} focusCancel meaningStatement="I close this deviation." showComment commentRequired
         commentLabel="Decision comment" comment={comment} onCommentChange={setComment}
-        requireSecondSigner secondSignerHint="Independent QA required"
-        secondSignerReason={{ label: "QA reason", value: reason, onChange: setReason }}
         onCancel={() => { cancel(); setOpen(false); }} onConfirm={confirm} />
     </>;
   }
@@ -102,75 +99,42 @@ it("gates on trimmed controlled text, keeps it on refusal, and clears only local
   await user.click(screen.getByRole("button", { name: "Open signing" }));
   await waitFor(() => expect(document.activeElement).toBe(fields().getByRole("button", { name: "Cancel" })));
   const comment = () => fields().getByRole("textbox", { name: "Decision comment" });
-  const reason = () => fields().getByRole("textbox", { name: "QA reason" });
-  const username = () => fields().getByRole("textbox", { name: "Second signer username" });
   const password = () => fields().getByLabelText(/^Password/);
-  const secondPassword = () => fields().getByLabelText(/^Second signer password/);
-  expect(fields().getByText("Independent QA required")).toBeInstanceOf(HTMLElement);
+  expect(fields().queryByRole("textbox", { name: "Second signer username" })).toBeNull();
+  expect(fields().queryByLabelText(/^Second signer password/)).toBeNull();
   expect(comment()).toHaveProperty("required", false);
-  expect(reason()).toHaveProperty("required", true);
-  expect(username()).toHaveProperty("required", true);
-  expect(secondPassword()).toHaveProperty("required", true);
-  expect(username().getAttribute("autocomplete")).toBe("off");
-  expect(secondPassword().getAttribute("autocomplete")).toBe("off");
-  await user.type(username(), " actor ");
   await user.type(password(), " first ");
-  await user.click(secondPassword());
-  await user.paste(" second ");
   await user.type(comment(), "c");
-  await user.type(reason(), "r");
   expect(sign()).toHaveProperty("disabled", false);
-  // Passwords are checked for presence. Whitespace alone is passed through.
-  for (const [label, field, invalid, valid] of [
-    ["Second username", username, " ", "a"], ["Second password", secondPassword, "", " "],
-    ["Comment", comment, " ", "c"], ["QA reason", reason, " ", "r"],
-  ] as const) {
-    await user.clear(field());
-    if (invalid) await user.type(field(), invalid);
-    expect(sign(), label).toHaveProperty("disabled", true);
-    await user.type(secondPassword(), "{Enter}");
-    expect(confirm, label).not.toHaveBeenCalled();
-    await user.type(field(), valid);
-    expect(sign(), label).toHaveProperty("disabled", false);
-  }
-  await user.clear(username());
-  await user.type(username(), " actor ");
-  for (const field of [comment, reason]) {
-    await user.click(field());
-    await user.paste("x".repeat(1001));
-    expect(field()).toHaveProperty("value", ` ${field === comment ? "c" : "r"}${"x".repeat(1001)}`);
-  }
-  await user.type(secondPassword(), "{Enter}");
+  await user.clear(comment());
+  await user.type(comment(), " ");
+  expect(sign(), "Comment").toHaveProperty("disabled", true);
+  await user.type(password(), "{Enter}");
+  expect(confirm, "Comment").not.toHaveBeenCalled();
+  await user.type(comment(), "c");
+  expect(sign(), "Comment").toHaveProperty("disabled", false);
+  await user.click(comment());
+  await user.paste("x".repeat(1001));
+  expect(comment()).toHaveProperty("value", ` c${"x".repeat(1001)}`);
+  await user.type(password(), "{Enter}");
   const failure = "Signature failed.";
   expect((await fields().findByText(refusal)).closest("[role=alert]")?.getAttribute("role")).toBe("alert");
-  expect(username()).toHaveProperty("value", " actor ");
   expect(comment()).toHaveProperty("value", ` c${"x".repeat(1001)}`);
-  expect(reason()).toHaveProperty("value", ` r${"x".repeat(1001)}`);
   expect(password()).toHaveProperty("value", "");
-  expect(secondPassword()).toHaveProperty("value", "");
   await user.type(password(), "retry");
-  await user.type(secondPassword(), "new");
   await user.click(sign());
-  expect(confirm.mock.calls).toEqual([
-    [" first ", { username: "actor", password: " " }],
-    ["retry", { username: "actor", password: "new" }],
-  ]);
-  await waitFor(() => expect(secondPassword()).toHaveProperty("value", ""));
-  expect(password()).toHaveProperty("value", "");
+  expect(confirm.mock.calls).toEqual([[" first "], ["retry"]]);
+  await waitFor(() => expect(password()).toHaveProperty("value", ""));
   expect(cancel).not.toHaveBeenCalled();
   await user.type(password(), "third");
-  await user.type(secondPassword(), "third");
   await user.click(sign());
   expect(await fields().findByText(failure)).toBeInstanceOf(HTMLElement);
   await user.type(password(), "unsubmitted");
-  await user.type(secondPassword(), "unsubmitted");
   await user.click(fields().getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open signing" })));
   expect(cancel).toHaveBeenCalledOnce();
   await user.click(screen.getByRole("button", { name: "Open signing" }));
-  expect(username()).toHaveProperty("value", "");
   expect(password()).toHaveProperty("value", "");
-  expect(secondPassword()).toHaveProperty("value", "");
   expect(fields().queryByText(failure)).toBeNull();
 });
 

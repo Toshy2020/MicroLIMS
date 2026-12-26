@@ -12,6 +12,8 @@ import { useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { serverMessage } from "../../../utils/errorMessage";
+import { SentForSignatureAlert, SignatureRequestNotice } from "../../signatureRequests/SignatureRequestNotice";
+import type { PendingSignatureRequest, RequiredSigner } from "../../../services/signatureRequestService";
 import { MonitoringDeviationApi } from "../services/MonitoringPlanService";
 import { CATEGORY_KEY, formatShortDate } from "../statusDisplay";
 import type { Deviation, DeviationClosure, DeviationList } from "../types";
@@ -37,6 +39,16 @@ function groupMissed(items: Deviation[]): MissedGroup[] {
   return [...groups.values()].sort((a, b) => b.items.length - a.items.length || a.target.localeCompare(b.target));
 }
 
+function uniqueWaiting(items: Deviation[]): PendingSignatureRequest[] {
+  const seen = new Map<number, PendingSignatureRequest>();
+  for (const d of items) {
+    if (d.waiting && !seen.has(d.waiting.requestId)) {
+      seen.set(d.waiting.requestId, d.waiting);
+    }
+  }
+  return [...seen.values()];
+}
+
 const CLOSURE_KEY: Record<DeviationClosure, string> = {
   NotApplicableBeforeGoLive: "deviations.closure.NotApplicableBeforeGoLive",
   Justified: "deviations.closure.Justified",
@@ -44,8 +56,8 @@ const CLOSURE_KEY: Record<DeviationClosure, string> = {
 };
 
 // Missed occurrences and results over the action limit, with the closing of
-// them. The plan opens them by itself; a person closes them with a reason and
-// two signatures.
+// them. The plan opens them by itself; closing sends a signature request that
+// takes effect only after a second authorized person signs on their own screen.
 export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => void }) {
   const { t } = useTranslation("monitoring");
   const canManage = useHasPermission(PERMISSIONS.MONITORING_PLAN_MANAGE);
@@ -56,12 +68,17 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closure, setClosure] = useState<DeviationClosure>("Justified");
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
-  const meaning = useSignatureMeaning(signing ? "MonitoringDeviationClosed" : null);
+  const meaning = useSignatureMeaning(signing ? "MonitoringDeviationClosureRequested" : null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -119,15 +136,22 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   });
 
   // Errors propagate to SignatureDialog, which shows them and stays open.
-  const sign = async (password: string, second?: { username: string; password: string }) => {
-    if (!second) return;
-    const n = await MonitoringDeviationApi.close([...selected], closure, {
-      reason: trimmedReason, password, secondSignerUsername: second.username, secondSignerPassword: second.password
+  const sign = async (password: string) => {
+    const outcome = await MonitoringDeviationApi.close([...selected], closure, {
+      reason: trimmedReason,
+      password
     });
     setSigning(false);
     setClosing(false);
     setReason("");
-    setMessage(t("deviations.closedCount", { count: n }));
+    setMessage(null);
+    if (outcome.kind === "waiting") {
+      setWaitingRequest({
+        requestId: outcome.requestId,
+        requiredSigner: outcome.request.requiredSigner,
+        deliveryWarning: outcome.deliveryWarning
+      });
+    }
     await load();
   };
 
@@ -153,6 +177,14 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
     <Stack spacing={2}>
       {error && <Alert severity="error">{error}</Alert>}
       {message && <Alert severity="success">{message}</Alert>}
+      {waitingRequest && (
+        <SentForSignatureAlert
+          requestId={waitingRequest.requestId}
+          requiredSigner={waitingRequest.requiredSigner}
+          deliveryWarning={waitingRequest.deliveryWarning}
+          onClose={() => setWaitingRequest(null)}
+        />
+      )}
       <Paper variant="outlined" sx={{ p: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1 }}>
           <Typography sx={{ fontWeight: 600 }}>{t("deviations.title")}</Typography>
@@ -195,11 +227,22 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
           {excursions.map((d) => (
             <Box key={d.id} sx={{ display: "flex", gap: 1, alignItems: "flex-start", py: 0.75, borderBottom: 1, borderColor: "divider" }}>
               {canApprove && show === "Open" && (
-                <Checkbox size="small" checked={selected.has(d.id)} onChange={(e) => toggle([d.id], e.target.checked)} slotProps={{ input: { "aria-label": t("deviations.selectItem", { name: d.number }) } }} />
+                <Checkbox
+                  size="small"
+                  disabled={!!d.waiting}
+                  checked={selected.has(d.id)}
+                  onChange={(e) => toggle([d.id], e.target.checked)}
+                  slotProps={{ input: { "aria-label": t("deviations.selectItem", { name: d.number }) } }}
+                />
               )}
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600 }}><Ltr>{d.number}</Ltr></Typography>
                 <Typography sx={{ fontSize: 13 }}>{d.description}</Typography>
+                {d.waiting && (
+                  <Box sx={{ mt: 0.75 }}>
+                    <SignatureRequestNotice requests={[d.waiting]} />
+                  </Box>
+                )}
                 <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.5, alignItems: "center" }}>
                   <Button size="small" onClick={() => onPick(d.occurrenceId)}>{t("deviations.openOccurrence")}</Button>
                   {d.followUpOccurrenceId && <Button size="small" onClick={() => onPick(d.followUpOccurrenceId!)}>{t("deviations.openFollowUp")}</Button>}
@@ -248,14 +291,19 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
             />
           </Typography>
           {missed.map((g) => {
-            const ids = g.items.map((d) => d.id);
-            const picked = ids.filter((id) => selected.has(id)).length;
+            const selectableIds = g.items.filter((d) => !d.waiting).map((d) => d.id);
+            const picked = selectableIds.filter((id) => selected.has(id)).length;
+            const waitingNotices = uniqueWaiting(g.items);
             return (
               <Box key={g.key} sx={{ display: "flex", gap: 1, alignItems: "flex-start", py: 1, borderBottom: 1, borderColor: "divider" }}>
                 {canApprove && show === "Open" && (
                   <Checkbox
-                    size="small" checked={picked === ids.length} indeterminate={picked > 0 && picked < ids.length}
-                    onChange={(e) => toggle(ids, e.target.checked)} slotProps={{ input: { "aria-label": t("deviations.selectItem", { name: g.target }) } }}
+                    size="small"
+                    disabled={selectableIds.length === 0}
+                    checked={selectableIds.length > 0 && picked === selectableIds.length}
+                    indeterminate={picked > 0 && picked < selectableIds.length}
+                    onChange={(e) => toggle(selectableIds, e.target.checked)}
+                    slotProps={{ input: { "aria-label": t("deviations.selectItem", { name: g.target }) } }}
                   />
                 )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -263,6 +311,11 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
                   <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                     {g.group ? `${g.group} · ` : ""}{t(CATEGORY_KEY[g.category])}{show === "Open" ? <> · {renderDueText(g.items)}</> : ""}
                   </Typography>
+                  {waitingNotices.length > 0 && (
+                    <Box sx={{ mt: 0.75 }}>
+                      <SignatureRequestNotice requests={waitingNotices} />
+                    </Box>
+                  )}
                   <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 0.5 }}>
                     <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.5 }}>{t("deviations.missedOn")}</Typography>
                     {g.items.map((d) => {
@@ -340,8 +393,6 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={closureContext}
-        requireSecondSigner
-        secondSignerHint={t("commonFields.secondSignerHint")}
         onCancel={() => setSigning(false)}
         onConfirm={sign}
       />

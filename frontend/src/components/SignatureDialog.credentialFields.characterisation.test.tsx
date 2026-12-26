@@ -82,50 +82,37 @@ it.each([
   });
 });
 
-it.each([false, true])("pins requireSecondSigner: ordinary password stays current-password, the second pair is off/off and starts empty (directory=%s)", async directory => {
+it.each([false, true])("pins own password field as current-password and never renders second-signer fields (directory=%s)", async directory => {
   const ordinary = directory ? "Signing password" : "Password";
   const user = userEvent.setup();
-  mount(<SignatureDialog open meaningStatement="I close this deviation." requireSecondSigner secondSignerHint="Independent QA required"
+  mount(<SignatureDialog open meaningStatement="I close this deviation."
     onCancel={() => {}} onConfirm={vi.fn()} />, directory);
   expect(fields().queryByText(helpText) !== null).toBe(directory);
   expect(fields().getByText("Acting Analyst")).toBeInstanceOf(HTMLElement);
-  expect((fields().getByRole("textbox", { name: "Second signer username" }) as HTMLInputElement).value).not.toBe("actor");
+  expect(fields().queryByRole("textbox", { name: "Second signer username" })).toBeNull();
+  expect(fields().queryByLabelText("Second signer password")).toBeNull();
   await pinCredentialField(user, input(ordinary), {
     type: "password", autocomplete: "current-password", label: ordinary, name: null, id: null, ariaLabel: null, required: true,
   });
-  await pinCredentialField(user, fields().getByRole("textbox", { name: "Second signer username" }) as HTMLInputElement, {
-    type: "text", autocomplete: "off", label: "Second signer username", name: null, id: null, ariaLabel: null, required: true,
-  });
-  await pinCredentialField(user, input("Second signer password"), {
-    type: "password", autocomplete: "off", label: "Second signer password", name: null, id: null, ariaLabel: null, required: true,
-  });
 });
 
-it("clears both passwords after a refusal, keeps the entered second username, and clears everything on cancel", async () => {
+it("clears the password after a refusal and on cancel", async () => {
   const user = userEvent.setup();
   const confirm = vi.fn()
-    .mockRejectedValueOnce(refusal("The server refused this second signature."))
+    .mockRejectedValueOnce(refusal("The server refused this signature."))
     .mockResolvedValueOnce(undefined);
   const cancel = vi.fn();
-  mount(<SignatureDialog open meaningStatement="I close this deviation." requireSecondSigner onCancel={cancel} onConfirm={confirm} />, false);
-  const username = () => fields().getByRole("textbox", { name: "Second signer username" }) as HTMLInputElement;
-  await user.type(username(), "qa-head");
+  mount(<SignatureDialog open meaningStatement="I close this deviation." onCancel={cancel} onConfirm={confirm} />, false);
   await user.type(input("Password"), "own-secret");
-  await user.type(input("Second signer password"), "other-secret");
   await user.click(fields().getByRole("button", { name: "Sign" }));
-  await waitFor(() => expect(fields().getByText("The server refused this second signature.")).toBeInstanceOf(HTMLElement));
-  expect(confirm.mock.calls).toEqual([["own-secret", { username: "qa-head", password: "other-secret" }]]);
+  await waitFor(() => expect(fields().getByText("The server refused this signature.")).toBeInstanceOf(HTMLElement));
+  expect(confirm.mock.calls).toEqual([["own-secret"]]);
   expect(input("Password").value).toBe("");
-  expect(input("Second signer password").value).toBe("");
-  expect(username().value).toBe("qa-head");
   expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeInstanceOf(HTMLElement);
   await user.type(input("Password"), "again");
-  await user.type(input("Second signer password"), "again-2");
   await user.click(fields().getByRole("button", { name: "Cancel" }));
   expect(cancel).toHaveBeenCalledOnce();
   expect(input("Password").value).toBe("");
-  expect(input("Second signer password").value).toBe("");
-  expect(username().value).toBe("");
 });
 
 it("clears the independent signer password after a refusal while the host keeps the entered username", async () => {
@@ -142,7 +129,7 @@ it("clears the independent signer password after a refusal while the host keeps 
   await user.type(input("Password"), "head-secret");
   await user.click(fields().getByRole("button", { name: "Sign" }));
   await waitFor(() => expect(screen.getByText("The server refused this independent signer.")).toBeInstanceOf(HTMLElement));
-  expect(confirm.mock.calls).toEqual([["head-secret", undefined]]);
+  expect(confirm.mock.calls).toEqual([["head-secret"]]);
   expect(input("Password").value).toBe("");
   expect(username().value).toBe("head");
 });

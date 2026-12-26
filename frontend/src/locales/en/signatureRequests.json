@@ -1,0 +1,107 @@
+{
+  "title": "Signature request",
+  "listTitle": "Signature requests",
+  "listSubtitle": "Changes waiting for a second person to sign, and recent decisions.",
+  "requestNumber": "Request #{{id}}",
+  "backToMyWork": "Back to My Work",
+  "openRecord": "Open record",
+  "viewRequest": "View request",
+  "reload": "Reload",
+  "retry": "Retry",
+  "loading": "Loading signature request...",
+  "loadFailed": "Could not load this signature request.",
+  "listLoadFailed": "Could not load signature requests.",
+  "notFoundOrDenied": "This signature request could not be found or you do not have access to view it.",
+  "statusFilter": "Status",
+  "allStatuses": "All statuses",
+  "searchPlaceholder": "Search by record or requester",
+  "emptyTitle": "No signature requests",
+  "emptyDescription": "There are no signature requests matching this filter.",
+  "kinds": {
+    "IdentificationReplacement": "Replace final identity",
+    "SampleVoid": "Void sample",
+    "SampleCustomerChange": "Change customer",
+    "SampleAddLaboratory": "Add laboratory",
+    "MonitoringWindowChange": "Change monitoring window",
+    "MonitoringDeviationClose": "Close monitoring deviation"
+  },
+  "signers": {
+    "Qa": "QA",
+    "MonitoringApprover": "a second approver"
+  },
+  "columns": {
+    "request": "Request",
+    "change": "Change",
+    "record": "Record",
+    "status": "Status",
+    "requestedBy": "Requested by",
+    "requestedAt": "Requested (UTC)",
+    "waitingFor": "Waiting for"
+  },
+  "sections": {
+    "changes": "What will change",
+    "firstPerson": "First person",
+    "decision": "Decision",
+    "secondSignature": "Second signature"
+  },
+  "fields": {
+    "requestedBy": "Requested by",
+    "requestedAt": "Requested at",
+    "waitingFor": "Waiting for",
+    "requesterReason": "Requester reason",
+    "firstSignature": "First signature",
+    "noFirstSignature": "No first signature is required for this change.",
+    "decidedBy": "Decided by",
+    "decidedAt": "Decided at",
+    "decisionReason": "Reason",
+    "noCustomer": "No customer",
+    "arrow": "→"
+  },
+  "deliveryWarningTitle": "Delivery warning",
+  "sentBanner": {
+    "title": "Sent for signature. Nothing has changed yet.",
+    "detail": "Request #{{id}} is waiting for {{signer}}."
+  },
+  "recordNotice": {
+    "text": "{{kind}} requested by {{name}} at {{time}}, waiting for {{signer}}."
+  },
+  "actions": {
+    "sign": "Sign and apply",
+    "refuse": "Refuse",
+    "withdraw": "Withdraw request",
+    "cancel": "Cancel"
+  },
+  "signDialog": {
+    "context": "{{kind}} — {{subject}}",
+    "reasonLabel": "Reason for signing"
+  },
+  "refuseDialog": {
+    "title": "Refuse signature request",
+    "description": "The record will stay unchanged. This reason is kept in the history.",
+    "reasonLabel": "Reason for refusal",
+    "submit": "Refuse request",
+    "failed": "Could not refuse this request."
+  },
+  "withdrawDialog": {
+    "title": "Withdraw signature request",
+    "description": "The record will stay unchanged. This reason is kept in the history.",
+    "reasonLabel": "Reason for withdrawal",
+    "submit": "Withdraw request",
+    "failed": "Could not withdraw this request."
+  },
+  "states": {
+    "waitingForOther": "Waiting for {{signer}}. Nothing on the record has changed yet.",
+    "readOnlySigned": "Signed and applied. This request is now read-only.",
+    "readOnlyRefused": "Refused. Nothing on the record changed.",
+    "readOnlyWithdrawn": "Withdrawn by the requester. Nothing on the record changed.",
+    "readOnlyOutdated": "Outdated. The record changed before this request was signed, so nothing was applied. Submit a new request if this change is still needed.",
+    "cannotDecide": "You can view this request, but you cannot sign, refuse, or withdraw it.",
+    "conflict": "This request or the record changed after you opened it. Nothing was applied. Reload to see the latest state."
+  },
+  "toasts": {
+    "signed": "Signed and applied.",
+    "refused": "Request refused. The record was not changed.",
+    "withdrawn": "Request withdrawn. The record was not changed."
+  },
+  "noChanges": "No change details were returned by the server."
+}

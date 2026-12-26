@@ -90,6 +90,7 @@
       "RetestRequested": "I am ordering a retest of the retained sample."
     },
     "replacementWaiting": "A replacement identity is waiting for a Section Head's signature: {{isolates}}",
+    "replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}",
     "reviewContext": "Section: {{section}}",
     "decisionContext": "Section: {{section}}. Decision: {{decision}}",
     "identity": {

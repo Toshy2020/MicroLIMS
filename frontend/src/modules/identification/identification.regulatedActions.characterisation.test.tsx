@@ -356,41 +356,19 @@ describe("Identification regulated actions characterization", () => {
     expect(passwordInput.value).toBe("head-secret");
     expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
 
-    const qaUserInput = sigDialog.getByRole("textbox", { name: /^Second signer username/i }) as HTMLInputElement;
-    const qaPassInput = sigDialog.getByLabelText(/^Second signer password/) as HTMLInputElement;
-    const qaReasonInput = sigDialog.getByRole("textbox", { name: "QA approval reason" }) as HTMLInputElement;
+    expect(sigDialog.queryByRole("textbox", { name: /^Second signer username/i })).toBeNull();
+    expect(sigDialog.queryByLabelText(/^Second signer password/)).toBeNull();
+    expect(sigDialog.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
+
     const commentInput = sigDialog.getByRole("textbox", { name: "Decision reason" }) as HTMLInputElement;
 
-    expect(qaUserInput.getAttribute("autocomplete")).toBe("off");
-    expect(qaPassInput.getAttribute("autocomplete")).toBe("off");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-
-    await user.type(qaUserInput, " qa.quinn ");
-    await user.type(qaPassInput, "qa-secret");
-    // Blank Choice reason (replacement reason) or blank QA reason keeps Sign disabled with zero writes.
+    // Blank Choice reason (replacement reason) keeps Sign disabled with zero writes.
     await user.type(commentInput, "   ");
-    await user.type(qaReasonInput, " Verified raw data ");
     expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
 
     await user.clear(commentInput);
     await user.type(commentInput, "  Newer identification  ");
-    await user.clear(qaReasonInput);
-    await user.type(qaReasonInput, "   ");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-    expect(requests).toEqual([]);
-
-    await user.clear(qaReasonInput);
-    await user.type(qaReasonInput, " Verified raw data ");
-    await user.clear(qaUserInput);
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-    expect(requests).toEqual([]);
-    await user.type(qaUserInput, " qa.quinn ");
-
-    await user.clear(qaPassInput);
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-    expect(requests).toEqual([]);
-    await user.type(qaPassInput, "qa-secret");
     const signBtn = sigDialog.getByRole("button", { name: "Sign" });
     expect(signBtn).toHaveProperty("disabled", false);
     await user.click(signBtn);
@@ -409,12 +387,7 @@ describe("Identification regulated actions characterization", () => {
           sectionHeadUsername: "head.jordan",
           password: "head-secret",
           reason: "Newer identification",
-          sampleVersion: 91,
-          qaApproval: {
-            qaUsername: "qa.quinn",
-            qaPassword: "qa-secret",
-            reason: "Verified raw data"
-          }
+          sampleVersion: 91
         }
       }
     });
@@ -477,9 +450,6 @@ describe("Identification regulated actions characterization", () => {
       "The recorded signature statement is unavailable. Close and reload before signing."
     );
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Looks valid");
-    await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
-    await user.type(sigDialog.getByLabelText(/^Second signer password/), "qa-secret");
-    await user.type(sigDialog.getByRole("textbox", { name: "QA approval reason" }), "Verified raw data");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
     expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
@@ -526,9 +496,6 @@ describe("Identification regulated actions characterization", () => {
     const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Keep my reason");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
-    await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
-    await user.type(sigDialog.getByLabelText(/^Second signer password/), "wrong-qa");
-    await user.type(sigDialog.getByRole("textbox", { name: "QA approval reason" }), "QA reason kept");
     await user.click(sigDialog.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
@@ -545,12 +512,7 @@ describe("Identification regulated actions characterization", () => {
           sectionHeadUsername: "head.jordan",
           password: "head-secret",
           reason: "Keep my reason",
-          sampleVersion: 91,
-          qaApproval: {
-            qaUsername: "qa.quinn",
-            qaPassword: "wrong-qa",
-            reason: "QA reason kept"
-          }
+          sampleVersion: 91
         }
       }
     });
@@ -562,10 +524,7 @@ describe("Identification regulated actions characterization", () => {
 
     expect(await sigDialog.findByText("The signature could not be verified.")).toBeTruthy();
     expect(sigDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
-    expect(sigDialog.getByLabelText(/^Second signer password/)).toHaveProperty("value", "");
     expect(sigDialog.getByRole("textbox", { name: "Decision reason" })).toHaveProperty("value", "Keep my reason");
-    expect(sigDialog.getByRole("textbox", { name: /^Second signer username/i })).toHaveProperty("value", "qa.quinn");
-    expect(sigDialog.getByRole("textbox", { name: "QA approval reason" })).toHaveProperty("value", "QA reason kept");
 
     await advanceSixtySeconds();
     expect(sigDialog.getByText("The signature could not be verified.")).toBeTruthy();
@@ -879,11 +838,9 @@ describe("Identification regulated actions characterization", () => {
     const sectionHeadUsername = blankUsername ? sig.getByRole("textbox", { name: "Section Head username" }) : null;
     await user.type(sig.getByRole("textbox", { name: "Decision reason" }), "Replace identity");
     await user.type(sig.getByLabelText(/^Password/), "head-pass");
-    await user.type(sig.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
-    await user.type(sig.getByLabelText(/^Second signer password/), "qa-pass");
-    const reason = "x".repeat(length);
-    await user.click(sig.getByRole("textbox", { name: "QA approval reason" }));
-    await user.paste("  " + reason + "  ");
+    expect(sig.queryByRole("textbox", { name: /^Second signer username/i })).toBeNull();
+    expect(sig.queryByLabelText(/^Second signer password/)).toBeNull();
+    expect(sig.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
 
     const sign = sig.getByRole("button", { name: "Sign" });
     // Replacing a final identity is signed under the replacement sentence.
@@ -901,8 +858,7 @@ describe("Identification regulated actions characterization", () => {
       sectionHeadUsername: "head.jordan",
       password: "head-pass",
       reason: "Replace identity",
-      sampleVersion: 91,
-      qaApproval: { qaUsername: "qa.quinn", qaPassword: "qa-pass", reason }
+      sampleVersion: 91
     };
     expect(requests[0]).toStrictEqual({
       method: "post",
@@ -913,17 +869,22 @@ describe("Identification regulated actions characterization", () => {
     expect(sig.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(screen.queryByText(/QA approval by/)).toBeNull();
 
-    if (blankUsername || length === 1001) {
-      const message = blankUsername
-        ? "A Section Head signature and reason are required to replace this final identity."
-        : "QA correction approval reason cannot exceed 1000 characters.";
-      writes[0](400, blankUsername
-        ? refusal("Identification.ReplacementSignatureRequired", message)
-        : refusal("Erp.CorrectionReasonTooLong", message, { maxLength: "1000" }));
+    if (blankUsername) {
+      const message = "A Section Head signature and reason are required to replace this final identity.";
+      writes[0](400, refusal("Identification.ReplacementSignatureRequired", message));
       expect(await sig.findByText(message)).toBeInstanceOf(HTMLElement);
       expect(sig.getByLabelText(/^Password/)).toHaveProperty("value", "");
-      expect(sig.getByLabelText(/^Second signer password/)).toHaveProperty("value", "");
-      expect(sig.getByRole("textbox", { name: "QA approval reason" })).toHaveProperty("value", "  " + reason + "  ");
+    } else if (length === 1001) {
+      writes[0](202, {
+        data: {
+          status: "Waiting",
+          requestId: 79,
+          deliveryWarning: null,
+          request: { id: 79, version: 1, kind: "IdentificationReplacement", status: "Waiting", requiredSigner: "Qa" }
+        }
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+      expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
     } else {
       writes[0](200, { data: { ...attempt, status: "Accepted" } });
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());

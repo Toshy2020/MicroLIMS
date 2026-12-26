@@ -1,31 +1,41 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import type { SignatureRequestDto } from "../../../services/signatureRequestService";
+import { ReceiveService } from "../services/ReceiveService";
 import { AddLaboratoryDialog } from "./AddLaboratoryDialog";
 import type { SampleRecord } from "../types/receivingTypes";
 
 vi.mock("../../../services/signatureMeaningService", () => ({
-  getSignatureMeanings: vi.fn().mockResolvedValue({ LaboratoryAdded: "Recorded LaboratoryAdded", ErpCorrectionApproved: "Recorded ErpCorrectionApproved" })
+  getSignatureMeanings: vi.fn().mockResolvedValue({ LaboratoryAdded: "Recorded LaboratoryAdded" })
 }));
 
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: {
     receiptLabs: vi.fn().mockResolvedValue([{ sectionId: 9, sectionName: "Chemistry", testCount: 1 }]),
-    addLaboratory: vi.fn().mockRejectedValue({ response: { data: { errorDetails: [{ code: "Erp.CorrectionApprovalRequired" }] } } })
+    addLaboratory: vi.fn()
   }
 }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("shows the recorded meaning and the details of the action", async () => {
+it("shows the recorded meaning and transitions to Sent for signature on 202 Waiting", async () => {
   const user = userEvent.setup();
-  const sample = { sampleId: 1, itemId: 3, referenceNumber: "S-1", assignedTests: [], category: "RawMaterial" } as unknown as SampleRecord;
+  const sample = { sampleId: 1, version: 5, itemId: 3, referenceNumber: "S-1", assignedTests: [], category: "RawMaterial" } as unknown as SampleRecord;
+  vi.mocked(ReceiveService.addLaboratory).mockResolvedValueOnce({
+    kind: "waiting",
+    requestId: 64,
+    deliveryWarning: null,
+    request: { id: 64, version: 1, kind: "SampleAddLaboratory", status: "Waiting", requiredSigner: "Qa" } as SignatureRequestDto
+  });
+  const onSuccess = vi.fn();
+  const onWaiting = vi.fn();
   render(
     <MemoryRouter><AuthProvider><PinnedLightTheme>
-      <AddLaboratoryDialog open sample={sample} onClose={vi.fn()} onSuccess={vi.fn()} />
+      <AddLaboratoryDialog open sample={sample} onClose={vi.fn()} onSuccess={onSuccess} onWaiting={onWaiting} />
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   await user.click(await screen.findByRole("combobox"));
@@ -33,13 +43,13 @@ it("shows the recorded meaning and the details of the action", async () => {
   await user.type(screen.getByRole("textbox"), "Additional testing");
   await user.click(screen.getByRole("button", { name: /sign & add/i }));
   expect((await screen.findByText("Recorded LaboratoryAdded")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I add this laboratory to the sample; it creates that lab's test orders.").closest('[role="alert"]')).toBeNull();
+  expect(screen.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(screen.getByLabelText(/Password/), "first-password");
   await user.click(screen.getByRole("button", { name: "Sign" }));
-  expect((await screen.findByText("Recorded ErpCorrectionApproved")).closest('[role="alert"]')).toBeTruthy();
-  // The sentence is said once, from the server.
-  expect(screen.queryByText("I approve this change to the ERP-linked sample after its final decision.")).toBeNull();
-  const approval = within(screen.getByRole("dialog", { name: "QA correction approval" }));
-  expect(approval.getByText("S-1")).toBeTruthy();
-  expect(approval.getByText("Add laboratory Chemistry")).toBeTruthy();
+
+  await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenCalledWith(1, 9, "Additional testing", "first-password", 5));
+  expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/signature-requests/64");
+  expect(onSuccess).not.toHaveBeenCalled();
+  expect(onWaiting).toHaveBeenCalledTimes(1);
 });

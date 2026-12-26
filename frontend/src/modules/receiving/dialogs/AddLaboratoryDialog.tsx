@@ -18,29 +18,29 @@ import { SampleRecord, ReceiptLabOption } from "../types/receivingTypes";
 import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
-import { useQaMeaning } from "../../erp/useQaMeaning";
-import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage } from "../../../utils/errorMessage";
+import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
+import type { RequiredSigner } from "../../../services/signatureRequestService";
 
 interface Props {
   open: boolean;
   sample: SampleRecord | null;
   onClose: () => void;
   onSuccess: () => void;
+  onWaiting?: () => void;
 }
 
 // Signed action: adds a second laboratory's tests to a sample already
 // received, without re-entering the sample's details (design 3.3). The
 // choices offered are every lab the item has tests for, minus whichever
 // labs already have a TestOrder on this sample.
-export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props) {
+export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation(["receiving", "admin"]);
+  const { t } = useTranslation(["receiving", "common"]);
   const [options, setOptions] = useState<ReceiptLabOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -48,16 +48,19 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
   const meaning = useSignatureMeaning(signing ? "LaboratoryAdded" : null);
-  const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
-  const qaMeaning = useQaMeaning("ErpCorrectionApproved", open && !!qaSubmit);
 
   useEffect(() => {
     if (!open || !sample) {
-      setQaSubmit(null);
+      setWaitingRequest(null);
       return;
     }
-    setQaSubmit(null);
+    setWaitingRequest(null);
     setReason("");
     setReasonError(false);
     setSectionId("");
@@ -72,10 +75,10 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
     setLoading(true);
     const existingSectionIds = new Set(sample.assignedTests.map((assigned) => assigned.sectionId));
     ReceiveService.receiptLabs(sample.itemId, abort.signal)
-      .then(labs => {
-        if (!abort.signal.aborted) setOptions(labs.filter(lab => lab.testCount > 0 && !existingSectionIds.has(lab.sectionId)));
+      .then((labs) => {
+        if (!abort.signal.aborted) setOptions(labs.filter((lab) => lab.testCount > 0 && !existingSectionIds.has(lab.sectionId)));
       })
-      .catch(err => {
+      .catch((err) => {
         if (!abort.signal.aborted) setLoadError(getErrorMessage(err, t("addLab.loadFailed")));
       })
       .finally(() => {
@@ -97,34 +100,52 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
 
   const handleSign = async (password: string) => {
     if (!sectionId) return;
-    try {
-      await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password);
-    } catch (failure) {
-      if (!isQaApprovalRequired(failure)) throw failure;
-      setSigning(false);
-      setQaSubmit(() => async (approval: QaApproval) => {
-        await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password, approval);
-        setQaSubmit(null);
-        setReason("");
-        setSectionId("");
-        onSuccess();
-      });
-      return;
-    }
+    const outcome = await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password, sample.version);
     setSigning(false);
     setReason("");
     setSectionId("");
+    if (outcome.kind === "waiting") {
+      setWaitingRequest({
+        requestId: outcome.requestId,
+        requiredSigner: outcome.request.requiredSigner,
+        deliveryWarning: outcome.deliveryWarning
+      });
+      onWaiting?.();
+      return;
+    }
     onSuccess();
   };
 
   const handleCancel = () => {
-    setQaSubmit(null);
+    setWaitingRequest(null);
     setReason("");
     setReasonError(false);
     setSectionId("");
     setSigning(false);
     onClose();
   };
+
+  if (waitingRequest) {
+    return (
+      <FloatingDialog
+        open={open}
+        onClose={handleCancel}
+        maxWidth="sm"
+        title={t("addLab.title")}
+        actions={
+          <Button variant="contained" onClick={handleCancel}>
+            {t("common:actions.close")}
+          </Button>
+        }
+      >
+        <SentForSignatureAlert
+          requestId={waitingRequest.requestId}
+          requiredSigner={waitingRequest.requiredSigner}
+          deliveryWarning={waitingRequest.deliveryWarning}
+        />
+      </FloatingDialog>
+    );
+  }
 
   return (
     <>
@@ -262,13 +283,6 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} {...qaMeaning}
-        facts={[
-          { label: t("admin:erp.sampleReference"), value: <Ltr>{sample.referenceNumber}</Ltr> },
-          { label: t("admin:erp.changeRequested"), value: t("admin:erp.addLabChange", { name: options.find(o => o.sectionId === sectionId)?.sectionName ?? sectionId }) },
-          { label: t("admin:erp.requestedReason"), value: reason.trim() },
-        ]}
-        onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
         meaningStatement={meaning.text ?? ""}

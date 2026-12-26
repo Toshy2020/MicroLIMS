@@ -73,13 +73,12 @@ const standardHeaders = {
   Accept: "application/json, text/plain, */*", "Content-Type": "application/json",
   Authorization: "Bearer h.e30=.s"
 };
-const qaApproval = { qaUsername: "quality", qaPassword: "qa-pass", reason: "Independent check" };
 const cases = [
   {
     action: "void", title: /Void Sample Confirmation/, reason: /Reason for Voiding/, button: "Sign & Void",
     meaning: "I void this sample record; it is struck from the register.", qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: undefined,
-    request: { method: "post", url: "/samples/7/void", headers: standardHeaders, body: { reason: "x", password: "actor-pass" } },
+    request: { method: "post", url: "/samples/7/void", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { reason: "x", password: "actor-pass" } },
     render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} />
   },
   {
@@ -87,7 +86,7 @@ const cases = [
     meaning: "Catalogue statement for adding a laboratory.", qaMeaning: "Catalogue statement for the independent QA signer.",
     signatureContext: "I add this laboratory to the sample; it creates that lab's test orders.",
     select: { name: "Laboratory", option: "Chemistry (2 tests)" },
-    request: { method: "post", url: "/samples/7/laboratories", headers: standardHeaders, body: { sectionId: 23, reason: "x", password: "actor-pass" } },
+    request: { method: "post", url: "/samples/7/laboratories", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { sectionId: 23, reason: "x", password: "actor-pass" } },
     render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} />
   },
   {
@@ -178,68 +177,25 @@ it.each(cases)("$action waits for the first write before reporting success", asy
   expect(saved).toHaveBeenCalledTimes(1);
 });
 
-const refusalStatus = 403;
-const qaRequired = { errorDetails: [{ code: "Sample.UnrelatedRefusal" }, { code: "Erp.CorrectionApprovalRequired" }] };
-
-it.each(cases.flatMap(action => (["success", "refusal", "cancel"] as const).map(outcome => ({ ...action, outcome }))))(
-  "$action hands off the coded refusal to QA ($outcome)",
-  async action => {
-    const { pending, requests, user, saved, expectPending } = await start(action);
-    pending[0](refusalStatus, qaRequired);
-    const qaDialog = await screen.findByRole("dialog", { name: "QA correction approval" });
-    const qa = within(qaDialog);
-    await waitFor(() => expect(qa.getByRole("alert").textContent).toBe(action.qaMeaning));
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
-    const username = qa.getByLabelText(/QA username/);
-    const password = qa.getByLabelText(/QA password/);
-    const reason = qa.getByRole("textbox", { name: /Reason/ });
-    const submit = () => qa.getByRole("button", { name: "Sign" });
-    expect(submit()).toHaveProperty("disabled", true);
-    await user.type(username, " quality ");
-    expect(submit()).toHaveProperty("disabled", true);
-    await user.type(password, "qa-pass");
-    expect(submit()).toHaveProperty("disabled", true);
-    await user.type(reason, " Independent check ");
-    expect(submit()).toHaveProperty("disabled", false);
-    if (action.outcome === "cancel") {
-      await user.click(qa.getByRole("button", { name: "Cancel" }));
-      // Typed QA entries are not dropped without asking.
-      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard" }));
-      await waitFor(() => expect(qaDialog.isConnected).toBe(false));
-      await expectPreservedForm(action);
-      await waitFor(() => expect(requests).toHaveLength(1));
-      expect(requests).toStrictEqual([action.request]);
-      expectPending();
-      return;
+it.each(cases)("$action shows Sent for signature without reporting success on 202 Waiting", async action => {
+  const { pending, saved, expectPending } = await start(action);
+  pending[0](202, {
+    data: {
+      status: "Waiting",
+      requestId: 77,
+      deliveryWarning: null,
+      request: { id: 77, version: 1, kind: "SampleVoid", status: "Waiting", requiredSigner: "Qa" }
     }
-    await user.click(submit());
-    await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests).toStrictEqual([action.request, {
-      ...action.request, body: { ...action.request.body, qaApproval }
-    }]);
-    expectPending();
-    expect(qaDialog.isConnected).toBe(true);
-    expect(submit()).toHaveProperty("disabled", true);
-    if (action.outcome === "refusal") {
-      pending[1](403, { message: "QA credentials were refused by the server." });
-      expect(await qa.findByText("QA credentials were refused by the server.")).toBeTruthy();
-      expect(password).toHaveProperty("value", "");
-      expect(username).toHaveProperty("value", " quality ");
-      expect(reason).toHaveProperty("value", " Independent check ");
-      expect(screen.getByRole("dialog", { name: "QA correction approval" })).toBe(qaDialog);
-      expectPending();
-      return;
-    }
-    pending[1](200, { data: { status: "Saved sample" } });
-    expect(await screen.findByText("Saved sample", { selector: '[role="status"]' })).toBeTruthy();
-    expect(saved).toHaveBeenCalledTimes(1);
-  }
-);
+  });
+  expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: "QA correction approval" })).toBeNull();
+  expect(saved).not.toHaveBeenCalled();
+  expectPending();
+});
 
-it.each(cases)("$action shows an unrelated refusal without opening QA", async action => {
+it.each(cases)("$action shows a server refusal without opening QA", async action => {
   const { pending, requests, user, expectPending, activeDialog } = await start(action);
-  pending[0](refusalStatus, {
-    code: "Erp.CorrectionApprovalRequired",
+  pending[0](403, {
     errorDetails: [{ code: "Sample.UnrelatedRefusal" }],
     message: "The server refused this sample change."
   });
@@ -265,21 +221,4 @@ it("blocks add-lab signing when LaboratoryAdded is blank", async () => {
   expect(signature.getByRole("alert").textContent).toBe(unavailableMeaning);
   expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
   await waitFor(() => expect(requests).toStrictEqual([]));
-});
-
-it("blocks the add-lab QA retry when ErpCorrectionApproved is missing", async () => {
-  const { user, pending, requests, expectPending } = await start(addLaboratory, {
-    LaboratoryAdded: signatureMeanings.LaboratoryAdded
-  });
-  pending[0](refusalStatus, qaRequired);
-  const qa = within(await screen.findByRole("dialog", { name: "QA correction approval" }));
-  await user.type(qa.getByLabelText(/QA username/), "quality");
-  await user.type(qa.getByLabelText(/QA password/), "qa-pass");
-  await user.type(qa.getByRole("textbox", { name: /Reason/ }), "Independent check");
-  await user.click(qa.getByLabelText(/QA password/));
-  await user.keyboard("{Enter}");
-  expect(qa.getByRole("alert").textContent).toBe(unavailableMeaning);
-  expect(qa.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-  await waitFor(() => expect(requests).toStrictEqual([addLaboratory.request]));
-  expectPending();
 });

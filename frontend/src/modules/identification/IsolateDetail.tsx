@@ -20,6 +20,8 @@ import { IdentificationDialog } from "./IdentificationDialog";
 import { IdentificationChoiceDialog } from "./IdentificationChoiceDialog";
 import { QaApprovals } from "./IdentificationManifestations";
 import { useKeptRead } from "./useKeptRead";
+import { SentForSignatureAlert, SignatureRequestNotice } from "../signatureRequests/SignatureRequestNotice";
+import type { RequiredSigner } from "../../services/signatureRequestService";
 
 const REPLACEMENT_REQUIRED = "Identification.ReplacementSignatureRequired";
 
@@ -40,7 +42,11 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
   const [signing, setSigning] = useState<{ attempt: AttemptDto; approve: boolean }>();
   const [sectionHeadUsername, setSectionHeadUsername] = useState("");
   const [comment, setComment] = useState("");
-  const [qaReason, setQaReason] = useState("");
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
   const load = useCallback((signal: AbortSignal) => identificationService.getIsolate(id, page, 25, signal), [id, page]);
   const read = useKeptRead(load);
   const loadOrganisms = useCallback((signal: AbortSignal): Promise<OrganismOption[]> => masterDataOptions.getOrganisms(signal), []);
@@ -115,7 +121,6 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
     && ACCEPTING_CHOICES.includes(signingAttempt.analystChoice)
     && !!isolate && isolate.finalAttemptId !== null && isolate.finalAttemptId !== signingAttempt.id;
   const sectionHeadSigns = replaces && !!replacementContext?.signatureRequired;
-  const qaSigns = sectionHeadSigns && !!replacementContext?.qaApprovalRequired;
   const signingDecision = replaces ? "Replace" : signing?.approve ? "Confirm" : "Reject";
   const choosingAttempt = choosing && latest(choosing.attempt);
   const retryRead = read.error ? { label: t("retry"), onClick: read.retry } : undefined;
@@ -130,6 +135,15 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
             {error.message}
           </Alert>
         )}
+        {waitingRequest && (
+          <SentForSignatureAlert
+            requestId={waitingRequest.requestId}
+            requiredSigner={waitingRequest.requiredSigner}
+            deliveryWarning={waitingRequest.deliveryWarning}
+            onClose={() => setWaitingRequest(null)}
+          />
+        )}
+        <SignatureRequestNotice requests={read.data?.waitingRequests} />
         {organismsRead.result?.error ? <PartialOutageBanner sources={[t("organismList")]} onRetry={organismsRead.retry} /> : null}
         <Freshness read={read} />
         {read.error && !isolate ? (
@@ -181,7 +195,6 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
                       aria-describedby={headingId} disabled={!read.fresh}
                       onClick={() => {
                         setComment("");
-                        setQaReason("");
                         setSectionHeadUsername("");
                         setSigning({ attempt: row, approve });
                       }}>{t(approve ? "confirmAttempt" : "rejectAttempt")}</Button>
@@ -222,21 +235,25 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
           // A replacement names its signer; without a session username it is typed, never sent empty.
           signerUsername={sectionHeadSigns && !username?.trim() ? usernameField : undefined}
           commentLabel={t("decisionReason")} comment={comment} onCommentChange={setComment}
-          requireSecondSigner={qaSigns} secondSignerHint={t("qaSignature")}
-          secondSignerReason={{ label: t("qaReason"), value: qaReason, onChange: setQaReason }}
           onCancel={() => setSigning(undefined)}
-          onConfirm={async (password, qa) => {
+          onConfirm={async (password) => {
             const reason = comment.trim();
-            await identificationService.confirm(signingAttempt.id, isolate.version, {
+            const outcome = await identificationService.confirm(signingAttempt.id, isolate.version, {
               approve: signing.approve, password, comment: sectionHeadSigns ? null : reason,
               attemptVersion: signingAttempt.version,
               replacement: sectionHeadSigns ? {
                 sectionHeadUsername: (username?.trim() || sectionHeadUsername).trim(), password, reason,
-                sampleVersion: replacementContext?.sampleVersion ?? queueItem.sampleVersion,
-                qaApproval: qa ? { qaUsername: qa.username, qaPassword: qa.password, reason: qaReason.trim() } : null
+                sampleVersion: replacementContext?.sampleVersion ?? queueItem.sampleVersion
               } : null
             });
             setSigning(undefined);
+            if (outcome.kind === "waiting") {
+              setWaitingRequest({
+                requestId: outcome.requestId,
+                requiredSigner: outcome.request.requiredSigner,
+                deliveryWarning: outcome.deliveryWarning
+              });
+            }
             read.retry();
           }} />
       )}

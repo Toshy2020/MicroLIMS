@@ -1,7 +1,7 @@
 import { apiClient, ifMatch } from "./apiClient";
 import { downloadServerCsv } from "./csvDownload";
 import type { ApiResponse } from "./apiTypes";
-import type { QaApproval } from "./erpService";
+import { toOutcome, type SignatureRequestOutcome } from "./signatureRequestService";
 
 export const resources = ["Samples", "Results", "Certificates", "Items", "Quality", "Documents", "DocumentFiles", "Kpis"] as const;
 export type Resource = typeof resources[number];
@@ -135,9 +135,15 @@ export const publicApiService = {
   createCustomer: (settings: CustomerSettings) => save<Customer>(customers, settings),
   updateCustomer: (customer: Customer, settings: CustomerSettings, reason: string) =>
     update<Customer>(`${customers}/${customer.id}`, { ...settings, reason }, customer.version),
-  changeSampleCustomer: (id: number, version: number | undefined, customerId: number | null, reason: string, qaApproval?: QaApproval) =>
-    update<{ sampleId: number; customerId: number | null; version: number }>(
-      `/samples/${id}/customer`, { customerId, reason, qaApproval }, version),
+  changeSampleCustomer: async (
+    id: number,
+    version: number | undefined,
+    customerId: number | null,
+    reason: string
+  ): Promise<SignatureRequestOutcome<{ sampleId: number; customerId: number | null; version: number }>> => {
+    const res = await apiClient.put(`/samples/${id}/customer`, { customerId, reason }, ifMatch(version));
+    return toOutcome<{ sampleId: number; customerId: number | null; version: number }>(res);
+  },
   subscriptions: (id: number, afterId: number, signal: AbortSignal) =>
     list<WebhookSubscription>(`${webhooks}/accounts/${id}`, { afterId }, signal),
   createSubscription: (id: number, settings: WebhookSettings) =>

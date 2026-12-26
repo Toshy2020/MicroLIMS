@@ -54,7 +54,7 @@ it("opens the queued isolate and signs its choice using the server meaning and b
   const user = userEvent.setup();
   vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({ kind: "done", data: undefined });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await user.click(await screen.findByRole("button", { name: "ISO-001" }));
   const detail = await screen.findByRole("dialog");
@@ -80,7 +80,7 @@ it("rejects a choice with a reason, the signing password and both versions, with
   const user = userEvent.setup();
   vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({ kind: "done", data: undefined });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Reject choice");
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Evidence does not support it");
@@ -91,32 +91,36 @@ it("rejects a choice with a reason, the signing password and both versions, with
   });
 });
 
-it("opens the replacement and QA signing step up front and signs once with the Section Head username", async () => {
+it("submits replacement with own Section Head signature only and shows Sent for signature on 202 Waiting", async () => {
   const user = userEvent.setup();
   localStorage.setItem("microlims_username", "head.user");
   vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(
     { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: meaning }, 13));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({
+    kind: "waiting",
+    requestId: 88,
+    deliveryWarning: "Message 2 may already have been sent.",
+    request: {
+      id: 88, version: 1, kind: "IdentificationReplacement", status: "Waiting", requiredSigner: "Qa"
+    } as import("../../services/signatureRequestService").SignatureRequestDto
+  });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Confirm choice");
-  // The QA fields are present before anything is signed: no failed attempt is needed to discover them.
-  expect(await screen.findByRole("textbox", { name: "QA approval reason" })).toBeTruthy();
-  expect(identificationService.confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
+  expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(screen.getByLabelText(/^Password/), "head password");
-  await user.type(screen.getByRole("textbox", { name: /^Second signer username/i }), "qa.user");
-  await user.type(screen.getByLabelText(/^Second signer password/), "qa password");
-  await user.type(screen.getByRole("textbox", { name: "QA approval reason" }), "Reviewed correction");
   await user.click(screen.getByRole("button", { name: "Sign" }));
   expect(identificationService.confirm).toHaveBeenCalledTimes(1);
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "head password", comment: null, attemptVersion: 24,
     replacement: {
-      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91,
-      qaApproval: { qaUsername: "qa.user", qaPassword: "qa password", reason: "Reviewed correction" }
+      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91
     }
   });
+  expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+  expect(screen.getByText("Message 2 may already have been sent.")).toBeTruthy();
 });
 
 it("saves a name mapping, shows the mapped organism by name, and saves and deletes thresholds", async () => {

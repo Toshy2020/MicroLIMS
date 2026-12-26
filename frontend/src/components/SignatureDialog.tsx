@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Box, Typography, TextField, Button, Alert, Stack, Divider } from "@mui/material";
+import { Box, Typography, TextField, Button, Alert, Stack } from "@mui/material";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { AppDialog } from "./AppDialog";
 import { useAuth } from "../contexts/AuthContext";
@@ -9,12 +9,6 @@ import { useTranslation } from "../i18n";
 import { useReportDialogWrite } from "./DialogBusyContext";
 import { isAxiosError } from "axios";
 import { useDiscardGuard } from "../hooks/useDiscardGuard";
-
-// A second person's credentials, for changes two people must sign.
-export interface SecondSignature {
-  username: string;
-  password: string;
-}
 
 // The detailed layout: what is signed as labelled facts, the whole reason that is sent, and an optional warning.
 export interface SignatureDetails {
@@ -39,11 +33,6 @@ interface SignatureDialogProps {
   onCommentChange?: (value: string) => void;
   // Whether Sign stays disabled until the comment is filled (default: not required).
   commentRequired?: boolean;
-  // Changes that need a second, different person (for example skipping a monitoring
-  // occurrence) ask for their username and password as well.
-  requireSecondSigner?: boolean;
-  secondSignerHint?: string;
-  secondSignerReason?: { label: string; value: string; onChange: (value: string) => void };
   focusCancel?: boolean;
   // Narrower window with the signer's username, the details above the meaning, and both read out as its description.
   details?: SignatureDetails;
@@ -69,7 +58,7 @@ interface SignatureDialogProps {
   // Offered beside blockedReason, e.g. to read the record again after that failed.
   blockedAction?: { label: string; onClick: () => void };
   onCancel: () => void;
-  onConfirm: (password: string, second?: SecondSignature) => Promise<void>;
+  onConfirm: (password: string) => Promise<void>;
 }
 
 /**
@@ -85,7 +74,7 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, meaningStatus, signerUsername, commentFieldRequired = false, askBeforeDiscard = false, onReload, reloadCodes, blockedReason, blockedAction, warning,
+  focusCancel = false, details, meaningStatus, signerUsername, commentFieldRequired = false, askBeforeDiscard = false, onReload, reloadCodes, blockedReason, blockedAction, warning,
   onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
@@ -93,8 +82,6 @@ export function SignatureDialog({
   const { fullName, username, role, roleName, signInMethod } = useAuth();
   const isDirectoryUser = signInMethod === "Directory";
   const [password, setPassword] = useState("");
-  const [secondUsername, setSecondUsername] = useState("");
-  const [secondPassword, setSecondPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -109,8 +96,7 @@ export function SignatureDialog({
   }, [open]);
 
   const hasStatement = Boolean(meaningStatement?.trim());
-  const complete = !blockedReason && hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
-    || (!!secondUsername.trim() && !!secondPassword && (!secondSignerReason || !!secondSignerReason.value.trim())));
+  const complete = !blockedReason && hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim());
 
   const handleConfirm = async () => {
     if (inFlightRef.current || submitting || !complete) return;
@@ -119,14 +105,12 @@ export function SignatureDialog({
     setError(null);
     setConflict(false);
     try {
-      await onConfirm(password, requireSecondSigner ? { username: secondUsername.trim(), password: secondPassword } : undefined);
+      await onConfirm(password);
       setPassword("");
-      setSecondPassword("");
     } catch (e: unknown) {
       setError(serverMessage(e) ?? t("signature.failed"));
       setConflict((isAxiosError(e) && e.response?.status === 409) || !!reloadCodes?.some((code) => hasServerCode(e, code)));
       setPassword("");
-      setSecondPassword("");
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
@@ -135,21 +119,17 @@ export function SignatureDialog({
 
   const handleCancel = () => {
     setPassword("");
-    setSecondUsername("");
-    setSecondPassword("");
     setError(null);
     setConflict(false);
     onCancel();
   };
   const reload = () => {
     setPassword("");
-    setSecondPassword("");
     setError(null);
     setConflict(false);
     onReload?.();
   };
-  const dirty = askBeforeDiscard && !!(comment?.trim() || signerUsername?.value.trim() || secondUsername.trim()
-    || secondSignerReason?.value.trim());
+  const dirty = askBeforeDiscard && !!(comment?.trim() || signerUsername?.value.trim());
   const guard = useDiscardGuard(dirty, handleCancel);
 
   return (
@@ -251,30 +231,6 @@ export function SignatureDialog({
           required
           onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting && !inFlightRef.current) void handleConfirm(); }}
         />
-        {requireSecondSigner && (
-          <>
-            <Divider />
-            <Box>
-              <Typography sx={{ fontWeight: 700 }}>{t("signature.second")}</Typography>
-              <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-                {secondSignerHint ?? t("signature.secondHint")}
-              </Typography>
-            </Box>
-            <TextField
-              label={t("signature.secondUsername")} value={secondUsername} autoComplete="off" required
-              onChange={(e) => setSecondUsername(e.target.value)}
-            />
-            <TextField
-              label={t("signature.secondPassword")} type="password" value={secondPassword} autoComplete="off" required
-              onChange={(e) => setSecondPassword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && complete && !submitting && !inFlightRef.current) void handleConfirm(); }}
-            />
-            {secondSignerReason && (
-              <TextField required multiline label={secondSignerReason.label} value={secondSignerReason.value}
-                onChange={(event) => secondSignerReason.onChange(event.target.value)} />
-            )}
-          </>
-        )}
       </Stack>
     </AppDialog>
     {askBeforeDiscard && guard.confirmation}

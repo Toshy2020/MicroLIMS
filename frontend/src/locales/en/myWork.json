@@ -72,7 +72,8 @@
       "materials": "Media, solutions and strains",
       "competency": "Competency qualifications",
       "StabilityPull": "Stability pulls",
-      "Identification": "Identification"
+      "Identification": "Identification",
+      "signatureRequests": "Signature requests"
     },
     "shownOf": "{{shown}} of {{total}} shown",
     "openLab": {
@@ -109,6 +110,7 @@
     "materials": "Media, solutions and strains",
     "returnedTests": "Returned tests",
     "review": "Reviews",
+    "signatureRequests": "Signature requests",
     "StabilityPull": "Stability pulls",
     "unassignedTests": "Unassigned tests"
   },

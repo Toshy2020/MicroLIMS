@@ -653,3 +653,19 @@ it("shows no replacement warning when the server reports none for the section un
   const window = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(window.queryByText(/replacement identity is waiting/)).toBeNull();
 });
+
+it("warns separately when a replacement identity is waiting for QA", async () => {
+  const { user } = mount({
+    ...makeSummary(452, { ...chemistry, status: "UnderApproval" }),
+    testOrders: [order],
+    pendingReplacements: [
+      { sectionId: chemistry.sectionId, isolateNumber: "ISO-2026-00010", waitingForQa: true },
+      waiting[0]
+    ],
+    decisionSignatures: { Approve: statement }
+  });
+  await user.click(await screen.findByRole("button", { name: "Submit Decision" }));
+  const window = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  expect(window.getByText(/A replacement identity is waiting for QA: ISO-2026-00010/)).toBeTruthy();
+  expect(window.getByText(/A replacement identity is waiting for a Section Head's signature: ISO-2026-00007/)).toBeTruthy();
+});

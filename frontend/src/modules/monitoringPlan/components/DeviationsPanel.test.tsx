@@ -5,6 +5,8 @@ import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
+import { MemoryRouter } from "react-router-dom";
+import type { SignatureRequestDto } from "../../../services/signatureRequestService";
 import { DeviationsPanel } from "./DeviationsPanel";
 import { MonitoringDeviationApi } from "../services/MonitoringPlanService";
 import type { Deviation, DeviationList } from "../types";
@@ -39,7 +41,7 @@ const list: DeviationList = {
 };
 
 const renderPanel = (onPick = vi.fn()) =>
-  render(<ThemeProvider theme={lightTheme}><DeviationsPanel onPick={onPick} /></ThemeProvider>);
+  render(<ThemeProvider theme={lightTheme}><MemoryRouter><DeviationsPanel onPick={onPick} /></MemoryRouter></ThemeProvider>);
 
 const matchP = (text: string) => (_c: string, el: Element | null) => el?.tagName === "P" && el.textContent === text;
 
@@ -47,7 +49,7 @@ describe("DeviationsPanel", () => {
   beforeEach(() => {
     startNewLabsSession();
     vi.mocked(getSignatureMeanings).mockResolvedValue({
-      MonitoringDeviationClosed: "Monitoring deviation closed"
+      MonitoringDeviationClosureRequested: "Monitoring deviation closure requested"
     } as SignatureMeaningCatalogue);
     vi.mocked(MonitoringDeviationApi.list).mockResolvedValue(list);
   });
@@ -67,35 +69,42 @@ describe("DeviationsPanel", () => {
     expect(onPick).toHaveBeenCalledWith(500);
   });
 
-  it("closes the selected group: the details first, then the signature dialog with both signatures", async () => {
-    vi.mocked(MonitoringDeviationApi.close).mockResolvedValue(2);
+  it("sends a closure request with own signature only and shows Sent for signature on 202 Waiting", async () => {
+    vi.mocked(MonitoringDeviationApi.close).mockResolvedValue({
+      kind: "waiting",
+      requestId: 91,
+      deliveryWarning: null,
+      request: {
+        id: 91, version: 1, kind: "MonitoringDeviationClose", status: "Waiting", requiredSigner: "MonitoringApprover"
+      } as SignatureRequestDto
+    });
     renderPanel();
     await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
 
-    fireEvent.click(screen.getByLabelText("Select SP 206"));
-    fireEvent.click(screen.getByRole("button", { name: "Close selected (2)" }));
-    fireEvent.click(screen.getByLabelText("Not applicable: it was before the plan went live"));
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Select SP 206"));
+    await user.click(screen.getByRole("button", { name: "Close selected (2)" }));
+    await user.click(screen.getByLabelText("Not applicable: it was before the plan went live"));
     const next = screen.getByRole("button", { name: "Continue to sign" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "The plan went live in October" } });
-    fireEvent.click(next);
+    await user.type(screen.getByLabelText(/^Reason/), "The plan went live in October");
+    await user.click(next);
 
-    // The shared signature dialog: who signs, what it means, then the passwords.
+    // The shared signature dialog: own password only (no second signer fields).
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Monitoring deviation closed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am closing 2 monitoring deviation\(s\)/)).toBeTruthy();
-    expect(screen.getByText(/Reason: The plan went live in October/)).toBeTruthy();
-    const user = userEvent.setup();
+    expect((await screen.findByText("Monitoring deviation closure requested")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Second signer username/)).toBeNull();
+    expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.type(screen.getByLabelText(/^Second signer username/), "approver");
-    await user.type(screen.getByLabelText(/^Second signer password/), "pw-2");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenCalledTimes(1));
     expect(MonitoringDeviationApi.close).toHaveBeenCalledWith([1, 2], "NotApplicableBeforeGoLive", {
-      reason: "The plan went live in October", password: "pw-1", secondSignerUsername: "approver", secondSignerPassword: "pw-2"
+      reason: "The plan went live in October", password: "pw-1"
     });
-    expect(await screen.findByText("Closed 2 deviation(s).")).toBeTruthy();
+    expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "View request" })).getAttribute("href")).toBe("/signature-requests/91");
+    expect(screen.queryByText("Closed 2 deviation(s).")).toBeNull();
   });
 
   it("does not let missed occurrences and excursions be closed together", async () => {

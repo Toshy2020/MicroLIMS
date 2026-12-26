@@ -113,7 +113,7 @@ it("shows the old and new identity and the replace sentence when a final identit
 
 it("asks for the Section Head username when the session has none, and never sends it empty", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.confirm).mockResolvedValue(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValue({ kind: "done", data: undefined });
   const sign = await openSignature(user, "Confirm choice", details([attempt()], true));
   await user.type(sign.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(sign.getByLabelText(/^Password/), "head password");
@@ -154,7 +154,7 @@ function refreshed(changes: Partial<AttemptDto>, isolateVersion = 43): IsolateDe
 
 it("keeps the typed reason over a reload, clears the password and signs the refreshed versions", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.confirm).mockRejectedValueOnce(conflict()).mockResolvedValue(undefined);
+  vi.mocked(identificationService.confirm).mockRejectedValueOnce(conflict()).mockResolvedValue({ kind: "done", data: undefined });
   const sign = await openSignature(user, "Confirm choice");
   await typeAndSign(user, sign, "Typed reason");
   const reload = await sign.findByRole("button", { name: "Reload" });
@@ -188,7 +188,7 @@ it("says the attempt can no longer be signed after a reload and keeps the typed 
 it.each(["Accept", "GenusOnly", "NotIdentified", "MorphologyOnly"] as const)(
   "signs a %s choice that replaces a final identity before review under the replace sentence", async (choice) => {
     const user = userEvent.setup();
-    vi.mocked(identificationService.confirm).mockResolvedValue(undefined);
+    vi.mocked(identificationService.confirm).mockResolvedValue({ kind: "done", data: undefined });
     const value = details([attempt({ analystChoice: choice, identityText: "Server new identity" })], true, false);
     const sign = await openSignature(user, "Confirm choice", value);
     expect(sign.getByText("Replace the final identity of ISO-001")).toBeTruthy();
@@ -314,7 +314,7 @@ it("keeps a proposal's reason over a reload and saves it against the new version
 
 it("offers its own retry in the signing window when the reload fails, and keeps the reason", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.confirm).mockRejectedValueOnce(conflict()).mockResolvedValue(undefined);
+  vi.mocked(identificationService.confirm).mockRejectedValueOnce(conflict()).mockResolvedValue({ kind: "done", data: undefined });
   const sign = await openSignature(user, "Confirm choice");
   await typeAndSign(user, sign, "Typed reason");
   const reload = await sign.findByRole("button", { name: "Reload" });
@@ -369,7 +369,7 @@ it("keeps the choice and its reason over a reload, and says when it can no longe
 
 it("disables the actions and says the record is not refreshed when the refresh fails", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.confirm).mockResolvedValue(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValue({ kind: "done", data: undefined });
   const sign = await openSignature(user, "Confirm choice");
   vi.mocked(identificationService.getIsolate).mockRejectedValue(new Error("offline"));
   await typeAndSign(user, sign, "Typed reason");

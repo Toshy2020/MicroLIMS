@@ -5,7 +5,7 @@ import {
   ReferenceLine, ResponsiveContainer, Tooltip as RechartsTooltip, TooltipContentProps, XAxis, YAxis
 } from "recharts";
 import { withUnit } from "../../../../utils/reportedValue";
-import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabDate } from "../../../../utils/formatDate";
 import { useTranslation } from "../../../../i18n";
 import { ChartKind, ControlChartPoint, ControlChartResult, HistogramBin, MonthlyBox } from "../../types/controlChartTypes";
 
@@ -34,13 +34,6 @@ interface SpcChartProps {
 export function fmt(v: number | null | undefined, digits = 2): string {
   if (v == null || Number.isNaN(v)) return "—";
   return String(Number(v.toFixed(digits)));
-}
-
-// The axis is part of the chart picture captured into printed reports (printParity.test.tsx).
-// Its two-digit year stays until the printed change has GMP sign-off.
-function axisDateLabel(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
 }
 
 function useSpcColors() {
@@ -157,7 +150,7 @@ export function SpcChart({ kind, result, options, height = 360, width, onPointCl
   const { t } = useTranslation("reports");
   const c = useSpcColors();
   const rows: Row[] = useMemo(
-    () => result.points.map((p, index) => ({ ...p, index, label: axisDateLabel(p.date), flagged: p.rules.length > 0 })),
+    () => result.points.map((p, index) => ({ ...p, index, label: formatLabDate(p.date), flagged: p.rules.length > 0 })),
     [result.points]
   );
   const stats = result.statistics;

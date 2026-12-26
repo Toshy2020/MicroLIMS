@@ -102,7 +102,7 @@ describe("SpcChart tooltip", () => {
     }
   );
 
-  it("keeps the short year on the X axis, which is part of the printed chart picture", async () => {
+  it("shows a four-digit year on the X axis", async () => {
     const { container } = render(
       <PinnedLightTheme><SpcChart kind="individuals" result={RESULT} options={OPTIONS} width={CHART_WIDTH} height={CHART_HEIGHT} /></PinnedLightTheme>
     );
@@ -110,7 +110,7 @@ describe("SpcChart tooltip", () => {
       const texts = Array.from(container.querySelectorAll("svg text")).map((el) => el.textContent ?? "");
       const dateTicks = texts.filter((t) => /^\d{2} Sept? \d{2,4}$/.test(t));
       expect(dateTicks.length).toBeGreaterThan(0);
-      expect(dateTicks.every((t) => / 26$/.test(t))).toBe(true);
+      expect(dateTicks.every((t) => /\b2026\b/.test(t))).toBe(true);
     });
   });
 });

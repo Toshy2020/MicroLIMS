@@ -23,6 +23,7 @@ import { useReturnFocus } from "../stability/useReturnFocus";
 import { useStabilityRead } from "../stability/useStabilityRead";
 import { AddSamplesDialog } from "./AddSamplesDialog";
 import { DisposeDialog, pendingItems } from "./DisposeDialog";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { formatLocation } from "./recordFacts";
 import { backTo, pageHeading, positiveInt } from "./pageAddress";
 import { DisposalProgress } from "./DisposalProgress";
@@ -437,7 +438,7 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
                     render: (item) =>
                       item.retentionEndDate ? (
                         <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>
-                          {item.retentionEndDate}
+                          {formatLabCalendarDate(item.retentionEndDate)}
                         </Box>
                       ) : (
                         t("common:retentionPeriodNotSet")

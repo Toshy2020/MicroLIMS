@@ -615,6 +615,8 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { unmount } = renderPage();
   await screen.findByRole("heading", { name: "DR-2026-0001" });
+  expect(screen.getByText("30 Jun 2027")).toBeTruthy();
+  expect(screen.queryByText("2027-06-30")).toBeNull();
 
   // Approved view shows both signature manifestations (signer + UTC + meaning)
   expect(screen.getByText("Req User")).toBeTruthy();

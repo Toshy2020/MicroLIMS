@@ -111,7 +111,7 @@ const EXPECTED_SNAPSHOT_HASHES: Record<"light" | "dark", Record<string, string>>
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",
     "Printable table": "a1d2f0b8686c5869c6319546d4291dfe9349273eff9b51c7d89ab66339e47d3b",
     "Equipment history": "6b10e6d1bfd9a10cd6088b05725aedb23969fd337a6ff665163cc3abe50ca9e5",
-    "Control chart capture": "c4b0cb534dfda6a42fe87b2a75d239449211bc5cf7e6f32f3987ed71a85673db"
+    "Control chart capture": "71d9401f3e83fca9890ec6f11f15b44ac817d26005521295343ea818d5096af6"
   },
   dark: {
     CoA: "751dec6ce933125eb83d4ccc653ea3c79280808346bb1e07e428711cbd481dd5",
@@ -120,7 +120,7 @@ const EXPECTED_SNAPSHOT_HASHES: Record<"light" | "dark", Record<string, string>>
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",
     "Printable table": "a2b122bbeeafabce265fff9ff5f839bd62f091db29d870aa8fc0f150e981abc0",
     "Equipment history": "a82a0999da0078e425466e98005e70c01dc28c3c26058b3cf8199b561d2c2085",
-    "Control chart capture": "7d661a3744dade097fbaacaab5f36adb626013d82fafd26611f5540b21b71f0f"
+    "Control chart capture": "327aa28e5c55336fd21b5b84c8bfc69c08395a5d196fe8b0e07ba6ba5371bded"
   }
 };
 

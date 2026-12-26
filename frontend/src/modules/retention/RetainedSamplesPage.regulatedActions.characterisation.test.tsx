@@ -190,9 +190,10 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   expect(await screen.findByText("01 Jul 2026, 23:59:40 UTC")).toBeTruthy();
   expect(screen.getAllByText("40 / 50 g").length).toBeGreaterThan(0);
 
-  // Withdraw 5 g: quantity must NOT change optimistically while pending
+  // Withdraw 5 g: action sits in record header (above custody history); quantity must NOT change optimistically while pending
   const historyRegion = within(screen.getByRole("region", { name: "Custody history" }));
-  await user.click(historyRegion.getByRole("button", { name: "Withdraw" }));
+  expect(historyRegion.queryByRole("button", { name: "Withdraw" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Withdraw" }));
   const dlg = within(await screen.findByRole("dialog", { name: /Withdraw from RS-2026-00010/i }));
   await user.type(dlg.getByLabelText(/Quantity to withdraw/i), "5");
   await user.type(dlg.getByLabelText(/Purpose \/ Reason/i), "Retest portion");

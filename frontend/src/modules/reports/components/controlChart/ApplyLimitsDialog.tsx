@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  Alert, Box, Button, Chip, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, TextField, Typography
 } from "@mui/material";
+import { DetailTable, type DetailColumn } from "../../../../components/lab/DetailTable";
+import { MetaBadge } from "../../../../components/StatusBadge";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
@@ -114,52 +116,63 @@ export function ApplyLimitsDialog({ open, candidates, basisSummary, onCancel, on
             {t("controlChart.applyLimits.belowMinimumWarning")}
           </Alert>
         )}
-        <Box sx={{ overflowX: "auto" }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("controlChart.applyLimits.location")}</TableCell>
-                <TableCell>{t("controlChart.applyLimits.configuration")}</TableCell>
-                <TableCell align="right">n</TableCell>
-                <TableCell align="right">{t("controlChart.applyLimits.currentAlertAction")}</TableCell>
-                <TableCell align="right">{t("controlChart.applyLimits.calculatedAlertAction")}</TableCell>
-                <TableCell align="right">{t("controlChart.applyLimits.newAlert")}</TableCell>
-                <TableCell align="right">{t("controlChart.applyLimits.newAction")}</TableCell>
-                <TableCell align="right">{t("controlChart.applyLimits.specification")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {parsed.map(({ c, d, alert, action }) => {
+        <DetailTable
+          label={t("controlChart.applyLimits.title")}
+          rows={parsed}
+          getRowId={(p) => key(p.c)}
+          columns={[
+            {
+              key: "location",
+              label: t("controlChart.applyLimits.location"),
+              rowHeader: true,
+              render: ({ c }) => (
+                <Box>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{c.subjectName}</Typography>
+                  {c.target.detail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{c.target.detail}</Typography>}
+                </Box>
+              )
+            },
+            { key: "configuration", label: t("controlChart.applyLimits.configuration"), render: ({ c }) => c.target.testType ?? c.target.testCode },
+            {
+              key: "n",
+              label: "n",
+              numeric: true,
+              render: ({ c }) => (
+                <Box component="span" sx={{ color: c.belowMinimumPoints ? "error.main" : undefined, fontWeight: c.belowMinimumPoints ? 700 : undefined }}>
+                  {c.count}
+                </Box>
+              )
+            },
+            { key: "current", label: t("controlChart.applyLimits.currentAlertAction"), numeric: true, render: ({ c }) => `${c.target.alertLimit || "—"} / ${c.target.actionLimit || "—"}` },
+            { key: "calculated", label: t("controlChart.applyLimits.calculatedAlertAction"), numeric: true, render: ({ c }) => `${fmt(c.proposedAlert)} / ${fmt(c.proposedAction)}` },
+            {
+              key: "newAlert",
+              label: t("controlChart.applyLimits.newAlert"),
+              numeric: true,
+              render: ({ c, d }) => (
+                <TextField size="small" value={d.alert} onChange={(e) => setDraft(key(c), { alert: e.target.value })}
+                  slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": t("controlChart.applyLimits.newAlertAria", { subject: c.subjectName }), style: { textAlign: "right", width: 64 } } }} />
+              )
+            },
+            {
+              key: "newAction",
+              label: t("controlChart.applyLimits.newAction"),
+              numeric: true,
+              render: ({ c, d, alert, action }) => {
                 const overridden =
                   (Number.isFinite(alert) && alert !== c.proposedAlert) || (Number.isFinite(action) && action !== c.proposedAction);
                 return (
-                  <TableRow key={key(c)}>
-                    <TableCell>
-                      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{c.subjectName}</Typography>
-                      {c.target.detail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{c.target.detail}</Typography>}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>{c.target.testType ?? c.target.testCode}</TableCell>
-                    <TableCell align="right" sx={{ color: c.belowMinimumPoints ? "error.main" : undefined, fontWeight: c.belowMinimumPoints ? 700 : undefined }}>
-                      {c.count}
-                    </TableCell>
-                    <TableCell align="right">{c.target.alertLimit || "—"} / {c.target.actionLimit || "—"}</TableCell>
-                    <TableCell align="right">{fmt(c.proposedAlert)} / {fmt(c.proposedAction)}</TableCell>
-                    <TableCell align="right">
-                      <TextField size="small" value={d.alert} onChange={(e) => setDraft(key(c), { alert: e.target.value })}
-                        slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": t("controlChart.applyLimits.newAlertAria", { subject: c.subjectName }), style: { textAlign: "right", width: 64 } } }} />
-                    </TableCell>
-                    <TableCell align="right">
-                      <TextField size="small" value={d.action} onChange={(e) => setDraft(key(c), { action: e.target.value })}
-                        slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": t("controlChart.applyLimits.newActionAria", { subject: c.subjectName }), style: { textAlign: "right", width: 64 } } }} />
-                      {overridden && <Chip size="small" color="info" label={t("controlChart.applyLimits.override")} sx={{ ml: 1 }} />}
-                    </TableCell>
-                    <TableCell align="right">{c.target.specLimit || "—"} {c.target.unit}</TableCell>
-                  </TableRow>
+                  <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
+                    <TextField size="small" value={d.action} onChange={(e) => setDraft(key(c), { action: e.target.value })}
+                      slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": t("controlChart.applyLimits.newActionAria", { subject: c.subjectName }), style: { textAlign: "right", width: 64 } } }} />
+                    {overridden && <MetaBadge label={t("controlChart.applyLimits.override")} />}
+                  </Box>
                 );
-              })}
-            </TableBody>
-          </Table>
-        </Box>
+              }
+            },
+            { key: "spec", label: t("controlChart.applyLimits.specification"), numeric: true, render: ({ c }) => `${c.target.specLimit || "—"} ${c.target.unit}` }
+          ] satisfies DetailColumn<typeof parsed[number]>[]}
+        />
         <TextField
           label={t("controlChart.applyLimits.reasonLabel")}
           required

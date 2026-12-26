@@ -376,3 +376,362 @@ describe("scroll container", () => {
     }
   });
 });
+
+function mockMatchMedia(matchesQuery: (query: string) => boolean) {
+  const original = window.matchMedia;
+  const mock = vi.fn().mockImplementation((query: string) => ({
+    matches: matchesQuery(query),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false
+  }));
+  Object.defineProperty(window, "matchMedia", { writable: true, configurable: true, value: mock });
+  return () => {
+    Object.defineProperty(window, "matchMedia", { writable: true, configurable: true, value: original });
+  };
+}
+
+describe("DetailTable phone cards below sm", () => {
+  it("renders list cards with row header titles, all values, rowTone, selected state, footer, and working actions", async () => {
+    const restore = mockMatchMedia((q) => q.includes("max-width"));
+    const user = userEvent.setup();
+    const onInspect = vi.fn();
+    try {
+      const actionColumns: DetailColumn<Row>[] = [
+        { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
+        { key: "count", label: "Count", numeric: true, render: (r) => (r.count === null ? "—" : r.count) },
+        { key: "status", label: "Status", render: (r) => (r.status === "ok" ? "Pass" : "Fail") },
+        {
+          key: "actions",
+          label: "Actions",
+          hiddenLabel: true,
+          render: (r) => (
+            <button type="button" onClick={() => onInspect(r.id)}>
+              Inspect {r.name}
+            </button>
+          )
+        }
+      ];
+
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable
+            label="Plates"
+            columns={actionColumns}
+            rows={rows}
+            getRowId={(r) => r.id}
+            rowTone={(r) => (r.status === "bad" ? "detected" : "notDetected")}
+            selectedRowId={2}
+            footer={[
+              {
+                key: "total",
+                cells: [
+                  { key: "label", content: "Total", rowHeader: true },
+                  { key: "sum", content: 12, numeric: true },
+                  { key: "rest", content: "Server total", colSpan: 2 }
+                ]
+              }
+            ]}
+          />
+        </ThemeProvider>
+      );
+
+      expect(screen.queryByRole("table")).toBeNull();
+      const list = screen.getByRole("list", { name: "Plates" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items).toHaveLength(2);
+
+      expect(items[0].getAttribute("data-tone")).toBe("notDetected");
+      expect(items[0].getAttribute("aria-current")).toBeNull();
+      expect(within(items[0]).getByText("Plate A")).toBeTruthy();
+      expect(within(items[0]).getByText("Count")).toBeTruthy();
+      expect(within(items[0]).getByText("12")).toBeTruthy();
+      expect(within(items[0]).getByText("Status")).toBeTruthy();
+      expect(within(items[0]).getByText("Pass")).toBeTruthy();
+
+      expect(items[1].getAttribute("data-tone")).toBe("detected");
+      expect(items[1].getAttribute("aria-current")).toBe("true");
+      expect(within(items[1]).getByText("Plate B")).toBeTruthy();
+      expect(within(items[1]).getByText("—")).toBeTruthy();
+      expect(within(items[1]).getByText("Fail")).toBeTruthy();
+
+      // Footer rows remain visible below the cards.
+      expect(screen.getByText("Total")).toBeTruthy();
+      expect(screen.getByText("Server total")).toBeTruthy();
+
+      // Actions stay reachable and work.
+      await user.click(within(items[1]).getByRole("button", { name: "Inspect Plate B" }));
+      expect(onInspect).toHaveBeenCalledWith(2);
+    } finally {
+      restore();
+    }
+  });
+
+  it("supports loading, error, emptyTitle, and default No records states on phone", () => {
+    const restore = mockMatchMedia((q) => q.includes("max-width"));
+    try {
+      const { rerender } = render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Phone states" columns={columns} rows={[]} loading />
+        </ThemeProvider>
+      );
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("list", { name: "Phone states" }).getAttribute("aria-busy")).toBe("true");
+      expect(screen.getByRole("status").textContent).toBe("Loading");
+
+      rerender(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Phone states" columns={columns} rows={[]} error="Boom" />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("alert").textContent).toContain("Boom");
+
+      rerender(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Phone states" columns={columns} rows={[]} emptyTitle="Nothing here" />
+        </ThemeProvider>
+      );
+      expect(screen.getByText("Nothing here")).toBeTruthy();
+
+      rerender(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Phone states" columns={columns} rows={[]} />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("region", { name: "Phone states" }).textContent).toBe("No records");
+    } finally {
+      restore();
+    }
+  });
+
+  it("shows the label of the first value when no column has rowHeader", () => {
+    const restore = mockMatchMedia((q) => q.includes("max-width"));
+    try {
+      const noRowHeaderCols: DetailColumn<Row>[] = [
+        { key: "name", label: "Sample Name", render: (r) => r.name },
+        { key: "count", label: "Count", numeric: true, render: (r) => r.count ?? "—" }
+      ];
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="No header" columns={noRowHeaderCols} rows={rows} getRowId={(r) => r.id} />
+        </ThemeProvider>
+      );
+      const list = screen.getByRole("list", { name: "No header" });
+      const firstCard = within(list).getAllByRole("listitem")[0];
+      expect(within(firstCard).getByText("Sample Name")).toBeTruthy();
+      expect(within(firstCard).getByText("Plate A")).toBeTruthy();
+      expect(within(firstCard).getByText("Count")).toBeTruthy();
+      expect(within(firstCard).getByText("12")).toBeTruthy();
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps controlled cell input text and state when resizing across sm and back", async () => {
+    const listeners = new Map<string, Set<(e: MediaQueryListEvent) => void>>();
+    let isSmall = false;
+    const original = window.matchMedia;
+    const notify = (nextSmall: boolean) => {
+      isSmall = nextSmall;
+      listeners.forEach((set, query) => {
+        const matches = query.includes("max-width") ? isSmall : false;
+        set.forEach((cb) => cb({ matches, media: query } as MediaQueryListEvent));
+      });
+    };
+    const mock = vi.fn().mockImplementation((query: string) => {
+      if (!listeners.has(query)) listeners.set(query, new Set());
+      return {
+        get matches() { return query.includes("max-width") ? isSmall : false; },
+        media: query,
+        onchange: null,
+        addListener: (cb: (e: MediaQueryListEvent) => void) => listeners.get(query)!.add(cb),
+        removeListener: (cb: (e: MediaQueryListEvent) => void) => listeners.get(query)!.delete(cb),
+        addEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => listeners.get(query)!.add(cb),
+        removeEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => listeners.get(query)!.delete(cb),
+        dispatchEvent: () => false
+      };
+    });
+    Object.defineProperty(window, "matchMedia", { writable: true, configurable: true, value: mock });
+
+    const user = userEvent.setup();
+    function ControlledHarness() {
+      const [val, setVal] = useState("");
+      const [checked, setChecked] = useState(false);
+      const entryCols: DetailColumn<Row>[] = [
+        { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
+        {
+          key: "val",
+          label: "Value",
+          render: (r) =>
+            r.id === 1 ? (
+              <input
+                aria-label="Measured value"
+                value={val}
+                onChange={(e) => setVal(e.target.value)}
+              />
+            ) : (
+              "—"
+            )
+        },
+        {
+          key: "flag",
+          label: "Flag",
+          render: (r) =>
+            r.id === 1 ? (
+              <input
+                type="checkbox"
+                aria-label="Mark plate"
+                checked={checked}
+                onChange={(e) => setChecked(e.target.checked)}
+              />
+            ) : (
+              "—"
+            )
+        }
+      ];
+      return <DetailTable label="Resize grid" columns={entryCols} rows={rows} getRowId={(r) => r.id} />;
+    }
+
+    try {
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <ControlledHarness />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("table", { name: "Resize grid" })).toBeTruthy();
+      await user.type(screen.getByRole("textbox", { name: "Measured value" }), "98.6");
+      await user.click(screen.getByRole("checkbox", { name: "Mark plate" }));
+
+      act(() => notify(true));
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("list", { name: "Resize grid" })).toBeTruthy();
+      expect((screen.getByRole("textbox", { name: "Measured value" }) as HTMLInputElement).value).toBe("98.6");
+      expect((screen.getByRole("checkbox", { name: "Mark plate" }) as HTMLInputElement).checked).toBe(true);
+
+      await user.type(screen.getByRole("textbox", { name: "Measured value" }), "!");
+
+      act(() => notify(false));
+      expect(screen.getByRole("table", { name: "Resize grid" })).toBeTruthy();
+      expect(screen.queryByRole("list", { name: "Resize grid" })).toBeNull();
+      expect((screen.getByRole("textbox", { name: "Measured value" }) as HTMLInputElement).value).toBe("98.6!");
+      expect((screen.getByRole("checkbox", { name: "Mark plate" }) as HTMLInputElement).checked).toBe(true);
+    } finally {
+      Object.defineProperty(window, "matchMedia", { writable: true, configurable: true, value: original });
+    }
+  });
+
+  it("sets overflow visible in print media on the phone card wrapper", () => {
+    const restore = mockMatchMedia((q) => q.includes("max-width"));
+    try {
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Print wrap" columns={columns} rows={rows} getRowId={(r) => r.id} />
+        </ThemeProvider>
+      );
+      const list = screen.getByRole("list", { name: "Print wrap" });
+      const wrapper = list.parentElement as HTMLElement;
+      const classes = Array.from(wrapper.classList);
+      let foundPrintOverflowVisible = false;
+      for (const sheet of Array.from(document.styleSheets)) {
+        for (const rule of Array.from(sheet.cssRules)) {
+          if (rule instanceof CSSMediaRule && rule.media.mediaText === "print") {
+            for (const inner of Array.from(rule.cssRules)) {
+              if (
+                inner instanceof CSSStyleRule &&
+                classes.some((cls) => inner.selectorText.includes(`.${cls}`)) &&
+                inner.style.overflow === "visible"
+              ) {
+                foundPrintOverflowVisible = true;
+              }
+            }
+          }
+        }
+      }
+      expect(foundPrintOverflowVisible).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps the table layout for hideHeader fact tables, colSpan tables, and print media", () => {
+    const restorePhone = mockMatchMedia((q) => q.includes("max-width"));
+    try {
+      const { rerender } = render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Facts" columns={columns.slice(0, 2)} rows={rows} getRowId={(r) => r.id} hideHeader />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("table", { name: "Facts" })).toBeTruthy();
+
+      const spanCols: DetailColumn<Row>[] = [
+        { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
+        { key: "count", label: "Count", colSpan: () => 1, render: (r) => r.count ?? "—" }
+      ];
+      rerender(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Spanned" columns={spanCols} rows={rows} getRowId={(r) => r.id} />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("table", { name: "Spanned" })).toBeTruthy();
+    } finally {
+      restorePhone();
+    }
+
+    const restorePrint = mockMatchMedia((q) => q.includes("max-width") || q === "print");
+    try {
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <DetailTable label="Printed" columns={columns.slice(0, 3)} rows={rows} getRowId={(r) => r.id} />
+        </ThemeProvider>
+      );
+      expect(screen.getByRole("table", { name: "Printed" })).toBeTruthy();
+    } finally {
+      restorePrint();
+    }
+  });
+
+  it("mounts only one layout so inputs keep state and ids are not duplicated", async () => {
+    const restore = mockMatchMedia((q) => q.includes("max-width"));
+    const user = userEvent.setup();
+    function EntryHarness() {
+      const [val, setVal] = useState("");
+      const entryCols: DetailColumn<Row>[] = [
+        { key: "name", label: "Name", rowHeader: true, render: (r) => r.name },
+        {
+          key: "val",
+          label: "Value",
+          render: (r) => (
+            <input
+              id={`detail-input-${r.id}`}
+              aria-label={`Value for ${r.name}`}
+              value={r.id === 1 ? val : ""}
+              onChange={(e) => { if (r.id === 1) setVal(e.target.value); }}
+            />
+          )
+        }
+      ];
+      return <DetailTable label="Phone entry" columns={entryCols} rows={rows} getRowId={(r) => r.id} />;
+    }
+
+    try {
+      render(
+        <ThemeProvider theme={lightTheme}>
+          <EntryHarness />
+        </ThemeProvider>
+      );
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(document.querySelectorAll("#detail-input-1")).toHaveLength(1);
+      const input = screen.getByRole("textbox", { name: "Value for Plate A" }) as HTMLInputElement;
+      await user.click(input);
+      await user.type(input, "42");
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe("42");
+    } finally {
+      restore();
+    }
+  });
+});

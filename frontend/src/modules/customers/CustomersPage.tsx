@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Button, Stack, TextField } from "@mui/material";
 import axios from "axios";
 import { toast } from "sonner";
-import { ToneBadge } from "../../components/StatusBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { useRows } from "../../hooks/useRows";
@@ -35,7 +35,7 @@ function CustomerForm({ customer, onClose, onSaved, onConflict }: {
   const [name, setName] = useState(customer?.name ?? "");
   const [reason, setReason] = useState("");
   const dirty = code !== (customer?.code ?? "") || name !== (customer?.name ?? "") || reason !== "";
-  return <ActionDialog title={t(customer ? "editCustomer" : "createCustomer")} onClose={onClose} dirty={dirty}
+  return <ActionDialog title={customer ? t("editCustomer", { code: customer.code }) : t("createCustomer")} onClose={onClose} dirty={dirty}
     disabled={!code.trim() || !name.trim() || (!!customer && !reason.trim())} onSave={async () => {
       const settings = { code: code.trim().toUpperCase(), name: name.trim(), isActive: customer?.isActive ?? true };
       if (customer) await reloadOnConflict(() => publicApiService.updateCustomer(customer, settings, reason.trim()), onConflict);
@@ -57,7 +57,7 @@ function CustomerStatusDialog({ customer, onClose, onSaved, onConflict }: {
   const { t } = useTranslation("publicApi");
   const [reason, setReason] = useState("");
   const deactivating = customer.isActive;
-  return <ActionDialog title={t(deactivating ? "deactivateCustomer" : "reactivateCustomer")}
+  return <ActionDialog title={t(deactivating ? "deactivateCustomer" : "reactivateCustomer", { code: customer.code })}
     action={t(deactivating ? "deactivate" : "reactivate")} destructive={deactivating} dirty={reason !== ""}
     disabled={!reason.trim()} onClose={onClose} onSave={async () => {
       const settings = { code: customer.code, name: customer.name, isActive: !customer.isActive };
@@ -91,7 +91,7 @@ export function CustomersPage() {
     { key: "code", label: t("code"), render: customer => <Overflow mono value={customer.code} /> },
     { key: "name", label: t("name"), render: customer => <Overflow value={customer.name} /> },
     { key: "status", label: t("status"), render: customer =>
-      <ToneBadge label={t(customer.isActive ? "active" : "inactive")} tone={customer.isActive ? "notDetected" : "info"} /> },
+      <StatusBadge status={customer.isActive ? "Active" : "Inactive"} /> },
     { key: "actions", label: t("actions"), render: customer => <Stack direction="row">
       <Button aria-label={rowLabel(t("edit"), customer.code)} onClick={() => setForm(customer)}>{t("edit")}</Button>
       <Button aria-label={rowLabel(t(customer.isActive ? "deactivate" : "reactivate"), customer.code)}

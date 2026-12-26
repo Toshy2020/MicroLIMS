@@ -58,7 +58,7 @@ const rowButton = async (action: RegExp) =>
 describe("typed entries are asked about before closing", () => {
   it.each([
     ["Create customer", async () => screen.getByRole("button", { name: "Create customer" }), /^Code/],
-    ["Edit customer", () => rowButton(/^Edit/), /^Name/],
+    ["Edit customer: ACME", () => rowButton(/^Edit/), /^Name/],
   ] as const)("%s", async (title, opener, typedInto) => {
     const user = userEvent.setup();
     mount();
@@ -113,26 +113,26 @@ describe("saving", () => {
     held = new Promise<void>(resolve => { release = resolve; });
     mount();
     await user.click(await rowButton(/^Edit/));
-    const dialog = await dialogNamed("Edit customer");
+    const dialog = await dialogNamed("Edit customer: ACME");
     await user.type(field(dialog, /^Name/), " Two");
     await user.type(field(dialog, /^Reason/), "Renamed");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true);
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Edit customer" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Edit customer: ACME" })).toBeTruthy();
     expect(asking()).toBeNull();
     release();
-    await gone("Edit customer");
+    await gone("Edit customer: ACME");
   });
 
   it("focuses Cancel on deactivation and closes it without asking", async () => {
     const user = userEvent.setup();
     mount();
     await user.click(await rowButton(/^Deactivate/));
-    const dialog = within(await dialogNamed("Deactivate customer"));
+    const dialog = within(await dialogNamed("Deactivate customer: ACME"));
     await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Cancel" })));
     await user.keyboard("{Enter}");
-    await gone("Deactivate customer");
+    await gone("Deactivate customer: ACME");
     expect(asking()).toBeNull();
   });
 });
@@ -147,9 +147,9 @@ describe("reason for a change", () => {
   });
 
   it.each([
-    ["Edit customer", /^Edit/, "Save", true],
-    ["Deactivate customer", /^Deactivate/, "Deactivate", true],
-    ["Reactivate customer", /^Reactivate/, "Reactivate", false],
+    ["Edit customer: ACME", /^Edit/, "Save", true],
+    ["Deactivate customer: ACME", /^Deactivate/, "Deactivate", true],
+    ["Reactivate customer: ACME", /^Reactivate/, "Reactivate", false],
   ] as const)("is required by %s, limited to 1000, and asked about before closing", async (title, opener, action, isActive) => {
     const user = userEvent.setup();
     rows = [{ ...acme, isActive }];
@@ -177,9 +177,9 @@ describe("reason for a change", () => {
 
 describe("a save refused because someone else saved first", () => {
   it.each([
-    ["Edit customer", /^Edit/, "Save", true],
-    ["Deactivate customer", /^Deactivate/, "Deactivate", true],
-    ["Reactivate customer", /^Reactivate/, "Reactivate", false],
+    ["Edit customer: ACME", /^Edit/, "Save", true],
+    ["Deactivate customer: ACME", /^Deactivate/, "Deactivate", true],
+    ["Reactivate customer: ACME", /^Reactivate/, "Reactivate", false],
   ] as const)("%s keeps the dialog and entries, and reloads the list", async (title, opener, action, isActive) => {
     const user = userEvent.setup();
     rows = [{ ...acme, isActive }];

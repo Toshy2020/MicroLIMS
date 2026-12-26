@@ -213,8 +213,9 @@ describe("own pages", () => {
     await user.click(screen.getByRole("button", { name: "New disposal request" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText("1 retained sample selected.")).toBeTruthy();
+    expect(dialog.getByText("RS-2026-00013")).toBeTruthy();
     vi.spyOn(retentionService, "createDisposalRequest").mockResolvedValue(request(31, "Draft", 1));
-    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await user.click(dialog.getByRole("button", { name: "Create disposal request" }));
     expect(await screen.findByRole("heading", { level: 1, name: "DR-2026-0002" })).toBeTruthy();
     expect(retentionService.createDisposalRequest).toHaveBeenCalledWith({ sectionId: 2, retainedSampleIds: [13] });
     expect(router.state.location.pathname).toBe("/retention/disposal/31");
@@ -592,7 +593,7 @@ describe("retained sample windows", () => {
     if (action !== "Edit") await user.type(dialog.getByRole("textbox", { name: /Reason/u }), "policy");
     rules.mockReturnValue(new Promise(() => {}));
     vi.mocked(retentionService.listLocations).mockReturnValue(new Promise(() => {}));
-    await user.click(dialog.getByRole("button", { name: action === "Edit" ? "Save" : action }));
+    await user.click(dialog.getByRole("button", { name: action === "Edit" ? "Update location" : action }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText("Updating…")).toBeTruthy();
@@ -983,7 +984,7 @@ describe("round 2 fixes", () => {
       await user.type(dialog.getByRole("textbox", { name: /^Code/u }), "RM-9");
       await user.type(dialog.getByRole("textbox", { name: /^Name/u }), "Room nine");
     }
-    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await user.click(dialog.getByRole("button", { name: button === "New rule" ? "Create rule" : "Create location" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: button })));
   });
@@ -1056,7 +1057,7 @@ describe("disposal progress and count", () => {
     vi.spyOn(retentionService, "disposeItem").mockReturnValue(answer.promise);
     open("/retention/disposal/30");
     await user.click(await screen.findByRole("button", { name: "Dispose samples (2 left)" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Dispose sample" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Dispose sample · DR-2026-0001" }));
     await user.selectOptions(dialog.getByRole("combobox", { name: "Or select approved sample" }), "10");
     await user.type(dialog.getByRole("textbox", { name: "Disposal method" }), "Autoclave");
     await user.click(dialog.getByRole("button", { name: "Dispose sample" }));

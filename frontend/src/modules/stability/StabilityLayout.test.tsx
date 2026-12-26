@@ -39,7 +39,7 @@ async function assignChamber(user: ReturnType<typeof userEvent.setup>) {
   const dialog = within(await screen.findByRole("dialog", { name: "Assign chamber" }));
   await user.selectOptions(dialog.getByRole("combobox", { name: "Chamber" }), String(detail.chambers[0].id));
   await user.selectOptions(dialog.getByRole("combobox", { name: "Storage condition" }), "8");
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await user.click(dialog.getByRole("button", { name: "Assign chamber" }));
 }
 
 it("keeps the study on screen with actions blocked while it reloads, and until a failed reload is retried", async () => {
@@ -86,7 +86,7 @@ it("opens the section named in the address, and a listed problem opens its batch
   expect((await screen.findByRole("tab", { name: "Study design" })).getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByRole("combobox", { name: "Batch" })).toBeNull();
 
-  await user.click(await screen.findByRole("button", { name: "Missed pull: LOT-05, 25 C / 60% RH / Blister, month 3" }));
+  await user.click(await screen.findByRole("button", { name: "Missed pull: LOT-05, 25 C / 60% RH / Blister, month 3 · Open pulls" }));
   expect(screen.getByRole("tab", { name: "Pulls" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("combobox", { name: "Batch" })).toHaveProperty("value", "5");
   expect(screen.getByRole("link", { name: "Open deviation" })).toBeTruthy();
@@ -214,9 +214,9 @@ it("lists failed results and late deviations of the batches that are not on scre
   vi.spyOn(stabilityService, "results").mockResolvedValue([failed]);
   vi.spyOn(stabilityService, "detail").mockResolvedValue(approved);
   renderStability(<ProtocolPage />, ["Stability.View"]);
-  await user.click(await screen.findByRole("button", { name: /^Deviation recorded: LOT-05, .*month 3$/u }));
+  await user.click(await screen.findByRole("button", { name: /^Deviation recorded: LOT-05, .*month 3 · Open pulls$/u }));
   expect(screen.getByRole("link", { name: "Open deviation" }).getAttribute("href")).toBe("/quality/55");
-  await user.click(screen.getByRole("button", { name: /^Out of specification, Assay: LOT-05, .*month 3$/u }));
+  await user.click(screen.getByRole("button", { name: /^Out of specification, Assay: LOT-05, .*month 3 · Open results$/u }));
   expect(screen.getByRole("tab", { name: "Results and trends" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("link", { name: "OOS-1" })).toBeTruthy();
 });

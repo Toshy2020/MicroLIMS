@@ -7,6 +7,7 @@ import {
   Collapse,
   FormControlLabel,
   IconButton,
+  Paper,
   Stack,
   Switch,
   Table,
@@ -15,7 +16,9 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Typography
+  Typography,
+  useMediaQuery,
+  useTheme
 } from "@mui/material";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
@@ -59,6 +62,8 @@ const COVERAGE_TONE: Record<ProfileCoverage, StatusTone> = {
 // overrides underneath. It never shows analyst figures (no ranking, spec D6).
 export function WorkflowProfilesPanel() {
   const { t } = useTranslation("kpi");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const value = (n: number | null) => (n === null ? t("profiles.notSet") : String(n));
   const { overview, coverage, loading, error, reload } = useWorkflowProfiles();
   const canConfigure = useHasPermission(PERMISSIONS.KPI_CONFIGURE_PROFILES);
@@ -114,7 +119,107 @@ export function WorkflowProfilesPanel() {
         </Alert>
       )}
 
-      {overview && (
+      {overview && isPhone && (
+        <Stack component="ul" spacing={1.5} aria-label={t("profiles.tableLabel")} sx={{ listStyle: "none", m: 0, p: 0 }}>
+          {rows.map((row) => {
+            const label = workflowTypeLabel(row.workflowType);
+            const open = expanded.has(row.workflowType);
+            const tests = visibleTests(row);
+            return (
+              <Paper component="li" variant="outlined" key={row.workflowType} sx={{ p: 1.5 }}>
+                <Stack spacing={1}>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{label}</Typography>
+                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, justifyContent: "flex-end" }}>
+                      <ToneBadge tone={COVERAGE_TONE[row.coverage]} label={t(COVERAGE_LABEL[row.coverage])} />
+                      {row.draftCount > 0 && <MetaBadge label={t("profiles.draftCount", { count: row.draftCount })} />}
+                    </Stack>
+                  </Stack>
+                  <Box component="dl" sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 0.5, m: 0, fontSize: 13 }}>
+                    <Typography component="dt" sx={{ color: "text.secondary", fontSize: 12.5 }}>{t("profiles.columns.workUnits")}</Typography>
+                    <Typography component="dd" sx={{ m: 0, textAlign: "end", fontVariantNumeric: "tabular-nums", fontSize: 13 }}>{value(row.effectiveWorkUnits)}</Typography>
+                    <Typography component="dt" sx={{ color: "text.secondary", fontSize: 12.5 }}>{t("profiles.columns.target")}</Typography>
+                    <Typography component="dd" sx={{ m: 0, textAlign: "end", fontVariantNumeric: "tabular-nums", fontSize: 13 }}>{value(row.effectiveTargetAnalystDays)}</Typography>
+                    <Typography component="dt" sx={{ color: "text.secondary", fontSize: 12.5 }}>{t("profiles.columns.lastChange")}</Typography>
+                    <Typography component="dd" sx={{ m: 0, textAlign: "end", fontSize: 13 }}>
+                      {row.lastEffectiveFrom ? (
+                        <>
+                          {formatLabCalendarDate(row.lastEffectiveFrom)}
+                          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                            {row.lastChangeByName}
+                          </Typography>
+                        </>
+                      ) : "—"}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, alignItems: "center" }}>
+                    <Button
+                      size="small"
+                      aria-label={t("profiles.showTestsFor", { name: label })}
+                      aria-expanded={open}
+                      startIcon={open ? <KeyboardArrowDownIcon /> : <KeyboardArrowRightIcon />}
+                      onClick={() => toggle(row.workflowType)}
+                    >
+                      {t(open ? "profiles.hideTests" : "profiles.showTests")}
+                    </Button>
+                    <Button size="small" onClick={() => setHistory({ workflowType: row.workflowType, testCode: null })}>
+                      {t("profiles.history")}
+                    </Button>
+                    {canConfigure && (
+                      <Button size="small" onClick={() => setAdding({ workflowType: row.workflowType, testCode: null })}>
+                        {t("profiles.addVersion")}
+                      </Button>
+                    )}
+                  </Stack>
+                  <Collapse in={open} unmountOnExit>
+                    <Stack component="ul" spacing={1} aria-label={t("profiles.testsOf", { name: label })} sx={{ listStyle: "none", m: 0, p: 0, pt: 1, borderTop: 1, borderColor: "divider" }}>
+                      {tests.map((test) => (
+                        <Paper component="li" variant="outlined" key={test.testCode} sx={{ p: 1.25, bgcolor: "background.default" }}>
+                          <Stack spacing={0.75}>
+                            <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+                              <Box>
+                                <Typography sx={{ fontWeight: 700, fontSize: 13 }}>{test.testCode}</Typography>
+                                <Typography variant="caption" color="text.secondary">{test.testName}</Typography>
+                              </Box>
+                              <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, justifyContent: "flex-end" }}>
+                                <ToneBadge tone={COVERAGE_TONE[test.coverage]} label={t(COVERAGE_LABEL[test.coverage])} />
+                                {test.hasOverride && <MetaBadge label={t("profiles.override")} />}
+                              </Stack>
+                            </Stack>
+                            <Box component="dl" sx={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 0.5, m: 0 }}>
+                              <Typography component="dt" sx={{ color: "text.secondary", fontSize: 12 }}>{t("profiles.columns.workUnits")}</Typography>
+                              <Typography component="dd" sx={{ m: 0, textAlign: "end", fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>{value(test.effectiveWorkUnits)}</Typography>
+                              <Typography component="dt" sx={{ color: "text.secondary", fontSize: 12 }}>{t("profiles.columns.target")}</Typography>
+                              <Typography component="dd" sx={{ m: 0, textAlign: "end", fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>{value(test.effectiveTargetAnalystDays)}</Typography>
+                            </Box>
+                            <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                              <Button size="small" onClick={() => setHistory({ workflowType: row.workflowType, testCode: test.testCode })}>
+                                {t("profiles.history")}
+                              </Button>
+                              {canConfigure && (
+                                <Button size="small" onClick={() => setAdding({ workflowType: row.workflowType, testCode: test.testCode })}>
+                                  {test.hasOverride ? t("profiles.addVersion") : t("profiles.addOverride")}
+                                </Button>
+                              )}
+                            </Stack>
+                          </Stack>
+                        </Paper>
+                      ))}
+                      {tests.length === 0 && (
+                        <Typography component="li" variant="body2" color="text.secondary">
+                          {t("profiles.noTests")}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Collapse>
+                </Stack>
+              </Paper>
+            );
+          })}
+        </Stack>
+      )}
+
+      {overview && !isPhone && (
         <TableContainer role="region" aria-label={t("profiles.tableLabel")} tabIndex={0} sx={{ position: "relative" }}>
         <Table size="small" aria-label={t("profiles.tableLabel")}>
           <TableHead>
@@ -152,7 +257,7 @@ export function WorkflowProfilesPanel() {
                           </Typography>
                         </>
                       ) : (
-                        "-"
+                        "—"
                       )}
                     </TableCell>
                     <TableCell>

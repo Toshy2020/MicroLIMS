@@ -182,3 +182,29 @@ it("maintains sequential heading levels, sortable columns, and displays CorrectE
 
   expect((await dialog.findByRole("alert")).textContent).toContain("retention record changed");
 });
+
+it("keeps every register column from 77f09ddc as its own field", async () => {
+  vi.spyOn(retentionService, "listSamples").mockResolvedValue({
+    items: [retainedSummary],
+    totalCount: 1,
+    page: 1,
+    pageSize: 25
+  });
+  vi.spyOn(retentionService, "listOutTooLong").mockResolvedValue([]);
+
+  renderRetention(<RetainedSamplesPage />, ["Retention.View"]);
+  const table = within(await screen.findByRole("table", { name: "Retained samples" }));
+  const headers = table.getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual([
+    "Retained sample",
+    "Sample",
+    "Item",
+    "Batch",
+    "Remaining / Initial",
+    "Storage location",
+    "Retention end",
+    "Status",
+    "Label",
+    "Actions"
+  ]);
+});

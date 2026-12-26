@@ -8,8 +8,8 @@ import { Choice, NumberField, StabilityForm, Status } from "./StabilityFields";
 import type { Fact } from "./recordContext";
 import { factsText, RecordFacts } from "./recordContext";
 
-export function PullDialog({ pull, facts, chambers, justificationMeaning, canJustify, onPull, onClose }: {
-  pull: Pull; facts: Fact[]; chambers: Chamber[]; justificationMeaning: string; canJustify: boolean;
+export function PullDialog({ protocolNumber, pull, facts, chambers, justificationMeaning, canJustify, onPull, onClose }: {
+  protocolNumber?: string; pull: Pull; facts: Fact[]; chambers: Chamber[]; justificationMeaning: string; canJustify: boolean;
   onPull: (input: PullInput) => Promise<void>; onClose: () => void;
 }) {
   const { t } = useTranslation("stability");
@@ -21,7 +21,7 @@ export function PullDialog({ pull, facts, chambers, justificationMeaning, canJus
   const expiryGate = chamber?.calibrationCurrent === false;
 
   // The server says whether this pull can be recorded now. If not, there is nothing to enter.
-  if (!pull.canPullNow) return <AppDialog open title={t("window")} onClose={onClose}
+  if (!pull.canPullNow) return <AppDialog open title={protocolNumber ? t("windowTitle", { number: protocolNumber }) : t("window")} onClose={onClose}
     actions={<Button onClick={onClose}>{t("common:actions.close")}</Button>}>
     <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
       <RecordFacts facts={facts} />
@@ -37,7 +37,7 @@ export function PullDialog({ pull, facts, chambers, justificationMeaning, canJus
     showComment commentRequired comment={justification} commentLabel={t("justification")} onCommentChange={setJustification}
     onCancel={() => setSign(false)} onConfirm={password => onPull({ equipmentId: chamber.id, unitsTaken: units, justification, password })} />;
 
-  return <StabilityForm title={t("recordPull")} close={onClose} submitLabel={t("recordPull")}
+  return <StabilityForm title={protocolNumber ? t("recordPullTitle", { number: protocolNumber }) : t("recordPull")} close={onClose} submitLabel={t("recordPull")}
     dirty={equipment !== "" || units !== null || justification !== ""} disabled={!chamber || units === null || (expiryGate && !canJustify)}
     submit={async () => {
       if (!chamber || units === null) return;

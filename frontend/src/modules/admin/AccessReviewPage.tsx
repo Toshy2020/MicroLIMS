@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Chip, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography
+  Alert, Box, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography
 } from "@mui/material";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
@@ -19,7 +19,6 @@ import {
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { formatAccessReviewMfaState } from "../../utils/mfaStateDisplay";
 import { formatUtcDateTime } from "../../utils/formatDate";
-import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
 
@@ -41,6 +40,8 @@ export function AccessReviewPage() {
   const [reviews, setReviews] = useState<AccessReviewListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<AccessReviewDetail | null>(null);
+  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null);
+  const detailRequest = useRef(0);
 
   const [generating, setGenerating] = useState(false);
   const [periodLabel, setPeriodLabel] = useState("");
@@ -67,6 +68,7 @@ export function AccessReviewPage() {
   const [conclusion, setConclusion] = useState("");
 
   const loadList = useCallback(() => {
+    setError(null);
     AccessReviewService.list()
       .then(setReviews)
       .catch(() => setError(tl("accessReview.loadError")));
@@ -74,7 +76,19 @@ export function AccessReviewPage() {
   useEffect(loadList, [loadList]);
 
   const open = (id: number) => {
-    AccessReviewService.get(id).then(setDetail).catch((e) => toast.error(messageOf(e, t("accessReview.openError"))));
+    const request = ++detailRequest.current;
+    setDetailError(null);
+    setDetail((prev) => (prev?.id === id ? prev : null));
+    AccessReviewService.get(id)
+      .then((loaded) => {
+        if (request === detailRequest.current) setDetail(loaded);
+      })
+      .catch((e) => {
+        if (request !== detailRequest.current) return;
+        const msg = messageOf(e, t("accessReview.openError"));
+        setDetailError({ id, message: msg });
+        toast.error(msg);
+      });
   };
 
   const generate = async () => {
@@ -86,6 +100,7 @@ export function AccessReviewPage() {
       const created = await AccessReviewService.generate(periodLabel.trim(), reason.trim());
       toast.success(t("accessReview.generated"));
       setGenerating(false); setPeriodLabel(""); setReason("");
+      setDetailError(null);
       setDetail(created);
       loadList();
     } catch (e) {
@@ -173,7 +188,7 @@ export function AccessReviewPage() {
     { key: "findings", label: t("accessReview.findings"), render: (r) => r.findingCount },
     {
       key: "signedBy", label: t("accessReview.signedBy"),
-      render: (r) => (r.reviewerName ? t("accessReview.signedByLine", { name: r.reviewerName, date: formatDate(r.signedAt) }) : "")
+      render: (r) => (r.reviewerName ? t("accessReview.signedByLine", { name: r.reviewerName, date: formatDate(r.signedAt) }) : t("accessReview.notSigned"))
     },
     {
       key: "actions", label: t("common.actions"), align: "end",
@@ -186,8 +201,10 @@ export function AccessReviewPage() {
       key: "account", label: t("accessReview.account"),
       render: (u) => (
         <>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{u.username}</Typography>
-          <Typography variant="caption" color="text.secondary">{u.fullName}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {u.username}{" "}
+            <Typography variant="caption" color="text.secondary" component="span">{u.fullName}</Typography>
+          </Typography>
           {u.signInMethod && (
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
               {u.signInMethod === "Directory" ? t("accessReview.companyLogin") : t("accessReview.laboratoryLogin")}{u.isEmergencyAccount ? t("accessReview.emergencySuffix") : ""}
@@ -198,7 +215,16 @@ export function AccessReviewPage() {
     },
     {
       key: "status", label: t("common.status"),
-      render: (u) => (u.isActive ? t("common.active") : u.deactivatedAt ? t("accessReview.inactiveSince", { date: formatDate(u.deactivatedAt) }) : t("common.inactive"))
+      render: (u) => (
+        <Box>
+          <StatusBadge status={u.isActive ? "Active" : "Inactive"} />
+          {!u.isActive && u.deactivatedAt && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("accessReview.since", { date: formatDate(u.deactivatedAt) })}
+            </Typography>
+          )}
+        </Box>
+      )
     },
     {
       key: "role", label: t("common.role"),
@@ -248,11 +274,11 @@ export function AccessReviewPage() {
   ];
 
   const findingColumns: DetailColumn<AccessReviewFinding>[] = [
-    { key: "account", label: t("accessReview.account"), render: (f) => f.username },
+    { key: "account", label: t("accessReview.account"), render: (f) => f.username ?? "—" },
     { key: "kind", label: t("accessReview.kind"), render: (f) => f.kind },
     { key: "detail", label: t("accessReview.detail"), render: (f) => f.detail },
     { key: "action", label: t("accessReview.action"), render: (f) => (f.action === "ChangeRequested" ? t("accessReview.changeRequested") : t("accessReview.noChange")) },
-    { key: "note", label: t("accessReview.note"), render: (f) => f.note }
+    { key: "note", label: t("accessReview.note"), render: (f) => f.note || "—" }
   ];
 
   return (
@@ -261,7 +287,7 @@ export function AccessReviewPage() {
         title={t("accessReview.title")}
         subtitle={t("accessReview.subtitle")}
       />
-      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
+      {error && <LoadErrorAlert message={error} onRetry={loadList} sx={{ mb: 2 }} />}
 
       <Box component="section" aria-label={t("accessReview.reviews")} sx={{ mb: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
@@ -281,6 +307,10 @@ export function AccessReviewPage() {
           />
         )}
       </Box>
+
+      {detailError && (
+        <LoadErrorAlert message={detailError.message} onRetry={() => open(detailError.id)} sx={{ mb: 2 }} />
+      )}
 
       {detail && (
         <Box sx={{ mb: 2 }}>
@@ -304,27 +334,50 @@ export function AccessReviewPage() {
           {!detail.snapshotIntact && (
             <Alert severity="error" sx={{ mb: 1 }}>{t("accessReview.checksumBad")}</Alert>
           )}
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-            <Trans
-              i18nKey="accessReview.generatedLine"
-              ns="admin"
-              values={{ generated: dateBy(detail.generatedAt, detail.generatedByName), days: detail.snapshot.dormantDays, sha: detail.snapshotSha256 }}
-              components={{ ltr: <Ltr>{null}</Ltr> }}
-            />
-          </Typography>
+          <Box
+            component="dl"
+            sx={{
+              m: 0,
+              mb: 1.5,
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "auto 1fr" },
+              columnGap: 2,
+              rowGap: 0.5,
+              fontSize: 13
+            }}
+          >
+            <Box component="dt" sx={{ color: "text.secondary" }}>{t("accessReview.factGenerated")}</Box>
+            <Box component="dd" sx={{ m: 0 }}>{dateBy(detail.generatedAt, detail.generatedByName)}</Box>
+            <Box component="dt" sx={{ color: "text.secondary" }}>{t("accessReview.factDormant")}</Box>
+            <Box component="dd" sx={{ m: 0, fontVariantNumeric: "tabular-nums" }}>{t("accessReview.factDormantValue", { days: detail.snapshot.dormantDays })}</Box>
+            <Box component="dt" sx={{ color: "text.secondary" }}>{t("accessReview.factChecksum")}</Box>
+            <Box component="dd" sx={{ m: 0, fontFamily: "monospace", overflowWrap: "anywhere" }}><Ltr>{detail.snapshotSha256}</Ltr></Box>
+          </Box>
           {detail.status === "Signed" && (
             <Alert severity="success" sx={{ mb: 1 }}>
               {t("accessReview.signedAlert", { name: detail.reviewerName ?? "", date: formatDate(detail.signedAt), conclusion: detail.conclusion ?? "" })}
             </Alert>
           )}
 
-          <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
-            <Chip label={t("accessReview.chipAccounts", { n: detail.snapshot.summary.totalUsers })} />
-            <Chip label={t("accessReview.chipActive", { n: detail.snapshot.summary.activeUsers })} />
-            <Chip label={t("accessReview.chipInactive", { n: detail.snapshot.summary.inactiveUsers })} />
-            <Chip color={detail.snapshot.summary.dormantUsers ? "warning" : "default"} label={t("accessReview.chipDormant", { n: detail.snapshot.summary.dormantUsers })} />
-            <Chip color={detail.snapshot.summary.neverLoggedInUsers ? "warning" : "default"} label={t("accessReview.chipNever", { n: detail.snapshot.summary.neverLoggedInUsers })} />
-            <Chip color={detail.snapshot.summary.sodConflictUsers ? "error" : "default"} label={t("accessReview.chipSod", { n: detail.snapshot.summary.sodConflictUsers })} />
+          <Stack direction="row" spacing={2} useFlexGap sx={{ mb: 2, flexWrap: "wrap", alignItems: "center" }}>
+            <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipAccounts", { n: detail.snapshot.summary.totalUsers })}</Typography>
+            <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipActive", { n: detail.snapshot.summary.activeUsers })}</Typography>
+            <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipInactive", { n: detail.snapshot.summary.inactiveUsers })}</Typography>
+            {detail.snapshot.summary.dormantUsers > 0 ? (
+              <ToneBadge tone="inconclusive" shape="warning" label={t("accessReview.chipDormant", { n: detail.snapshot.summary.dormantUsers })} />
+            ) : (
+              <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipDormant", { n: detail.snapshot.summary.dormantUsers })}</Typography>
+            )}
+            {detail.snapshot.summary.neverLoggedInUsers > 0 ? (
+              <ToneBadge tone="inconclusive" shape="warning" label={t("accessReview.chipNever", { n: detail.snapshot.summary.neverLoggedInUsers })} />
+            ) : (
+              <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipNever", { n: detail.snapshot.summary.neverLoggedInUsers })}</Typography>
+            )}
+            {detail.snapshot.summary.sodConflictUsers > 0 ? (
+              <ToneBadge tone="detected" shape="warning" label={t("accessReview.chipSod", { n: detail.snapshot.summary.sodConflictUsers })} />
+            ) : (
+              <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{t("accessReview.chipSod", { n: detail.snapshot.summary.sodConflictUsers })}</Typography>
+            )}
           </Stack>
 
           <Stack direction="row" spacing={2} sx={{ mb: 1, alignItems: "center", flexWrap: "wrap" }}>

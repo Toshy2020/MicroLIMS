@@ -31,12 +31,20 @@ export function useChartSummary() {
       case "monthly":
         return t("controlChart.summaries.months", { count: result.monthly.length });
       case "movingRange":
-        return t("controlChart.summaries.movingRange", { count: result.points.length, mean: fmt(result.statistics.movingRangeMean) });
-      default:
+        return [
+          t("controlChart.summaries.movingRange", { count: result.points.length, mean: fmt(result.statistics.movingRangeMean) }),
+          t("controlChart.summaries.outsideMr", { count: result.points.filter((p) => p.movingRangeOutsideLimits === true).length })
+        ].join(", ");
+      default: {
+        const outsideCount = result.points.filter(
+          (p) => p.resultLevel === "AlertLevel" || p.resultLevel === "ActionLevel" || p.resultLevel === "OutOfSpecification"
+        ).length;
         return [
           t("controlChart.summaries.results", { count: result.points.length }),
-          t("controlChart.summaries.flagged", { count: result.points.filter((p) => p.rules.length > 0).length })
+          t("controlChart.summaries.flagged", { count: result.points.filter((p) => p.rules.length > 0).length }),
+          t("controlChart.summaries.outsideLevel", { count: outsideCount })
         ].join(", ");
+      }
     }
   };
 }
@@ -89,7 +97,19 @@ export function ChartValues({ kind, result, label, onOpenRecord }: {
     col("result", (p) => `${p.reportedValue}${p.isImputed ? t("controlChart.spc.plottedAt", { value: fmt(p.value) }) : ""}`)
   ];
   const columns = kind === "movingRange"
-    ? [...shared, col<ControlChartPoint>("movingRange", (p) => fmt(p.movingRange))]
+    ? [
+      ...shared,
+      col<ControlChartPoint>("movingRange", (p) => fmt(p.movingRange)),
+      col<ControlChartPoint>(
+        "mrStatus",
+        (p) => (p.movingRange == null
+          ? "—"
+          : p.movingRangeOutsideLimits
+            ? t("controlChart.spc.mrOutsideLabel")
+            : t("controlChart.spc.mrWithinLabel")),
+        false
+      )
+    ]
     : [
       ...shared,
       col<ControlChartPoint>("level", (p) => (p.resultLevel === "NotApplicable" ? "—" : <StatusBadge status={p.resultLevel} />), false),

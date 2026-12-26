@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Typography, Box, Table, TableHead, TableRow, TableCell, TableBody, Tabs, Tab, CircularProgress, Alert, useTheme, TableContainer } from "@mui/material";
+import { Button, Typography, Box, Tabs, Tab, CircularProgress, Alert, useTheme } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { DetailTable } from "../../../components/lab/DetailTable";
 import { CompareResult } from "../types/reportingTypes";
 import { ReportingService } from "../services/ReportingService";
 import { useSearchAnswer } from "../services/useSearchAnswer";
@@ -81,40 +82,55 @@ export function CompareDialog({ open, onClose, initialMode = "products", testCod
         <Alert severity="info">{t("compare.empty")}</Alert>
       )}
       {!loading && !failed && subjects.length > 0 && (
-        <TableContainer tabIndex={0} role="region" aria-label={t("compare.title")}>
-          <Table size="small" sx={{ "& th": { fontWeight: 700, fontSize: 12 } }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>{mode === "products" ? t("compare.productItem") : t("compare.locationPoint")}</TableCell>
-                <TableCell align="right">{t("compare.testsEvaluated")}</TableCell>
-                <TableCell align="right">{isNumeric ? t("compare.meanResult") : t("compare.percentDetected")}</TableCell>
-                <TableCell align="right">{t("compare.alertAction")}</TableCell>
-                <TableCell align="right">{t("compare.oosCount")}</TableCell>
-                <TableCell align="right">{isNumeric ? t("compare.percentWithinSpec") : t("compare.percentNotDetected")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {subjects.map((row) => (
-                <TableRow key={row.subjectName} hover>
-                  <TableCell sx={{ fontWeight: 600 }}>{row.subjectName}</TableCell>
-                  <TableCell align="right">{row.testsEvaluated}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>
-                    {isNumeric ? (row.meanValue ?? "—") : (row.percentDetected != null ? `${row.percentDetected}%` : "—")}
-                  </TableCell>
-                  <TableCell align="right" sx={{ color: row.alertActionCount > 0 ? theme.custom.status.action.text : "inherit" }}>
-                    {row.alertActionCount}
-                  </TableCell>
-                  <TableCell align="right" sx={{ color: row.oosCount > 0 ? theme.custom.status.detected.text : "inherit", fontWeight: row.oosCount > 0 ? 700 : 400 }}>
-                    {row.oosCount}
-                  </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700, color: row.compliancePercent >= 95 ? theme.custom.status.notDetected.text : theme.custom.status.action.text }}>
-                    {row.compliancePercent}%
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("compare.title")}
+          rows={subjects}
+          getRowId={(row) => row.subjectName}
+          columns={[
+            { key: "subject", label: mode === "products" ? t("compare.productItem") : t("compare.locationPoint"), rowHeader: true, render: (row) => row.subjectName },
+            { key: "evaluated", label: t("compare.testsEvaluated"), numeric: true, render: (row) => row.testsEvaluated },
+            {
+              key: "mean",
+              label: isNumeric ? t("compare.meanResult") : t("compare.percentDetected"),
+              numeric: true,
+              render: (row) => (
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  {isNumeric ? (row.meanValue ?? "—") : (row.percentDetected != null ? `${row.percentDetected}%` : "—")}
+                </Box>
+              )
+            },
+            {
+              key: "alertAction",
+              label: t("compare.alertAction"),
+              numeric: true,
+              render: (row) => (
+                <Box component="span" sx={{ color: row.alertActionCount > 0 ? theme.custom.status.action.text : "inherit" }}>
+                  {row.alertActionCount}
+                </Box>
+              )
+            },
+            {
+              key: "oos",
+              label: t("compare.oosCount"),
+              numeric: true,
+              render: (row) => (
+                <Box component="span" sx={{ color: row.oosCount > 0 ? theme.custom.status.detected.text : "inherit", fontWeight: row.oosCount > 0 ? 700 : 400 }}>
+                  {row.oosCount}
+                </Box>
+              )
+            },
+            {
+              key: "compliance",
+              label: isNumeric ? t("compare.percentWithinSpec") : t("compare.percentNotDetected"),
+              numeric: true,
+              render: (row) => (
+                <Box component="span" sx={{ fontWeight: 700, color: row.compliancePercent >= 95 ? theme.custom.status.notDetected.text : theme.custom.status.action.text }}>
+                  {row.compliancePercent}%
+                </Box>
+              )
+            }
+          ]}
+        />
       )}
     </FloatingDialog>
   );

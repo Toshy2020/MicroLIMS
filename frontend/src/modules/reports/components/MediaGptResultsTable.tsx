@@ -1,12 +1,13 @@
 import { useReportDownload } from "../services/useReportDownload";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
-import type { StatusTone } from "../../../theme/statusTokens";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { MetaBadge, StatusBadge } from "../../../components/StatusBadge";
+import { OutcomeBadge } from "./OutcomeBadge";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useEffect, useRef, useState } from "react";
 import {
-  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
+  Box, Paper, Typography, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -119,40 +120,37 @@ export function MediaGptResultsTable({
     signal
   ));
 
-  const toneSx = (tone: StatusTone) => ({ bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text });
-
   const columns: RegisterColumn<MediaGptListItem>[] = [
-    { key: "lotNumber", label: t("mediaGpt.table.columns.lotNumber"), render: (r) => (
-      <Box sx={{ fontWeight: 700, color: theme.palette.primary.main }}>{r.lotNumber}</Box>
+    { key: "lotNumber", label: t("mediaGpt.table.columns.lotMedia"), render: (r) => (
+      <Box>
+        <Box sx={{ fontWeight: 700, color: theme.palette.primary.main, fontFamily: monospaceFontFamily, whiteSpace: "nowrap" }}>{r.lotNumber}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>{r.mediaType}</Typography>
+      </Box>
     ) },
-    { key: "mediaType", label: t("mediaGpt.table.columns.mediaType"), render: (r) => <Box sx={{ fontWeight: 600 }}>{r.mediaType}</Box> },
-    { key: "preparedAt", label: t("mediaGpt.table.columns.prepDate"), render: (r) => (r.preparedAt && !r.preparedAt.startsWith("0001") ? <Box component="span" sx={{ display: "inline-block", minWidth: 96 }}>{formatDateTimeWithTimeZone(r.preparedAt)}</Box> : "—") },
-    { key: "expiryDate", label: t("mediaGpt.table.columns.expiryDate"), render: (r) => (r.expiryDate && !r.expiryDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.expiryDate)}</Box> : "—") },
-    { key: "evaluationType", label: t("mediaGpt.table.columns.evaluation"), render: (r) => (
-      <Chip
-        size="small"
-        label={r.evaluationType === "GrowthPromotion" ? "GPT" : r.evaluationType}
-        sx={{ fontSize: 12, height: 20, bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }}
-      />
+    { key: "preparedAt", label: t("mediaGpt.table.columns.prepExpiry"), render: (r) => (
+      <Box>
+        <Box component="span" sx={{ display: "block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>
+          {r.preparedAt && !r.preparedAt.startsWith("0001") ? formatDateTimeWithTimeZone(r.preparedAt) : "—"}
+        </Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {t("mediaGpt.table.expPrefix")}
+          <Box component="span">{r.expiryDate && !r.expiryDate.startsWith("0001") ? formatLabCalendarDate(r.expiryDate) : "—"}</Box>
+        </Typography>
+      </Box>
     ) },
-    { key: "evaluationOutcome", label: t("mediaGpt.table.columns.outcome"), render: (r) => {
-      const isConform = r.evaluationOutcome === "Conform";
-      const isNonConform = r.evaluationOutcome === "NonConform";
-      return (
-        <>
-          <Chip
-            size="small"
-            label={r.evaluationOutcome || r.evaluationStatus}
-            sx={{ fontSize: 12, height: 20, fontWeight: 700, ...toneSx(isConform ? "notDetected" : isNonConform ? "detected" : "pending") }}
-          />
-          {r.challengeCount > 0 && (
-            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-              {t("mediaGpt.table.challengesCount", { conformed: r.conformedChallengeCount, total: r.challengeCount })}
-            </Typography>
-          )}
-        </>
-      );
-    } },
+    { key: "evaluationOutcome", label: t("mediaGpt.table.columns.evalOutcome"), render: (r) => (
+      <Box>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "nowrap" }}>
+          <MetaBadge label={r.evaluationType === "GrowthPromotion" ? "GPT" : r.evaluationType} />
+          <OutcomeBadge status={r.evaluationOutcome || r.evaluationStatus} />
+        </Stack>
+        {r.challengeCount > 0 && (
+          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+            {t("mediaGpt.table.challengesCount", { conformed: r.conformedChallengeCount, total: r.challengeCount })}
+          </Typography>
+        )}
+      </Box>
+    ) },
     { key: "approvalStatus", label: t("mediaGpt.table.columns.approvalStatus"), render: (r) => (
       <>
         <StatusBadge status={r.approvalStatus} />
@@ -163,15 +161,18 @@ export function MediaGptResultsTable({
         )}
       </>
     ) },
-    { key: "preparedByName", label: t("mediaGpt.table.columns.preparedBy"), render: (r) => <Box sx={{ fontSize: 12 }}>{r.preparedByName}</Box> },
-    { key: "approvedByName", label: t("mediaGpt.table.columns.approvedBy"), render: (r) => (
+    { key: "approvedByName", label: t("mediaGpt.table.columns.preparedApproved"), render: (r) => (
       <Box sx={{ fontSize: 12 }}>
-        {r.approvedByName || "—"}
-        {r.approvedAt && (
-          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatUtcDateTime(r.approvedAt)}
-          </Typography>
-        )}
+        <Box component="span" sx={{ display: "block" }}>{r.preparedByName}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
+          {r.approvedByName || "—"}
+          {r.approvedAt && (
+            <>
+              {" · "}
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatUtcDateTime(r.approvedAt)}</Box>
+            </>
+          )}
+        </Typography>
       </Box>
     ) },
     { key: "id", label: t("mediaGpt.table.columns.actions"), align: "center", render: (r) => (

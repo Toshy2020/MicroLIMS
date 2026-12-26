@@ -150,4 +150,50 @@ describe("IntegrationsPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /New key for AGT-HPLC1/ })).toBeNull());
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+
+  it("shows PartialOutageBanner with retry when one part fails and keeps the other sections usable", async () => {
+    const user = userEvent.setup();
+    mockStatus();
+    vi.mocked(IntegrationsService.smtp).mockRejectedValueOnce(new Error("smtp down"));
+    renderPage();
+
+    expect(await screen.findByText("AGT-HPLC1")).toBeTruthy();
+    expect(screen.getByText("/data/storage")).toBeTruthy();
+    expect(screen.queryByText("smtp.example.test")).toBeNull();
+    const banner = await screen.findByRole("alert");
+    expect(banner.textContent).toContain("email (SMTP)");
+
+    await user.click(within(banner).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("smtp.example.test")).toBeTruthy();
+  });
+
+  it("shows LoadErrorAlert with retry when all three parts fail", async () => {
+    const user = userEvent.setup();
+    vi.mocked(IntegrationsService.agents).mockRejectedValueOnce(new Error("a"));
+    vi.mocked(IntegrationsService.smtp).mockRejectedValueOnce(new Error("b"));
+    vi.mocked(IntegrationsService.storage).mockRejectedValueOnce(new Error("c"));
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not load the integrations.");
+    mockStatus();
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("AGT-HPLC1")).toBeTruthy();
+  });
+
+  it("renders agent statuses via shared StatusBadge with expected tones and shapes", async () => {
+    mockStatus();
+    renderPage();
+    await screen.findByText("AGT-HPLC1");
+    const check = (label: string, tone: string, shape: string) => {
+      const pill = screen.getByText(label).closest("[data-status-tone]") as HTMLElement;
+      expect(pill.getAttribute("data-status-tone"), label).toBe(tone);
+      expect(pill.querySelector("svg")?.getAttribute("data-status-shape"), label).toBe(shape);
+    };
+    check("Online", "notDetected", "done");
+    check("Late", "inconclusive", "warning");
+    check("Offline", "detected", "failed");
+    check("Never seen", "inconclusive", "waiting");
+    check("Revoked", "detected", "ended");
+  });
 });

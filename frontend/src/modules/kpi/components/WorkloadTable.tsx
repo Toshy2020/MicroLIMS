@@ -1,8 +1,6 @@
-import { useMemo, useState } from "react";
-import {
-  Alert, Button, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TableSortLabel, Typography
-} from "@mui/material";
+import { useMemo } from "react";
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { ToneBadge } from "../../../components/StatusBadge";
@@ -18,7 +16,7 @@ type SortKey =
 const WARN: StatusTone = "inconclusive";
 const INFO: StatusTone = "info";
 
-const COLUMNS: { key: SortKey; label: string }[] = [
+const METRIC_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "capacityUnits", label: "workload.columns.capacityUnits" },
   { key: "deliveredUnits", label: "workload.columns.deliveredUnits" },
   { key: "utilisation", label: "workload.columns.utilisation" },
@@ -27,20 +25,6 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "weightedOnTime", label: "workload.columns.weightedOnTime" },
   { key: "weightedRightFirstTime", label: "workload.columns.weightedRightFirstTime" }
 ];
-
-type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
-
-// Missing values always sort last, so a blank never looks like the best or worst.
-function compareBy(key: SortKey, dir: "asc" | "desc") {
-  return (a: AnalystWorkloadRow, b: AnalystWorkloadRow) => {
-    const x = a[key];
-    const y = b[key];
-    if (x == null && y == null) return 0;
-    if (x == null) return 1;
-    if (y == null) return -1;
-    return dir === "asc" ? x - y : y - x;
-  };
-}
 
 interface WorkloadTableProps {
   data: AnalystWorkload | null;
@@ -52,22 +36,13 @@ interface WorkloadTableProps {
 
 export function WorkloadTable({ data, loading, error, onRetry, onOpenTests }: WorkloadTableProps) {
   const { t } = useTranslation("kpi");
-  // Held in state only: an explicit sort is a look at the data, not a saved preference.
-  const [sort, setSort] = useState<Sort>(null);
-
-  const rows = useMemo(() => {
-    const alphabetical = sortByName(data?.rows ?? []);
-    return sort ? [...alphabetical].sort(compareBy(sort.key, sort.dir)) : alphabetical;
-  }, [data, sort]);
-
-  const toggle = (key: SortKey) =>
-    setSort((prev) => (!prev || prev.key !== key ? { key, dir: "asc" } : prev.dir === "asc" ? { key, dir: "desc" } : null));
+  const rows = useMemo(() => sortByName(data?.rows ?? []), [data]);
 
   if (!data && !loading && !error) return null;
 
   const badge = (label: string, tone: StatusTone) => <ToneBadge key={label} tone={tone} label={label} wrap />;
 
-  const cell = (r: AnalystWorkloadRow, key: SortKey) => {
+  const renderMetric = (r: AnalystWorkloadRow, key: SortKey) => {
     switch (key) {
       case "capacityUnits": return formatUnits(r.capacityUnits);
       case "openUnits": return formatUnits(r.openUnits);
@@ -99,6 +74,44 @@ export function WorkloadTable({ data, loading, error, onRetry, onOpenTests }: Wo
     }
   };
 
+  const columns: RegisterColumn<AnalystWorkloadRow>[] = [
+    {
+      key: "fullName",
+      label: t("workload.analyst"),
+      sortable: false,
+      render: (r) => (
+        <Button
+          size="small"
+          onClick={() => onOpenTests(r.userId)}
+          aria-label={t("workload.showTestsFor", { name: r.fullName })}
+          sx={{ textTransform: "none", fontWeight: 600, textAlign: "start", justifyContent: "flex-start", minWidth: 0, px: 0.5 }}
+        >
+          {r.fullName}
+        </Button>
+      )
+    },
+    ...METRIC_COLUMNS.map((c): RegisterColumn<AnalystWorkloadRow> => ({
+      key: c.key,
+      label: t(c.label),
+      numeric: true,
+      sortable: true,
+      sortValue: (r) => r[c.key],
+      render: (r) => renderMetric(r, c.key)
+    })),
+    {
+      key: "gaps",
+      label: t("workload.gaps"),
+      sortable: false,
+      render: (r) => (
+        <Stack useFlexGap sx={{ alignItems: "flex-start", gap: 0.5 }}>
+          {r.unweightedTests > 0 && badge(t("workload.unweightedDelivered", { count: r.unweightedTests }), WARN)}
+          {r.unweightedOpenTests > 0 && badge(t("workload.unweightedOpen", { count: r.unweightedOpenTests }), WARN)}
+          {r.testsOnDefaultTarget > 0 && badge(t("workload.onDefaultTarget", { count: r.testsOnDefaultTarget }), WARN)}
+        </Stack>
+      )
+    }
+  ];
+
   return (
     <Paper component="section" aria-label={t("workload.title")} sx={{ p: 2, mb: 3 }}>
       <SectionTitle flush>{t("workload.title")}</SectionTitle>
@@ -122,55 +135,23 @@ export function WorkloadTable({ data, loading, error, onRetry, onOpenTests }: Wo
             </Stack>
           )}
 
-          {rows.length === 0 ? (
-            <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("workload.noAnalysts")}</Typography>
-          ) : (
-            <TableContainer role="region" aria-label={t("workload.tableLabel")} tabIndex={0}>
-              <Table size="small" aria-label={t("workload.tableLabel")} sx={{ "& .MuiTableCell-root": { px: 1 }, "& .MuiTableCell-head": { whiteSpace: "normal", verticalAlign: "bottom" } }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t("workload.analyst")}</TableCell>
-                    {COLUMNS.map((c) => (
-                      <TableCell key={c.key} align="right" sortDirection={sort?.key === c.key ? sort.dir : false}>
-                        <TableSortLabel
-                          active={sort?.key === c.key}
-                          direction={sort?.key === c.key ? sort.dir : "asc"}
-                          onClick={() => toggle(c.key)}
-                        >
-                          {t(c.label)}
-                        </TableSortLabel>
-                      </TableCell>
-                    ))}
-                    <TableCell>{t("workload.gaps")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((r) => (
-                    <TableRow key={r.userId}>
-                      <TableCell>
-                        <Button
-                          size="small"
-                          onClick={() => onOpenTests(r.userId)}
-                          aria-label={t("workload.showTestsFor", { name: r.fullName })}
-                          sx={{ textTransform: "none", fontWeight: 600, textAlign: "start", justifyContent: "flex-start", minWidth: 110 }}
-                        >
-                          {r.fullName}
-                        </Button>
-                      </TableCell>
-                      {COLUMNS.map((c) => <TableCell key={c.key} align="right">{cell(r, c.key)}</TableCell>)}
-                      <TableCell>
-                        <Stack useFlexGap sx={{ alignItems: "flex-start", gap: 0.5, minWidth: 120 }}>
-                          {r.unweightedTests > 0 && badge(t("workload.unweightedDelivered", { count: r.unweightedTests }), WARN)}
-                          {r.unweightedOpenTests > 0 && badge(t("workload.unweightedOpen", { count: r.unweightedOpenTests }), WARN)}
-                          {r.testsOnDefaultTarget > 0 && badge(t("workload.onDefaultTarget", { count: r.testsOnDefaultTarget }), WARN)}
-                        </Stack>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
+          <Box
+            sx={{
+              "& .MuiTableCell-root": { px: 0.75 },
+              "& .MuiTableCell-head": { whiteSpace: "normal", verticalAlign: "bottom", lineHeight: 1.25 },
+              "& .MuiTableSortLabel-root": { alignItems: "flex-end" }
+            }}
+          >
+            <RegisterTable
+              label={t("workload.tableLabel")}
+              scrollableRegionLabel={t("workload.tableLabel")}
+              columns={columns}
+              rows={rows}
+              getRowId={(r) => r.userId}
+              pageSize="all"
+              empty={{ title: t("workload.noAnalysts") }}
+            />
+          </Box>
         </Stack>
       )}
     </Paper>

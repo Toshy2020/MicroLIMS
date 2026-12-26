@@ -113,4 +113,36 @@ describe("JobsPage", () => {
     expect(screen.queryByText("OLD_JOB_ERROR")).toBeNull();
     expect(screen.getByText("5")).toBeTruthy();
   });
+
+  it("renders null itemsProcessed as em dash, outcome via StatusBadge, and Retry on list failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(BackgroundJobService.list)
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce([{
+        ...jobs[0],
+        lastRun: {
+          id: 1, jobName: jobs[0].name, startedAt: "2026-10-27T10:00:00Z", finishedAt: null,
+          outcome: "Skipped", itemsProcessed: null, error: null, triggeredBy: "Schedule", triggeredByUserId: null, reason: null
+        }
+      }]);
+    vi.mocked(BackgroundJobService.runs).mockResolvedValue({
+      items: [{
+        id: 1, jobName: jobs[0].name, startedAt: "2026-10-27T10:00:00Z", finishedAt: null,
+        outcome: "Skipped", itemsProcessed: null, error: null, triggeredBy: "Schedule", triggeredByUserId: null, reason: null
+      }],
+      page: 1, pageSize: 20, totalCount: 1
+    });
+
+    render(<PinnedLightTheme><JobsPage /></PinnedLightTheme>);
+    const alert = await screen.findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+
+    const skipped = (await screen.findByText("Skipped")).closest("[data-status-tone]") as HTMLElement;
+    expect(skipped.getAttribute("data-status-tone")).toBe("pending");
+    expect(skipped.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
+
+    await user.click(screen.getByRole("button", { name: "History" }));
+    const historyTable = await screen.findByRole("table", { name: "Run history table" });
+    expect(within(historyTable).getByText("—")).toBeTruthy();
+  });
 });

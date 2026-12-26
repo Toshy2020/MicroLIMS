@@ -108,7 +108,7 @@ it("placement via ProtocolPage sends exact POST with protocol If-Match, keeps 60
   );
 
   await user.click(await screen.findByRole("button", { name: "Record placement" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Placement" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Placement · STB-2036-042" }));
   expect(dialog.getByRole("button", { name: "Record placement" })).toHaveProperty("disabled", true);
   await user.selectOptions(dialog.getByLabelText(/^Batch/i), "5");
   await user.selectOptions(dialog.getByLabelText(/Storage condition/i), "9");
@@ -168,6 +168,6 @@ it("placement via ProtocolPage sends exact POST with protocol If-Match, keeps 60
   net.pending[1].resolve(200, {
     data: { id: 55, protocolId: 42, batchId: 5, studyConditionId: 9, equipmentId: 24, units: 12, placementDate: "2036-09-01", version: 1 }
   });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Placement" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Placement · STB-2036-042" })).toBeNull());
   expect(await screen.findByText("12 placed · 12 left · 6 needed")).toBeTruthy();
 });

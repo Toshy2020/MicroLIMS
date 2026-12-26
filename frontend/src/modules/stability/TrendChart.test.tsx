@@ -1,11 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { PropsWithChildren } from "react";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TrendChart } from "./TrendChart";
 import type { ResultGrid } from "../../services/stabilityService";
 import { renderStability } from "./testFixtures";
 
-type LineProps = { name: string; data: { months: number; value: number }[]; type?: string; connectNulls?: boolean };
+type DotFn = (props: { cx?: number; cy?: number; value?: unknown; index?: number; payload?: { months: number; value: number | null; resultStatus?: string | null } }) => React.ReactElement;
+type LineProps = { name: string; data: { months: number; value: number; resultStatus?: string | null }[]; type?: string; connectNulls?: boolean; dot?: DotFn };
 type BoundProps = { y: number; label: { value: string } };
 const { line, bound } = vi.hoisted(() => ({ line: vi.fn<(props: LineProps) => void>(), bound: vi.fn<(props: BoundProps) => void>() }));
 // Recharts measures a browser layout. Keep the application chart components real and assert
@@ -96,4 +98,44 @@ it("does not stretch the axis to time points before the first or after the last 
 it("shows no gap at a time point where the test is not scheduled", () => {
   renderStability(<TrendChart test="ASSAY" trend={{ points: [point(0, 100), point(6, 98)], limits: [] }} grids={[plan([1, 3])]} />);
   expect(line.mock.calls[0][0].data).toEqual([{ months: 0, value: 100 }, { months: 6, value: 98 }]);
+});
+
+it("adds an OOS ring, legend entry, summary count, and table status only when OutOfSpecification occurs", async () => {
+  const user = userEvent.setup();
+  renderStability(<TrendChart trend={{
+    points: [
+      { batch: "L1", condition: "25/60", months: 0, limitSetId: 4, parameter: "Assay", unit: "%", value: 100, resultStatus: "WithinLimits" },
+      { batch: "L1", condition: "25/60", months: 3, limitSetId: 4, parameter: "Assay", unit: "%", value: 90, resultStatus: "OutOfSpecification" }
+    ],
+    limits: []
+  }} />);
+
+  expect(screen.getByText(/1 point out of specification\./)).toBeTruthy();
+  expect(screen.getByText("Out of specification")).toBeTruthy();
+
+  const dotRenderer = line.mock.calls[0][0].dot!;
+  const inLimitDot = render(<svg>{dotRenderer({ cx: 20, cy: 20, value: 100, index: 0, payload: { months: 0, value: 100, resultStatus: "WithinLimits" } })}</svg>);
+  expect(inLimitDot.container.querySelector('[data-marker="oos-ring"]')).toBeNull();
+  inLimitDot.unmount();
+
+  const oosDot = render(<svg>{dotRenderer({ cx: 40, cy: 40, value: 90, index: 1, payload: { months: 3, value: 90, resultStatus: "OutOfSpecification" } })}</svg>);
+  expect(oosDot.container.querySelector('[data-marker="oos-ring"]')).toBeTruthy();
+  oosDot.unmount();
+
+  await user.click(screen.getByRole("button", { name: /show table/i }));
+  expect(screen.getByRole("columnheader", { name: "Status" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "Within Limits" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "Out of Specification" })).toBeTruthy();
+});
+
+it("does not show an OOS legend entry or summary count when no point is OutOfSpecification", () => {
+  renderStability(<TrendChart trend={{
+    points: [
+      { batch: "L1", condition: "25/60", months: 0, limitSetId: 4, parameter: "Assay", unit: "%", value: 100, resultStatus: "WithinLimits" },
+      { batch: "L1", condition: "25/60", months: 3, limitSetId: 4, parameter: "Assay", unit: "%", value: 98, resultStatus: null }
+    ],
+    limits: []
+  }} />);
+  expect(screen.queryByText("Out of specification")).toBeNull();
+  expect(screen.queryByText(/out of specification/i)).toBeNull();
 });

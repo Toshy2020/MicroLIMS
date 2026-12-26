@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Chip, Drawer, IconButton, MenuItem, Paper, Select, Stack, TextField, Tooltip, Typography
+  Alert, Box, Button, Drawer, IconButton, MenuItem, Paper, Select, Stack, TextField, Tooltip, Typography
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import HistoryIcon from "@mui/icons-material/History";
@@ -9,6 +9,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
+import { MetaBadge } from "../../components/StatusBadge";
 import { DetailTable, EmptyState, type DetailColumn } from "../../components/lab";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { FloatingDialog } from "../../components/FloatingDialog";
@@ -56,6 +57,7 @@ export function SettingsPage() {
   const historyRequest = useRef(0);
 
   const load = useCallback(() => {
+    setError(null);
     SettingsService.getAll()
       .then((o) => { setSettings(o.settings); setFixedItems(o.fixedItems); })
       .catch(() => setError(tl("settings.loadError")));
@@ -118,7 +120,7 @@ export function SettingsPage() {
       render: (s) => (
         <>
           {displayValue(s, t("settings.nobody"))}
-          {s.requiresSignature && <Chip size="small" label={t("settings.signatureChip")} sx={{ ml: 1 }} />}
+          {s.requiresSignature && <Box component="span" sx={{ ml: 1 }}><MetaBadge label={t("settings.signatureChip")} /></Box>}
         </>
       )
     },
@@ -157,7 +159,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
-      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
+      {error && <LoadErrorAlert message={error} onRetry={load} sx={{ mb: 2 }} />}
       {!settings && !error && <LoadingSpinner />}
       {settings?.some((s) => s.key === "System.MaintenanceMode") && <MaintenanceSection settings={settings} onChanged={load} />}
 

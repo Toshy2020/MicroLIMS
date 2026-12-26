@@ -52,7 +52,7 @@ export function ResetMfaDialog({ open, user, onClose, onReset }: ResetMfaDialogP
       <ConfirmationDialog
         open={open}
         destructive
-        title={t("resetMfa.title")}
+        title={t("resetMfa.title", { username: user?.username ?? "" })}
         confirmText={t("resetMfa.submit")}
         loading={submitting}
         confirmDisabled={!trimmedReason}

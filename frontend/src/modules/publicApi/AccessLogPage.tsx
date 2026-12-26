@@ -33,7 +33,7 @@ export function AccessLogPage() {
     { key: "request", label: t("request"), render: entry => <Overflow mono value={`${entry.method} ${entry.path}`} /> },
     { key: "query", label: t("query"), render: entry => <Overflow mono value={entry.queryParamsJson ?? ""} /> },
     { key: "status", label: t("status"), render: entry => entry.statusCode },
-    { key: "resultCount", label: t("resultCount"), render: entry => entry.resultCount },
+    { key: "resultCount", label: t("resultCount"), render: entry => entry.resultCount ?? "—" },
     { key: "duration", label: t("duration"), render: entry => entry.durationMs },
     { key: "ip", label: t("ip"), render: entry => <Overflow mono value={entry.clientIp ?? ""} /> },
     { key: "correlation", label: t("correlation"), render: entry => <Overflow mono value={entry.correlationId ?? ""} /> },

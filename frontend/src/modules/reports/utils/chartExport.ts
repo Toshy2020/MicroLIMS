@@ -1,3 +1,15 @@
+import { appFontFamily } from "../../../theme/palette";
+
+function resolveExportFont(svg: SVGSVGElement): string {
+  if (typeof window !== "undefined") {
+    const computed = window.getComputedStyle(svg).fontFamily?.trim();
+    if (computed && /\bsans-serif\b/i.test(computed) && !/\bTimes\b/i.test(computed)) {
+      return computed;
+    }
+  }
+  return appFontFamily;
+}
+
 // Serializes a rendered Recharts <svg> to a PNG data URL using only
 // native browser APIs (XMLSerializer + Image + Canvas) - no capture
 // library needed. Recharts already renders plain SVG with colors set as
@@ -10,9 +22,12 @@ export async function captureSvgAsPng(svg: SVGSVGElement, scale = 2): Promise<st
   if (width === 0 || height === 0) throw new Error("Chart has no rendered size to capture.");
 
   const clone = svg.cloneNode(true) as SVGSVGElement;
+  const fontFamily = resolveExportFont(svg);
   clone.setAttribute("width", String(width));
   clone.setAttribute("height", String(height));
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("font-family", fontFamily);
+  clone.style.fontFamily = fontFamily;
 
   const svgString = new XMLSerializer().serializeToString(clone);
   const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
@@ -46,7 +61,7 @@ export async function captureSvgAsPng(svg: SVGSVGElement, scale = 2): Promise<st
 // plot surface of each chart is taken (see TrendingTab's export: legend
 // icons are svg.recharts-surface too, but never a direct wrapper child).
 export async function captureChartsAsPng(container: HTMLElement, scale = 2): Promise<string> {
-  const svgs = Array.from(container.querySelectorAll<SVGSVGElement>(".recharts-wrapper > svg.recharts-surface"));
+  const svgs = Array.from(container.querySelectorAll<SVGSVGElement>(".recharts-wrapper > svg.recharts-surface, svg[data-chart-key='svg']"));
   if (svgs.length === 0) throw new Error("No chart is currently rendered to capture.");
   if (svgs.length === 1) return captureSvgAsPng(svgs[0], scale);
 

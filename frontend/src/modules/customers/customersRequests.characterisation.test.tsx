@@ -76,7 +76,7 @@ describe("customers page requests", () => {
     const user = userEvent.setup();
     mount();
     await user.click(await rowButton(/^Edit/));
-    const dialog = within(await screen.findByRole("dialog", { name: "Edit customer" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit customer: ACME" }));
     const name = dialog.getByRole("textbox", { name: /^Name/ });
     await user.clear(name);
     await user.type(name, "Acme Two");
@@ -94,7 +94,7 @@ describe("customers page requests", () => {
     const user = userEvent.setup();
     mount();
     await user.click(await rowButton(/^Deactivate/));
-    const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer: ACME" }));
     await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Contract ended");
     await user.click(dialog.getByRole("button", { name: "Deactivate" }));
     await waitFor(() => expect(log).toHaveLength(3));
@@ -110,7 +110,7 @@ describe("customers page requests", () => {
     rows = [{ ...rows[0], isActive: false }];
     mount();
     await user.click(await rowButton(/^Reactivate/));
-    const dialog = within(await screen.findByRole("dialog", { name: "Reactivate customer" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reactivate customer: ACME" }));
     await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Contract renewed");
     await user.click(dialog.getByRole("button", { name: "Reactivate" }));
     await waitFor(() => expect(log).toHaveLength(3));

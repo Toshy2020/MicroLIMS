@@ -4,10 +4,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Paper,
   Stack,
   TextField,
@@ -18,6 +14,7 @@ import { toast } from "sonner";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../../components/Ltr";
 import { i18n, useTranslation } from "../../../i18n";
+import { AppDialog } from "../../../components/AppDialog";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { DialogBodySkeleton } from "../../../components/DialogBodySkeleton";
@@ -102,63 +99,62 @@ function RemoveFactorDialog({ open, onClose, onRemoved, onExited }: RemoveFactor
   };
 
   return (
-    <><Dialog
+    <><AppDialog
       open={open}
-      onClose={submitting ? undefined : discardGuard.requestClose}
+      onClose={discardGuard.requestClose}
+      busy={submitting}
       maxWidth="xs"
-      fullWidth
       role="alertdialog"
-      aria-describedby={messageId}
-      slotProps={{ transition: { onExited } }}
+      describedBy={messageId}
+      showClose={false}
+      onExited={onExited}
+      titleIcon={<WarningAmberRoundedIcon color="error" aria-hidden />}
+      title={t("security.removeTitle")}
+      actions={
+        <>
+          <Button onClick={discardGuard.requestClose} disabled={submitting} autoFocus>
+            {t("security.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="contained"
+            color="error"
+            disabled={submitting || !password || code.length < 6}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
+            {t("security.removeTitle")}
+          </Button>
+        </>
+      }
     >
-      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <WarningAmberRoundedIcon color="error" aria-hidden />
-        {t("security.removeTitle")}
-      </DialogTitle>
-      <DialogContent>
-        <Typography id={messageId} variant="body2" sx={{ mb: 2 }}>
-          {t("security.removeMessage")}
-        </Typography>
-        <Box
-          component="form"
-          id={formId}
-          onSubmit={handleSubmit}
-          noValidate
-          sx={{ display: "flex", flexDirection: "column", gap: 2 }}
-        >
-          {error && <Alert severity="error" role="alert">{error}</Alert>}
-          <TextField
-            label={t("security.password")}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            disabled={submitting}
-            fullWidth
-            slotProps={{
-              inputLabel: { required: false },
-              htmlInput: { required: true }
-            }}
-          />
-          <MfaCodeField value={code} onChange={setCode} disabled={submitting} />
-        </Box>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={discardGuard.requestClose} disabled={submitting} autoFocus>
-          {t("security.cancel")}
-        </Button>
-        <Button
-          type="submit"
-          form={formId}
-          variant="contained"
-          color="error"
-          disabled={submitting || !password || code.length < 6}
-          startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
-        >
-          {t("security.removeTitle")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      <Typography id={messageId} variant="body2" sx={{ mb: 2 }}>
+        {t("security.removeMessage")}
+      </Typography>
+      <Box
+        component="form"
+        id={formId}
+        onSubmit={handleSubmit}
+        noValidate
+        sx={{ display: "flex", flexDirection: "column", gap: 2 }}
+      >
+        {error && <Alert severity="error" role="alert">{error}</Alert>}
+        <TextField
+          label={t("security.password")}
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          disabled={submitting}
+          fullWidth
+          slotProps={{
+            inputLabel: { required: false },
+            htmlInput: { required: true }
+          }}
+        />
+        <MfaCodeField value={code} onChange={setCode} disabled={submitting} />
+      </Box>
+    </AppDialog>
     {discardGuard.confirmation}</>
   );
 }

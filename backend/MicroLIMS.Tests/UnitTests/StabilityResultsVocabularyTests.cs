@@ -148,4 +148,48 @@ public sealed class StabilityResultsVocabularyTests
         foreach (var status in new[] { Assert.Single(values).ResultStatus, openStatus, confirmedStatus, pendingStatus })
             Assert.DoesNotContain(status, DisallowedConformanceNames);
     }
+
+    [Fact]
+    public void TrendPoints_and_frozen_report_snapshot_pass_through_result_status()
+    {
+        var grid = new StabilityResultGrid(
+            BatchId: 1,
+            Batch: "B-001",
+            StudyConditionId: 2,
+            Condition: "25C/60%RH",
+            Columns:
+            [
+                new StabilityResultColumn(10, 0, 1, StabilityPullStatus.Pulled),
+                new StabilityResultColumn(11, 3, 2, StabilityPullStatus.Pulled),
+                new StabilityResultColumn(12, 6, 3, StabilityPullStatus.Pulled)
+            ],
+            Rows:
+            [
+                new StabilityResultRow("ASSAY", "Assay",
+                [
+                    new StabilityResultCell(10, 1, StabilityPullStatus.Pulled, 101, 7, nameof(ResultStatus.WithinLimits), null, false,
+                        [new StabilityReportedValue("Assay", "99.0", "%", "95-105", nameof(ResultStatus.WithinLimits), 99.0m)], null),
+                    new StabilityResultCell(11, 2, StabilityPullStatus.Pulled, 102, 7, nameof(ResultStatus.OutOfSpecification), "OOS-1", false,
+                        [new StabilityReportedValue("Assay", "92.0", "%", "95-105", nameof(ResultStatus.OutOfSpecification), 92.0m)], null),
+                    new StabilityResultCell(12, 3, StabilityPullStatus.Pulled, 103, 7, null, null, false,
+                        [new StabilityReportedValue("Assay", "98.0", "%", "95-105", null, 98.0m)], null)
+                ])
+            ]);
+
+        var trendPoints = StabilityResultsService.TrendPoints([grid]).Select(x => x.Point).ToList();
+        Assert.Equal([nameof(ResultStatus.WithinLimits), nameof(ResultStatus.OutOfSpecification), null],
+            trendPoints.Select(p => p.ResultStatus));
+
+        var protocol = new StabilityProtocolResponse(
+            1, "STAB-1", "Study", 1, 1, StabilityStudyType.LongTerm, "Test", StabilityProtocolStatus.Completed,
+            null, null, null, null, null, null, null, 1);
+        var detail = new StabilityProtocolDetail(protocol, [], [], [], [], [], [], [], [], []);
+        var snapshot = new StabilityReportSnapshot(detail, [grid], [], [], [], []);
+        var json = System.Text.Json.JsonSerializer.Serialize(snapshot);
+        var frozen = System.Text.Json.JsonSerializer.Deserialize<StabilityReportSnapshot>(json)!;
+        var frozenPoints = frozen.Trends["ASSAY"].Points;
+
+        Assert.Equal([nameof(ResultStatus.WithinLimits), nameof(ResultStatus.OutOfSpecification), null],
+            frozenPoints.Select(p => p.ResultStatus));
+    }
 }

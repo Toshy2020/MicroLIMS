@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Paper, TextField, Select, MenuItem, Button, Stack, Typography, Alert, Box,
-  Chip, Tooltip, Tabs, Tab, IconButton, FormControl, InputLabel
+  Tooltip, Tabs, Tab, IconButton, FormControl, InputLabel
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { toast } from "sonner";
@@ -40,7 +40,7 @@ import DevicesIcon from "@mui/icons-material/Devices";
 import PhonelinkEraseIcon from "@mui/icons-material/PhonelinkErase";
 import HardwareIcon from "@mui/icons-material/Memory";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
-import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
+import { MetaBadge, StatusBadge, ToneBadge } from "../../components/StatusBadge";
 import { getMfaStateDisplay } from "../../utils/mfaStateDisplay";
 import { formatUtcDateTime } from "../../utils/formatDate";
 
@@ -469,7 +469,7 @@ export function UsersPage() {
       );
     }
     return (
-      <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end", flexWrap: { xs: "wrap", sm: "nowrap" } }}>
+      <Stack direction="row" spacing={0.25} useFlexGap sx={{ justifyContent: "flex-end", flexWrap: "wrap", maxWidth: 210 }}>
         <Tooltip title={t("rowActions.editProfile")}>
           <IconButton aria-label={named(u, t("rowActions.editProfile"))} size="small" onClick={() => openEditProfile(u)}><EditIcon fontSize="small" /></IconButton>
         </Tooltip>
@@ -565,17 +565,15 @@ export function UsersPage() {
       key: "user", label: t("list.columns.user"),
       render: (u) => (
         <>
-          <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{u.fullName}</Typography>
-          <Typography component="div" sx={{ color: "text.secondary", fontSize: 12 }}>@{u.username} {u.id === currentUserId && <Chip label={t("list.youBadge")} size="small" color="primary" variant="outlined" sx={{ height: 20, fontSize: 12 }} />}</Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+            <Typography component="span" sx={{ fontWeight: 700, fontSize: 14 }}>{u.fullName}</Typography>
+            <Typography component="span" sx={{ color: "text.secondary", fontSize: 12 }}>@{u.username}</Typography>
+            {u.id === currentUserId && <MetaBadge label={t("list.youBadge")} />}
+          </Box>
+          <Typography sx={{ fontSize: 12, fontStyle: u.email ? "normal" : "italic", color: "text.secondary" }}>
+            {u.email ?? t("list.noEmail")}
+          </Typography>
         </>
-      )
-    },
-    {
-      key: "email", label: t("list.columns.email"),
-      render: (u) => (
-        <Typography sx={{ fontSize: 13, fontStyle: u.email ? "normal" : "italic", color: u.email ? "text.primary" : "text.secondary" }}>
-          {u.email ?? t("list.noEmail")}
-        </Typography>
       )
     },
     { key: "role", label: t("list.columns.role"), render: (u) => <MetaBadge label={u.role?.name ?? t("list.noRole")} /> },
@@ -583,43 +581,44 @@ export function UsersPage() {
       key: "signIn", label: t("list.columns.signIn"),
       render: (u) => (
         <>
-          <Typography sx={{ fontSize: 13 }}>{u.signInMethod === "Directory" ? t("fields.directoryLogin") : t("fields.localLogin")}</Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+            <Typography component="span" sx={{ fontSize: 13 }}>{u.signInMethod === "Directory" ? t("fields.directoryLogin") : t("fields.localLogin")}</Typography>
+            {u.isEmergencyAccount && <MetaBadge label={t("fields.emergencyAccount")} />}
+          </Box>
           {u.signInMethod === "Directory" && (
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{u.linkState ? (linkStateLabels[u.linkState] ?? u.linkState) : t("linkState.unknown")}</Typography>
           )}
-          {u.isEmergencyAccount && <Box sx={{ mt: 0.5 }}><ToneBadge tone="action" icon={null} label={t("fields.emergencyAccount")} /></Box>}
         </>
       )
     },
     {
       key: "status", label: t("list.columns.status"),
-      render: (u) => (u.isActive
-        ? <ToneBadge tone="notDetected" label={t("list.statusActive")} />
-        : <ToneBadge tone="detected" shape="ended" label={t("list.statusDisabled")} />)
+      render: (u) => <StatusBadge status={u.isActive ? "Active" : "Inactive"} />
     },
     {
       key: "security", label: t("list.columns.securityPassword"),
-      render: (u) => (
-        <Stack direction="column" spacing={0.5}>
-          {u.isLocked && <Box><ToneBadge tone="action" label={t("list.accountLocked")} /></Box>}
-          {u.mustChangePassword && <Box><ToneBadge tone="info" label={t("list.mustChangePassword")} /></Box>}
-          {!u.isLocked && !u.mustChangePassword && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("list.securityNormal")}</Typography>}
-        </Stack>
-      )
-    },
-    {
-      key: "secondFactor", label: t("list.columns.secondFactor"),
       render: (u) => {
         const mfaDisplay = getMfaStateDisplay(u.mfaState, tc);
-        return mfaDisplay
-          ? <ToneBadge tone={mfaDisplay.tone} shape={mfaDisplay.shape} label={mfaDisplay.label} />
-          : <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>—</Typography>;
+        return (
+          <Stack direction="column" spacing={0.5}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+              {u.isLocked && <ToneBadge tone="action" label={t("list.accountLocked")} />}
+              {u.mustChangePassword && <ToneBadge tone="info" label={t("list.mustChangePassword")} />}
+              {!u.isLocked && !u.mustChangePassword && <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>{t("list.securityNormal")}</Typography>}
+            </Box>
+            <Box>
+              {mfaDisplay
+                ? <ToneBadge tone={mfaDisplay.tone} shape={mfaDisplay.shape} label={mfaDisplay.label} />
+                : <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}>—</Typography>}
+            </Box>
+          </Stack>
+        );
       }
     },
     {
       key: "lastLogin", label: t("list.columns.lastLogin"),
       render: (u) => (
-        <Typography sx={{ fontSize: 12, color: "text.secondary", minWidth: 84 }}>
+        <Typography sx={{ fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
           {u.lastLoginAt ? formatUtcDateTime(u.lastLoginAt) : t("list.neverLoggedIn")}
         </Typography>
       )
@@ -825,7 +824,9 @@ export function UsersPage() {
         busy={actionSaving}
         onClose={() => { if (!actionSaving) statusGuard.requestClose(); }}
         maxWidth="xs"
-        title={statusDialogUser?.isActive ? t("statusDialog.disableTitle") : t("statusDialog.reactivateTitle")}
+        title={statusDialogUser?.isActive
+          ? t("statusDialog.disableTitle", { username: statusDialogUser?.username ?? "" })
+          : t("statusDialog.reactivateTitle", { username: statusDialogUser?.username ?? "" })}
         actions={
           <>
             <Button onClick={statusGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
@@ -854,7 +855,7 @@ export function UsersPage() {
         busy={actionSaving}
         onClose={() => { if (!actionSaving) unlockGuard.requestClose(); }}
         maxWidth="xs"
-        title={t("unlock.title")}
+        title={t("unlock.title", { username: unlockDialogUser?.username ?? "" })}
         actions={
           <>
             <Button onClick={unlockGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
@@ -881,7 +882,7 @@ export function UsersPage() {
         busy={actionSaving}
         onClose={() => { if (!actionSaving) resetGuard.requestClose(); }}
         maxWidth="xs"
-        title={t("emailReset.title")}
+        title={t("emailReset.title", { username: resetDialogUser?.username ?? "" })}
         actions={
           <>
             <Button onClick={resetGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>
@@ -911,7 +912,7 @@ export function UsersPage() {
         busy={actionSaving}
         onClose={requestCloseAdminRecovery}
         maxWidth="sm"
-        title={t("adminRecovery.title")}
+        title={t("adminRecovery.title", { username: adminRecoveryUser?.username ?? "" })}
         actions={
           !generatedCode ? (
             <>
@@ -1005,7 +1006,7 @@ export function UsersPage() {
                 >
                   {codeCopied ? t("adminRecovery.copied") : t("adminRecovery.copyCode")}
                 </Button>
-                <Chip label={t("adminRecovery.expiresChip")} color="warning" size="small" />
+                <MetaBadge label={t("adminRecovery.expiresChip")} />
               </Stack>
               <Alert severity="error" sx={{ fontSize: 12, textAlign: "left", width: "100%" }}>
                 <Trans i18nKey="adminRecovery.importantNote" ns="users" components={{ bold: <strong /> }} />
@@ -1020,7 +1021,7 @@ export function UsersPage() {
         busy={actionSaving}
         onClose={() => { if (!actionSaving) forcePwdGuard.requestClose(); }}
         maxWidth="xs"
-        title={t("forcePassword.title")}
+        title={t("forcePassword.title", { username: forcePwdUser?.username ?? "" })}
         actions={
           <>
             <Button onClick={forcePwdGuard.requestClose} disabled={actionSaving}>{tc("actions.cancel")}</Button>

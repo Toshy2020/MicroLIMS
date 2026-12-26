@@ -4,7 +4,7 @@ import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../util
 import type { ReportCell, ReportField, ReportRun } from "./reportBuilderService";
 
 export function displayCell(value: ReportCell, field: ReportField, timeZoneId: string): string {
-  if (value === null) return "";
+  if (value === null) return "—";
   if (typeof value === "string" && field.type === "Date") return formatLabCalendarDate(value);
   if (typeof value === "string" && field.type === "DateTime") return formatDateTimeWithTimeZone(value, { timeZone: timeZoneId, seconds: true });
   return String(value);
@@ -19,7 +19,7 @@ export function PreviewTable({ result, pageSize = "all" }: {
     <RegisterTable
       columns={result.columns.map((field, index) => ({
         key: field.key,
-        label: field.type === "Date" || field.type === "DateTime"
+        label: field.type === "DateTime"
           ? t("builder.dateColumn", { field: field.label, zone: result.timeZoneId }) : field.label,
         numeric: field.type === "Number" || field.type === "Date" || field.type === "DateTime",
         render: (row: { index: number; cells: ReportCell[] }) => displayCell(row.cells[index], field, result.timeZoneId)

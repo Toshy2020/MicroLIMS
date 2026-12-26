@@ -147,20 +147,22 @@ function DisposalLists() {
                 : []),
               {
                 key: "number",
+                nowrap: true,
                 label: t("register.number"),
                 sortable: true,
                 render: (row) => (
-                  <Box component="span" sx={idStyle}>
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                     {row.number}
                   </Box>
                 )
               },
               {
                 key: "sampleReferenceNumber",
+                nowrap: true,
                 label: t("register.sampleRef"),
                 sortable: true,
                 render: (row) => (
-                  <Box component="span" sx={idStyle}>
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                     {row.sampleReferenceNumber}
                   </Box>
                 )
@@ -169,20 +171,26 @@ function DisposalLists() {
                 key: "itemName",
                 label: t("register.item"),
                 sortable: true,
-                render: (row) => (row.itemName ? <Ellipsis value={row.itemName} /> : "—")
+                render: (row) => (row.itemName ? <Ellipsis value={row.itemName} maxWidth={200} /> : "—")
               },
               {
                 key: "batchNumber",
+                nowrap: true,
                 label: t("register.batch"),
                 sortable: true,
-                render: (row) => row.batchNumber ?? "—"
+                render: (row) => (
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
+                    {row.batchNumber ?? "—"}
+                  </Box>
+                )
               },
               {
                 key: "retentionEndDate",
+                nowrap: true,
                 label: t("register.retentionEndDate"),
                 sortable: true,
                 render: (row) => (
-                  <Box component="span" sx={numericStyle}>
+                  <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>
                     {row.retentionEndDate ? formatLabCalendarDate(row.retentionEndDate) : t("common:retentionPeriodNotSet")}
                   </Box>
                 )
@@ -248,7 +256,7 @@ function DisposalLists() {
       {creating && (
         <RetentionForm
           title={t("disposal.newRequest")}
-          submitLabel={t("common:actions.save")}
+          submitLabel={t("disposal.createRequest")}
           close={() => setCreating(false)}
           dirty={createSectionId !== openingSectionId}
           disabled={!createSectionId}
@@ -265,6 +273,14 @@ function DisposalLists() {
               ? t("disposal.selectedCount", { count: selectedDueIds.length })
               : t("disposal.noneSelected")}
           </Typography>
+          {selectedDueIds.length > 0 && (
+            <Typography variant="body2" sx={{ ...idStyle, overflowWrap: "anywhere" }}>
+              {dueRows
+                .filter((r) => selectedDueIds.includes(r.id))
+                .map((r) => r.number)
+                .join(", ")}
+            </Typography>
+          )}
           <Choice
             label={t("fields.section")}
             value={createSectionId}

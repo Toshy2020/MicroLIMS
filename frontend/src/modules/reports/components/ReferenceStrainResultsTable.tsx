@@ -1,12 +1,12 @@
 import { useReportDownload } from "../services/useReportDownload";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
-import type { StatusTone } from "../../../theme/statusTokens";
 import { StatusBadge } from "../../../components/StatusBadge";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useEffect, useRef, useState } from "react";
 import {
-  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
+  Box, Paper, Typography, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -120,75 +120,84 @@ export function ReferenceStrainResultsTable({
     signal
   ));
 
-  const toneSx = (tone: StatusTone) => ({ bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text });
-
   const columns: RegisterColumn<ReferenceStrainListItem>[] = [
     { key: "strainName", label: t("referenceStrain.table.columns.strainAtcc"), render: (r) => (
       <Box>
-        <Typography sx={{ fontWeight: 700, fontSize: 12.5, color: theme.palette.primary.main }}>
+        <Typography sx={{ fontWeight: 700, fontSize: 12, lineHeight: 1.3, color: theme.palette.primary.main }}>
           {r.strainName}
+          {r.strainCode && <Box component="span" sx={{ fontWeight: 400, color: "text.secondary", fontFamily: monospaceFontFamily }}>{` · ${r.strainCode}`}</Box>}
         </Typography>
-        {r.atccNumber && (
-          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-            ATCC {r.atccNumber}
-          </Typography>
-        )}
-        {r.strainCode && (
-          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-            {r.strainCode} · {r.cultureCollection}{r.strainNumber ? ` ${r.strainNumber}` : ""}
-          </Typography>
-        )}
-      </Box>
-    ) },
-    { key: "cryovialCode", label: t("referenceStrain.table.columns.cryovialCode"), render: (r) => <Box sx={{ fontWeight: 700 }}>{r.cryovialCode}</Box> },
-    { key: "manufacturerName", label: t("referenceStrain.table.columns.manufacturer"), render: (r) => (
-      <Box sx={{ fontSize: 12 }}>
-        {r.manufacturerName || "—"}
-        {r.sourceMaterialBatchNumber && (
-          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {t("referenceStrain.table.batchPrefix", { batch: r.sourceMaterialBatchNumber })}
+        {(r.atccNumber || r.cultureCollection) && (
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.3, whiteSpace: "nowrap" }}>
+            {[
+              r.atccNumber ? `ATCC ${r.atccNumber}` : null,
+              r.cultureCollection ? `${r.cultureCollection}${r.strainNumber ? ` ${r.strainNumber}` : ""}` : null
+            ].filter(Boolean).join(" · ")}
           </Typography>
         )}
       </Box>
     ) },
-    { key: "receiptDate", label: t("referenceStrain.table.columns.receiptDate"), render: (r) => (r.receiptDate && !r.receiptDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.receiptDate)}</Box> : "—") },
-    { key: "preparedAt", label: t("referenceStrain.table.columns.prepDate"), render: (r) => (r.preparedAt && !r.preparedAt.startsWith("0001") ? <Box component="span" sx={{ display: "inline-block", minWidth: 96 }}>{formatDateTimeWithTimeZone(r.preparedAt)}</Box> : "—") },
-    { key: "expiryDate", label: t("referenceStrain.table.columns.expiryDate"), render: (r) => (r.expiryDate && !r.expiryDate.startsWith("0001") ? <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(r.expiryDate)}</Box> : "—") },
-    { key: "vialsRemaining", label: t("referenceStrain.table.columns.vialsRemaining"), align: "center", render: (r) => (
-      <Chip
-        size="small"
-        label={`${r.vialsRemaining} / ${r.numberOfVialsPrepared}`}
-        sx={{ fontSize: 12, height: 20, fontWeight: 700, ...(r.vialsRemaining > 0 ? toneSx("notDetected") : {}) }}
-      />
-    ) },
-    { key: "storageCondition", label: t("referenceStrain.table.columns.storage"), render: (r) => <Box sx={{ fontSize: 12 }}>{r.storageCondition || "—"}</Box> },
-    { key: "approvalStatus", label: t("referenceStrain.table.columns.approvalStatus"), render: (r) => (
-      <>
-        <StatusBadge status={r.approvalStatus} />
-        {r.isDestroyed && (
-          <Typography variant="caption" sx={{ display: "block", color: theme.custom.status.detected.text, fontWeight: 700, fontSize: 12 }}>
-            {t("referenceStrain.table.destroyed")}
-          </Typography>
-        )}
-      </>
-    ) },
-    { key: "preparedByName", label: t("referenceStrain.table.columns.preparedBy"), render: (r) => <Box sx={{ fontSize: 12 }}>{r.preparedByName}</Box> },
-    { key: "approvedByName", label: t("referenceStrain.table.columns.approvedBy"), render: (r) => (
-      <Box sx={{ fontSize: 12 }}>
-        {r.approvedByName || "—"}
-        {r.approvedAt && (
-          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatUtcDateTime(r.approvedAt)}
-          </Typography>
-        )}
+    { key: "cryovialCode", label: t("referenceStrain.table.columns.cryovialBatch"), render: (r) => (
+      <Box>
+        <Box sx={{ fontWeight: 700, fontSize: 12, lineHeight: 1.3, fontFamily: monospaceFontFamily, whiteSpace: "nowrap" }}>{r.cryovialCode}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, lineHeight: 1.3 }}>
+          {r.manufacturerName || "—"}
+          {r.sourceMaterialBatchNumber ? ` · ${t("referenceStrain.table.batchPrefix", { batch: r.sourceMaterialBatchNumber })}` : ""}
+        </Typography>
       </Box>
     ) },
-    { key: "directUsageCount", label: t("referenceStrain.table.columns.gptUsage"), align: "center", render: (r) => (
-      <Chip
-        size="small"
-        label={t("referenceStrain.table.gptChip", { count: r.directUsageCount })}
-        sx={{ fontSize: 12, height: 20, bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }}
-      />
+    { key: "preparedAt", label: t("referenceStrain.table.columns.prepExpiry"), render: (r) => (
+      <Box>
+        <Box component="span" sx={{ display: "block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: 12, lineHeight: 1.3 }}>
+          {r.preparedAt && !r.preparedAt.startsWith("0001") ? formatDateTimeWithTimeZone(r.preparedAt) : "—"}
+        </Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, lineHeight: 1.3, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {t("referenceStrain.table.expPrefix")}
+          <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.expiryDate && !r.expiryDate.startsWith("0001") ? formatLabCalendarDate(r.expiryDate) : "—"}</Box>
+          {" · "}
+          {t("referenceStrain.table.recPrefix")}
+          <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.receiptDate && !r.receiptDate.startsWith("0001") ? formatLabCalendarDate(r.receiptDate) : "—"}</Box>
+        </Typography>
+      </Box>
+    ) },
+    { key: "vialsRemaining", label: t("referenceStrain.table.columns.vialsStorage"), render: (r) => (
+      <Box>
+        <Typography component="span" sx={{ fontSize: 12, lineHeight: 1.3, fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", display: "block" }}>
+          {r.vialsRemaining} / {r.numberOfVialsPrepared}
+        </Typography>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, lineHeight: 1.3 }}>
+          {r.storageCondition || "—"}
+        </Typography>
+      </Box>
+    ) },
+    { key: "approvalStatus", label: t("referenceStrain.table.columns.statusGpt"), render: (r) => (
+      <Box>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "nowrap" }}>
+          <StatusBadge status={r.approvalStatus} />
+          {r.isDestroyed && (
+            <Typography variant="caption" sx={{ color: theme.custom.status.detected.text, fontWeight: 700, fontSize: 12, lineHeight: 1.3, whiteSpace: "nowrap" }}>
+              {t("referenceStrain.table.destroyed")}
+            </Typography>
+          )}
+        </Stack>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, lineHeight: 1.3, fontVariantNumeric: "tabular-nums" }}>
+          {t("referenceStrain.table.gptChip", { count: r.directUsageCount })}
+        </Typography>
+      </Box>
+    ) },
+    { key: "approvedByName", label: t("referenceStrain.table.columns.preparedApproved"), render: (r) => (
+      <Box sx={{ fontSize: 12, lineHeight: 1.3 }}>
+        <Box component="span" sx={{ display: "block" }}>{r.preparedByName}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, lineHeight: 1.3, whiteSpace: "nowrap" }}>
+          {r.approvedByName || "—"}
+          {r.approvedAt && (
+            <>
+              {" · "}
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatUtcDateTime(r.approvedAt)}</Box>
+            </>
+          )}
+        </Typography>
+      </Box>
     ) },
     { key: "id", label: t("referenceStrain.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
@@ -267,31 +276,40 @@ export function ReferenceStrainResultsTable({
 
       {/* Table */}
       {!error && (
-        <RegisterTable
-          scrollableRegionLabel={t("referenceStrain.table.title")}
-          columns={columns}
-          rows={items}
-          getRowId={(r) => r.id}
-          onRowClick={(r) => void handleViewDetail(r.id, r.cryovialCode)}
-          loading={loading}
-          empty={{
-            title: t("referenceStrain.table.emptyTitle"),
-            action: (
-              <Button size="small" variant="text" onClick={onClearFilters}>
-                {t("referenceStrain.table.clearFilters")}
-              </Button>
-            )
+        <Box
+          sx={{
+            "& .MuiTableCell-root:not(.MuiTableCell-paddingCheckbox)": { px: 0.75 },
+            "& .MuiTableCell-head": { whiteSpace: "normal", lineHeight: 1.25, verticalAlign: "bottom" },
+            "& .MuiTableCell-body": { py: 0.5, lineHeight: 1.3 },
+            "& .MuiTableCell-body .MuiTypography-root": { lineHeight: 1.3 }
           }}
-          selection={selection}
-          serverPaged={{
-            totalCount,
-            page: Math.max(0, page - 1),
-            onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
-            pageSize,
-            onPageSizeChange,
-            pageSizeOptions: ROWS_PER_PAGE_OPTIONS
-          }}
-        />
+        >
+          <RegisterTable
+            scrollableRegionLabel={t("referenceStrain.table.title")}
+            columns={columns}
+            rows={items}
+            getRowId={(r) => r.id}
+            onRowClick={(r) => void handleViewDetail(r.id, r.cryovialCode)}
+            loading={loading}
+            empty={{
+              title: t("referenceStrain.table.emptyTitle"),
+              action: (
+                <Button size="small" variant="text" onClick={onClearFilters}>
+                  {t("referenceStrain.table.clearFilters")}
+                </Button>
+              )
+            }}
+            selection={selection}
+            serverPaged={{
+              totalCount,
+              page: Math.max(0, page - 1),
+              onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
+              pageSize,
+              onPageSizeChange,
+              pageSizeOptions: ROWS_PER_PAGE_OPTIONS
+            }}
+          />
+        </Box>
       )}
 
       {/* Detail Dialog */}

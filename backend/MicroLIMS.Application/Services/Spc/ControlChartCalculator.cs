@@ -45,7 +45,8 @@ public static class ControlChartCalculator
         {
             return new ControlChartComputation(
                 0, null, null, null, null, null, null, null, null, null, null, settings.MinimumPoints > 0,
-                new ProposedLimits(null, null, null, null), movingRanges, values.Select(_ => Array.Empty<int>()).ToList(),
+                new ProposedLimits(null, null, null, null), movingRanges, values.Select(_ => false).ToList(),
+                values.Select(_ => Array.Empty<int>()).ToList(),
                 new CapabilityIndices(spec?.Lsl, spec?.Usl, null, null, null, null, null, null, null, null),
                 new List<HistogramBin>(), null);
         }
@@ -70,6 +71,12 @@ public static class ControlChartCalculator
         var ruleSigma = settings.Method == LimitMethod.Percentile ? sigmaWithin : sigmaUsed;
         var violations = EvaluateRules(values, mean, ruleSigma, limits.ActionUpper, limits.ActionLower, settings.EnabledRules);
 
+        var mrUcl = mrBar * D4[span];
+        var mrLcl = mrBar * D3[span];
+        var mrOutside = movingRanges
+            .Select(r => r.HasValue && ((mrUcl.HasValue && r.Value > mrUcl.Value) || (mrLcl.HasValue && r.Value < mrLcl.Value)))
+            .ToList();
+
         return new ControlChartComputation(
             Count: n,
             Mean: mean,
@@ -80,11 +87,12 @@ public static class ControlChartCalculator
             SigmaWithin: sigmaWithin,
             SigmaUsed: sigmaUsed,
             MovingRangeMean: mrBar,
-            MovingRangeUcl: mrBar * D4[span],
-            MovingRangeLcl: mrBar * D3[span],
+            MovingRangeUcl: mrUcl,
+            MovingRangeLcl: mrLcl,
             BelowMinimumPoints: n < settings.MinimumPoints,
             Limits: limits,
             MovingRanges: movingRanges,
+            MovingRangeOutsideLimits: mrOutside,
             RuleViolations: violations,
             // Indices describe the in-control process; the observed share
             // outside counts every charted result, excluded OOS ones included.

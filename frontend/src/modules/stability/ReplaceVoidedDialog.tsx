@@ -14,8 +14,8 @@ const REASON_LIMIT = 3000;
 // A pull whose sample was voided is replaced by a new pull of the same time point. The server decides whether a late
 // reason is needed (replaceNeedsLateReason) and whether the chamber calibration needs a justification; one password
 // signs every reason that applies, and a refusal keeps everything the user entered.
-export function ReplaceVoidedDialog({ pull, facts, chambers, canManage, lateMeaning, justificationMeaning, onReplace, onClose }: {
-  pull: Pull; facts: Fact[]; chambers: Chamber[]; canManage: boolean; lateMeaning: string; justificationMeaning: string;
+export function ReplaceVoidedDialog({ protocolNumber, pull, facts, chambers, canManage, lateMeaning, justificationMeaning, onReplace, onClose }: {
+  protocolNumber?: string; pull: Pull; facts: Fact[]; chambers: Chamber[]; canManage: boolean; lateMeaning: string; justificationMeaning: string;
   onReplace: (input: ReplaceVoidedInput) => Promise<void>; onClose: () => void;
 }) {
   const { t } = useTranslation("stability");
@@ -40,7 +40,7 @@ export function ReplaceVoidedDialog({ pull, facts, chambers, canManage, lateMean
       ...(late ? { lateReason } : {}), ...(expiryGate ? { justification } : {})
     })} />;
 
-  return <StabilityForm title={t("replaceVoidedTitle")} close={onClose} submitLabel={needsSignature ? t("continue") : t("replaceVoided")}
+  return <StabilityForm title={protocolNumber ? t("replaceVoidedTitleNamed", { number: protocolNumber }) : t("replaceVoidedTitle")} close={onClose} submitLabel={needsSignature ? t("continue") : t("replaceVoided")}
     dirty={equipment !== "" || units !== null || lateReason !== "" || justification !== ""} disabled={incomplete || locked}
     submit={async () => {
       if (!chamber || units === null || incomplete || locked) return;
@@ -66,15 +66,15 @@ export function ReplaceVoidedDialog({ pull, facts, chambers, canManage, lateMean
 
 // No replacement can be pulled (for example no units are left): the time point is closed as missed. The reason is
 // entered first, then signed with the password; a refusal keeps the reason.
-export function CloseMissedDialog({ facts, meaning, onClose, onConfirm }: {
-  facts: Fact[]; meaning: string; onClose: () => void; onConfirm: (reason: string, password: string) => Promise<void>;
+export function CloseMissedDialog({ protocolNumber, facts, meaning, onClose, onConfirm }: {
+  protocolNumber?: string; facts: Fact[]; meaning: string; onClose: () => void; onConfirm: (reason: string, password: string) => Promise<void>;
 }) {
   const { t } = useTranslation("stability");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState(false);
   if (sign) return <SignatureDialog open focusCancel context={factsText(facts)} meaningStatement={meaning} onCancel={() => setSign(false)}
     onConfirm={password => onConfirm(reason.trim(), password)} />;
-  return <StabilityForm title={t("closeMissedTitle")} close={onClose} submitLabel={t("continue")} dirty={reason !== ""} disabled={!reason.trim()}
+  return <StabilityForm title={protocolNumber ? t("closeMissedTitleNamed", { number: protocolNumber }) : t("closeMissedTitle")} close={onClose} submitLabel={t("continue")} dirty={reason !== ""} disabled={!reason.trim()}
     submit={async () => setSign(true)}>
     <Stack spacing={2}>
       <RecordFacts facts={facts} />

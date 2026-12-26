@@ -21,7 +21,7 @@ import { LoadErrorAlert, LoadFailuresAlert } from "../../components/LoadErrorAle
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
-import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
+import { MetaBadge, StatusBadge } from "../../components/StatusBadge";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { Trans } from "react-i18next";
 import { serverMessage } from "../../utils/errorMessage";
@@ -366,7 +366,7 @@ export function RoleDetailPage() {
                   primary={u.fullName}
                   secondary={`@${u.username}${u.email ? ` · ${u.email}` : ""}`}
                 />
-                <ToneBadge tone={u.isActive ? "notDetected" : "pending"} shape={u.isActive ? "done" : "ended"} label={u.isActive ? t("common.active") : t("common.disabled")} />
+                <StatusBadge status={u.isActive ? "Active" : "Inactive"} />
               </ListItem>
             ))}
           </List>
@@ -377,7 +377,7 @@ export function RoleDetailPage() {
         open={confirmDelete && signing === null}
         onClose={deleteGuard.requestClose}
         maxWidth="xs"
-        title={t("detail.deleteTitle")}
+        title={t("detail.deleteTitle", { name: role.name })}
         actions={
           <>
             <Button onClick={deleteGuard.requestClose}>{tc("actions.cancel")}</Button>

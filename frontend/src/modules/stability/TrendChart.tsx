@@ -1,9 +1,10 @@
 import { Box, Paper, Stack } from "@mui/material";
 import { useTranslation } from "../../i18n";
 import { ChartDataTable, ChartWithTable } from "../../components/ChartWithTable";
+import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/lab";
 import type { ProtocolDetail, ResultGrid, Trend } from "../../services/stabilityService";
-import { TrendPlot } from "./TrendPlot";
+import { TrendPlot, type TrendPointDatum } from "./TrendPlot";
 import { idStyle } from "./StabilityFields";
 
 function groupBy<T>(items: T[], key: (item: T) => string) {
@@ -47,14 +48,18 @@ export function TrendChart({ trend, limitSets = [], grids = [], test }: {
         const between = planned.filter(month => month > Math.min(...reported) && month < Math.max(...reported));
         const months = [...new Set([...between, ...reported])].sort((a, b) => a - b);
         return {
-          label, points: months.flatMap<{ months: number; value: number | null }>(month => {
+          label, points: months.flatMap<TrendPointDatum>(month => {
             const found = batch.filter(p => p.months === month);
-            return found.length ? found.map(p => ({ months: month, value: p.value })) : [{ months: month, value: null }];
+            return found.length
+              ? found.map(p => ({ months: month, value: p.value, resultStatus: p.resultStatus }))
+              : [{ months: month, value: null }];
           })
         };
       });
+      const oosCount = points.filter(p => p.resultStatus === "OutOfSpecification").length;
       const summary = [
         t("trendSummary", { batches: series.map(line => line.label).join(", ") }),
+        ...(oosCount > 0 ? [t("trendOutside", { count: oosCount })] : []),
         ...limits.map(l => t("limitValue", { limit: l.limitText }))
       ].join(" ");
       const boundaries = limits.flatMap(l => ([
@@ -67,7 +72,8 @@ export function TrendChart({ trend, limitSets = [], grids = [], test }: {
             { key: "batch", label: t("batch"), render: row => <Box sx={idStyle}>{row.batch}</Box> },
             { key: "months", label: t("months"), numeric: true, render: row => row.months },
             { key: "value", label: t("value"), numeric: true, render: row => row.value },
-            { key: "unit", label: t("unit"), render: row => row.unit }
+            { key: "unit", label: t("unit"), render: row => row.unit },
+            { key: "status", label: t("trendStatus"), render: row => (row.resultStatus ? <StatusBadge status={row.resultStatus} /> : "—") }
           ]} />}>
           <TrendPlot series={series} boundaries={boundaries} monthLabel={t("months")} unit={unit ?? ""} />
         </ChartWithTable>

@@ -254,3 +254,98 @@ it("calls replace-voided for a voided pull and replace-time-zero for a voided ti
   expect(replaceTimeZero).toHaveBeenCalledWith(pull.id, pull.version, 55, "secret");
   expect(replaceVoided).toHaveBeenCalledTimes(1);
 });
+
+it("shows dashes for missing design/pull/amendment values, StatusBadge on removed time points, and labelled study facts", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "detail").mockResolvedValue({
+    ...detail,
+    timePoints: [{ id: 6, studyConditionId: 999, months: 6, windowDaysBefore: 2, windowDaysAfter: 2, unitsRequired: 3, isRemoved: true }],
+    limits: [{ limitSetId: 999, specification: {
+      id: 1, version: 1, itemId: 4, testCode: "ASSAY", alertLimit: "", actionLimit: "", specLimit: "", unit: "",
+      dilutionFactor: null, parameterName: "", displayOrder: 1, limitType: "Range", referenceStandard: null,
+      lowerLimit: null, upperLimit: null, lowerInclusive: true, upperInclusive: true,
+      target: null, tolerance: null, toleranceMode: null, expectedResultText: null, expectedState: null,
+      sampleQuantity: null, sampleQuantityUnit: null, resultBasis: null, labelClaim: null, labelClaimUnit: null,
+      dosageForm: null, hplcMethodAnalyteId: null, icpTestElementId: null, hplcMethodImpurityId: null,
+      productionStageRole: null, grade: null, relatedSubstanceRow: null,
+      isRetired: false, retiredAt: null, retiredByUserId: null, stages: []
+    } }],
+    amendments: [{ id: 9, protocolId: 42, number: 1, reason: "Empty amend", change: {}, status: "Draft", authoredByUserId: null, authoredAtUtc: null, authorSignatureId: null, approvedByUserId: null, approvedAtUtc: null, approvalSignatureId: null, version: 1 }]
+  });
+  vi.mocked(stabilityService.inventory).mockResolvedValue([{
+    placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08", unitsPlaced: 6, unitsPulled: 0,
+    unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0, chambers: [], signatures: [],
+    pulls: [{ ...pull, status: "Scheduled", canPullNow: false, sampleId: null, deviationRecordId: null }]
+  }]);
+  renderStability(<ProtocolPage />, ["Stability.View"]);
+  expect(await screen.findByText(/Study type/u)).toBeTruthy();
+  expect(screen.getByText(/Reason/u)).toBeTruthy();
+  await openTab(user, "Pulls");
+  expect((await screen.findAllByText("—")).length).toBeGreaterThanOrEqual(2);
+  await openTab(user, "Study design");
+  const removedBadge = (await screen.findByText("Removed")).closest("[data-status-tone]");
+  expect(removedBadge?.getAttribute("data-status-tone")).toBe("pending");
+  expect(removedBadge?.querySelector("[data-status-shape]")?.getAttribute("data-status-shape")).toBe("ended");
+  expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(6);
+  await openTab(user, "Amendments and signatures");
+  expect((await screen.findAllByText("—")).length).toBeGreaterThanOrEqual(1);
+});
+
+it("keeps location.state across tab, batch, condition changes and ignores outside or malformed from", async () => {
+  const { createMemoryRouter, RouterProvider } = await import("react-router-dom");
+  const { render } = await import("@testing-library/react");
+  const { PinnedLightTheme } = await import("../../theme/PinnedLightTheme");
+  const { AuthProvider } = await import("../../contexts/AuthContext");
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "detail").mockResolvedValue({
+    ...detail,
+    batches: [
+      { id: 4, batchNumber: "LOT-04", mfgDate: null, expDate: null, batchSize: null, packagingDescription: null },
+      { id: 5, batchNumber: "LOT-05", mfgDate: null, expDate: null, batchSize: null, packagingDescription: null }
+    ],
+    conditions: [
+      { id: 3, storageConditionId: 8, conditionLabel: "25/60", pack: "", orientation: null, unitsPerPullSpare: 0 },
+      { id: 9, storageConditionId: 8, conditionLabel: "40/75", pack: "", orientation: null, unitsPerPullSpare: 0 }
+    ]
+  });
+  vi.mocked(stabilityService.inventory).mockResolvedValue([
+    {
+      placementId: 8, version: 1, batchId: 4, studyConditionId: 3, placementDate: "2036-09-08",
+      unitsPlaced: 6, unitsPulled: 0, unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0,
+      chambers: [], signatures: [], pulls: [{ ...pull, canPullNow: false, pullBlockedReason: "Stability.PullNotOpen" }]
+    },
+    {
+      placementId: 9, version: 1, batchId: 5, studyConditionId: 9, placementDate: "2036-09-08",
+      unitsPlaced: 6, unitsPulled: 0, unitsMoved: 0, unitsLeft: 6, unitsNeeded: 0, shortfall: 0,
+      chambers: [], signatures: [], pulls: []
+    }
+  ]);
+  localStorage.setItem("microlims_permissions", JSON.stringify(["Stability.View", "Stability.Pull"]));
+  localStorage.setItem("microlims_user_id", "12");
+  const validFrom = "/stability/studies?search=Ongoing&status=Approved";
+  const router = createMemoryRouter([
+    { path: "/stability/studies/:id", element: <ProtocolPage /> },
+    { path: "/stability/studies", element: <div>Studies list</div> }
+  ], { initialEntries: [{ pathname: "/stability/studies/42", state: { from: validFrom } }] });
+  const view = render(<PinnedLightTheme><AuthProvider><RouterProvider router={router} /></AuthProvider></PinnedLightTheme>);
+
+  expect((await screen.findByRole("link", { name: "Stability studies" })).getAttribute("href")).toBe(validFrom);
+  await openTab(user, "Pulls");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Batch" }), "5");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Storage condition" }), "9");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Batch" }), "4");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Storage condition" }), "3");
+  await user.click(await screen.findByRole("button", { name: "View pull window" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("link", { name: "Stability studies" }).getAttribute("href")).toBe(validFrom);
+  view.unmount();
+
+  for (const bad of ["https://evil.example/stability/studies", "//evil.example/stability/studies", "/stability/studies-other", 123, null]) {
+    const badRouter = createMemoryRouter([
+      { path: "/stability/studies/:id", element: <ProtocolPage /> }
+    ], { initialEntries: [{ pathname: "/stability/studies/42", state: { from: bad } }] });
+    const badView = render(<PinnedLightTheme><AuthProvider><RouterProvider router={badRouter} /></AuthProvider></PinnedLightTheme>);
+    expect((await screen.findByRole("link", { name: "Stability studies" })).getAttribute("href")).toBe("/stability/studies");
+    badView.unmount();
+  }
+});

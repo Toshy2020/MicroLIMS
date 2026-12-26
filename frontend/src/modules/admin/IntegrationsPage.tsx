@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Alert, Box, Button, Stack, TextField, Typography
 } from "@mui/material";
@@ -7,11 +7,10 @@ import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
-import { ToneBadge } from "../../components/StatusBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../components/FloatingDialog";
-import { DetailTable, EmptyState, FormDialog, type DetailColumn } from "../../components/lab";
-import type { StatusTone } from "../../theme/statusTokens";
+import { DetailTable, EmptyState, FormDialog, PartialOutageBanner, type DetailColumn } from "../../components/lab";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
@@ -21,10 +20,8 @@ import { TestActionDialog } from "./TestActionDialog";
 import { TestSendOutcome } from "./TestSendOutcome";
 import { EmailDeliveryCard } from "./EmailDeliveryCard";
 import { IntegrationClientsCard } from "../erp/IntegrationClientsCard";
-import { i18n, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { IntegrationAgent, IntegrationsService, SmtpStatus, StorageProbeResult, StorageStatus } from "./services/IntegrationsService";
-
-const tl = (key: string, options?: Record<string, unknown>): string => i18n.t(key, { ns: "admin", ...options });
 
 const formatBytes = (bytes: number | null, notReported: string) => {
   if (bytes === null) return notReported;
@@ -32,38 +29,6 @@ const formatBytes = (bytes: number | null, notReported: string) => {
   let value = bytes, i = 0;
   while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-};
-
-const agentTone = (status: string): StatusTone => {
-  switch (status) {
-    case "Online":
-    case "Active":
-      return "notDetected";
-    case "Late":
-    case "Never seen":
-      return "inconclusive";
-    case "Offline":
-      return "detected";
-    default:
-      return "pending";
-  }
-};
-
-const agentStatusKey = (status: string): string | null => {
-  switch (status) {
-    case "Online":
-      return "integrations.statusOnline";
-    case "Late":
-      return "integrations.statusLate";
-    case "Offline":
-      return "integrations.statusOffline";
-    case "Never seen":
-      return "integrations.statusNeverSeen";
-    case "Revoked":
-      return "integrations.statusRevoked";
-    default:
-      return null;
-  }
 };
 
 // A label and its value, one per row of a configuration table.
@@ -81,7 +46,11 @@ export function IntegrationsPage() {
   const [agents, setAgents] = useState<IntegrationAgent[] | null>(null);
   const [smtp, setSmtp] = useState<SmtpStatus | null>(null);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [agentsFailed, setAgentsFailed] = useState(false);
+  const [smtpFailed, setSmtpFailed] = useState(false);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const loadRequest = useRef(0);
 
   const [emailOpen, setEmailOpen] = useState(false);
   const [probeOpen, setProbeOpen] = useState(false);
@@ -104,9 +73,22 @@ export function IntegrationsPage() {
   };
 
   const load = useCallback(() => {
-    Promise.all([IntegrationsService.agents(), IntegrationsService.smtp(), IntegrationsService.storage()])
-      .then(([a, m, s]) => { setAgents(a); setSmtp(m); setStorage(s); })
-      .catch(() => setError(tl("integrations.loadError")));
+    const request = ++loadRequest.current;
+    setLoading(true);
+    setAgentsFailed(false);
+    setSmtpFailed(false);
+    setStorageFailed(false);
+    Promise.allSettled([IntegrationsService.agents(), IntegrationsService.smtp(), IntegrationsService.storage()])
+      .then(([a, m, s]) => {
+        if (request !== loadRequest.current) return;
+        if (a.status === "fulfilled") setAgents(a.value);
+        else setAgentsFailed(true);
+        if (m.status === "fulfilled") setSmtp(m.value);
+        else setSmtpFailed(true);
+        if (s.status === "fulfilled") setStorage(s.value);
+        else setStorageFailed(true);
+        setLoading(false);
+      });
   }, []);
   useEffect(load, [load]);
 
@@ -181,19 +163,16 @@ export function IntegrationsPage() {
     },
     {
       key: "status", label: t("common.status"),
-      render: (a) => {
-        const statusKey = agentStatusKey(a.status);
-        return (
-          <>
-            <ToneBadge tone={agentTone(a.status)} label={statusKey ? t(statusKey) : a.status} />
-            {a.revokeReason && (
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                {a.revokeReason}
-              </Typography>
-            )}
-          </>
-        );
-      }
+      render: (a) => (
+        <>
+          <StatusBadge status={a.status} />
+          {a.revokeReason && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {a.revokeReason}
+            </Typography>
+          )}
+        </>
+      )
     },
     { key: "lastSeen", label: t("integrations.lastSeen"), render: (a) => when(a.lastSeenAt) },
     { key: "key", label: t("integrations.key"), render: (a) => <>{a.keyPrefix}...</> },
@@ -241,11 +220,21 @@ export function IntegrationsPage() {
     }] : [])
   ] : [];
 
+  const failedSources = [
+    agentsFailed && t("integrations.sourceAgents"),
+    smtpFailed && t("integrations.sourceSmtp"),
+    storageFailed && t("integrations.sourceStorage")
+  ].filter((s): s is string => Boolean(s));
+  const allFailed = failedSources.length === 3 && !agents && !smtp && !storage;
+
   return (
     <>
       <PageHeader title={t("integrations.title")} subtitle={t("integrations.subtitle")} />
-      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
-      {!error && (!agents || !smtp || !storage) && <LoadingSpinner />}
+      {allFailed && <LoadErrorAlert message={t("integrations.loadError")} onRetry={load} sx={{ mb: 2 }} />}
+      {!allFailed && failedSources.length > 0 && (
+        <PartialOutageBanner sources={failedSources} onRetry={load} />
+      )}
+      {loading && !agents && !smtp && !storage && <LoadingSpinner />}
 
       {agents && (
         <Box component="section" aria-label={t("integrations.agents")} sx={{ mb: 2 }}>

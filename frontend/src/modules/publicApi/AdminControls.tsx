@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Stack, TextField, Tooltip } from "@mui/material";
+import { Alert, Button, Stack, TextField } from "@mui/material";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../components/FloatingDialog";
@@ -129,9 +129,9 @@ export function expiryZoneHelp(t: (key: string, options: { zone: string }) => st
 }
 
 export function Overflow({ value, mono }: { value: string; mono?: boolean }) {
-  if (!value) return null;
-  return <Tooltip title={value}><span style={{
-    display: "block", lineHeight: "24px", maxWidth: "28ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+  if (!value) return <>—</>;
+  return <span style={{
+    display: "block", lineHeight: "24px", overflowWrap: "anywhere",
     fontFamily: mono ? monospaceFontFamily : undefined,
-  }} tabIndex={0}>{value}</span></Tooltip>;
+  }}>{value}</span>;
 }

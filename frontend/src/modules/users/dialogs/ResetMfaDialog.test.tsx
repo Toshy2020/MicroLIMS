@@ -56,6 +56,7 @@ describe("ResetMfaDialog", () => {
     );
 
     const cancelButton = await screen.findByRole("button", { name: "Cancel" });
+    expect(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(cancelButton));
 
     const confirmButton = screen.getByRole("button", { name: "Reset second factor" }) as HTMLButtonElement;

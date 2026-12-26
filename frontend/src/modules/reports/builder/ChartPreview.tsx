@@ -1,5 +1,6 @@
-﻿import { Box, Typography, useTheme } from "@mui/material";
+import { Box, useTheme } from "@mui/material";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartDataTable, ChartWithTable } from "../../../components/ChartWithTable";
 import { useTranslation } from "../../../i18n";
 import { displayCell } from "./PreviewTable";
 import type { ReportRun } from "./reportBuilderService";
@@ -17,10 +18,11 @@ export function ChartPreview({ result }: { result: ReportRun }) {
   const y = result.columns[yIndex];
   const marks = theme.palette.text.primary;
   const data = result.rows.map(row => ({
-    category: displayCell(row[xIndex], x, result.timeZoneId) || t("builder.emptyCategory"),
+    category: row[xIndex] === null ? t("builder.emptyCategory") : displayCell(row[xIndex], x, result.timeZoneId) || t("builder.emptyCategory"),
     value: row[yIndex]
   }));
   const name = t("builder.chartName", { type: t(`builder.chartTypes.${chart.type}`), x: x.label, y: y.label });
+  const summary = t("builder.chartSummary", { x: x.label, y: y.label, count: data.length });
   const axes = <>
     <CartesianGrid stroke={theme.palette.divider} />
     <XAxis dataKey="category" tick={{ fill: marks }} />
@@ -28,9 +30,23 @@ export function ChartPreview({ result }: { result: ReportRun }) {
     <Tooltip />
   </>;
   return (
-    <Box component="figure" sx={{ m: 0 }}>
-      <Typography component="figcaption">{t("builder.chartSummary", { x: x.label, y: y.label, count: data.length })}</Typography>
-      <Box role="img" aria-label={name} sx={{ height: 320, width: "100%" }}>
+    <ChartWithTable
+      level={3}
+      title={name}
+      summary={summary}
+      chartLabel={name}
+      table={(
+        <ChartDataTable
+          label={t("builder.chartTableLabel", { title: name })}
+          rows={data}
+          columns={[
+            { key: "category", label: x.label, render: row => row.category },
+            { key: "value", label: y.label, numeric: true, render: row => (row.value === null ? "—" : String(row.value)) }
+          ]}
+        />
+      )}
+    >
+      <Box sx={{ height: 320, width: "100%" }}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           {chart.type === "Bar" ? (
             <BarChart data={data} accessibilityLayer={false}>{axes}<Bar dataKey="value" name={y.label} fill={marks} /></BarChart>
@@ -45,6 +61,6 @@ export function ChartPreview({ result }: { result: ReportRun }) {
           )}
         </ResponsiveContainer>
       </Box>
-    </Box>
+    </ChartWithTable>
   );
 }

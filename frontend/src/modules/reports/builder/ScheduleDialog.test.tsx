@@ -29,9 +29,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-function openSchedule(canShare = false) {
+function openSchedule(canShare = false, reportName = "Monthly EM") {
   render(<BenchModeProvider><ThemeModeProvider><AuthProvider><MemoryRouter>
-    <ScheduleDialog reportId={7} canShare={canShare} onClose={vi.fn()} />
+    <ScheduleDialog reportId={7} reportName={reportName} canShare={canShare} onClose={vi.fn()} />
   </MemoryRouter></AuthProvider></ThemeModeProvider></BenchModeProvider>);
 }
 
@@ -101,7 +101,10 @@ it("shows paused state and failure count, resumes, then deletes the server-confi
   vi.mocked(apiClient.delete).mockImplementation(async () => { schedules = []; return { data: {} }; });
   const user = userEvent.setup();
   openSchedule();
-  expect(await screen.findByRole("cell", { name: "Paused" })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: "Schedules for Monthly EM" })).toBeTruthy();
+  const pausedCell = await screen.findByRole("cell", { name: "Paused" });
+  expect(pausedCell.querySelector('[data-status-tone="action"]')).toBeTruthy();
+  expect(pausedCell.querySelector('[data-status-shape="waiting"]')).toBeTruthy();
   expect(screen.getByRole("cell", { name: "3" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Resume" }));
   expect(apiClient.post).toHaveBeenCalledWith(path + "/8/resume", undefined, { headers: { "If-Match": '"12"' } });

@@ -136,7 +136,7 @@ describe("service account writes", () => {
     const user = userEvent.setup();
     mount(<ServiceAccountsPage />);
     await user.click(await screen.findByRole("button", { name: /^Edit/ }));
-    const dialog = await dialogNamed("Edit service account");
+    const dialog = await dialogNamed("Edit service account: REPORTS");
     await fill(user, dialog, /^Owner/, "New team");
     const save = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save" });
     await waitFor(() => expect(save.disabled).toBe(false));
@@ -153,7 +153,7 @@ describe("service account writes", () => {
     const user = userEvent.setup();
     mount(<ServiceAccountsPage />);
     await user.click(await screen.findByRole("button", { name: /^Revoke/ }));
-    const dialog = await dialogNamed("Revoke service account");
+    const dialog = await dialogNamed("Revoke service account: REPORTS");
     await opened();
     await fill(user, dialog, /^Reason/, " no longer used ");
     await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
@@ -167,12 +167,12 @@ describe("service account writes", () => {
     mount(<ServiceAccountsPage />);
     await user.click(await screen.findByRole("button", { name: /^Keys/ }));
 
-    await user.click(within(await dialogNamed("Keys")).getByRole("button", { name: "Issue key" }));
-    await user.click(within(await dialogNamed("Issue key")).getByRole("button", { name: "Save" }));
+    await user.click(within(await dialogNamed("Keys: REPORTS")).getByRole("button", { name: "Issue key" }));
+    await user.click(within(await dialogNamed("Issue key: REPORTS")).getByRole("button", { name: "Save" }));
     await user.click(within(await dialogNamed("API key")).getByRole("button", { name: "Done" }));
 
-    await user.click(within(await dialogNamed("Keys")).getByRole("button", { name: /^Rotate key/ }));
-    let dialog = await dialogNamed("Rotate key");
+    await user.click(within(await dialogNamed("Keys: REPORTS")).getByRole("button", { name: /^Rotate key/ }));
+    let dialog = await dialogNamed("Rotate key: lims_test_fake");
     await user.type(within(dialog).getByLabelText(/^Expiry/), "2027-01-02T03:04");
     const overlap = within(dialog).getByRole("spinbutton", { name: /Overlap/ });
     await user.clear(overlap);
@@ -180,8 +180,8 @@ describe("service account writes", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await user.click(within(await dialogNamed("API key")).getByRole("button", { name: "Done" }));
 
-    await user.click(within(await dialogNamed("Keys")).getByRole("button", { name: /^Revoke key/ }));
-    dialog = await dialogNamed("Revoke key");
+    await user.click(within(await dialogNamed("Keys: REPORTS")).getByRole("button", { name: /^Revoke key/ }));
+    dialog = await dialogNamed("Revoke key: lims_test_fake");
     await opened();
     await fill(user, dialog, /^Reason/, "leaked");
     await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
@@ -210,7 +210,7 @@ describe("webhook writes", () => {
     await user.click(within(await dialogNamed("Webhook signing secret")).getByRole("button", { name: "Done" }));
 
     await user.click(await screen.findByRole("button", { name: /^Edit/ }));
-    dialog = await dialogNamed("Edit subscription");
+    dialog = await dialogNamed("Edit subscription: https://receiver.example.invalid");
     await user.click(within(dialog).getByRole("checkbox", { name: "Active" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -231,10 +231,10 @@ describe("webhook writes", () => {
     mount(<WebhooksPage />);
     await selectAccount(user);
     await user.click(await screen.findByRole("button", { name: /^Resume/ }));
-    await user.click(within(await dialogNamed("Resume subscription")).getByRole("button", { name: "Resume" }));
+    await user.click(within(await dialogNamed("Resume subscription: https://receiver.example.invalid")).getByRole("button", { name: "Resume" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(await screen.findByRole("button", { name: /^Resend/ }));
-    await user.click(within(await dialogNamed("Resend delivery")).getByRole("button", { name: "Resend" }));
+    await user.click(within(await dialogNamed("Resend delivery: 00000000-0000-0000-0000-000000000009")).getByRole("button", { name: "Resend" }));
     await waitFor(() => expect(writes()).toEqual([
       { method: "post", url: "/public-api/webhooks/3/resume" },
       { method: "post", url: "/public-api/webhooks/deliveries/9/resend" },

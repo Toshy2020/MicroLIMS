@@ -294,7 +294,8 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <RetentionStatus value={detail.summary.status} />
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2">
+                  <Box component="span" sx={{ color: "text.secondary" }}>{t("fields.section")}: </Box>
                   {sectionName}
                 </Typography>
               </Stack>
@@ -412,7 +413,7 @@ function DisposalRequestRecord({ id, backLink }: { id: number; backLink: React.R
                         <Box component="span" sx={{ display: "block", overflowWrap: "anywhere", minWidth: 150 }}>
                           {item.itemName ?? "—"}
                         </Box>
-                        <Typography variant="caption" sx={{ ...secondLine, ...idStyle }}>
+                        <Typography variant="caption" sx={{ ...secondLine, ...idStyle, whiteSpace: "nowrap" }}>
                           {item.batchNumber ?? "—"}
                         </Typography>
                       </Box>

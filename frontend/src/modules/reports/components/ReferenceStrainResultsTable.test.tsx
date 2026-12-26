@@ -101,17 +101,11 @@ describe("ReferenceStrainResultsTable", () => {
 
     expect(headers).toEqual([
       "Strain / ATCC",
-      "Cryovial Code",
-      "Manufacturer",
-      "Receipt Date",
-      "Prep Date",
-      "Expiry Date",
-      "Vials Remaining",
-      "Storage",
-      "Approval Status",
-      "Prepared By",
-      "Approved By",
-      "GPT Usage",
+      "Cryovial / Mfr Batch",
+      "Prepared / Expiry · Receipt",
+      "Vials / Storage",
+      "Status / GPT Usage",
+      "Prepared / Approved",
       "Actions",
     ]);
   });
@@ -555,5 +549,54 @@ describe("ReferenceStrainResultsTable", () => {
       await Promise.resolve();
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows Destroyed in red with ended icon and Conform/NonConform outcomes in green/red with icons in detail dialog", async () => {
+    const user = userEvent.setup();
+    const detail: ReferenceStrainDetail = {
+      id: 20, cryovialCode: "CRYO-DEST", strainName: "E. coli", atccNumber: "8739",
+      sourceMaterialName: "KWIK-STIK", sourceMaterialBatchNumber: "M-1",
+      sourceMaterialReceivingDate: "2026-09-01T00:00:00Z", sourceMaterialQuantityReceived: 5,
+      manufacturerName: "Microbiologics", preparedAt: "2026-09-10T08:00:00Z", expiryDate: "2027-09-10T00:00:00Z",
+      numberOfVialsPrepared: 10, vialsRemaining: 0, storageCondition: "-80°C",
+      physicalCheckConfirmed: true, physicalCheckText: "",
+      approvalStatus: "Approved", isDestroyed: true, preparedByName: "Analyst One",
+      approvedByName: null, approvedAt: null,
+      identityConfirmations: [], thawHistory: [],
+      directUsageLog: [
+        {
+          challengeId: 1, mediaId: 2, mediaLotNumber: "TSA-1", mediaType: "TSA", evaluationType: "GPT",
+          challengeRole: "Primary", outcome: "Conform", readByName: "Reader One", readAt: "2026-09-13T22:05:00Z",
+          evaluationStatus: "Completed"
+        },
+        {
+          challengeId: 2, mediaId: 3, mediaLotNumber: "TSA-2", mediaType: "TSA", evaluationType: "GPT",
+          challengeRole: "Primary", outcome: "NonConform", readByName: "Reader One", readAt: "2026-09-14T22:05:00Z",
+          evaluationStatus: "Completed"
+        }
+      ],
+      indirectUsageSummary: "", distinctQualifiedMediaLotsCount: 0, indirectTestOrdersCount: 0
+    };
+    vi.mocked(ReferenceStrainReportService.getById).mockResolvedValueOnce(detail);
+
+    renderTable({
+      items: [makeStrain({ id: 20, cryovialCode: "CRYO-DEST", isDestroyed: true, vialsRemaining: 0 })],
+      totalCount: 1, page: 1, pageSize: 25
+    });
+
+    await user.click(screen.getByRole("button", { name: /CRYO-DEST$/ }));
+    const dialog = await screen.findByRole("dialog");
+
+    const destroyedBadge = within(dialog).getByText("Destroyed").closest("[data-status-tone]")!;
+    expect(destroyedBadge.getAttribute("data-status-tone")).toBe("detected");
+    expect(destroyedBadge.querySelector('[data-status-shape="ended"]')).toBeTruthy();
+
+    const conformBadge = within(dialog).getByText("Conform").closest("[data-status-tone]")!;
+    expect(conformBadge.getAttribute("data-status-tone")).toBe("notDetected");
+    expect(conformBadge.querySelector('[data-status-shape="done"]')).toBeTruthy();
+
+    const nonConformBadge = within(dialog).getByText("NonConform").closest("[data-status-tone]")!;
+    expect(nonConformBadge.getAttribute("data-status-tone")).toBe("detected");
+    expect(nonConformBadge.querySelector('[data-status-shape="failed"]')).toBeTruthy();
   });
 });

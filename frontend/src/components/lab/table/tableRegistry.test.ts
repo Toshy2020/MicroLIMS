@@ -88,6 +88,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
 const UNKEYED_FILES = [
   "/src/modules/admin/AccessReviewPage.tsx",
   "/src/modules/errorMonitoring/components/IncidentTable.tsx",
+  "/src/modules/kpi/components/WorkloadTable.tsx",
   "/src/modules/admin/OrganizationPage.tsx",
   "/src/modules/roles/RolesPage.tsx",
   "/src/modules/users/UsersPage.tsx",

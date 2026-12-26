@@ -57,6 +57,7 @@ it("creates a rule, shows partial outage when items fail, and runs reasoned reca
   renderRetention(<RulesPage />, ["Retention.Manage"]);
 
   expect(await screen.findByText("Months after receipt")).toBeTruthy();
+  expect(screen.getByText(`${retentionRule.months} months`)).toBeTruthy();
   expect(await screen.findByText(/Some data could not be loaded.*Item/i)).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "New rule" }));
@@ -66,7 +67,7 @@ it("creates a rule, shows partial outage when items fail, and runs reasoned reca
   const monthsInput = createDialog.getByRole("spinbutton", { name: /Months/i });
   await user.clear(monthsInput);
   await user.type(monthsInput, "36");
-  await user.click(createDialog.getByRole("button", { name: "Save" }));
+  await user.click(createDialog.getByRole("button", { name: "Create rule" }));
 
   expect(createRule).toHaveBeenCalledWith({
     sectionId: 2,
@@ -102,10 +103,10 @@ it("edits a rule and displays duplicate/invalid and stale-version refusals", asy
   // Create refusals (duplicate and invalid)
   await user.click(await screen.findByRole("button", { name: "New rule" }));
   const createDialog = within(await screen.findByRole("dialog"));
-  await user.click(createDialog.getByRole("button", { name: "Save" }));
+  await user.click(createDialog.getByRole("button", { name: "Create rule" }));
   expect(await createDialog.findByText("An active rule already exists for this category or item.")).toBeTruthy();
 
-  await user.click(createDialog.getByRole("button", { name: "Save" }));
+  await user.click(createDialog.getByRole("button", { name: "Create rule" }));
   expect(await createDialog.findByText(/Choose a valid category/i)).toBeTruthy();
   await user.click(createDialog.getByRole("button", { name: "Cancel" }));
 
@@ -116,10 +117,10 @@ it("edits a rule and displays duplicate/invalid and stale-version refusals", asy
   const monthsInput = editDialog.getByRole("spinbutton", { name: /Months/i });
   await user.clear(monthsInput);
   await user.type(monthsInput, "30");
-  await user.click(editDialog.getByRole("button", { name: "Save" }));
+  await user.click(editDialog.getByRole("button", { name: "Update rule" }));
   expect(await editDialog.findByText(/retention record changed/i)).toBeTruthy();
 
-  await user.click(editDialog.getByRole("button", { name: "Save" }));
+  await user.click(editDialog.getByRole("button", { name: "Update rule" }));
   expect(updateRule).toHaveBeenLastCalledWith(5, 2, {
     basis: "MonthsAfterReceipt",
     months: 30,

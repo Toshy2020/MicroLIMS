@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
-import { Alert, Box, Button, Chip, MenuItem, Skeleton, TextField, Tooltip } from "@mui/material";
+import { Alert, Box, Button, MenuItem, Skeleton, TextField, Tooltip } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
+import { StatusBadge } from "../../components/StatusBadge";
 import { FormDialog } from "../../components/lab/FormDialog";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { monospaceFontFamily } from "../../theme/palette";
-import { statusTone } from "../../theme/statusTokens";
 import { formatUtcDateTime } from "../../utils/formatDate";
 import { serverMessage } from "../../utils/errorMessage";
 import type { ProtocolDetail, Signature } from "../../services/stabilityService";
@@ -23,12 +23,7 @@ export function studyConditionLabel(condition: ProtocolDetail["conditions"][numb
 
 export function Status({ value }: { value: string }) {
   const { t } = useTranslation("stability");
-  const tone = statusTone(value === "Active" ? "StabilityActive" : value);
-  return <Chip size="small" label={t(`status.${value}`, { defaultValue: value })}
-    sx={theme => ({
-      bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text,
-      border: 1, borderColor: theme.custom.status[tone].border
-    })} />;
+  return <StatusBadge status={value} label={t(`status.${value}`, { defaultValue: value })} />;
 }
 
 export function ReadState({ error, retry }: { error?: unknown; retry?: () => void }) {
@@ -107,8 +102,8 @@ export function StabilityForm({ title, submitLabel, children, submit, close, dis
   </>;
 }
 
-export function StudyLink({ id, number }: { id: number; number: string }) {
-  return <Button component={Link} to={protocolPath(id)} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{number}</Button>;
+export function StudyLink({ id, number, state }: { id: number; number: string; state?: unknown }) {
+  return <Button component={Link} to={protocolPath(id)} state={state} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{number}</Button>;
 }
 
 // `name` is the accessible name where the field sits in a table row or card and must say which row it belongs to.

@@ -208,7 +208,7 @@ describe("UsersPage reasons and signatures", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Second factor")).toBeTruthy();
+    expect(await screen.findByText("Security / 2FA")).toBeTruthy();
     expect(screen.getByText("Not required")).toBeTruthy();
     expect(screen.getByText("Set up")).toBeTruthy();
     expect(screen.getByText("Due — not set up yet")).toBeTruthy();
@@ -338,11 +338,11 @@ describe("UsersPage reasons and signatures", () => {
   it.each([
     { action: "Edit Profile: janalyst", field: /Reason for Change/, title: "Edit Profile: janalyst" },
     { action: "Change Role: janalyst", field: /Reason for Change/, title: "Change Role: janalyst" },
-    { action: "Disable Account: janalyst", field: /Reason for Disabling/, title: "Disable User Account" },
-    { action: "Unlock Account: janalyst", field: /Reason for Unlock/, title: "Unlock User Account" },
-    { action: "Reset Password via Email: janalyst", field: /Reason for Reset/, title: "Initiate Email Password Reset" },
-    { action: "Admin-Assisted Password Recovery: janalyst", field: /Reason for Recovery/, title: "Administrator-Assisted Password Recovery" },
-    { action: "Force Password Change at Next Login: janalyst", field: /^Reason/, title: "Force Password Change" }
+    { action: "Disable Account: janalyst", field: /Reason for Disabling/, title: "Disable account: janalyst" },
+    { action: "Unlock Account: janalyst", field: /Reason for Unlock/, title: "Unlock account: janalyst" },
+    { action: "Reset Password via Email: janalyst", field: /Reason for Reset/, title: "Initiate email password reset: janalyst" },
+    { action: "Admin-Assisted Password Recovery: janalyst", field: /Reason for Recovery/, title: "Administrator-assisted password recovery: janalyst" },
+    { action: "Force Password Change at Next Login: janalyst", field: /^Reason/, title: "Force password change: janalyst" }
   ])("asks before discarding typed text in $title", async ({ action, field, title }) => {
     const user = userEvent.setup();
     renderPage();
@@ -402,5 +402,27 @@ describe("UsersPage reasons and signatures", () => {
     await waitFor(() => expect(UserService.updateProfile).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Profile: janalyst" })).toBeNull());
     expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
+
+  it("renders inactive users with shared Inactive StatusBadge and You/Emergency as MetaBadge", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.getAll).mockImplementation(async (status) =>
+      status === "inactive"
+        ? [{ ...target, id: 3, fullName: "Old Timer", username: "oldtimer", isActive: false, isLocked: false }]
+        : [{ ...target, id: 1, username: "admin", fullName: "Admin One", isEmergencyAccount: true }]
+    );
+    renderPage();
+    await screen.findByText("Admin One");
+    const table = screen.getByRole("table", { name: "System Users" });
+    const youPill = within(table).getByText("You").closest("[data-status-tone]") as HTMLElement;
+    expect(youPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+    const emergencyPill = within(table).getByText("Emergency account").closest("[data-status-tone]") as HTMLElement;
+    expect(emergencyPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+
+    await user.click(screen.getByRole("tab", { name: "Inactive" }));
+    const inactiveRow = (await screen.findByText("Old Timer")).closest("tr") as HTMLElement;
+    const statusPill = within(inactiveRow).getByText("Inactive").closest("[data-status-tone]") as HTMLElement;
+    expect(statusPill.getAttribute("data-status-tone")).toBe("pending");
+    expect(statusPill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
   });
 });

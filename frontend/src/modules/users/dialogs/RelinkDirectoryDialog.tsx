@@ -48,7 +48,7 @@ export function RelinkDirectoryDialog({ open, user, onClose, onRelinked }: Relin
     <>
       <ConfirmationDialog
         open={open}
-        title={t("relink.title")}
+        title={t("relink.title", { username: user?.username ?? "" })}
         confirmText={t("relink.submit")}
         loading={submitting}
         confirmDisabled={!trimmed}

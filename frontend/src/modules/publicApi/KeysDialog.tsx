@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { FloatingDialog } from "../../components/FloatingDialog";
+import { StatusBadge } from "../../components/StatusBadge";
 import { useTranslation } from "../../i18n";
 import { publicApiService, type Account, type AccountKey } from "../../services/publicApiService";
 import { ActionDialog, expiryZoneHelp, OneTimeSecret, Overflow, ReasonDialog, utcTime } from "./AdminControls";
@@ -20,14 +21,14 @@ export function KeysDialog({ account, onClose, onChange }: {
 
   if (secret !== undefined) return <OneTimeSecret label={t("key")} secret={secret} onMask={() => setSecret("")}
     onClose={() => setSecret(undefined)} />;
-  if (operation?.kind === "revoke") return <ReasonDialog title={t("revokeKey")} onClose={cancel} onSave={async reason => {
+  if (operation?.kind === "revoke") return <ReasonDialog title={t("revokeKeyTitle", { prefix: operation.key.keyPrefix })} onClose={cancel} onSave={async reason => {
     await publicApiService.revokeKey(account.id, operation.key.id, reason);
     setRevokedIds(ids => [...ids, operation.key.id]);
     onChange();
     cancel();
     toast.success(t("saved"));
   }} />;
-  if (operation) return <ActionDialog title={t(operation.kind === "issue" ? "issueKey" : "rotateKey")}
+  if (operation) return <ActionDialog title={operation.kind === "issue" ? t("issueKeyTitle", { code: account.code }) : t("rotateKeyTitle", { prefix: operation.key.keyPrefix })}
     onClose={cancel} disabled={operation.kind === "rotate" && !validOverlap} dirty={expires !== "" || overlap !== "0"} onSave={async () => {
       const expiry = expires ? new Date(expires).toISOString() : null;
       const issued = operation.kind === "issue" ? await publicApiService.issueKey(account.id, expiry)
@@ -43,7 +44,7 @@ export function KeysDialog({ account, onClose, onChange }: {
       onChange={e => setOverlap(e.target.value)} slotProps={{ htmlInput: { min: 0, max: 7, step: 1 } }} />}
   </ActionDialog>;
 
-  return <FloatingDialog open title={t("keys")} onClose={onClose} actions={<>
+  return <FloatingDialog open title={t("keysTitle", { code: account.code })} onClose={onClose} actions={<>
     <Button onClick={onClose}>{t("done")}</Button>
     <Button variant="contained" disabled={!account.isActive} onClick={() => setOperation({ kind: "issue" })}>{t("issueKey")}</Button>
   </>}>
@@ -55,14 +56,17 @@ export function KeysDialog({ account, onClose, onChange }: {
         const revoked = !!key.revokedAtUtc || revokedIds.includes(key.id);
         const usable = account.isActive && !revoked && !ended;
         return <Stack key={key.id} spacing={0.5}>
-          <Overflow mono value={`${key.keyPrefix}••••••••`} />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            <Overflow mono value={`${key.keyPrefix}••••••••`} />
+            <StatusBadge status={revoked ? "Revoked" : ended ? "Expired" : !account.isActive ? "Inactive" : "Active"} />
+          </Stack>
           {key.expiresAtUtc && <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
             {t("keyExpiresAt", { time: utcTime(key.expiresAtUtc) })}
           </Typography>}
           {key.validUntilUtc && <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
             {t("keyValidUntil", { time: utcTime(key.validUntilUtc) })}
           </Typography>}
-          {!usable && <Typography variant="body2">{t(revoked ? "revoked" : "keyUnavailable")}</Typography>}
+          {!usable && !revoked && <Typography variant="body2">{t("keyUnavailable")}</Typography>}
           <Stack direction="row">
             <Button aria-label={t("rowAction", { action: t("rotateKey"), record: key.keyPrefix })}
               disabled={!usable || !!key.supersededAtUtc} onClick={() => setOperation({ kind: "rotate", key })}>{t("rotateKey")}</Button>

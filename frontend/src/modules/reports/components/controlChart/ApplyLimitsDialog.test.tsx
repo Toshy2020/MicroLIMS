@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startNewLabsSession } from "../../../../hooks/myLabsCache";
+import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../../services/signatureMeaningService";
 import { ApplyCandidate, ApplyLimitsDialog } from "./ApplyLimitsDialog";
 
@@ -35,8 +36,10 @@ const candidate: ApplyCandidate = {
 function renderDialog(onSubmit = vi.fn().mockResolvedValue([])) {
   const onApplied = vi.fn();
   render(
-    <ApplyLimitsDialog open candidates={[candidate]} basisSummary="mean + 2 / 3 σ"
-      onCancel={() => {}} onSubmit={onSubmit} onApplied={onApplied} />
+    <PinnedLightTheme>
+      <ApplyLimitsDialog open candidates={[candidate]} basisSummary="mean + 2 / 3 σ"
+        onCancel={() => {}} onSubmit={onSubmit} onApplied={onApplied} />
+    </PinnedLightTheme>
   );
   return { onSubmit, onApplied };
 }
@@ -82,8 +85,10 @@ describe("ApplyLimitsDialog", () => {
     const onApplied = vi.fn();
     const onSubmit = vi.fn().mockResolvedValue([]);
     render(
-      <ApplyLimitsDialog open candidates={[candidate]} basisSummary="mean + 2 / 3 σ"
-        onCancel={onCancel} onSubmit={onSubmit} onApplied={onApplied} />
+      <PinnedLightTheme>
+        <ApplyLimitsDialog open candidates={[candidate]} basisSummary="mean + 2 / 3 σ"
+          onCancel={onCancel} onSubmit={onSubmit} onApplied={onApplied} />
+      </PinnedLightTheme>
     );
 
     // Untouched closes at once

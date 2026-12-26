@@ -8,10 +8,10 @@ import { Choice, NumberField, StabilityForm } from "./StabilityFields";
 import type { Fact } from "./recordContext";
 import { factsText, RecordFacts } from "./recordContext";
 
-export function ReturnDialog({ submit, close }: { submit: (comment: string) => Promise<void>; close: () => void }) {
+export function ReturnDialog({ recordName, submit, close }: { recordName?: string; submit: (comment: string) => Promise<void>; close: () => void }) {
   const { t } = useTranslation("stability");
   const [comment, setComment] = useState("");
-  return <StabilityForm title={t("returnForChanges")} submitLabel={t("returnForChanges")} close={close}
+  return <StabilityForm title={recordName ? t("returnForChangesTitle", { name: recordName }) : t("returnForChanges")} submitLabel={t("returnForChanges")} close={close}
     dirty={comment !== ""} disabled={!comment.trim()} submit={() => submit(comment)}>
     <TextField required multiline fullWidth label={t("reason")} value={comment} onChange={e => setComment(e.target.value)} />
   </StabilityForm>;
@@ -31,9 +31,13 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
       });
       changed();
     }} />;
-  return <StabilityForm title={t("discontinue")} close={close} submitLabel={t("continue")} dirty={scope !== "study" || reason !== ""} disabled={!reason.trim()}
+  return <StabilityForm title={t("discontinueTitle", { number: detail.protocol.number })} close={close} submitLabel={t("continue")} dirty={scope !== "study" || reason !== ""} disabled={!reason.trim()}
     submit={async () => setSign(true)}>
     <Stack spacing={2}>
+      <RecordFacts facts={[
+        { label: t("protocol"), value: detail.protocol.number },
+        { label: t("title"), value: detail.protocol.title }
+      ]} />
       <Alert severity="warning">{t("discontinueWarning")}</Alert>
       <Choice label={t("discontinueScope")} value={scope} onChange={value => { if (value) setScope(value); }} items={[
         { value: "study", label: t("wholeStudy") },
@@ -46,8 +50,8 @@ export function DiscontinueDialog({ detail, close, changed }: { detail: Protocol
   </StabilityForm>;
 }
 
-export function LinkTimeZeroDialog({ pull, facts, meaning, replace = false, changed, close }: {
-  pull: Pull; facts: Fact[]; meaning: string; replace?: boolean; changed: () => void; close: () => void;
+export function LinkTimeZeroDialog({ protocolNumber, pull, facts, meaning, replace = false, changed, close }: {
+  protocolNumber?: string; pull: Pull; facts: Fact[]; meaning: string; replace?: boolean; changed: () => void; close: () => void;
 }) {
   const { t } = useTranslation("stability");
   const [sample, setSample] = useState<number | null>(null);
@@ -57,7 +61,10 @@ export function LinkTimeZeroDialog({ pull, facts, meaning, replace = false, chan
       await (replace ? stabilityService.replaceTimeZero : stabilityService.linkTimeZero)(pull.id, pull.version, sample, password);
       changed();
     }} />;
-  return <StabilityForm title={t(replace ? "replaceVoided" : "linkTimeZero")} close={close} submitLabel={t("continue")} dirty={sample !== null} disabled={sample === null}
+  const title = replace
+    ? (protocolNumber ? t("replaceVoidedTitleNamed", { number: protocolNumber }) : t("replaceVoided"))
+    : (protocolNumber ? t("linkTimeZeroTitle", { number: protocolNumber }) : t("linkTimeZero"));
+  return <StabilityForm title={title} close={close} submitLabel={t("continue")} dirty={sample !== null} disabled={sample === null}
     submit={async () => setSign(true)}>
     <Stack spacing={2}>
       <RecordFacts facts={facts} />
@@ -73,7 +80,7 @@ export function AssignChamberDialog({ chambers, conditions, close, changed }: {
   const [id, setId] = useState("");
   const [condition, setCondition] = useState("");
   const chamber = chambers.find(c => String(c.id) === id);
-  return <StabilityForm title={t("assignChamber")} close={close} submitLabel={t("common:actions.save")} dirty={id !== "" || condition !== ""} disabled={!chamber || !condition}
+  return <StabilityForm title={t("assignChamber")} close={close} submitLabel={t("assignChamber")} dirty={id !== "" || condition !== ""} disabled={!chamber || !condition}
     submit={async () => {
       if (chamber) { await stabilityService.assign(chamber.id, chamber.version, Number(condition)); changed(); }
     }}>

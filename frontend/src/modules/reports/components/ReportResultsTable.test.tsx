@@ -107,28 +107,38 @@ describe("ReportResultsTable", () => {
       .filter((t) => t.length > 0 && t !== "Actions");
 
     expect(headers).toEqual([
-      "Date/Time",
-      "Sample/Reference",
+      "Sample / Entered",
       "Item/Location",
-      "Type",
-      "Test",
-      "Result",
-      "Unit",
-      "Result Level",
-      "Status",
-      "Approved By",
-      "Approval Date",
+      "Type / Test",
+      "Result (unit)",
+      "Result Level / Status",
+      "Approved By / Date",
     ]);
+    expect(screen.getByText("10 CFU/g")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(screen.getByRole("menuitem", { name: "Unit" }));
     await user.keyboard("{Escape}");
 
-    const updatedHeaders = screen
+    const afterHideUnit = screen
       .getAllByRole("columnheader")
       .map((h) => h.textContent?.trim() ?? "")
       .filter((t) => t.length > 0 && t !== "Actions");
-    expect(updatedHeaders).not.toContain("Unit");
+    expect(afterHideUnit).toContain("Result");
+    expect(afterHideUnit).not.toContain("Result (unit)");
+    expect(screen.getByText("10")).toBeTruthy();
+    expect(screen.queryByText("10 CFU/g")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("menuitem", { name: "Result" }));
+    await user.keyboard("{Escape}");
+
+    const afterHideBoth = screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent?.trim() ?? "")
+      .filter((t) => t.length > 0 && t !== "Actions");
+    expect(afterHideBoth).not.toContain("Result");
+    expect(afterHideBoth).not.toContain("Result (unit)");
   });
 
   it("preserves row sort order from results", () => {

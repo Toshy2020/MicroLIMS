@@ -471,11 +471,11 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
     await screen.findByRole("button", { name: "Delete Role" });
     await missingDelCtx.user.click(screen.getByRole("button", { name: "Delete Role" }));
     await missingDelCtx.user.type(
-      within(await screen.findByRole("dialog", { name: "Delete Role" })).getByRole("textbox", { name: /Reason for Deletion/ }),
+      within(await screen.findByRole("dialog", { name: "Delete role: Custom QC" })).getByRole("textbox", { name: /Reason for Deletion/ }),
       "Delete obsolete role"
     );
     await missingDelCtx.user.click(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("button", { name: "Continue to Sign" })
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC" })).getByRole("button", { name: "Continue to Sign" })
     );
 
     await screen.findByRole("dialog", { name: "Electronic Signature" });
@@ -770,24 +770,24 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
 
     // Delete flow: blank reason disabled -> signature dialog -> statement vs context -> password refusal -> non-password refusal -> retry succeeds
     await ctx.user.click(screen.getByRole("button", { name: "Delete Role" }));
-    await screen.findByRole("dialog", { name: "Delete Role" });
+    await screen.findByRole("dialog", { name: "Delete role: Custom QC v2" });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("textbox", { name: /Reason for Deletion/ }),
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("textbox", { name: /Reason for Deletion/ }),
       "   "
     );
-    expect(within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("button", { name: "Continue to Sign" })).toHaveProperty(
+    expect(within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("button", { name: "Continue to Sign" })).toHaveProperty(
       "disabled",
       true
     );
     await ctx.user.clear(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("textbox", { name: /Reason for Deletion/ })
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("textbox", { name: /Reason for Deletion/ })
     );
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("textbox", { name: /Reason for Deletion/ }),
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("textbox", { name: /Reason for Deletion/ }),
       "  Obsolete role  "
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("button", { name: "Continue to Sign" })
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("button", { name: "Continue to Sign" })
     );
 
     await screen.findByRole("dialog", { name: "Electronic Signature" });
@@ -856,13 +856,13 @@ describe("Row 53 — RoleDetailPage rename (If-Match), partial save, SoD, own-ro
 
     // Retry delete -> exact DELETE request + bearer -> 200 navigates to /roles
     await ctx.user.click(screen.getByRole("button", { name: "Delete Role" }));
-    await screen.findByRole("dialog", { name: "Delete Role" });
+    await screen.findByRole("dialog", { name: "Delete role: Custom QC v2" });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("textbox", { name: /Reason for Deletion/ }),
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("textbox", { name: /Reason for Deletion/ }),
       "Reassigned users"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Delete Role" })).getByRole("button", { name: "Continue to Sign" })
+      within(screen.getByRole("dialog", { name: "Delete role: Custom QC v2" })).getByRole("button", { name: "Continue to Sign" })
     );
     await screen.findByRole("dialog", { name: "Electronic Signature" });
     await ctx.user.type(

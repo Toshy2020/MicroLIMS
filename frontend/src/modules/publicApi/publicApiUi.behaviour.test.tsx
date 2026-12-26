@@ -82,7 +82,7 @@ async function selectAccount(user: User) {
 
 async function openKeys(user: User) {
   await user.click(await screen.findByRole("button", { name: /^Keys/ }));
-  return dialogNamed("Keys");
+  return dialogNamed("Keys: REPORTS");
 }
 
 describe("typed entries are asked about before closing", () => {
@@ -117,7 +117,7 @@ describe("typed entries are asked about before closing", () => {
   it("account dialog", async () => {
     const user = userEvent.setup();
     mount(<ServiceAccountsPage />);
-    await expectGuard(user, async () => user.click(await screen.findByRole("button", { name: /^Edit/ })), "Edit service account",
+    await expectGuard(user, async () => user.click(await screen.findByRole("button", { name: /^Edit/ })), "Edit service account: REPORTS",
       dialog => user.type(within(dialog).getByRole("textbox", { name: /^Owner/ }), "x"), text(/^Owner/));
   });
 
@@ -135,14 +135,14 @@ describe("typed entries are asked about before closing", () => {
     const keys = await openKeys(user);
     const value = (dialog: HTMLElement) => within(dialog).getByLabelText<HTMLInputElement>(/^Expiry/).value;
     await expectGuard(user,
-      async () => user.click(within(screen.queryByRole("dialog", { name: "Keys" }) ?? keys).getByRole("button", { name: "Issue key" })),
-      "Issue key", dialog => user.type(within(dialog).getByLabelText(/^Expiry/), "2027-01-02T03:04"), value);
+      async () => user.click(within(screen.queryByRole("dialog", { name: "Keys: REPORTS" }) ?? keys).getByRole("button", { name: "Issue key" })),
+      "Issue key: REPORTS", dialog => user.type(within(dialog).getByLabelText(/^Expiry/), "2027-01-02T03:04"), value);
   });
 
   it("reason dialog", async () => {
     const user = userEvent.setup();
     mount(<ServiceAccountsPage />);
-    await expectGuard(user, async () => user.click(await screen.findByRole("button", { name: /^Revoke/ })), "Revoke service account",
+    await expectGuard(user, async () => user.click(await screen.findByRole("button", { name: /^Revoke/ })), "Revoke service account: REPORTS",
       dialog => user.type(within(dialog).getByRole("textbox", { name: /^Reason/ }), "x"), text(/^Reason/));
   });
 
@@ -151,7 +151,7 @@ describe("typed entries are asked about before closing", () => {
     failing["post /public-api/accounts/7/revoke"] = "Refused by the server.";
     mount(<ServiceAccountsPage />);
     await user.click(await screen.findByRole("button", { name: /^Revoke/ }));
-    const dialog = await dialogNamed("Revoke service account");
+    const dialog = await dialogNamed("Revoke service account: REPORTS");
     await opened();
     await user.type(within(dialog).getByRole("textbox", { name: /^Reason/ }), "leaked");
     await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
@@ -174,7 +174,7 @@ describe("times are shown in UTC with the zone", () => {
     expect(await screen.findByText("01 Jan 2026, 00:00 UTC")).toBeTruthy();
     expect(screen.getByText("01 Jan 2026, 00:01 UTC")).toBeTruthy();
     expect(await screen.findByText(/Paused at 02 Jan 2026, 08:09 UTC after 24 hours/)).toBeTruthy();
-    expect(screen.getByText("Failures since 01 Jan 2026, 07:00 UTC")).toBeTruthy();
+    expect(screen.getByText(/Failures since 01 Jan 2026, 07:00 UTC/)).toBeTruthy();
   });
 
   it("key expiry is formatted and an unparseable validity is shown as received", async () => {
@@ -190,12 +190,12 @@ describe("times are shown in UTC with the zone", () => {
     mount(<ServiceAccountsPage />);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     await user.click(within(await openKeys(user)).getByRole("button", { name: "Issue key" }));
-    const issue = await dialogNamed("Issue key");
+    const issue = await dialogNamed("Issue key: REPORTS");
     expect(within(issue).getByText(`Entered in your local time zone (${zone}) and saved as UTC.`)).toBeTruthy();
     await user.click(within(issue).getByRole("button", { name: "Cancel" }));
-    await gone("Issue key");
-    await user.click(within(await dialogNamed("Keys")).getByRole("button", { name: "Done" }));
-    await gone("Keys");
+    await gone("Issue key: REPORTS");
+    await user.click(within(await dialogNamed("Keys: REPORTS")).getByRole("button", { name: "Done" }));
+    await gone("Keys: REPORTS");
     await user.click(screen.getByRole("button", { name: "Create service account" }));
     expect(within(await dialogNamed("Create service account"))
       .getByText(`Entered in your local time zone (${zone}) and saved as UTC.`)).toBeTruthy();
@@ -234,7 +234,7 @@ describe("one-time secret", () => {
   async function issue(user: User) {
     mount(<ServiceAccountsPage />);
     await user.click(within(await openKeys(user)).getByRole("button", { name: "Issue key" }));
-    await user.click(within(await dialogNamed("Issue key")).getByRole("button", { name: "Save" }));
+    await user.click(within(await dialogNamed("Issue key: REPORTS")).getByRole("button", { name: "Save" }));
     return dialogNamed("API key");
   }
   const secret = (dialog: HTMLElement) => within(dialog).getByRole<HTMLInputElement>("textbox", { name: "API key" }).value;
@@ -293,6 +293,11 @@ describe("tables and row actions", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     cleanup();
     mount(<AccessLogPage />);
-    expect(await screen.findByRole("table", { name: "API Access Log" })).toBeTruthy();
+    const table = await screen.findByRole("table", { name: "API Access Log" });
+    // Null queryParamsJson renders em dash and correlation ID stays readable without ellipsis clipping.
+    expect(within(table).getByText("—")).toBeTruthy();
+    const corr = within(table).getByText("c-1");
+    expect(corr.style.textOverflow).not.toBe("ellipsis");
+    expect(corr.style.maxWidth).toBe("");
   });
 });

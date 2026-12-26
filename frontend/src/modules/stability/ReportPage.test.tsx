@@ -120,3 +120,51 @@ it("shows the trend of every test of the signed record without a choice", async 
   expect(await screen.findByRole("heading", { name: /ASSAY/u })).toBeTruthy();
   expect(screen.getByRole("heading", { name: /WATER/u })).toBeTruthy();
 });
+
+it("shows byte units on attachments, nowrap on linked investigation numbers, and names the protocol in Attach file", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: {
+      ...emptySnapshot,
+      deviations: [{ id: 10, number: "DEV-2036-10", title: "Temp excursion" }],
+      investigations: [{ id: 11, number: "OOS-2036-11", status: "PhaseOne", conclusion: null }],
+      attachments: [{ id: 12, fileName: "chart.pdf", contentType: "application/pdf", sizeBytes: 2048, sha256: "abc123", uploadedAtUtc: signature.signedAtUtc }]
+    }
+  });
+  renderStability(<ReportPage />, ["Stability.View", "Stability.Manage"]);
+  expect(await screen.findByText("2048 B")).toBeTruthy();
+  expect(getComputedStyle(screen.getByRole("link", { name: "DEV-2036-10" })).whiteSpace).toBe("nowrap");
+  expect(getComputedStyle(screen.getByRole("link", { name: "OOS-2036-11" })).whiteSpace).toBe("nowrap");
+  await user.click(screen.getByRole("button", { name: "Attach file" }));
+  expect(await screen.findByRole("dialog", { name: "Attach file · STB-2036-042" })).toBeTruthy();
+});
+
+it("preserves a valid protocol back link and ignores outside or malformed from", async () => {
+  const { createMemoryRouter, RouterProvider } = await import("react-router-dom");
+  const { render } = await import("@testing-library/react");
+  const { PinnedLightTheme } = await import("../../theme/PinnedLightTheme");
+  const { AuthProvider } = await import("../../contexts/AuthContext");
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: emptySnapshot
+  });
+  localStorage.setItem("microlims_permissions", JSON.stringify(["Stability.View"]));
+  localStorage.setItem("microlims_user_id", "12");
+  const validFrom = "/stability/studies/42?tab=results&batch=4&condition=3";
+  const goodRouter = createMemoryRouter([
+    { path: "/stability/studies/:id/report", element: <ReportPage /> }
+  ], { initialEntries: [{ pathname: "/stability/studies/42/report", state: { from: validFrom } }] });
+  const goodView = render(<PinnedLightTheme><AuthProvider><RouterProvider router={goodRouter} /></AuthProvider></PinnedLightTheme>);
+  expect((await screen.findByRole("link", { name: "Back to protocol" })).getAttribute("href")).toBe(validFrom);
+  goodView.unmount();
+
+  for (const bad of ["https://evil.example", "//evil.example/stability/studies/42", "/stability/studies/420", "/stability/studies/42/edit", 99]) {
+    const badRouter = createMemoryRouter([
+      { path: "/stability/studies/:id/report", element: <ReportPage /> }
+    ], { initialEntries: [{ pathname: "/stability/studies/42/report", state: { from: bad } }] });
+    const badView = render(<PinnedLightTheme><AuthProvider><RouterProvider router={badRouter} /></AuthProvider></PinnedLightTheme>);
+    expect((await screen.findByRole("link", { name: "Back to protocol" })).getAttribute("href")).toBe("/stability/studies/42");
+    badView.unmount();
+  }
+});

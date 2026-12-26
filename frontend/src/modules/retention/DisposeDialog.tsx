@@ -108,7 +108,7 @@ export function DisposeDialog({
         open
         destructive
         initialFocusRef={scanRef}
-        title={t("disposal.disposeSample")}
+        title={t("disposal.disposeSampleTitle", { number: detail.summary.number })}
         submitLabel={t("disposal.disposeSample")}
         onClose={guard.requestClose}
         onSubmit={submit}
@@ -117,6 +117,7 @@ export function DisposeDialog({
         error={error}
       >
         <Stack spacing={2}>
+          <RecordFacts facts={[{ label: t("disposal.requestNumber"), value: detail.summary.number }]} />
           {conflict && (
             <Button variant="outlined" onClick={() => void reload()} disabled={busy} sx={{ alignSelf: "flex-start" }}>
               {t("disposal.reload")}

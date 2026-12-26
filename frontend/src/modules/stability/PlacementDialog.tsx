@@ -14,7 +14,7 @@ export function PlacementDialog({ detail, conditions, onPlace, onClose }: {
   const [chamber, setChamber] = useState("");
   const [units, setUnits] = useState<number | null>(null);
   const [placementDate, setDate] = useState("");
-  return <StabilityForm title={t("placement")} submitLabel={t("recordPlacement")} close={onClose}
+  return <StabilityForm title={t("placementTitle", { number: detail.protocol.number })} submitLabel={t("recordPlacement")} close={onClose}
     dirty={[batch, condition, chamber, placementDate].some(Boolean) || units !== null}
     disabled={!batch || !condition || !chamber || units === null || !placementDate}
     submit={async () => {

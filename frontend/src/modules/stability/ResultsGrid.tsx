@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { EmptyState, RegisterTable } from "../../components/lab";
 import { SectionTitle } from "../../components/SectionTitle";
+import { StatusBadge } from "../../components/StatusBadge";
 import type { ReportedValue, ResultCell, ResultGrid } from "../../services/stabilityService";
 import { idStyle, numericStyle, Signatures, Status } from "./StabilityFields";
 
@@ -29,7 +30,7 @@ function Cell({ cell, shared, sampleName }: { cell: ResultCell; shared: ReturnTy
   const { t } = useTranslation("stability");
   return <Stack spacing={0.5} sx={{ ...numericStyle, alignItems: "flex-start" }}>
     {cell.resultStatus && <Status value={cell.resultStatus} />}
-    {cell.oosConclusion === "Confirmed" && <Box>{t("confirmed")}</Box>}
+    {cell.oosConclusion === "Confirmed" && <StatusBadge status="Confirmed" label={t("confirmed")} />}
     {cell.oosConclusion === "Invalidated" && cell.reportableRetestSignature && cell.values.length > 0
       && <Box>{t("invalidatedRetest")}</Box>}
     {cell.values.map((value, index) => <Box key={index}>
@@ -39,11 +40,11 @@ function Cell({ cell, shared, sampleName }: { cell: ResultCell; shared: ReturnTy
       {value.resultStatus && value.resultStatus !== cell.resultStatus && <Status value={value.resultStatus} />}
     </Box>)}
     {cell.oosNumber && (cell.oosId != null
-      ? <MuiLink component={Link} to={`/oos-tracking/${cell.oosId}`} sx={idStyle}>{cell.oosNumber}</MuiLink>
-      : <Box sx={idStyle}>{cell.oosNumber}</Box>)}
+      ? <MuiLink component={Link} to={`/oos-tracking/${cell.oosId}`} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{cell.oosNumber}</MuiLink>
+      : <Box sx={{ ...idStyle, whiteSpace: "nowrap" }}>{cell.oosNumber}</Box>)}
+    {!cell.resultStatus && cell.values.length === 0 && <Box>{t("noReportedValue")}</Box>}
     {cell.sampleId != null && <MuiLink component={Link} to={`/samples/${cell.sampleId}/report`} aria-label={sampleName}>{t("openSample")}</MuiLink>}
     {cell.reportableRetestSignature && <Signatures signatures={[cell.reportableRetestSignature]} />}
-    {!cell.resultStatus && !cell.sampleId && cell.values.length === 0 && <Box>{t("noReportedValue")}</Box>}
   </Stack>;
 }
 

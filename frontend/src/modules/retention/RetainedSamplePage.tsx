@@ -84,19 +84,9 @@ function RetainedSampleRecord({ id, backLink }: { id: number; backLink: React.Re
             {blocked && read.loading && (
               <Typography variant="body2" role="status">{t("record.updating")}</Typography>
             )}
-            <Paper variant="outlined" sx={{ p: 2 }}>
-              <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
-                <RetentionStatus value={sample.status} />
-                <RecordFacts
-                  facts={[
-                    ...retainedFacts(t, sample).slice(1, 3),
-                    { label: t("register.sampleRef"), value: sample.sampleReferenceNumber },
-                    { label: t("fields.section"), value: sectionNameById.get(sample.sectionId) ?? `#${sample.sectionId}` },
-                    { label: t("register.quantity"), value: `${sample.remainingQuantity} / ${sample.initialQuantity} ${sample.unit}` },
-                    ...retainedFacts(t, sample).slice(4),
-                    { label: t("register.retentionEndDate"), value: sample.retentionEndDate ? formatLabCalendarDate(sample.retentionEndDate) : t("common:retentionPeriodNotSet") }
-                  ]}
-                />
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+              <RetentionStatus value={sample.status} />
+              <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
                 <PrintLabelButton
                   target={{
                     entityType: "RetainedSample",
@@ -105,24 +95,34 @@ function RetainedSampleRecord({ id, backLink }: { id: number; backLink: React.Re
                     displayName: sample.itemName ? `${sample.number} — ${sample.itemName}` : sample.number
                   }}
                 />
+                {canMove && (
+                  <>
+                    <Button variant="outlined" size="small" disabled={locked || blocked} onClick={() => setMoveSample(sample)}>
+                      {t("register.move")}
+                    </Button>
+                    <Button variant="outlined" size="small" disabled={locked || blocked} onClick={() => setWithdrawSample(sample)}>
+                      {t("register.withdraw")}
+                    </Button>
+                  </>
+                )}
               </Stack>
+            </Stack>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <RecordFacts
+                facts={[
+                  ...retainedFacts(t, sample).slice(1, 3),
+                  { label: t("register.sampleRef"), value: sample.sampleReferenceNumber },
+                  { label: t("fields.section"), value: sectionNameById.get(sample.sectionId) ?? `#${sample.sectionId}` },
+                  { label: t("register.quantity"), value: `${sample.remainingQuantity} / ${sample.initialQuantity} ${sample.unit}` },
+                  ...retainedFacts(t, sample).slice(4),
+                  { label: t("register.retentionEndDate"), value: sample.retentionEndDate ? formatLabCalendarDate(sample.retentionEndDate) : t("common:retentionPeriodNotSet") }
+                ]}
+              />
             </Paper>
 
             <Box component="section" aria-label={t("events.title")}>
               <Stack spacing={2}>
-                <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
-                  <SectionTitle>{t("events.title")}</SectionTitle>
-                  {canMove && (
-                    <Stack direction="row" spacing={1}>
-                      <Button variant="outlined" size="small" disabled={locked || blocked} onClick={() => setMoveSample(sample)}>
-                        {t("register.move")}
-                      </Button>
-                      <Button variant="outlined" size="small" disabled={locked || blocked} onClick={() => setWithdrawSample(sample)}>
-                        {t("register.withdraw")}
-                      </Button>
-                    </Stack>
-                  )}
-                </Stack>
+                <SectionTitle>{t("events.title")}</SectionTitle>
                 {locked && <Alert severity="info">{t("gates.disposalLocked")}</Alert>}
                 <RegisterTable<RetainedSampleEventDto>
                   label={t("events.title")}

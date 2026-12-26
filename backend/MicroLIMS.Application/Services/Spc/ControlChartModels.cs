@@ -70,6 +70,7 @@ public record ControlChartComputation(
     bool BelowMinimumPoints,
     ProposedLimits Limits,
     List<double?> MovingRanges,
+    List<bool> MovingRangeOutsideLimits,
     List<int[]> RuleViolations,
     CapabilityIndices Capability,
     List<HistogramBin> Histogram,
@@ -104,7 +105,8 @@ public record ControlChartPoint(
     int[] Rules,
     double? AlertLimit,
     double? ActionLimit,
-    double? SpecLimit);
+    double? SpecLimit,
+    bool MovingRangeOutsideLimits = false);
 
 public record MonthlyBox(string Month, int Count, double Mean, BoxSummary Box);
 

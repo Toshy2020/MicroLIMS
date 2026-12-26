@@ -1,5 +1,4 @@
-import { Box, Paper, Typography, Stack, Grid, Chip, useTheme } from "@mui/material";
-import type { StatusTone } from "../../../theme/statusTokens";
+import { Box, Paper, Typography, Stack, Grid, useTheme } from "@mui/material";
 import { SectionTitle } from "../../../components/SectionTitle";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import HighlightOffIcon from "@mui/icons-material/HighlightOff";
@@ -19,8 +18,6 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
 
   if (!summary) return null;
 
-  const toneSx = (tone: StatusTone) => ({ bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text });
-
   return (
     <Paper sx={{ p: 2.5, mb: 2 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
@@ -28,11 +25,9 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
           <AssessmentIcon sx={{ color: theme.palette.primary.main, fontSize: 22 }} />
           <SectionTitle flush>{t("mediaGpt.summary.title")}</SectionTitle>
         </Box>
-        <Chip
-          size="small"
-          label={t("mediaGpt.summary.serverAggregated", { count: summary.totalLots })}
-          sx={{ bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }}
-        />
+        <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
+          {t("mediaGpt.summary.serverAggregated", { count: summary.totalLots })}
+        </Typography>
       </Box>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -137,14 +132,18 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
                     {t("mediaGpt.summary.totalLabel")} <strong>{mt.totalLots}</strong> | {t("mediaGpt.summary.conformLabel")} <strong style={{ color: theme.custom.status.notDetected.text }}>{mt.conformedLots}</strong> | {t("mediaGpt.summary.nonConformLabel")} <strong style={{ color: theme.custom.status.detected.text }}>{mt.nonConformedLots}</strong>
                     {mt.pendingLots > 0 && ` | ${t("mediaGpt.summary.pendingLabel")} ${mt.pendingLots}`}
                   </Typography>
-                  <Chip
-                    size="small"
-                    label={t("mediaGpt.summary.passChip", { rate: mt.passRatePercent })}
-                    sx={{
-                      fontWeight: 700, fontSize: 12, height: 22,
-                      ...(mt.passRatePercent > 0 ? toneSx(mt.passRatePercent >= 90 ? "notDetected" : "inconclusive") : {})
-                    }}
-                  />
+                  <Typography sx={{
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    fontVariantNumeric: "tabular-nums",
+                    color: mt.passRatePercent >= 90
+                      ? theme.custom.status.notDetected.text
+                      : mt.passRatePercent > 0
+                        ? theme.custom.status.inconclusive.text
+                        : "text.secondary"
+                  }}>
+                    {t("mediaGpt.summary.passChip", { rate: mt.passRatePercent })}
+                  </Typography>
                 </Box>
               </Box>
             ))}

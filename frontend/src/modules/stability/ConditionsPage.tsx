@@ -7,7 +7,7 @@ import { useTranslation } from "../../i18n";
 import { stabilityService } from "../../services/stabilityService";
 import type { StorageCondition, StorageConditionInput } from "../../services/stabilityService";
 import { serverMessage } from "../../utils/errorMessage";
-import { NumberField, ReadState, StabilityForm, Status } from "./StabilityFields";
+import { NumberField, numericStyle, ReadState, StabilityForm, Status } from "./StabilityFields";
 import { useReturnFocus } from "./useReturnFocus";
 import { useStabilityRead } from "./useStabilityRead";
 
@@ -25,7 +25,7 @@ function EditCondition({ condition, close, changed }: {
     relativeHumidityPct: condition.relativeHumidityPct, relativeHumidityTolerancePct: condition.relativeHumidityTolerancePct
   } : empty);
   const [initial] = useState(() => JSON.stringify(value));
-  return <StabilityForm title={t(condition ? "editCondition" : "newCondition")} submitLabel={t("common:actions.save")} close={close}
+  return <StabilityForm title={t(condition ? "editCondition" : "newCondition")} submitLabel={t(condition ? "updateCondition" : "createCondition")} close={close}
     dirty={JSON.stringify(value) !== initial}
     submit={async () => {
       if (condition) await stabilityService.updateCondition(condition.id, condition.version, value);
@@ -79,10 +79,10 @@ export function ConditionsPage() {
         columns={[
           { key: "code", label: t("code"), sortable: true },
           { key: "name", label: t("name"), sortable: true },
-          { key: "temperatureC", label: t("temperature"), sortable: true, numeric: true },
-          { key: "temperatureToleranceC", label: t("temperatureTolerance"), numeric: true },
-          { key: "relativeHumidityPct", label: t("humidity"), numeric: true },
-          { key: "relativeHumidityTolerancePct", label: t("humidityTolerance"), numeric: true },
+          { key: "temperatureC", label: t("temperature"), sortable: true, numeric: true, render: row => <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("temperatureValue", { value: row.temperatureC })}</Box> },
+          { key: "temperatureToleranceC", label: t("temperatureTolerance"), numeric: true, render: row => <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("temperatureValue", { value: row.temperatureToleranceC })}</Box> },
+          { key: "relativeHumidityPct", label: t("humidity"), numeric: true, render: row => row.relativeHumidityPct !== null ? <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("humidityValue", { value: row.relativeHumidityPct })}</Box> : "—" },
+          { key: "relativeHumidityTolerancePct", label: t("humidityTolerance"), numeric: true, render: row => row.relativeHumidityTolerancePct !== null ? <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("humidityValue", { value: row.relativeHumidityTolerancePct })}</Box> : "—" },
           { key: "isActive", label: t("protocolStatus"), render: row => <Status value={row.isActive ? "Active" : "Inactive"} /> }
         ]}
         rowActions={manage && !blocked ? row => [

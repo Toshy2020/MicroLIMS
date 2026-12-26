@@ -1,8 +1,7 @@
 import {
   Button, Box, Typography,
-  Grid, Paper, Table, TableHead, TableRow, TableCell, TableBody, Chip,
-  Stack, useTheme,
-  TableContainer
+  Grid, Paper,
+  Stack, useTheme
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import BiocontrolIcon from "@mui/icons-material/Coronavirus";
@@ -13,6 +12,9 @@ import HubIcon from "@mui/icons-material/Hub";
 import { ReferenceStrainDetail } from "../types/referenceStrainTypes";
 import { brandColors } from "../../../theme";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { DetailTable } from "../../../components/lab/DetailTable";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { OutcomeBadge } from "./OutcomeBadge";
 import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
@@ -59,19 +61,9 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
             </Box>
           </Box>
           <Stack component="span" direction="row" spacing={1} sx={{ mr: 1 }}>
-            <Chip component="span"
-              label={detail.approvalStatus}
-              color={
-                detail.approvalStatus === "Approved"
-                  ? "success"
-                  : detail.approvalStatus === "Rejected"
-                  ? "error"
-                  : "warning"
-              }
-              sx={{ fontWeight: 700 }}
-            />
+            <StatusBadge status={detail.approvalStatus} />
             {detail.isDestroyed && (
-              <Chip component="span" label={t("referenceStrain.detail.destroyed")} color="error" variant="outlined" sx={{ fontWeight: 700 }} />
+              <OutcomeBadge status="Destroyed" label={t("referenceStrain.detail.destroyed")} />
             )}
           </Stack>
         </Box>
@@ -199,41 +191,18 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
           </Typography>
         </Box>
 
-        <TableContainer>
-          <Table size="small" sx={{ border: "1px solid", borderColor: "divider" }}>
-            <TableHead sx={{ bgcolor: theme.palette.mode === "dark" ? "grey.800" : "grey.100" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.mediaLotVerified")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.incubator")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.incubationWindow")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.purityMorphology")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {detail.identityConfirmations.map((i) => (
-                <TableRow key={i.id} hover>
-                  <TableCell sx={{ fontWeight: 600, fontSize: 12 }}>
-                    {i.mediaLotNumber || "—"} {i.mediaName ? `(${i.mediaName})` : ""}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{i.incubatorName || "—"}</TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>
-                    {formatDateTime(i.incubationStart)} – {formatDateTime(i.incubationEnd)}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>
-                    <strong>{i.observationText}</strong>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {detail.identityConfirmations.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} sx={{ textAlign: "center", py: 2, color: "text.secondary", fontSize: 12 }}>
-                    {t("referenceStrain.detail.noIdentityConfirmations")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("referenceStrain.detail.section2", { count: detail.identityConfirmations.length })}
+          rows={detail.identityConfirmations}
+          getRowId={(i) => i.id}
+          emptyTitle={t("referenceStrain.detail.noIdentityConfirmations")}
+          columns={[
+            { key: "media", label: t("referenceStrain.detail.mediaLotVerified"), rowHeader: true, render: (i) => `${i.mediaLotNumber || "—"} ${i.mediaName ? `(${i.mediaName})` : ""}`.trim() },
+            { key: "incubator", label: t("referenceStrain.detail.incubator"), render: (i) => i.incubatorName || "—" },
+            { key: "window", label: t("referenceStrain.detail.incubationWindow"), render: (i) => `${formatDateTime(i.incubationStart)} – ${formatDateTime(i.incubationEnd)}` },
+            { key: "obs", label: t("referenceStrain.detail.purityMorphology"), render: (i) => <strong>{i.observationText}</strong> }
+          ]}
+        />
       </Box>
 
       {/* Thaw History */}
@@ -245,33 +214,17 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
           </Typography>
         </Box>
 
-        <TableContainer>
-          <Table size="small" sx={{ border: "1px solid", borderColor: "divider" }}>
-            <TableHead sx={{ bgcolor: theme.palette.mode === "dark" ? "grey.800" : "grey.100" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.thawedDateTime")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.thawedByAnalyst")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.notesPurpose")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {detail.thawHistory.map((thaw) => (
-                <TableRow key={thaw.id} hover>
-                  <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>{formatDateTime(thaw.thawedAt)}</TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{thaw.thawedByName}</TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{thaw.notes || "—"}</TableCell>
-                </TableRow>
-              ))}
-              {detail.thawHistory.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={3} sx={{ textAlign: "center", py: 2, color: "text.secondary", fontSize: 12 }}>
-                    {t("referenceStrain.detail.noThawEvents")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("referenceStrain.detail.section3", { count: detail.thawHistory.length })}
+          rows={detail.thawHistory}
+          getRowId={(thaw) => thaw.id}
+          emptyTitle={t("referenceStrain.detail.noThawEvents")}
+          columns={[
+            { key: "thawedAt", label: t("referenceStrain.detail.thawedDateTime"), rowHeader: true, render: (thaw) => formatDateTime(thaw.thawedAt) },
+            { key: "thawedBy", label: t("referenceStrain.detail.thawedByAnalyst"), render: (thaw) => thaw.thawedByName },
+            { key: "notes", label: t("referenceStrain.detail.notesPurpose"), render: (thaw) => thaw.notes || "—" }
+          ]}
+        />
       </Box>
 
       {/* Usage Log: Primary (Direct GPT Challenges) */}
@@ -283,50 +236,20 @@ export function ReferenceStrainDetailDialog({ open, onClose, detail }: Reference
           </Typography>
         </Box>
 
-        <TableContainer>
-          <Table size="small" sx={{ border: "1px solid", borderColor: "divider" }}>
-            <TableHead sx={{ bgcolor: theme.palette.mode === "dark" ? "grey.800" : "grey.100" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.mediaLotQualified")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.mediaType")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.evaluationType")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.challengeRole")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.outcome")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("referenceStrain.detail.readByDate")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {detail.directUsageLog.map((u) => (
-                <TableRow key={u.challengeId} hover>
-                  <TableCell sx={{ fontWeight: 700, color: theme.palette.primary.main, fontSize: 12 }}>
-                    {u.mediaLotNumber}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{u.mediaType}</TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{u.evaluationType}</TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>{u.challengeRole || t("referenceStrain.detail.standardChallenge")}</TableCell>
-                  <TableCell>
-                    <Chip
-                      size="small"
-                      label={u.outcome || t("referenceStrain.detail.pending")}
-                      color={u.outcome === "Conform" ? "success" : u.outcome === "NonConform" ? "error" : "default"}
-                      sx={{ fontWeight: 700, fontSize: 12, height: 20 }}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 12 }}>
-                    {u.readByName ? `${u.readByName} (${formatUtcDateTime(u.readAt)})` : t("referenceStrain.detail.pending")}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {detail.directUsageLog.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} sx={{ textAlign: "center", py: 2, color: "text.secondary", fontSize: 12 }}>
-                    {t("referenceStrain.detail.noUsageLog")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("referenceStrain.detail.section4", { count: detail.directUsageLog.length })}
+          rows={detail.directUsageLog}
+          getRowId={(u) => u.challengeId}
+          emptyTitle={t("referenceStrain.detail.noUsageLog")}
+          columns={[
+            { key: "mediaLot", label: t("referenceStrain.detail.mediaLotQualified"), rowHeader: true, render: (u) => <Box component="span" sx={{ color: theme.palette.primary.main }}>{u.mediaLotNumber}</Box> },
+            { key: "mediaType", label: t("referenceStrain.detail.mediaType"), render: (u) => u.mediaType },
+            { key: "evalType", label: t("referenceStrain.detail.evaluationType"), render: (u) => u.evaluationType },
+            { key: "role", label: t("referenceStrain.detail.challengeRole"), render: (u) => u.challengeRole || t("referenceStrain.detail.standardChallenge") },
+            { key: "outcome", label: t("referenceStrain.detail.outcome"), render: (u) => <OutcomeBadge status={u.outcome || "Pending"} label={u.outcome || t("referenceStrain.detail.pending")} /> },
+            { key: "readBy", label: t("referenceStrain.detail.readByDate"), render: (u) => (u.readByName ? `${u.readByName} (${formatUtcDateTime(u.readAt)})` : t("referenceStrain.detail.pending")) }
+          ]}
+        />
       </Box>
 
       {/* Secondary Indirect Rollup */}

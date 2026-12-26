@@ -125,7 +125,7 @@ export interface ResultGrid {
   columns: ResultColumn[]; rows: { testCode: string; testName: string; cells: ResultCell[] }[];
 }
 export interface Trend {
-  points: { batch: string; condition: string; months: number; limitSetId: number | null; parameter: string | null; unit: string | null; value: number }[];
+  points: { batch: string; condition: string; months: number; limitSetId: number | null; parameter: string | null; unit: string | null; value: number; resultStatus?: string | null }[];
   limits: { limitSetId: number; sequence: number; parameter: string; unit: string | null; limitText: string; limitType: LimitType; lower: number | null; upper: number | null }[];
 }
 export interface Attachment {

@@ -352,7 +352,7 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   // Attachment upload: full FormData part list + selected File identity/bytes on both attempts
   // Note: stabilityService.ts:201 omits Content-Type so pre-transport adapter sees Axios default urlencoded header until resolveConfig clears it for browser XHR FormData (axios/lib/helpers/resolveConfig.js:78-86).
   await user.click(screen.getByRole("button", { name: "Attach file" }));
-  const uploadDlg = within(await screen.findByRole("dialog", { name: "Attach file" }));
+  const uploadDlg = within(await screen.findByRole("dialog", { name: "Attach file · STB-2036-042" }));
   const pdfFile = new File(["pdf-bytes"], "shelf-life.pdf", { type: "application/pdf" });
   await user.upload(uploadDlg.getByLabelText(/File/i) as HTMLInputElement, pdfFile);
   await user.click(uploadDlg.getByRole("button", { name: "Attach file" }));
@@ -395,7 +395,7 @@ it("uploads attachment (full FormData parts + bytes on both attempts), exercises
   net.pending[1].resolve(200, { data: { attachment: withAttachment.snapshot.attachments[0], reportVersion: 5 } });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("server-renamed.pdf")).toBeTruthy();
-  expect(screen.getByText("1234")).toBeTruthy();
+  expect(screen.getByText("1234 B")).toBeTruthy();
   expect(screen.getByText("01 Jul 2026, 23:59:45 UTC")).toBeTruthy();
 
   // Same-actor SoD refusal (99 === 99 authoritative owner) kept 60s + password cleared + write count unchanged

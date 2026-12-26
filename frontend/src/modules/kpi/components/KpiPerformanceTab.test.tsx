@@ -26,6 +26,8 @@ const auth = vi.hoisted(() => ({ canConfigureProfiles: true }));
 
 vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Sam Head" }),
+  // Signed out for saved table views: the workload table keeps its default columns.
+  useOptionalAuth: () => undefined,
   useHasPermission: () => auth.canConfigureProfiles
 }));
 vi.mock("./WorkflowProfilesDialog", async () => {

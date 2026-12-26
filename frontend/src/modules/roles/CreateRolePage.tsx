@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Paper, TextField, Button, Stack, Typography, Alert, Box, Stepper, Step, StepLabel,
-  RadioGroup, FormControlLabel, Radio, Select, MenuItem, Divider, Chip
+  RadioGroup, FormControlLabel, Radio, Select, MenuItem, Divider
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PageHeader } from "../../components/PageHeader";
@@ -322,12 +322,29 @@ export function CreateRolePage() {
               <Typography sx={{ fontSize: 12, color: "text.secondary", textTransform: "uppercase", mb: 1 }}>
                 {t("create.reviewPermissions", { count: checkedCodes.size })}
               </Typography>
-              <Stack direction="row" spacing={1} useFlexGap sx={{
-                flexWrap: "wrap"
-              }}>
-                {Array.from(checkedCodes).sort().map((c) => <Chip key={c} label={<Ltr>{c}</Ltr>} size="small" />)}
-                {checkedCodes.size === 0 && <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("create.noneSelected")}</Typography>}
-              </Stack>
+              {checkedCodes.size === 0 ? (
+                <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("create.noneSelected")}</Typography>
+              ) : (
+                <Stack component="ul" direction="row" spacing={1} useFlexGap sx={{ listStyle: "none", m: 0, p: 0, flexWrap: "wrap" }}>
+                  {Array.from(checkedCodes).sort().map((c) => (
+                    <Box
+                      key={c}
+                      component="li"
+                      sx={{
+                        px: 1,
+                        py: 0.25,
+                        border: 1,
+                        borderColor: "divider",
+                        borderRadius: 1,
+                        fontFamily: "monospace",
+                        fontSize: 12
+                      }}
+                    >
+                      <Ltr>{c}</Ltr>
+                    </Box>
+                  ))}
+                </Stack>
+              )}
             </Box>
             <Divider />
             <TextField label={t("create.reasonLabel")} size="small" value={reason} onChange={(e) => setReason(e.target.value)} required fullWidth multiline rows={2} placeholder={t("common.reasonPlaceholder")} />

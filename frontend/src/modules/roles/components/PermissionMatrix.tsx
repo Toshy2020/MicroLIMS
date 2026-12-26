@@ -1,6 +1,6 @@
 import { Box, Paper, Typography, Checkbox, FormControlLabel, Tooltip, Stack } from "@mui/material";
 import { PermissionRecord, SodRules } from "../services/RoleService";
-import { MetaBadge, ToneBadge } from "../../../components/StatusBadge";
+import { MetaBadge } from "../../../components/StatusBadge";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 
@@ -117,7 +117,7 @@ export function PermissionMatrix({ permissions, checkedCodes, onToggle, sodRules
                 >
                   {/* Span wrapper: Tooltip needs a child that holds a ref. */}
                   <Box component="span" sx={{ flexShrink: 0 }}>
-                    {p.isEnforced ? <MetaBadge label={t("matrix.enforced")} /> : <ToneBadge tone="action" icon={null} label={t("matrix.legacyOnly")} />}
+                    {p.isEnforced ? <MetaBadge label={t("matrix.enforced")} /> : <MetaBadge label={t("matrix.legacyOnly")} />}
                   </Box>
                 </Tooltip>
               </Box>

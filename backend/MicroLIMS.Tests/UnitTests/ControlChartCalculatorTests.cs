@@ -96,6 +96,52 @@ public class ControlChartCalculatorTests
         Assert.Equal(0, r.Count);
         Assert.Null(r.Limits.ActionUpper);
         Assert.Empty(r.Histogram);
+        Assert.Empty(r.MovingRangeOutsideLimits);
+    }
+
+    [Fact]
+    public void MovingRangeOutsideLimits_FlagsOnlyStrictlyAboveUcl()
+    {
+        // Calculation window has moving ranges [1, 1, 1, 1], so MR̄ = 1, UCL = 3.267, LCL = 0.
+        var values = new double[] { 0, 1, 0, 1, 0, 3.267, 0, 3.268, 3.268 };
+        var inCalc = new[] { true, true, true, true, true, false, false, false, false };
+
+        var r = ControlChartCalculator.Compute(values, new ControlChartSettings(), inCalculation: inCalc);
+
+        Assert.Equal(3.267, r.MovingRangeUcl!.Value, 6);
+        Assert.Equal(0, r.MovingRangeLcl!.Value, 6);
+        Assert.Equal(new[] { false, false, false, false, false, false, false, true, false }, r.MovingRangeOutsideLimits);
+    }
+
+    [Fact]
+    public void MovingRangeOutsideLimits_FlagsStrictlyBelowLclAndAboveUclForSpanSeven()
+    {
+        // Span 7: D3 = 0.076, D4 = 1.924. Calculation window has MRs [1, 1] -> MR̄ = 1.
+        var values = new double[] { 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0.076, 2.0 };
+        var inCalc = Enumerable.Repeat(true, 8).Concat(Enumerable.Repeat(false, 9)).ToArray();
+
+        var r = ControlChartCalculator.Compute(values, new ControlChartSettings(MovingRangeLength: 7), inCalculation: inCalc);
+
+        Assert.Equal(0.076, r.MovingRangeLcl!.Value, 6);
+        Assert.Equal(1.924, r.MovingRangeUcl!.Value, 6);
+        for (var i = 0; i < 6; i++)
+            Assert.False(r.MovingRangeOutsideLimits[i]);
+        Assert.False(r.MovingRangeOutsideLimits[6]);
+        Assert.False(r.MovingRangeOutsideLimits[7]);
+        Assert.True(r.MovingRangeOutsideLimits[14]);  // MR = 0 < 0.076
+        Assert.False(r.MovingRangeOutsideLimits[15]); // MR = 0.076 == 0.076 (equal is inside)
+        Assert.True(r.MovingRangeOutsideLimits[16]);  // MR = 2.0 > 1.924
+    }
+
+    [Fact]
+    public void MovingRangeOutsideLimits_SingleOrEmptyCalcWindow_IsAllFalse()
+    {
+        var single = ControlChartCalculator.Compute(new double[] { 5 }, new ControlChartSettings());
+        Assert.Equal(new[] { false }, single.MovingRangeOutsideLimits);
+
+        var emptyCalc = ControlChartCalculator.Compute(
+            new double[] { 1, 50 }, new ControlChartSettings(), inCalculation: new[] { false, false });
+        Assert.Equal(new[] { false, false }, emptyCalc.MovingRangeOutsideLimits);
     }
 
     [Theory]

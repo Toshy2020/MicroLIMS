@@ -97,7 +97,7 @@ export function MyReportsPage() {
       message={<>{t("myReports.deletePrompt", { name: deleting.name })}{actionError && <Alert severity="error">{actionError}</Alert>}</>}
       onCancel={() => setDeleting(undefined)} onConfirm={() => void remove(deleting)} />}
     {shareReport && <ShareDialog initial={shareReport} canShare={canShare} onClose={() => setShareReport(undefined)} onSaved={reload} />}
-    {scheduleReport && <ScheduleDialog reportId={scheduleReport.id} canShare={canShare} onClose={() => setScheduleReport(undefined)} />}
+    {scheduleReport && <ScheduleDialog reportId={scheduleReport.id} reportName={scheduleReport.name} canShare={canShare} onClose={() => setScheduleReport(undefined)} />}
   </Stack>;
 }
 

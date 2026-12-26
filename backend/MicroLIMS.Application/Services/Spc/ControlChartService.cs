@@ -68,7 +68,8 @@ public class ControlChartService
         var points = series.Select((p, i) => new ControlChartPoint(
             p.RecordId, p.ReferenceNumber, p.Date, p.Value, p.ReportedValue, p.IsImputed, stats.MovingRanges[i],
             p.ResultLevel, inCalc[i], stats.RuleViolations[i],
-            UpperOf(p.AlertLimit), UpperOf(p.ActionLimit), UpperOf(p.SpecLimit))).ToList();
+            UpperOf(p.AlertLimit), UpperOf(p.ActionLimit), UpperOf(p.SpecLimit),
+            stats.MovingRangeOutsideLimits[i])).ToList();
 
         var monthly = series
             .GroupBy(p => p.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture))

@@ -284,7 +284,23 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "Assayed": ["pending", "info"],
   "Declined": ["pending", "ended"],
   "Fails": ["pending", "failed"],
-  "KafPending": ["pending", "waiting"]
+  "KafPending": ["pending", "waiting"],
+  "Succeeded": ["notDetected", "done"],
+  "Skipped": ["pending", "ended"],
+  "Online": ["notDetected", "done"],
+  "Late": ["inconclusive", "warning"],
+  "Offline": ["detected", "failed"],
+  "Never seen": ["inconclusive", "waiting"],
+  "Revoked": ["detected", "ended"],
+  "Paused": ["action", "waiting"],
+  "Ok": ["notDetected", "done"],
+  "UnknownUser": ["detected", "failed"],
+  "Duplicate": ["action", "attention"],
+  "AlreadyLinked": ["inconclusive", "warning"],
+  "Info": ["info", "info"],
+  "Warning": ["inconclusive", "warning"],
+  "Error": ["action", "failed"],
+  "Critical": ["detected", "alarm"]
 };
 
 const EXPECTED_ICON_TESTID_BY_SHAPE: Record<StatusShape, string> = {
@@ -360,7 +376,10 @@ const EXPECTED_STATUS_WORDS: Record<string, string> = {
   "NoData": "No data",
   "Within": "Within limits",
   "NeedsReview": "Needs review",
-  "AdverseTrend": "Adverse trend"
+  "AdverseTrend": "Adverse trend",
+  "Ok": "OK",
+  "UnknownUser": "Unknown user",
+  "AlreadyLinked": "Already linked"
 };
 
 const toRgb = (hex: string): string => {

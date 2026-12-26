@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Alert, Box, Button, Link as MuiLink, Stack, TextField, Typography } from "@mui/material";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { useAuth } from "../../contexts/AuthContext";
 import { EmptyState, LabPage, RegisterTable } from "../../components/lab";
@@ -10,7 +10,7 @@ import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { stabilityService } from "../../services/stabilityService";
 import { serverMessage } from "../../utils/errorMessage";
 import { saveBlob } from "../quality/saveBlob";
-import { ActionError, idStyle, protocolPath, ReadState, Signatures, StabilityForm, Status } from "./StabilityFields";
+import { ActionError, idStyle, numericStyle, protocolPath, ReadState, Signatures, StabilityForm, Status } from "./StabilityFields";
 import { InventoryView, ProtocolOverview } from "./ProtocolPage";
 import { ResultsGrid } from "./ResultsGrid";
 import { TrendChart } from "./TrendChart";
@@ -25,8 +25,19 @@ export function ReportPage() {
 
 const focusReport = () => document.getElementById("stability-report");
 
+function reportBackTarget(protocolId: number, state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  const base = protocolPath(protocolId);
+  if (typeof from === "string" && (from === base || from.startsWith(`${base}?`))) {
+    return from;
+  }
+  return base;
+}
+
 function ReportView({ id }: { id: number }) {
   const { t } = useTranslation("stability");
+  const location = useLocation();
+  const backTo = reportBackTarget(id, location.state);
   const { permissions, userId } = useAuth();
   const manage = permissions.includes("Stability.Manage");
   const approve = permissions.includes("Stability.Approve");
@@ -66,7 +77,7 @@ function ReportView({ id }: { id: number }) {
   return <Box id="stability-report" tabIndex={-1} onFocusCapture={onFocusCapture}
     aria-busy={blocked && !read.error ? true : undefined}>
   <LabPage title={t("reportTitle", { number: protocol.number })} actions={<>
-    <Button component={Link} to={protocolPath(id)}>{t("backToProtocol")}</Button>
+    <Button component={Link} to={backTo}>{t("backToProtocol")}</Button>
     <Button loading={busy} onClick={() => run(async () => saveBlob(await stabilityService.pdf(id), `stability-${id}-report.pdf`))}>
       {t("downloadPdf")}
     </Button>
@@ -120,10 +131,10 @@ function ReportView({ id }: { id: number }) {
     <SectionTitle>{t("investigations")}</SectionTitle>
     {snapshot.investigations.length || snapshot.deviations.length ? <Box component="ul">
       {snapshot.deviations.map(record => <li key={`deviation-${record.id}`}>
-        <MuiLink component={Link} to={`/quality/${record.id}`} sx={idStyle}>{record.number}</MuiLink> · {record.title}
+        <MuiLink component={Link} to={`/quality/${record.id}`} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{record.number}</MuiLink> · {record.title}
       </li>)}
       {snapshot.investigations.map(record => <li key={`oos-${record.id}`}>
-        <MuiLink component={Link} to={`/oos-tracking/${record.id}`} sx={idStyle}>{record.number}</MuiLink>
+        <MuiLink component={Link} to={`/oos-tracking/${record.id}`} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{record.number}</MuiLink>
         {" · "}<Status value={record.status} /> {record.conclusion && <Status value={record.conclusion} />}
       </li>)}
     </Box> : <EmptyState title={t("noInvestigations")} />}
@@ -131,7 +142,7 @@ function ReportView({ id }: { id: number }) {
     <RegisterTable label={t("attachments")} rows={snapshot.attachments} getRowId={row => row.id} empty={{ title: t("noAttachments") }} columns={[
       { key: "fileName", label: t("name"), render: row => <Button loading={busy} onClick={() => run(async () =>
         saveBlob(await stabilityService.attachment(id, row.id), row.fileName))}>{row.fileName}</Button> },
-      { key: "sizeBytes", label: t("sizeBytes"), numeric: true },
+      { key: "sizeBytes", label: t("sizeBytes"), numeric: true, nowrap: true, render: row => <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("bytesValue", { count: row.sizeBytes })}</Box> },
       { key: "uploadedAtUtc", label: t("uploaded"), render: row => formatUtcDateTime(row.uploadedAtUtc, { seconds: true }) }
     ]} />
     {action === "conclusion" && version !== null && <SignatureDialog open meaningStatement={signatureMeanings.StabilityConclusionSigned}
@@ -143,7 +154,7 @@ function ReportView({ id }: { id: number }) {
       onCancel={() => setAction(undefined)} onConfirm={async password => {
         await stabilityService.approveReport(id, version, password); changed();
       }} />}
-    {action === "upload" && version !== null && <StabilityForm title={t("attachFile")} submitLabel={t("attachFile")}
+    {action === "upload" && version !== null && <StabilityForm title={t("attachFileTitle", { number: protocol.number })} submitLabel={t("attachFile")}
       dirty={file !== undefined} disabled={!file} close={() => { setAction(undefined); setFile(undefined); }} submit={async () => {
         if (file) { await stabilityService.upload(id, version, file); changed(); }
       }}>

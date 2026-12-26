@@ -26,7 +26,7 @@ interface Props {
   onRevoked: (message: string) => void;
 }
 
-const fmt = (iso: string | null) => (iso ? formatDateTimeWithTimeZone(iso) : "-");
+const fmt = (iso: string | null) => (iso ? formatDateTimeWithTimeZone(iso) : "—");
 
 // Active sign-in sessions (refresh tokens) and trusted computers of one user.
 export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
@@ -130,13 +130,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
 
   const sessionColumns = useMemo<DetailColumn<UserSession>[]>(() => [
     { key: "signedIn", label: t("sessions.columns.signedIn"), render: (s) => <Ltr>{fmt(s.createdAt)}</Ltr> },
-    { key: "ipAddress", label: t("sessions.columns.ipAddress"), render: (s) => <Ltr>{s.createdIp ?? "-"}</Ltr> },
+    { key: "ipAddress", label: t("sessions.columns.ipAddress"), render: (s) => <Ltr>{s.createdIp ?? "—"}</Ltr> },
     {
       key: "device",
       label: t("sessions.columns.device"),
       render: (s) => (
         <Box component="span" sx={{ display: "inline-block", maxWidth: 260, wordBreak: "break-word" }}>
-          {s.userAgent ?? "-"}
+          {s.userAgent ?? "—"}
         </Box>
       )
     },
@@ -273,7 +273,10 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
 
       <ConfirmationDialog
         open={Boolean(revokeTarget)}
-        title={t("sessions.revokeDeviceTitle")}
+        title={t("sessions.revokeDeviceTitle", {
+          browser: revokeTarget ? describeUserAgent(revokeTarget.userAgent) : "",
+          ip: revokeTarget?.createdIp || t("sessions.unknownIp")
+        })}
         confirmText={t("sessions.revoke")}
         destructive
         loading={revokingDevice}

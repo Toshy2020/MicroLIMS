@@ -77,7 +77,7 @@ describe("every chart has a summary and a table", () => {
     await ready();
     expect(screen.getByRole("img", { name: "Individuals (I) chart: Total aerobic count at Filling Room" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Moving range (MR) chart: Total aerobic count at Filling Room" })).toBeTruthy();
-    expect(screen.getByText("2 results, 1 flagged point")).toBeTruthy();
+    expect(screen.getByText("2 results, 1 flagged point, 0 points outside limits")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Download chart (PNG)" })).toBeTruthy();
 
     await user.click(screen.getAllByRole("button", { name: "Show table" })[0]);
@@ -96,7 +96,7 @@ describe("every chart has a summary and a table", () => {
     const user = userEvent.setup();
     showReport(<ControlChartTab />);
     await ready();
-    const flagged = screen.getByRole("region", { name: /Flagged/ });
+    const flagged = screen.getByRole("table", { name: /Flagged/ });
     within(flagged).getByRole("button", { name: "EM-2" }).focus();
     await user.keyboard("{Enter}");
     expect(ReportingService.getResultById).toHaveBeenCalledTimes(1);
@@ -129,5 +129,39 @@ describe("every chart has a summary and a table", () => {
     expect(within(screen.getByRole("table", { name: "Individuals (I) chart" })).getAllByRole("row")).toHaveLength(26);
     await user.click(screen.getByRole("button", { name: "Go to next page" }));
     expect(within(screen.getByRole("table", { name: "Individuals (I) chart" })).getAllByRole("row")).toHaveLength(6);
+  });
+
+  it("shows each unit once in limit review when limit text already includes the unit, and labels the select column Select", async () => {
+    const user = userEvent.setup();
+    const review = fx.reviewResult(12, 17);
+    review.rows[0].limitTargets = [{
+      ...fx.limitTarget,
+      alertLimit: "10 CFU/Plate",
+      actionLimit: "20 CFU/Plate",
+      unit: "CFU/Plate"
+    }];
+    vi.mocked(ControlChartService.getLimitReview).mockResolvedValue(review);
+    showReport(<ControlChartTab />);
+    await ready();
+
+    await user.click(screen.getByRole("tab", { name: /Limit review/ }));
+    const table = await screen.findByRole("table", { name: /Limit review/ });
+    expect(within(table).getByText("10 CFU/Plate")).toBeTruthy();
+    expect(within(table).getByText("20 CFU/Plate")).toBeTruthy();
+    expect(table.textContent).not.toMatch(/CFU\/Plate\s+CFU\/Plate/i);
+
+    const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent?.trim());
+    expect(headers[0]).toBe("Select");
+  });
+
+  it("disables PNG download with a reason and hides the key when there are no points", async () => {
+    vi.mocked(ControlChartService.getChart).mockResolvedValue(fx.chartResult({ points: [] }));
+    showReport(<ControlChartTab />);
+    await ready();
+    const pngBtn = screen.getByRole("button", { name: "Download chart (PNG)" });
+    expect(pngBtn.getAttribute("aria-disabled")).toBe("true");
+    const describedBy = (pngBtn.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(describedBy).toContain("No numeric results to download");
+    expect(document.querySelector('[data-chart-key="html"]')).toBeNull();
   });
 });

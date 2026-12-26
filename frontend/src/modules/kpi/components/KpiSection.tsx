@@ -13,20 +13,33 @@ import { useTranslation } from "../../../i18n";
 import { kpiName } from "../utils/kpiText";
 
 const secondary = { fontSize: 12, color: "text.secondary" } as const;
+const Y_AXIS_LABEL_POSITION = "insideLeft" as const;
 
 // Median and P90 per stage; the server sends them in stage order.
 function StageBars({ points, unit }: { points: KpiSeriesPoint[]; unit: string }) {
   const { t } = useTranslation("kpi");
   const theme = useTheme();
   const max = Math.max(...points.map((p) => p.secondary ?? p.value ?? 0), 0.0001);
+  const medianColor = theme.custom.chartSequential[3];
+  const p90Color = theme.custom.chartSequential[1];
   return (
     <Stack spacing={1.25}>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }} aria-hidden="true">
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <Box sx={{ width: 12, height: 8, borderRadius: 0.5, bgcolor: medianColor }} />
+          <Typography sx={secondary}>{t("section.stageMedianKey")}</Typography>
+        </Stack>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <Box sx={{ width: 12, height: 8, borderRadius: 0.5, bgcolor: p90Color }} />
+          <Typography sx={secondary}>{t("section.stageP90Key")}</Typography>
+        </Stack>
+      </Stack>
       {points.map((p) => (
         <Box key={p.label}>
           <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{p.label}</Typography>
           <Box sx={{ position: "relative", height: 10, borderRadius: 1, bgcolor: "action.hover" }}>
-            <Box sx={{ position: "absolute", inset: 0, width: `${((p.secondary ?? 0) / max) * 100}%`, borderRadius: 1, bgcolor: theme.custom.chartSequential[1] }} />
-            <Box sx={{ position: "absolute", inset: 0, width: `${((p.value ?? 0) / max) * 100}%`, borderRadius: 1, bgcolor: theme.custom.chartSequential[3] }} />
+            <Box sx={{ position: "absolute", inset: 0, width: `${((p.secondary ?? 0) / max) * 100}%`, borderRadius: 1, bgcolor: p90Color }} />
+            <Box sx={{ position: "absolute", inset: 0, width: `${((p.value ?? 0) / max) * 100}%`, borderRadius: 1, bgcolor: medianColor }} />
           </Box>
           <Typography sx={secondary}>
             {t("section.stageMedian", { median: formatKpiValue(unit, p.value, t), p90: formatKpiValue(unit, p.secondary, t), n: p.n })}
@@ -111,11 +124,15 @@ function TrendLine({ points, unit, name, headingId }: ChartProps) {
     >
     <Box sx={{ height: 150 }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} accessibilityLayer={false}>
+        <LineChart data={data} accessibilityLayer={false} margin={{ left: 12, right: 8, top: 8, bottom: 4 }}>
           <CartesianGrid vertical={false} stroke={theme.palette.divider} />
           <XAxis dataKey="label" tick={{ fontSize: 12, fill: theme.palette.text.secondary }} />
-          <YAxis width={40} tick={{ fontSize: 12, fill: theme.palette.text.secondary }} />
-          <RechartsTooltip />
+          <YAxis
+            width={52}
+            tick={{ fontSize: 12, fill: theme.palette.text.secondary }}
+            label={unit ? { value: unit, angle: -90, position: Y_AXIS_LABEL_POSITION, fontSize: 12, fill: theme.palette.text.secondary } : undefined}
+          />
+          <RechartsTooltip formatter={(v) => (v == null || typeof v === "boolean" ? "—" : unit ? `${v} ${unit}` : String(v))} />
           <Line type="linear" dataKey="value" stroke={theme.custom.status.info.text} connectNulls={false} />
         </LineChart>
       </ResponsiveContainer>

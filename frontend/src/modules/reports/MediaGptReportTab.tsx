@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Box, Stack } from "@mui/material";
+import { useEffect, useId, useRef, useState } from "react";
+import { Box, Collapse, Paper, Stack } from "@mui/material";
+import { FilterHeader } from "./components/FilterHeader";
 import { MediaGptFilterPanel } from "./components/MediaGptFilterPanel";
 import { MediaGptResultsTable } from "./components/MediaGptResultsTable";
 import { MediaGptSummaryCard } from "./components/MediaGptSummaryCard";
@@ -31,6 +32,10 @@ function baseParams(fromDate?: string, toDate?: string): MediaGptSearchParams {
   };
 }
 
+function countMediaFilters(draft: MediaGptSearchParams): number {
+  return [draft.search, draft.evaluationType, draft.mediaType, draft.outcome, draft.approvalStatus].filter(Boolean).length;
+}
+
 const search = (params: MediaGptSearchParams, signal: AbortSignal) => Promise.all([
   MediaGptReportService.search(params, signal),
   MediaGptReportService.getSummary(params.fromDate, params.toDate, params.mediaType, signal)
@@ -44,6 +49,8 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
   const [filterOptionsFailed, setFilterOptionsFailed] = useState(false);
   const [draft, setDraft] = useState<MediaGptSearchParams>(baseParams(fromDate, toDate));
   const [applied, setApplied] = useState<MediaGptSearchParams>(baseParams(fromDate, toDate));
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersId = useId();
   const { data, loading, failed } = useSearchAnswer(applied, search);
   const results = data?.[0] ?? null;
   const summary = data?.[1] ?? null;
@@ -71,22 +78,35 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
-      <Stack spacing={2} sx={{ minWidth: 0 }}>
-        {filterOptionsFailed && (
-          <LoadErrorAlert message={t("mediaGpt.errors.loadFilterOptions")} />
-        )}
-        <MediaGptFilterPanel
-          filterOptions={filterOptions}
-          draft={draft}
-          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-          onSearch={handleSearch}
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Paper sx={{ p: 1.5 }}>
+        <FilterHeader
+          title={t("mediaGpt.filters.title")}
+          resetLabel={t("mediaGpt.filters.reset")}
+          open={filtersOpen}
+          activeCount={countMediaFilters(draft)}
+          controlsId={filtersId}
+          onToggle={() => setFiltersOpen((o) => !o)}
           onReset={handleReset}
-          searchInputRef={searchInputRef}
         />
-      </Stack>
+        <Collapse in={filtersOpen} id={filtersId}>
+          <Stack spacing={1.25} sx={{ mt: 1.25, minWidth: 0 }}>
+            {filterOptionsFailed && (
+              <LoadErrorAlert message={t("mediaGpt.errors.loadFilterOptions")} />
+            )}
+            <MediaGptFilterPanel
+              filterOptions={filterOptions}
+              draft={draft}
+              onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+              onSearch={handleSearch}
+              onReset={handleReset}
+              searchInputRef={searchInputRef}
+            />
+          </Stack>
+        </Collapse>
+      </Paper>
 
-      <Box>
+      <Box sx={{ minWidth: 0 }}>
         <MediaGptSummaryCard summary={summary} loading={loading} />
         <MediaGptResultsTable
           results={results}
@@ -98,6 +118,6 @@ export function MediaGptReportTab({ fromDate, toDate }: MediaGptReportTabProps) 
           onClearFilters={handleReset}
         />
       </Box>
-    </Box>
+    </Stack>
   );
 }

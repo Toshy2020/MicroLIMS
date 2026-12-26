@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { LabPage, PartialOutageBanner, RegisterTable } from "../../components/lab";
 import { PrintLabelButton } from "../../components/labels/PrintLabelButton";
+import { MetaBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
 import { PERMISSIONS } from "../../routes/routes";
@@ -62,6 +63,7 @@ function LocationDialog({
   sections,
   equipment,
   equipmentAvailable,
+  equipmentLoadFailed,
   close,
   changed
 }: {
@@ -69,6 +71,7 @@ function LocationDialog({
   sections: { sectionId: number; sectionName: string }[];
   equipment: { id: number; code: string; instrumentType: string; sectionId: number | null; status: string }[];
   equipmentAvailable: boolean;
+  equipmentLoadFailed: boolean;
   close: () => void;
   changed: () => void;
 }) {
@@ -126,7 +129,7 @@ function LocationDialog({
   return (
     <RetentionForm
       title={title}
-      submitLabel={t("common:actions.save")}
+      submitLabel={t(isEdit ? "locations.updateLocation" : "locations.createLocation")}
       dirty={entries !== openingEntries}
       close={close}
       disabled={!code.trim() || !name.trim() || (!isEdit && !parent && sections.length > 1 && !sectionId)}
@@ -206,13 +209,18 @@ function LocationDialog({
               }))}
             />
           ) : (
-            <TextField
-              type="number"
-              label={t("locations.equipmentIdOptional")}
-              value={equipmentId}
-              onChange={(e) => setEquipmentId(e.target.value)}
-              slotProps={{ htmlInput: { min: 1 } }}
-            />
+            <Stack spacing={1}>
+              {equipmentLoadFailed && (
+                <Alert severity="warning">{t("locations.equipmentLoadFailed")}</Alert>
+              )}
+              <TextField
+                type="number"
+                label={t("locations.equipmentIdOptional")}
+                value={equipmentId}
+                onChange={(e) => setEquipmentId(e.target.value)}
+                slotProps={{ htmlInput: { min: 1 } }}
+              />
+            </Stack>
           ))}
         {level === "Box" && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -363,9 +371,9 @@ export function LocationsPage() {
                 sortable: true,
                 sortValue: ({ location }) => location.code,
                 render: ({ location, depth }) => (
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: depth * 3 }}>
-                    <Chip size="small" variant="outlined" label={t(`locations.levels.${location.level}`)} />
-                    <Box component="span" sx={idStyle}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: depth * 3, whiteSpace: "nowrap" }}>
+                    <MetaBadge label={t(`locations.levels.${location.level}`)} />
+                    <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                       {location.code}
                     </Box>
                   </Stack>
@@ -394,7 +402,7 @@ export function LocationsPage() {
                 render: ({ location }) =>
                   location.equipmentCode ? (
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                      <Box component="span" sx={idStyle}>
+                      <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                         {location.equipmentCode}
                       </Box>
                       {location.equipmentStatus && <RetentionStatus value={location.equipmentStatus} />}
@@ -486,6 +494,7 @@ export function LocationsPage() {
           sections={sectionsRead.result?.data ?? []}
           equipment={equipmentRead.result?.data ?? []}
           equipmentAvailable={canReadEquipment && !equipmentRead.result?.error}
+          equipmentLoadFailed={canReadEquipment && Boolean(equipmentRead.result?.error)}
           close={() => setEditState(undefined)}
           changed={() => {
             setEditState(undefined);

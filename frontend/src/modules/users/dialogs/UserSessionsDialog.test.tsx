@@ -90,7 +90,7 @@ describe("UserSessionsDialog", () => {
     expect(screen.getByText(/192\.168\.1\.25/)).toBeTruthy();
 
     await userActor.click(screen.getByRole("button", { name: /Revoke Chrome on Windows/i }));
-    const confirmDialog = await screen.findByRole("alertdialog");
+    const confirmDialog = await screen.findByRole("alertdialog", { name: "Revoke trusted computer: Chrome on Windows (192.168.1.25)" });
     await userActor.click(within(confirmDialog).getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => expect(UserService.revokeTrustedDevice).toHaveBeenCalledWith(7, 42));
@@ -137,5 +137,16 @@ describe("UserSessionsDialog", () => {
     await userActor.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
+
+  it("renders em dash for missing session fields instead of ASCII hyphen", async () => {
+    vi.mocked(UserService.getSessions).mockResolvedValue([
+      { ...session, createdIp: null, userAgent: null, lastUsedAt: null }
+    ]);
+    vi.mocked(UserService.getTrustedDevices).mockResolvedValue([]);
+    renderDialog();
+    const table = await screen.findByRole("table", { name: "Sessions: janalyst" });
+    expect(within(table).getAllByText("—")).toHaveLength(3);
+    expect(within(table).queryByText("-")).toBeNull();
   });
 });

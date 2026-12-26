@@ -245,7 +245,7 @@ export function OrganizationPage() {
 
   const userColumns: RegisterColumn<UserRecord>[] = [
     { key: "user", label: t("common.user"), render: (u) => <>{u.fullName} <Typography component="span" variant="caption" color="text.secondary">@{u.username}</Typography></> },
-    { key: "role", label: t("common.role"), render: (u) => u.role?.name ?? "" },
+    { key: "role", label: t("common.role"), render: (u) => u.role?.name ?? "—" },
     {
       key: "memberships", label: t("org.departmentsAndSections"), align: "right",
       render: (u) => <Button size="small" aria-label={t("org.editMembershipsOf", { username: u.username })} onClick={() => setMembershipUser(u)}>{t("org.editMemberships")}</Button>
@@ -261,7 +261,7 @@ export function OrganizationPage() {
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAction({ kind: "addDepartment" })}>{t("org.addDepartment")}</Button>
       </PageHeader>
 
-      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
+      {error && <LoadErrorAlert message={error} onRetry={load} sx={{ mb: 2 }} />}
 
       {loading ? (
         <LoadingSpinner label={t("common.loading")} />

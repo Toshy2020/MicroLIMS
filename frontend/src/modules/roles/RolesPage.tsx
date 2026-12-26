@@ -73,16 +73,18 @@ export function RolesPage() {
       key: "role", label: t("list.columns.role"),
       render: (r) => (
         <>
-          <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{r.name}</Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
+            <Typography component="span" sx={{ fontWeight: 700, fontSize: 14 }}>{r.name}</Typography>
+            {r.sodConflicts && r.sodConflicts.length > 0 && (
+              <Tooltip title={t("list.sodTooltip", { conflicts: r.sodConflicts.join("; ") })}>
+                {/* Span wrapper: Tooltip needs a child that holds a ref. */}
+                <Box component="span" sx={{ display: "inline-flex" }}>
+                  <ToneBadge tone="action" label={t("list.sodBadge")} />
+                </Box>
+              </Tooltip>
+            )}
+          </Box>
           {r.description && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{r.description}</Typography>}
-          {r.sodConflicts && r.sodConflicts.length > 0 && (
-            <Tooltip title={t("list.sodTooltip", { conflicts: r.sodConflicts.join("; ") })}>
-              {/* Span wrapper: Tooltip needs a child that holds a ref. */}
-              <Box component="span" sx={{ display: "inline-block", mt: 0.5 }}>
-                <ToneBadge tone="action" label={t("list.sodBadge")} />
-              </Box>
-            </Tooltip>
-          )}
         </>
       )
     },

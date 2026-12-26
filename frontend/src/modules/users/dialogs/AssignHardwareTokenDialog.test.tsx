@@ -57,6 +57,7 @@ describe("AssignHardwareTokenDialog", () => {
     );
 
     const submitButton = await screen.findByRole("button", { name: "Assign hardware token" });
+    expect(screen.getByRole("dialog", { name: "Assign hardware token: janalyst" })).toBeTruthy();
     await user.click(submitButton);
     expect(await screen.findByText(/Enter the token serial number/i)).toBeTruthy();
     expect(UserService.assignHardwareToken).not.toHaveBeenCalled();

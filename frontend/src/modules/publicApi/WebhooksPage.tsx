@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Alert, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { SectionTitle } from "../../components/SectionTitle";
-import { ToneBadge } from "../../components/StatusBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
@@ -28,7 +28,7 @@ function WebhookForm({ subscription, accountId, onClose, onSaved }: {
     : { url: "", events: [], isActive: true });
   const [settings, setSettings] = useState(initial);
   const valid = isHttps(settings.url);
-  return <ActionDialog title={t(subscription ? "editWebhook" : "createWebhook")} onClose={onClose}
+  return <ActionDialog title={subscription ? t("editWebhook", { url: subscription.url }) : t("createWebhook")} onClose={onClose}
     disabled={!valid || !settings.events.length} dirty={JSON.stringify(settings) !== JSON.stringify(initial)} onSave={async () => {
       if (subscription) {
         await publicApiService.updateSubscription(subscription.id, settings);
@@ -66,7 +66,7 @@ export function WebhooksPage() {
   const [accountRevision, setAccountRevision] = useState(0);
   const [accountId, setAccountId] = useState<number>();
   const [form, setForm] = useState<WebhookSubscription | "new">();
-  const [confirm, setConfirm] = useState<{ kind: "resume" | "resend"; id: number }>();
+  const [confirm, setConfirm] = useState<{ kind: "resume" | "resend"; id: number; label: string }>();
   const [secret, setSecret] = useState<string>();
   const loadAccounts = useCallback((signal: AbortSignal) => publicApiService.accounts(accountCursor, signal), [accountCursor]);
   const loadSubscriptions = useCallback((signal: AbortSignal) => accountId
@@ -97,29 +97,32 @@ export function WebhooksPage() {
     { key: "events", label: t("events"), render: row =>
       <Overflow value={row.events.map(event => t(`webhookEvents.${webhookEvents.indexOf(event)}`, { defaultValue: event })).join(", ")} /> },
     { key: "status", label: t("status"), render: row => <>
-      <ToneBadge label={t(!row.isActive ? "inactive" : row.pausedAtUtc ? "paused" : "active")}
-        tone={!row.isActive ? "info" : row.pausedAtUtc ? "action" : "notDetected"} />
-      {row.pausedAtUtc && <Typography variant="body2" sx={{ minWidth: 260 }}>{t("pauseReason", { time: utcTime(row.pausedAtUtc) })}</Typography>}
-      {row.consecutiveFailuresSinceUtc &&
-        <Typography variant="body2" sx={{ minWidth: 260 }}>{t("failuresSince", { time: utcTime(row.consecutiveFailuresSinceUtc) })}</Typography>}
+      <StatusBadge status={!row.isActive ? "Inactive" : row.pausedAtUtc ? "Paused" : "Active"} />
+      {(row.pausedAtUtc || row.consecutiveFailuresSinceUtc) && (
+        <Typography variant="body2" sx={{ minWidth: 260 }}>
+          {[
+            row.pausedAtUtc ? t("pauseReason", { time: utcTime(row.pausedAtUtc) }) : "",
+            row.consecutiveFailuresSinceUtc ? t("failuresSince", { time: utcTime(row.consecutiveFailuresSinceUtc) }) : ""
+          ].filter(Boolean).join(" ")}
+        </Typography>
+      )}
     </> },
     { key: "actions", label: t("actions"), render: row => <Stack direction="row">
       <Button aria-label={rowLabel(t("edit"), row.url)} onClick={() => setForm(row)}>{t("edit")}</Button>
       {row.pausedAtUtc && row.isActive &&
-        <Button aria-label={rowLabel(t("resume"), row.url)} onClick={() => setConfirm({ kind: "resume", id: row.id })}>{t("resume")}</Button>}
+        <Button aria-label={rowLabel(t("resume"), row.url)} onClick={() => setConfirm({ kind: "resume", id: row.id, label: row.url })}>{t("resume")}</Button>}
     </Stack> },
   ];
   const deliveryColumns: DetailColumn<Delivery>[] = [
     { key: "deliveryId", label: t("deliveryId"), render: row => <Overflow mono value={row.deliveryId} /> },
     { key: "event", label: t("event"), render: row => t(`webhookEvents.${webhookEvents.indexOf(row.event)}`, { defaultValue: row.event }) },
-    { key: "status", label: t("status"), render: row => <ToneBadge label={t(`deliveryStatus.${row.status}`)}
-      tone={row.status === "Delivered" ? "notDetected" : row.status === "Failed" ? "action" : "pending"} /> },
+    { key: "status", label: t("status"), render: row => <StatusBadge status={row.status} /> },
     { key: "attempts", label: t("attempts"), render: row => row.attempts },
     { key: "timeUtc", label: t("timeUtc"), render: row => utcTime(row.createdAtUtc) },
     { key: "deliveredAt", label: t("deliveredAt"), render: row => utcTime(row.deliveredAtUtc) },
     { key: "lastError", label: t("lastError"), render: row => <Overflow value={row.lastError ?? ""} /> },
     { key: "actions", label: t("actions"), render: row => row.status === "Delivered" || row.status === "Failed"
-      ? <Button aria-label={rowLabel(t("resend"), row.deliveryId)} onClick={() => setConfirm({ kind: "resend", id: row.id })}>{t("resend")}</Button>
+      ? <Button aria-label={rowLabel(t("resend"), row.deliveryId)} onClick={() => setConfirm({ kind: "resend", id: row.id, label: row.deliveryId })}>{t("resend")}</Button>
       : <Typography variant="body2">{t("resendUnavailable")}</Typography> },
   ];
 
@@ -161,7 +164,7 @@ export function WebhooksPage() {
         setForm(undefined); setSecret(value); refresh(); toast.success(t("saved"));
       }} />}
     {secret !== undefined && <OneTimeSecret label={t("webhookSecret")} secret={secret} onMask={() => setSecret("")} onClose={() => setSecret(undefined)} />}
-    {confirm && <ActionDialog title={t(confirm.kind === "resume" ? "resumeTitle" : "resendTitle")} action={t(confirm.kind)}
+    {confirm && <ActionDialog title={confirm.kind === "resume" ? t("resumeTitle", { url: confirm.label }) : t("resendTitle", { id: confirm.label })} action={t(confirm.kind)}
       onClose={() => setConfirm(undefined)} onSave={async () => {
         await publicApiService[confirm.kind](confirm.id);
         setConfirm(undefined);

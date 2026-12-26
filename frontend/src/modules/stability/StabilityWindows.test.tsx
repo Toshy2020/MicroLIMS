@@ -117,7 +117,7 @@ it("shows a pull that cannot be recorded read only, with the server's reason", a
   const user = userEvent.setup();
   renderStability(<ProtocolPage />, all, 12, address);
   await user.click((await screen.findAllByRole("button", { name: "View pull window" }))[0]);
-  const dialog = within(await screen.findByRole("dialog", { name: "Pull window" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Pull window · STB-2036-042" }));
   expect(dialog.getByText("LOT-04")).toBeTruthy();
   expect(dialog.getByText("3 M")).toBeTruthy();
   expect(dialog.getByText("The pull is unavailable until the window opens.")).toBeTruthy();

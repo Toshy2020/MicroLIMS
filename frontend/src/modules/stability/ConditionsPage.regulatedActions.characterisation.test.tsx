@@ -107,7 +107,7 @@ it("create condition sends POST without If-Match, enforces pending, keeps 60s re
   await user.type(dlg.getByRole("spinbutton", { name: /^Temperature \(°C\)/i }), "40");
   await user.clear(dlg.getByRole("spinbutton", { name: /^Temperature tolerance/i }));
   await user.type(dlg.getByRole("spinbutton", { name: /^Temperature tolerance/i }), "2");
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Create condition" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -124,7 +124,7 @@ it("create condition sends POST without If-Match, enforces pending, keeps 60s re
     headers: stdHeaders
   });
   expect(net.requests[0].headers["If-Match"]).toBeUndefined();
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create condition" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
   expect(screen.queryByText("Server Accel Label")).toBeNull();
 
@@ -137,10 +137,10 @@ it("create condition sends POST without If-Match, enforces pending, keeps 60s re
   expect(dlg.getByLabelText(/^Code/i)).toHaveProperty("value", "40/75");
   expect(dlg.getByLabelText(/^Name/i)).toHaveProperty("value", "40 C / 75% RH");
 
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Create condition" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create condition" })).toHaveProperty("disabled", true);
   const serverCreated: StorageCondition = {
     id: 15,
     code: "40/75-SRV",
@@ -169,7 +169,7 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
   const dlg = within(await screen.findByRole("dialog", { name: "Edit condition" }));
   await user.clear(dlg.getByRole("textbox", { name: /^Name/i }));
   await user.type(dlg.getByRole("textbox", { name: /^Name/i }), "25 C edited");
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update condition" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -185,7 +185,7 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
     },
     headers: { ...stdHeaders, "If-Match": '"5"' }
   });
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update condition" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
   net.pending[0].resolve(400, { message: "This condition is used by a study; deactivate it instead." });
   expect(await dlg.findByText("This condition is used by a study; deactivate it instead.")).toBeTruthy();
@@ -196,10 +196,10 @@ it("GMP DEFECT (pinned): update condition keeps 60s refusal + 200 server values;
   expect(dlg.getByRole("textbox", { name: /^Name/i })).toHaveProperty("value", "25 C edited");
 
   // Retry PUT -> full request check -> 200 with non-derivable server values
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update condition" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update condition" })).toHaveProperty("disabled", true);
   const serverEdited: StorageCondition = { ...storage, name: "Server Edited Condition", version: 6 };
   net.setConditions([serverEdited]);
   net.pending[1].resolve(200, { data: serverEdited });

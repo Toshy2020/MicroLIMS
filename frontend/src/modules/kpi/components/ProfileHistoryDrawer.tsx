@@ -33,7 +33,7 @@ interface ProfileHistoryDrawerProps {
   onChanged?: () => void;
 }
 
-const fmt = (n: number | null) => (n === null ? "-" : String(n));
+const fmt = (n: number | null) => (n === null ? "—" : String(n));
 
 // Every version of one scope, newest first. A test shows all of its own rows whatever
 // type they were written under (the test may have been re-typed since).

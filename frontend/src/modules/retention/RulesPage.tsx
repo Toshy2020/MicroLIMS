@@ -8,7 +8,7 @@ import type { Item } from "../laboratoryConfiguration/items/services/ItemService
 import { laboratorySectionService } from "../../services/laboratorySectionService";
 import { retentionBases, retentionService, sampleCategories } from "../../services/retentionService";
 import type { RetentionBasis, RetentionRuleDto, RetentionSampleCategory } from "../../services/retentionService";
-import { Choice, Ellipsis, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
+import { Choice, Ellipsis, numericStyle, ReadState, RetentionForm, RetentionStatus } from "./RetentionFields";
 import { useRetentionRead } from "./useRetentionRead";
 import { useReturnFocus } from "../stability/useReturnFocus";
 import { pageHeading } from "./pageAddress";
@@ -56,7 +56,7 @@ function RuleDialog({
   return (
     <RetentionForm
       title={t(isEdit ? "rules.editTitle" : "rules.newTitle")}
-      submitLabel={t("common:actions.save")}
+      submitLabel={t(isEdit ? "rules.updateRule" : "rules.createRule")}
       close={close}
       dirty={entries !== openingEntries}
       disabled={(!isEdit && !sectionId) || !validMonths}
@@ -187,7 +187,7 @@ export function RulesPage() {
     { label: t("rules.category"), value: t(`common:sampleCategoryFull.${rule.category}`, { defaultValue: rule.category }) },
     { label: t("register.item"), value: rule.itemId === null ? t("rules.allItemsInCategory") : (itemNames.get(rule.itemId) ?? `#${rule.itemId}`) },
     { label: t("rules.basis"), value: t(`rules.bases.${rule.basis}`) },
-    { label: t("rules.months"), value: String(rule.months) }
+    { label: t("rules.months"), value: t("rules.monthsValue", { count: rule.months }) }
   ];
 
   return (
@@ -273,7 +273,14 @@ export function RulesPage() {
                 key: "months",
                 label: t("rules.months"),
                 numeric: true,
-                sortable: true
+                nowrap: true,
+                sortable: true,
+                sortValue: (row) => row.months,
+                render: (row) => (
+                  <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>
+                    {t("rules.monthsValue", { count: row.months })}
+                  </Box>
+                )
               },
               {
                 key: "isActive",

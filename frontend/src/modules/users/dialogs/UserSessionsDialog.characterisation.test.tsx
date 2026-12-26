@@ -85,10 +85,10 @@ describe("UserSessionsDialog characterization", () => {
 
     const r2 = within(rows[1]).getAllByRole("cell");
     expect(r2[0].textContent).toMatch(/03 Jan 2026/);
-    expect(r2[1].textContent).toBe("-");
-    expect(r2[2].textContent).toBe("-");
+    expect(r2[1].textContent).toBe("—");
+    expect(r2[2].textContent).toBe("—");
     expect(r2[3].textContent).toBe("Second factor: No");
-    expect(r2[4].textContent).toBe("-");
+    expect(r2[4].textContent).toBe("—");
     expect(r2[5].textContent).toMatch(/10 Jan 2026/);
 
     expect(

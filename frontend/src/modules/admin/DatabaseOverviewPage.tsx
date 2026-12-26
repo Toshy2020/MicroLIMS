@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Box, Paper, Stack, Typography } from "@mui/material";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
@@ -48,24 +48,31 @@ export function DatabaseOverviewPage() {
   const [overview, setOverview] = useState<DatabaseOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadRequest = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(() => {
+    const request = ++loadRequest.current;
+    setLoading(true);
+    setError(null);
     DatabaseOverviewService.get()
       .then((data) => {
-        if (!cancelled) setOverview(data);
+        if (request === loadRequest.current) setOverview(data);
       })
       .catch((err: unknown) => {
         const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-        if (!cancelled) setError(message ?? tl("dbOverview.loadError"));
+        if (request === loadRequest.current) setError(message ?? tl("dbOverview.loadError"));
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (request === loadRequest.current) setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    load();
+    return () => {
+      loadRequest.current += 1;
+    };
+  }, [load]);
 
   const tableColumns: DetailColumn<DatabaseOverview["topTables"][number]>[] = [
     { key: "table", label: t("dbOverview.table"), render: (tbl) => `${tbl.schema}.${tbl.name}` },
@@ -77,7 +84,7 @@ export function DatabaseOverviewPage() {
     <>
       <PageHeader title={t("dbOverview.title")} subtitle={t("dbOverview.subtitle")} />
 
-      {error && <LoadErrorAlert message={error} />}
+      {error && <LoadErrorAlert message={error} onRetry={load} />}
       {loading && <TableSkeleton rows={6} cols={3} />}
 
       {overview && (

@@ -3,8 +3,8 @@ import { useReportDownload } from "../../services/useReportDownload";
 import { saveServerDownload } from "../../services/serverDownload";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Checkbox, Chip, CircularProgress, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper,
-  Select, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography, useTheme
+  Alert, Box, Button, Checkbox, CircularProgress, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper,
+  Select, Stack, Tab, Tabs, TextField, Tooltip, Typography, useMediaQuery, useTheme
 } from "@mui/material";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import ImageIcon from "@mui/icons-material/Image";
@@ -37,14 +37,16 @@ import {
   AppliedLimit, CHART_KINDS, CapabilityBasis, ChartKind, ControlChartCriteria, ControlChartPoint, ControlChartResult,
   ControlChartSettings, DEFAULT_SETTINGS, LimitMethod, LimitReviewResult, LimitRounding, ReportFormat, ReportItem, RULE_LABELS
 } from "../../types/controlChartTypes";
-import { SpcChart, SpcChartOptions, fmt } from "./SpcCharts";
+import { SpcCaptureKeySvg, SpcChart, SpcChartOptions, SpcUnifiedKey, buildChartKeyModel, fmt, useSpcColors } from "./SpcCharts";
 import { ChartValues, PlotKind, RecordLink, useChartSummary } from "./ChartTables";
 import { SettingsSection } from "./SettingsSection";
 import { ChartWithTable } from "../../../../components/ChartWithTable";
 import { SectionTitle } from "../../../../components/SectionTitle";
-import { StatusBadge } from "../../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../../components/StatusBadge";
+import { DetailTable, type DetailColumn } from "../../../../components/lab/DetailTable";
 import { ApplyCandidate, ApplyLimitsDialog } from "./ApplyLimitsDialog";
 import { ReportBuilderDrawer } from "./ReportBuilderDrawer";
+import { withUnit } from "../../../../utils/reportedValue";
 import { formatDateTimeWithTimeZone, formatUtcDateTime } from "../../../../utils/formatDate";
 import { useTranslation } from "../../../../i18n";
 import type { StatusTone } from "../../../../theme/statusTokens";
@@ -142,14 +144,35 @@ let persistedReportItems: ReportItem[] = readStored<ReportItem[]>(REPORT_KEY) ??
 
 const chartLabel = (kind: ChartKind) => CHART_KINDS.find((k) => k.value === kind)?.label ?? kind;
 
+function ImrSharedKey({ result, options, width, compact = false }: {
+  result: ControlChartResult; options: SpcChartOptions; width?: number; compact?: boolean;
+}) {
+  const c = useSpcColors();
+  const model = useMemo(
+    () => buildChartKeyModel(["individuals", "movingRange"], result, options),
+    [result, options]
+  );
+  return width
+    ? <SpcCaptureKeySvg model={model} width={width} c={c} />
+    : <SpcUnifiedKey model={model} c={c} compact={compact} />;
+}
+
 function ChartBody({ kind, result, options, width, onPointClick }: {
   kind: ChartKind; result: ControlChartResult; options: SpcChartOptions; width?: number; onPointClick?: (p: ControlChartPoint) => void;
 }) {
+  const { t } = useTranslation("reports");
   if (kind === "imr") {
     return (
       <>
-        <SpcChart kind="individuals" result={result} options={options} height={340} width={width} onPointClick={onPointClick} />
-        <SpcChart kind="movingRange" result={result} options={options} height={220} width={width} onPointClick={onPointClick} />
+        <SpcChart
+          kind="individuals" result={result} options={options} height={340} width={width}
+          hideKey svgTitle={t("controlChart.spc.titleIndividuals")} onPointClick={onPointClick}
+        />
+        <SpcChart
+          kind="movingRange" result={result} options={options} height={240} width={width}
+          hideKey svgTitle={t("controlChart.spc.titleMovingRange")} onPointClick={onPointClick}
+        />
+        <ImrSharedKey result={result} options={options} width={width} />
       </>
     );
   }
@@ -232,6 +255,7 @@ export function ControlChartTab() {
   const { t } = useTranslation("reports");
   const { download, busy: downloading, activeKey } = useReportDownload(t("controlChart.errors.exportFailed"));
   const theme = useTheme();
+  const isCompact = useMediaQuery(theme.breakpoints.down("sm"));
   const canManageLimits = useHasPermission(PERMISSIONS.MASTER_DATA_MANAGE);
 
   const [testCodes, setTestCodes] = useState<TestCodeOption[]>([]);
@@ -427,7 +451,7 @@ export function ControlChartTab() {
   });
 
   const exportPng = async () => {
-    if (!chart) return;
+    if (!chart || chart.points.length === 0) return;
     try {
       const url = await captureChart(chart, chartKind);
       const a = document.createElement("a");
@@ -579,9 +603,68 @@ export function ControlChartTab() {
   const cap = stats?.capability;
   const flaggedPoints = chart?.points.filter((p) => p.rules.length > 0) ?? [];
 
-  const toneSx = (tone: StatusTone) => ({
-    color: theme.custom.status[tone].text, bgcolor: theme.custom.status[tone].bg, borderColor: theme.custom.status[tone].border
-  });
+  const reviewEntries = review
+    ? review.rows.flatMap((r) => {
+      const lines = r.limitTargets.length ? r.limitTargets : [null];
+      return lines.map((tItem) => ({ r, tItem, key: tItem ? `${tItem.kind}:${tItem.configurationId}` : `none:${r.subjectName}` }));
+    })
+    : [];
+  const reviewDelta = (a: number | null, b: number | null) => (a != null && b != null ? fmt(a - b) : "—");
+  const reviewColumns: DetailColumn<typeof reviewEntries[number]>[] = [
+    ...(canApply(reviewSource) ? [{
+      key: "select",
+      label: t("controlChart.review.select"),
+      hiddenLabel: true,
+      render: ({ r, tItem, key }: typeof reviewEntries[number]) => {
+        const selectable = !!tItem && r.proposedAction != null && r.proposedAlert != null;
+        return (
+          <Checkbox size="small" disabled={!selectable || !canManageLimits} checked={selected.has(key)}
+            slotProps={{ input: { "aria-label": t("controlChart.review.selectLocationAria", { subject: r.subjectName }) } }}
+            onChange={(e) => setSelected((s) => {
+              const next = new Set(s);
+              if (e.target.checked) next.add(key); else next.delete(key);
+              return next;
+            })} />
+        );
+      }
+    }] : []),
+    {
+      key: "location",
+      label: t("controlChart.review.location"),
+      rowHeader: true,
+      render: ({ r, tItem }) => (
+        <Box>
+          <Button size="small" sx={{ p: 0, minHeight: 24, minWidth: 0, textTransform: "none", fontWeight: 600 }}
+            onClick={() => { setCriteria((c) => ({ ...c, subjectName: r.subjectName })); setView("chart"); }}>
+            {r.subjectName}
+          </Button>
+          {tItem?.detail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{tItem.detail}</Typography>}
+        </Box>
+      )
+    },
+    { key: "config", label: t("controlChart.review.configuration"), render: ({ tItem }) => (tItem ? (tItem.testType ?? tItem.testCode) : t("controlChart.review.notConfigured")) },
+    {
+      key: "n",
+      label: "n",
+      numeric: true,
+      render: ({ r }) => (
+        <Box component="span" sx={{ color: r.belowMinimumPoints ? "error.main" : undefined, fontWeight: r.belowMinimumPoints ? 700 : undefined }}>
+          {r.count}
+        </Box>
+      )
+    },
+    { key: "mean", label: t("controlChart.review.mean"), numeric: true, render: ({ r }) => fmt(r.mean) },
+    { key: "sd", label: "SD", numeric: true, render: ({ r }) => fmt(r.standardDeviation) },
+    { key: "sigma", label: t("controlChart.review.sigmaUsed"), numeric: true, render: ({ r }) => fmt(r.sigmaUsed) },
+    { key: "newAlert", label: t("controlChart.review.newAlert"), numeric: true, render: ({ r, tItem }) => <Box component="span" sx={{ fontWeight: 700 }}>{r.proposedAlert != null ? withUnit(fmt(r.proposedAlert), tItem?.unit || review?.unit) : "—"}</Box> },
+    { key: "newAction", label: t("controlChart.review.newAction"), numeric: true, render: ({ r, tItem }) => <Box component="span" sx={{ fontWeight: 700 }}>{r.proposedAction != null ? withUnit(fmt(r.proposedAction), tItem?.unit || review?.unit) : "—"}</Box> },
+    { key: "curAlert", label: t("controlChart.review.currentAlert"), numeric: true, render: ({ r, tItem }) => (tItem?.alertLimit ? withUnit(tItem.alertLimit, tItem.unit || review?.unit) : r.currentAlert != null ? withUnit(fmt(r.currentAlert), tItem?.unit || review?.unit) : "—") },
+    { key: "curAction", label: t("controlChart.review.currentAction"), numeric: true, render: ({ r, tItem }) => (tItem?.actionLimit ? withUnit(tItem.actionLimit, tItem.unit || review?.unit) : r.currentAction != null ? withUnit(fmt(r.currentAction), tItem?.unit || review?.unit) : "—") },
+    { key: "deltaAlert", label: t("controlChart.review.deltaAlert"), numeric: true, render: ({ r }) => reviewDelta(r.proposedAlert, r.currentAlert) },
+    { key: "deltaAction", label: t("controlChart.review.deltaAction"), numeric: true, render: ({ r }) => reviewDelta(r.proposedAction, r.currentAction) },
+    { key: "cpk", label: "Cpk", numeric: true, render: ({ r }) => <ToneBadge tone={capabilityTone(r.cpk)} label={fmt(r.cpk)} /> },
+    { key: "flagged", label: t("controlChart.review.flagged"), numeric: true, render: ({ r }) => <Box component="span" sx={{ color: r.flaggedPoints ? "error.main" : undefined }}>{r.flaggedPoints}</Box> }
+  ];
 
   const statRow = (label: string, value: string, hint?: string) => (
     <Stack direction="row" sx={{ py: 0.4, justifyContent: "space-between" }}>
@@ -762,7 +845,13 @@ export function ControlChartTab() {
                       {t("controlChart.actions.addToReport")}
                     </Button>
                   </span></Tooltip>
-                  <Tooltip title={t("controlChart.actions.downloadPngTooltip")}><span><Button size="small" aria-label={t("controlChart.actions.downloadPngTooltip")} disabled={!!offscreen} onClick={exportPng}><ImageIcon fontSize="small" /></Button></span></Tooltip>
+                  <Tooltip title={!chart.points.length ? t("controlChart.actions.downloadPngNoPoints") : t("controlChart.actions.downloadPngTooltip")}>
+                    <Box component="span" sx={{ display: "inline-flex" }}>
+                      <GatedAction action="downloadPng" notice={false} availability={blockedBy(!chart.points.length ? t("controlChart.actions.downloadPngNoPoints") : null)}>
+                        <Button size="small" aria-label={t("controlChart.actions.downloadPngTooltip")} disabled={!!offscreen} onClick={exportPng}><ImageIcon fontSize="small" /></Button>
+                      </GatedAction>
+                    </Box>
+                  </Tooltip>
                   <Tooltip title={t("controlChart.actions.downloadCsvTooltip")}><span><Button size="small" aria-label={t("controlChart.actions.downloadCsvTooltip")} disabled={downloading} onClick={exportPointsCsv}>{activeKey === "pointsCsv" ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon fontSize="small" />}</Button></span></Tooltip>
                 </Stack>
               </Stack>
@@ -801,10 +890,14 @@ export function ControlChartTab() {
                         chartLabel={t("controlChart.plotLabel", { chart: name, test: chart.testDisplayName, subject: chart.subjectName })}
                         table={<ChartValues kind={kind} result={chart} label={name} onOpenRecord={openRecord} />}>
                         <SpcChart kind={kind} result={chart} options={options} onPointClick={handlePointClick}
-                          height={chartKind !== "imr" ? 400 : kind === "individuals" ? 340 : 220} />
+                          hideKey={chartKind === "imr"}
+                          height={chartKind !== "imr" ? 400 : kind === "individuals" ? 340 : 240} />
                       </ChartWithTable>
                     );
                   })}
+                  {chartKind === "imr" && chart.points.length > 0 && (
+                    <ImrSharedKey result={chart} options={options} compact={isCompact} />
+                  )}
                 </Stack>
               </Box>
             </Paper>
@@ -859,10 +952,11 @@ export function ControlChartTab() {
                     })}
                   </SectionTitle>
                   <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1, flexWrap: "wrap" }}>
-                    {(["cp", "cpk", "pp", "ppk"] as const).map((k) => (
-                      <Chip key={k} size="small" variant="outlined" sx={toneSx(capabilityTone(cap?.[k] ?? null))}
-                        label={`${k === "cp" ? "Cp" : k === "cpk" ? "Cpk" : k === "pp" ? "Pp" : "Ppk"} ${fmt(cap?.[k] ?? null)}`} />
-                    ))}
+                    {(["cp", "cpk", "pp", "ppk"] as const).map((k) => {
+                      const val = cap?.[k] ?? null;
+                      const labelText = `${k === "cp" ? "Cp" : k === "cpk" ? "Cpk" : k === "pp" ? "Pp" : "Ppk"} ${fmt(val)}`;
+                      return <ToneBadge key={k} tone={capabilityTone(val)} label={labelText} />;
+                    })}
                   </Stack>
                   {statRow(t("controlChart.stats.cpuCpl"), `${fmt(cap?.cpu)} / ${fmt(cap?.cpl)}`)}
                   {statRow(t("controlChart.stats.observedOutside"), cap?.observedPercentOutside != null ? `${fmt(cap.observedPercentOutside)} %` : "—")}
@@ -877,21 +971,17 @@ export function ControlChartTab() {
             {flaggedPoints.length > 0 && (
               <Paper sx={{ p: 2 }}>
                 <SectionTitle level={3} flush>{t("controlChart.flagged.title")}</SectionTitle>
-                <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label={t("controlChart.flagged.title")}>
-                <Table size="small">
-                  <TableHead><TableRow><TableCell>{t("controlChart.flagged.date")}</TableCell><TableCell>{t("controlChart.flagged.reference")}</TableCell><TableCell align="right">{t("controlChart.flagged.result")}</TableCell><TableCell>{t("controlChart.flagged.failedTests")}</TableCell></TableRow></TableHead>
-                  <TableBody>
-                    {flaggedPoints.map((p) => (
-                      <TableRow key={p.recordId} hover sx={{ cursor: "pointer" }} onClick={() => handlePointClick(p)}>
-                        <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDateTimeWithTimeZone(p.date)}</TableCell>
-                        <TableCell><RecordLink reference={p.referenceNumber} onOpen={() => handlePointClick(p)} /></TableCell>
-                        <TableCell align="right">{p.reportedValue}</TableCell>
-                        <TableCell>{p.rules.map((r) => `${r}: ${t(`controlChart.rules.${r}`)}`).join("; ")}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                </Box>
+                <DetailTable
+                  label={t("controlChart.flagged.title")}
+                  rows={flaggedPoints}
+                  getRowId={(p) => p.recordId}
+                  columns={[
+                    { key: "date", label: t("controlChart.flagged.date"), render: (p) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatDateTimeWithTimeZone(p.date)}</Box> },
+                    { key: "reference", label: t("controlChart.flagged.reference"), rowHeader: true, render: (p) => <RecordLink reference={p.referenceNumber} onOpen={() => handlePointClick(p)} /> },
+                    { key: "result", label: t("controlChart.flagged.result"), numeric: true, render: (p) => p.reportedValue },
+                    { key: "failedTests", label: t("controlChart.flagged.failedTests"), render: (p) => p.rules.map((r) => `${r}: ${t(`controlChart.rules.${r}`)}`).join("; ") }
+                  ]}
+                />
               </Paper>
             )}
           </Stack>
@@ -939,73 +1029,8 @@ export function ControlChartTab() {
                 )}
               </Stack>
             </Stack>
-            <Box sx={{ overflowX: "auto", opacity: loading ? 0.5 : 1 }} tabIndex={0} role="region" aria-label={t("controlChart.tabs.review")}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    {canApply(reviewSource) && <TableCell padding="checkbox" />}
-                    <TableCell>{t("controlChart.review.location")}</TableCell>
-                    <TableCell>{t("controlChart.review.configuration")}</TableCell>
-                    <TableCell align="right">n</TableCell>
-                    <TableCell align="right">{t("controlChart.review.mean")}</TableCell>
-                    <TableCell align="right">SD</TableCell>
-                    <TableCell align="right">{t("controlChart.review.sigmaUsed")}</TableCell>
-                    <TableCell align="right" sx={{ bgcolor: theme.custom.status.inconclusive.bg }}>{t("controlChart.review.newAlert")}</TableCell>
-                    <TableCell align="right" sx={{ bgcolor: theme.custom.status.inconclusive.bg }}>{t("controlChart.review.newAction")}</TableCell>
-                    <TableCell align="right">{t("controlChart.review.currentAlert")}</TableCell>
-                    <TableCell align="right">{t("controlChart.review.currentAction")}</TableCell>
-                    <TableCell align="right">{t("controlChart.review.deltaAlert")}</TableCell>
-                    <TableCell align="right">{t("controlChart.review.deltaAction")}</TableCell>
-                    <TableCell align="right">Cpk</TableCell>
-                    <TableCell align="right">{t("controlChart.review.flagged")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {review.rows.flatMap((r) => {
-                    const lines = r.limitTargets.length ? r.limitTargets : [null];
-                    return lines.map((tItem) => {
-                      const key = tItem ? `${tItem.kind}:${tItem.configurationId}` : `none:${r.subjectName}`;
-                      const delta = (a: number | null, b: number | null) => (a != null && b != null ? fmt(a - b) : "—");
-                      const selectable = !!tItem && r.proposedAction != null && r.proposedAlert != null;
-                      return (
-                        <TableRow key={key} hover>
-                          {canApply(reviewSource) && (
-                            <TableCell padding="checkbox">
-                              <Checkbox size="small" disabled={!selectable || !canManageLimits} checked={selected.has(key)}
-                                slotProps={{ input: { "aria-label": t("controlChart.review.selectLocationAria", { subject: r.subjectName }) } }}
-                                onChange={(e) => setSelected((s) => {
-                                  const next = new Set(s);
-                                  if (e.target.checked) next.add(key); else next.delete(key);
-                                  return next;
-                                })} />
-                            </TableCell>
-                          )}
-                          <TableCell>
-                            <Button size="small" sx={{ p: 0, minHeight: 24, minWidth: 0, textTransform: "none", fontWeight: 600 }}
-                              onClick={() => { setCriteria((c) => ({ ...c, subjectName: r.subjectName })); setView("chart"); }}>
-                              {r.subjectName}
-                            </Button>
-                            {tItem?.detail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{tItem.detail}</Typography>}
-                          </TableCell>
-                          <TableCell sx={{ fontSize: 12 }}>{tItem ? (tItem.testType ?? tItem.testCode) : t("controlChart.review.notConfigured")}</TableCell>
-                          <TableCell align="right" sx={{ color: r.belowMinimumPoints ? "error.main" : undefined, fontWeight: r.belowMinimumPoints ? 700 : undefined }}>{r.count}</TableCell>
-                          <TableCell align="right">{fmt(r.mean)}</TableCell>
-                          <TableCell align="right">{fmt(r.standardDeviation)}</TableCell>
-                          <TableCell align="right">{fmt(r.sigmaUsed)}</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700 }}>{fmt(r.proposedAlert)}</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700 }}>{fmt(r.proposedAction)}</TableCell>
-                          <TableCell align="right">{tItem?.alertLimit || fmt(r.currentAlert)}</TableCell>
-                          <TableCell align="right">{tItem?.actionLimit || fmt(r.currentAction)}</TableCell>
-                          <TableCell align="right">{delta(r.proposedAlert, r.currentAlert)}</TableCell>
-                          <TableCell align="right">{delta(r.proposedAction, r.currentAction)}</TableCell>
-                          <TableCell align="right"><Chip size="small" variant="outlined" sx={toneSx(capabilityTone(r.cpk))} label={fmt(r.cpk)} /></TableCell>
-                          <TableCell align="right" sx={{ color: r.flaggedPoints ? "error.main" : undefined }}>{r.flaggedPoints}</TableCell>
-                        </TableRow>
-                      );
-                    });
-                  })}
-                </TableBody>
-              </Table>
+            <Box sx={{ opacity: loading ? 0.5 : 1 }}>
+              <DetailTable label={t("controlChart.tabs.review")} rows={reviewEntries} getRowId={(e) => e.key} columns={reviewColumns} />
             </Box>
             <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
               {t("controlChart.review.footnote")}
@@ -1024,31 +1049,20 @@ export function ControlChartTab() {
             {events.length === 0 ? (
               <Alert severity="success">{t("controlChart.events.empty")}</Alert>
             ) : (
-              <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label={t("controlChart.tabs.events")}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t("controlChart.events.dateEntered")}</TableCell><TableCell>{t("controlChart.events.reference")}</TableCell><TableCell>{t("controlChart.events.itemLocation")}</TableCell>
-                      <TableCell>{t("controlChart.events.test")}</TableCell><TableCell>{t("controlChart.events.result")}</TableCell><TableCell>{t("controlChart.events.enteredBy")}</TableCell><TableCell>{t("controlChart.events.status")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {events.map((ev) => (
-                      <TableRow key={ev.id} hover sx={{ cursor: "pointer" }} onClick={() => openRecord(ev.id)}>
-                        <TableCell>{formatUtcDateTime(ev.resultEnteredAt)}</TableCell>
-                        <TableCell><RecordLink reference={ev.referenceNumber} onOpen={() => openRecord(ev.id)} /></TableCell>
-                        <TableCell>{ev.subjectName}{ev.subjectDetail ? ` (${ev.subjectDetail})` : ""}</TableCell>
-                        <TableCell>{ev.testDisplayName}</TableCell>
-                        <TableCell sx={{ color: theme.custom.status.detected.text, fontWeight: 700 }}>{ev.reportedValue}</TableCell>
-                        <TableCell>{ev.resultEnteredByName}</TableCell>
-                        <TableCell>
-                          <StatusBadge status={ev.approvalStatus} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Box>
+              <DetailTable
+                label={t("controlChart.tabs.events")}
+                rows={events}
+                getRowId={(ev) => ev.id}
+                columns={[
+                  { key: "dateEntered", label: t("controlChart.events.dateEntered"), render: (ev) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatUtcDateTime(ev.resultEnteredAt)}</Box> },
+                  { key: "reference", label: t("controlChart.events.reference"), rowHeader: true, render: (ev) => <RecordLink reference={ev.referenceNumber} onOpen={() => openRecord(ev.id)} /> },
+                  { key: "itemLocation", label: t("controlChart.events.itemLocation"), render: (ev) => `${ev.subjectName}${ev.subjectDetail ? ` (${ev.subjectDetail})` : ""}` },
+                  { key: "test", label: t("controlChart.events.test"), render: (ev) => ev.testDisplayName },
+                  { key: "result", label: t("controlChart.events.result"), render: (ev) => <Box component="span" sx={{ color: theme.custom.status.detected.text, fontWeight: 700 }}>{ev.reportedValue}</Box> },
+                  { key: "enteredBy", label: t("controlChart.events.enteredBy"), render: (ev) => ev.resultEnteredByName },
+                  { key: "status", label: t("controlChart.events.status"), render: (ev) => <StatusBadge status={ev.approvalStatus} /> }
+                ]}
+              />
             )}
           </Paper>
         )}

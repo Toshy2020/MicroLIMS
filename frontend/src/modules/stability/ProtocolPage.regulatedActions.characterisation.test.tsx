@@ -306,7 +306,7 @@ it("GMP RISK (pinned): protocol approve and return enforce same-actor SoD via st
 
   // Same-actor return refusal (12 === 12) kept 60s with untrimmed input kept
   await user.click(screen.getByRole("button", { name: "Return for changes" }));
-  const retDlg = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retDlg = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 for changes" }));
   await user.type(retDlg.getByLabelText(/^Reason/i), "  Add 12M time point");
   await user.click(retDlg.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
@@ -333,7 +333,7 @@ it("GMP RISK (pinned): protocol approve and return enforce same-actor SoD via st
   const netIndep = installAdapter(staleAuthored);
   renderPage(["Stability.View", "Stability.Approve"], 99);
   await user.click(await screen.findByRole("button", { name: "Return for changes" }));
-  const retIndep = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retIndep = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 for changes" }));
   await user.type(retIndep.getByLabelText(/^Reason/i), "  Add 12M time point");
   await user.click(retIndep.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(1));
@@ -616,7 +616,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   await openTab(user, "Amendments and signatures");
   // Edit existing draft amendment 9 (ProtocolPage.tsx:234) -> PUT only, refreshes server version & reason
   await user.click(screen.getByRole("button", { name: "Edit amendment" }));
-  const editAmendDlg = within(await screen.findByRole("dialog", { name: "Edit amendment" }));
+  const editAmendDlg = within(await screen.findByRole("dialog", { name: "Edit amendment 2 · STB-2036-042" }));
   await user.selectOptions(editAmendDlg.getByRole("combobox", { name: "Change" }), "discontinueConditions");
   await user.click(editAmendDlg.getByRole("button", { name: "Save amendment" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
@@ -631,7 +631,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   const editedAmend9: Amendment = { ...amend9Draft, reason: "Server updated amendment 9", version: 8 };
   net.setDetail({ ...withAmendments, amendments: [approvedLimitAmend, editedAmend9, amend10Authored] });
   net.pending[0].resolve(200, { data: editedAmend9 });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit amendment" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit amendment 2 · STB-2036-042" })).toBeNull());
   expect(await screen.findByText("Server updated amendment 9")).toBeTruthy();
 
   // Author amendment 9 (version 8): signed 400 refusal kept 60s -> retry -> 200 preserving authoredByUserId: 12
@@ -707,7 +707,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   await user.click(sigApp.getByRole("button", { name: "Cancel" }));
 
   await user.click(within(row10).getByRole("button", { name: "Return for changes" }));
-  const retSelf = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retSelf = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 · amendment 3 for changes" }));
   await user.type(retSelf.getByLabelText(/^Reason/i), "  Clarify justification");
   await user.click(retSelf.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(net.requests).toHaveLength(5));
@@ -754,7 +754,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
 
   const indepRow9 = await screen.findByRole("row", { name: /2 Server updated amendment 9/i });
   await user.click(within(indepRow9).getByRole("button", { name: "Return for changes" }));
-  const retIndep = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retIndep = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 · amendment 2 for changes" }));
   await user.type(retIndep.getByLabelText(/^Reason/i), "  Clarify justification");
   await user.click(retIndep.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(2));

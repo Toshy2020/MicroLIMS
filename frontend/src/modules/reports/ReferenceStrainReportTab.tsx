@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Box, Stack } from "@mui/material";
+import { useEffect, useId, useRef, useState } from "react";
+import { Box, Collapse, Paper, Stack } from "@mui/material";
+import { FilterHeader } from "./components/FilterHeader";
 import { ReferenceStrainFilterPanel } from "./components/ReferenceStrainFilterPanel";
 import { ReferenceStrainResultsTable } from "./components/ReferenceStrainResultsTable";
 import { ReferenceStrainReportService } from "./services/ReferenceStrainReportService";
@@ -22,6 +23,19 @@ function baseParams(): ReferenceStrainSearchParams {
   };
 }
 
+function countStrainFilters(draft: ReferenceStrainSearchParams): number {
+  return [
+    draft.search,
+    draft.organismId,
+    draft.approvalStatus,
+    draft.isDestroyed !== undefined,
+    draft.receiptFromDate,
+    draft.receiptToDate,
+    draft.usageFromDate,
+    draft.usageToDate
+  ].filter(Boolean).length;
+}
+
 const search = (params: ReferenceStrainSearchParams, signal: AbortSignal) => ReferenceStrainReportService.search(params, signal);
 
 export function ReferenceStrainReportTab() {
@@ -32,6 +46,8 @@ export function ReferenceStrainReportTab() {
   const [filterOptionsFailed, setFilterOptionsFailed] = useState(false);
   const [draft, setDraft] = useState<ReferenceStrainSearchParams>(baseParams());
   const [applied, setApplied] = useState<ReferenceStrainSearchParams>(baseParams());
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersId = useId();
   const { data: results, loading, failed } = useSearchAnswer(applied, search);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,22 +67,35 @@ export function ReferenceStrainReportTab() {
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
-      <Stack spacing={2} sx={{ minWidth: 0 }}>
-        {filterOptionsFailed && (
-          <LoadErrorAlert message={t("referenceStrain.errors.loadFilterOptions")} />
-        )}
-        <ReferenceStrainFilterPanel
-          filterOptions={filterOptions}
-          draft={draft}
-          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-          onSearch={handleSearch}
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Paper sx={{ p: 1.5 }}>
+        <FilterHeader
+          title={t("referenceStrain.filters.title")}
+          resetLabel={t("referenceStrain.filters.reset")}
+          open={filtersOpen}
+          activeCount={countStrainFilters(draft)}
+          controlsId={filtersId}
+          onToggle={() => setFiltersOpen((o) => !o)}
           onReset={handleReset}
-          searchInputRef={searchInputRef}
         />
-      </Stack>
+        <Collapse in={filtersOpen} id={filtersId}>
+          <Stack spacing={1.25} sx={{ mt: 1.25, minWidth: 0 }}>
+            {filterOptionsFailed && (
+              <LoadErrorAlert message={t("referenceStrain.errors.loadFilterOptions")} />
+            )}
+            <ReferenceStrainFilterPanel
+              filterOptions={filterOptions}
+              draft={draft}
+              onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+              onSearch={handleSearch}
+              onReset={handleReset}
+              searchInputRef={searchInputRef}
+            />
+          </Stack>
+        </Collapse>
+      </Paper>
 
-      <Box>
+      <Box sx={{ minWidth: 0 }}>
         <ReferenceStrainResultsTable
           results={results}
           loading={loading}
@@ -77,6 +106,6 @@ export function ReferenceStrainReportTab() {
           onClearFilters={handleReset}
         />
       </Box>
-    </Box>
+    </Stack>
   );
 }

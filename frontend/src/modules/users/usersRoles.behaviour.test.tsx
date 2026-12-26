@@ -74,8 +74,8 @@ function renderAt(page: ReactElement, permissions: string[] = ["Users.Manage"], 
 }
 
 describe.each([
-  { name: "Re-link", trigger: "Re-link company account for janalyst", role: "dialog" as const, title: "Re-link company account", submit: "Re-link" },
-  { name: "Reset second factor", trigger: "Reset second factor for janalyst", role: "alertdialog" as const, title: "Reset second factor", submit: "Reset second factor" }
+  { name: "Re-link", trigger: "Re-link company account for janalyst", role: "dialog" as const, title: "Re-link company account: janalyst", submit: "Re-link" },
+  { name: "Reset second factor", trigger: "Reset second factor for janalyst", role: "alertdialog" as const, title: "Reset second factor: janalyst", submit: "Reset second factor" }
 ])("$name dialog", ({ trigger, role: dialogRole, title, submit }) => {
   const open = async () => {
     const user = userEvent.setup();
@@ -153,7 +153,7 @@ describe("member lists need Users.Manage", () => {
     expect(screen.queryByText("No users currently hold this role.")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Delete Role" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Role" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete role: Custom QC" });
     expect(dialog.textContent).not.toContain("assigned");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

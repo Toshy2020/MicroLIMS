@@ -134,7 +134,7 @@ describe("error monitoring page", () => {
     expect(critical?.querySelector("svg")).toBeTruthy();
     expect(critical?.getAttribute("data-status-tone")).not.toBe(error?.getAttribute("data-status-tone"));
     expect(critical?.querySelector("svg")?.innerHTML).not.toBe(error?.querySelector("svg")?.innerHTML);
-    expect(within(table).getAllByText("Open")[0].closest("[data-status-tone]")).toBeTruthy();
+    expect(within(table).getAllByText("Open")[0].closest("[data-status-tone]")?.getAttribute("data-status-tone")).toBe("action");
   });
 
   it("shows a failed load as an error with Retry, never as an empty list", async () => {

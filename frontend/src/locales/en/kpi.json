@@ -62,6 +62,8 @@
     "stageSummary_other": "{{count}} stages: median and 90th percentile, in {{unit}}.",
     "trendChart": "{{name}}: trend by month",
     "stageChart": "{{name}}: median and P90 by stage",
+    "stageMedianKey": "Median",
+    "stageP90Key": "P90",
     "plottedValues": "{{name}}: plotted values",
     "columns": {
       "month": "Month",
@@ -135,6 +137,8 @@
     },
     "needsConfigurationOnly": "Needs configuration only",
     "showTestsFor": "Show tests for {{name}}",
+    "showTests": "Show tests",
+    "hideTests": "Hide tests",
     "draftCount_one": "{{count}} draft",
     "draftCount_other": "{{count}} drafts",
     "history": "History",

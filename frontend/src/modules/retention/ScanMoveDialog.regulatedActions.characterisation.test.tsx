@@ -256,8 +256,9 @@ it("put-away via RetainedSamplesPage sends exact POST with If-Match, keeps 60s r
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() =>
     expect((dialog.getByLabelText(/Or select destination location/i) as HTMLSelectElement).options.length).toBeGreaterThan(1)
   );
@@ -306,8 +307,9 @@ it("take-out via RetainedSamplesPage sends exact POST with If-Match, keeps 60s r
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() => {
     expect(net.gets).toContain("/retention/locations");
     expect(net.gets).toContain("/org/my-sections");
@@ -355,8 +357,9 @@ it("return via RetainedSamplesPage sends exact POST with If-Match, checks retry 
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { unmount } = renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const returnDlg = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const returnDlg = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() => {
     expect(net.gets).toContain("/retention/locations");
     expect(net.gets).toContain("/org/my-sections");
@@ -435,8 +438,9 @@ it("transfer via RetainedSamplesPage sends exact POST with If-Match, checks retr
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await user.selectOptions(dialog.getByLabelText(/Custody movement/i), "Transferred");
   await waitFor(() => expect((dialog.getByLabelText(/Destination laboratory/i) as HTMLSelectElement).options.length).toBeGreaterThan(1));
   await user.selectOptions(dialog.getByLabelText(/Destination laboratory/i), "3");

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Box, Button, Chip, Drawer, IconButton,
+  Box, Button, Drawer, IconButton,
   TablePagination, TextField, Typography
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -8,9 +8,8 @@ import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
-import { ToneBadge } from "../../components/StatusBadge";
+import { MetaBadge, StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, FormDialog, type DetailColumn } from "../../components/lab";
-import type { StatusTone } from "../../theme/statusTokens";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { getErrorMessage } from "../../utils/errorMessage";
@@ -19,17 +18,10 @@ import { BackgroundJobRun, BackgroundJobRunPage, BackgroundJobService, Backgroun
 
 const tl = (key: string, options?: Record<string, unknown>): string => i18n.t(key, { ns: "admin", ...options });
 
-const OUTCOME_TONE: Record<BackgroundJobRun["outcome"], StatusTone> = {
-  Succeeded: "notDetected",
-  Failed: "detected",
-  Running: "info",
-  Skipped: "pending"
-};
-
 function OutcomeBadge({ run }: { run: BackgroundJobRun | null }) {
   const { t } = useTranslation("admin");
-  if (!run) return <ToneBadge tone="pending" label={t("jobs.noRuns")} />;
-  return <ToneBadge tone={OUTCOME_TONE[run.outcome]} label={run.outcome} />;
+  if (!run) return <Typography component="span" variant="body2" color="text.secondary">{t("jobs.noRuns")}</Typography>;
+  return <StatusBadge status={run.outcome} />;
 }
 
 // Status of the background workers. Housekeeping jobs can be run by hand (with a reason, audited);
@@ -51,6 +43,7 @@ export function JobsPage() {
   const runGuard = useDiscardGuard(reason !== "", () => setRunTarget(null));
 
   const load = useCallback(() => {
+    setError(null);
     BackgroundJobService.list().then(setJobs).catch(() => setError(tl("jobs.loadError")));
   }, []);
   useEffect(load, [load]);
@@ -105,7 +98,7 @@ export function JobsPage() {
       label: t("jobs.type"),
       render: (job) => (
         <Box title={job.classificationReason}>
-          <Chip size="small" variant="outlined" label={job.classification === "Gxp" ? t("jobs.gxpStatusOnly") : t("jobs.housekeeping")} />
+          <MetaBadge label={job.classification === "Gxp" ? t("jobs.gxpStatusOnly") : t("jobs.housekeeping")} />
         </Box>
       )
     },
@@ -119,7 +112,7 @@ export function JobsPage() {
       label: t("jobs.lastRun"),
       render: (job) => (
         <>
-          {job.runningNow ? <ToneBadge tone="info" label={t("jobs.runningNow")} /> : <OutcomeBadge run={job.lastRun} />}
+          {job.runningNow ? <StatusBadge status="Running" label={t("jobs.runningNow")} /> : <OutcomeBadge run={job.lastRun} />}
           {job.lastRun && <Typography variant="caption" sx={{ display: "block" }}>{when(job.lastRun.startedAt)}</Typography>}
         </>
       )
@@ -169,7 +162,7 @@ export function JobsPage() {
     {
       key: "items",
       label: t("jobs.items"),
-      render: (r) => r.itemsProcessed ?? ""
+      render: (r) => r.itemsProcessed ?? "—"
     },
     {
       key: "trigger",
@@ -186,7 +179,7 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />
-      {error && <LoadErrorAlert message={error} sx={{ mb: 2 }} />}
+      {error && <LoadErrorAlert message={error} onRetry={load} sx={{ mb: 2 }} />}
       {!jobs && !error && <LoadingSpinner />}
       {jobs && (
         <DetailTable

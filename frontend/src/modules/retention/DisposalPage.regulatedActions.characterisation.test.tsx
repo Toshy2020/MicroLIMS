@@ -258,11 +258,11 @@ it("create disposal request sends POST without If-Match, stays pending until res
   expect(await screen.findByText("30 Jun 2027")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "New disposal request" }));
   const dialog = within(await screen.findByRole("dialog", { name: "New disposal request" }));
-  expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dialog.getByRole("button", { name: "Create disposal request" })).toHaveProperty("disabled", true);
   await waitFor(() => expect((dialog.getByLabelText(/Laboratory section/i) as HTMLSelectElement).options.length).toBeGreaterThan(1));
   await user.selectOptions(dialog.getByLabelText(/Laboratory section/i), "2");
-  expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  expect(dialog.getByRole("button", { name: "Create disposal request" })).toHaveProperty("disabled", false);
+  await user.click(dialog.getByRole("button", { name: "Create disposal request" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
     method: "post",
@@ -271,7 +271,7 @@ it("create disposal request sends POST without If-Match, stays pending until res
     headers: stdHeaders
   });
   expect(net.requests[0].headers["If-Match"]).toBeUndefined();
-  expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dialog.getByRole("button", { name: "Create disposal request" })).toHaveProperty("disabled", true);
   expect(dialog.getByRole("progressbar")).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "DR-2031-0099" })).toBeNull();
 
@@ -627,7 +627,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   expect(screen.getByText("Disposal approved (server)")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: /^Dispose samples/u }));
-  const dlg = within(await screen.findByRole("dialog", { name: "Dispose sample" }));
+  const dlg = within(await screen.findByRole("dialog", { name: "Dispose sample · DR-2026-0001" }));
 
   await user.type(dlg.getByLabelText(/Scan retained sample label/i), "RS:RS-2026-00010");
   await user.click(dlg.getByRole("button", { name: "Scan" }));
@@ -709,7 +709,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   };
   net.setDetail(closedDetail);
   net.pending[1].resolve(200, { data: closedDetail });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample · DR-2026-0001" })).toBeNull());
   expect(await screen.findByText("02 Jul 2026, 23:59:45 UTC")).toBeTruthy();
   expect(screen.getByText(/All items in this request are disposed or removed/i)).toBeTruthy();
   unmount();
@@ -719,7 +719,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   renderPage();
   await screen.findByRole("heading", { name: "DR-2026-0001" });
   await user.click(screen.getByRole("button", { name: /^Dispose samples/u }));
-  const dlg2 = within(await screen.findByRole("dialog", { name: "Dispose sample" }));
+  const dlg2 = within(await screen.findByRole("dialog", { name: "Dispose sample · DR-2026-0001" }));
   await user.selectOptions(dlg2.getByLabelText(/Or select approved sample/i), "10");
   await user.type(dlg2.getByLabelText(/Disposal method/i), "Autoclave");
   await user.click(dlg2.getByRole("button", { name: "Dispose sample" }));
@@ -733,7 +733,7 @@ it("dispose item enforces method <= 1000 & 60s refusal, supports B1 scan and ret
   expect(dlg2.getByRole("button", { name: "Dispose sample" })).toHaveProperty("disabled", true);
   net2.setDetail(closedDetail);
   net2.pending[0].resolve(200, { data: closedDetail });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dispose sample · DR-2026-0001" })).toBeNull());
   expect(await screen.findByText("02 Jul 2026, 23:59:45 UTC")).toBeTruthy();
 });
 

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { RoleDetailPage } from "./RoleDetailPage";
 import { RoleService, RoleDetail } from "./services/RoleService";
 import { UserService } from "../users/services/UserService";
@@ -19,7 +20,7 @@ vi.mock("./services/RoleService", () => ({
 }));
 vi.mock("../users/services/UserService", () => ({ UserService: { getAll: vi.fn() } }));
 vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => ({ userId: 1, fullName: "Admin One", username: "admin", role: "SystemAdministrator" })
+  useAuth: () => ({ userId: 1, fullName: "Admin One", username: "admin", role: "SystemAdministrator", permissions: ["Users.Manage", "Roles.Manage"] })
 }));
 // A matrix with one toggle is enough to change the role's permissions.
 vi.mock("./components/PermissionMatrix", () => ({
@@ -35,12 +36,14 @@ const role: RoleDetail = {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/roles/9"]}>
-      <Routes>
-        <Route path="/roles/:id" element={<RoleDetailPage />} />
-        <Route path="/roles" element={<div>Roles list</div>} />
-      </Routes>
-    </MemoryRouter>
+    <PinnedLightTheme>
+      <MemoryRouter initialEntries={["/roles/9"]}>
+        <Routes>
+          <Route path="/roles/:id" element={<RoleDetailPage />} />
+          <Route path="/roles" element={<div>Roles list</div>} />
+        </Routes>
+      </MemoryRouter>
+    </PinnedLightTheme>
   );
 }
 
@@ -229,5 +232,24 @@ describe("RoleDetailPage reasons and signatures", () => {
     await waitFor(() => expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Server desc"));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("QC Trainee Post-Save Edit");
     expect(screen.getByRole("status").textContent).toBe("You have unsaved changes.");
+  });
+
+  it("names the role in the delete dialog title and renders disabled assigned users with Inactive StatusBadge", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.getAll).mockResolvedValue([
+      {
+        id: 10, fullName: "Gone User", username: "gone", email: null, roleId: 9,
+        role: { id: 9, name: "QC Trainee", type: "Analyst" }, isActive: false, isLocked: false, lockedUntil: null,
+        mustChangePassword: false, createdAt: "2026-01-01T00:00:00Z", lastLoginAt: null, passwordChangedAt: null
+      }
+    ]);
+    renderPage();
+
+    const inactive = (await screen.findByText("Inactive")).closest("[data-status-tone]") as HTMLElement;
+    expect(inactive.getAttribute("data-status-tone")).toBe("pending");
+    expect(inactive.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
+
+    await user.click(screen.getByRole("button", { name: "Delete Role" }));
+    expect(await screen.findByRole("dialog", { name: "Delete role: QC Trainee" })).toBeTruthy();
   });
 });

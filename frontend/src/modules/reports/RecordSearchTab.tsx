@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Box, Stack } from "@mui/material";
+import { useEffect, useId, useRef, useState } from "react";
+import { Collapse, Divider, Paper, Stack } from "@mui/material";
+import { FilterHeader } from "./components/FilterHeader";
 import { ReportFilterPanel } from "./components/ReportFilterPanel";
 import { ReportResultsTable } from "./components/ReportResultsTable";
 import { QuickReportsTiles } from "./components/QuickReportsTiles";
@@ -8,6 +9,21 @@ import { useSearchAnswer } from "./services/useSearchAnswer";
 import { FilterOptionsResponse, ResultRecordSearchParams, SampleCategory } from "./types/reportingTypes";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { useTranslation } from "../../i18n";
+
+function countRecordSearchFilters(draft: ResultRecordSearchParams): number {
+  return [
+    draft.search,
+    draft.resultKind,
+    draft.category,
+    draft.testCode,
+    draft.resultLevel,
+    draft.sampleStatus,
+    draft.approvalStatus,
+    draft.fromDate,
+    draft.toDate,
+    draft.subjectName
+  ].filter(Boolean).length;
+}
 
 interface RecordSearchTabProps {
   fromDate: string | undefined;
@@ -38,6 +54,8 @@ export function RecordSearchTab({ fromDate, toDate, onAnalyzeTrend, onNavigateTa
   const [filterOptionsFailed, setFilterOptionsFailed] = useState(false);
   const [draft, setDraft] = useState<ResultRecordSearchParams>(baseParams(fromDate, toDate));
   const [applied, setApplied] = useState<ResultRecordSearchParams>(baseParams(fromDate, toDate));
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersId = useId();
   const { data: results, loading, failed } = useSearchAnswer(applied, search);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -79,26 +97,39 @@ export function RecordSearchTab({ fromDate, toDate, onAnalyzeTrend, onNavigateTa
   };
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
-      <Stack spacing={2} sx={{ minWidth: 0 }}>
-        {filterOptionsFailed && (
-          <LoadErrorAlert message={t("search.errors.loadFilterOptions")} />
-        )}
-        <ReportFilterPanel
-          filterOptions={filterOptions}
-          draft={draft}
-          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-          onSearch={handleSearch}
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Paper sx={{ p: 1.5 }}>
+        <FilterHeader
+          title={t("search.filters.title")}
+          resetLabel={t("search.filters.reset")}
+          open={filtersOpen}
+          activeCount={countRecordSearchFilters(draft)}
+          controlsId={filtersId}
+          onToggle={() => setFiltersOpen((o) => !o)}
           onReset={handleReset}
-          searchInputRef={searchInputRef}
         />
-        <QuickReportsTiles
-          onPreset={handlePreset}
-          onCustomReport={handleCustomReport}
-          onMediaGptReport={() => onNavigateTab?.(2)}
-          onReferenceStrainsReport={() => onNavigateTab?.(3)}
-        />
-      </Stack>
+        <Collapse in={filtersOpen} id={filtersId}>
+          <Stack spacing={1.25} sx={{ mt: 1.25, minWidth: 0 }}>
+            {filterOptionsFailed && (
+              <LoadErrorAlert message={t("search.errors.loadFilterOptions")} />
+            )}
+            <ReportFilterPanel
+              filterOptions={filterOptions}
+              draft={draft}
+              onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+              onSearch={handleSearch}
+              searchInputRef={searchInputRef}
+            />
+            <Divider />
+            <QuickReportsTiles
+              onPreset={handlePreset}
+              onCustomReport={handleCustomReport}
+              onMediaGptReport={() => onNavigateTab?.(2)}
+              onReferenceStrainsReport={() => onNavigateTab?.(3)}
+            />
+          </Stack>
+        </Collapse>
+      </Paper>
 
       <ReportResultsTable
         results={results}
@@ -110,6 +141,6 @@ export function RecordSearchTab({ fromDate, toDate, onAnalyzeTrend, onNavigateTa
         onClearFilters={handleReset}
         onAnalyzeTrend={onAnalyzeTrend}
       />
-    </Box>
+    </Stack>
   );
 }

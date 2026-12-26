@@ -11,6 +11,7 @@ import {
   TableFooter,
   TableHead,
   TableRow,
+  useMediaQuery,
   useTheme
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
@@ -123,6 +124,27 @@ function buildDetailRowSx(
 
 const SKELETON_ROWS = [0, 1, 2];
 
+function usePrintMedia(): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("print").matches
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("print");
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    setMatches(mql.matches);
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
+  }, []);
+  return matches;
+}
+
 export function DetailTable<T>({
   label,
   labelledBy,
@@ -156,11 +178,16 @@ export function DetailTable<T>({
   const hasRows = rows.length > 0;
   const loadingLabel = t("breadcrumb.loading");
   const isRefreshing = loading && hasRows;
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  const isPrint = usePrintMedia();
+  const hasColSpan = columns.some((c) => c.colSpan !== undefined);
+  // Phones get one card per row, except fact tables (hideHeader), spanned tables, and print.
+  const useCards = isPhone && !isPrint && !hideHeader && !hasColSpan;
 
   // Detect overflow so role="region" / tabIndex={0} only apply when scrolling is actually needed.
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || typeof ResizeObserver === "undefined") {
+    if (!el || useCards || typeof ResizeObserver === "undefined") {
       setIsScrollable(false);
       return;
     }
@@ -179,7 +206,7 @@ export function DetailTable<T>({
       ro.observe(headRef.current);
     }
     return () => ro.disconnect();
-  }, [stickyHeader, rows.length, columns.length, hideHeader]);
+  }, [stickyHeader, rows.length, columns.length, hideHeader, useCards]);
 
   // Error with no rows already on screen: show LoadErrorAlert directly.
   if (error && !hasRows && !loading) {
@@ -193,6 +220,9 @@ export function DetailTable<T>({
 
   const rowHeight = dense ? 36 : 44;
   const tableSize = dense ? "small" : "medium";
+  const titleCol = columns.find((c) => c.rowHeader);
+  const detailCols = columns.filter((c) => c !== titleCol && !c.hiddenLabel);
+  const actionCols = columns.filter((c) => c !== titleCol && c.hiddenLabel);
 
   return (
     <Box sx={{ width: "100%", minWidth: 0, position: "relative" }}>
@@ -223,6 +253,177 @@ export function DetailTable<T>({
         />
       )}
 
+      {useCards ? (
+        <Box
+          sx={[
+            {
+              width: "100%",
+              minWidth: 0,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 1,
+              bgcolor: "background.paper",
+              overflow: "hidden",
+              "@media print": {
+                overflow: "visible"
+              }
+            },
+            ...(Array.isArray(sx) ? sx : sx ? [sx] : [])
+          ]}
+        >
+          {loading && !hasRows ? (
+            <Box
+              component="ul"
+              aria-label={label}
+              aria-labelledby={label ? undefined : labelledBy}
+              aria-busy="true"
+              sx={{ listStyle: "none", m: 0, p: 0 }}
+            >
+              {SKELETON_ROWS.map((idx) => (
+                <Box
+                  component="li"
+                  key={`skeleton-card-${autoId}-${idx}`}
+                  sx={{ p: 1.5, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
+                >
+                  <Skeleton variant="text" width="60%" height={24} />
+                  <Skeleton variant="text" width="90%" />
+                  <Skeleton variant="text" width="80%" />
+                </Box>
+              ))}
+            </Box>
+          ) : !loading && !hasRows ? (
+            <Box
+              role="region"
+              aria-label={label}
+              aria-labelledby={label ? undefined : labelledBy}
+              sx={{ p: 2, textAlign: "center", color: "text.secondary", fontSize: 14 }}
+            >
+              {t("components.detailTable.emptyTitle")}
+            </Box>
+          ) : (
+            <Box
+              component="ul"
+              aria-label={label}
+              aria-labelledby={label ? undefined : labelledBy}
+              aria-busy={loading || undefined}
+              sx={{ listStyle: "none", m: 0, p: 0 }}
+            >
+              {rows.map((row, rowIndex) => {
+                const id = getRowId ? getRowId(row, rowIndex) : rowIndex;
+                const tone = rowTone ? rowTone(row) : undefined;
+                const toneTokens = tone ? theme.custom.status[tone] : undefined;
+                const isSelected = selectedRowId !== undefined && selectedRowId !== null && id === selectedRowId;
+
+                return (
+                  <Box
+                    component="li"
+                    key={id}
+                    aria-current={isSelected ? "true" : undefined}
+                    data-tone={tone}
+                    sx={{
+                      p: 1.5,
+                      borderBottom: 1,
+                      borderColor: "divider",
+                      "&:last-of-type": { borderBottom: 0 },
+                      bgcolor: isSelected ? "action.selected" : toneTokens?.bg,
+                      borderInlineStart: toneTokens ? `3px solid ${toneTokens.border}` : undefined
+                    }}
+                  >
+                    {titleCol && (
+                      <Box sx={{ fontWeight: 600, fontSize: 15, overflowWrap: "anywhere", mb: detailCols.length ? 0.75 : 0 }}>
+                        {titleCol.render(row, rowIndex)}
+                      </Box>
+                    )}
+                    {detailCols.length > 0 && (
+                      <Box
+                        component="dl"
+                        sx={{
+                          m: 0,
+                          display: "grid",
+                          gridTemplateColumns: "minmax(96px, auto) 1fr",
+                          columnGap: 1.5,
+                          rowGap: 0.5,
+                          fontSize: 14
+                        }}
+                      >
+                        {detailCols.map((c) => (
+                          <Box key={c.key} sx={{ display: "contents" }}>
+                            <Box component="dt" sx={{ color: "text.secondary", fontSize: 13 }}>
+                              {c.label}
+                            </Box>
+                            <Box
+                              component="dd"
+                              sx={{
+                                m: 0,
+                                minWidth: 0,
+                                overflowWrap: "anywhere",
+                                ...(c.numeric ? { fontVariantNumeric: "tabular-nums" } : null)
+                              }}
+                            >
+                              {c.render(row, rowIndex)}
+                            </Box>
+                          </Box>
+                        ))}
+                      </Box>
+                    )}
+                    {actionCols.length > 0 && (
+                      <Box
+                        sx={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          justifyContent: "flex-end",
+                          gap: 0.5,
+                          mt: detailCols.length || titleCol ? 1 : 0
+                        }}
+                      >
+                        {actionCols.map((c) => (
+                          <Box key={c.key}>{c.render(row, rowIndex)}</Box>
+                        ))}
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+          {footer && footer.length > 0 && (hasRows || !loading) && (
+            <Box sx={{ borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+              {footer.map((fRow) => (
+                <Box
+                  key={fRow.key}
+                  sx={{
+                    p: 1.5,
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    gap: 1,
+                    borderBottom: 1,
+                    borderColor: "divider",
+                    "&:last-of-type": { borderBottom: 0 },
+                    fontWeight: 600,
+                    color: "text.primary",
+                    fontSize: 14
+                  }}
+                >
+                  {fRow.cells.map((cell) => (
+                    <Box
+                      key={cell.key}
+                      component="span"
+                      sx={{
+                        fontVariantNumeric: cell.numeric ? "tabular-nums" : undefined,
+                        overflowWrap: "anywhere"
+                      }}
+                    >
+                      {cell.content}
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+            </Box>
+          )}
+        </Box>
+      ) : (
       <TableContainer
         ref={containerRef}
         role={isScrollable ? "region" : undefined}
@@ -409,6 +610,7 @@ export function DetailTable<T>({
           )}
         </Table>
       </TableContainer>
+      )}
     </Box>
   );
 }

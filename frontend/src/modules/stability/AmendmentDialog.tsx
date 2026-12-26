@@ -76,7 +76,7 @@ export function AmendmentDialog({ detail, amendment, close, changed }: {
     });
   }
 
-  return <StabilityForm title={t(amendment ? "editAmendment" : "newAmendment")} close={close}
+  return <StabilityForm title={amendment ? t("editAmendmentTitle", { amendment: amendment.number, number: detail.protocol.number }) : t("newAmendmentTitle", { number: detail.protocol.number })} close={close}
     submitLabel={t("saveAmendment")} dirty={entered !== initial} disabled={!reason.trim()} submit={async () => {
       if (hasLimitErrors) {
         setShowLimitErrors(true);

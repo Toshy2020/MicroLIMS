@@ -277,7 +277,7 @@ export function ScanMoveDialog({
     <>
     <FormDialog
       open={open}
-      title={t("move.title")}
+      title={selectedSample ? t("move.titleNamed", { number: selectedSample.number }) : t("move.title")}
       onClose={guard.requestClose}
       onSubmit={handleSubmit}
       submitLabel={t("move.submit")}

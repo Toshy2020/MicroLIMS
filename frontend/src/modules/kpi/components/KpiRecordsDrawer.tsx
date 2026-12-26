@@ -52,7 +52,7 @@ export function KpiRecordsDrawer({ title, onClose, load }: KpiRecordsDrawerProps
     { key: "event", label: t("records.columns.event"), render: (r) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.eventAt ? formatDateTimeWithTimeZone(r.eventAt) : "—"}</Box> },
     { key: "value", label: t("records.columns.value"), numeric: true, render: (r) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.value == null ? "—" : r.unit ? formatKpiValue(r.unit, r.value, t) : String(r.value)}</Box> },
     { key: "inFigure", label: t("records.columns.inFigure"), render: (r) => r.inclusion },
-    { key: "note", label: t("records.columns.note"), minWidth: 160, render: (r) => r.note ?? "" }
+    { key: "note", label: t("records.columns.note"), minWidth: 160, render: (r) => r.note ?? "—" }
   ];
 
   return (

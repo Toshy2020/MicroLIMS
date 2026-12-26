@@ -147,4 +147,35 @@ describe("WorkflowProfilesPanel", () => {
     await waitFor(() => expect(screen.getByText("No access")).toBeTruthy());
     expect(screen.queryByText("Count Test")).toBeNull();
   });
+
+  it("renders phone cards with expandable tests when viewport is below sm", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("599.95px") || query.includes("max-width:600px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }));
+    try {
+      auth.canConfigure = true;
+      const user = userEvent.setup();
+      renderPanel();
+      await waitFor(() => expect(screen.getByText("Count Test")).toBeTruthy());
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("list", { name: "Workflow profiles table" })).toBeTruthy();
+      expect(screen.getByText("Jane Head")).toBeTruthy();
+      expect(screen.getByText("01 Jan 2026")).toBeTruthy();
+
+      await user.click(screen.getByRole("button", { name: /Show tests for Count Test/i }));
+      expect(screen.getByText("TAMC")).toBeTruthy();
+      expect(screen.getByText("Override")).toBeTruthy();
+      expect(screen.getByRole("list", { name: "Tests of Count Test" })).toBeTruthy();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

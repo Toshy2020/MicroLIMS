@@ -232,4 +232,75 @@ describe("AccessReviewPage", () => {
     expect(within(table).getByText("Company login, emergency account")).toBeTruthy();
     expect(within(table).getByText("Laboratory login")).toBeTruthy();
   });
+
+  it("shows Not signed for unsigned reviews, em dash for missing finding fields, and StatusBadge for account status", async () => {
+    await openReview(detail({
+      findings: [{ id: 1, reviewId: 7, userId: 2, username: null as unknown as string, kind: "Other", detail: "Check", action: "NoChange", note: null, recordedByUserId: 1, recordedAt: "2026-10-28T10:00:00Z" }]
+    }));
+    const reviewsTable = screen.getByRole("table", { name: "Access reviews" });
+    expect(within(reviewsTable).getByText("Not signed")).toBeTruthy();
+
+    const accountsTable = screen.getByRole("table", { name: "Accounts in the report" });
+    const inactivePill = within(accountsTable).getByText("Inactive").closest("[data-status-tone]") as HTMLElement;
+    expect(inactivePill.getAttribute("data-status-tone")).toBe("pending");
+    expect(inactivePill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
+
+    const findingsTable = screen.getByRole("table", { name: "Findings" });
+    expect(within(findingsTable).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows LoadErrorAlert with Retry and clears stale review when opening another review fails", async () => {
+    const u = userEvent.setup();
+    const second = { ...listItem, id: 8, periodLabel: "2026 Q3" };
+    vi.mocked(AccessReviewService.list).mockResolvedValue([listItem, second]);
+    vi.mocked(AccessReviewService.get)
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(detail({ id: 8, periodLabel: "2026 Q3" }));
+
+    render(<PinnedLightTheme><AccessReviewPage /></PinnedLightTheme>);
+    await u.click(await screen.findByRole("button", { name: "Open 2026 Q4" }));
+    await screen.findByRole("table", { name: "Accounts in the report" });
+
+    await u.click(screen.getByRole("button", { name: "Open 2026 Q3" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not open the review.");
+    expect(screen.queryByRole("table", { name: "Accounts in the report" })).toBeNull();
+
+    await u.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: "2026 Q3" })).toBeTruthy();
+  });
+
+  it("shows warning/error ToneBadge with warning icon for non-zero problem counts and plain text for zero", async () => {
+    await openReview(detail());
+    const dormant = screen.getByText("1 dormant").closest("[data-status-tone]") as HTMLElement;
+    expect(dormant.getAttribute("data-status-tone")).toBe("inconclusive");
+    expect(dormant.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    const sod = screen.getByText("1 SoD conflicts").closest("[data-status-tone]") as HTMLElement;
+    expect(sod.getAttribute("data-status-tone")).toBe("detected");
+    expect(sod.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    const never = screen.getByText("0 never signed in");
+    expect(never.closest("[data-status-tone]")).toBeNull();
+    expect(never.querySelector("svg")).toBeNull();
+  });
+
+  it("shows warning ToneBadge when neverLoggedInUsers is above zero and plain text when dormant and SoD are zero", async () => {
+    const d = detail();
+    await openReview({
+      ...d,
+      snapshot: {
+        ...d.snapshot,
+        summary: { ...summary, dormantUsers: 0, neverLoggedInUsers: 2, sodConflictUsers: 0 }
+      }
+    });
+
+    const never = screen.getByText("2 never signed in").closest("[data-status-tone]") as HTMLElement;
+    expect(never.getAttribute("data-status-tone")).toBe("inconclusive");
+    expect(never.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    expect(screen.getByText("0 dormant").closest("[data-status-tone]")).toBeNull();
+    expect(screen.getByText("0 SoD conflicts").closest("[data-status-tone]")).toBeNull();
+  });
 });

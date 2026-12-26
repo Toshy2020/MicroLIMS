@@ -128,7 +128,7 @@ it("GMP RISK (pinned): return dialog via ProtocolPage sends untrimmed comment wi
   renderProtocol(["Stability.View", "Stability.Approve"], 41);
 
   await user.click(await screen.findByRole("button", { name: "Return for changes" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 for changes" }));
   expect(dialog.getByRole("button", { name: "Return for changes" })).toHaveProperty("disabled", true);
   await user.type(dialog.getByLabelText(/Reason/i), "   ");
   expect(dialog.getByRole("button", { name: "Return for changes" })).toHaveProperty("disabled", true);
@@ -181,7 +181,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { unmount: unmountMissing } = renderProtocol(["Stability.View", "Stability.Approve"], 41);
   await user.click(await screen.findByRole("button", { name: "Discontinue" }));
-  const missingForm = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const missingForm = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.type(missingForm.getByLabelText(/Reason/i), "recall");
   await user.click(missingForm.getByRole("button", { name: "Continue" }));
   const blockedSig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
@@ -195,7 +195,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const sodNet = installAdapter({ detail: approvedDetail });
   const { unmount: unmountSod } = renderProtocol(["Stability.View", "Stability.Approve"], 41);
   await user.click(await screen.findByRole("button", { name: "Discontinue" }));
-  const form = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const form = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   expect(form.getByRole("button", { name: "Continue" })).toHaveProperty("disabled", true);
   await user.type(form.getByLabelText(/Reason/i), "   ");
   expect(form.getByRole("button", { name: "Continue" })).toHaveProperty("disabled", true);
@@ -227,7 +227,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   expect(isInaccessible(sig.getByText("A stability record requires approval by a different signer from its author."))).toBe(false);
   expect(sodNet.requests).toHaveLength(1);
   await user.click(sig.getByRole("button", { name: "Cancel" }));
-  const retainedForm = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const retainedForm = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   expect(retainedForm.getByLabelText(/Reason/i)).toHaveProperty("value", "   supplier recall");
   unmountSod();
 
@@ -237,7 +237,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
 
   // Whole study
   await user.click(await screen.findByRole("button", { name: "Discontinue" }));
-  const f1 = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const f1 = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.type(f1.getByLabelText(/Reason/i), "whole stop");
   await user.click(f1.getByRole("button", { name: "Continue" }));
   const s1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
@@ -269,7 +269,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const netBatch = installAdapter({ detail: approvedDetail });
   const { unmount: unmountBatch } = renderProtocol(["Stability.View", "Stability.Approve"], 99);
   await user.click(await screen.findByRole("button", { name: "Discontinue" }));
-  const fBatch = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const fBatch = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.selectOptions(fBatch.getByRole("combobox", { name: /Scope/i }), "batch:5");
   await user.type(fBatch.getByLabelText(/Reason/i), "batch stop");
   await user.click(fBatch.getByRole("button", { name: "Continue" }));
@@ -299,7 +299,7 @@ it("GMP RISK (pinned): discontinue via ProtocolPage ends actor-41 SoD at 60s wit
   const netCond = installAdapter({ detail: approvedDetail });
   renderProtocol(["Stability.View", "Stability.Approve"], 99);
   await user.click(await screen.findByRole("button", { name: "Discontinue" }));
-  const fCond = within(await screen.findByRole("dialog", { name: "Discontinue" }));
+  const fCond = within(await screen.findByRole("dialog", { name: "Discontinue · STB-2036-042" }));
   await user.selectOptions(fCond.getByRole("combobox", { name: /Scope/i }), "condition:9");
   await user.type(fCond.getByLabelText(/Reason/i), "condition stop");
   await user.click(fCond.getByRole("button", { name: "Continue" }));
@@ -355,7 +355,7 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
   const { unmount } = renderProtocol(["Stability.View", "Stability.Manage"], 41);
   await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Link release sample at time zero" }));
-  const missingDlg = within(await screen.findByRole("dialog", { name: "Link release sample at time zero" }));
+  const missingDlg = within(await screen.findByRole("dialog", { name: "Link release sample at time zero · STB-2036-042" }));
   await user.type(missingDlg.getByLabelText(/Approved release sample ID/i), "555");
   await user.click(missingDlg.getByRole("button", { name: "Continue" }));
   const blockedSig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
@@ -369,7 +369,7 @@ it("link time-zero via ProtocolPage checks missing meaning, sends If-Match + pas
   renderProtocol(["Stability.View", "Stability.Manage"], 41);
   await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Link release sample at time zero" }));
-  const form = within(await screen.findByRole("dialog", { name: "Link release sample at time zero" }));
+  const form = within(await screen.findByRole("dialog", { name: "Link release sample at time zero · STB-2036-042" }));
   await user.type(form.getByLabelText(/Approved release sample ID/i), "555");
   await user.click(form.getByRole("button", { name: "Continue" }));
   const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
@@ -425,7 +425,7 @@ it("assign chamber via ProtocolPage sends exact POST with If-Match, keeps 60s 40
   const dialog = within(await screen.findByRole("dialog", { name: "Assign chamber" }));
   await user.selectOptions(dialog.getByLabelText(/^Chamber/i), "10");
   await user.selectOptions(dialog.getByLabelText(/Storage condition/i), "20");
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await user.click(dialog.getByRole("button", { name: "Assign chamber" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
     method: "post",
@@ -433,7 +433,7 @@ it("assign chamber via ProtocolPage sends exact POST with If-Match, keeps 60s 40
     body: { storageConditionId: 20 },
     headers: { ...authHeaders, "If-Match": '"3"' }
   });
-  expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dialog.getByRole("button", { name: "Assign chamber" })).toHaveProperty("disabled", true);
   expect(dialog.getByRole("progressbar")).toBeTruthy();
 
   net.pending[0].resolve(400, { message: "This chamber contains units assigned to another condition." });
@@ -444,10 +444,10 @@ it("assign chamber via ProtocolPage sends exact POST with If-Match, keeps 60s 40
   expect(isInaccessible(dialog.getByText("This chamber contains units assigned to another condition."))).toBe(false);
   expect(dialog.getByLabelText(/^Chamber/i)).toHaveProperty("value", "10");
 
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await user.click(dialog.getByRole("button", { name: "Assign chamber" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dialog.getByRole("button", { name: "Assign chamber" })).toHaveProperty("disabled", true);
   net.setDetail({
     ...protocolDetail,
     chambers: [{ id: 10, code: "CH-1", name: "Assigned 25C/60RH", version: 4, calibrationCurrent: true, storageConditionId: 20 }]

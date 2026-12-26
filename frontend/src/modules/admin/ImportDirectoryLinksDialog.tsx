@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
-import { ToneBadge } from "../../components/StatusBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import { Trans } from "react-i18next";
@@ -149,7 +149,7 @@ export function ImportDirectoryLinksDialog({ open, onClose, onImported }: Import
   const previewColumns: DetailColumn<DirectoryLinkPreviewRow>[] = [
     { key: "row", label: t("importLinks.row"), render: (row) => row.row },
     { key: "username", label: t("companySignIn.username"), render: (row) => row.username },
-    { key: "status", label: t("common.status"), render: (row) => <ToneBadge tone={row.status === "Ok" ? "notDetected" : "action"} label={row.status} /> },
+    { key: "status", label: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
     { key: "message", label: t("importLinks.message"), render: (row) => row.message }
   ];
 

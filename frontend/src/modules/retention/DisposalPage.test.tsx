@@ -421,3 +421,51 @@ it("supports list-pick fallback in dispose dialog, aborts superseded/unmounted s
   unmount();
   expect(capturedSignals[1].aborted).toBe(true);
 });
+
+it("keeps every due-list column from 77f09ddc sortable, including Sample and Batch, and opens saved views with removed columns", async () => {
+  const user = userEvent.setup();
+  const { tableViewService } = await import("../../components/lab/table/services/tableViewService");
+  vi.spyOn(tableViewService, "list").mockResolvedValue([
+    {
+      id: 7,
+      tableKey: "retention.due",
+      name: "Legacy view",
+      scope: "Personal",
+      sectionId: null,
+      sectionName: null,
+      isMine: true,
+      isDefault: true,
+      ownerName: "Sam Section",
+      canEdit: true,
+      stateJson: JSON.stringify({
+        v: 1,
+        filters: {},
+        search: "",
+        sort: null,
+        pageSize: 25,
+        columns: ["number", "removedLegacyCol", "sampleReferenceNumber", "itemName", "batchNumber", "retentionEndDate", "status"],
+        density: "comfortable"
+      })
+    }
+  ]);
+  vi.spyOn(retentionService, "dueForDisposal").mockResolvedValue([
+    { ...retainedSummary, id: 1, number: "RS-2026-00001", sampleReferenceNumber: "S-900", itemName: "Alpha", batchNumber: "B-200" },
+    { ...retainedSummary, id: 2, number: "RS-2026-00002", sampleReferenceNumber: "S-100", itemName: "Zulu", batchNumber: "B-100" }
+  ]);
+  vi.spyOn(retentionService, "listDisposalRequests").mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 25 });
+
+  renderRetention(<DisposalPage />, ["Retention.View", "Retention.Manage"], 12, "/retention/disposal");
+  const table = within(await screen.findByRole("table", { name: "Due for disposal" }));
+  await waitFor(() => expect(table.getByRole("columnheader", { name: "Sample" })).toBeTruthy());
+  expect(table.getByRole("columnheader", { name: "Batch" })).toBeTruthy();
+
+  await user.click(table.getByRole("button", { name: "Sample" }));
+  const sampleRows = table.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+  expect(sampleRows[0]).toContain("S-100");
+  expect(sampleRows[1]).toContain("S-900");
+
+  await user.click(table.getByRole("button", { name: "Batch" }));
+  const batchRows = table.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+  expect(batchRows[0]).toContain("B-100");
+  expect(batchRows[1]).toContain("B-200");
+});

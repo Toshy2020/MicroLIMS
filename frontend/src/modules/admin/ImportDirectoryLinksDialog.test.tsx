@@ -41,8 +41,8 @@ describe("ImportDirectoryLinksDialog", () => {
       { username: "ghost", companyUsername: "g.host" }
     ]);
     const table = screen.getByRole("table", { name: "Directory link preview" });
-    expect(within(table).getByText("Ok")).toBeTruthy();
-    expect(within(table).getByText("UnknownUser")).toBeTruthy();
+    expect(within(table).getByText("OK")).toBeTruthy();
+    expect(within(table).getByText("Unknown user")).toBeTruthy();
     expect(within(table).getByText("No such user")).toBeTruthy();
   });
 

@@ -183,10 +183,11 @@ function RetainedSampleRegister() {
               },
               {
                 key: "sampleReferenceNumber",
+                nowrap: true,
                 label: t("register.sampleRef"),
                 sortable: true,
                 render: (row) => (
-                  <Box component="span" sx={idStyle}>
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                     {row.sampleReferenceNumber}
                   </Box>
                 )
@@ -199,11 +200,12 @@ function RetainedSampleRegister() {
               },
               {
                 key: "lastCheckedOutAtUtc",
+                nowrap: true,
                 label: t("register.checkedOutAt"),
                 sortable: true,
                 render: (row) =>
                   row.lastCheckedOutAtUtc ? (
-                    <Box component="span" sx={numericStyle}>
+                    <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>
                       {formatUtcTimestamp(row.lastCheckedOutAtUtc)}
                     </Box>
                   ) : (
@@ -226,7 +228,7 @@ function RetainedSampleRegister() {
         <Typography variant="body2" role="status">{t("record.updating")}</Typography>
       )}
       {(samples !== undefined || samplesRead.error === undefined) && (
-        <Box aria-busy={samplesRead.loading || undefined} onFocusCapture={focus.onFocusCapture}>
+        <Box aria-busy={samplesRead.loading || undefined} onFocusCapture={focus.onFocusCapture} sx={{ "& .MuiTableCell-root": { px: 1 } }}>
           <RegisterTable<RetainedSampleSummaryDto>
             label={t("register.title")}
             tableKey="retention.register"
@@ -246,7 +248,7 @@ function RetainedSampleRegister() {
                 nowrap: true,
                 label: t("register.sampleRef"),
                 render: (row) => (
-                  <Box component="span" sx={idStyle}>
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                     {row.sampleReferenceNumber}
                   </Box>
                 )
@@ -254,14 +256,14 @@ function RetainedSampleRegister() {
               {
                 key: "itemName",
                 label: t("register.item"),
-                render: (row) => (row.itemName ? <Ellipsis value={row.itemName} maxWidth={90} /> : "—")
+                render: (row) => (row.itemName ? <Ellipsis value={row.itemName} maxWidth={140} /> : "—")
               },
               {
                 key: "batchNumber",
                 nowrap: true,
                 label: t("register.batch"),
                 render: (row) => (
-                  <Box component="span" sx={idStyle}>
+                  <Box component="span" sx={{ ...idStyle, whiteSpace: "nowrap" }}>
                     {row.batchNumber ?? "—"}
                   </Box>
                 )

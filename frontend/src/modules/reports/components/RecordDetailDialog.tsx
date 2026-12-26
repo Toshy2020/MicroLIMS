@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { toast } from "sonner";
 import { ResultRecordItem } from "../types/reportingTypes";
-import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
+import { StatusBadge, CategoryBadge, categoryLabel } from "../../../components/StatusBadge";
 import { useState } from "react";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { FormDialog } from "../../../components/lab/FormDialog";
@@ -33,6 +33,7 @@ interface RecordDetailDialogProps {
 
 export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialogProps) {
   const { t } = useTranslation("reports");
+  const { t: tCommon } = useTranslation("common");
   const theme = useTheme();
   const auth = useOptionalAuth();
   const canOpenExcursion = Boolean(
@@ -189,7 +190,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
                 sm: 4
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.category")}</Typography>
-              <Typography sx={{ fontSize: 13 }}>{record.category}</Typography>
+              <Typography sx={{ fontSize: 13 }}>{categoryLabel(record.category, tCommon)}</Typography>
             </Grid>
 
             <Grid size={12}>
@@ -236,7 +237,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
                 sm: 4
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.specificationLimit")}</Typography>
-              <Typography sx={{ fontSize: 13 }}>{record.specLimit ?? "—"}</Typography>
+              <Typography sx={{ fontSize: 13 }}>{record.specLimit != null ? withUnit(record.specLimit, record.unit) : "—"}</Typography>
             </Grid>
 
             <Grid
@@ -246,7 +247,10 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.alertActionLimits")}</Typography>
               <Typography sx={{ fontSize: 13 }}>
-                {t("recordDetail.alertActionValue", { alert: record.alertLimit ?? "—", action: record.actionLimit ?? "—" })}
+                {t("recordDetail.alertActionValue", {
+                  alert: record.alertLimit != null ? withUnit(record.alertLimit, record.unit) : "—",
+                  action: record.actionLimit != null ? withUnit(record.actionLimit, record.unit) : "—"
+                })}
               </Typography>
             </Grid>
 

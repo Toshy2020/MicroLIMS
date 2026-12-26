@@ -93,15 +93,11 @@ describe("MediaGptResultsTable", () => {
       .filter((t) => t.length > 0);
 
     expect(headers).toEqual([
-      "Lot Number",
-      "Media Type",
-      "Prep Date",
-      "Expiry Date",
-      "Evaluation",
-      "Outcome",
+      "Lot / Media Type",
+      "Prepared / Expiry",
+      "Evaluation / Outcome",
       "Approval Status",
-      "Prepared By",
-      "Approved By",
+      "Prepared / Approved",
       "Actions",
     ]);
   });
@@ -500,5 +496,64 @@ describe("MediaGptResultsTable", () => {
       await Promise.resolve();
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows Conform in green with done icon and NonConform in red with failed icon in table and detail dialog", async () => {
+    const user = userEvent.setup();
+    const detail: MediaGptDetail = {
+      id: 2, lotNumber: "LOT-NC", mediaType: "TSA", manufacturerName: "Oxoid",
+      manufacturerLot: "ML", preparedAt: "2026-10-01T08:00:00Z", expiryDate: "2026-11-01T00:00:00Z",
+      totalWeight: 40, totalVolume: "1 L", autoclaveName: "Auto 1", autoclaveProgram: "P1", loadType: "Liquid",
+      temperature: 121, cycleTime: 15, cycleNumber: 1, ph: 7.3,
+      approvalStatus: "PendingReview", isReleasedForUse: false, preparedByName: "Analyst One",
+      approvedByName: null, approvedAt: null,
+      evaluationType: "GrowthPromotion", evaluationStatus: "Completed", evaluationOutcome: "NonConform",
+      evaluationCompletedByName: null, evaluationCompletedAt: null,
+      challenges: [
+        {
+          id: 1, organismName: "E. coli", atccNumber: "8739", challengeRole: "Primary",
+          strainSource: "CV-1", initialInoculum: "50 CFU", recoveryPercent: 95,
+          newMediaCount: 48, oldMediaCount: 50, referenceMediaLot: "REF-1",
+          expectedMinRecoveryPercent: 50, expectedMaxRecoveryPercent: 200,
+          growthObserved: null, observedDescription: null, expectedDescription: null, isTurbid: null,
+          outcome: "Conform", readByName: "Reader One", readAt: "2026-10-02T21:45:00Z"
+        },
+        {
+          id: 2, organismName: "S. aureus", atccNumber: "6538", challengeRole: "Primary",
+          strainSource: "CV-2", initialInoculum: "50 CFU", recoveryPercent: 10,
+          newMediaCount: 5, oldMediaCount: 50, referenceMediaLot: "REF-1",
+          expectedMinRecoveryPercent: 50, expectedMaxRecoveryPercent: 200,
+          growthObserved: null, observedDescription: null, expectedDescription: null, isTurbid: null,
+          outcome: "NonConform", readByName: "Reader One", readAt: "2026-10-02T21:45:00Z"
+        }
+      ]
+    };
+    vi.mocked(MediaGptReportService.getById).mockResolvedValueOnce(detail);
+
+    renderTable({
+      items: [
+        makeLot({ id: 1, lotNumber: "LOT-C", evaluationOutcome: "Conform" }),
+        makeLot({ id: 2, lotNumber: "LOT-NC", evaluationOutcome: "NonConform" })
+      ],
+      totalCount: 2, page: 1, pageSize: 25
+    });
+
+    const conformBadge = screen.getByText("Conform").closest("[data-status-tone]")!;
+    expect(conformBadge.getAttribute("data-status-tone")).toBe("notDetected");
+    expect(conformBadge.querySelector('[data-status-shape="done"]')).toBeTruthy();
+
+    const nonConformBadge = screen.getByText("NonConform").closest("[data-status-tone]")!;
+    expect(nonConformBadge.getAttribute("data-status-tone")).toBe("detected");
+    expect(nonConformBadge.querySelector('[data-status-shape="failed"]')).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /LOT-NC$/ }));
+    const dialog = await screen.findByRole("dialog");
+    const headerNonConform = within(dialog).getAllByText("NonConform")[0].closest("[data-status-tone]")!;
+    expect(headerNonConform.getAttribute("data-status-tone")).toBe("detected");
+    expect(headerNonConform.querySelector('[data-status-shape="failed"]')).toBeTruthy();
+
+    const challengeConform = within(dialog).getByText("Conform").closest("[data-status-tone]")!;
+    expect(challengeConform.getAttribute("data-status-tone")).toBe("notDetected");
+    expect(challengeConform.querySelector('[data-status-shape="done"]')).toBeTruthy();
   });
 });

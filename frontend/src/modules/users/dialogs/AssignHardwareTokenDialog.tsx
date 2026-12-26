@@ -140,7 +140,7 @@ export function AssignHardwareTokenDialog({ open, user, onClose, onAssigned }: A
       open={open}
       onClose={() => { if (!submitting) discardGuard.requestClose(); }}
       onSubmit={handleSubmit}
-      title={t("hardwareToken.title")}
+      title={t("hardwareToken.title", { username: user?.username ?? "" })}
       submitLabel={t("hardwareToken.submit")}
       submitting={submitting}
       maxWidth="xs"

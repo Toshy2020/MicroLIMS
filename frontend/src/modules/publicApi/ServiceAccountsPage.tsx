@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Alert, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { toast } from "sonner";
 import { CustomerSelect } from "../../components/CustomerPicker";
-import { ToneBadge } from "../../components/StatusBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
 import { LabPage } from "../../components/lab/LabPage";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
@@ -36,7 +36,7 @@ function AccountForm({ account, onClose, onSaved }: {
     (settings.accountType === "Customer" && !settings.customerId) ||
     (rpm !== null && (!Number.isInteger(rpm) || rpm < 1 || rpm > 6000));
   const dirty = code !== (account?.code ?? "") || expires !== "" || JSON.stringify(settings) !== JSON.stringify(initial);
-  return <ActionDialog title={t(account ? "editAccount" : "createAccount")} onClose={onClose} disabled={disabled} dirty={dirty}
+  return <ActionDialog title={account ? t("editAccount", { code: account.code }) : t("createAccount")} onClose={onClose} disabled={disabled} dirty={dirty}
     onSave={async () => {
       if (account) {
         await publicApiService.updateAccount(account, settings);
@@ -92,7 +92,7 @@ export function ServiceAccountsPage() {
     { key: "name", label: t("name"), render: account => <Overflow value={account.name} /> },
     { key: "accountType", label: t("accountType"), render: account => t(account.accountType === "Customer" ? "customer" : "internal") },
     { key: "status", label: t("status"), render: account =>
-      <ToneBadge label={t(account.isActive ? "active" : "revoked")} tone={account.isActive ? "notDetected" : "action"} /> },
+      <StatusBadge status={account.isActive ? "Active" : "Revoked"} /> },
     { key: "actions", label: t("actions"), render: account => <Stack direction="row">
       <Button aria-label={rowLabel(t("keys"), account.code)} onClick={() => setKeys(account)}>{t("keys")}</Button>
       {account.isActive && <>
@@ -111,7 +111,7 @@ export function ServiceAccountsPage() {
     {form && <AccountForm account={form === "new" ? undefined : form} onClose={() => setForm(undefined)}
       onSaved={value => { setForm(undefined); setSecret(value); refresh(); toast.success(t("saved")); }} />}
     {keys && <KeysDialog account={keys} onClose={() => setKeys(undefined)} onChange={value => { if (value) setKeys(value); refresh(); }} />}
-    {revoking && <ReasonDialog title={t("revokeAccount")} onClose={() => setRevoking(undefined)} onSave={async reason => {
+    {revoking && <ReasonDialog title={t("revokeAccount", { code: revoking.code })} onClose={() => setRevoking(undefined)} onSave={async reason => {
       await publicApiService.revokeAccount(revoking.id, reason);
       setRevoking(undefined);
       refresh();

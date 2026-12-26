@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Alert, Box, Button, Link as MuiLink, Stack, Tab, Tabs, Typography } from "@mui/material";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
@@ -29,7 +29,7 @@ import { formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate
 
 type Action =
   | { kind: "sign"; meaning: Meaning; submit: (password: string) => Promise<unknown> }
-  | { kind: "return"; submit: (comment: string) => Promise<unknown> }
+  | { kind: "return"; recordName?: string; submit: (comment: string) => Promise<unknown> }
   | { kind: "amend"; amendment?: Amendment }
   | { kind: "pull" | "timeZero" | "replace" | "replaceTimeZero" | "closeMissed"; pull: Pull; entry: Inventory }
   | { kind: "move"; entry: Inventory }
@@ -40,7 +40,7 @@ export function ProtocolOverview({ detail, conditions }: { detail: ProtocolDetai
   return <>
     <SectionTitle>{t("studyDesign")}</SectionTitle>
     <RegisterTable label={t("batches")} rows={detail.batches} getRowId={row => row.id} empty={{ title: t("noBatches") }} columns={[
-      { key: "batchNumber", label: t("batch"), sortable: true, render: row => <Box sx={idStyle}>{row.batchNumber}</Box> },
+      { key: "batchNumber", label: t("batch"), sortable: true, render: row => <Box sx={{ ...idStyle, whiteSpace: "nowrap" }}>{row.batchNumber}</Box> },
       { key: "mfgDate", label: t("manufactured"), numeric: true, render: row => row.mfgDate ? formatLabCalendarDate(row.mfgDate) : "—" },
       { key: "expDate", label: t("expiry"), numeric: true, render: row => row.expDate ? formatLabCalendarDate(row.expDate) : "—" },
       { key: "batchSize", label: t("batchSize") },
@@ -56,18 +56,18 @@ export function ProtocolOverview({ detail, conditions }: { detail: ProtocolDetai
       { key: "windowDaysBefore", label: t("daysBefore"), numeric: true },
       { key: "windowDaysAfter", label: t("daysAfter"), numeric: true },
       { key: "unitsRequired", label: t("requiredUnits"), numeric: true },
-      { key: "spareUnits", label: t("spareUnits"), numeric: true, render: row => detail.conditions.find(c => c.id === row.studyConditionId)?.unitsPerPullSpare },
-      { key: "tests", label: t("tests"), render: row => detail.tests.filter(test => test.timePointId === row.id).map(test => test.testCode).join(", ") },
-      { key: "isRemoved", label: t("protocolStatus"), render: row => row.isRemoved ? t("removed") : t("status.Active") }
+      { key: "spareUnits", label: t("spareUnits"), numeric: true, render: row => detail.conditions.find(c => c.id === row.studyConditionId)?.unitsPerPullSpare ?? "—" },
+      { key: "tests", label: t("tests"), render: row => detail.tests.filter(test => test.timePointId === row.id).map(test => test.testCode).join(", ") || "—" },
+      { key: "isRemoved", label: t("protocolStatus"), render: row => <Status value={row.isRemoved ? "Removed" : "Active"} /> }
     ]} />
     <SectionTitle>{t("protocolLimits")}</SectionTitle>
     <RegisterTable label={t("protocolLimits")} rows={detail.limits} getRowId={row => `${row.limitSetId}-${row.specification.id}`}
       empty={{ title: t("noLimits") }} columns={[
-        { key: "limitSetId", label: t("limitSet"), numeric: true, render: row => detail.limitSets.find(s => s.id === row.limitSetId)?.sequence },
+        { key: "limitSetId", label: t("limitSet"), numeric: true, render: row => detail.limitSets.find(s => s.id === row.limitSetId)?.sequence ?? "—" },
         { key: "test", label: t("test"), render: row => row.specification.testCode },
-        { key: "parameter", label: t("parameter"), render: row => row.specification.parameterName },
-        { key: "limits", label: t("limitText"), render: row => row.specification.specLimit },
-        { key: "unit", label: t("unit"), render: row => row.specification.unit }
+        { key: "parameter", label: t("parameter"), render: row => row.specification.parameterName || "—" },
+        { key: "limits", label: t("limitText"), render: row => row.specification.specLimit || "—" },
+        { key: "unit", label: t("unit"), render: row => row.specification.unit || "—" }
       ]} />
     {detail.discontinuations.length > 0 && <>
       <SectionTitle>{t("discontinuations")}</SectionTitle>
@@ -104,7 +104,7 @@ export function InventoryView({ detail, inventory, onAction, blocked = false }: 
         <Typography sx={numericStyle}>{t("inventoryCounts", { placed: entry.unitsPlaced, left: entry.unitsLeft, needed: entry.unitsNeeded })}</Typography>
         {entry.shortfall > 0 && <Alert severity="warning">{t("shortfall", { count: entry.shortfall })}</Alert>}
         <RegisterTable label={t("chamberStockFor", { placement: description })} rows={entry.chambers} getRowId={row => row.equipmentId} empty={{ title: t("noChambers") }} columns={[
-          { key: "equipmentId", label: t("chamber"), render: row => <Box sx={idStyle}>
+          { key: "equipmentId", label: t("chamber"), render: row => <Box sx={{ ...idStyle, whiteSpace: "nowrap" }}>
             {detail.chambers.find(c => c.id === row.equipmentId)?.code ?? row.equipmentId}
           </Box> },
           { key: "unitsPlaced", label: t("unitsPlaced"), numeric: true },
@@ -115,8 +115,8 @@ export function InventoryView({ detail, inventory, onAction, blocked = false }: 
         ]} />
         <RegisterTable label={t("pullsFor", { placement: description })} rows={entry.pulls} getRowId={row => row.id} empty={{ title: t("noPulls") }} columns={[
           { key: "timePointId", label: t("timePoint"), render: row => t("monthValue", { months: detail.timePoints.find(p => p.id === row.timePointId)?.months }) },
-          { key: "targetDate", label: t("targetDate"), numeric: true, sortable: true, render: row => formatLabCalendarDate(row.targetDate) },
-          { key: "window", label: t("window"), render: row => <Box sx={numericStyle}>{t("pullWindow", { from: formatLabCalendarDate(row.windowStart), to: formatLabCalendarDate(row.windowEnd) })}</Box> },
+          { key: "targetDate", label: t("targetDate"), numeric: true, sortable: true, nowrap: true, render: row => <Box component="span" sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{formatLabCalendarDate(row.targetDate)}</Box> },
+          { key: "window", label: t("window"), nowrap: true, render: row => <Box sx={{ ...numericStyle, whiteSpace: "nowrap" }}>{t("pullWindow", { from: formatLabCalendarDate(row.windowStart), to: formatLabCalendarDate(row.windowEnd) })}</Box> },
           { key: "status", label: t("protocolStatus"), render: row => <Stack sx={{ alignItems: "flex-start" }}>
             <Status value={row.status} />
             {row.sampleVoided && <Typography variant="body2">
@@ -132,12 +132,12 @@ export function InventoryView({ detail, inventory, onAction, blocked = false }: 
             </Typography>}
             {row.replacedLate && <Typography variant="body2">{t("replacedLate")}</Typography>}
           </Stack> },
-          { key: "sampleId", label: t("sample"), render: row => row.sampleId != null &&
+          { key: "sampleId", label: t("sample"), render: row => row.sampleId != null ?
             <MuiLink component={Link} to={`/samples/${row.sampleId}/report`} aria-label={t("openSampleFor", {
               months: detail.timePoints.find(p => p.id === row.timePointId)?.months, batch: batch?.batchNumber ?? entry.batchId
-            })}>{t("openSample")}</MuiLink> },
-          { key: "deviationRecordId", label: t("deviation"), render: row => row.deviationRecordId != null &&
-            <MuiLink component={Link} to={`/quality/${row.deviationRecordId}`}>{t("openDeviation")}</MuiLink> },
+            })}>{t("openSample")}</MuiLink> : "—" },
+          { key: "deviationRecordId", label: t("deviation"), render: row => row.deviationRecordId != null ?
+            <MuiLink component={Link} to={`/quality/${row.deviationRecordId}`}>{t("openDeviation")}</MuiLink> : "—" },
           { key: "actions", label: t("actions"), render: row => <Stack direction="row" sx={{ flexWrap: "wrap" }}>
             {canPull && <Button disabled={blocked} onClick={() => onAction({ kind: "pull", pull: row, entry })}>
               {t(row.canPullNow ? "recordPull" : "viewPull")}
@@ -170,6 +170,19 @@ const FIRST_PROBLEMS = 6;
 const tabKeys = ["pulls", "results", "design", "records"] as const;
 type TabKey = typeof tabKeys[number];
 
+function studyBackTarget(state: unknown): { to: string; dashboard: boolean } {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (typeof from === "string") {
+    if (from === "/stability/dashboard" || from.startsWith("/stability/dashboard?")) {
+      return { to: from, dashboard: true };
+    }
+    if (from === "/stability/studies" || from.startsWith("/stability/studies?")) {
+      return { to: from, dashboard: false };
+    }
+  }
+  return { to: "/stability/studies", dashboard: false };
+}
+
 export function ProtocolPage() {
   const { id } = useParams();
   // A different study is a different screen: nothing of the earlier one (data, window, tab state) is carried over.
@@ -178,6 +191,8 @@ export function ProtocolPage() {
 
 function StudyView({ id }: { id: number }) {
   const { t } = useTranslation("stability");
+  const location = useLocation();
+  const back = studyBackTarget(location.state);
   const [search, setSearch] = useSearchParams();
   const deepPull = search.get("pull");
   const { permissions, userId } = useAuth();
@@ -234,7 +249,7 @@ function StudyView({ id }: { id: number }) {
         else next.set(key, value);
       }
       return next;
-    }, { replace: true });
+    }, { replace: true, state: location.state });
   }
   function show(batchId: number, studyConditionId: number, nextTab: TabKey = tab) {
     setParams({ tab: nextTab, batch: String(batchId), condition: String(studyConditionId) });
@@ -289,8 +304,8 @@ function StudyView({ id }: { id: number }) {
   return <Box onFocusCapture={onFocusCapture} aria-busy={blocked && !reloadError ? true : undefined}>
     <LabPage title={`${protocol.number} · ${protocol.title}`}
       actions={<>
-        <Button component={Link} to="/stability/studies">{t("studies")}</Button>
-        <Button component={Link} to={`${protocolPath(id)}/report`}>{t("summaryReport")}</Button>
+        <Button component={Link} to={back.to}>{t(back.dashboard ? "backToDashboard" : "studies")}</Button>
+        <Button component={Link} to={`${protocolPath(id)}/report`} state={{ from: location.pathname + location.search }}>{t("summaryReport")}</Button>
         {manage && protocol.status === "Draft" && <>
           <Button component={Link} to={`${protocolPath(id)}/edit`}>{t("editDraft")}</Button>
           <Button disabled={blocked} onClick={() => setAction({ kind: "sign", meaning: "StabilityProtocolAuthored",
@@ -299,7 +314,7 @@ function StudyView({ id }: { id: number }) {
         {approve && protocol.status === "Authored" && protocol.authoredByUserId !== userId && <>
           <Button disabled={blocked} variant="contained" onClick={() => setAction({ kind: "sign", meaning: "StabilityProtocolApproved",
             submit: password => stabilityService.signProtocol(id, protocol.version, "approve", password) })}>{t("approveProtocol")}</Button>
-          <Button disabled={blocked} onClick={() => setAction({ kind: "return",
+          <Button disabled={blocked} onClick={() => setAction({ kind: "return", recordName: protocol.number,
             submit: comment => stabilityService.returnProtocol(id, protocol.version, comment) })}>{t("returnForChanges")}</Button>
         </>}
         {approve && protocol.status === "Approved" &&
@@ -312,8 +327,14 @@ function StudyView({ id }: { id: number }) {
         : <Box role="status">{t("reloading")}</Box>)}
       <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
         <Status value={protocol.status} />
-        <Typography>{t(`studyTypeLabel.${protocol.studyType}`)}</Typography>
-        <Typography>{protocol.reason}</Typography>
+        <Typography>
+          <Box component="span" sx={{ color: "text.secondary" }}>{t("studyType")}: </Box>
+          {t(`studyTypeLabel.${protocol.studyType}`)}
+        </Typography>
+        <Typography>
+          <Box component="span" sx={{ color: "text.secondary" }}>{t("reason")}: </Box>
+          {protocol.reason}
+        </Typography>
       </Stack>
       {inventory.data && <Stack direction="row" sx={{ gap: 3, flexWrap: "wrap", ...numericStyle }}>
         <Typography>{nextTargetDate ? t("nextScheduled", { date: formatLabCalendarDate(nextTargetDate) }) : t("noScheduledPull")}</Typography>
@@ -336,6 +357,10 @@ function StudyView({ id }: { id: number }) {
                 months: detail.timePoints.find(p => p.id === problem.timePointId)?.months ?? t("unavailable"),
                 units: problem.units, test: problem.test, status: problem.status && t(`status.${problem.status}`, { defaultValue: problem.status })
               })}
+              {" · "}
+              <Box component="span" sx={{ textDecoration: "underline" }}>
+                {t(problem.kind === "result" ? "problemNextResults" : "problemNextPulls")}
+              </Box>
             </Button>
           </li>)}
         </Stack>
@@ -390,7 +415,7 @@ function StudyView({ id }: { id: number }) {
             { key: "reason", label: t("reason") },
             { key: "status", label: t("protocolStatus"), render: row => <Status value={row.status} /> },
             { key: "change", label: t("amendmentAction"), render: row => Object.entries(row.change)
-              .filter(([, values]) => values?.length).map(([change]) => t(`amendment.${change}`)).join(", ") },
+              .filter(([, values]) => values?.length).map(([change]) => t(`amendment.${change}`)).join(", ") || "—" },
             { key: "actions", label: t("actions"), render: row => <Stack direction="row" sx={{ flexWrap: "wrap" }}>
               {manage && row.status === "Draft" && <>
                 <Button disabled={blocked} onClick={() => setAction({ kind: "amend", amendment: row })}>{t("editAmendment")}</Button>
@@ -400,7 +425,7 @@ function StudyView({ id }: { id: number }) {
               {approve && row.status === "Authored" && row.authoredByUserId !== userId && <>
                 <Button disabled={blocked} onClick={() => setAction({ kind: "sign", meaning: "StabilityAmendmentApproved",
                   submit: password => stabilityService.signAmendment(row.id, row.version, "approve", password) })}>{t("approveAmendment")}</Button>
-                <Button disabled={blocked} onClick={() => setAction({ kind: "return",
+                <Button disabled={blocked} onClick={() => setAction({ kind: "return", recordName: t("amendmentNumber", { protocol: protocol.number, number: row.number }),
                   submit: comment => stabilityService.returnAmendment(row.id, row.version, comment) })}>{t("returnForChanges")}</Button>
               </>}
               {approve && row.status === "Authored" && row.authoredByUserId === userId && <Typography>{t("independentApproval")}</Typography>}
@@ -410,22 +435,22 @@ function StudyView({ id }: { id: number }) {
       </Box>)}
       {active?.kind === "sign" && <SignatureDialog open meaningStatement={detail.signatureMeanings[active.meaning]}
         onCancel={close} onConfirm={async password => { await active.submit(password); changed(); }} />}
-      {active?.kind === "return" && <ReturnDialog close={close} submit={async comment => { await active.submit(comment); changed(); }} />}
+      {active?.kind === "return" && <ReturnDialog recordName={active.recordName ?? protocol.number} close={close} submit={async comment => { await active.submit(comment); changed(); }} />}
       {active?.kind === "amend" && <AmendmentDialog detail={detail} amendment={active.amendment} close={close} changed={changed} />}
       {active?.kind === "place" && <PlacementDialog detail={detail} conditions={conditionRows} onClose={close}
         onPlace={async input => { await stabilityService.place(id, protocol.version, input); changed(); }} />}
-      {active?.kind === "pull" && <PullDialog pull={active.pull} facts={facts} chambers={detail.chambers.filter(c => active.entry.chambers.some(stock => stock.equipmentId === c.id))}
+      {active?.kind === "pull" && <PullDialog protocolNumber={protocol.number} pull={active.pull} facts={facts} chambers={detail.chambers.filter(c => active.entry.chambers.some(stock => stock.equipmentId === c.id))}
         canJustify={manage} justificationMeaning={detail.signatureMeanings.StabilityPullJustified} onClose={close}
         onPull={async input => { await stabilityService.pull(active.pull.id, active.pull.version, input); changed(); }} />}
-      {active?.kind === "timeZero" && <LinkTimeZeroDialog pull={active.pull} facts={facts} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
+      {active?.kind === "timeZero" && <LinkTimeZeroDialog protocolNumber={protocol.number} pull={active.pull} facts={facts} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
         close={close} changed={changed} />}
-      {active?.kind === "replaceTimeZero" && <LinkTimeZeroDialog pull={active.pull} facts={facts} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
+      {active?.kind === "replaceTimeZero" && <LinkTimeZeroDialog protocolNumber={protocol.number} pull={active.pull} facts={facts} meaning={detail.signatureMeanings.StabilityTimeZeroLinked}
         replace close={close} changed={changed} />}
-      {active?.kind === "replace" && <ReplaceVoidedDialog pull={active.pull} facts={facts} canManage={manage} onClose={close}
+      {active?.kind === "replace" && <ReplaceVoidedDialog protocolNumber={protocol.number} pull={active.pull} facts={facts} canManage={manage} onClose={close}
         chambers={detail.chambers.filter(c => active.entry.chambers.some(stock => stock.equipmentId === c.id))}
         lateMeaning={detail.signatureMeanings.StabilityPullReplacedLate} justificationMeaning={detail.signatureMeanings.StabilityPullJustified}
         onReplace={async input => { await stabilityService.replaceVoided(active.pull.id, active.pull.version, input); changed(); }} />}
-      {active?.kind === "closeMissed" && <CloseMissedDialog facts={facts} meaning={detail.signatureMeanings.StabilityPullClosedMissed} onClose={close}
+      {active?.kind === "closeMissed" && <CloseMissedDialog protocolNumber={protocol.number} facts={facts} meaning={detail.signatureMeanings.StabilityPullClosedMissed} onClose={close}
         onConfirm={async (reason, password) => { await stabilityService.closeMissed(active.pull.id, active.pull.version, reason, password); changed(); }} />}
       {active?.kind === "excursion" && <ExcursionDialog chambers={detail.chambers} onClose={close}
         onRecord={async input => {

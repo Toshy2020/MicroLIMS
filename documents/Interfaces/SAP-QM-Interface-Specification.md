@@ -4,7 +4,7 @@
 |---|---|
 | Document number | IF-ERP |
 | Title | SAP QM interface specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
+| 0.2 | 2026-12-25 | AI coding agent | Recorded signature sentences for release and post-decision correction; expected samples list returns a page with its total. |
 
 ## Purpose and actors
 
@@ -193,8 +194,8 @@ After writing, the owning agent calls `POST /api/erp/outbound/{guid}/written` wi
 - `OrderingKey` is the inspection lot number. UsageDecision, Results and Certificate queue in that order. Older undelivered rows, including held or failed rows, block later rows for the same key. Network delivery runs outside the transaction.
 - Any REST 2xx marks delivery successful. All non-2xx responses received by the transport are retryable, including 4xx. Timeouts, transport errors and expired send or pickup leases also enter retry handling. Retry delays are 1, 5, 15 and then 60 minutes. Default maximum is 24 attempts, after which the row is Failed. Unsupported transport mode is a permanent failure. `POST /api/erp/outbox/{id}/retry` permits manual retry of failed rows with `Erp.Configure`.
 - Missing decision mapping holds UsageDecision. No mapped results or duplicate mapped characteristics (case-insensitive) hold Results. Missing certificate archive holds Certificate. The hook publishes notifications for held rows.
-- `POST /api/erp/outbox/{id}/release-hold` requires `Erp.ApproveCorrection`, the acting QA user's `qaUsername` and `qaPassword`, and a `reason` up to 1,000 characters. The sample must be Approved or Rejected and have no open manual correction task. Release rebuilds mapping-held decision/results rows using current mappings. Certificate release requires attachment path and hash. A successful release signs `ErpHeldMessageReleased` and requeues the existing row.
-- The correction gate applies to SAP-linked samples once Approved or Rejected or once a UsageDecision outbox row exists, even before delivery. The QA approver must be distinct from the acting user and original approvers and must sign with reason as `ErpCorrectionApproved`. The gate holds affected rows and records a manual SAP correction task. In-flight delivery may already have reached SAP.
+- `POST /api/erp/outbox/{id}/release-hold` requires `Erp.ApproveCorrection`, the acting QA user's `qaUsername` and `qaPassword`, and a `reason` up to 1,000 characters. The sample must be Approved or Rejected and have no open manual correction task. Release rebuilds mapping-held decision/results rows using current mappings. Certificate release requires attachment path and hash. A successful release signs `ErpHeldMessageReleased` ("I approve releasing this held ERP message for delivery.") and requeues the existing row.
+- The correction gate applies to SAP-linked samples once Approved or Rejected or once a UsageDecision outbox row exists, even before delivery. The QA approver must be distinct from the acting user and original approvers and must sign with reason as `ErpCorrectionApproved` ("I approve this change to the ERP-linked sample after its final decision."). The gate holds affected rows and records a manual SAP correction task. In-flight delivery may already have reached SAP.
 - After SAP has the decision, perform the SAP correction manually following the QA-approved MicroLIMS change. After a QA-approved reopen and re-decision, an existing UsageDecision row suppresses all new ERP decision, results and certificate rows. Existing correction-held rows can be released after the task closes and the sample has a final decision. Release preserves their stored payload, so QA must verify the payload and SAP state before any release. See [Deviation handling SOP](../SOP/SOP-Deviation-Handling.md).
 
 The worker alerts QA and administrators when an ERP row fails. A certificate SHA-256 mismatch fails the row without delivery. During pickup a hash mismatch returns no message to the agent. Agent throttling returns HTTP 429.
@@ -202,6 +203,8 @@ The worker alerts QA and administrators when an ERP row fails. A certificate SHA
 For corrections the gate holds Pending, Sending and Failed rows. A void also takes over configuration-held rows. Delivered rows retain their delivery status.
 
 Manual correction tasks are visible to users with `Erp.Monitor` via `GET /api/erp/manual-correction-tasks` (optional `openOnly`, `page`, `pageSize`). `POST /api/erp/manual-correction-tasks/{id}/close` requires `Erp.ApproveCorrection` and a nonblank string `comment` of up to 2,000 characters. Retry, release, and task closure return 200 on success, 400 for business-rule refusals, 401 or 403 for authentication or permission failures, 404 for missing records, and 409 for concurrency conflicts on task closure.
+
+`GET /api/erp/expected-samples` (`page`, `pageSize`, at most 100) requires `Samples.ReceiveOwnLab` and returns `items`, `page`, `pageSize`, `totalCount` and `totalPages` for the waiting lots in the reader's laboratories.
 
 ## Configuration names
 

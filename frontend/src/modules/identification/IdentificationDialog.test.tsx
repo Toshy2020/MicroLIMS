@@ -19,7 +19,7 @@ it("requires a typed-entry reason and records the VITEK 2 printout", async () =>
   const user = userEvent.setup();
   const onRecorded = vi.fn();
   vi.mocked(identificationService.recordTypedVitek).mockResolvedValueOnce(undefined);
-  render(<PinnedLightTheme><MemoryRouter><IdentificationDialog isolateId={8} onClose={vi.fn()}
+  render(<PinnedLightTheme><MemoryRouter><IdentificationDialog isolateId={8} isolateNumber="ISO-001" onClose={vi.fn()}
     onRecorded={onRecorded} /></MemoryRouter></PinnedLightTheme>);
   await user.click(screen.getByRole("combobox", { name: "Method" }));
   await user.click(await screen.findByRole("option", { name: "VITEK 2 typed entry" }));
@@ -42,7 +42,7 @@ it("offers and submits only the simple tests returned by the server", async () =
   const onRecorded = vi.fn();
   vi.mocked(identificationService.getAllowedSimpleTests).mockResolvedValueOnce(["Oxidase"]);
   vi.mocked(identificationService.recordSimpleTests).mockResolvedValueOnce(undefined);
-  render(<PinnedLightTheme><MemoryRouter><IdentificationDialog isolateId={8} onClose={vi.fn()}
+  render(<PinnedLightTheme><MemoryRouter><IdentificationDialog isolateId={8} isolateNumber="ISO-001" onClose={vi.fn()}
     onRecorded={onRecorded} /></MemoryRouter></PinnedLightTheme>);
   await user.click(screen.getByRole("combobox", { name: "Method" }));
   await user.click(await screen.findByRole("option", { name: "Gram and simple tests" }));

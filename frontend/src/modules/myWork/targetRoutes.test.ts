@@ -70,6 +70,10 @@ describe("routeForTarget", () => {
     ).toBe("/microbiology/workspace?sampleId=12&testOrderId=34&open=assign");
   });
 
+  it("opens the identification queues for a queue row, whatever its laboratory", () => {
+    expect(routeForTarget({ type: "identification-queue", sampleId: 12 }, "MICRO")).toBe("/identification/queues");
+  });
+
   it("returns null for an unknown target type", () => {
     expect(routeForTarget({ type: "unknown-future-type" })).toBeNull();
   });

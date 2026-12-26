@@ -254,6 +254,12 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   // it is left out rather than shown as an empty "Section:" label.
   const reviewSectionName = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName;
   const decisionSectionName = approvableSections.find((s) => s.sectionId === effectiveApprovalSectionId)?.sectionName;
+  // The server lists the waiting replacements the viewer may read; a section review shows its own section's.
+  const replacementWarning = (sectionId?: number) => {
+    const isolates = (summary?.pendingReplacements ?? [])
+      .filter((p) => sectionId === undefined || p.sectionId === sectionId).map((p) => p.isolateNumber);
+    return isolates.length ? t("sampleSummary.replacementWaiting", { isolates: isolates.join(", ") }) : undefined;
+  };
 
   // The server's answer about each action, with its own reason. The section a review or a decision is for is
   // part of the question, so each has its own.
@@ -1051,6 +1057,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
           open={confirmingReview}
           context={reviewSectionName ? t("sampleSummary.reviewContext", { section: reviewSectionName }) : undefined}
           meaningStatement={summary.reviewSignature?.meaningText ?? ""}
+          warning={replacementWarning(effectiveReviewSectionId)}
           meaningStatementTranslation={translationFor(summary.reviewSignature?.meaning)}
           onCancel={() => setConfirmingReview(false)}
           onConfirm={handleReviewConfirm}
@@ -1063,6 +1070,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             ? t("sampleSummary.decisionContext", { section: decisionSectionName, decision: t(`sampleSummary.decisions.${decision}`) })
             : t(`sampleSummary.decisions.${decision}`)}
           meaningStatement={summary.decisionSignatures?.[decision]?.meaningText ?? ""}
+          warning={replacementWarning()}
           meaningStatementTranslation={translationFor(summary.decisionSignatures?.[decision]?.meaning)}
           onCancel={() => setConfirmingDecision(false)}
           onConfirm={handleDecisionConfirm}

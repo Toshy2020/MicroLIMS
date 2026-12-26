@@ -620,3 +620,36 @@ it("signs the selected laboratory closure, keeps a refusal, and shows the closur
   expect(writes).toHaveLength(3);
   expect(unexpected).toStrictEqual([]);
 });
+
+const waiting = [{ sectionId: 10, isolateNumber: "ISO-2026-00007" }, { sectionId: 20, isolateNumber: "ISO-2026-00009" }];
+
+const statement = { meaning: "Reviewed", meaningText: "I reviewed these results." };
+it.each([
+  { window: "section review", status: "UnderReview" as const, button: "Submit Review",
+    shown: "A replacement identity is waiting for a Section Head's signature: ISO-2026-00007" },
+  // The final approver sees every isolate of the sample that the server returned.
+  { window: "final approval", status: "UnderApproval" as const, button: "Submit Decision",
+    shown: "A replacement identity is waiting for a Section Head's signature: ISO-2026-00007, ISO-2026-00009" }
+])("warns in the $window window about a waiting replacement identity and still lets it be signed", async entry => {
+  const { user, writes } = mount({
+    ...makeSummary(450, { ...chemistry, status: entry.status }), testOrders: [order], pendingReplacements: waiting,
+    // The server supplies the sentence being signed; without it the window cannot sign.
+    reviewSignature: statement, decisionSignatures: { Approve: statement }
+  });
+  await user.click(await screen.findByRole("button", { name: entry.button }));
+  const window = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  expect(window.getByText(entry.shown)).toBeTruthy();
+  await user.type(window.getByLabelText(/^Password/), "signer password");
+  await user.click(window.getByRole("button", { name: "Sign" }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+});
+
+it("shows no replacement warning when the server reports none for the section under review", async () => {
+  const { user } = mount({
+    ...makeSummary(451, { ...chemistry, status: "UnderReview" }), testOrders: [order],
+    pendingReplacements: [waiting[1]]
+  });
+  await user.click(await screen.findByRole("button", { name: "Submit Review" }));
+  const window = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  expect(window.queryByText(/replacement identity is waiting/)).toBeNull();
+});

@@ -792,4 +792,96 @@ public class ErpClientAndSchemaPostgresTests
         clock.SetUtcNow(T0.AddHours(1));
         Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(http, HttpMethod.Get, "/api/test-client-probe/erp", apiKey: expiringKey)).StatusCode);
     }
+
+    [PostgresFact]
+    public async Task Mapping_deactivate_and_reactivate_check_permission_version_section_and_write_audit()
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var scenarios = new ActionGuardScenarios(_fixture);
+        var sectionId = (await scenarios.SectionAsync()).Id;
+        var clock = new MutableTimeProvider(T0);
+
+        var targets = new List<(string Kind, int Id, string Entity, string Audit)>();
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            var plant = new ErpPlantMapping { Plant = $"P{uid}", SectionId = sectionId, IsActive = true };
+            var category = new ErpCategoryMapping { SapCategory = $"C{uid}", SampleCategory = SampleCategory.RawMaterial, IsActive = true };
+            var decision = await arrangeDb.ErpDecisionMappings.FirstOrDefaultAsync(m => m.Decision == "Rejected")
+                ?? arrangeDb.ErpDecisionMappings.Add(new ErpDecisionMapping { Decision = "Rejected", SapCode = $"R{uid}" }).Entity;
+            decision.IsActive = true;
+            var characteristic = new ErpCharacteristicMapping { TestCode = $"T{uid}", Characteristic = $"X{uid}", IsActive = true };
+            arrangeDb.AddRange(plant, category, characteristic);
+            await arrangeDb.SaveChangesAsync();
+            targets.Add(("plants", plant.Id, nameof(ErpPlantMapping), "PLANT"));
+            targets.Add(("categories", category.Id, nameof(ErpCategoryMapping), "CATEGORY"));
+            targets.Add(("decisions", decision.Id, nameof(ErpDecisionMapping), "DECISION"));
+            targets.Add(("characteristics", characteristic.Id, nameof(ErpCharacteristicMapping), "CHARACTERISTIC"));
+        }
+
+        async Task<(uint Version, bool IsActive)> ReadAsync(string kind, int id)
+        {
+            await using var db = _fixture.CreateDbContext();
+            var row = kind switch
+            {
+                "plants" => await db.ErpPlantMappings.AsNoTracking().Where(m => m.Id == id).Select(m => new { m.Version, m.IsActive }).SingleAsync(),
+                "categories" => await db.ErpCategoryMappings.AsNoTracking().Where(m => m.Id == id).Select(m => new { m.Version, m.IsActive }).SingleAsync(),
+                "decisions" => await db.ErpDecisionMappings.AsNoTracking().Where(m => m.Id == id).Select(m => new { m.Version, m.IsActive }).SingleAsync(),
+                _ => await db.ErpCharacteristicMappings.AsNoTracking().Where(m => m.Id == id).Select(m => new { m.Version, m.IsActive }).SingleAsync()
+            };
+            return (row.Version, row.IsActive);
+        }
+
+        var (app, http) = await StartHostAsync(clock);
+        await using var appHandle = app;
+        var admin = await IssueTokenForRoleAsync(app, RoleType.SystemAdministrator);
+        var qa = await IssueTokenForRoleAsync(app, RoleType.Qa);
+
+        foreach (var (kind, id, entity, audit) in targets)
+        {
+            var path = $"/api/erp/mappings/{kind}/{id}";
+            var loaded = await ReadAsync(kind, id);
+
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await SendAsync(http, HttpMethod.Post, $"{path}/deactivate", bearer: qa, ifMatch: loaded.Version)).StatusCode);
+            Assert.True((await ReadAsync(kind, id)).IsActive);
+
+            var off = await SendAsync(http, HttpMethod.Post, $"{path}/deactivate", bearer: admin, ifMatch: loaded.Version);
+            Assert.True(off.IsSuccessStatusCode, $"{kind}: {await off.Content.ReadAsStringAsync()}");
+            var inactive = await ReadAsync(kind, id);
+            Assert.False(inactive.IsActive);
+            Assert.NotEqual(loaded.Version, inactive.Version);
+
+            Assert.Equal(HttpStatusCode.Conflict,
+                (await SendAsync(http, HttpMethod.Post, $"{path}/reactivate", bearer: admin, ifMatch: loaded.Version)).StatusCode);
+            Assert.False((await ReadAsync(kind, id)).IsActive);
+
+            var on = await SendAsync(http, HttpMethod.Post, $"{path}/reactivate", bearer: admin, ifMatch: inactive.Version);
+            Assert.True(on.IsSuccessStatusCode, $"{kind}: {await on.Content.ReadAsStringAsync()}");
+            Assert.True((await ReadAsync(kind, id)).IsActive);
+
+            await using var assertDb = _fixture.CreateDbContext();
+            foreach (var action in new[] { $"ERP_{audit}_MAPPING_DEACTIVATED", $"ERP_{audit}_MAPPING_REACTIVATED" })
+            {
+                var row = await assertDb.AuditLogs.AsNoTracking()
+                    .SingleAsync(a => a.EntityName == entity && a.EntityId == id.ToString() && a.ActionCode == action);
+                Assert.NotEqual(0, row.UserId);
+            }
+        }
+
+        // A plant mapping cannot be reactivated onto an inactive laboratory section.
+        var (plantKind, plantId, _, _) = targets[0];
+        var before = await ReadAsync(plantKind, plantId);
+        var deactivated = await SendAsync(http, HttpMethod.Post, $"/api/erp/mappings/plants/{plantId}/deactivate", bearer: admin, ifMatch: before.Version);
+        Assert.True(deactivated.IsSuccessStatusCode);
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            (await arrangeDb.DocumentSections.SingleAsync(x => x.Id == sectionId)).IsActive = false;
+            await arrangeDb.SaveChangesAsync();
+        }
+        var refused = await SendAsync(http, HttpMethod.Post, $"/api/erp/mappings/plants/{plantId}/reactivate", bearer: admin,
+            ifMatch: (await ReadAsync(plantKind, plantId)).Version);
+        Assert.False(refused.IsSuccessStatusCode);
+        Assert.Contains(MessageCodes.ErpSectionInactive, await refused.Content.ReadAsStringAsync());
+        Assert.False((await ReadAsync(plantKind, plantId)).IsActive);
+    }
 }

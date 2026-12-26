@@ -9,6 +9,9 @@ import { VoidSampleConfirmationDialog } from "./VoidSampleConfirmationDialog";
 import type { SampleRecord } from "../types/receivingTypes";
 
 vi.mock("../services/ReceiveService", () => ({ ReceiveService: { voidSample: vi.fn() } }));
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn().mockResolvedValue({ ErpCorrectionApproved: "Recorded ErpCorrectionApproved" })
+}));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it("resubmits the original void request with QA approval after the coded refusal", async () => {
@@ -33,6 +36,10 @@ it("resubmits the original void request with QA approval after the coded refusal
   expect(ReceiveService.voidSample).toHaveBeenNthCalledWith(1, 7, "Duplicate", "actor-password");
 
   const approval = within(await screen.findByRole("dialog", { name: "QA correction approval" }));
+  expect(await approval.findByText("Recorded ErpCorrectionApproved")).toBeTruthy();
+  expect(approval.getByText("RM-7")).toBeTruthy();
+  expect(approval.getByText("Void this sample record")).toBeTruthy();
+  expect(approval.getByText("Duplicate")).toBeTruthy();
   await user.type(approval.getByLabelText(/QA username/), "quality");
   await user.type(approval.getByLabelText(/QA password/), "qa-password");
   await user.type(approval.getByLabelText(/Reason/), "Confirmed duplicate");

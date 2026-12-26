@@ -92,6 +92,8 @@ export interface CreatedSampleRef {
 export interface SampleRecord {
   stability?: import("../../../services/stabilityService").SampleStability | null;
   customerId?: number | null;
+  customerCode?: string | null;
+  customerName?: string | null;
   id?: number;
   sampleId: number;
   // Row version, sent back as If-Match when this record is edited.

@@ -272,6 +272,16 @@ public class SampleSummaryService
                 f.HasFinal ? FinalIdentityText.Display(f.Choice, organismOrGenus) : null, organismOrGenus);
         }).ToList();
 
+        // Replacements still waiting for a Section Head, within the same section scope. Review and approval warn.
+        var waiting = await _db.Set<Isolate>().AsNoTracking()
+            .Where(i => testOrderIds.Contains(i.TestOrderId) && i.VoidedAtUtc == null && i.FinalAttemptId != null
+                && _db.Set<IdentificationAttempt>().Any(a => a.IsolateId == i.Id
+                    && a.Status == IdentificationStatus.AwaitingConfirmation
+                    && IdentificationAcceptance.AcceptingChoices.Contains(a.AnalystChoice)))
+            .OrderBy(i => i.Id).Select(i => new { i.TestOrderId, i.Number }).ToListAsync(ct);
+        var orderSections = effectiveTestOrders.ToDictionary(t => t.Id, t => t.SectionId);
+        var pendingReplacements = waiting.Select(w => new PendingReplacementDto(orderSections[w.TestOrderId], w.Number)).ToList();
+
         var data = new SampleSummaryData
         {
             Sample = sample,
@@ -334,6 +344,7 @@ public class SampleSummaryService
         {
             Stability = sample.StabilityPullId is int pullId ? stability.GetValueOrDefault(pullId) : null,
             SampleId = sample.Id,
+            PendingReplacements = pendingReplacements.Count > 0 ? pendingReplacements : null,
             ReferenceNumber = sample.ReferenceNumber,
             Category = sample.Category.ToString(),
             ItemId = sample.ItemId,

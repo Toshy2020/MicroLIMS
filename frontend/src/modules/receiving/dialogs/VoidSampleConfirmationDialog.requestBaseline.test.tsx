@@ -74,11 +74,10 @@ const standardHeaders = {
   Authorization: "Bearer h.e30=.s"
 };
 const qaApproval = { qaUsername: "quality", qaPassword: "qa-pass", reason: "Independent check" };
-const erpMeaning = "I approve this change to the ERP-linked sample after its final decision.";
 const cases = [
   {
     action: "void", title: /Void Sample Confirmation/, reason: /Reason for Voiding/, button: "Sign & Void",
-    meaning: "I void this sample record; it is struck from the register.", qaMeaning: erpMeaning,
+    meaning: "I void this sample record; it is struck from the register.", qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: undefined,
     request: { method: "post", url: "/samples/7/void", headers: standardHeaders, body: { reason: "x", password: "actor-pass" } },
     render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} />
@@ -87,14 +86,13 @@ const cases = [
     action: "add laboratory", title: /Add Laboratory/, reason: /^Reason/, button: "Sign & Add",
     meaning: "Catalogue statement for adding a laboratory.", qaMeaning: "Catalogue statement for the independent QA signer.",
     signatureContext: "I add this laboratory to the sample; it creates that lab's test orders.",
-    qaContext: erpMeaning,
     select: { name: "Laboratory", option: "Chemistry (2 tests)" },
     request: { method: "post", url: "/samples/7/laboratories", headers: standardHeaders, body: { sectionId: 23, reason: "x", password: "actor-pass" } },
     render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} />
   },
   {
     action: "change customer", title: /Change customer/i, reason: /^Reason/, button: "Save",
-    meaning: undefined, qaMeaning: erpMeaning,
+    meaning: undefined, qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: { name: "Customer", option: /New Customer/ },
     request: { method: "put", url: "/samples/7/customer", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { customerId: 29, reason: "x" } },
     render: (saved: () => void, close: () => void) => <ChangeCustomerDialog sample={sample} onSaved={saved} onClose={close} />
@@ -191,7 +189,6 @@ it.each(cases.flatMap(action => (["success", "refusal", "cancel"] as const).map(
     const qaDialog = await screen.findByRole("dialog", { name: "QA correction approval" });
     const qa = within(qaDialog);
     await waitFor(() => expect(qa.getByRole("alert").textContent).toBe(action.qaMeaning));
-    if (action.qaContext) expect(qa.getByText(action.qaContext).closest('[role="alert"]')).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
     const username = qa.getByLabelText(/QA username/);
     const password = qa.getByLabelText(/QA password/);
@@ -206,6 +203,8 @@ it.each(cases.flatMap(action => (["success", "refusal", "cancel"] as const).map(
     expect(submit()).toHaveProperty("disabled", false);
     if (action.outcome === "cancel") {
       await user.click(qa.getByRole("button", { name: "Cancel" }));
+      // Typed QA entries are not dropped without asking.
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard" }));
       await waitFor(() => expect(qaDialog.isConnected).toBe(false));
       await expectPreservedForm(action);
       await waitFor(() => expect(requests).toHaveLength(1));

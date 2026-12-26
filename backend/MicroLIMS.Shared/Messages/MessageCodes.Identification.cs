@@ -26,6 +26,8 @@ public static partial class MessageCodes
     public const string IdentificationGenusRequired = "Identification.GenusRequired";
     public const string IdentificationAttemptNotFound = "Identification.AttemptNotFound";
     public const string IdentificationReplacementSignatureRequired = "Identification.ReplacementSignatureRequired";
+    public const string IdentificationReplacementNeedsSectionHead = "Identification.ReplacementNeedsSectionHead";
+    public const string IdentificationReplacementSignerMismatch = "Identification.ReplacementSignerMismatch";
     public const string IdentificationPasswordRequired = "Identification.PasswordRequired";
     public const string IdentificationPasswordInvalid = "Identification.PasswordInvalid";
     public const string IdentificationConfirmDenied = "Identification.ConfirmDenied";
@@ -63,6 +65,8 @@ public static partial class MessageCodes
         [IdentificationGenusRequired] = [],
         [IdentificationAttemptNotFound] = [],
         [IdentificationReplacementSignatureRequired] = [],
+        [IdentificationReplacementNeedsSectionHead] = [],
+        [IdentificationReplacementSignerMismatch] = [],
         [IdentificationPasswordRequired] = [],
         [IdentificationPasswordInvalid] = [],
         [IdentificationConfirmDenied] = [],

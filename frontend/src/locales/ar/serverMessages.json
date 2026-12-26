@@ -72,6 +72,8 @@
   "Identification.GenusRequired": "يتطلب هذا الخيار تحديد الجنس.",
   "Identification.AttemptNotFound": "تعذّر العثور على محاولة التعريف.",
   "Identification.ReplacementSignatureRequired": "يتطلب استبدال الهوية النهائية توقيع رئيس القسم وبيان السبب.",
+  "Identification.ReplacementNeedsSectionHead": "لهذه العزلة هوية نهائية بالفعل. اقترح الهوية الجديدة؛ يجب أن يوقّع رئيس القسم على الاستبدال.",
+  "Identification.ReplacementSignerMismatch": "يجب أن يوقّع على الاستبدال رئيس القسم الذي يقوم بالتأكيد.",
   "Identification.PasswordRequired": "أدخل كلمة مرور الموقّع.",
   "Identification.PasswordInvalid": "تعذّر التحقق من التوقيع.",
   "Identification.ConfirmDenied": "ليست لديك صلاحية تأكيد التعريف.",

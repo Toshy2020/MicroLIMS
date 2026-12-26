@@ -4,9 +4,11 @@ import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import { AppDialog } from "./AppDialog";
 import { useAuth } from "../contexts/AuthContext";
 import { formatRoleName } from "../utils/userDisplay";
-import { serverMessage } from "../utils/errorMessage";
+import { hasServerCode, serverMessage } from "../utils/errorMessage";
 import { useTranslation } from "../i18n";
 import { useReportDialogWrite } from "./DialogBusyContext";
+import { isAxiosError } from "axios";
+import { useDiscardGuard } from "../hooks/useDiscardGuard";
 
 // A second person's credentials, for changes two people must sign.
 export interface SecondSignature {
@@ -51,6 +53,21 @@ interface SignatureDialogProps {
   // The signer is identified by username and verified with their own password on the server; the
   // printed name is recorded by the server and shown with the signature afterwards.
   signerUsername?: { label: string; value: string; onChange: (value: string) => void; hint?: string };
+  // Marks the comment field as required in its label (Sign is already disabled by commentRequired).
+  commentFieldRequired?: boolean;
+  // Asks before closing drops a typed comment, username or reason. Passwords alone are dropped without asking.
+  askBeforeDiscard?: boolean;
+  // Offered beside the error when the server says the record changed (409). Nothing is retried by itself, and
+  // what was typed stays; only the passwords are cleared.
+  onReload?: () => void;
+  // Server refusal codes that a reload also answers.
+  reloadCodes?: string[];
+  // Why this record cannot be signed now. Sign is disabled; what was typed stays readable.
+  blockedReason?: string;
+  // Something the signer should know first. It never stops the signature.
+  warning?: string;
+  // Offered beside blockedReason, e.g. to read the record again after that failed.
+  blockedAction?: { label: string; onClick: () => void };
   onCancel: () => void;
   onConfirm: (password: string, second?: SecondSignature) => Promise<void>;
 }
@@ -68,7 +85,8 @@ interface SignatureDialogProps {
  */
 export function SignatureDialog({
   open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
-  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, meaningStatus, signerUsername, onCancel, onConfirm
+  requireSecondSigner = false, secondSignerHint, secondSignerReason, focusCancel = false, details, meaningStatus, signerUsername, commentFieldRequired = false, askBeforeDiscard = false, onReload, reloadCodes, blockedReason, blockedAction, warning,
+  onCancel, onConfirm
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -79,6 +97,7 @@ export function SignatureDialog({
   const [secondPassword, setSecondPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [conflict, setConflict] = useState(false);
   useReportDialogWrite(submitting);
   const factsId = useId();
   const warningId = useId();
@@ -90,7 +109,7 @@ export function SignatureDialog({
   }, [open]);
 
   const hasStatement = Boolean(meaningStatement?.trim());
-  const complete = hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
+  const complete = !blockedReason && hasStatement && !!password && (!signerUsername || !!signerUsername.value.trim()) && (!commentRequired || !!comment?.trim()) && (!requireSecondSigner
     || (!!secondUsername.trim() && !!secondPassword && (!secondSignerReason || !!secondSignerReason.value.trim())));
 
   const handleConfirm = async () => {
@@ -98,12 +117,14 @@ export function SignatureDialog({
     inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
+    setConflict(false);
     try {
       await onConfirm(password, requireSecondSigner ? { username: secondUsername.trim(), password: secondPassword } : undefined);
       setPassword("");
       setSecondPassword("");
     } catch (e: unknown) {
       setError(serverMessage(e) ?? t("signature.failed"));
+      setConflict((isAxiosError(e) && e.response?.status === 409) || !!reloadCodes?.some((code) => hasServerCode(e, code)));
       setPassword("");
       setSecondPassword("");
     } finally {
@@ -117,10 +138,22 @@ export function SignatureDialog({
     setSecondUsername("");
     setSecondPassword("");
     setError(null);
+    setConflict(false);
     onCancel();
   };
+  const reload = () => {
+    setPassword("");
+    setSecondPassword("");
+    setError(null);
+    setConflict(false);
+    onReload?.();
+  };
+  const dirty = askBeforeDiscard && !!(comment?.trim() || signerUsername?.value.trim() || secondUsername.trim()
+    || secondSignerReason?.value.trim());
+  const guard = useDiscardGuard(dirty, handleCancel);
 
   return (
+    <>
     <AppDialog
       open={open}
       title={t("signature.title")}
@@ -130,11 +163,11 @@ export function SignatureDialog({
       describedBy={details ? (details.warning ? `${factsId} ${warningId}` : factsId) : undefined}
       dividers
       busy={submitting}
-      onClose={handleCancel}
+      onClose={guard.requestClose}
       initialFocusRef={focusCancel ? cancelRef : undefined}
       actions={
         <>
-          <Button ref={cancelRef} autoFocus={focusCancel} onClick={handleCancel} disabled={submitting}>{t("actions.cancel")}</Button>
+          <Button ref={cancelRef} autoFocus={focusCancel} onClick={guard.requestClose} disabled={submitting}>{t("actions.cancel")}</Button>
           <Button variant="contained" onClick={handleConfirm} disabled={!complete || submitting}>
             {submitting ? t("signature.signing") : t("actions.sign")}
           </Button>
@@ -142,7 +175,20 @@ export function SignatureDialog({
       }
     >
       <Stack spacing={2}>
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && (
+          <Alert severity="error" action={conflict && onReload
+            ? <Button color="inherit" size="small" onClick={reload}>{t("components.recordChangedBanner.reload")}</Button>
+            : undefined}>
+            {error}
+          </Alert>
+        )}
+        {warning && <Alert severity="warning" role="status">{warning}</Alert>}
+        {blockedReason && (
+          <Alert severity="warning" role="status"
+            action={blockedAction ? <Button color="inherit" onClick={blockedAction.onClick}>{blockedAction.label}</Button> : undefined}>
+            {blockedReason}
+          </Alert>
+        )}
         {signerUsername ? (
           <TextField label={signerUsername.label} value={signerUsername.value} required autoComplete="off"
             helperText={signerUsername.hint} onChange={(event) => signerUsername.onChange(event.target.value)} />
@@ -190,7 +236,7 @@ export function SignatureDialog({
           </Typography>
         )}
         {showComment && (
-          <TextField label={commentLabel ?? t("signature.commentOptional")} multiline rows={2} value={comment ?? ""} onChange={(e) => onCommentChange?.(e.target.value)} />
+          <TextField required={commentFieldRequired} label={commentLabel ?? t("signature.commentOptional")} multiline rows={2} value={comment ?? ""} onChange={(e) => onCommentChange?.(e.target.value)} />
         )}
         <TextField
           label={isDirectoryUser && !signerUsername ? t("signature.signingPassword") : t("signature.password")}
@@ -231,5 +277,7 @@ export function SignatureDialog({
         )}
       </Stack>
     </AppDialog>
+    {askBeforeDiscard && guard.confirmation}
+    </>
   );
 }

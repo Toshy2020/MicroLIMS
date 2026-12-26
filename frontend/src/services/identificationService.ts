@@ -8,6 +8,17 @@ export interface OpenIdentification {
   sourceRef: number;
   requiredCount: number;
   identifiedCount: number;
+  // Filled by the open-identifications register only.
+  sampleReference?: string | null;
+  testName?: string | null;
+  placeName?: string | null;
+  lab?: string | null;
+}
+
+// One page of a server list with the number of all its rows.
+export interface Paged<T> {
+  items: T[];
+  totalCount: number;
 }
 
 export interface IdentificationManifestation {
@@ -69,6 +80,7 @@ export type IdentificationStatus = "Pending" | "Proposed" | "AwaitingConfirmatio
 export type IdentificationChoice = "Accept" | "Repeat" | "OtherMethod" | "GenusOnly" | "NotIdentified" | "MorphologyOnly";
 
 export interface IdentificationQueueItem {
+  replacesFinalIdentity?: boolean;
   sampleId: number;
   sampleVersion: number;
   testOrderId: number;
@@ -80,6 +92,7 @@ export interface IdentificationQueueItem {
   status: IdentificationStatus;
   reportedName: string | null;
   signatureMeaning: string;
+  rejectSignatureMeaning: string;
 }
 
 export interface MappingRequest {
@@ -125,6 +138,9 @@ export interface AttemptDto {
   signatures: IdentificationManifestation[] | null;
   recordedByName?: string | null;
   chosenByName?: string | null;
+  organismName?: string | null;
+  // The identity this attempt names, worded by the server: what becomes final if it is accepted.
+  identityText?: string | null;
   id: number;
   isolateId: number;
   method: IdentificationMethod;
@@ -186,11 +202,11 @@ export const identificationService = {
     return response.data.data ?? [];
   },
   listQueue: (page: number, pageSize: number, signal: AbortSignal) =>
-    apiClient.get<{ data: IdentificationQueueItem[] }>("/identification/queue", { params: { page, pageSize }, signal }).then((r) => r.data.data),
+    apiClient.get<{ data: Paged<IdentificationQueueItem> }>("/identification/queue", { params: { page, pageSize }, signal }).then((r) => r.data.data),
   listThresholds: (page: number, pageSize: number, signal: AbortSignal) =>
-    apiClient.get<{ data: ThresholdDto[] }>("/identification/thresholds", { params: { page, pageSize }, signal }).then((r) => r.data.data),
+    apiClient.get<{ data: Paged<ThresholdDto> }>("/identification/thresholds", { params: { page, pageSize }, signal }).then((r) => r.data.data),
   listMappings: (page: number, pageSize: number, signal: AbortSignal) =>
-    apiClient.get<{ data: MappingDto[] }>("/identification/mappings", { params: { page, pageSize }, signal }).then((r) => r.data.data),
+    apiClient.get<{ data: Paged<MappingDto> }>("/identification/mappings", { params: { page, pageSize }, signal }).then((r) => r.data.data),
   setThreshold: (request: ThresholdRequest) =>
     apiClient.put<{ data: ThresholdDto }>("/identification/thresholds", request).then((r) => r.data.data),
   map: (request: MappingRequest) =>
@@ -207,8 +223,9 @@ export const identificationService = {
   async recordTypedVitek(id: number, request: VitekDetails & { reportedName: string; confidenceText: string | null; reason: string }) {
     await apiClient.post(`/identification/isolates/${id}/attempts/vitek-manual`, request);
   },
-  async accept(id: number, version: number, replacement: IdentityReplacement | null = null) {
-    await apiClient.post(`/identification/attempts/${id}/accept`, { replacement }, ifMatch(version));
+  // A first identity only; replacing one is proposed with choose() and signed by a Section Head.
+  async accept(id: number, version: number) {
+    await apiClient.post(`/identification/attempts/${id}/accept`, {}, ifMatch(version));
   },
   async choose(id: number, version: number, request: { choice: IdentificationChoice; reason: string; genus: string | null }) {
     await apiClient.post(`/identification/attempts/${id}/choose`, request, ifMatch(version));
@@ -235,11 +252,11 @@ export const identificationService = {
     await apiClient.post(`/identification/isolates/${id}/void`, { reason }, ifMatch(version));
   },
   async listOpen(page: number, pageSize: number, signal?: AbortSignal) {
-    const response = await apiClient.get<ApiResponse<OpenIdentification[]>>("/identification/open", {
+    const response = await apiClient.get<ApiResponse<Paged<OpenIdentification>>>("/identification/open", {
       params: { page, pageSize },
       signal
     });
-    return response.data.data ?? [];
+    return response.data.data ?? { items: [], totalCount: 0 };
   },
   async getRequirements(sampleId: number, signal?: AbortSignal) {
     const response = await apiClient.get<ApiResponse<OpenIdentification[]>>(

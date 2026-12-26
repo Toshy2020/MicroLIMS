@@ -24,7 +24,7 @@ const meaning = "Server identification confirmation wording";
 
 const queued: IdentificationQueueItem = {
   sampleId: 1, sampleVersion: 44, testOrderId: 7, sectionId: 8, isolateId: 8, isolateNumber: "ISO-001",
-  attemptId: 14, method: "SimpleTests", reportedName: null, status: "AwaitingConfirmation", signatureMeaning: meaning
+  attemptId: 14, method: "SimpleTests", reportedName: null, status: "AwaitingConfirmation", signatureMeaning: meaning, rejectSignatureMeaning: meaning
 };
 
 function attemptFixture(): AttemptDto {
@@ -52,17 +52,16 @@ const noReplacement = { signatureRequired: false, qaApprovalRequired: false, sam
 
 it("opens the queued isolate and signs its choice using the server meaning and both versions", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
   vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await user.click(await screen.findByRole("button", { name: "ISO-001" }));
   const detail = await screen.findByRole("dialog");
   await within(detail).findByText("Reviewed evidence");
-  await user.click(within(detail).getByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: "Confirm choice" }));
+  await user.click(within(detail).getByRole("button", { name: "Confirm choice" }));
   expect(await screen.findByText(meaning)).toBeTruthy();
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Reviewed the result");
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Reviewed the result");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
   await user.click(screen.getByRole("button", { name: "Sign" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
@@ -74,18 +73,17 @@ async function openConfirmation(user: ReturnType<typeof userEvent.setup>, action
   await user.click(await screen.findByRole("button", { name: "ISO-001" }));
   const detail = await screen.findByRole("dialog");
   await within(detail).findByText("Reviewed evidence");
-  await user.click(within(detail).getByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: action }));
+  await user.click(within(detail).getByRole("button", { name: action }));
 }
 
 it("rejects a choice with a reason, the signing password and both versions, without a replacement", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
   vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Reject choice");
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Evidence does not support it");
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Evidence does not support it");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
   await user.click(screen.getByRole("button", { name: "Sign" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
@@ -96,7 +94,7 @@ it("rejects a choice with a reason, the signing password and both versions, with
 it("opens the replacement and QA signing step up front and signs once with the Section Head username", async () => {
   const user = userEvent.setup();
   localStorage.setItem("microlims_username", "head.user");
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(
     { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: meaning }, 13));
   vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
@@ -105,7 +103,7 @@ it("opens the replacement and QA signing step up front and signs once with the S
   // The QA fields are present before anything is signed: no failed attempt is needed to discover them.
   expect(await screen.findByRole("textbox", { name: "QA approval reason" })).toBeTruthy();
   expect(identificationService.confirm).not.toHaveBeenCalled();
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Newer evidence");
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(screen.getByLabelText(/^Password/), "head password");
   await user.type(screen.getByRole("textbox", { name: /^Second signer username/i }), "qa.user");
   await user.type(screen.getByLabelText(/^Second signer password/), "qa password");
@@ -123,13 +121,13 @@ it("opens the replacement and QA signing step up front and signs once with the S
 
 it("saves a name mapping, shows the mapped organism by name, and saves and deletes thresholds", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValue([{
+  vi.mocked(identificationService.listQueue).mockResolvedValue({ items: [{
     ...queued, attemptId: 15, method: "Vitek2", reportedName: "Reported organism", status: "HeldUnmapped"
-  }]);
-  vi.mocked(identificationService.listThresholds).mockResolvedValue([{ id: 5, method: "ManualKit", cardType: null, minConfidence: 80 }]);
-  vi.mocked(identificationService.listMappings).mockResolvedValue([{
+  }], totalCount: 1 });
+  vi.mocked(identificationService.listThresholds).mockResolvedValue({ items: [{ id: 5, method: "ManualKit", cardType: null, minConfidence: 80 }], totalCount: 1 });
+  vi.mocked(identificationService.listMappings).mockResolvedValue({ items: [{
     id: 3, method: "Vitek2", reportedName: "Known name", organismId: 21, genusOnly: null, organismName: "Mapped species"
-  }]);
+  }], totalCount: 1 });
   vi.mocked(identificationService.map).mockResolvedValue({
     id: 4, method: "Vitek2", reportedName: "Reported organism", organismId: null, genusOnly: "Mapped genus"
   });

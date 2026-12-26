@@ -125,6 +125,10 @@ public class ErpMappingService
                 ?? throw NotFound(MessageCodes.ErpPlantMappingNotFound, $"Plant mapping {id} was not found.", id);
             RecordVersion.EnsureCurrent(_db, entity);
 
+            // As on create and update: a mapping cannot be put back onto an inactive laboratory section.
+            if (isActive)
+                await RequireActiveSectionAsync(entity.SectionId, ct);
+
             _db.CurrentUserId = userId;
             entity.IsActive = isActive;
             await _db.SaveChangesAsync(ct);

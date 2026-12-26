@@ -74,8 +74,8 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
 
     [HttpPost("attempts/{id:int}/accept")]
     [Authorize(Policy = PermissionConstants.TestWorkflowExecute)]
-    public async Task<IActionResult> Accept(int id, AcceptIdentificationRequest request, CancellationToken ct = default) =>
-        Result(await acceptance.AcceptAsync(id, ExpectedVersion(), UserId, request.Replacement, ct));
+    public async Task<IActionResult> Accept(int id, CancellationToken ct = default) =>
+        Result(await acceptance.AcceptAsync(id, ExpectedVersion(), UserId, ct));
 
     [HttpPost("attempts/{id:int}/choose")]
     [Authorize(Policy = PermissionConstants.TestWorkflowExecute)]
@@ -90,7 +90,7 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
     [HttpGet("mappings")]
     [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
     public async Task<IActionResult> ListMappings(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
-        Result(await masterData.ListMappingsAsync(UserId, page, pageSize, ct));
+        Result(await masterData.MappingsPageAsync(UserId, page, pageSize, ct));
 
     [HttpPut("mappings")]
     [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
@@ -108,7 +108,7 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
     [HttpGet("thresholds")]
     [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
     public async Task<IActionResult> ListThresholds(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
-        Result(await masterData.ListThresholdsAsync(UserId, page, pageSize, ct));
+        Result(await masterData.ThresholdsPageAsync(UserId, page, pageSize, ct));
 
     [HttpPut("thresholds")]
     [Authorize(Policy = PermissionConstants.IdentificationConfigure)]
@@ -125,11 +125,11 @@ public sealed class IdentificationController(IsolateService isolates, Identifica
 
     [HttpGet("open")]
     public async Task<IActionResult> ListOpen(int page = 1, int pageSize = 50, CancellationToken ct = default) =>
-        Result(await requirements.ListOpenAsync(await scope.GetReadableSectionIdsAsync(UserId, ct), page, pageSize, ct));
+        Result(await requirements.OpenPageAsync(await scope.GetReadableSectionIdsAsync(UserId, ct), page, pageSize, ct));
 
     [HttpGet("queue")]
     public async Task<IActionResult> ListQueue(int page = 1, int pageSize = 25, CancellationToken ct = default) =>
-        Result(await queries.ListQueueAsync(UserId, page, pageSize, ct));
+        Result(await queries.QueuePageAsync(UserId, page, pageSize, ct));
 
     [HttpGet("samples/{id:int}/requirements")]
     public async Task<IActionResult> GetRequirements(int id, CancellationToken ct = default)

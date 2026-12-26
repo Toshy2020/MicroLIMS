@@ -34,7 +34,12 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
     case "StabilityPull":
       return t.stabilityProtocolId == null ? "/stability/studies"
         : buildWorkspaceUrl(`/stability/studies/${t.stabilityProtocolId}`, { pull: t.stabilityPullId });
+    case "identification-queue":
+      return "/identification/queues";
     case "Identification":
+      // A location reading is past its test step; its isolates are recorded from the sample summary.
+      if (t.testOrderId == null) return buildWorkspaceUrl(ws, { sampleId: t.sampleId, openSummary: "true" });
+    // falls through
     case "test-step":
       return buildWorkspaceUrl(ws, {
         sampleId: t.sampleId,

@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AddLaboratoryDialog } from "./AddLaboratoryDialog";
@@ -37,5 +37,9 @@ it("shows the recorded meaning and the details of the action", async () => {
   await user.type(screen.getByLabelText(/Password/), "first-password");
   await user.click(screen.getByRole("button", { name: "Sign" }));
   expect((await screen.findByText("Recorded ErpCorrectionApproved")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I approve this change to the ERP-linked sample after its final decision.").closest('[role="alert"]')).toBeNull();
+  // The sentence is said once, from the server.
+  expect(screen.queryByText("I approve this change to the ERP-linked sample after its final decision.")).toBeNull();
+  const approval = within(screen.getByRole("dialog", { name: "QA correction approval" }));
+  expect(approval.getByText("S-1")).toBeTruthy();
+  expect(approval.getByText("Add laboratory Chemistry")).toBeTruthy();
 });

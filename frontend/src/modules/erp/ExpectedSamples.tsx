@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Stack } from "@mui/material";
-import { toast } from "sonner";
 import { RegisterTable } from "../../components/lab/RegisterTable";
 import { useTranslation } from "../../i18n";
 import { monospaceFontFamily } from "../../theme/palette";
-import { erpService, type ExpectedSample } from "../../services/erpService";
+import { erpService, type ExpectedSample, type ExpectedSamplePage } from "../../services/erpService";
 import { getErrorMessage } from "../../utils/errorMessage";
 
 export function ExpectedSamples({ onReceive, revision }: { onReceive: (row: ExpectedSample) => void; revision: number }) {
   const { t } = useTranslation("admin");
   const { t: common } = useTranslation("common");
-  const [rows, setRows] = useState<ExpectedSample[]>([]);
+  const [data, setData] = useState<ExpectedSamplePage>();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,24 +20,30 @@ export function ExpectedSamples({ onReceive, revision }: { onReceive: (row: Expe
     const abort = new AbortController();
     setLoading(true);
     setError("");
-    erpService.expectedSamples(page, abort.signal).then(result => {
+    erpService.expectedSamples(page, pageSize, abort.signal).then(result => {
       if (abort.signal.aborted) return;
-      if (result.length === 0 && page > 1) setPage(page - 1);
-      else setRows(result);
+      // The last lot on a later page was received: show the page that still has lots.
+      if (result.items.length === 0 && page > 1) setPage(Math.max(1, Math.min(page - 1, result.totalPages)));
+      else setData(result);
     }).catch(failure => {
-      if (abort.signal.aborted) return;
-      const message = getErrorMessage(failure, t("erp.loadFailed"));
-      setError(message);
-      toast.error(message);
+      if (!abort.signal.aborted) setError(getErrorMessage(failure, t("erp.loadFailed")));
     }).finally(() => {
       if (!abort.signal.aborted) setLoading(false);
     });
     return () => abort.abort();
-  }, [page, revision, retry, t]);
+  }, [page, pageSize, revision, retry, t]);
+
+  const rows = data?.items ?? [];
 
   return <Stack spacing={1}>
     {error && <Alert severity="error" action={<Button onClick={() => setRetry(value => value + 1)}>{common("actions.retry")}</Button>}>{error}</Alert>}
-    <RegisterTable rows={rows} loading={loading} getRowId={row => row.id} empty={{ title: t("erp.noExpected") }}
+    <RegisterTable rows={rows} loading={loading && rows.length === 0} getRowId={row => row.id} empty={{ title: t("erp.noExpected") }}
+      label={t("erp.expected")}
+      serverPaged={{
+        totalCount: data?.totalCount ?? 0, page: data ? data.page - 1 : 0, pageSize,
+        onPageChange: next => setPage(next + 1),
+        onPageSizeChange: size => { setPageSize(size); setPage(1); },
+      }}
       columns={[
         { key: "inspectionLotNumber", label: t("erp.lot"), nowrap: true, render: row =>
           <Box component="bdi" dir="ltr" sx={{ fontFamily: monospaceFontFamily }}>{row.inspectionLotNumber}</Box> },
@@ -50,9 +56,5 @@ export function ExpectedSamples({ onReceive, revision }: { onReceive: (row: Expe
       trailingCell={{ label: t("erp.actions"), render: row =>
         <Button disabled={loading || !!error} aria-label={t("erp.receiveLot", { lot: row.inspectionLotNumber })}
           onClick={() => onReceive(row)}>{t("erp.receive")}</Button> }} />
-    <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-      <Button disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>{t("erp.previous")}</Button>
-      <Button disabled={rows.length < 25 || loading || !!error} onClick={() => setPage(page + 1)}>{t("erp.next")}</Button>
-    </Stack>
   </Stack>;
 }

@@ -29,10 +29,8 @@ function mount(onConfirm: (approval: unknown) => Promise<void>) {
 
 const fields = () => within(screen.getByRole("dialog", { name: "QA correction approval" }));
 
-// GMP DEFECT (pinned): the independent QA credential pair is username autocomplete="off" but the password
-// is "new-password" (execution-plan G29). G3 and CLAUDE.md section 8 expect the independent signer password
-// to be "off" (as in SignatureDialog), so a password manager is offered to save a new password here.
-it("GMP DEFECT (pinned): ERP QA username is off and password is new-password; both start empty and allow paste and copy", async () => {
+// The independent QA signer's pair is "off"/"off", as the second signer in SignatureDialog (W5-3.4d, closes G29).
+it("ERP QA username and password are both off, start empty and allow paste and copy", async () => {
   const user = userEvent.setup();
   mount(vi.fn());
   expect((fields().getByRole("textbox", { name: "QA username" }) as HTMLInputElement).value).not.toBe("actor");
@@ -40,7 +38,7 @@ it("GMP DEFECT (pinned): ERP QA username is off and password is new-password; bo
     type: "text", autocomplete: "off", label: "QA username", name: null, id: null, ariaLabel: null, required: true,
   });
   await pinCredentialField(user, fields().getByLabelText(/^QA password/) as HTMLInputElement, {
-    type: "password", autocomplete: "new-password", label: "QA password", name: null, id: null, ariaLabel: null, required: true,
+    type: "password", autocomplete: "off", label: "QA password", name: null, id: null, ariaLabel: null, required: true,
   });
 });
 

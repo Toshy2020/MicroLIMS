@@ -15,7 +15,6 @@ namespace MicroLIMS.Application.Services.Identification;
 
 public sealed record IdentityReplacement(string SectionHeadUsername, string Password, string Reason, uint? SampleVersion,
     PostDecisionApproval? QaApproval);
-public sealed record AcceptIdentificationRequest(IdentityReplacement? Replacement);
 public sealed record ChooseIdentificationRequest(IdentificationChoice Choice, string Reason, string? Genus);
 public sealed record ConfirmIdentificationRequest(bool Approve, string Password, string? Comment, uint AttemptVersion,
     IdentityReplacement? Replacement);
@@ -25,18 +24,27 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
     PostDecisionCorrectionGate correctionGate, ICompetencyGuard _competency, ISopRevisionCapture _sopCapture,
     ILabClock clock)
 {
-    public Task<AttemptDto> AcceptAsync(int id, uint version, int userId, IdentityReplacement? replacement,
+    // The analyst's unsigned acceptance of a first identity. Replacing one is a Section Head's signed decision.
+    // The choices that make the attempt the final identity when a Section Head approves them.
+    internal static readonly IdentificationChoice?[] AcceptingChoices =
+    [
+        IdentificationChoice.Accept, IdentificationChoice.GenusOnly, IdentificationChoice.NotIdentified,
+        IdentificationChoice.MorphologyOnly
+    ];
+
+    public Task<AttemptDto> AcceptAsync(int id, uint version, int userId,
         CancellationToken ct = default) => UnitOfWork.RunAsync(db, async () =>
     {
         var (attempt, isolate) = await LoadAsync(id, version, userId, confirm: false, ct);
         if (attempt.Status != IdentificationStatus.Proposed || !HasMapping(attempt))
             throw InvalidDecision();
+        if (isolate.FinalAttemptId != null)
+            throw new BusinessRuleException(MessageCodes.IdentificationReplacementNeedsSectionHead,
+                "This isolate already has a final identity. Propose the new identity; a Section Head must sign the replacement.");
 
-        await EnsureReplacementAsync(attempt, isolate, replacement, ct);
         var competency = await _competency.EnsureAllowedAsync(userId, isolate.TestOrderId, ct);
         using var competencyAudit = AuditReasonScope.Append(db, competency.RecordingAuditReason);
         await _sopCapture.CaptureIfNeededAsync(await db.TestOrders.SingleAsync(o => o.Id == isolate.TestOrderId, ct), ct);
-        using var reason = AuditReasonScope.Append(db, replacement?.Reason);
         attempt.Status = IdentificationStatus.Accepted;
         isolate.FinalAttemptId = attempt.Id;
         await db.SaveChangesAsync(ct);
@@ -52,8 +60,9 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
             || (attempt.Status is not (IdentificationStatus.Proposed or IdentificationStatus.AwaitingConfirmation)
                 && !(simple && attempt.Status == IdentificationStatus.Pending))
             || !Enum.IsDefined(request.Choice) || string.IsNullOrWhiteSpace(request.Reason)
-            || (request.Choice == IdentificationChoice.Accept && (attempt.Status == IdentificationStatus.Proposed
-                || !HasMapping(attempt)))
+            // Accepting a proposed attempt is a choice only when it would replace a final identity.
+            || (request.Choice == IdentificationChoice.Accept
+                && ((attempt.Status == IdentificationStatus.Proposed && isolate.FinalAttemptId == null) || !HasMapping(attempt)))
             || (request.Choice == IdentificationChoice.MorphologyOnly && !simple))
             throw InvalidDecision();
 
@@ -95,12 +104,27 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         EnsureIndependent(attempt, userId);
         if (request.AttemptVersion != AttemptVersion(attempt))
             throw new IsolateConcurrencyException();
-        var accepted = request.Approve && attempt.AnalystChoice is IdentificationChoice.Accept or IdentificationChoice.GenusOnly
-            or IdentificationChoice.NotIdentified or IdentificationChoice.MorphologyOnly;
-        var signedReplacement = accepted && await EnsureReplacementAsync(attempt, isolate, request.Replacement, ct,
-            userId, request.Password, request.Comment);
-        if (!signedReplacement)
-            await SignAsync(attempt, userId, request.Password, request.Comment, request.Approve ? IdentificationDecision.Confirm : IdentificationDecision.Reject, ct);
+        var accepted = request.Approve && AcceptingChoices.Contains(attempt.AnalystChoice);
+        var replaces = accepted && isolate.FinalAttemptId is int current && current != attempt.Id;
+        var (approvalRequired, signedAsReplacement) = accepted
+            ? await EnsureReplacementAsync(attempt, isolate, request.Replacement, userId, request.Password, request.Comment, ct)
+            : (false, false);
+        // Replacement data the server does not ask for means the window showed another record state than this one.
+        // Refused, so that the statement the signer read is the one recorded.
+        if (request.Replacement != null && !approvalRequired)
+            throw new IsolateConcurrencyException();
+        if (!signedAsReplacement)
+        {
+            // Before the section review a replacement needs no further signer, but it is still signed as a
+            // replacement, with its reason. A decided record has its replacement signature from the step above.
+            var earlyReplacement = replaces && !approvalRequired;
+            if (earlyReplacement && string.IsNullOrWhiteSpace(request.Comment))
+                throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignatureRequired,
+                    "A Section Head signature and reason are required to replace this final identity.");
+            var decision = !request.Approve ? IdentificationDecision.Reject
+                : earlyReplacement ? IdentificationDecision.ReplaceFinalIdentity : IdentificationDecision.Confirm;
+            await SignAsync(attempt, userId, request.Password, request.Comment, decision, ct);
+        }
 
         using var reason = AuditReasonScope.Append(db, request.Replacement?.Reason ?? request.Comment);
         attempt.ConfirmedByUserId = userId;
@@ -138,23 +162,26 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         return (attempt, isolate);
     }
 
-    private async Task<bool> EnsureReplacementAsync(IdentificationAttempt attempt, Isolate isolate,
-        IdentityReplacement? approval, CancellationToken ct, int? confirmer = null, string? confirmationPassword = null, string? confirmationComment = null)
+    // Whether replacing the final identity needs the decided-record signature, and whether that signature was
+    // also the confirmer's own.
+    private async Task<(bool Required, bool SignedByConfirmer)> EnsureReplacementAsync(IdentificationAttempt attempt, Isolate isolate,
+        IdentityReplacement? approval, int confirmer, string? confirmationPassword, string? confirmationComment, CancellationToken ct)
     {
         if (isolate.FinalAttemptId is null)
-            return false;
+            return (false, false);
 
         var order = await db.TestOrders.AsNoTracking().Where(o => o.Id == isolate.TestOrderId)
             .Select(o => new { o.SampleId, o.SectionId }).SingleAsync(ct);
         await OosGate.LockSampleDecisionAsync(db, order.SampleId, ct);
         var context = await ReadReplacementContextAsync(db, order.SampleId, order.SectionId, ct);
         if (!context.SignatureRequired)
-            return false;
+            return (false, false);
 
         if (approval == null || string.IsNullOrWhiteSpace(approval.Reason))
             throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignatureRequired,
                 "A Section Head signature and reason are required to replace this final identity.");
-        var signerId = await ResolveSignerAsync(approval.SectionHeadUsername, ct);
+        await RequireOwnUsernameAsync(approval.SectionHeadUsername, confirmer, ct);
+        var signerId = confirmer;
         await RequireConfirmAsync(signerId, ct);
         await IdentificationRecording.EnsureOrderAccessAsync(scope, signerId,
             isolate.TestOrderId, SectionAccess.Write, ct);
@@ -178,13 +205,13 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
             }
         }
 
-        var sameSignature = confirmer == signerId && confirmationPassword == approval.Password;
+        var sameSignature = confirmationPassword == approval.Password;
         var reason = approval.Reason.Trim();
         if (sameSignature && !string.IsNullOrWhiteSpace(confirmationComment))
             reason += $" | {confirmationComment.Trim()}";
         await SignAsync(attempt, signerId, approval.Password,
             reason, IdentificationDecision.ReplaceFinalIdentity, ct);
-        return sameSignature;
+        return (true, sameSignature);
     }
 
     internal static Task<IdentityReplacementContext> ReadReplacementContextAsync(IMicroLimsDbContext db,
@@ -215,18 +242,17 @@ public sealed class IdentificationAcceptance(IMicroLimsDbContext db, Identificat
         }
     }
 
-    // The signer is named by username, like the QA signer; the server resolves the account. An unknown or
-    // inactive username answers exactly as a wrong password does, so it cannot be used to probe accounts.
-    private async Task<int> ResolveSignerAsync(string? username, CancellationToken ct)
+    // Exactly one Section Head signs a replacement: the one confirming it. Any other name is refused without
+    // looking it up, so it cannot be used to probe accounts.
+    private async Task RequireOwnUsernameAsync(string? username, int confirmer, CancellationToken ct)
     {
-        var lowered = username?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(lowered))
+        if (string.IsNullOrWhiteSpace(username))
             throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignatureRequired,
                 "A Section Head signature and reason are required to replace this final identity.");
-        var signerId = await db.Users.AsNoTracking().Where(u => u.Username.ToLower() == lowered && u.IsActive)
-            .Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
-        return signerId ?? throw new BusinessRuleException(MessageCodes.IdentificationPasswordInvalid,
-            "The signature could not be verified.");
+        var own = await db.Users.AsNoTracking().Where(u => u.Id == confirmer).Select(u => u.Username).SingleAsync(ct);
+        if (!string.Equals(own, username.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new BusinessRuleException(MessageCodes.IdentificationReplacementSignerMismatch,
+                "The replacement must be signed by the Section Head who is confirming it.");
     }
 
     private async Task RequireConfirmAsync(int userId, CancellationToken ct)

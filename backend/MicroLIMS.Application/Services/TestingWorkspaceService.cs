@@ -537,7 +537,7 @@ public class TestingWorkspaceService : ITestWorkspaceService
         return result;
     }
 
-    public async Task<SampleDto?> GetSampleAsync(int sampleId, int? currentUserId = null, int? labSectionId = null, string? area = null, CancellationToken cancellationToken = default)
+    public async Task<SampleDto?> GetSampleAsync(int sampleId, int? currentUserId = null, int? labSectionId = null, string? area = null, CancellationToken cancellationToken = default, bool includeCustomer = false)
     {
         var scope = currentUserId.HasValue
             ? await _scope.GetReadableSectionIdsAsync(currentUserId.Value)
@@ -576,7 +576,17 @@ public class TestingWorkspaceService : ITestWorkspaceService
         }
 
         var dtos = await MapSamplesToDtosAsync(new List<Sample> { sample }, scope, cancellationToken);
-        return dtos.FirstOrDefault();
+        var dto = dtos.FirstOrDefault();
+        // Whoever may change the customer sees who it is now, retired or not. The certificate setting
+        // governs certificates and reports, not this.
+        if (includeCustomer && dto is not null && sample.CustomerId is int customerId)
+        {
+            var customer = await _db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => new { c.Code, c.Name }).SingleOrDefaultAsync(cancellationToken);
+            dto.CustomerCode = customer?.Code;
+            dto.CustomerName = customer?.Name;
+        }
+        return dto;
     }
 
     private async Task<Dictionary<int, int>> GetLocationCountsAsync(List<int> testOrderIds)

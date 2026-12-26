@@ -16,6 +16,7 @@ import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
+import { useQaMeaning } from "../../erp/useQaMeaning";
 import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
@@ -39,6 +40,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
   const [signing, setSigning] = useState(false);
   const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const qaMeaning = useQaMeaning("ErpCorrectionApproved", open && !!qaSubmit);
 
   useEffect(() => {
     if (!open) setQaSubmit(null);
@@ -247,7 +249,12 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
           />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} {...qaMeaning}
+        facts={[
+          { label: t("admin:erp.sampleReference"), value: <Ltr>{sample.referenceNumber}</Ltr> },
+          { label: t("admin:erp.changeRequested"), value: t("admin:erp.voidChange") },
+          { label: t("admin:erp.requestedReason"), value: reason.trim() },
+        ]}
         onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}

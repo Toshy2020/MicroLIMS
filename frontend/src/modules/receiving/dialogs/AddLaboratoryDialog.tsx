@@ -19,6 +19,7 @@ import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
+import { useQaMeaning } from "../../erp/useQaMeaning";
 import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
@@ -49,7 +50,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [signing, setSigning] = useState(false);
   const meaning = useSignatureMeaning(signing ? "LaboratoryAdded" : null);
   const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
-  const qaMeaning = useSignatureMeaning(open && qaSubmit ? "ErpCorrectionApproved" : null);
+  const qaMeaning = useQaMeaning("ErpCorrectionApproved", open && !!qaSubmit);
 
   useEffect(() => {
     if (!open || !sample) {
@@ -261,7 +262,12 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={qaMeaning.text ?? ""} context={t("admin:erp.correctionMeaning")}
+      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} {...qaMeaning}
+        facts={[
+          { label: t("admin:erp.sampleReference"), value: <Ltr>{sample.referenceNumber}</Ltr> },
+          { label: t("admin:erp.changeRequested"), value: t("admin:erp.addLabChange", { name: options.find(o => o.sectionId === sectionId)?.sectionName ?? sectionId }) },
+          { label: t("admin:erp.requestedReason"), value: reason.trim() },
+        ]}
         onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}

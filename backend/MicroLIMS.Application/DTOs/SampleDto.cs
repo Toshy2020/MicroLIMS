@@ -42,6 +42,9 @@ public class SampleDto
 {
     public Services.Stability.StabilitySampleContext? Stability { get; set; }
     public int? CustomerId { get; set; }
+    // The current customer by code and name, only on the single-sample read and only for a user who may change it.
+    public string? CustomerCode { get; set; }
+    public string? CustomerName { get; set; }
     public string LabTimeZoneId { get; set; } = "UTC";
     public DateTime? SopCaptureStartDateUtc { get; set; }
     public int SampleId { get; set; }

@@ -25,6 +25,12 @@ using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Tests.Fixtures;
 using Xunit;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using MicroLIMS.API.Controllers;
+using MicroLIMS.Application.DTOs;
+using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.Tests.IntegrationTests;
 
@@ -192,6 +198,10 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(qa.Id, signature.UserId);
         Assert.Equal(ActionGuardScenarios.Now, signature.SignedAt);
         Assert.Contains($"[CustomerChange] (v{signedVersion}) {qaReason}", signature.Comment);
+        var trail = await new ElectronicSignatureService(verify, Clock)
+            .GetTrailAsync(ReviewEntityTypes.Sample, seed.Sample.Id);
+        Assert.Equal("I approve this change to the ERP-linked sample after its final decision.",
+            Assert.Single(trail, s => s.Meaning == nameof(SignatureMeaning.ErpCorrectionApproved)).MeaningText);
         var approvalAudit = await verify.AuditLogs.AsNoTracking().SingleAsync(a =>
             a.SampleId == seed.Sample.Id && a.ActionCode == PostDecisionCorrectionGate.ApprovedActionCode);
         Assert.Equal(qa.Id, approvalAudit.UserId);
@@ -222,6 +232,53 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(HttpStatusCode.OK, certificateA.StatusCode);
         Assert.Equal(archivedBytes, await certificateA.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.NotFound, certificateB.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Single_sample_read_names_a_retired_customer_only_for_those_who_may_change_it_in_its_section()
+    {
+        var section = await _scenarios.SectionAsync();
+        var otherSection = await _scenarios.SectionAsync();
+        var head = await _scenarios.HeadAsync(section);
+        var outsider = await _scenarios.HeadAsync(otherSection);
+        var seed = await _scenarios.InTestingAsync(section);
+        var customer = await CreateCustomerAsync();
+        await using (var arrange = fixture.CreateDbContext(Clock))
+        {
+            (await arrange.Samples.SingleAsync(s => s.Id == seed.Sample.Id)).CustomerId = customer.Id;
+            (await arrange.Customers.SingleAsync(c => c.Id == customer.Id)).IsActive = false;
+            await arrange.SaveChangesAsync();
+            // The certificate setting stays off: this read does not depend on it.
+            Assert.False(await arrange.SystemSettings.AsNoTracking()
+                .AnyAsync(x => x.Key == MicroLIMS.Application.Services.SystemSettings.SystemSettingKeys.CertificatesShowCustomer && x.Value == "true"));
+        }
+
+        async Task<IActionResult> ReadAsync(int userId, params string[] permissions)
+        {
+            await using var db = fixture.CreateDbContext(Clock);
+            var claims = permissions.Select(p => new Claim("permission", p))
+                .Append(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
+            var controller = new TestingWorkspaceController(new TestingWorkspaceService(db, new UserSectionScopeService(db)))
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) }
+                }
+            };
+            return await controller.GetOne(seed.Sample.Id);
+        }
+        static SampleDto Dto(IActionResult result) =>
+            Assert.IsType<SampleDto>(Assert.IsType<ApiResponse<object>>(Assert.IsType<OkObjectResult>(result).Value).Data);
+
+        var allowed = Dto(await ReadAsync(head.Id, PermissionConstants.SamplesCorrect));
+        Assert.Equal(customer.Code, allowed.CustomerCode);
+        Assert.Equal(customer.Name, allowed.CustomerName);
+
+        var without = Dto(await ReadAsync(head.Id));
+        Assert.Null(without.CustomerCode);
+        Assert.Null(without.CustomerName);
+
+        Assert.IsType<NotFoundObjectResult>(await ReadAsync(outsider.Id, PermissionConstants.SamplesCorrect));
     }
 
     private async Task<Customer> CreateCustomerAsync()
@@ -802,6 +859,9 @@ public class ErpCorrectionPostgresTests(PostgresTestFixture fixture)
                     && s.EntityId == (int)usageDecisionId
                     && s.MeaningOfSignature == SignatureMeaning.ErpHeldMessageReleased);
             Assert.Equal(qa.Id, sig.UserId);
+            var trail = await new ElectronicSignatureService(assertDb, Clock)
+                .GetTrailAsync(nameof(IntegrationOutboxMessage), (int)usageDecisionId);
+            Assert.Equal("I approve releasing this held ERP message for delivery.", Assert.Single(trail).MeaningText);
 
             var audit = await assertDb.AuditLogs.AsNoTracking()
                 .SingleAsync(a => a.ActionCode == "ERP_OUTBOX_HOLD_RELEASED" && a.EntityId == usageDecisionId.ToString());

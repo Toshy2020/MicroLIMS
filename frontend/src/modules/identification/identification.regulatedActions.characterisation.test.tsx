@@ -164,13 +164,13 @@ function setupAdapter(fixtures: AdapterFixtures) {
     if (config.method === "get") {
       const url = config.url ?? "";
       if (url === "/identification/queue") {
-        return Promise.resolve(reply(200, { data: fixtures.queue ?? [] }));
+        return Promise.resolve(reply(200, { data: { items: fixtures.queue ?? [], totalCount: fixtures.queue?.length ?? 0 } }));
       }
       if (url === "/identification/thresholds") {
-        return Promise.resolve(reply(200, { data: fixtures.thresholds ?? [] }));
+        return Promise.resolve(reply(200, { data: { items: fixtures.thresholds ?? [], totalCount: fixtures.thresholds?.length ?? 0 } }));
       }
       if (url === "/identification/mappings") {
-        return Promise.resolve(reply(200, { data: fixtures.mappings ?? [] }));
+        return Promise.resolve(reply(200, { data: { items: fixtures.mappings ?? [], totalCount: fixtures.mappings?.length ?? 0 } }));
       }
       if (url === "/masterdata/organisms") {
         return Promise.resolve(reply(200, { data: fixtures.organisms ?? [] }));
@@ -261,8 +261,7 @@ async function openAttemptAction(
   await user.click(await screen.findByRole("button", { name: isolateNumber }));
   const detail = within(await screen.findByRole("dialog"));
   await detail.findByText(readyText);
-  await user.click(detail.getByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: actionLabel }));
+  await user.click(detail.getByRole("button", { name: actionLabel }));
 }
 
 describe("Identification regulated actions characterization", () => {
@@ -281,7 +280,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Bacillus subtilis",
       status: "AwaitingConfirmation",
-      signatureMeaning: meaningText
+      signatureMeaning: meaningText,
+      rejectSignatureMeaning: "I reject this identification decision."
     };
     const replacementMeaning = "Section Head replacement statement from the server.";
     // The fixture supplies one signature. Server guarantee: IdentificationAcceptancePostgresTests.cs:445.
@@ -298,7 +298,7 @@ describe("Identification regulated actions characterization", () => {
               printedName: "Jordan SectionHead",
               signedAtUtc: "2026-11-30T23:30:00Z",
               meaning: "IdentificationConfirmed",
-              meaningText,
+              meaningText: "I approve replacing the final identity of this isolate.",
               signedAttemptVersion: 24,
               decision: "ReplaceFinalIdentity"
             }
@@ -345,8 +345,8 @@ describe("Identification regulated actions characterization", () => {
 
     const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
     // QA is recorded as ErpCorrectionApproved (PostDecisionCorrectionGate.cs:146).
-    expect(sigDialog.getByRole("alert").textContent).toBe("I confirm this identification decision.");
-    expect(sigDialog.queryByText("Section Head replacement statement from the server.")).toBeNull();
+    expect(sigDialog.getByRole("alert").textContent).toBe("Section Head replacement statement from the server.");
+    expect(sigDialog.queryByText("I confirm this identification decision.")).toBeNull();
     expect(sigDialog.queryByText("QA approved identification replacement.")).toBeNull();
 
     const passwordInput = sigDialog.getByLabelText(/^Password/) as HTMLInputElement;
@@ -359,7 +359,7 @@ describe("Identification regulated actions characterization", () => {
     const qaUserInput = sigDialog.getByRole("textbox", { name: /^Second signer username/i }) as HTMLInputElement;
     const qaPassInput = sigDialog.getByLabelText(/^Second signer password/) as HTMLInputElement;
     const qaReasonInput = sigDialog.getByRole("textbox", { name: "QA approval reason" }) as HTMLInputElement;
-    const commentInput = sigDialog.getByRole("textbox", { name: "Choice reason" }) as HTMLInputElement;
+    const commentInput = sigDialog.getByRole("textbox", { name: "Decision reason" }) as HTMLInputElement;
 
     expect(qaUserInput.getAttribute("autocomplete")).toBe("off");
     expect(qaPassInput.getAttribute("autocomplete")).toBe("off");
@@ -431,17 +431,17 @@ describe("Identification regulated actions characterization", () => {
     );
     expect(
       await screen.findByText(
-        "Replaced by Jordan SectionHead, 2026-11-30T23:30:00.000Z (UTC), I confirm this identification decision."
+        "Replaced by Jordan SectionHead, 30 Nov 2026, 23:30 UTC, I approve replacing the final identity of this isolate."
       )
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "QA approval by Quinn Quality, 2026-11-30T23:31:00.000Z (UTC), QA approved identification replacement.. Reason: Verified raw data"
+        "QA approval by Quinn Quality, 30 Nov 2026, 23:31 UTC, QA approved identification replacement.. Reason: Verified raw data"
       )
     ).toBeTruthy();
   });
 
-  it("confirm blocks Sign when queueItem signatureMeaning is empty", async () => {
+  it("confirm replacement blocks Sign when its server statement is blank", async () => {
     const isolate = makeIsolate({ id: 302, number: "ISO-2026-00302", finalAttemptId: 199 });
     const attempt = makeAttempt({ id: 312, isolateId: 302 });
     const queueItem: IdentificationQueueItem = {
@@ -455,7 +455,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Bacillus subtilis",
       status: "AwaitingConfirmation",
-      signatureMeaning: "   "
+      signatureMeaning: "I confirm this identification decision.",
+      rejectSignatureMeaning: "I reject this identification decision."
     };
 
     const { requests } = setupAdapter({
@@ -463,7 +464,7 @@ describe("Identification regulated actions characterization", () => {
       isolateDetails: {
         isolate,
         attempts: [attempt],
-        replacementContext: { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: "Section Head replacement statement from the server." }
+        replacementContext: { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: "   " }
       }
     });
 
@@ -475,7 +476,7 @@ describe("Identification regulated actions characterization", () => {
     expect(sigDialog.getByRole("alert").textContent).toBe(
       "The recorded signature statement is unavailable. Close and reload before signing."
     );
-    await user.type(sigDialog.getByRole("textbox", { name: "Choice reason" }), "Looks valid");
+    await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Looks valid");
     await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
     await user.type(sigDialog.getByLabelText(/^Second signer password/), "qa-secret");
     await user.type(sigDialog.getByRole("textbox", { name: "QA approval reason" }), "Verified raw data");
@@ -500,7 +501,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Bacillus subtilis",
       status: "AwaitingConfirmation",
-      signatureMeaning: meaningText
+      signatureMeaning: meaningText,
+      rejectSignatureMeaning: "I reject this identification decision."
     };
 
     const { requests, writes } = setupAdapter({
@@ -522,7 +524,7 @@ describe("Identification regulated actions characterization", () => {
     await openAttemptAction(user, "ISO-2026-00303", "Confirm choice");
 
     const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await user.type(sigDialog.getByRole("textbox", { name: "Choice reason" }), "Keep my reason");
+    await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Keep my reason");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
     await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
     await user.type(sigDialog.getByLabelText(/^Second signer password/), "wrong-qa");
@@ -561,7 +563,7 @@ describe("Identification regulated actions characterization", () => {
     expect(await sigDialog.findByText("The signature could not be verified.")).toBeTruthy();
     expect(sigDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
     expect(sigDialog.getByLabelText(/^Second signer password/)).toHaveProperty("value", "");
-    expect(sigDialog.getByRole("textbox", { name: "Choice reason" })).toHaveProperty("value", "Keep my reason");
+    expect(sigDialog.getByRole("textbox", { name: "Decision reason" })).toHaveProperty("value", "Keep my reason");
     expect(sigDialog.getByRole("textbox", { name: /^Second signer username/i })).toHaveProperty("value", "qa.quinn");
     expect(sigDialog.getByRole("textbox", { name: "QA approval reason" })).toHaveProperty("value", "QA reason kept");
 
@@ -591,7 +593,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Bacillus subtilis",
       status: "AwaitingConfirmation",
-      signatureMeaning: meaningText
+      signatureMeaning: meaningText,
+      rejectSignatureMeaning: "I reject this identification decision."
     };
 
     const { requests, writes } = setupAdapter({
@@ -613,7 +616,7 @@ describe("Identification regulated actions characterization", () => {
     await openAttemptAction(user, number, "Confirm choice");
 
     const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await user.type(sigDialog.getByRole("textbox", { name: "Choice reason" }), "Self confirm attempt");
+    await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Self confirm attempt");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
     await user.click(sigDialog.getByRole("button", { name: "Sign" }));
 
@@ -640,7 +643,7 @@ describe("Identification regulated actions characterization", () => {
 
     expect(await sigDialog.findByText(sodMessage)).toBeTruthy();
     expect(sigDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
-    expect(sigDialog.getByRole("textbox", { name: "Choice reason" })).toHaveProperty("value", "Self confirm attempt");
+    expect(sigDialog.getByRole("textbox", { name: "Decision reason" })).toHaveProperty("value", "Self confirm attempt");
 
     await advanceSixtySeconds();
     expect(sigDialog.getByText(sodMessage)).toBeTruthy();
@@ -662,7 +665,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Bacillus subtilis",
       status: "AwaitingConfirmation",
-      signatureMeaning: meaningText
+      signatureMeaning: meaningText,
+      rejectSignatureMeaning: "I reject this identification decision."
     };
     const rejectedDetail: IsolateDetails = {
       isolate,
@@ -675,7 +679,7 @@ describe("Identification regulated actions characterization", () => {
               printedName: "Jordan SectionHead",
               signedAtUtc: "2026-11-30T23:35:00Z",
               meaning: "IdentificationConfirmed",
-              meaningText,
+              meaningText: "I reject this identification decision.",
               signedAttemptVersion: 24,
               decision: "Reject"
             }
@@ -702,7 +706,7 @@ describe("Identification regulated actions characterization", () => {
     await openAttemptAction(user, "ISO-2026-00305", "Reject choice");
 
     const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await user.type(sigDialog.getByRole("textbox", { name: "Choice reason" }), "Evidence insufficient");
+    await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Evidence insufficient");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
     await user.click(sigDialog.getByRole("button", { name: "Sign" }));
 
@@ -726,12 +730,12 @@ describe("Identification regulated actions characterization", () => {
     writes[0](200, { data: rejectedDetail.attempts[0] });
     expect(
       await screen.findByText(
-        "Rejected by Jordan SectionHead, 2026-11-30T23:35:00.000Z (UTC), I confirm this identification decision."
+        "Rejected by Jordan SectionHead, 30 Nov 2026, 23:35 UTC, I reject this identification decision."
       )
     ).toBeTruthy();
   });
 
-  it("GMP QUESTION: accept proposed attempt: unsigned path sends If-Match and null replacement with pending state", async () => {
+  it("GMP QUESTION: accept proposed attempt: unsigned first identity sends If-Match and no body, with pending state", async () => {
     const isolate = makeIsolate({ id: 401, number: "ISO-2026-00401", version: 51 });
     const attempt = makeAttempt({
       id: 411,
@@ -769,20 +773,18 @@ describe("Identification regulated actions characterization", () => {
       method: "post",
       url: "/identification/attempts/411/accept",
       headers: { ...standardHeaders, "If-Match": '"51"' },
-      body: { replacement: null }
+      body: {}
     });
     // Pending state while deferred: detail dialog stays open, Accept action disabled, no final identity yet.
     const detailDialog = within(screen.getByRole("dialog"));
     expect(screen.queryByText("Current final identity")).toBeNull();
-    await user.click(detailDialog.getByRole("button", { name: /row actions/i }));
-    expect((await screen.findByRole("menuitem", { name: "Accept proposed attempt" })).getAttribute("aria-disabled")).toBe("true");
-    await user.keyboard("{Escape}");
+    expect(detailDialog.getByRole("button", { name: "Accept proposed attempt" })).toHaveProperty("disabled", true);
 
     writes[0](200, { data: acceptedDetail.attempts[0] });
     expect(await screen.findByText("Current final identity")).toBeTruthy();
   });
 
-  it("accept proposed attempt with replacement + QA: blocks whitespace reason and blank username, preserves pending, and displays a fixture-supplied ReplacementSignatureRequired refusal after 60s", async () => {
+  it("a replacement is only proposed by the analyst: no credentials, whitespace reason blocked, refusal and reason kept after 60s", async () => {
     useRefusalClock();
     const replIsolate = makeIsolate({ id: 402, number: "ISO-2026-00402", finalAttemptId: 399, version: 61 });
     const replAttempt = makeAttempt({
@@ -803,109 +805,52 @@ describe("Identification regulated actions characterization", () => {
           signatureRequired: true,
           qaApprovalRequired: true,
           sampleVersion: 88,
-          signatureMeaning: "I confirm this identification decision."
+          signatureMeaning: "I approve replacing the final identity of this isolate."
         }
       }
     });
 
     const user = makeUser();
     mountLocationIsolates(44, true);
-    await openAttemptAction(user, "ISO-2026-00402", "Accept proposed attempt", "Proposed");
-    const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    expect(sig.getByRole("alert").textContent).toBe("I confirm this identification decision.");
-    expect(sig.getByRole("textbox", { name: "Section Head username" }).getAttribute("autocomplete")).toBe("off");
-    expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("off");
-
-    const sectionHeadInput = sig.getByRole("textbox", { name: "Section Head username" });
-    const reasonInput = sig.getByRole("textbox", { name: "Replacement reason" });
-    const passInput = sig.getByLabelText(/^Password/);
-    const qaUserInput = sig.getByRole("textbox", { name: /^Second signer username/i });
-    const qaPassInput = sig.getByLabelText(/^Second signer password/);
-    const qaReasonInput = sig.getByRole("textbox", { name: "QA approval reason" });
-
-    // Blank Section Head username keeps Sign disabled with zero writes.
-    await user.type(reasonInput, " Replace final ");
-    await user.type(passInput, "alex-pass");
-    await user.type(qaUserInput, "qa.sam");
-    await user.type(qaPassInput, "sam-pass");
-    await user.type(qaReasonInput, " QA checked ");
-    expect(sig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-    expect(repl.requests).toEqual([]);
-
-    // Whitespace-only Replacement reason keeps Sign disabled with zero writes.
-    await user.type(sectionHeadInput, " head.alex ");
-    await user.clear(reasonInput);
+    await openAttemptAction(user, "ISO-2026-00402", "Propose as new identity", "Proposed");
+    const dialog = within(await screen.findByRole("dialog", { name: "Propose as new identity" }));
+    expect(dialog.queryByLabelText(/password/i)).toBeNull();
+    const reasonInput = dialog.getByRole("textbox", { name: "Choice reason" });
     await user.type(reasonInput, "   ");
-    expect(sig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(dialog.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
     expect(repl.requests).toEqual([]);
-
-    await user.clear(reasonInput);
-    await user.type(reasonInput, " Replace final ");
-    await user.click(sig.getByRole("button", { name: "Sign" }));
+    await user.type(reasonInput, "Replace final ");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(repl.requests).toHaveLength(1));
     expect(repl.requests[0]).toStrictEqual({
       method: "post",
-      url: "/identification/attempts/412/accept",
+      url: "/identification/attempts/412/choose",
       headers: { ...standardHeaders, "If-Match": '"61"' },
-      body: {
-        replacement: {
-          sectionHeadUsername: "head.alex",
-          password: "alex-pass",
-          reason: "Replace final",
-          sampleVersion: 88,
-          qaApproval: {
-            qaUsername: "qa.sam",
-            qaPassword: "sam-pass",
-            reason: "QA checked"
-          }
-        }
-      }
+      body: { choice: "Accept", reason: "Replace final", genus: null }
     });
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
-    expect(sig.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
-    expect(sig.queryByText("A Section Head signature and reason are required to replace this final identity.")).toBeNull();
 
-    // The adapter returns this refusal to a valid request to exercise its display.
-    // IdentificationAcceptance.cs:146-147 checks the blank-reason rule on the server.
-    const refusalMsg = "A Section Head signature and reason are required to replace this final identity.";
-    repl.writes[0](400, refusal("Identification.ReplacementSignatureRequired", refusalMsg));
-    expect(await sig.findByText(refusalMsg)).toBeTruthy();
-    expect(passInput).toHaveProperty("value", "");
-    expect(qaPassInput).toHaveProperty("value", "");
-    expect(sectionHeadInput).toHaveProperty("value", " head.alex ");
-    expect(reasonInput).toHaveProperty("value", " Replace final ");
-    expect(qaUserInput).toHaveProperty("value", "qa.sam");
-    expect(qaReasonInput).toHaveProperty("value", " QA checked ");
-
+    const refusalMsg = "This identification decision is unavailable for the current attempt.";
+    repl.writes[0](400, refusal("Identification.DecisionInvalid", refusalMsg));
+    expect(await dialog.findByText(refusalMsg)).toBeTruthy();
     await advanceSixtySeconds();
-    expect(sig.getByText(refusalMsg)).toBeTruthy();
-    expect(passInput).toHaveProperty("value", "");
-    expect(qaPassInput).toHaveProperty("value", "");
-    expect(sectionHeadInput).toHaveProperty("value", " head.alex ");
-    expect(reasonInput).toHaveProperty("value", " Replace final ");
-    expect(qaUserInput).toHaveProperty("value", "qa.sam");
-    expect(qaReasonInput).toHaveProperty("value", " QA checked ");
+    expect(dialog.getByText(refusalMsg)).toBeTruthy();
+    expect(reasonInput).toHaveProperty("value", "   Replace final ");
     expect(repl.requests).toHaveLength(1);
   });
 
   it.each([
-    { title: "confirm replacement submits 1000 QA reason characters and accepts the response", action: "confirm", length: 1000, attemptId: 420, url: "/identification/attempts/420/confirm" },
-    { title: "confirm replacement submits 1001 QA reason characters and displays the refusal", action: "confirm", length: 1001, attemptId: 421, url: "/identification/attempts/421/confirm" },
-    { title: "accept replacement submits 1000 QA reason characters and accepts the response", action: "accept", length: 1000, attemptId: 422, url: "/identification/attempts/422/accept" },
-    { title: "accept replacement submits 1001 QA reason characters and displays the refusal", action: "accept", length: 1001, attemptId: 423, url: "/identification/attempts/423/accept" },
-    { title: "accept replacement blocks Sign when its server statement is blank", action: "accept", length: 1000, attemptId: 424, url: "/identification/attempts/424/accept", blankMeaning: true },
-    { title: "GMP RISK (pinned): confirm replacement submits an empty signed-in username and displays the refusal", action: "confirm", length: 1000, attemptId: 425, url: "/identification/attempts/425/confirm", blankUsername: true }
+    { title: "confirm replacement submits 1000 QA reason characters and accepts the response", length: 1000, attemptId: 420, url: "/identification/attempts/420/confirm" },
+    { title: "confirm replacement submits 1001 QA reason characters and displays the refusal", length: 1001, attemptId: 421, url: "/identification/attempts/421/confirm" },
+    { title: "confirm replacement without a signed-in username asks for it, never sends it empty, and displays the refusal", length: 1000, attemptId: 425, url: "/identification/attempts/425/confirm", blankUsername: true }
   ])("$title", async ({
-    action, length, attemptId, url, blankMeaning, blankUsername
+    length, attemptId, url, blankUsername
   }) => {
-    const confirm = action === "confirm";
     const isolate = makeIsolate({ id: attemptId + 100, finalAttemptId: 199 });
     const attempt = makeAttempt({
       id: attemptId,
       isolateId: isolate.id,
-      status: confirm ? "AwaitingConfirmation" : "Proposed",
-      ...(confirm ? {} : { analystChoice: null, chosenByUserId: null, chosenByName: null, choiceReason: null })
+      status: "AwaitingConfirmation"
     });
     const { requests, writes } = setupAdapter({
       locationIsolates: [isolate],
@@ -913,32 +858,26 @@ describe("Identification regulated actions characterization", () => {
         sampleId: 1, sampleVersion: 91, testOrderId: 12, sectionId: 2,
         isolateId: isolate.id, isolateNumber: isolate.number, attemptId,
         method: "ManualKit", reportedName: "Bacillus subtilis", status: "AwaitingConfirmation",
-        signatureMeaning: "Queue statement for confirming an identification."
+        signatureMeaning: "Queue statement for confirming an identification.",
+        rejectSignatureMeaning: "I reject this identification decision."
       }],
       isolateDetails: {
         isolate,
         attempts: [attempt],
         replacementContext: {
           signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91,
-          signatureMeaning: blankMeaning ? "  " : "Replacement statement for accepting an identification."
+          signatureMeaning: "Replacement statement from the server."
         }
       }
     });
 
     const user = makeUser();
-    if (confirm) {
-      mountQueues(7, blankUsername ? "" : "head.jordan");
-      await openAttemptAction(user, isolate.number, "Confirm choice");
-    } else {
-      mountLocationIsolates(44, true);
-      await openAttemptAction(user, isolate.number, "Accept proposed attempt", "Proposed");
-    }
+    mountQueues(7, blankUsername ? "" : "head.jordan");
+    await openAttemptAction(user, isolate.number, "Confirm choice");
 
     const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    if (!confirm) {
-      await user.type(sig.getByRole("textbox", { name: "Section Head username" }), "head.jordan");
-    }
-    await user.type(sig.getByRole("textbox", { name: confirm ? "Choice reason" : "Replacement reason" }), "Replace identity");
+    const sectionHeadUsername = blankUsername ? sig.getByRole("textbox", { name: "Section Head username" }) : null;
+    await user.type(sig.getByRole("textbox", { name: "Decision reason" }), "Replace identity");
     await user.type(sig.getByLabelText(/^Password/), "head-pass");
     await user.type(sig.getByRole("textbox", { name: /^Second signer username/i }), "qa.quinn");
     await user.type(sig.getByLabelText(/^Second signer password/), "qa-pass");
@@ -947,23 +886,19 @@ describe("Identification regulated actions characterization", () => {
     await user.paste("  " + reason + "  ");
 
     const sign = sig.getByRole("button", { name: "Sign" });
-    if (blankMeaning) {
-      expect(sig.getByRole("alert").textContent).toContain(
-        "The recorded signature statement is unavailable. Close and reload before signing."
-      );
+    // Replacing a final identity is signed under the replacement sentence.
+    expect(sig.getByRole("alert").textContent).toBe("Replacement statement from the server.");
+    if (sectionHeadUsername) {
+      // An empty Section Head username is never sent: Sign waits until it is typed.
       expect(sign).toHaveProperty("disabled", true);
       expect(requests).toEqual([]);
-      return;
+      await user.type(sectionHeadUsername, "head.jordan");
     }
-
-    expect(sig.getByRole("alert").textContent).toBe(confirm
-      ? "Queue statement for confirming an identification."
-      : "Replacement statement for accepting an identification.");
     expect(sign).toHaveProperty("disabled", false);
     await user.click(sign);
     await waitFor(() => expect(requests).toHaveLength(1));
     const replacement = {
-      sectionHeadUsername: blankUsername ? "" : "head.jordan",
+      sectionHeadUsername: "head.jordan",
       password: "head-pass",
       reason: "Replace identity",
       sampleVersion: 91,
@@ -973,7 +908,7 @@ describe("Identification regulated actions characterization", () => {
       method: "post",
       url,
       headers: { ...standardHeaders, "If-Match": '"42"' },
-      body: confirm ? { approve: true, password: "head-pass", comment: null, attemptVersion: 24, replacement } : { replacement }
+      body: { approve: true, password: "head-pass", comment: null, attemptVersion: 24, replacement }
     });
     expect(sig.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(screen.queryByText(/QA approval by/)).toBeNull();
@@ -1026,8 +961,7 @@ describe("Identification regulated actions characterization", () => {
     await user.click(await screen.findByRole("button", { name: "ISO-2026-00501" }));
     const detail = within(await screen.findByRole("dialog"));
     await detail.findByText("Pending");
-    await user.click(detail.getByRole("button", { name: /row actions/i }));
-    await user.click(await screen.findByRole("menuitem", { name: "Record analyst choice" }));
+    await user.click(detail.getByRole("button", { name: "Record analyst choice" }));
 
     const choiceDialog = within(await screen.findByRole("dialog", { name: "Record analyst choice" }));
     const saveBtn = () => choiceDialog.getByRole("button", { name: "Save" });
@@ -1119,7 +1053,7 @@ describe("Identification regulated actions characterization", () => {
 
     listStage = 1;
     writes[0](200, { data: createdIsolate });
-    expect(await screen.findByText("2026-11-30T23:30:00.000Z (UTC)")).toBeTruthy();
+    expect(await screen.findByText("30 Nov 2026, 23:30 UTC")).toBeTruthy();
 
     // Sub-culture (no If-Match)
     await user.click(screen.getByRole("button", { name: /row actions/i }));
@@ -1348,7 +1282,8 @@ describe("Identification regulated actions characterization", () => {
       method: "ManualKit",
       reportedName: "Unmapped Bug",
       status: "HeldUnmapped",
-      signatureMeaning: "I confirm this identification decision."
+      signatureMeaning: "I confirm this identification decision.",
+      rejectSignatureMeaning: "I reject this identification decision."
     };
     const threshold: ThresholdDto = { id: 55, method: "ManualKit", cardType: null, minConfidence: 85 };
 

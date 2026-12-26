@@ -14,7 +14,7 @@ public static class ReportVocabulary
     // media lot and cryovial records too.
     private static readonly Dictionary<string, string> SignatureMeanings = new()
     {
-        ["IdentificationConfirmed"] = "I confirm this identification decision.",
+        ["IdentificationConfirmed"] = Services.Identification.IdentificationSignatureComment.ConfirmSentence,
         ["Reviewed"] = "I have reviewed the test data and confirm it is complete and accurate.",
         ["Approved"] = "I approve the release of this record for its intended use.",
         ["Rejected"] = "I reject this record; it does not conform to specification.",
@@ -61,10 +61,18 @@ public static class ReportVocabulary
         ["StabilityReportApproved"] = "Stability report approved",
         ["DisposalRequested"] = "Disposal requested",
         ["DisposalApproved"] = "Disposal approved",
+        ["ErpHeldMessageReleased"] = "I approve releasing this held ERP message for delivery.",
+        ["ErpCorrectionApproved"] = "I approve this change to the ERP-linked sample after its final decision.",
     };
 
     public static string SignatureMeaning(string? meaning) =>
         meaning is not null && SignatureMeanings.TryGetValue(meaning, out var text) ? text : Humanize(meaning);
+
+    // For a recorded signature: an identification signature attests to the decision named in its comment.
+    public static string RecordedSignatureMeaning(string? meaning, string? comment) =>
+        meaning == "IdentificationConfirmed"
+            ? Services.Identification.IdentificationSignatureComment.SentenceFor(comment)
+            : SignatureMeaning(meaning);
 
     // Enum names arrive PascalCase; a controlled document should read as
     // English. Consecutive capitals are preserved so acronyms survive:

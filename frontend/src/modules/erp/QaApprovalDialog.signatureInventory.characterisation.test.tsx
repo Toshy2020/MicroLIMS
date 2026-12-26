@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { QaApprovalDialog } from "./QaApprovalDialog";
+import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
 
 afterEach(() => {
   cleanup();
@@ -13,7 +14,7 @@ afterEach(() => {
   startNewLabsSession();
 });
 
-it("GMP DEFECT (pinned): ERP QA uses new-password for the independent signer and clears it before the callback settles", async () => {
+it("ERP QA keeps the independent signer's password out of autofill and clears it before the callback settles", async () => {
   const user = userEvent.setup();
   let finish!: () => void;
   const pending = new Promise<void>(resolve => { finish = resolve; });
@@ -32,7 +33,7 @@ it("GMP DEFECT (pinned): ERP QA uses new-password for the independent signer and
   const reason = () => fields().getByRole("textbox", { name: "Reason" });
   const sign = () => fields().getByRole("button", { name: "Sign" });
   expect(username().getAttribute("autocomplete")).toBe("off");
-  expect(password().getAttribute("autocomplete")).toBe("new-password");
+  expect(password().getAttribute("autocomplete")).toBe("off");
   expect(reason()).toHaveProperty("required", true);
   expect(reason()).toHaveProperty("maxLength", 1000);
   await user.type(username(), " qa-reviewer ");
@@ -60,4 +61,29 @@ it("GMP DEFECT (pinned): ERP QA uses new-password for the independent signer and
   expect(sign()).toHaveProperty("disabled", true);
   expect(cancel).not.toHaveBeenCalled();
   await act(() => finish());
+});
+
+it("says that a different, authorised QA person signs, unless the signer signs for themselves", () => {
+  const dialog = (ownSignature: boolean) => <PinnedLightTheme><MemoryRouter>
+    <QaApprovalDialog title="QA correction approval" meaning="Recorded" ownSignature={ownSignature} onConfirm={vi.fn()} onCancel={vi.fn()} />
+  </MemoryRouter></PinnedLightTheme>;
+  const sentence = /A different, authorised QA person must sign here personally/;
+  const { rerender } = render(dialog(false));
+  expect(within(screen.getByRole("dialog")).getByText(sentence)).toBeTruthy();
+  rerender(dialog(true));
+  expect(within(screen.getByRole("dialog")).queryByText(sentence)).toBeNull();
+});
+
+it("keeps the recorded statement English and left-to-right in Arabic and says which text is recorded", async () => {
+  try {
+    await renderInArabic(<MemoryRouter>
+      <QaApprovalDialog title="QA" meaning="I approve this change." onConfirm={vi.fn()} onCancel={vi.fn()} />
+    </MemoryRouter>, ["common", "admin"]);
+    const statement = await screen.findByText("I approve this change.");
+    expect(statement.getAttribute("lang")).toBe("en");
+    expect(statement.getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("الإقرار المسجَّل هو النص الإنجليزي.")).toBeTruthy();
+  } finally {
+    await resetLanguage();
+  }
 });

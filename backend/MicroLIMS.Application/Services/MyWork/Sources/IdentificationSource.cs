@@ -20,10 +20,17 @@ public sealed class IdentificationSource(IMicroLimsDbContext db, IdentificationR
         var query = Tasks(ctx);
         var rows = await query.OrderBy(r => r.SampleId).ThenBy(r => r.TestOrderId).ThenBy(r => r.Source)
             .ThenBy(r => r.SourceRef).Take(take).ToListAsync(ct);
+        var sectionIds = rows.Select(r => r.SectionId).Distinct().ToList();
+        var sections = await db.DocumentSections.AsNoTracking().Where(s => sectionIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => new { s.Name, s.Code }, ct);
         var items = rows.Select(r => new MyWorkItem(
-            $"Identification:{r.TestOrderId}:{r.Source}:{r.SourceRef}", Key, r.SourceRef.ToString(), Title(r.Source),
+            $"Identification:{r.TestOrderId}:{r.Source}:{r.SourceRef}", Key, r.IsolateNumber ?? r.SourceRef.ToString(), Title(r.Source),
             null, null, MyWorkUrgencyLevel.Later, ctx.NowUtc, false, null,
-            new MyWorkTarget(Key, r.SampleId, r.TestOrderId), [], r.SectionId, null, null)).ToArray();
+            // A queue row opens the identification queues. A location reading is past its test step: without a
+            // test order the target opens the sample summary.
+            r.Source is "UnmappedName" or "ConfirmationNeeded" ? new MyWorkTarget("identification-queue", r.SampleId)
+                : new MyWorkTarget(Key, r.SampleId, r.Source is "EmRoom" or "WaterPoint" ? null : r.TestOrderId), [],
+            r.SectionId, sections.GetValueOrDefault(r.SectionId)?.Name, sections.GetValueOrDefault(r.SectionId)?.Code)).ToArray();
         return new(items, new Dictionary<string, int> { [Key] = await query.CountAsync(ct) }, new Dictionary<string, int>());
     }
 
@@ -41,7 +48,7 @@ public sealed class IdentificationSource(IMicroLimsDbContext db, IdentificationR
             {
                 SampleId = row.SampleId, TestOrderId = row.TestOrderId, SectionId = row.SectionId,
                 Source = row.Status == IdentificationStatus.HeldUnmapped ? "UnmappedName" : "ConfirmationNeeded",
-                SourceRef = row.AttemptId, RequiredCount = 0, IdentifiedCount = 0
+                SourceRef = row.AttemptId, RequiredCount = 0, IdentifiedCount = 0, IsolateNumber = row.IsolateNumber
             });
         return ctx.Permissions.Contains(PermissionConstants.TestWorkflowExecute)
             ? requirements.Query(sections).Concat(queue)

@@ -5,6 +5,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.Identification;
@@ -38,6 +39,28 @@ public sealed class IdentificationMasterData(IMicroLimsDbContext db, PermissionS
         return await db.Set<IdentificationThreshold>().AsNoTracking().OrderBy(t => t.Id)
             .Skip(Offset(normalizedPage, size)).Take(size)
             .Select(t => new ThresholdDto(t.Id, t.Method, t.CardType, t.MinConfidence)).ToListAsync(ct);
+    }
+
+    public async Task<PagedResult<MappingDto>> MappingsPageAsync(int userId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var rows = await ListMappingsAsync(userId, page, pageSize, ct);
+        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        return new()
+        {
+            Items = rows.ToList(), Page = normalizedPage, PageSize = size,
+            TotalCount = await db.Set<OrganismNameMapping>().AsNoTracking().CountAsync(ct)
+        };
+    }
+
+    public async Task<PagedResult<ThresholdDto>> ThresholdsPageAsync(int userId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var rows = await ListThresholdsAsync(userId, page, pageSize, ct);
+        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        return new()
+        {
+            Items = rows.ToList(), Page = normalizedPage, PageSize = size,
+            TotalCount = await db.Set<IdentificationThreshold>().AsNoTracking().CountAsync(ct)
+        };
     }
 
     public Task<MappingDto> MapAsync(MappingRequest request, int userId, CancellationToken ct = default) =>

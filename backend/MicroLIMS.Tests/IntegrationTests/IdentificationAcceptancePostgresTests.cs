@@ -43,7 +43,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
         }
 
         await using (var act = _setup.Act(s.Actor))
-            await _setup.Acceptance(act).AcceptAsync(held.Id, isolate.Version, s.Actor, null);
+            await _setup.Acceptance(act).AcceptAsync(held.Id, isolate.Version, s.Actor);
 
         await using (var config = _setup.Act(head))
             await MasterData(config).MapAsync(new(IdentificationMethod.ManualKit, name, null, "Changed genus"), head);
@@ -85,7 +85,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             {
                 recorded = await Attempts(act).RecordVitekManualAsync(isolate.Id, new(name, null, name, 80, null, "Typed report"), s.Actor);
                 var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-                    _setup.Acceptance(act).AcceptAsync(recorded.Id, isolate.Version, s.Actor, null));
+                    _setup.Acceptance(act).AcceptAsync(recorded.Id, isolate.Version, s.Actor));
                 Assert.Equal(MessageCodes.IdentificationDecisionInvalid, refusal.Code);
             }
             Assert.Equal(threshold, recorded.AppliedMinConfidence);
@@ -283,7 +283,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
         var cases = from decided in new[] { false, true }
                     from sap in new[] { false, true }
                     from confirm in new[] { false, true }
-                    select (Decided: decided, Sap: sap, Confirm: confirm);
+                    select (Decided: decided, Sap: sap, Proposed: !confirm);
         await PostgresCases.RunAsync(cases, async scenario =>
         {
             var s = await _setup.SeedAsync();
@@ -296,8 +296,8 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 await MasterData(config).SetThresholdAsync(new(IdentificationMethod.ManualKit, null, 75), head);
             }
             var first = await RecordKitAsync(s, isolate, name, 90);
-            var second = await RecordKitAsync(s, isolate, name, scenario.Confirm ? 70 : 90);
-            if (scenario.Confirm)
+            var second = await RecordKitAsync(s, isolate, name, scenario.Proposed ? 90 : 70);
+            if (!scenario.Proposed)
             {
                 await using var act = _setup.Act(s.Actor);
                 second = await _setup.Acceptance(act).ChooseAsync(second.Id, isolate.Version,
@@ -349,7 +349,27 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
             }
 
             await using (var act = _setup.Act(s.Actor))
-                await _setup.Acceptance(act).AcceptAsync(first.Id, isolate.Version, s.Actor, null);
+                await _setup.Acceptance(act).AcceptAsync(first.Id, isolate.Version, s.Actor);
+            if (scenario.Proposed)
+            {
+                // With a final identity the analyst cannot accept; the choice goes to a Section Head.
+                await using (var act = _setup.Act(s.Actor))
+                {
+                    var isolateNow = await act.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id)
+                        .Select(i => i.Version).SingleAsync();
+                    Assert.Equal(MessageCodes.IdentificationReplacementNeedsSectionHead,
+                        (await Assert.ThrowsAsync<BusinessRuleException>(() =>
+                            _setup.Acceptance(act).AcceptAsync(second.Id, isolateNow, s.Actor))).Code);
+                }
+                await using (var act = _setup.Act(s.Actor))
+                {
+                    var isolateNow = await act.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id)
+                        .Select(i => i.Version).SingleAsync();
+                    second = await _setup.Acceptance(act).ChooseAsync(second.Id, isolateNow,
+                        new(IdentificationChoice.Accept, "Verified reported mapping", null), s.Actor);
+                }
+                Assert.Equal(IdentificationStatus.AwaitingConfirmation, second.Status);
+            }
             uint version;
             uint sampleVersion;
             await using (var check = fixture.CreateDbContext())
@@ -372,15 +392,12 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 Assert.All(details.Attempts, attempt => Assert.Null(attempt.Signatures));
             }
 
-            var actor = scenario.Confirm ? head : s.Actor;
+            var actor = head;
             async Task ReplaceAsync(IdentityReplacement? replacement)
             {
                 await using var act = _setup.Act(actor);
-                if (scenario.Confirm)
-                    await _setup.Acceptance(act).ConfirmAsync(second.Id, version,
-                        new(true, Password, "Independent review", second.Version, replacement), actor);
-                else
-                    await _setup.Acceptance(act).AcceptAsync(second.Id, version, actor, replacement);
+                await _setup.Acceptance(act).ConfirmAsync(second.Id, version,
+                    new(true, Password, "Independent review", second.Version, replacement), actor);
             }
 
             async Task AssertRefusedAsync(string code, IdentityReplacement? authorization, bool wrongPassword = false)
@@ -423,11 +440,17 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 var username = await check.Users.AsNoTracking().Where(u => u.Id == qaId).Select(u => u.Username).SingleAsync();
                 authorization = authorization with { QaApproval = new PostDecisionApproval(username, Password, "QA replacement approval") };
             }
-            // The signer is named by username and resolved by the server: a blank or unknown username, or one
-            // that is not a Section Head of this section, is refused before anything is signed.
+            // Exactly one Section Head signs: the one confirming. A blank username, or any other one (known or
+            // not, so it cannot probe accounts), is refused before anything is signed.
             await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignatureRequired,
                 authorization with { SectionHeadUsername = "  " });
-            await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
+            var otherHead = await _setup.AddActorAsync(s, RoleType.SectionHead);
+            string otherUsername;
+            await using (var names = fixture.CreateDbContext())
+                otherUsername = await names.Users.AsNoTracking().Where(u => u.Id == otherHead).Select(u => u.Username).SingleAsync();
+            await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignerMismatch,
+                authorization with { SectionHeadUsername = otherUsername });
+            await AssertRefusedAsync(MessageCodes.IdentificationReplacementSignerMismatch,
                 authorization with { SectionHeadUsername = $"no.such.user.{Guid.NewGuid():N}" });
             await AssertRefusedAsync(MessageCodes.IdentificationPasswordInvalid,
                 authorization with { Password = "Wrong replacement password" }, wrongPassword: true);
@@ -441,7 +464,7 @@ public sealed class IdentificationAcceptancePostgresTests(PostgresTestFixture fi
                 && a.Status == IdentificationStatus.Accepted).ToListAsync();
             Assert.Equal(2, accepted.Count);
             var replaced = Assert.Single(accepted, a => a.Id == second.Id);
-            Assert.Equal(scenario.Confirm ? head : (int?)null, replaced.ConfirmedByUserId);
+            Assert.Equal(head, replaced.ConfirmedByUserId);
             var signature = await final.ElectronicSignatures.AsNoTracking().SingleAsync(sig =>
                 sig.EntityId == second.Id && sig.EntityType == nameof(IdentificationAttempt));
             Assert.Equal(head, signature.UserId);

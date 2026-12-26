@@ -80,7 +80,12 @@ export type SignatureMeaningCode =
   | "StabilityReportApproved"
   | "DisposalRequested"
   | "DisposalApproved"
-  | "IdentificationConfirmed";
+  | "IdentificationConfirmed"
+  | "IdentificationReplacementRequested"
+  | "SampleVoidRequested"
+  | "LaboratoryAddedRequested"
+  | "MonitoringOccurrenceWindowChangeRequested"
+  | "MonitoringDeviationClosureRequested";
 
 // Records on which approval, rejection or review is worded for that kind of record.
 export type RecordSentenceKey =

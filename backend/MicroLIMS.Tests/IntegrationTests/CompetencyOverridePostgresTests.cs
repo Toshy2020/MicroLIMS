@@ -836,6 +836,10 @@ public class CompetencyOverridePostgresTests(PostgresTestFixture fixture)
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public Task VerifyPasswordAsync(int userId, string password, SignatureMeaning meaning, string entityType,
+            int entityId, CancellationToken ct = default) =>
+            inner.VerifyPasswordAsync(userId, password, meaning, entityType, entityId, ct);
+
         public async Task<ElectronicSignature> SignAsync(int userId, string password, SignatureMeaning meaning, string entityType,
             int entityId, string? comment, string? ipAddress, CancellationToken ct = default)
         {

@@ -88,6 +88,8 @@ const RoleDetailPage = lazy(() => import("../modules/roles/RoleDetailPage").then
 const CreateRolePage = lazy(() => import("../modules/roles/CreateRolePage").then((m) => ({ default: m.CreateRolePage })));
 const AuditSearchPage = lazy(() => import("../modules/auditSearch/AuditSearchPage").then((m) => ({ default: m.AuditSearchPage })));
 const AuditTrailReviewsPage = lazy(() => import("../modules/auditReview/AuditTrailReviewsPage").then((m) => ({ default: m.AuditTrailReviewsPage })));
+const SignatureRequestListPage = lazy(() => import("../modules/signatureRequests/SignatureRequestListPage").then((m) => ({ default: m.SignatureRequestListPage })));
+const SignatureRequestPage = lazy(() => import("../modules/signatureRequests/SignatureRequestPage").then((m) => ({ default: m.SignatureRequestPage })));
 const AuditTrailReviewDetailPage = lazy(() => import("../modules/auditReview/AuditTrailReviewDetailPage").then((m) => ({ default: m.AuditTrailReviewDetailPage })));
 const MonitoringPlanPage = lazy(() => import("../modules/monitoringPlan/MonitoringPlanPage").then((m) => ({ default: m.MonitoringPlanPage })));
 const DatabaseOverviewPage = lazy(() => import("../modules/admin/DatabaseOverviewPage").then((m) => ({ default: m.DatabaseOverviewPage })));
@@ -202,6 +204,26 @@ export function AppRoutes() {
                 <AppErrorBoundary inline>
                   <Suspense fallback={<LoadingSpinner />}>
                     <MyWorkPage />
+                  </Suspense>
+                </AppErrorBoundary>
+              }
+            />
+            <Route
+              path="/signature-requests"
+              element={
+                <AppErrorBoundary inline>
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <SignatureRequestListPage />
+                  </Suspense>
+                </AppErrorBoundary>
+              }
+            />
+            <Route
+              path="/signature-requests/:id"
+              element={
+                <AppErrorBoundary inline>
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <SignatureRequestPage />
                   </Suspense>
                 </AppErrorBoundary>
               }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
+import { AxiosError } from "axios";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../contexts/AuthContext";
@@ -162,7 +163,7 @@ describe("SignatureDialog with record details", () => {
     await user.dblClick(sign());
     await user.type(password(), "{Enter}");
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(onConfirm).toHaveBeenCalledWith("Secret#1", undefined);
+    expect(onConfirm).toHaveBeenCalledWith("Secret#1");
     expect(screen.getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
     finish();
     await waitFor(() => expect(password().value).toBe(""));
@@ -191,16 +192,51 @@ describe("SignatureDialog with record details", () => {
     }
   });
 
-  it("clears secondUsername when closed by the parent", async () => {
-    const { user } = mount({ requireSecondSigner: true });
-    const secondUser = screen.getByLabelText(/^Second signer username/) as HTMLInputElement;
-    await user.type(secondUser, "second.user");
-    expect(secondUser.value).toBe("second.user");
+  it("offers Reload after a conflict, keeps what was typed and clears and hides the password", async () => {
+    const onReload = vi.fn();
+    const conflict = new AxiosError("conflict", undefined, undefined, undefined,
+      { status: 409, data: { message: "The record changed." } } as never);
+    const { user, onConfirm } = mount({
+      onReload, showComment: true, comment: "Typed comment", onConfirm: async () => { throw conflict; }
+    });
+    await user.type(password(), "wrong-version");
+    await user.click(screen.getByRole("button", { name: /^Show password/ }));
+    await user.click(sign());
 
-    await user.click(screen.getByRole("button", { name: "Toggle window", hidden: true }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Toggle window" }));
-    expect((screen.getByLabelText(/^Second signer username/) as HTMLInputElement).value).toBe("");
+    expect(await screen.findByText("The record changed.")).toBeTruthy();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(password().value).toBe("");
+    expect(password().type).toBe("password");
+    await user.type(password(), "typed-again");
+    await user.click(screen.getByRole("button", { name: /reload/i }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(password().value).toBe("");
+    expect(screen.getByDisplayValue("Typed comment")).toBeTruthy();
+  });
+
+  it("cannot sign while blocked, and shows why together with the extra warning", async () => {
+    const { user, onConfirm } = mount({ blockedReason: "You made this request.", warning: "A replacement is waiting." });
+    await user.type(password(), "secret");
+    expect(screen.getByText("You made this request.")).toBeTruthy();
+    expect(screen.getByText("A replacement is waiting.")).toBeTruthy();
+    expect(sign().disabled).toBe(true);
+    await user.type(password(), "{Enter}");
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("asks before a typed comment is discarded", async () => {
+    const { user, onCancel } = mount({ askBeforeDiscard: true, showComment: true, comment: "Typed comment" });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).not.toHaveBeenCalled();
+    const question = () => within(screen.getByRole("alertdialog"));
+    await user.click(question().getByRole("button", { name: "Cancel" }));
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("Typed comment")).toBeTruthy();
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(question().getByRole("button", { name: "Discard" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("has no axe violations", async () => {

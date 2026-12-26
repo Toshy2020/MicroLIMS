@@ -2,6 +2,7 @@
   "title": "My Work",
   "subtitle": "Tests, reviews, approvals, and tasks waiting for your action.",
   "refresh": "Refresh",
+  "allSignatureRequests": "All signature requests",
   "searchLabel": "Search by identifier",
   "loading": "Loading work items...",
   "itemsShown_one": "<ltr>{{count}}</ltr> item shown",
@@ -72,7 +73,8 @@
       "materials": "Media, solutions and strains",
       "competency": "Competency qualifications",
       "StabilityPull": "Stability pulls",
-      "Identification": "Identification"
+      "Identification": "Identification",
+      "signatureRequests": "Signature requests"
     },
     "shownOf": "{{shown}} of {{total}} shown",
     "openLab": {
@@ -109,6 +111,7 @@
     "materials": "Media, solutions and strains",
     "returnedTests": "Returned tests",
     "review": "Reviews",
+    "signatureRequests": "Signature requests",
     "StabilityPull": "Stability pulls",
     "unassignedTests": "Unassigned tests"
   },

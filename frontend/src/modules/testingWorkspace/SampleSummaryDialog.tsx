@@ -13,6 +13,7 @@ import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../components/DialogBusyContext";
 import { RecordChangedBanner } from "../../components/RecordChangedBanner";
+import { SignatureRequestNotice } from "../signatureRequests/SignatureRequestNotice";
 import { noteOwnSave } from "../../hooks/useRecordChanged";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
@@ -290,6 +291,18 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   // it is left out rather than shown as an empty "Section:" label.
   const reviewSectionName = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName;
   const decisionSectionName = approvableSections.find((s) => s.sectionId === effectiveApprovalSectionId)?.sectionName;
+  // The server lists the waiting replacements the viewer may read; a section review shows its own section's.
+  // Split into replacements waiting for QA vs waiting for a Section Head's signature.
+  const replacementWarning = (sectionId?: number) => {
+    const visible = (summary?.pendingReplacements ?? [])
+      .filter((p) => sectionId === undefined || p.sectionId === sectionId);
+    const forQa = visible.filter((p) => p.waitingForQa).map((p) => p.isolateNumber);
+    const forHead = visible.filter((p) => !p.waitingForQa).map((p) => p.isolateNumber);
+    const parts: string[] = [];
+    if (forHead.length) parts.push(t("sampleSummary.replacementWaiting", { isolates: forHead.join(", ") }));
+    if (forQa.length) parts.push(t("sampleSummary.replacementWaitingForQa", { isolates: forQa.join(", ") }));
+    return parts.length ? parts.join(" ") : undefined;
+  };
 
   // The server's answer about each action, with its own reason. The section a review or a decision is for is
   // part of the question, so each has its own.
@@ -948,6 +961,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             )}
 
             {/* 1. Sample Identity */}
+            <SignatureRequestNotice requests={summary.waitingRequests} />
             {!canApprove && investigations.length > 0 && (
               <OosBanner investigations={investigations} />
             )}
@@ -1151,6 +1165,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               ...(frozenReview.comment ? [{ label: t("signature.comment"), value: frozenReview.comment }] : [])
             ]
           }}
+          warning={replacementWarning(frozenReview.sectionId)}
           meaningStatement={frozenReview.meaningStatement}
           meaningStatementTranslation={translationFor(frozenReview.meaningCode)}
           onCancel={() => { setConfirmingReview(false); setFrozenReview(null); }}
@@ -1181,6 +1196,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               ...(frozenDecision.comment ? [{ label: t("signature.comment"), value: frozenDecision.comment }] : [])
             ]
           }}
+          warning={replacementWarning()}
           meaningStatement={frozenDecision.meaningStatement}
           meaningStatementTranslation={translationFor(frozenDecision.meaningCode)}
           onCancel={() => { setConfirmingDecision(false); setFrozenDecision(null); }}

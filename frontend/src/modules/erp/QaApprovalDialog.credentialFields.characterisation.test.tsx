@@ -17,55 +17,45 @@ afterEach(() => {
   startNewLabsSession();
 });
 
-// The signed-in actor is "actor", distinct from the independent QA signer.
+// Own-signature dialog (releasing a held ERP message): the signed-in user signs for themselves.
 function mount(onConfirm: (approval: unknown) => Promise<void>) {
   signInForTest(73);
   localStorage.setItem("microlims_username", "actor");
-  localStorage.setItem("microlims_full_name", "Acting Analyst");
+  localStorage.setItem("microlims_full_name", "Acting QA");
   return render(<PinnedLightTheme><MemoryRouter><AuthProvider>
-    <QaApprovalDialog title="QA correction approval" meaning="I authorize this ERP correction." onConfirm={onConfirm} onCancel={vi.fn()} />
+    <QaApprovalDialog title="Release held message" meaning="I release this ERP message." ownSignature onConfirm={onConfirm} onCancel={vi.fn()} />
   </AuthProvider></MemoryRouter></PinnedLightTheme>);
 }
 
-const fields = () => within(screen.getByRole("dialog", { name: "QA correction approval" }));
+const fields = () => within(screen.getByRole("dialog", { name: "Release held message" }));
 
-// GMP DEFECT (pinned): the independent QA credential pair is username autocomplete="off" but the password
-// is "new-password" (execution-plan G29). G3 and CLAUDE.md section 8 expect the independent signer password
-// to be "off" (as in SignatureDialog), so a password manager is offered to save a new password here.
-it("GMP DEFECT (pinned): ERP QA username is off and password is new-password; both start empty and allow paste and copy", async () => {
+it("uses own signing password with current-password autocomplete and never renders another signer's username", async () => {
   const user = userEvent.setup();
   mount(vi.fn());
-  expect((fields().getByRole("textbox", { name: "QA username" }) as HTMLInputElement).value).not.toBe("actor");
-  await pinCredentialField(user, fields().getByRole("textbox", { name: "QA username" }) as HTMLInputElement, {
-    type: "text", autocomplete: "off", label: "QA username", name: null, id: null, ariaLabel: null, required: true,
-  });
-  await pinCredentialField(user, fields().getByLabelText(/^QA password/) as HTMLInputElement, {
-    type: "password", autocomplete: "new-password", label: "QA password", name: null, id: null, ariaLabel: null, required: true,
+  expect(fields().queryByRole("textbox", { name: "QA username" })).toBeNull();
+  expect(fields().getByText("Acting QA")).toBeInstanceOf(HTMLElement);
+  await pinCredentialField(user, fields().getByLabelText(/^Your signing password/) as HTMLInputElement, {
+    type: "password", autocomplete: "current-password", label: "Your signing password", name: null, id: null, ariaLabel: null, required: true,
   });
 });
 
-it("ERP QA clears the password before the callback settles, then shows the refusal and keeps the username, reason and open dialog", async () => {
+it("clears the password before the callback settles, then shows the refusal and keeps the reason and open dialog", async () => {
   const user = userEvent.setup();
   let reject: (reason: unknown) => void = () => {};
   const pending = new Promise<void>((_, fail) => { reject = fail; });
   const confirm = vi.fn().mockReturnValueOnce(pending);
   mount(confirm);
-  const username = () => fields().getByRole("textbox", { name: "QA username" }) as HTMLInputElement;
-  const password = () => fields().getByLabelText(/^QA password/) as HTMLInputElement;
-  expect(username().value).toBe("");
-  await user.type(username(), "qa-reviewer");
+  const password = () => fields().getByLabelText(/^Your signing password/) as HTMLInputElement;
   await user.type(password(), "qa-secret");
-  await user.type(fields().getByRole("textbox", { name: "Reason" }), "Count corrected");
+  await user.type(fields().getByRole("textbox", { name: "Reason" }), "Verified message");
   await user.click(fields().getByRole("button", { name: "Sign" }));
-  await waitFor(() => expect(confirm.mock.calls).toEqual([[{ qaUsername: "qa-reviewer", qaPassword: "qa-secret", reason: "Count corrected" }]]));
-  // Callback still pending: the password is already gone.
+  await waitFor(() => expect(confirm.mock.calls).toEqual([[{ qaUsername: "actor", qaPassword: "qa-secret", reason: "Verified message" }]]));
   expect(password().value).toBe("");
   reject(new AxiosError("Request failed", undefined, undefined, undefined, {
-    data: { message: "The server refused this QA approval." }, status: 422, statusText: "422", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { message: "The server refused this release." }, status: 422, statusText: "422", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }));
-  expect((await fields().findByText("The server refused this QA approval.")).closest(".MuiAlert-root")?.getAttribute("role")).toBe("alert");
-  expect(screen.getByRole("dialog", { name: "QA correction approval" })).toBeInstanceOf(HTMLElement);
+  expect((await fields().findByText("The server refused this release.")).closest(".MuiAlert-root")?.getAttribute("role")).toBe("alert");
+  expect(screen.getByRole("dialog", { name: "Release held message" })).toBeInstanceOf(HTMLElement);
   expect(password().value).toBe("");
-  expect(username().value).toBe("qa-reviewer");
-  expect((fields().getByRole("textbox", { name: "Reason" }) as HTMLInputElement).value).toBe("Count corrected");
+  expect((fields().getByRole("textbox", { name: "Reason" }) as HTMLInputElement).value).toBe("Verified message");
 });

@@ -14,6 +14,9 @@ public sealed class AcceptingSignatureService : IElectronicSignatureService
 
     public AcceptingSignatureService(IMicroLimsDbContext db) => _db = db;
 
+    public Task VerifyPasswordAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
     public Task<ElectronicSignature> SignAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, string? comment, string? ipAddress, CancellationToken ct = default)
     {
         var signature = new ElectronicSignature

@@ -54,8 +54,6 @@ public class SignatureMeaningsTests
     private static readonly SignatureMeaning[] WithoutSentence =
     [
         SignatureMeaning.CalibrationRunPerformed, SignatureMeaning.CalibrationRunWithdrawn, SignatureMeaning.UserDeleted,
-        SignatureMeaning.LaboratoryAdded, SignatureMeaning.MonitoringOccurrenceWindowChanged,
-        SignatureMeaning.MonitoringDeviationClosed, SignatureMeaning.ErpCorrectionApproved, SignatureMeaning.ErpHeldMessageReleased,
     ];
 
     [Fact]

@@ -36,6 +36,15 @@ public class MonitoringDeviationsController : ControllerBase
 
     [Authorize(Policy = PermissionConstants.MonitoringPlanApprove)]
     [HttpPost("close")]
-    public async Task<IActionResult> Close(CloseDeviationsRequest request) =>
-        Ok(ApiResponse<object>.Ok(await _service.CloseAsync(request, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString())));
+    public async Task<IActionResult> Close(CloseDeviationsRequest request)
+    {
+        var waiting = await _service.CloseAsync(request, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString());
+        return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+        {
+            status = "Waiting",
+            requestId = waiting.Id,
+            deliveryWarning = waiting.DeliveryWarning,
+            request = waiting
+        }));
+    }
 }

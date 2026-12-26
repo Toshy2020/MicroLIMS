@@ -53,7 +53,7 @@ public class MonitoringPlanServiceTests : IAsyncLifetime
 
     private static MonitoringPlanService Service(MicroLimsDbContext db) =>
         new(db, new LabClock(Clock, LabClock.ResolveTimeZone("Africa/Cairo")),
-            new ElectronicSignatureService(db, Clock), new UserSectionScopeService(db));
+            new ElectronicSignatureService(db, Clock), new UserSectionScopeService(db), TestServiceFactory.SignatureRequests(db, Clock));
 
     private static Task<PlanRevisionResponse> ApproveAsync(MicroLimsDbContext db, World w, PlanPreviewResponse draft, string? reason = null)
     {

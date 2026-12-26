@@ -48,4 +48,8 @@ public static class UniqueIndexNames
     // same section or everyone hits these and reloads as an idempotent no-op.
     public const string ReportShareSection = "IX_ReportShares_ReportId_SectionId";
     public const string ReportShareEveryone = "IX_ReportShares_ReportId_Everyone";
+
+    // Own-screen signature requests: at most one waiting request per record/kind and per covered target.
+    public const string SignatureRequestWaitingTargetKind = "UX_SignatureRequests_Waiting_Target_Kind";
+    public const string SignatureRequestTargetWaiting = "UX_SignatureRequestTargets_Waiting";
 }

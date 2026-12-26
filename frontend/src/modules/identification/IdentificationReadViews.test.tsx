@@ -34,7 +34,7 @@ it("announces open sample work and cancels the read on unmount", async () => {
 it("retries a failed laboratory register and displays the returned source", async () => {
   const user = userEvent.setup();
   const list = vi.mocked(identificationService.listOpen);
-  list.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce([row]);
+  list.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({ items: [row], totalCount: 1 });
   render(<OpenIdentificationsPage />, { wrapper });
   expect(await screen.findByRole("alert")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Retry" }));
@@ -43,7 +43,7 @@ it("retries a failed laboratory register and displays the returned source", asyn
 });
 
 it("shows the empty laboratory register", async () => {
-  vi.mocked(identificationService.listOpen).mockResolvedValueOnce([]);
+  vi.mocked(identificationService.listOpen).mockResolvedValueOnce({ items: [], totalCount: 0 });
   render(<OpenIdentificationsPage />, { wrapper });
   expect(await screen.findByText("No open identification items")).toBeTruthy();
 });

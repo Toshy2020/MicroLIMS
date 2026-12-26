@@ -61,3 +61,32 @@ Record any failed step on the deviation form and retain the original result.
 **Reviewed by / date:**
 
 Record any failed step on the deviation form and retain the original result.
+
+### OQ-SIG-03
+
+**ID:** OQ-SIG-03
+
+**Requirements:** URS-SIG-005
+
+**Objective:** Verify that a change needing a second person takes effect only when that person signs on their own screen.
+
+**Preconditions and test data:** Two separate sessions. A requester, an independent QA user, an original approver who also has QA correction approval and a user without it; two users with the monitoring plan approve permission; decided SAP-linked samples with undelivered ERP messages; a monitoring occurrence and open deviations. Start each step without a waiting request on the record.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | As the requester, void a decided SAP-linked sample with a reason and own password. Open the sample, the register, ERP Messages and My Work. Look for any field for a second person's name or password. | The window says the request was sent and nothing has changed. The sample keeps its status, the register row shows "Waiting for QA", the undelivered messages are held, My Work shows the request to the requester and to an eligible QA user, and no window asks for a second person's credentials. | | | |
+| 2 | Try to sign the request as the requester, the original approver and the user without permission. Then sign it as the independent QA user with a wrong and then a correct password and a reason. | The ineligible attempts change nothing. The correct signature applies the void once; both signatures show name, UTC time and their own statement on the sample record. | | | |
+| 3 | On other records, refuse one request (reason only), withdraw another (reason only), and change a third record before signing it. | Nothing is changed by any of the three. Each request keeps its reason and history, the third is outdated, and held messages that were not already being sent return to their earlier state. My Work shows the refused and outdated requests to the requester for 14 days; signed and withdrawn requests leave at once. | | | |
+| 4 | Change a monitoring window and close several deviations in one request. Try to sign as the requester, then sign each as the second approver. | Nothing changes before the second signature. After it the window is changed, and all listed deviations are closed together under the same two signatures, dated at the second signature. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.

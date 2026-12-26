@@ -19,5 +19,5 @@ public record SignatureDto(string PrintedName, string Username, string Role, str
     // The sentence the signer attested to, worded once in ReportVocabulary
     // so every rendering of this signature (PDF, archive, print page)
     // states the same meaning.
-    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning, EntityType);
+    public string MeaningText => ReportVocabulary.RecordedSignatureMeaning(Meaning, Comment, EntityType);
 }

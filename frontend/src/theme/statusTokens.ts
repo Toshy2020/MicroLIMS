@@ -230,6 +230,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   // ERP inbox/outbox message delivery states (Received, Pending, Failed, Active, Inactive are mapped above).
   Processed: "notDetected",
   Refused: "detected",
+  Outdated: "inconclusive",
   Sending: "info",
   Delivered: "notDetected",
   Held: "inconclusive",
@@ -364,6 +365,7 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Invalidated: "ended",
   Superseded: "ended",
   Withdrawn: "ended",
+  Outdated: "ended",
   Voided: "ended",
   Void: "ended",
   Cancelled: "ended",
@@ -546,6 +548,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   RequiresReview: "statuses.RequiresReview",
   Unresolved: "statuses.Unresolved",
   Withdrawn: "statuses.Withdrawn",
+  Outdated: "statuses.Outdated",
   ExpiringSoon: "statuses.ExpiringSoon",
   NotQualified: "statuses.NotQualified",
   Signed: "statuses.Signed",

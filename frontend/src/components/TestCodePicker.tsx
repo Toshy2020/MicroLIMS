@@ -1,4 +1,5 @@
-import { Autocomplete, TextField, type SxProps, type Theme } from "@mui/material";
+import { useMemo } from "react";
+import { Alert, Autocomplete, Button, Stack, TextField, type SxProps, type Theme } from "@mui/material";
 import { useTestDefinitions, TestDefinitionOption } from "../hooks/useTestDefinitions";
 
 interface TestCodePickerProps {
@@ -8,6 +9,10 @@ interface TestCodePickerProps {
   size?: "small" | "medium";
   sx?: SxProps<Theme>;
   editableCodes?: Set<string>;
+  required?: boolean;
+  // For a caller editing a stored reference: frozen tests are offered too and labelled, a stored
+  // code stays shown when the list does not hold it, and a failed load is said and can be retried.
+  stored?: { frozen: string; loadFailed: string; retry: string };
 }
 
 // Single TestCode picker sourced from the Test Master (GET
@@ -15,35 +20,54 @@ interface TestCodePickerProps {
 // tests are created on the Test Master page, so a mistyped code can never
 // become a regulated master record from here. The Autocomplete is not
 // freeSolo, so typed text can never be emitted as a code.
-export function TestCodePicker({ value, onChange, label = "Test", size = "small", sx, editableCodes }: TestCodePickerProps) {
-  const { options, activeOptions } = useTestDefinitions();
+export function TestCodePicker({ value, onChange, label = "Test", size = "small", sx, editableCodes, required, stored }: TestCodePickerProps) {
+  const { options, activeOptions, error, reload } = useTestDefinitions();
   // Looked up against the full list (not just activeOptions) so a value
   // already assigned to a since-frozen test still displays correctly.
-  const selected = options.find((o) => o.code === value) ?? null;
+  const unlisted = useMemo<TestDefinitionOption | null>(
+    () => (value ? { id: 0, code: value, displayName: "", isActive: true, workflowType: "" } : null), [value]);
+  const selected = options.find((o) => o.code === value) ?? (stored ? unlisted : null);
+  const offered = stored ? options : activeOptions;
+  const labelOf = (o: TestDefinitionOption) => {
+    if (!o.displayName) return o.code;
+    return `${o.code}: ${o.displayName}${stored && !o.isActive ? ` (${stored.frozen})` : ""}`;
+  };
 
   // If editableCodes is passed, only offer options inside the set.
   const availableOptions = editableCodes
-    ? activeOptions.filter((o) => editableCodes.has(o.code))
-    : activeOptions;
+    ? offered.filter((o) => editableCodes.has(o.code))
+    : offered;
+  const loadFailed = stored && error;
 
-  return (
+  const picker = (
     <Autocomplete<TestDefinitionOption, false, false, false>
       size={size}
       sx={sx}
       options={availableOptions}
       value={selected}
-      noOptionsText="No such test. Add it in Test Master first."
-      getOptionLabel={(o) => `${o.code}: ${o.displayName}`}
+      noOptionsText={loadFailed ? stored.loadFailed : "No such test. Add it in Test Master first."}
+      getOptionLabel={labelOf}
       isOptionEqualToValue={(o, v) => o.code === v.code}
       onChange={(_e, newValue) => {
         onChange(newValue ? newValue.code : "");
       }}
       renderOption={(props, option) => (
         <li {...props} key={option.code}>
-          {`${option.code}: ${option.displayName}`}
+          {labelOf(option)}
         </li>
       )}
-      renderInput={(params) => <TextField {...params} label={label} placeholder="e.g. TAMC, PATHOGEN_ECOLI" />}
+      renderInput={(params) => <TextField {...params} required={required} label={label} placeholder="e.g. TAMC, PATHOGEN_ECOLI" />}
     />
+  );
+
+  if (!stored) return picker;
+  // The same wrapper with and without the error, so a retry does not remount the field.
+  return (
+    <Stack spacing={1}>
+      {picker}
+      {loadFailed && <Alert severity="error" action={<Button color="inherit" onClick={() => void reload().catch(() => undefined)}>{stored.retry}</Button>}>
+        {stored.loadFailed}
+      </Alert>}
+    </Stack>
   );
 }

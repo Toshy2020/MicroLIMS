@@ -11,6 +11,8 @@ import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { serverMessage } from "../../../utils/errorMessage";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { SentForSignatureAlert, SignatureRequestNotice } from "../../signatureRequests/SignatureRequestNotice";
+import type { RequiredSigner } from "../../../services/signatureRequestService";
 import { MonitoringPlanService } from "../services/MonitoringPlanService";
 import { CATEGORY_KEY, ITEM_PROGRESS_KEY, periodLabel } from "../statusDisplay";
 import type { OccurrenceDetail } from "../types";
@@ -24,8 +26,8 @@ const formatReason = (r: string | null) => (r ? ` · "${r}"` : "");
 
 // One occurrence of the plan: what it needs, how far it has got, and its
 // history. Skipping it is signed once, by a Section Head; changing its window
-// is a change two people sign. The form collects the details, then the shared
-// signature dialog asks for the signature(s).
+// sends a signature request that takes effect only after a second authorized
+// person signs on their own screen.
 export function OccurrenceDialog({
   occurrenceId, onClose, onChanged
 }: {
@@ -42,12 +44,19 @@ export function OccurrenceDialog({
   const [newTarget, setNewTarget] = useState("");
   const [newEnd, setNewEnd] = useState("");
   const [signing, setSigning] = useState(false);
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
   const meaning = useSignatureMeaning(
     signing && mode !== "view"
-      ? (mode === "skip" ? "MonitoringOccurrenceSkipped" : "MonitoringOccurrenceWindowChanged")
+      ? (mode === "skip" ? "MonitoringOccurrenceSkipped" : "MonitoringOccurrenceWindowChangeRequested")
       : null
   );
   const [error, setError] = useState<string | null>(null);
+  // Why the last Reload from the signing window failed. Signing stays blocked until a retry succeeds.
+  const [reloadError, setReloadError] = useState<string | null>(null);
 
   const load = useCallback(async (id: number) => {
     try {
@@ -57,18 +66,30 @@ export function OccurrenceDialog({
     }
   }, [t]);
 
+  const reloadForSigning = async (id: number) => {
+    setReloadError(null);
+    try {
+      setDetail(await MonitoringPlanService.getDetail(id));
+    } catch (e: unknown) {
+      setReloadError(serverMessage(e) ?? t("errors.loadOccurrence"));
+    }
+  };
+
   useEffect(() => {
     setDetail(null);
+    setReloadError(null);
     setMode("view");
     setReason("");
     setNewTarget("");
     setNewEnd("");
     setSigning(false);
+    setWaitingRequest(null);
     setError(null);
     if (occurrenceId !== null) void load(occurrenceId);
   }, [occurrenceId, load]);
 
   const summary = detail?.summary;
+  const waitingWindow = !!summary?.waiting;
   const actionable = !!summary && canManage && !["Skipped", "Retired", "Performed", "PerformedExcursion"].includes(summary.status);
   const trimmedReason = reason.trim();
   const formComplete = trimmedReason.length >= MIN_REASON && (mode !== "window" || !!newEnd);
@@ -90,18 +111,34 @@ export function OccurrenceDialog({
     : undefined;
 
   // Errors propagate to SignatureDialog, which shows them and stays open.
-  const sign = async (password: string, second?: { username: string; password: string }) => {
+  const sign = async (password: string) => {
     if (!summary) return;
     if (mode === "skip") {
       await MonitoringPlanService.skip(summary.id, summary.version, { reason: trimmedReason, password });
-    } else {
-      if (!second) return;
-      await MonitoringPlanService.changeWindow(summary.id, summary.version, {
-        reason: trimmedReason, password, secondSignerUsername: second.username, secondSignerPassword: second.password,
-        newTargetDate: newTarget || null, newWindowEnd: newEnd
-      });
+      setSigning(false);
+      onChanged();
+      onClose();
+      return;
     }
+    const outcome = await MonitoringPlanService.changeWindow(summary.id, summary.version, {
+      reason: trimmedReason,
+      password,
+      newTargetDate: newTarget || null,
+      newWindowEnd: newEnd
+    });
     setSigning(false);
+    if (outcome.kind === "waiting") {
+      setWaitingRequest({
+        requestId: outcome.requestId,
+        requiredSigner: outcome.request.requiredSigner,
+        deliveryWarning: outcome.deliveryWarning
+      });
+      setMode("view");
+      setReason("");
+      await load(summary.id);
+      onChanged();
+      return;
+    }
     onChanged();
     onClose();
   };
@@ -116,7 +153,7 @@ export function OccurrenceDialog({
         actions={
           mode === "view" ? (
             <>
-              {actionable && (
+              {actionable && !waitingWindow && (
                 <Button onClick={() => { setNewTarget(summary.targetDate ?? ""); setNewEnd(summary.windowEnd); setMode("window"); }}>
                   {t("occurrence.changeWindow")}
                 </Button>
@@ -133,6 +170,21 @@ export function OccurrenceDialog({
         }
       >
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {waitingRequest && (
+          <Box sx={{ mb: 2 }}>
+            <SentForSignatureAlert
+              requestId={waitingRequest.requestId}
+              requiredSigner={waitingRequest.requiredSigner}
+              deliveryWarning={waitingRequest.deliveryWarning}
+              onClose={() => setWaitingRequest(null)}
+            />
+          </Box>
+        )}
+        {summary?.waiting && (
+          <Box sx={{ mb: 2 }}>
+            <SignatureRequestNotice requests={[summary.waiting]} />
+          </Box>
+        )}
         {!summary && !error && <Typography>{t("occurrence.loading")}</Typography>}
         {summary && detail && mode === "view" && (
           <Stack spacing={1.5}>
@@ -232,9 +284,13 @@ export function OccurrenceDialog({
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={context}
-        requireSecondSigner={mode === "window"}
-        secondSignerHint={t("commonFields.secondSignerHint")}
-        onCancel={() => setSigning(false)}
+        reloadCodes={["SignatureRequest.AlreadyWaiting"]}
+        onReload={() => { if (summary) void reloadForSigning(summary.id); }}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError && summary
+          ? { label: t("common:actions.retry"), onClick: () => void reloadForSigning(summary.id) }
+          : undefined}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={sign}
       />
     </>

@@ -96,6 +96,7 @@
       "NewSampleRequested": "طُلبت عينة جديدة",
       "RetestRequested": "أطلب إعادة الاختبار على العينة المحتفظ بها."
     },
+    "replacementWaiting": "هوية بديلة بانتظار توقيع رئيس القسم: {{isolates}}",
     "reviewContext": "القسم: {{section}}",
     "decisionContext": "القسم: {{section}}. القرار: {{decision}}",
     "identity": {

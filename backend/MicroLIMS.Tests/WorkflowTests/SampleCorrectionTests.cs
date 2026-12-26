@@ -525,8 +525,10 @@ public class SampleCorrectionTests
         db.ResultRecords.Add(new ResultRecord { SampleId = sample.Id, TestOrderId = liveOrder.Id, TestCode = "TAMC", SampleStatus = SampleStatus.InTesting });
         await db.SaveChangesAsync();
 
-        var dto = await TestServiceFactory.SampleCorrection(db).VoidAsync(
+        var outcome = await TestServiceFactory.SampleCorrection(db).VoidAsync(
             sample.Id, "  Received against the wrong batch  ", Password, signer.Id, "10.0.0.7");
+        Assert.False(outcome.Waiting);
+        var dto = outcome.Sample!;
 
         var reloaded = await db.Samples.Include(s => s.TestOrders).FirstAsync(s => s.Id == sample.Id);
         Assert.Equal(SampleStatus.Voided, reloaded.Status);

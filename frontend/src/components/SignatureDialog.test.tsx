@@ -43,7 +43,7 @@ describe("SignatureDialog", () => {
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
     fireEvent.click(sign);
 
-    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("pw-1", undefined));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("pw-1"));
   });
 
   it("ignores a second Enter while the first confirm is pending", async () => {
@@ -61,36 +61,15 @@ describe("SignatureDialog", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Sign" })).toBeTruthy());
   });
 
-  it("with a second signer, waits for both and passes both", async () => {
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
-    renderDialog(<SignatureDialog open meaningStatement="I am skipping it." requireSecondSigner onCancel={() => {}} onConfirm={onConfirm} />);
+  it("shows the server's message, clears the password and stays open when signing fails", async () => {
+    const onConfirm = vi.fn().mockRejectedValue({ response: { data: { message: "The signature could not be verified." } } });
+    renderDialog(<SignatureDialog open meaningStatement="I am skipping it." onCancel={() => {}} onConfirm={onConfirm} />);
 
-    expect(screen.getByText("Second signature")).toBeTruthy();
-    const sign = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
-    expect(sign.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Second signer username/), { target: { value: " approver " } });
-    expect(sign.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Second signer password/), { target: { value: "pw-2" } });
-    expect(sign.disabled).toBe(false);
-    fireEvent.click(sign);
-
-    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("pw-1", { username: "approver", password: "pw-2" }));
-  });
-
-  it("shows the server's message, clears the passwords and stays open when signing fails", async () => {
-    const onConfirm = vi.fn().mockRejectedValue({ response: { data: { message: "The second signature could not be verified." } } });
-    renderDialog(<SignatureDialog open meaningStatement="I am skipping it." requireSecondSigner onCancel={() => {}} onConfirm={onConfirm} />);
-
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "pw-1" } });
-    fireEvent.change(screen.getByLabelText(/^Second signer username/), { target: { value: "approver" } });
-    fireEvent.change(screen.getByLabelText(/^Second signer password/), { target: { value: "bad" } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "bad" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign" }));
 
-    expect(await screen.findByText("The second signature could not be verified.")).toBeTruthy();
+    expect(await screen.findByText("The signature could not be verified.")).toBeTruthy();
     expect((screen.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText(/^Second signer password/) as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText(/^Second signer username/) as HTMLInputElement).value).toBe("approver");
   });
 });
 

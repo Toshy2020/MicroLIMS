@@ -246,7 +246,7 @@ public class MonitoringPlanApprovalPostgresTests : IAsyncLifetime
 
     private static MonitoringPlanService Service(MicroLimsDbContext db) =>
         new(db, new LabClock(Clock, LabClock.ResolveTimeZone("Africa/Cairo")),
-            new ElectronicSignatureService(db, Clock), new UserSectionScopeService(db));
+            new ElectronicSignatureService(db, Clock), new UserSectionScopeService(db), TestServiceFactory.SignatureRequests(db, Clock));
 
     private static IQueryable<MonitoringPlanRevision> Revisions(MicroLimsDbContext db, Draft draft) =>
         db.MonitoringPlanRevisions.AsNoTracking().Where(r => r.Id == draft.RevisionId);

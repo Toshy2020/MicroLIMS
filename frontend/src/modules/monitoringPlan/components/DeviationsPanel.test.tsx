@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
+import { MemoryRouter } from "react-router-dom";
+import type { SignatureRequestDto } from "../../../services/signatureRequestService";
 import { DeviationsPanel } from "./DeviationsPanel";
 import { MonitoringDeviationApi } from "../services/MonitoringPlanService";
 import type { Deviation, DeviationList } from "../types";
@@ -39,7 +42,7 @@ const list: DeviationList = {
 };
 
 const renderPanel = (onPick = vi.fn()) =>
-  render(<ThemeProvider theme={lightTheme}><DeviationsPanel onPick={onPick} /></ThemeProvider>);
+  render(<ThemeProvider theme={lightTheme}><MemoryRouter><DeviationsPanel onPick={onPick} /></MemoryRouter></ThemeProvider>);
 
 const matchP = (text: string) => (_c: string, el: Element | null) => el?.tagName === "P" && el.textContent === text;
 
@@ -47,7 +50,7 @@ describe("DeviationsPanel", () => {
   beforeEach(() => {
     startNewLabsSession();
     vi.mocked(getSignatureMeanings).mockResolvedValue({
-      MonitoringDeviationClosed: "Monitoring deviation closed"
+      MonitoringDeviationClosureRequested: "Monitoring deviation closure requested"
     } as SignatureMeaningCatalogue);
     vi.mocked(MonitoringDeviationApi.list).mockResolvedValue(list);
   });
@@ -67,35 +70,42 @@ describe("DeviationsPanel", () => {
     expect(onPick).toHaveBeenCalledWith(500);
   });
 
-  it("closes the selected group: the details first, then the signature dialog with both signatures", async () => {
-    vi.mocked(MonitoringDeviationApi.close).mockResolvedValue(2);
+  it("sends a closure request with own signature only and shows Sent for signature on 202 Waiting", async () => {
+    vi.mocked(MonitoringDeviationApi.close).mockResolvedValue({
+      kind: "waiting",
+      requestId: 91,
+      deliveryWarning: null,
+      request: {
+        id: 91, version: 1, kind: "MonitoringDeviationClose", status: "Waiting", requiredSigner: "MonitoringApprover"
+      } as SignatureRequestDto
+    });
     renderPanel();
     await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
 
-    fireEvent.click(screen.getByLabelText("Select SP 206"));
-    fireEvent.click(screen.getByRole("button", { name: "Close selected (2)" }));
-    fireEvent.click(screen.getByLabelText("Not applicable: it was before the plan went live"));
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Select SP 206"));
+    await user.click(screen.getByRole("button", { name: "Close selected (2)" }));
+    await user.click(screen.getByLabelText("Not applicable: it was before the plan went live"));
     const next = screen.getByRole("button", { name: "Continue to sign" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "The plan went live in October" } });
-    fireEvent.click(next);
+    await user.type(screen.getByLabelText(/^Reason/), "The plan went live in October");
+    await user.click(next);
 
-    // The shared signature dialog: who signs, what it means, then the passwords.
+    // The shared signature dialog: own password only (no second signer fields).
     expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Monitoring deviation closed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am closing 2 monitoring deviation\(s\)/)).toBeTruthy();
-    expect(screen.getByText(/Reason: The plan went live in October/)).toBeTruthy();
-    const user = userEvent.setup();
+    expect((await screen.findByText("Monitoring deviation closure requested")).closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Second signer username/)).toBeNull();
+    expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.type(screen.getByLabelText(/^Second signer username/), "approver");
-    await user.type(screen.getByLabelText(/^Second signer password/), "pw-2");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenCalledTimes(1));
-    expect(MonitoringDeviationApi.close).toHaveBeenCalledWith([1, 2], "NotApplicableBeforeGoLive", {
-      reason: "The plan went live in October", password: "pw-1", secondSignerUsername: "approver", secondSignerPassword: "pw-2"
+    expect(MonitoringDeviationApi.close).toHaveBeenCalledWith([{ id: 1, version: 1 }, { id: 2, version: 1 }], "NotApplicableBeforeGoLive", {
+      reason: "The plan went live in October", password: "pw-1"
     });
-    expect(await screen.findByText("Closed 2 deviation(s).")).toBeTruthy();
+    expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "View request" })).getAttribute("href")).toBe("/signature-requests/91");
+    expect(screen.queryByText("Closed 2 deviation(s).")).toBeNull();
   });
 
   it("does not let missed occurrences and excursions be closed together", async () => {
@@ -117,5 +127,116 @@ describe("DeviationsPanel", () => {
     fireEvent.click(screen.getByText("Scan now"));
 
     expect(await screen.findByText("Opened 3 for missed occurrences and 1 for results over the action limit.")).toBeTruthy();
+  });
+
+  it("offers Reload on 409, refreshes list without clearing selection, and resubmits with the same reason", async () => {
+    const user = userEvent.setup();
+    const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+      status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() }, data: { message: "Deviations changed." }
+    });
+    vi.mocked(MonitoringDeviationApi.close)
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({
+        kind: "waiting", requestId: 92, deliveryWarning: null,
+        request: { id: 92, version: 1, kind: "MonitoringDeviationClose", status: "Waiting", requiredSigner: "MonitoringApprover" } as SignatureRequestDto
+      });
+    renderPanel();
+    await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
+
+    await user.click(screen.getByLabelText("Select SP 206"));
+    await user.click(screen.getByRole("button", { name: "Close selected (2)" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Keep deviation reason");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(MonitoringDeviationApi.list).toHaveBeenCalledTimes(2));
+
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenNthCalledWith(2, [{ id: 1, version: 1 }, { id: 2, version: 1 }], "Justified", {
+      reason: "Keep deviation reason", password: "pw-1"
+    }));
+  });
+
+  const refusal = (status: number, code: string, message: string) =>
+    new AxiosError(message, undefined, undefined, undefined, {
+      status, statusText: "Refused", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+      data: { success: false, message, errors: null, errorDetails: [{ code, params: {} }] }
+    });
+
+  async function signSelection(user: ReturnType<typeof userEvent.setup>) {
+    renderPanel();
+    await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
+    await user.click(screen.getByLabelText("Select SP 206"));
+    await user.click(screen.getByRole("button", { name: "Close selected (2)" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Keep deviation reason");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+  }
+
+  it.each([
+    ["Monitoring.DeviationAlreadyClosed", "MD-2026-00001 is already closed."],
+    ["Monitoring.DeviationAwaitingSignature", "MD-2026-00001 is already waiting for a second signature."],
+    ["SignatureRequest.AlreadyWaiting", "A signature request is already waiting for this record."]
+  ])("offers Reload for %s, drops what can no longer be closed and says so", async (code, message) => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringDeviationApi.close)
+      .mockRejectedValueOnce(refusal(400, code, message))
+      .mockRejectedValueOnce(refusal(400, "Monitoring.ReasonTooShort", "Still refused."));
+    vi.mocked(MonitoringDeviationApi.list)
+      .mockResolvedValueOnce(list)
+      .mockResolvedValue({ ...list, items: [{ ...list.items[1], version: 4 }, list.items[2], excursion] });
+    await signSelection(user);
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    expect(await dialog.findByText(/removed from your selection: MD-2026-00001 \(SP 206\)/)).toBeTruthy();
+
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenNthCalledWith(2, [{ id: 2, version: 4 }], "Justified", {
+      reason: "Keep deviation reason", password: "pw-1"
+    }));
+    await user.click(await dialog.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(/removed from your selection: MD-2026-00001/)).toBeTruthy();
+  });
+
+  it("does not let an empty selection be signed after Reload", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringDeviationApi.close).mockRejectedValueOnce(
+      refusal(400, "Monitoring.DeviationAlreadyClosed", "MD-2026-00001 is already closed."));
+    vi.mocked(MonitoringDeviationApi.list)
+      .mockResolvedValueOnce(list)
+      .mockResolvedValue({ ...list, items: [list.items[2], excursion] });
+    await signSelection(user);
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(await screen.findByText("Nothing in your selection can be closed any more. Cancel and choose again.")).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows a failed Reload in the signing window, keeps the reason and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringDeviationApi.close).mockRejectedValueOnce(
+      refusal(409, "Concurrency.RecordChanged", "Deviations changed."));
+    vi.mocked(MonitoringDeviationApi.list)
+      .mockResolvedValueOnce(list)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(list);
+    await signSelection(user);
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    expect(await dialog.findByText("Could not load the deviations.")).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(dialog.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(dialog.queryByText("Could not load the deviations.")).toBeNull());
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText(/^Reason/) as HTMLTextAreaElement).value).toBe("Keep deviation reason");
   });
 });

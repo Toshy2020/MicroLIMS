@@ -122,7 +122,6 @@ function ConfirmDialogLauncher({ destructive = false, loading = false }: { destr
 function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingMeaning" | "details" }) {
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
-  const [secondReason, setSecondReason] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const buttonLabel =
     mode === "dual"
@@ -160,9 +159,6 @@ function SignatureDialogLauncher({ mode }: { mode: "single" | "dual" | "missingM
         commentLabel={GALLERY_COPY.signatureCommentLabel}
         comment={comment}
         onCommentChange={setComment}
-        requireSecondSigner={mode === "dual"}
-        secondSignerHint={GALLERY_COPY.signatureSecondHint}
-        secondSignerReason={mode === "dual" ? { label: GALLERY_COPY.signatureSecondReasonLabel, value: secondReason, onChange: setSecondReason } : undefined}
         onCancel={() => setOpen(false)}
         onConfirm={async () => {
           setResult(`${GALLERY_COPY.signatureSubmittedPrefix} mode=${mode}`);

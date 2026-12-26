@@ -1629,6 +1629,34 @@ status unchanged.
 
 **More detail:** [46. Quality events](reference/46-quality-events.md)
 
+### Sign or refuse a change request
+<!-- requirements: URS-SIG-005 -->
+
+**When:** A change to a decided SAP-linked sample is waiting
+for QA.
+
+**Before you start:** Use your own account. Check the sample
+and any SAP message already sent.
+
+1. Open **My Work** and, under **Signature requests**, open
+   the request.
+
+2. Check what will change, who asked and the reason.
+
+3. Select **Sign and apply**, enter your reason and password
+   and sign. To decline, select **Refuse** and enter a
+   reason.
+
+**The system checks:** You cannot sign your own request or a
+change to a sample you approved. If the record changed after
+the request was made, nothing is applied.
+
+**What happens next:** The change is applied only after your
+signature. A SAP manual correction task then stays open for
+you to close.
+
+**More detail:** [45. My Work](reference/45-my-work.md)
+
 ### Review and sign an audit trail
 <!-- requirements: URS-AUD-009, URS-AUD-010 -->
 

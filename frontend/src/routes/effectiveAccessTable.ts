@@ -238,6 +238,36 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Empty first load with dashboard permission redirects once per session to /dashboard."
   },
   {
+    path: "/signature-requests",
+    samplePath: "/signature-requests",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
+    expectedOutcome: { kind: "heading", name: /^Signature requests$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Reached from My Work. The server returns only the requests the user made or may decide."
+  },
+  {
+    path: "/signature-requests/:id",
+    samplePath: "/signature-requests/1",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
+    expectedOutcome: { kind: "heading", name: /^Request #1$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Record page. The server refuses a request the user may not see."
+  },
+  {
     path: "/notifications",
     samplePath: "/notifications",
     kind: "page",

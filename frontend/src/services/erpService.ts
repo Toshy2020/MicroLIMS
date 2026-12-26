@@ -115,6 +115,13 @@ export interface ExpectedSample {
   sectionIds: number[];
   customerId?: number | null;
 }
+export interface ExpectedSamplePage {
+  items: ExpectedSample[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
 interface ExpectedReceipt {
   sampleQuantity: string;
   sampledBy: string;
@@ -148,6 +155,9 @@ export const erpService = {
     if (row) await apiClient.put(`${path}/${row.id}`, fields, ifMatch(row.version));
     else await apiClient.post(path, fields);
   },
+  async setMappingActive(kind: keyof MappingFields, row: MappingVersion, isActive: boolean) {
+    await apiClient.post(`/erp/mappings/${kind}/${row.id}/${isActive ? "reactivate" : "deactivate"}`, undefined, ifMatch(row.version));
+  },
   async clients(signal: AbortSignal) {
     return (await apiClient.get<ErpResponse<IntegrationClient[]>>("/integration-clients", { signal })).data.data;
   },
@@ -171,9 +181,9 @@ export const erpService = {
   async closeTask(task: CorrectionTask, comment: string) {
     await apiClient.post(`/erp/manual-correction-tasks/${task.id}/close`, { comment }, ifMatch(task.version));
   },
-  async expectedSamples(page: number, signal: AbortSignal) {
-    return (await apiClient.get<ErpResponse<ExpectedSample[]>>("/erp/expected-samples", {
-      params: { page, pageSize: 25 }, signal
+  async expectedSamples(page: number, pageSize: number, signal: AbortSignal) {
+    return (await apiClient.get<ErpResponse<ExpectedSamplePage>>("/erp/expected-samples", {
+      params: { page, pageSize }, signal
     })).data.data;
   },
   async receiveExpected(id: number, request: ExpectedReceipt) {

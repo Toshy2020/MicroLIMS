@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-MON |
 | Title | Annual monitoring plan and deviations user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-26 | AI coding agent | URS-MON-011: the second person signs the closure request on their own screen (user decision 2026-12-26). |
 
 ## Requirements
 
@@ -82,7 +83,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-MON-011
-**Requirement:** The system shall close a deviation only with a reason and the electronic signatures of two different people who both hold the approve permission, and shall allow only the closure types that fit the deviation kind.
+**Requirement:** The system shall close a deviation only with a reason and the electronic signatures of two different people who both hold the approve permission, the second signing on their own screen before anything is closed (URS-SIG-005; user decision 2026-12-26), and shall allow only the closure types that fit the deviation kind.
 **GxP:** Yes
 **Serves:** 21 CFR 11.50, 11.200; 21 CFR 211.192 (to be confirmed by QA)
 **Status:** Active

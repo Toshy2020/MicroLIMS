@@ -243,6 +243,88 @@ public sealed class IdentificationRequirementPostgresTests(PostgresTestFixture f
     }
 
     [PostgresFact]
+    public async Task Open_list_names_sample_test_and_place_with_a_section_scoped_total()
+    {
+        var s = await _setup.SeedAsync(submitPlating: true);
+        var other = await _setup.SeedAsync();
+        await SetStatusAsync(s.Room, ResultStatus.OutOfSpecification);
+        await SetStatusAsync(s.Water, ResultStatus.ActionLimitExceeded);
+        await SetStatusAsync(other.Room, ResultStatus.ActionLimitExceeded);
+        await _setup.CreateAsync(s, plating: true);
+        var point = $"WP-{Guid.NewGuid():N}"[..12];
+        string reference, testName;
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var water = new WaterSamplingPoint { Code = point, Location = "Return loop" };
+            arrange.Add(water);
+            var location = await arrange.SampleLocations.SingleAsync(l => l.Id == s.Water);
+            location.WaterSamplingPoint = water;
+            await arrange.SaveChangesAsync();
+            var order = await arrange.TestOrders.AsNoTracking().Where(o => o.Id == s.Order)
+                .Select(o => new { o.TestCode, o.Sample!.ReferenceNumber }).SingleAsync();
+            reference = order.ReferenceNumber;
+            testName = await arrange.TestDefinitions.AsNoTracking().Where(d => d.Code == order.TestCode)
+                .Select(d => d.DisplayName).SingleAsync();
+        }
+
+        await using var check = fixture.CreateDbContext();
+        var requirements = new IdentificationRequirementService(check);
+        var page = await requirements.OpenPageAsync([s.Section], 1, 25);
+        // Two readings, and the two biochemical steps that follow the plate.
+        Assert.Equal(4, page.TotalCount);
+        Assert.Equal(4, page.Items.Count);
+        Assert.All(page.Items, row =>
+        {
+            Assert.Equal(reference, row.SampleReference);
+            Assert.Equal(testName, row.TestName);
+        });
+        // No configuration behind the reading: the server names no place and the screen words it.
+        Assert.Null(Assert.Single(page.Items, r => r.Source == "EmRoom").PlaceName);
+        var code = await check.DocumentSections.AsNoTracking().Where(d => d.Id == s.Section).Select(d => d.Code).SingleAsync();
+        Assert.All(page.Items, row => Assert.Equal(code, row.Lab));
+        Assert.Equal(point, Assert.Single(page.Items, r => r.Source == "WaterPoint").PlaceName);
+        var pathogen = page.Items.Where(r => r.Source == "PathogenStep").ToList();
+        Assert.Equal(["Biochemical 2", "Biochemical 3"], pathogen.Select(r => r.PlaceName!).Order());
+        Assert.All(pathogen, row => Assert.Equal((0, 0), (row.RequiredCount, row.IdentifiedCount)));
+        var second = await requirements.OpenPageAsync([s.Section], 2, 1);
+        Assert.Equal((4, 1, 2), (second.TotalCount, second.Items.Count, second.Page));
+        Assert.Equal(page.Items[1].SourceRef, second.Items[0].SourceRef);
+        Assert.Equal(100, (await requirements.OpenPageAsync([s.Section], 1, 500)).PageSize);
+        var none = await requirements.OpenPageAsync([], 1, 25);
+        Assert.Equal((0, 0), (none.TotalCount, none.Items.Count));
+    }
+
+    [PostgresFact]
+    public async Task A_room_reading_is_named_and_my_work_opens_its_summary_in_the_orders_laboratory()
+    {
+        var s = await _setup.SeedAsync();
+        await SetStatusAsync(s.Room, ResultStatus.OutOfSpecification);
+        var roomName = $"Filling room {Guid.NewGuid():N}"[..30];
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var room = new Room { Name = roomName, GradeClassification = "B", Department = new Department { Name = roomName } };
+            var configuration = new RoomTestConfiguration { Room = room, TestType = RoomTestTypes.All.First(), TestCode = "EM_TAMC" };
+            arrange.Add(configuration);
+            var location = await arrange.SampleLocations.SingleAsync(l => l.Id == s.Room);
+            location.RoomTestConfiguration = configuration;
+            await arrange.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateDbContext();
+        var requirements = new IdentificationRequirementService(check);
+        var row = Assert.Single((await requirements.OpenPageAsync([s.Section], 1, 25)).Items);
+        Assert.Equal(roomName, row.PlaceName);
+
+        var section = await check.DocumentSections.AsNoTracking().SingleAsync(d => d.Id == s.Section);
+        var context = new MyWorkContext(s.Actor, new HashSet<string> { PermissionConstants.TestWorkflowExecute },
+            null, [s.Section], null, Now.UtcDateTime, Now.UtcDateTime.AddHours(1), 1, 1);
+        var item = Assert.Single((await new IdentificationSource(check, requirements).GetAsync(context, 50, default)).Items);
+        Assert.Equal((section.Code, section.Name), (item.Lab, item.SectionName));
+        // A reading is past its test step: the target names the sample only, which opens its summary.
+        Assert.Equal((row.SampleId, (int?)null), (item.Target.SampleId!.Value, item.Target.TestOrderId));
+    }
+
+    [PostgresFact]
     public async Task Approval_not_blocked_by_open_identification()
     {
         var approvals = new ActionGuardScenarios(fixture);

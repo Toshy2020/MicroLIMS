@@ -3,12 +3,21 @@ using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
+using MicroLIMS.Shared.Responses;
 using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.Identification;
 
 public sealed record OpenIdentification(int SampleId, int TestOrderId, string Source, int SourceRef,
-    int RequiredCount, int IdentifiedCount);
+    int RequiredCount, int IdentifiedCount)
+{
+    // Filled for the open-identifications register only.
+    public string? SampleReference { get; init; }
+    public string? TestName { get; init; }
+    public string? PlaceName { get; init; }
+    // Section code of the order, so the link opens that laboratory's workspace.
+    public string? Lab { get; init; }
+}
 internal sealed class IdentificationWorkRow
 {
     public int SampleId { get; init; }
@@ -18,6 +27,8 @@ internal sealed class IdentificationWorkRow
     public int SourceRef { get; init; }
     public int RequiredCount { get; init; }
     public int IdentifiedCount { get; init; }
+    // Queue rows only; an open requirement has no isolate of its own.
+    public string? IsolateNumber { get; init; }
 }
 
 public sealed class IdentificationRequirementService(IMicroLimsDbContext db)
@@ -37,6 +48,58 @@ public sealed class IdentificationRequirementService(IMicroLimsDbContext db)
         return await Project(Query(sectionIds)).Skip(offset).Take(size).ToListAsync(ct);
     }
 
+    // The same page as ListOpenAsync, with the real total and the names a person reads. The rows that are open
+    // and how they are counted come from Query alone; the names are looked up for the returned rows only.
+    public async Task<PagedResult<OpenIdentification>> OpenPageAsync(IReadOnlyList<int>? sectionIds, int page,
+        int pageSize, CancellationToken ct = default)
+    {
+        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        var rows = await ListOpenAsync(sectionIds, page, pageSize, ct);
+        var total = await Query(sectionIds).CountAsync(ct);
+
+        var sampleIds = rows.Select(r => r.SampleId).Distinct().ToList();
+        var samples = await db.Samples.AsNoTracking().Where(s => sampleIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.ReferenceNumber, ct);
+        var orderIds = rows.Select(r => r.TestOrderId).Distinct().ToList();
+        var tests = await db.TestOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id))
+            .Select(o => new
+            {
+                o.Id, o.TestCode,
+                Lab = db.DocumentSections.Where(d => d.Id == o.SectionId).Select(d => d.Code).FirstOrDefault(),
+                Name = db.TestDefinitions.Where(d => d.Code == o.TestCode).Select(d => d.DisplayName).FirstOrDefault()
+            }).ToDictionaryAsync(o => o.Id, ct);
+        var stepIds = rows.Where(r => r.Source == PathogenSource).Select(r => r.SourceRef).Distinct().ToList();
+        var steps = await db.TestWorkflowSteps.AsNoTracking().Where(s => stepIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.StepName, ct);
+        var locationIds = rows.Where(r => r.Source != PathogenSource).Select(r => r.SourceRef).Distinct().ToList();
+        var locations = await db.SampleLocations.AsNoTracking().Where(l => locationIds.Contains(l.Id))
+            .Select(l => new
+            {
+                l.Id,
+                Point = l.WaterSamplingPoint!.Code,
+                ConfiguredPoint = l.SamplingConfiguration!.WaterSamplingPoint!.Code,
+                Part = l.MachinePartConfiguration!.MachinePart!.Name,
+                Room = l.RoomTestConfiguration!.Room!.Name
+            }).ToDictionaryAsync(l => l.Id, l => l.Point ?? l.ConfiguredPoint ?? l.Part ?? l.Room, ct);
+
+        return new()
+        {
+            Page = normalizedPage, PageSize = size, TotalCount = total,
+            Items = rows.Select(r => r with
+            {
+                SampleReference = samples.GetValueOrDefault(r.SampleId),
+                TestName = tests.TryGetValue(r.TestOrderId, out var test)
+                    ? string.IsNullOrWhiteSpace(test.Name) ? test.TestCode : test.Name : null,
+                Lab = test?.Lab,
+                PlaceName = r.Source == PathogenSource
+                    ? steps.GetValueOrDefault(r.SourceRef)
+                    : locations.GetValueOrDefault(r.SourceRef)
+            }).ToList()
+        };
+    }
+
+    private const string PathogenSource = "PathogenStep";
+
     internal IQueryable<IdentificationWorkRow> Query(IReadOnlyList<int>? sectionIds, int? sampleId = null)
     {
         var orders = db.TestOrders.AsNoTracking().Where(o => (sampleId == null || o.SampleId == sampleId)
@@ -50,7 +113,7 @@ public sealed class IdentificationRequirementService(IMicroLimsDbContext db)
             {
                 SampleId = order.SampleId, TestOrderId = order.Id, SectionId = order.SectionId,
                 Source = location.LocationType == LocationType.Room ? "EmRoom" : "WaterPoint",
-                SourceRef = location.Id, RequiredCount = 1, IdentifiedCount = 0
+                SourceRef = location.Id, RequiredCount = 1, IdentifiedCount = 0, IsolateNumber = null
             };
 
         var steps = db.TestWorkflowSteps.AsNoTracking();
@@ -70,8 +133,9 @@ public sealed class IdentificationRequirementService(IMicroLimsDbContext db)
             select new IdentificationWorkRow
             {
                 SampleId = order.SampleId, TestOrderId = order.Id, SectionId = order.SectionId,
-                Source = "PathogenStep", SourceRef = step.Id, RequiredCount = 0,
-                IdentifiedCount = live.Count(i => i.WorkflowStepResultId == plateId && i.FinalAttemptId != null)
+                Source = PathogenSource, SourceRef = step.Id, RequiredCount = 0,
+                IdentifiedCount = live.Count(i => i.WorkflowStepResultId == plateId && i.FinalAttemptId != null),
+                IsolateNumber = null
             };
 
         return locations.Concat(pathogen);

@@ -397,6 +397,14 @@ export function MyWorkPage() {
           )}
           {/* Busy, not disabled: disabling a focused button would drop focus. */}
           <Button
+            component={Link}
+            to="/signature-requests"
+            variant="outlined"
+            sx={{ textTransform: "none", fontWeight: 600 }}
+          >
+            {t("allSignatureRequests")}
+          </Button>
+          <Button
             ref={refreshButtonRef}
             variant="outlined"
             onClick={() => void handleRefresh()}

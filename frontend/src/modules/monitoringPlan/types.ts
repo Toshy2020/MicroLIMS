@@ -1,3 +1,5 @@
+import type { PendingSignatureRequest } from "../../services/signatureRequestService";
+
 export type MonitoringCategory = "Water" | "EnvironmentalMonitoring" | "AfterCleaning";
 
 export type OccurrenceStatus =
@@ -25,6 +27,7 @@ export interface OccurrenceSummary {
   manual: boolean;
   labSectionId?: number | null;
   labSectionCode?: string | null;
+  waiting?: PendingSignatureRequest | null;
 }
 
 export interface OccurrenceItem {
@@ -54,6 +57,7 @@ export interface OccurrenceDetail {
   events: OccurrenceEvent[];
   labSectionId?: number | null;
   labSectionCode?: string | null;
+  waiting?: PendingSignatureRequest | null;
 }
 
 export interface MonthSummary {
@@ -103,8 +107,6 @@ export interface MonitoringChecklist {
 export interface SignedChange {
   reason: string;
   password: string;
-  secondSignerUsername: string;
-  secondSignerPassword: string;
 }
 
 export interface CoverageRow {
@@ -223,6 +225,7 @@ export interface Deviation {
   closure: DeviationClosure | null;
   closureReason: string | null;
   closedAt: string | null;
+  waiting?: PendingSignatureRequest | null;
 }
 
 export interface DeviationList { openCount: number; pastDueCount: number; items: Deviation[] }

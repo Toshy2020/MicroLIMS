@@ -14,6 +14,8 @@ using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 
+using MicroLIMS.Application.Services.SignatureRequests;
+
 namespace MicroLIMS.Application.Services;
 
 // Read-heavy mapping for the floating Sample Summary page - everything
@@ -233,8 +235,7 @@ public class SampleSummaryService
                 .GroupBy(sp => sp.TestCode)
                 .ToDictionary(g => g.Key, g => SpecificationLookup.SelectForStage(g, sampleStageRole, sample.Grade));
 
-        var signatureRows = await _db.ElectronicSignatures.AsNoTracking()
-            .Where(s => s.EntityType == "Sample" && s.EntityId == sampleId)
+        var signatureRows = await _db.SignaturesOfSample(sampleId).AsNoTracking()
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new { s.Id, Dto = new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment, s.EntityType) })
             .ToListAsync(ct);
@@ -271,6 +272,22 @@ public class SampleSummaryService
             return new ReportIsolateRow(f.TestOrderId, f.SampleLocationId, f.Number, f.VoidReason,
                 f.HasFinal ? FinalIdentityText.Display(f.Choice, organismOrGenus) : null, organismOrGenus);
         }).ToList();
+
+        // Replacements still waiting for a Section Head, within the same section scope. Review and approval warn.
+        var waiting = await _db.Set<Isolate>().AsNoTracking()
+            .Where(i => testOrderIds.Contains(i.TestOrderId) && i.VoidedAtUtc == null && i.FinalAttemptId != null
+                && _db.Set<IdentificationAttempt>().Any(a => a.IsolateId == i.Id
+                    && a.Status == IdentificationStatus.AwaitingConfirmation
+                    && IdentificationAcceptance.AcceptingChoices.Contains(a.AnalystChoice)))
+            .OrderBy(i => i.Id).Select(i => new
+            {
+                i.TestOrderId, i.Number,
+                WaitingForQa = _db.SignatureRequests.Any(r => r.Kind == SignatureRequestKind.IdentificationReplacement
+                    && r.Status == SignatureRequestStatus.Waiting
+                    && _db.Set<IdentificationAttempt>().Any(a => a.Id == r.EntityId && a.IsolateId == i.Id))
+            }).ToListAsync(ct);
+        var orderSections = effectiveTestOrders.ToDictionary(t => t.Id, t => t.SectionId);
+        var pendingReplacements = waiting.Select(w => new PendingReplacementDto(orderSections[w.TestOrderId], w.Number, w.WaitingForQa)).ToList();
 
         var data = new SampleSummaryData
         {
@@ -325,15 +342,29 @@ public class SampleSummaryService
         var allSectionsVisible = sections.All(x => x.CanView);
         var hasHiddenSections = !allSectionsVisible;
 
+        var signedVoidSigs = await _db.SignatureRequests.AsNoTracking()
+            .Where(r => r.SampleId == sampleId && r.Kind == SignatureRequestKind.SampleVoid && r.Status == SignatureRequestStatus.Signed)
+            .Select(r => new { r.FirstSignatureId, r.SecondSignatureId })
+            .ToListAsync(ct);
+        var voidRequestSignatureIds = new HashSet<int>();
+        foreach (var vs in signedVoidSigs)
+        {
+            if (vs.FirstSignatureId is int fId) voidRequestSignatureIds.Add(fId);
+            if (vs.SecondSignatureId is int sId) voidRequestSignatureIds.Add(sId);
+        }
+
         var (signatures, hiddenSignatureCount, hiddenUnlinkedSignatureCount, hiddenSignatureSections) = FilterSignatures(
-            sectionSignatureRows, sample, reviewLinks, sections, sectionIds, hasHiddenSections);
+            sectionSignatureRows, sample, reviewLinks, sections, sectionIds, hasHiddenSections, voidRequestSignatureIds);
         var timelineDtos = FilterTimeline(timeline, sectionRows, sectionIds, hasHiddenSections);
 
         var stability = await Stability.StabilitySampleContext.ReadAsync(_db, [sample.StabilityPullId], ct);
+        var waitingRequests = (await SignatureRequests.SignatureRequestNotices.BySampleAsync(_db, [sample.Id], ct, sectionIds))[sample.Id].ToList();
         var dto = new SampleSummaryDto
         {
             Stability = sample.StabilityPullId is int pullId ? stability.GetValueOrDefault(pullId) : null,
             SampleId = sample.Id,
+            PendingReplacements = pendingReplacements.Count > 0 ? pendingReplacements : null,
+            WaitingRequests = waitingRequests.Count > 0 ? waitingRequests : null,
             ReferenceNumber = sample.ReferenceNumber,
             Category = sample.Category.ToString(),
             ItemId = sample.ItemId,
@@ -489,7 +520,7 @@ public class SampleSummaryService
                     order.ProvenanceSummary = null;
                 }
                 var (certTopSigs, _, _, _) = FilterSignatures(
-                    sectionSignatureRows, sample, reviewLinks, sections, viewerSectionIdsForCert, hasHiddenSections: true);
+                    sectionSignatureRows, sample, reviewLinks, sections, viewerSectionIdsForCert, hasHiddenSections: true, voidRequestSignatureIds);
                 dto.Signatures = certTopSigs.Select(sig => sig with { Comment = null }).ToList();
                 foreach (var sec in dto.Sections)
                     sec.Signatures = sec.Signatures.Select(sig => sig with { Comment = null }).ToList();
@@ -721,7 +752,8 @@ public class SampleSummaryService
         IReadOnlyList<(int SectionId, int SignatureId)> reviewLinks,
         IReadOnlyList<SampleSectionSummaryDto> sections,
         IReadOnlyCollection<int>? sectionIds,
-        bool hasHiddenSections)
+        bool hasHiddenSections,
+        IReadOnlySet<int>? voidRequestSignatureIds = null)
     {
         if (!hasHiddenSections)
             return (signatureRows.Select(r => r.Dto).ToList(), null, null, null);
@@ -750,7 +782,8 @@ public class SampleSummaryService
 
         foreach (var (id, dto) in signatureRows)
         {
-            if (Enum.TryParse<SignatureMeaning>(dto.Meaning, out var meaning) && WholeSampleSignatureMeanings.Contains(meaning))
+            if ((voidRequestSignatureIds is not null && voidRequestSignatureIds.Contains(id))
+                || (Enum.TryParse<SignatureMeaning>(dto.Meaning, out var meaning) && WholeSampleSignatureMeanings.Contains(meaning)))
             {
                 visible.Add(dto);
                 continue;

@@ -39,7 +39,6 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/retention/DisposalRequestPage.tsx": ["retention.disposalItems"],
   "/src/modules/identification/OpenIdentificationsPage.tsx": ["identification.open"],
   "/src/modules/identification/IsolatesPanel.tsx": ["identification.isolates"],
-  "/src/modules/identification/IsolateDetail.tsx": ["identification.attempts"],
   "/src/modules/identification/SectionHeadQueuesPage.tsx": ["identification.queue", "identification.thresholds", "identification.mappings"],
   "/src/modules/hplcWorkspace/history/HplcRunHistoryTable.tsx": ["hplc.runHistory"],
   "/src/modules/hplcWorkspace/run/HplcInstrumentWorkspace.tsx": ["hplc.mobilePhases"],
@@ -79,6 +78,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/receiving/components/SampleRegisterTable.tsx": ["samples.workspace.micro", "samples.workspace.fp", "samples.receiving"],
   "/src/modules/receiving/pilot/PilotRegister.tsx": ["samples.receivingPilot"],
   "/src/modules/solutionPreparation/PreparationListPage.tsx": ["solutionPrep.preparations"],
+  "/src/modules/signatureRequests/SignatureRequestListPage.tsx": ["signatureRequests.list"],
   "/src/modules/testingWorkspace/GravimetricPanel.tsx": ["testing.gravimetricWeights"],
   "/src/modules/testingWorkspace/TitrationPanel.tsx": ["testing.titrationReadings"],
 };

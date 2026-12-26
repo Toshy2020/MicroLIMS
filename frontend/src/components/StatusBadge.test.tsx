@@ -233,6 +233,7 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "RequiresReview": ["action", "attention"],
   "Unresolved": ["pending", "waiting"],
   "Withdrawn": ["inconclusive", "ended"],
+  "Outdated": ["inconclusive", "ended"],
   "ExpiringSoon": ["action", "waiting"],
   "NotQualified": ["pending", "ended"],
   "Signed": ["notDetected", "done"],

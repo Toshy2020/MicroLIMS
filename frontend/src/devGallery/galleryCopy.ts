@@ -108,8 +108,6 @@ export const GALLERY_COPY = {
   signatureMeaning: "Preview only: I acknowledge this is an invented gallery example and no real signature is recorded.",
   signatureContext: "Example record: SAMPLE-0001 (example) — no database or API call is attached.",
   signatureCommentLabel: "Example comment",
-  signatureSecondHint: "Preview only: second-signer inputs are shown without verifying any credential.",
-  signatureSecondReasonLabel: "Example dual-signer reason",
 } as const;
 
 export const STATE_LABELS: Record<GalleryState, string> = {

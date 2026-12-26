@@ -183,6 +183,7 @@
     "nextAction": {
       "selectTests": "Select tests",
       "awaitingTestSelection": "Awaiting test selection",
+      "waitingForQa": "Waiting for QA",
       "prepare": "Prepare",
       "review": "Review",
       "approve": "Approve",

@@ -95,6 +95,9 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["EvidencePhotos"] = Update | Delete,
         ["ReviewExceptionLists"] = Update | Delete,
         ["ReviewExceptionRecords"] = Update | Delete,
+        ["SignatureRequests"] = Update | Delete,
+        ["SignatureRequestTargets"] = Update | Delete,
+        ["SignatureRequestOutboxHolds"] = Update | Delete,
     };
 
     // Non-append-only column guards: the table stays mutable, but these exact

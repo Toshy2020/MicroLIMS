@@ -14,7 +14,7 @@ public static class ReportVocabulary
     // media lot and cryovial records too.
     private static readonly Dictionary<string, string> SignatureMeanings = new()
     {
-        ["IdentificationConfirmed"] = "I confirm this identification decision.",
+        ["IdentificationConfirmed"] = Services.Identification.IdentificationSignatureComment.ConfirmSentence,
         ["Reviewed"] = "I have reviewed the test data and confirm it is complete and accurate.",
         ["Approved"] = "I approve the release of this record for its intended use.",
         ["Rejected"] = "I reject this record; it does not conform to specification.",
@@ -86,6 +86,16 @@ public static class ReportVocabulary
         ["SystemSettingChanged"] = "I change this system setting.",
         ["AccessReviewSigned"] = "I have reviewed this access review report and its findings and attest to the conclusion.",
         ["AuditTrailReviewed"] = "I have reviewed the audit trail entries in scope and attest to the conclusion.",
+        ["ErpHeldMessageReleased"] = "I approve releasing this held ERP message for delivery.",
+        ["ErpCorrectionApproved"] = "I approve this change to the ERP-linked sample after its final decision.",
+        ["LaboratoryAdded"] = "I add this laboratory to the sample record.",
+        ["MonitoringOccurrenceWindowChanged"] = "I change the window or target date of this monitoring occurrence.",
+        ["MonitoringDeviationClosed"] = "I close the selected monitoring deviation(s).",
+        ["IdentificationReplacementRequested"] = "I request replacing the final identity of this isolate. It takes effect only after QA signs.",
+        ["SampleVoidRequested"] = "I request voiding this sample. It takes effect only after QA signs.",
+        ["LaboratoryAddedRequested"] = "I request adding a laboratory to this sample. It takes effect only after QA signs.",
+        ["MonitoringOccurrenceWindowChangeRequested"] = "I request changing the window or target date of this monitoring occurrence. It takes effect only after a second authorized person signs.",
+        ["MonitoringDeviationClosureRequested"] = "I request closing the selected monitoring deviation(s). It takes effect only after a second authorized person signs.",
     };
 
     // Approved, Rejected and Reviewed are signed on different kinds of record.
@@ -109,6 +119,12 @@ public static class ReportVocabulary
         meaning is not null && entityType is not null && RecordSentences.TryGetValue($"{meaning}:{entityType}", out var specific)
             ? specific
             : meaning is not null && SignatureMeanings.TryGetValue(meaning, out var text) ? text : Humanize(meaning);
+
+    // For a recorded signature: an identification signature attests to the decision named in its comment.
+    public static string RecordedSignatureMeaning(string? meaning, string? comment, string? entityType = null) =>
+        meaning == "IdentificationConfirmed"
+            ? Services.Identification.IdentificationSignatureComment.SentenceFor(comment)
+            : SignatureMeaning(meaning, entityType);
 
     // Enum names arrive PascalCase; a controlled document should read as
     // English. Consecutive capitals are preserved so acronyms survive:

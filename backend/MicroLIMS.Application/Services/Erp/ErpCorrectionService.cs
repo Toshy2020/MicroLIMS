@@ -103,6 +103,12 @@ public sealed class ErpCorrectionService(
                     MessageCodes.ErpOutboxReleaseSampleNotDecided,
                     "The sample must be approved or rejected before a held ERP message can be released.");
 
+            if (await db.SignatureRequests.AsNoTracking()
+                .AnyAsync(r => r.SampleId == sample.Id && r.Status == SignatureRequestStatus.Waiting, ct))
+                throw new BusinessRuleException(
+                    MessageCodes.ErpOutboxReleaseWaitingRequestExists,
+                    "Cannot release a held ERP message while a signature request is waiting for this sample.");
+
             if (await db.ErpManualCorrectionTasks.AsNoTracking()
                 .AnyAsync(t => t.SampleId == sample.Id && t.ClosedAtUtc == null, ct))
                 throw new BusinessRuleException(
@@ -112,6 +118,15 @@ public sealed class ErpCorrectionService(
             var payloadRebuilt = false;
             var payloadJson = message.PayloadJson;
 
+            // Determine whether the message was originally held for configuration reasons
+            // (directly by ErpFinalDecisionHook, or before a SignatureRequest took over the hold).
+            var originallyHeldForConfig = message.HeldByUserId is null
+                || await db.SignatureRequestOutboxHolds.AsNoTracking()
+                    .AnyAsync(h => h.OutboxMessageId == message.Id
+                        && h.RestoredAtUtc == null
+                        && h.PriorStatus == IntegrationOutboxStatus.Held
+                        && h.PriorHeldByUserId == null, ct);
+
             if (message.Type == "Certificate")
             {
                 if (string.IsNullOrWhiteSpace(message.AttachmentStorageKey) || string.IsNullOrWhiteSpace(message.AttachmentSha256))
@@ -119,7 +134,7 @@ public sealed class ErpCorrectionService(
                         MessageCodes.ErpOutboxReleaseCertificateIncomplete,
                         "Cannot release a held certificate message because the archived certificate attachment is missing.");
             }
-            else if (message.HeldByUserId is null)
+            else if (originallyHeldForConfig)
             {
                 // Row was held by ErpFinalDecisionHook for configuration reasons (missing/inactive mapping,
                 // no mapped results, or duplicate characteristic). Rebuild from recorded data through the

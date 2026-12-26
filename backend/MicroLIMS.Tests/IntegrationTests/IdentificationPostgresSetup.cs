@@ -175,7 +175,8 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
     }
 
     internal static IsolateService Isolates(MicroLimsDbContext db) =>
-        new(db, Clock, new UserSectionScopeService(db), Recording(db), TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time));
+        new(db, Clock, new UserSectionScopeService(db), Recording(db), TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time),
+            TestServiceFactory.SignatureRequests(db, Time));
 
     internal static IdentificationService Attempts(MicroLimsDbContext db) =>
         new(db, Clock, Recording(db), TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time));
@@ -221,8 +222,7 @@ internal sealed class IdentificationPostgresSetup(PostgresTestFixture fixture)
         var signatures = new ElectronicSignatureService(db, Time);
         var permissions = new PermissionService(db);
         return new(db, Recording(db), new UserSectionScopeService(db), permissions, signatures,
-            new PostDecisionCorrectionGate(db, signatures, permissions,
-                new AuditEventService(db, fixture.CreateSequenceHelper(db)), Time),
+            TestServiceFactory.SignatureRequests(db, Time),
             TestServiceFactory.Competency(db, Clock), TestServiceFactory.SopCapture(db, Time), Clock);
     }
 

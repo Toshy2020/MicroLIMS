@@ -78,7 +78,7 @@ it("shows the persisted signature manifestation in the list and attempt detail t
     replacementContext: { signatureRequired: false, qaApprovalRequired: false, sampleVersion: 90, signatureMeaning: "Server meaning" }
   });
   renderRetention(<IsolatesPanel sampleLocationId={2} entered />, []);
-  const manifestation = "Confirmed by Rowan Quinn, 2026-11-11T13:15:00.000Z (UTC), Identification confirmed";
+  const manifestation = "Confirmed by Rowan Quinn, 11 Nov 2026, 13:15 UTC, Identification confirmed";
   expect(await screen.findByText(manifestation)).toBeTruthy();
   expect(screen.getByText("Pat Picker")).toBeTruthy();
   expect(screen.queryByText("3")).toBeNull();
@@ -95,7 +95,7 @@ const proposedAttempt: AttemptDto = {
   appliedMinConfidence: 75, chosenByUserId: null, chosenGenus: null, version: 24, signatures: null
 };
 
-it("signs a proposed replacement with the server meaning and required QA approval", async () => {
+it("offers no replacement signature to the analyst: a new identity is proposed, not accepted", async () => {
   const user = userEvent.setup();
   vi.mocked(masterDataOptions.getOrganisms).mockResolvedValue([]);
   vi.mocked(identificationService.listForLocation).mockResolvedValue([{ ...isolate, finalAttemptId: 13 }]);
@@ -103,27 +103,14 @@ it("signs a proposed replacement with the server meaning and required QA approva
     isolate: { ...isolate, finalAttemptId: 13 }, attempts: [proposedAttempt],
     replacementContext: { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 90, signatureMeaning: "Server replacement meaning" }
   });
-  vi.mocked(identificationService.accept).mockResolvedValue(undefined);
   renderRetention(<IsolatesPanel sampleLocationId={2} entered />, [PERMISSIONS.TEST_WORKFLOW_EXECUTE]);
   await user.click(await screen.findByRole("button", { name: isolate.number }));
   const detail = within(await screen.findByRole("dialog"));
-  await user.click(await detail.findByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: "Accept proposed attempt" }));
-  expect(await screen.findByText("Server replacement meaning")).toBeTruthy();
+  await user.click(await detail.findByRole("button", { name: "Propose as new identity" }));
+  expect(await screen.findByRole("dialog", { name: "Propose as new identity" })).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
+  expect(screen.queryByLabelText(/password/i)).toBeNull();
   expect(identificationService.accept).not.toHaveBeenCalled();
-  expect(screen.queryByRole("textbox", { name: /user ID/i })).toBeNull();
-  await user.type(screen.getByRole("textbox", { name: "Section Head username" }), "head.user");
-  await user.type(screen.getByRole("textbox", { name: "Replacement reason" }), "New mapped result");
-  await user.type(screen.getByLabelText(/^Password/), "head password");
-  expect(screen.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
-  await user.type(screen.getByRole("textbox", { name: /^Second signer username/i }), "qa-user");
-  await user.type(screen.getByLabelText(/^Second signer password/), "qa password");
-  await user.type(screen.getByRole("textbox", { name: "QA approval reason" }), "Reviewed correction");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
-  expect(identificationService.accept).toHaveBeenCalledWith(14, 42, {
-    sectionHeadUsername: "head.user", password: "head password", reason: "New mapped result", sampleVersion: 90,
-    qaApproval: { qaUsername: "qa-user", qaPassword: "qa password", reason: "Reviewed correction" }
-  });
 });
 
 it("labels each signature with the decision the server recorded: confirmed, rejected and replaced", async () => {
@@ -131,17 +118,17 @@ it("labels each signature with the decision the server recorded: confirmed, reje
   const base = { printedName: "Rowan Quinn", meaning: "IdentificationConfirmed" as const, meaningText: "I confirm this identification decision." };
   const signatures: IdentificationManifestation[] = [
     { ...base, signedAtUtc: "2026-11-11T13:15:00Z", signedAttemptVersion: 20, decision: "Confirm" },
-    { ...base, printedName: "Dana Reed", signedAtUtc: "2026-11-11T14:00:00Z", signedAttemptVersion: 21, decision: "Reject" },
-    { ...base, printedName: "Lee Hart", signedAtUtc: "2026-11-12T08:30:00Z", signedAttemptVersion: 22, decision: "ReplaceFinalIdentity" }
+    { ...base, printedName: "Dana Reed", signedAtUtc: "2026-11-11T14:00:00Z", signedAttemptVersion: 21, decision: "Reject", meaningText: "I reject this identification decision." },
+    { ...base, printedName: "Lee Hart", signedAtUtc: "2026-11-12T08:30:00Z", signedAttemptVersion: 22, decision: "ReplaceFinalIdentity", meaningText: "I approve replacing the final identity of this isolate." }
   ];
   vi.mocked(identificationService.listForLocation).mockResolvedValue([
     { ...isolate, finalAttemptId: 14, finalIdentitySignatures: signatures, finalIdentity: { choice: null, organismOrGenus: "Mapped genus" } }
   ]);
   renderRetention(<IsolatesPanel sampleLocationId={2} entered />, []);
   const meaning = "I confirm this identification decision.";
-  expect(await screen.findByText(`Confirmed by Rowan Quinn, 2026-11-11T13:15:00.000Z (UTC), ${meaning}`)).toBeTruthy();
-  expect(screen.getByText(`Rejected by Dana Reed, 2026-11-11T14:00:00.000Z (UTC), ${meaning}`)).toBeTruthy();
-  expect(screen.getByText(`Replaced by Lee Hart, 2026-11-12T08:30:00.000Z (UTC), ${meaning}`)).toBeTruthy();
+  expect(await screen.findByText(`Confirmed by Rowan Quinn, 11 Nov 2026, 13:15 UTC, ${meaning}`)).toBeTruthy();
+  expect(screen.getByText("Rejected by Dana Reed, 11 Nov 2026, 14:00 UTC, I reject this identification decision.")).toBeTruthy();
+  expect(screen.getByText("Replaced by Lee Hart, 12 Nov 2026, 08:30 UTC, I approve replacing the final identity of this isolate.")).toBeTruthy();
 });
 
 it("shows a voided isolate in the neutral tone with the Voided text, not the detected tone", async () => {
@@ -172,6 +159,6 @@ it("shows the QA approval of an identification change with printed name, UTC tim
   renderRetention(<IsolatesPanel sampleLocationId={2} entered />, []);
   await user.click(await screen.findByRole("button", { name: isolate.number }));
   expect(await within(await screen.findByRole("dialog")).findByText(
-    "QA approval by Quinn QA, 2026-11-12T09:00:00.000Z (UTC), QA approval of a correction. Reason: Reviewed correction"
+    "QA approval by Quinn QA, 12 Nov 2026, 09:00 UTC, QA approval of a correction. Reason: Reviewed correction"
   )).toBeTruthy();
 });

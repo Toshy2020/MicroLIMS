@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-NTF |
 | Title | Dashboards, notifications and messaging functional specification |
-| Version | 0.10 |
+| Version | 0.11 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -25,6 +25,7 @@
 | 0.8 | 2026-12-16 | AI coding agent | Marked FS-NTF-029 and FS-NTF-031 as Browser only (frontend tests count toward High-risk coverage, user decision 2026-12-16). |
 | 0.9 | 2026-12-22 | AI coding agent, draft from code | Updated FS-NTF-010, FS-NTF-022 and FS-NTF-025 for the nine-group menu: group name of My Work, favourites that keep a laboratory, and the breadcrumb group crumb (W5-1.5). |
 | 0.10 | 2026-12-25 | AI coding agent, draft from code | FS-NTF-010: laboratory tabs, last update time, warning after a failed refresh, note about loaded rows, SAP tasks below the groups, focus rule (W5-3.4c). |
+| 0.11 | 2026-12-26 | AI coding agent | My Work group "Signature requests" (user decision 2026-12-26): FS-NTF-043. |
 
 ## Scope and reading notes
 
@@ -318,3 +319,9 @@
 **Code:** `frontend/src/components/lab/table/VirtualBody.tsx`; `frontend/src/components/lab/RegisterTable.tsx`; `frontend/package.json` (`@tanstack/react-virtual` 3.14.24)
 **Verified by:** reading (not run); tests present: `VirtualBody.test.tsx`, `RegisterTable.test.tsx`
 **Not verified:** scroll position and keyboard focus on a live list with expanded rows (not run).
+
+### FS-NTF-043
+**Satisfies:** URS-NTF-006, URS-SIG-005
+**Function:** My Work group "Signature requests" (`SignatureRequestsSource`; user decision 2026-12-26). A person who could sign a waiting request sees "Sign: record" with the requester's name; these rows can be overdue after the 24-hour workflow status age. The requester sees "Your request: record", "Waiting for QA" or "Waiting for a second approver", with the action to withdraw, and for 14 days after the decision their refused and outdated requests. Signed and withdrawn requests leave at once. A voided sample or isolate gives no row. The page links to the list of all signature requests (FS-SIG-008).
+**Code:** `backend/MicroLIMS.Application/Services/MyWork/Sources/SignatureRequestsSource.cs`; `frontend/src/modules/myWork/MyWorkPage.tsx`
+**Verified by:** PostgreSQL tests `SignatureRequestRulesAndVisibilityPostgresTests`, `SignatureRequestVoidAndCustomerPostgresTests`; OQ-SIG-03

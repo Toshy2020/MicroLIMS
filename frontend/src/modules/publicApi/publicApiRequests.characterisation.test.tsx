@@ -312,7 +312,7 @@ describe("receiving dialogs still close without asking", () => {
     const user = userEvent.setup();
     responses["get /customers/active"] = [];
     const onClose = vi.fn();
-    mount(<ChangeCustomerDialog sample={sample} onClose={onClose} onSaved={vi.fn()} />);
+    mount(<ChangeCustomerDialog sample={sample} onClose={onClose} onSaved={vi.fn()} onWaiting={vi.fn()} />);
     await user.type(screen.getByRole("textbox", { name: /^Reason/ }), "typed");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalledTimes(1);

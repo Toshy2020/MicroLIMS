@@ -3,6 +3,8 @@ using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 
+using MicroLIMS.Application.Services.SignatureRequests;
+
 namespace MicroLIMS.Application.Services;
 
 public record AuditTraceabilityNode(
@@ -417,15 +419,14 @@ public class AuditTraceabilityService
                 rev.Timestamp));
         }
 
-        // 6. Signatures
-        var signatures = await _db.ElectronicSignatures
-            .Where(s => s.EntityType == "Sample" && s.EntityId == sample.Id)
+        // 6. Signatures (of the sample record, completed signature requests included)
+        var signatures = await _db.SignaturesOfSample(sample.Id)
             .OrderBy(s => s.SignedAt)
             .ToListAsync();
 
         foreach (var sig in signatures)
         {
-            var sentence = ReportVocabulary.SignatureMeaning(sig.MeaningOfSignature.ToString(), sig.EntityType);
+            var sentence = ReportVocabulary.RecordedSignatureMeaning(sig.MeaningOfSignature.ToString(), sig.Comment, sig.EntityType);
             var role = sig.RoleNameSnapshot ?? sig.RoleSnapshot;
             var reason = string.IsNullOrWhiteSpace(sig.Comment) ? string.Empty : $" Reason: {sig.Comment}";
             nodes.Add(new(

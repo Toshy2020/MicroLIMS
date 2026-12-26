@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Typography,
@@ -15,34 +15,58 @@ import { SampleRecord } from "../types/receivingTypes";
 import { CategoryBadge } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
-import type { QaApproval } from "../../../services/erpService";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
+import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
+import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
+import type { RequiredSigner } from "../../../services/signatureRequestService";
+import { hasServerCode, serverMessage } from "../../../utils/errorMessage";
 
 interface Props {
   open: boolean;
   sample: SampleRecord | null;
   onClose: () => void;
   onSuccess: () => void;
+  onWaiting: () => void;
 }
 
-// The statement the backend records for SignatureMeaning.SampleVoided.
-const MEANING_STATEMENT = "I void this sample record; it is struck from the register.";
-
-export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess }: Props) {
+export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation(["receiving", "admin"]);
+  const { t } = useTranslation(["receiving", "common", "signatureRequests"]);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
-  const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
+  const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Why the last Reload failed. Signing stays blocked until a retry reads the record again.
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  const approval = useSampleChangeApproval(open, sample?.sampleId, "Void");
 
   useEffect(() => {
-    if (!open) setQaSubmit(null);
-  }, [open]);
+    setLoadedVersion(sample?.version);
+  }, [open, sample?.sampleId, sample?.version]);
+
+  const handleReload = useCallback(async () => {
+    setReloadError(null);
+    approval.reload();
+    if (!sample) return;
+    try {
+      const latest = await ReceiveService.getSample(sample.sampleId);
+      if (latest) {
+        setLoadedVersion(latest.version);
+      } else {
+        setReloadError(t("signatureRequests:reloadFailed"));
+      }
+    } catch (err) {
+      setReloadError(serverMessage(err) ?? t("signatureRequests:reloadFailed"));
+    }
+  }, [approval, sample, t]);
 
   if (!sample) return null;
 
@@ -58,30 +82,63 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
   // which shows the server's message and stays open.
   const handleSign = async (password: string) => {
     try {
-      await ReceiveService.voidSample(sample.sampleId, reason.trim(), password);
-    } catch (failure) {
-      if (!isQaApprovalRequired(failure)) throw failure;
+      const outcome = await ReceiveService.voidSample(
+        sample.sampleId,
+        reason.trim(),
+        password,
+        loadedVersion,
+        approval.preview?.meaning
+      );
       setSigning(false);
-      setQaSubmit(() => async (approval: QaApproval) => {
-        await ReceiveService.voidSample(sample.sampleId, reason.trim(), password, approval);
-        setQaSubmit(null);
-        setReason("");
-        onSuccess();
-      });
-      return;
+      setReason("");
+      if (outcome.kind === "waiting") {
+        setWaitingRequest({
+          requestId: outcome.requestId,
+          requiredSigner: outcome.request.requiredSigner,
+          deliveryWarning: outcome.deliveryWarning
+        });
+        onWaiting();
+        return;
+      }
+      onSuccess();
+    } catch (err) {
+      if (hasServerCode(err, "SignatureRequest.MeaningChanged")) {
+        approval.reload();
+      }
+      throw err;
     }
-    setSigning(false);
-    setReason("");
-    onSuccess();
   };
 
   const handleCancel = () => {
-    setQaSubmit(null);
+    setWaitingRequest(null);
     setReason("");
     setReasonError(false);
+    setReloadError(null);
     setSigning(false);
     onClose();
   };
+
+  if (waitingRequest) {
+    return (
+      <FloatingDialog
+        open={open}
+        onClose={handleCancel}
+        maxWidth="sm"
+        title={t("voidSample.title")}
+        actions={
+          <Button variant="contained" onClick={handleCancel}>
+            {t("common:actions.close")}
+          </Button>
+        }
+      >
+        <SentForSignatureAlert
+          requestId={waitingRequest.requestId}
+          requiredSigner={waitingRequest.requiredSigner}
+          deliveryWarning={waitingRequest.deliveryWarning}
+        />
+      </FloatingDialog>
+    );
+  }
 
   return (
     <>
@@ -137,7 +194,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
             </Button>
             <Button
               onClick={handleConfirm}
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || approval.loading || approval.error || !approval.preview?.meaningText?.trim()}
               variant="contained"
               color="error"
               startIcon={<BlockOutlinedIcon />}
@@ -147,113 +204,136 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess 
                 px: 2.5
               }}
             >
-              {t("voidSample.signAndVoid")}
+              {approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("voidSample.signAndVoid")}
             </Button>
           </>
         }
       >
+        {approval.error && (
           <Alert
-            severity="warning"
-            icon={<WarningAmberOutlinedIcon />}
-            sx={{
-              mb: 2.5,
-              fontSize: 12.5,
-              border: "1px solid",
-              borderColor: "warning.light"
-            }}
+            severity="error"
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={approval.reload}>{t("signatureRequests:retry")}</Button>}
           >
-            <Trans
-              i18nKey="voidSample.warning"
-              ns="receiving"
-              values={{ name: sample.displayName, sampleId: sample.sampleId }}
-              components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
-            />
+            {t("signatureRequests:approvalPreviewFailed")}
           </Alert>
+        )}
 
-          {/* Sample Summary Information Box */}
-          <Box
-            sx={{
-              p: 1.75,
-              mb: 2.5,
-              borderRadius: 2,
-              bgcolor: "background.default",
-              border: "1px solid",
-              borderColor: "divider"
-            }}
-          >
-            <Stack spacing={1}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
-                  {t("voidSample.sampleReference")}
-                </Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: theme.palette.primary.main }}>
-                  <Ltr>{sample.referenceNumber}</Ltr> (<Ltr>#{sample.sampleId}</Ltr>)
-                </Typography>
-              </Box>
+        {approval.preview?.qaRequired && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("signatureRequests:qaRequiredNotice")}
+          </Alert>
+        )}
 
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
-                  {t("voidSample.itemLocation")}
-                </Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
-                  {sample.displayName}
-                </Typography>
-              </Box>
-
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
-                  {t("voidSample.itemType")}
-                </Typography>
-                <CategoryBadge category={sample.category} />
-              </Box>
-
-              {(sample.batchNumber || sample.controlNumber) && (
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
-                    {t("voidSample.batchControl")}
-                  </Typography>
-                  <Typography sx={{ fontSize: 12, color: "text.primary" }}>
-                    {sample.batchNumber && (
-                      <>
-                        {t("register.batchPrefix")} <Ltr>{sample.batchNumber}</Ltr>
-                      </>
-                    )}
-                    {sample.batchNumber && sample.controlNumber ? " · " : ""}
-                    {sample.controlNumber && (
-                      <>
-                        {t("register.controlPrefix")} <Ltr>{sample.controlNumber}</Ltr>
-                      </>
-                    )}
-                  </Typography>
-                </Box>
-              )}
-            </Stack>
-          </Box>
-
-          <TextField
-            label={t("voidSample.reasonLabel")}
-            placeholder={t("voidSample.reasonPlaceholder")}
-            multiline
-            rows={3}
-            fullWidth
-            size="small"
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              if (reasonError) setReasonError(false);
-            }}
-            error={reasonError}
-            helperText={reasonError ? t("voidSample.reasonRequired") : t("voidSample.reasonHelper")}
+        <Alert
+          severity="warning"
+          icon={<WarningAmberOutlinedIcon />}
+          sx={{
+            mb: 2.5,
+            fontSize: 12.5,
+            border: "1px solid",
+            borderColor: "warning.light"
+          }}
+        >
+          <Trans
+            i18nKey="voidSample.warning"
+            ns="receiving"
+            values={{ name: sample.displayName, sampleId: sample.sampleId }}
+            components={{ strong: <strong />, ltr: <Ltr>{null}</Ltr> }}
           />
+        </Alert>
+
+        <Box
+          sx={{
+            p: 1.75,
+            mb: 2.5,
+            borderRadius: 2,
+            bgcolor: "background.default",
+            border: "1px solid",
+            borderColor: "divider"
+          }}
+        >
+          <Stack spacing={1}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
+                {t("voidSample.sampleReference")}
+              </Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: theme.palette.primary.main }}>
+                <Ltr>{sample.referenceNumber}</Ltr> (<Ltr>#{sample.sampleId}</Ltr>)
+              </Typography>
+            </Box>
+
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
+                {t("voidSample.itemLocation")}
+              </Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
+                {sample.displayName}
+              </Typography>
+            </Box>
+
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
+                {t("voidSample.itemType")}
+              </Typography>
+              <CategoryBadge category={sample.category} />
+            </Box>
+
+            {(sample.batchNumber || sample.controlNumber) && (
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary" }}>
+                  {t("voidSample.batchControl")}
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: "text.primary" }}>
+                  {sample.batchNumber && (
+                    <>
+                      {t("register.batchPrefix")} <Ltr>{sample.batchNumber}</Ltr>
+                    </>
+                  )}
+                  {sample.batchNumber && sample.controlNumber ? " · " : ""}
+                  {sample.controlNumber && (
+                    <>
+                      {t("register.controlPrefix")} <Ltr>{sample.controlNumber}</Ltr>
+                    </>
+                  )}
+                </Typography>
+              </Box>
+            )}
+          </Stack>
+        </Box>
+
+        <TextField
+          label={t("voidSample.reasonLabel")}
+          placeholder={t("voidSample.reasonPlaceholder")}
+          multiline
+          rows={3}
+          fullWidth
+          size="small"
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+            if (reasonError) setReasonError(false);
+          }}
+          error={reasonError}
+          helperText={reasonError ? t("voidSample.reasonRequired") : t("voidSample.reasonHelper")}
+        />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={t("admin:erp.correctionMeaning")}
-        onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
-        meaningStatement={MEANING_STATEMENT}
-        meaningStatementTranslation={t("voidSample.signatureMeaning")}
-        onCancel={() => setSigning(false)}
+        meaningStatement={approval.preview?.meaningText ?? ""}
+        meaningStatementTranslation={approval.preview?.qaRequired ? undefined : t("voidSample.signatureMeaning")}
+        meaningStatus={
+          approval.loading || approval.error
+            ? { loading: approval.loading, onRetry: approval.reload }
+            : undefined
+        }
+        warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
+        reloadCodes={["SignatureRequest.MeaningChanged", "SignatureRequest.AlreadyWaiting"]}
+        onReload={() => void handleReload()}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />
     </>

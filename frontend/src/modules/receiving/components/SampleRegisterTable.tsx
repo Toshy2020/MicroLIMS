@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { SampleStabilityChip } from "../../stability/SampleStabilityChip";
+import { WaitingForQaChip } from "../../signatureRequests/SignatureRequestNotice";
 import {
   Table,
   TableBody,
@@ -630,6 +631,7 @@ function SampleRegisterTableInner({
               <Ltr>{sample.referenceNumber}</Ltr>
             </Typography>
             <SampleStabilityChip stability={sample.stability} />
+            <WaitingForQaChip requests={sample.waitingRequests} />
             {isNested && (
               <Chip
                 size="small"

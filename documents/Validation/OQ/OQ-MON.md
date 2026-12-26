@@ -99,12 +99,12 @@ Record any failed step on the deviation form and retain the original result.
 
 **Objective:** Verify dual signature and reason for a single deviation closure.
 
-**Preconditions and test data:** One open missed deviation and one open excursion deviation with two distinct eligible approvers and a comparison account without approve permission.
+**Preconditions and test data:** One open missed deviation and one open excursion deviation, two distinct eligible approvers in separate sessions and a comparison account without approve permission.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | In Monitoring Plan > Deviations select one deviation and open Close selected. Challenge a blank reason, an invalid closure choice and the same person as both signers or a signer without approve permission. | The invalid attempts do not close the deviation. The offered closure choices match the deviation kind. | | | |
-| 2 | Select a valid closure type, supply a reason and have two eligible people sign. Reopen the deviation and its history. | The deviation closes once and retains the selected closure, reason and two distinct attributable signatures. | | | |
+| 1 | In Monitoring Plan > Deviations select one deviation and open Close selected. Challenge a blank reason and an invalid closure choice. Submit a valid request, then try to sign it as the requester and as the account without approve permission. | The invalid attempts do not close the deviation. The offered closure choices match the deviation kind. | | | |
+| 2 | With the request waiting, check the deviation is still open. As the second approver, open the request from My Work and sign it with a reason and own password. Reopen the deviation and its history. | The deviation stays open while waiting. It then closes once and retains the selected closure, reason, the time of the second signature and two distinct attributable signatures. | | | |
 
 **Actual result:**
 

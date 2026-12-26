@@ -211,6 +211,8 @@ public sealed class ErpOutboundAgentService
                     && m.Status == IntegrationOutboxStatus.Sending
                     && m.PickedUpByAgentCode == null
                     && m.NextAttemptAtUtc > now
+                    && (m.SampleId == null || !_db.SignatureRequests.Any(sr =>
+                        sr.SampleId == m.SampleId && sr.Status == SignatureRequestStatus.Waiting))
                     && !_db.IntegrationOutboxMessages.Any(prior =>
                         prior.OrderingKey == m.OrderingKey
                         && prior.Id < m.Id
@@ -240,6 +242,11 @@ public sealed class ErpOutboundAgentService
               AND candidate."PickedUpByAgentCode" IS NULL
               AND candidate."NextAttemptAtUtc" > {2}
               AND NOT EXISTS (
+                  SELECT 1 FROM "SignatureRequests" AS sr
+                  WHERE sr."SampleId" = candidate."SampleId" AND sr."Status" = {4}
+              )
+              AND (candidate."SampleId" IS NULL OR pg_try_advisory_xact_lock_shared({5}, candidate."SampleId"))
+              AND NOT EXISTS (
                   SELECT 1
                   FROM "IntegrationOutboxMessages" AS prior
                   WHERE prior."OrderingKey" = candidate."OrderingKey"
@@ -253,7 +260,9 @@ public sealed class ErpOutboundAgentService
             (int)IntegrationOutboxChannel.Erp,
             (int)IntegrationOutboxStatus.Sending,
             now,
-            (int)IntegrationOutboxStatus.Delivered)
+            (int)IntegrationOutboxStatus.Delivered,
+            (int)SignatureRequestStatus.Waiting,
+            AdvisoryLockKeys.SignatureRequestOutboxClass)
             .ToListAsync(ct);
 
         if (candidateIds.Count == 0)

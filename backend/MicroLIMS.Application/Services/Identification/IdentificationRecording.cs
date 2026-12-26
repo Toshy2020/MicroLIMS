@@ -34,15 +34,20 @@ public sealed class IdentificationRecording(
         await EnsureOrderAccessAsync(scope, userId, source.TestOrderId, SectionAccess.Write, ct);
         // The order first, then the plate (the order biochemical entry and session reset use); the other way round
         // waits on them in a circle.
-        await TestOrderLocks.LockOrdersAsync(db, [source.TestOrderId], ct);
-        if (source.WorkflowStepResultId is int plateId)
-            await LockSourcePlateAsync(db, plateId, ct);
-
-        // Serialize void with a sub-culture or attempt. Re-read after locking so the
-        // open-state check sees any concurrent void that acquired the lock first.
-        if (db.Database.IsRelational())
-            await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "Isolates" WHERE "Id" = {id} FOR UPDATE""", ct);
+        await LockIsolateRowsAsync(db, source.TestOrderId, source.WorkflowStepResultId, id, ct);
         return await (tracked ? isolates.AsQueryable() : isolates.AsNoTracking()).SingleAsync(i => i.Id == id, ct);
+    }
+
+    // The locks of a write to an isolate, in their one order: the test order, its source plate, then the isolate.
+    // Serializes a void with a sub-culture or attempt: re-read after this so the open-state check sees it.
+    internal static async Task LockIsolateRowsAsync(IMicroLimsDbContext db, int testOrderId, int? plateId, int isolateId,
+        CancellationToken ct)
+    {
+        await TestOrderLocks.LockOrdersAsync(db, [testOrderId], ct);
+        if (plateId is int plate)
+            await LockSourcePlateAsync(db, plate, ct);
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlAsync($"""SELECT "Id" FROM "Isolates" WHERE "Id" = {isolateId} FOR UPDATE""", ct);
     }
 
     internal sealed record IsolateSource(int TestOrderId, int? WorkflowStepResultId);

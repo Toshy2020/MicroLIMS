@@ -153,7 +153,7 @@ public class WaterFrequencyPerLabTests
         var clock = MakeClock();
         var scope = new UserSectionScopeService(db);
         var signatures = new ElectronicSignatureService(db);
-        var planService = new MonitoringPlanService(db, clock, signatures, scope);
+        var planService = new MonitoringPlanService(db, clock, signatures, scope, TestServiceFactory.SignatureRequests(db));
 
         var point = new WaterSamplingPoint
         {
@@ -215,7 +215,7 @@ public class WaterFrequencyPerLabTests
         var clock = MakeClock();
         var scope = new UserSectionScopeService(db);
         var signatures = new ElectronicSignatureService(db);
-        var planService = new MonitoringPlanService(db, clock, signatures, scope);
+        var planService = new MonitoringPlanService(db, clock, signatures, scope, TestServiceFactory.SignatureRequests(db));
 
         var point = new WaterSamplingPoint
         {
@@ -393,7 +393,7 @@ public class WaterFrequencyPerLabTests
         var status = new OccurrenceStatusService(db, clock);
         var signatures = new ElectronicSignatureService(db);
         var scope = new UserSectionScopeService(db);
-        var occurrenceService = new MonitoringOccurrenceService(db, clock, status, signatures, scope);
+        var occurrenceService = new MonitoringOccurrenceService(db, clock, status, signatures, scope, TestServiceFactory.SignatureRequests(db));
 
         var approvedRevision = new MonitoringPlanRevision
         {

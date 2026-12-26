@@ -50,6 +50,7 @@ Record any failed step on the deviation form and retain the original result.
 |---|---|---|---|---|---|
 | 1 | Open Select Tests for the retest. Challenge a foreign or ineligible test and a wrong password, then sign eligible choices from one pending laboratory. | Invalid attempts create no orders. The signed selection creates only the chosen orders, records the actor and reason, and leaves the other laboratory pending. | | | |
 | 2 | On the separate receipt use Add Laboratory. Try a blank reason and wrong password, then sign with a reason for an eligible additional laboratory. | Only the signed attempt adds the eligible orders and retains the original sample reference. The decision and reason can be traced to the record. | | | |
+| 3 | On a decided SAP-linked sample, add a laboratory with a reason and own password. Then, in a separate session, sign the request as independent QA. | The sample is unchanged until QA signs, no window asks for a QA user name or password, and the change is then applied with both signatures. | | | |
 
 **Actual result:**
 
@@ -77,6 +78,7 @@ Record any failed step on the deviation form and retain the original result.
 |---|---|---|---|---|---|
 | 1 | In Edit Sample Details, challenge missing reason and wrong password on an editable record and try editing the submitted record. Then sign a valid correction on the editable record. | Invalid attempts leave the records unchanged. The valid correction records old and new values, actor, reason and signature. | | | |
 | 2 | Use Void Sample on the second editable receipt. Try an unauthorized actor or invalid password, then sign as a permitted actor with a reason. | Invalid attempts leave the receipt active. The signed operation produces a Voided record with its original reference and separate void evidence. | | | |
+| 3 | On a decided SAP-linked sample, void a sample with a reason and own password. Then, in a separate session, sign the request as independent QA. | The sample is unchanged until QA signs, no window asks for a QA user name or password, and the change is then applied with both signatures. | | | |
 
 **Actual result:**
 

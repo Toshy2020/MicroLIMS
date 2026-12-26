@@ -74,6 +74,7 @@ function mount({
     sampledBy: "Sampler", assignedTests: []
   };
   const availabilityReads: unknown[] = [];
+  const approvalReads: unknown[] = [];
   const registerReads: unknown[] = [];
   const recentWrites: unknown[] = [];
   const writes: unknown[] = [];
@@ -119,6 +120,11 @@ function mount({
       if (deferAvailability) await availabilityBarrier;
       return reply(availability);
     }
+    // Void and Add Laboratory ask which signature the change needs; nothing else is allowed under this path.
+    if (url === `/samples/${id}/change-approval`) {
+      approvalReads.push({ method, url, params: config.params as unknown, authorization });
+      return reply({ qaRequired: false, meaning: "SampleVoided", meaningText: "Server meaning." });
+    }
     if (url === "/testorders/page") {
       registerReads.push(config.params as unknown);
       const items = surface === "receiving" && config.params?.category !== "RawMaterial" ? [] : [sample];
@@ -147,7 +153,11 @@ function mount({
     await user.click(await screen.findByRole("button", { name: "More sample actions" }));
     await screen.findByRole("menu");
   }
-  function expectNoWriteOrUnexpectedRead() {
+  // `approvals`: the change kinds the opened windows are expected to have asked about, in order.
+  function expectNoWriteOrUnexpectedRead(approvals: Array<"Void" | "Reopen"> = []) {
+    expect(approvalReads).toStrictEqual(approvals.map(kind => ({
+      method: "get", url: `/samples/${id}/change-approval`, params: { kind }, authorization: "Bearer h.e30=.s"
+    })));
     expect(writes).toStrictEqual([]);
     expect(recentWrites).toStrictEqual(surface === "selected" ? [{
       method: "post", url: "/me/recent", authorization: "Bearer h.e30=.s",
@@ -247,7 +257,7 @@ it("receiving register opens Add Laboratory with Samples.Receive on an Approved 
   const dialog = within(await screen.findByRole("dialog", { name: /Add Laboratory/ }));
   await dialog.findByRole("combobox", { name: "Laboratory" });
   expect(dialog.getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Reopen"]);
 });
 
 it.each([
@@ -303,7 +313,7 @@ it("receiving register opens Void when availability allows an Approved sample", 
   expect(item.getAttribute("aria-disabled")).toBeNull();
   await driver.user.click(item);
   await screen.findByRole("dialog", { name: voidTitle });
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Void"]);
 });
 
 it.each([
@@ -321,7 +331,7 @@ it.each([
   expect(currentMenu().getByRole("menuitem", { name: "Void Sample" }).getAttribute("aria-disabled")).toBeNull();
   await driver.user.click(currentMenu().getByRole("menuitem", { name: "Void Sample" }));
   await screen.findByRole("dialog", { name: voidTitle });
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Void"]);
 });
 
 it("GMP RISK: workspace register offers Void without Samples.Correct when availability is unknown", async () => {
@@ -339,7 +349,7 @@ it("GMP RISK: workspace register offers Void without Samples.Correct when availa
   expect(voidItem.getAttribute("aria-disabled")).toBeNull();
   await driver.user.click(voidItem);
   await screen.findByRole("dialog", { name: voidTitle });
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Void"]);
 });
 
 it("selected sample opens Correct with permission and canEditDetails", async () => {
@@ -378,7 +388,7 @@ it("GMP RISK (pinned): selected sample disables Correct when canEditDetails is f
   await driver.user.click(currentMenu().getByRole("menuitem", { name: "Void Sample..." }));
   await screen.findByRole("dialog", { name: voidTitle });
   expect(driver.availabilityReads).toStrictEqual([]);
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Void"]);
 });
 
 it("selected sample hides Correct and Void without Samples.Correct", async () => {
@@ -400,5 +410,5 @@ it("GMP RISK: selected sample opens Void without consulting availability for a R
   await driver.user.click(currentMenu().getByRole("menuitem", { name: "Void Sample..." }));
   await screen.findByRole("dialog", { name: voidTitle });
   expect(driver.availabilityReads).toStrictEqual([]);
-  driver.expectNoWriteOrUnexpectedRead();
+  driver.expectNoWriteOrUnexpectedRead(["Void"]);
 });

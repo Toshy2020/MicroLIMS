@@ -10,6 +10,7 @@ using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.Application.Services.Erp;
 
@@ -25,15 +26,16 @@ public sealed record ExpectedSampleDto(
 public sealed class ExpectedSampleService(
     IMicroLimsDbContext db, IReceivingService receiving, IUserSectionScopeService scope, TimeProvider clock)
 {
-    public async Task<IReadOnlyList<ExpectedSampleDto>> ListAsync(
+    public async Task<PagedResult<ExpectedSampleDto>> ListAsync(
         int userId, int page = 1, int pageSize = 25, CancellationToken ct = default)
     {
         var sections = await scope.GetReadableSectionIdsAsync(userId, ct);
+        (page, pageSize) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
         IQueryable<ExpectedSample> query = db.ExpectedSamples;
         if (sections != null)
         {
             if (sections.Count == 0)
-                return [];
+                return new PagedResult<ExpectedSampleDto> { Page = page, PageSize = pageSize };
 
             // The existing jsonb column contains numeric section IDs. Filter before paging.
             var sectionJson = JsonSerializer.Serialize(sections);
@@ -46,11 +48,11 @@ public sealed class ExpectedSampleService(
                 """);
         }
 
-        (page, pageSize) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        var waiting = query.AsNoTracking().Where(e => e.Status == ExpectedSampleStatus.Expected);
+        var total = await waiting.CountAsync(ct);
         var pageOffset = ((long)page - 1) * pageSize;
         var offset = (int)Math.Min(pageOffset, int.MaxValue);
-        var rows = await query.AsNoTracking().Where(e => e.Status == ExpectedSampleStatus.Expected)
-            .OrderBy(e => e.Id).Skip(offset).Take(pageSize)
+        var rows = await waiting.OrderBy(e => e.Id).Skip(offset).Take(pageSize)
             .Select(e => new
             {
                 e.Id, e.InspectionLotNumber, e.ItemId,
@@ -59,9 +61,13 @@ public sealed class ExpectedSampleService(
                 e.BatchNumber, e.ControlNumber, e.MfgDate, e.ExpDate, e.Quantity, e.Unit,
                 e.Supplier, e.SupplierBatch, e.SectionIdsJson, e.CustomerId
             }).ToListAsync(ct);
-        return rows.Select(e => new ExpectedSampleDto(e.Id, e.InspectionLotNumber, e.ItemId,
-            e.ItemCode, e.ItemName, e.BatchNumber, e.ControlNumber, e.MfgDate, e.ExpDate, e.Quantity,
-            e.Unit, e.Supplier, e.SupplierBatch, ErpInboundPayloadHelper.ParseSectionIds(e.SectionIdsJson), e.CustomerId)).ToList();
+        return new PagedResult<ExpectedSampleDto>
+        {
+            Page = page, PageSize = pageSize, TotalCount = total,
+            Items = rows.Select(e => new ExpectedSampleDto(e.Id, e.InspectionLotNumber, e.ItemId,
+                e.ItemCode, e.ItemName, e.BatchNumber, e.ControlNumber, e.MfgDate, e.ExpDate, e.Quantity,
+                e.Unit, e.Supplier, e.SupplierBatch, ErpInboundPayloadHelper.ParseSectionIds(e.SectionIdsJson), e.CustomerId)).ToList()
+        };
     }
 
     public Task<SampleDto> ReceiveAsync(

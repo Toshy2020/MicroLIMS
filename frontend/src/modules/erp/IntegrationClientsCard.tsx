@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
-import { toast } from "sonner";
+import { ConfirmationDialog } from "../../components/ConfirmationDialog";
+import { DraftGuard } from "../../components/DraftGuard";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { StatusBadge } from "../../components/StatusBadge";
 import { RegisterTable } from "../../components/lab/RegisterTable";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
 import { monospaceFontFamily } from "../../theme/palette";
-import { erpService, type IntegrationClient } from "../../services/erpService";
+import { erpService, type IntegrationClient, type IntegrationClientKey } from "../../services/erpService";
 import { getErrorMessage } from "../../utils/errorMessage";
+import { formatUtcDateTime } from "../../utils/formatDate";
 
 type Action =
   | { kind: "create" }
@@ -21,11 +24,20 @@ export function IntegrationClientsCard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [action, setAction] = useState<Action>();
+  const [dirty, setDirty] = useState(false);
   const [key, setKey] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const guard = useDiscardGuard(dirty, () => setAction(undefined));
   const refresh = () => setRevision(value => value + 1);
-  const open = (next: Action) => { setError(""); setAction(next); };
+  const open = (next: Action) => { setError(""); setDirty(false); setAction(next); };
+  const showKey = (plainKey: string) => { setCopied(false); setCopyError(false); setKey(plainKey); };
+  const closeKey = () => { setAsking(false); setKey(""); };
+  // The key cannot be shown again, so closing before it is copied asks first.
+  const requestCloseKey = () => { if (copied) closeKey(); else setAsking(true); };
 
   useEffect(() => {
     const abort = new AbortController();
@@ -34,10 +46,7 @@ export function IntegrationClientsCard() {
     erpService.clients(abort.signal).then(rows => {
       if (!abort.signal.aborted) setClients(rows.filter(row => row.kind === "Erp"));
     }).catch(failure => {
-      if (abort.signal.aborted) return;
-      const message = getErrorMessage(failure, t("erp.loadFailed"));
-      setLoadError(message);
-      toast.error(message);
+      if (!abort.signal.aborted) setLoadError(getErrorMessage(failure, t("erp.loadFailed")));
     }).finally(() => {
       if (!abort.signal.aborted) setLoading(false);
     });
@@ -52,8 +61,8 @@ export function IntegrationClientsCard() {
     setBusy(true);
     setError("");
     try {
-      if (action.kind === "create") setKey((await erpService.createClient(value("code"), value("name"))).plainKey);
-      else if (action.kind === "rotate") setKey((await erpService.rotateKey(action.client.id)).plainKey);
+      if (action.kind === "create") showKey((await erpService.createClient(value("code"), value("name"))).plainKey);
+      else if (action.kind === "rotate") showKey((await erpService.rotateKey(action.client.id)).plainKey);
       else if (action.keyId !== undefined) await erpService.revokeKey(action.client.id, action.keyId, value("reason"));
       else await erpService.revokeClient(action.client.id, value("reason"));
       setAction(undefined);
@@ -68,17 +77,25 @@ export function IntegrationClientsCard() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(key);
-      setKey("");
-    } catch (failure) {
-      toast.error(getErrorMessage(failure, t("erp.copyFailed")));
+      setCopied(true);
+      setCopyError(false);
+    } catch {
+      setCopyError(true);
     }
   }
 
+  const keyTimes = (item: IntegrationClientKey) => [
+    item.expiresAtUtc && t("erp.keyExpires", { time: formatUtcDateTime(item.expiresAtUtc) }),
+    item.validUntilUtc && t("erp.keyValidUntil", { time: formatUtcDateTime(item.validUntilUtc) }),
+  ].filter(Boolean).join(" · ");
   const actionTitle = action
     ? action.kind === "revoke" && action.keyPrefix
       ? t("erp.revokeKey", { prefix: action.keyPrefix })
       : t(`erp.${action.kind}`)
     : "";
+  const closeAction = () => { if (!busy) guard.requestClose(); };
+  // Until the answer arrives the new key exists only in it.
+  const issuing = busy && (action?.kind === "create" || action?.kind === "rotate");
 
   return <Stack component="section" aria-labelledby="erp-clients" spacing={2}>
     <Stack direction="row" sx={{ justifyContent: "space-between" }}>
@@ -86,17 +103,21 @@ export function IntegrationClientsCard() {
       <Button onClick={() => open({ kind: "create" })}>{t("erp.create")}</Button>
     </Stack>
     {loadError && <Alert severity="error" action={<Button onClick={refresh}>{common("actions.retry")}</Button>}>{loadError}</Alert>}
-    <RegisterTable rows={clients} loading={loading} getRowId={row => row.id} empty={{ title: t("erp.noClients") }}
+    <RegisterTable rows={clients} loading={loading && clients.length === 0} getRowId={row => row.id} empty={{ title: t("erp.noClients") }}
+      label={t("erp.clients")}
       columns={[
         { key: "code", label: t("erp.code"), nowrap: true, render: row =>
           <Box component="bdi" dir="ltr" sx={{ fontFamily: monospaceFontFamily }}>{row.code}</Box> },
         { key: "name", label: t("erp.name") },
         { key: "isActive", label: t("erp.status"), render: row =>
           <StatusBadge status={row.isActive ? "Active" : "Inactive"} label={t(row.isActive ? "erp.active" : "erp.inactive")} /> },
-        { key: "keys", label: t("erp.keyPrefixes"), render: row =>
-          <Box component="bdi" dir="ltr" sx={{ fontFamily: monospaceFontFamily }}>
-            {row.keys.filter(item => !item.revokedAtUtc).map(item => item.keyPrefix).join(", ")}
-          </Box> },
+        { key: "keys", label: t("erp.keyPrefixes"), render: row => row.keys.filter(item => !item.revokedAtUtc).map(item =>
+          <Box key={item.id}>
+            <Box component="bdi" dir="ltr" sx={{ fontFamily: monospaceFontFamily }}>{item.keyPrefix}</Box>
+            {keyTimes(item) && <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>{keyTimes(item)}</Typography>}
+          </Box>) },
+        { key: "lastSeenAtUtc", label: t("erp.lastSeen"), render: row =>
+          row.lastSeenAtUtc ? formatUtcDateTime(row.lastSeenAtUtc) : t("erp.neverSeen") },
       ]}
       rowActions={row => row.isActive ? [
         { label: t("erp.rotate"), onClick: () => open({ kind: "rotate", client: row }) },
@@ -107,13 +128,13 @@ export function IntegrationClientsCard() {
           danger: true,
         })),
       ] : []} />
-    {action && <FloatingDialog open busy={busy} title={actionTitle} onClose={() => { if (!busy) setAction(undefined); }} actions={<>
-      <Button autoFocus disabled={busy} onClick={() => setAction(undefined)}>{common("actions.cancel")}</Button>
+    {action && <FloatingDialog open busy={busy} title={actionTitle} onClose={closeAction} actions={<>
+      <Button autoFocus disabled={busy} onClick={closeAction}>{common("actions.cancel")}</Button>
       <Button loading={busy} form="erp-client-action" type="submit" variant="contained" color={action.kind === "revoke" ? "error" : "primary"}>
         {actionTitle}
       </Button>
     </>}>
-      <Stack spacing={2} component="form" id="erp-client-action" onSubmit={submit}>
+      <Stack spacing={2} component="form" id="erp-client-action" onSubmit={submit} onChange={() => setDirty(true)}>
         {error && <Alert severity="error">{error}</Alert>}
         {action.kind === "create" ? <>
           <TextField required name="code" label={t("erp.code")} />
@@ -125,12 +146,23 @@ export function IntegrationClientsCard() {
         </>}
       </Stack>
     </FloatingDialog>}
-    {key && <FloatingDialog open title={t("erp.keyTitle")} onClose={() => setKey("")} actions={<>
-      <Button onClick={() => setKey("")}>{common("actions.close")}</Button>
+    {guard.confirmation}
+    {key && <FloatingDialog open title={t("erp.keyTitle")} onClose={requestCloseKey} actions={<>
+      <Button onClick={requestCloseKey}>{common("actions.close")}</Button>
       <Button variant="contained" onClick={() => void copy()}>{t("erp.copyKey")}</Button>
     </>}>
-      <Alert severity="warning">{t("erp.keyOnce")}</Alert>
-      <Typography component="code" dir="ltr" sx={{ fontFamily: monospaceFontFamily, overflowWrap: "anywhere" }}>{key}</Typography>
+      <Stack spacing={2}>
+        <Alert severity="warning">{t("erp.keyOnce")}</Alert>
+        <Typography component="code" dir="ltr" sx={{ fontFamily: monospaceFontFamily, overflowWrap: "anywhere" }}>{key}</Typography>
+        {copyError && <Alert severity="error">{t("erp.copyFailed")}</Alert>}
+        <Box role="status">{copied && <Alert severity="success" role="presentation">{t("erp.copied")}</Alert>}</Box>
+      </Stack>
     </FloatingDialog>}
+    {/* Back, another page, refresh or closing the tab would lose it too. */}
+    <DraftGuard dirty={issuing || (!!key && !copied)} title={t(issuing ? "erp.keyPendingTitle" : "erp.keyCloseTitle")}
+      message={t(issuing ? "erp.keyPendingMessage" : "erp.keyCloseMessage")}
+      confirmText={t(issuing ? "erp.keyPendingConfirm" : "erp.keyCloseConfirm")} />
+    <ConfirmationDialog open={asking} destructive title={t("erp.keyCloseTitle")} message={t("erp.keyCloseMessage")}
+      confirmText={t("erp.keyCloseConfirm")} onCancel={() => setAsking(false)} onConfirm={closeKey} />
   </Stack>;
 }

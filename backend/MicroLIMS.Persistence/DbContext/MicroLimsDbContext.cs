@@ -460,6 +460,9 @@ public class MicroLimsDbContext : Microsoft.EntityFrameworkCore.DbContext, IMicr
     public DbSet<ErpCharacteristicMapping> ErpCharacteristicMappings => Set<ErpCharacteristicMapping>();
     public DbSet<ExpectedSample> ExpectedSamples => Set<ExpectedSample>();
     public DbSet<ErpManualCorrectionTask> ErpManualCorrectionTasks => Set<ErpManualCorrectionTask>();
+    public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
+    public DbSet<SignatureRequestTarget> SignatureRequestTargets => Set<SignatureRequestTarget>();
+    public DbSet<SignatureRequestOutboxHold> SignatureRequestOutboxHolds => Set<SignatureRequestOutboxHold>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

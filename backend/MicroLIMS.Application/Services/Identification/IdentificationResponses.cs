@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using System.Linq.Expressions;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
@@ -37,6 +38,9 @@ public sealed record AttemptDto(int Id, int IsolateId, IdentificationMethod Meth
     public IReadOnlyList<IdentificationManifestation>? Signatures { get; init; }
     public string? RecordedByName { get; init; }
     public string? ChosenByName { get; init; }
+    public string? OrganismName { get; init; }
+    // The identity this attempt names, worded as the reports do: what becomes final if it is accepted.
+    public string? IdentityText { get; init; }
 
     internal static readonly Expression<Func<IdentificationAttempt, AttemptDto>> Projection = a => new AttemptDto(
         a.Id, a.IsolateId, a.Method, a.ReportedName, a.OrganismId, a.GenusOnly, a.Confidence, a.ConfidenceText,
@@ -53,13 +57,22 @@ public sealed record AttemptDto(int Id, int IsolateId, IdentificationMethod Meth
 public sealed record IdentificationManifestation(string PrintedName, DateTime SignedAtUtc, SignatureMeaning Meaning,
     uint SignedAttemptVersion, IdentificationDecision Decision)
 {
-    public string MeaningText => Helpers.ReportVocabulary.SignatureMeaning(Meaning.ToString());
+    // A requested replacement is worded as the request the Section Head signed, not as a done approval.
+    public string MeaningText => Meaning == SignatureMeaning.IdentificationReplacementRequested
+        ? ReportVocabulary.SignatureMeaning(Meaning.ToString())
+        : IdentificationSignatureComment.Sentence(Decision);
 }
 
 public sealed record IdentityReplacementContext(bool SignatureRequired, bool QaApprovalRequired, uint? SampleVersion)
 {
-    public string SignatureMeaning => Helpers.ReportVocabulary.SignatureMeaning(
-        nameof(MicroLIMS.Domain.Enums.SignatureMeaning.IdentificationConfirmed));
+    public string SignatureMeaningCode => QaApprovalRequired
+        ? nameof(Domain.Enums.SignatureMeaning.IdentificationReplacementRequested)
+        : nameof(Domain.Enums.SignatureMeaning.IdentificationConfirmed);
+
+    // The sentence for the replacement signature; this context is only used when an identity is replaced.
+    public string SignatureMeaning => QaApprovalRequired
+        ? ReportVocabulary.SignatureMeaning(nameof(Domain.Enums.SignatureMeaning.IdentificationReplacementRequested))
+        : IdentificationSignatureComment.ReplaceSentence;
 }
 
 // A QA approval of a post-decision identification change. It binds to the sample, not to one attempt,
@@ -74,10 +87,14 @@ public sealed record IsolateDetails(IsolateDto Isolate, IReadOnlyList<AttemptDto
     IdentityReplacementContext ReplacementContext)
 {
     public IReadOnlyList<QaApprovalManifestation> SampleQaApprovals { get; init; } = [];
+    // The identity replacement of this isolate waiting for QA, if any.
+    public IReadOnlyList<SignatureRequests.PendingSignatureRequest> WaitingRequests { get; init; } = [];
 }
 
 public sealed class IdentificationQueueItem
 {
+    // Signing this row would replace the isolate's final identity.
+    public bool ReplacesFinalIdentity { get; init; }
     public int SampleId { get; init; }
     public uint SampleVersion { get; init; }
     public int TestOrderId { get; init; }
@@ -88,6 +105,6 @@ public sealed class IdentificationQueueItem
     public IdentificationMethod Method { get; init; }
     public IdentificationStatus Status { get; init; }
     public string? ReportedName { get; init; }
-    public string SignatureMeaning => Helpers.ReportVocabulary.SignatureMeaning(
-        nameof(MicroLIMS.Domain.Enums.SignatureMeaning.IdentificationConfirmed));
+    public string SignatureMeaning => IdentificationSignatureComment.ConfirmSentence;
+    public string RejectSignatureMeaning => IdentificationSignatureComment.RejectSentence;
 }

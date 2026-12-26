@@ -1,15 +1,18 @@
 import { useCallback, useState } from "react";
-import { Alert, Button, MenuItem, Stack, TextField } from "@mui/material";
+import { Alert, Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { LabPage, FormDialog, PartialOutageBanner, RegisterTable } from "../../components/lab";
 import { OrganismPicker } from "../../components/OrganismPicker";
 import { SectionTitle } from "../../components/SectionTitle";
+import { StatusBadge, ToneBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../contexts/AuthContext";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
 import { PERMISSIONS } from "../../routes/routes";
 import { identificationService, type IdentificationQueueItem, type ThresholdDto } from "../../services/identificationService";
 import { getErrorMessage } from "../../utils/errorMessage";
-import { useRetentionRead } from "../retention/useRetentionRead";
+import { Freshness } from "./Freshness";
+import { loadPage, useKeptRead } from "./useKeptRead";
 import { IsolateDetail } from "./IsolateDetail";
 
 const size = 25;
@@ -37,19 +40,29 @@ export function SectionHeadQueuesPage() {
   const [minimum, setMinimum] = useState("");
   const [genus, setGenus] = useState("");
   const [organism, setOrganism] = useState<number | null>(null);
-  const loadQueue = useCallback((signal: AbortSignal) => identificationService.listQueue(page, size, signal), [page]);
+  const loadQueue = useCallback((signal: AbortSignal) => loadPage((at) => identificationService.listQueue(at, size, signal), page, size), [page]);
   const loadThresholds = useCallback((signal: AbortSignal) => configure
-    ? identificationService.listThresholds(thresholdPage, size, signal) : Promise.resolve([]), [configure, thresholdPage]);
+    ? loadPage((at) => identificationService.listThresholds(at, size, signal), thresholdPage, size)
+    : Promise.resolve({ items: [], totalCount: 0, page: 1 }),
+  [configure, thresholdPage]);
   const loadMappings = useCallback((signal: AbortSignal) => configure
-    ? identificationService.listMappings(mappingPage, size, signal) : Promise.resolve([]), [configure, mappingPage]);
-  const queue = useRetentionRead(loadQueue);
-  const thresholds = useRetentionRead(loadThresholds);
-  const mappings = useRetentionRead(loadMappings);
+    ? loadPage((at) => identificationService.listMappings(at, size, signal), mappingPage, size)
+    : Promise.resolve({ items: [], totalCount: 0, page: 1 }),
+  [configure, mappingPage]);
+  const queue = useKeptRead(loadQueue);
+  const thresholds = useKeptRead(loadThresholds);
+  const mappings = useKeptRead(loadMappings);
   const outage = [
-    ...(queue.result?.error ? [t("queueTitle")] : []),
-    ...(thresholds.result?.error ? [t("thresholds")] : []),
-    ...(mappings.result?.error ? [t("mappings")] : [])
+    ...(queue.error ? [t("queueTitle")] : []),
+    ...(thresholds.error ? [t("thresholds")] : []),
+    ...(mappings.error ? [t("mappings")] : [])
   ];
+  const initial = edit?.kind === "threshold" ? edit.row : undefined;
+  const dirty = edit?.kind === "threshold"
+    ? method !== (initial?.method ?? "ManualKit") || card !== (initial?.cardType ?? "")
+      || minimum !== (initial ? String(initial.minConfidence) : "")
+    : edit?.kind === "mapping" && (organism !== null || !!genus.trim());
+  const guard = useDiscardGuard(dirty, () => setEdit(undefined));
 
   function open(edit: Edit) {
     setEdit(edit);
@@ -79,7 +92,7 @@ export function SectionHeadQueuesPage() {
         queue.retry();
         mappings.retry();
       }
-      thresholds.retry();
+      if (edit.kind !== "mapping") thresholds.retry();
       setEdit(undefined);
     } catch (failure) {
       setError(getErrorMessage(failure, t("writeError")));
@@ -88,56 +101,67 @@ export function SectionHeadQueuesPage() {
     }
   }
 
-  function pager(index: number, count: number, setPage: (index: number) => void) {
-    return (
-      <Stack direction="row" spacing={1}>
-        <Button disabled={index === 1} onClick={() => setPage(index - 1)}>{t("previous")}</Button>
-        <Button disabled={count < size} onClick={() => setPage(index + 1)}>{t("next")}</Button>
-      </Stack>
-    );
-  }
+  // The server's total drives the pager; the rows of the last page stay while the next one is read.
+  // The footer counts from the page whose rows are shown, which is not the requested one until it has arrived.
+  const paged = (read: { data?: { totalCount: number; page: number }; retry: () => void }, index: number,
+    setPage: (index: number) => void) => ({
+    totalCount: read.data?.totalCount ?? 0, page: (read.data?.page ?? index) - 1, pageSize: size, pageSizeOptions: [size],
+    onPageChange: (next: number) => { if (next + 1 === index) read.retry(); else setPage(next + 1); }
+  });
 
   const methodLabel = (row: { method: string }) => t(`methods.${row.method}`);
-  const queueRows = queue.result?.data ?? [];
-  const thresholdRows = thresholds.result?.data ?? [];
-  const mappingRows = mappings.result?.data ?? [];
+  const thresholdName = (row: ThresholdDto) => [t(`methods.${row.method}`), row.cardType].filter(Boolean).join(", ");
   return (
     <LabPage title={t("queueTitle")}>
       <PartialOutageBanner sources={outage} onRetry={() => { queue.retry(); thresholds.retry(); mappings.retry(); }} />
       {notice && <Alert severity="success" role="status">{notice}</Alert>}
-      {!queue.result?.error && (
-        <RegisterTable tableKey="identification.queue" rows={queueRows} getRowId={(row) => row.attemptId} loading={!queue.result}
+      <Freshness read={queue} />
+      {(!queue.error || queue.data) && (
+        <RegisterTable tableKey="identification.queue" rows={queue.data?.items ?? []} getRowId={(row) => row.attemptId}
+          loading={!queue.data} label={t("queueTitle")} scrollableRegionLabel={t("queueTitle")}
+          serverPaged={paged(queue, page, setPage)}
           empty={{ title: t("queueEmpty") }} columns={[
             { key: "isolateNumber", label: t("isolateNumber"), render: (row) => (
-              <Button onClick={() => setIsolate(row)}>{row.isolateNumber}</Button>
+              <>
+                <Button disabled={!queue.fresh} onClick={() => setIsolate(row)}>{row.isolateNumber}</Button>
+                {row.replacesFinalIdentity && <ToneBadge tone="pending" label={t("replacesFinalIdentity")} />}
+              </>
             ) },
             { key: "method", label: t("method"), render: methodLabel },
             { key: "reportedName", label: t("attemptFields.reportedName") },
-            { key: "status", label: t("attemptStatus"), render: (row) => t(`statuses.${row.status}`) }
+            { key: "status", label: t("attemptStatus"), render: (row) => (
+              <StatusBadge status={row.status} label={t(`statuses.${row.status}`)} />
+            ) }
           ]} rowActions={(row) => configure && row.status === "HeldUnmapped" && row.reportedName ? [
-            { label: t("addMapping"), onClick: () => open({ kind: "mapping", row }) }
+            { label: t("addMapping"), disabled: !queue.fresh, onClick: () => open({ kind: "mapping", row }) }
           ] : []} />
       )}
-      {pager(page, queueRows.length, setPage)}
       {configure && (
         <>
-          <SectionTitle>{t("thresholds")}</SectionTitle>
-          <Button onClick={() => open({ kind: "threshold" })}>{t("addThreshold")}</Button>
-          {!thresholds.result?.error && (
-            <RegisterTable tableKey="identification.thresholds" rows={thresholdRows} getRowId={(row) => row.id} loading={!thresholds.result}
+          <Stack direction="row" useFlexGap spacing={2} sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <SectionTitle flush>{t("thresholds")}</SectionTitle>
+            <Button variant="outlined" disabled={!thresholds.fresh} onClick={() => open({ kind: "threshold" })}>{t("addThreshold")}</Button>
+          </Stack>
+          <Freshness read={thresholds} />
+          {(!thresholds.error || thresholds.data) && (
+            <RegisterTable tableKey="identification.thresholds" rows={thresholds.data?.items ?? []} getRowId={(row) => row.id}
+              loading={!thresholds.data} label={t("thresholds")} scrollableRegionLabel={t("thresholds")}
+              serverPaged={paged(thresholds, thresholdPage, setThresholdPage)}
               empty={{ title: t("noThresholds") }} columns={[
                 { key: "method", label: t("method"), render: methodLabel },
                 { key: "cardType", label: t("attemptFields.cardType") },
                 { key: "minConfidence", label: t("appliedThreshold"), numeric: true }
               ]} rowActions={(row) => [
-                { label: t("editThreshold"), onClick: () => open({ kind: "threshold", row }) },
-                { label: t("deleteThreshold"), danger: true, onClick: () => open({ kind: "delete", row }) }
+                { label: t("editThreshold"), disabled: !thresholds.fresh, onClick: () => open({ kind: "threshold", row }) },
+                { label: t("deleteThreshold"), danger: true, disabled: !thresholds.fresh, onClick: () => open({ kind: "delete", row }) }
               ]} />
           )}
-          {pager(thresholdPage, thresholdRows.length, setThresholdPage)}
           <SectionTitle>{t("mappings")}</SectionTitle>
-          {!mappings.result?.error && (
-            <RegisterTable tableKey="identification.mappings" rows={mappingRows} getRowId={(row) => row.id} loading={!mappings.result}
+          <Freshness read={mappings} />
+          {(!mappings.error || mappings.data) && (
+            <RegisterTable tableKey="identification.mappings" rows={mappings.data?.items ?? []} getRowId={(row) => row.id}
+              loading={!mappings.data} label={t("mappings")} scrollableRegionLabel={t("mappings")}
+              serverPaged={paged(mappings, mappingPage, setMappingPage)}
               empty={{ title: t("noMappings") }} columns={[
                 { key: "method", label: t("method"), render: methodLabel },
                 { key: "reportedName", label: t("attemptFields.reportedName") },
@@ -145,13 +169,13 @@ export function SectionHeadQueuesPage() {
                 { key: "genusOnly", label: t("genus") }
               ]} />
           )}
-          {pager(mappingPage, mappingRows.length, setMappingPage)}
         </>
       )}
       {edit?.kind === "threshold" && (
-        <FormDialog open title={t(edit.row ? "editThreshold" : "addThreshold")} onClose={() => setEdit(undefined)}
+        <FormDialog open title={t(edit.row ? "editThreshold" : "addThreshold")} onClose={guard.requestClose}
           onSubmit={save} submitLabel={t("save")} submitting={busy} error={error} submitDisabled={!minimum.trim()}>
           <Stack spacing={2}>
+            {edit.row && <Typography>{t("thresholdNamed", { record: thresholdName(edit.row) })}</Typography>}
             <TextField select label={t("method")} value={method} disabled={!!edit.row}
               onChange={(event) => { setMethod(event.target.value === "Vitek2" ? "Vitek2" : "ManualKit"); setCard(""); }}>
               {methods.map((value) => <MenuItem key={value} value={value}>{t(`methods.${value}`)}</MenuItem>)}
@@ -164,10 +188,11 @@ export function SectionHeadQueuesPage() {
         </FormDialog>
       )}
       {edit?.kind === "mapping" && (
-        <FormDialog open title={t("mapName", { name: edit.row.reportedName })} onClose={() => setEdit(undefined)}
+        <FormDialog open title={t("mapName", { name: edit.row.reportedName })} onClose={guard.requestClose}
           onSubmit={save} submitLabel={t("save")} submitting={busy} error={error}
           submitDisabled={(organism === null) === !genus.trim()}>
           <Stack spacing={2}>
+            <Typography>{t("isolateNamed", { number: edit.row.isolateNumber })}</Typography>
             <OrganismPicker restricted value={organism} onChange={setOrganism} label={t("organismList")} disabled={!!genus.trim()} />
             <TextField label={t("genus")} disabled={organism !== null} value={genus} onChange={(event) => setGenus(event.target.value)} />
           </Stack>
@@ -175,9 +200,16 @@ export function SectionHeadQueuesPage() {
       )}
       {edit?.kind === "delete" && (
         <ConfirmationDialog open destructive title={t("deleteThreshold")} confirmText={t("deleteThreshold")}
-          message={error ? <Alert severity="error">{error}</Alert> : t("deleteThresholdQuestion")}
+          message={(
+            <Stack spacing={1}>
+              {error && <Alert severity="error">{error}</Alert>}
+              <Typography>{t("deleteThresholdQuestion")}</Typography>
+              <Typography>{t("thresholdNamed", { record: thresholdName(edit.row) })}</Typography>
+            </Stack>
+          )}
           loading={busy} onCancel={() => setEdit(undefined)} onConfirm={() => void save()} />
       )}
+      {guard.confirmation}
       {isolate && (
         <IsolateDetail key={isolate.isolateId} id={isolate.isolateId} canRecord={canRecord}
           queueItem={isolate} onClose={() => { setIsolate(undefined); queue.retry(); }} />

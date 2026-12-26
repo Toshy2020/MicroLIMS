@@ -119,7 +119,7 @@ public sealed class IdentificationLockOrderPostgresTests(PostgresTestFixture fix
         var first = await RecordKitAsync(s, isolate.Id, name);
         var second = await RecordKitAsync(s, isolate.Id, name);
         await using (var act = _setup.Act(s.Actor))
-            await _setup.Acceptance(act).AcceptAsync(first.Id, isolate.Version, s.Actor, null);
+            await _setup.Acceptance(act).AcceptAsync(first.Id, isolate.Version, s.Actor);
 
         int sampleId;
         uint version;
@@ -129,7 +129,13 @@ public sealed class IdentificationLockOrderPostgresTests(PostgresTestFixture fix
             version = await read.Set<Isolate>().AsNoTracking().Where(i => i.Id == isolate.Id).Select(i => i.Version).SingleAsync();
         }
 
-        await RunOverlapAsync(s, db => _setup.Acceptance(db).AcceptAsync(second.Id, version, s.Actor, null),
+        AttemptDto chosen;
+        await using (var act = _setup.Act(s.Actor))
+            chosen = await _setup.Acceptance(act).ChooseAsync(second.Id, version,
+                new(IdentificationChoice.Accept, "Proposed as the new identity", null), s.Actor);
+
+        await RunOverlapAsync(s, db => _setup.Acceptance(db).ConfirmAsync(chosen.Id, version,
+                new(true, IdentificationPostgresSetup.Password, "Newer evidence", chosen.Version, null), head),
             "SELECT 1 FROM \"Samples\" WHERE \"Id\" = @id FOR UPDATE", sampleId,
             "SELECT 1 FROM \"TestOrders\" WHERE \"Id\" = @id FOR NO KEY UPDATE", s.Order);
 
@@ -157,7 +163,7 @@ public sealed class IdentificationLockOrderPostgresTests(PostgresTestFixture fix
         await using (var read = fixture.CreateDbContext())
             sampleId = await read.TestOrders.AsNoTracking().Where(o => o.Id == s.Order).Select(o => o.SampleId).SingleAsync();
 
-        await RunOverlapAsync(s, db => _setup.Acceptance(db).AcceptAsync(first.Id, isolate.Version, s.Actor, null),
+        await RunOverlapAsync(s, db => _setup.Acceptance(db).AcceptAsync(first.Id, isolate.Version, s.Actor),
             "SELECT 1 FROM \"TestOrders\" WHERE \"Id\" = @id FOR UPDATE", s.Order,
             "SELECT 1 FROM \"Samples\" WHERE \"Id\" = @id FOR NO KEY UPDATE", sampleId);
 

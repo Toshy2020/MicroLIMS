@@ -17,7 +17,9 @@ export const MY_WORK_TARGET_TYPES = [
   "equipment-task",
   "competency-qualification",
   "StabilityPull",
-  "Identification"
+  "Identification",
+  "identification-queue",
+  "signature-request"
 ] as const;
 
 export type MyWorkTargetType = (typeof MY_WORK_TARGET_TYPES)[number];
@@ -33,6 +35,7 @@ export interface MyWorkTarget {
   mediaId?: number;
   stabilityProtocolId?: number;
   stabilityPullId?: number;
+  signatureRequestId?: number;
 }
 
 export interface MyWorkItem {

@@ -265,6 +265,9 @@ Shared adoption of `PageHeader` (17 custom headers) and `EntityPicker` happens i
 | G106 seen in W5-3.3a: `RegisterTable` hides its page buttons while a page loads (`registerDerived.ts`), so on every server-paged register keyboard focus is lost after each page change. Fix in the shared table, not per screen. |
 | G107 seen in W5-3.3a: the capability colours (1.33 / 1.0, also CONF-182) and the 95 % compliance colour in Compare are decided in the browser; "Analyze selected" silently uses the first selected record; the media and strain detail windows still use fixed colours; `SCREENSHOT_PLAN.md` SS-341 describes the old overview (closing batch). |
 | G108 (seen in W5-3.3b): FIXED 2026-12-25. The workflow profile history shows the signer as named when signing, the UTC time and the meaning, apart from the creator. Open: the profile overview loader has no newest-answer guard. |
+| G109 (seen in W5-3.4c): **DONE 2026-12-25**, approved by the user, backend, local only. Recording or closing a finding advances the version of a review in progress, so a signature window opened before it is refused (409). Also closed: a finding saved at the same moment as the signature could enter a review signed as "no findings". No migration. |
+| G110 seen in W5-3.4c: My Work asks the server once per row whether Take/Release is allowed (up to 50 calls per group); some task types open the general list and not the record; the review history window covers the review record, not its findings. |
+| G111 seen in the review of G109 (older): when two users close the same finding, or mark the same entry, at the same moment, the second one gets a general server error instead of a clear message; the data stays correct. |
 
 ## 7. Risks specific to this split
 

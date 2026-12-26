@@ -42,11 +42,14 @@ independent reviewer.
 
 2. Start a review for the record or period.
 
-3. Inspect the selected entries and record findings.
+3. Select an entry number to see its old and new values.
+   Use **Mark as finding** there or in the table.
 
-4. Write the conclusion.
+4. Select **Sign review**. Check the review details and
+   the notice about findings that are still open.
 
-5. Sign from the same account that started the review.
+5. Write the conclusion and sign from the same account
+   that started the review.
 
 **The system checks:** `Audit.View` controls reading and
 `Audit.Review` controls review actions. The service can

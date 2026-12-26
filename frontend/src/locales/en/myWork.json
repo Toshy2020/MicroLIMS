@@ -19,7 +19,9 @@
   "empty": {
     "title": "Nothing waiting for you",
     "description": "All assigned tests, reviews, and tasks are up to date.",
-    "goDashboard": "Go to Dashboard"
+    "goDashboard": "Go to Dashboard",
+    "labTitle": "Nothing waiting for you in this laboratory",
+    "labDescription": "There is no work for you in {{lab}}."
   },
   "noMatches": {
     "title": "No matching work items",
@@ -71,6 +73,47 @@
       "competency": "Competency qualifications",
       "StabilityPull": "Stability pulls",
       "Identification": "Identification"
+    },
+    "shownOf": "{{shown}} of {{total}} shown",
+    "openLab": {
+      "MICRO": "Open Microbiology workspace",
+      "FP": "Open Physicochemical workspace"
     }
+  },
+  "lastUpdated": "Last updated {{time}}",
+  "refreshDone": "List updated.",
+  "stale": "The list may be out of date. Last successful update: {{time}}.",
+  "truncatedNote": "Some groups have more rows than are shown. Overdue, Now, Today and the search cover the loaded rows only (first {{cap}} per group).",
+  "queueLabel": "Work items",
+  "tabs": {
+    "label": "Laboratory",
+    "all": "All",
+    "MICRO": "Microbiology",
+    "FP": "Physicochemical"
+  },
+  "queueEmpty": {
+    "title": "No items in the work queue",
+    "tasks": "SAP correction tasks are listed below.",
+    "failed": "SAP correction tasks could not be checked. See below.",
+    "unknown": "Checking SAP correction tasks..."
+  },
+  "sources": {
+    "approval": "Approvals",
+    "assignedTests": "Assigned tests",
+    "availableTests": "Available tests",
+    "competency": "Competency",
+    "documents": "Documents",
+    "equipment": "Equipment",
+    "Identification": "Identification",
+    "incubations": "Incubations",
+    "materials": "Media, solutions and strains",
+    "returnedTests": "Returned tests",
+    "review": "Reviews",
+    "StabilityPull": "Stability pulls",
+    "unassignedTests": "Unassigned tests"
+  },
+  "partialEmpty": {
+    "title": "Some work could not be loaded",
+    "description": "The list may be incomplete. Retry from the warning above."
   }
 }

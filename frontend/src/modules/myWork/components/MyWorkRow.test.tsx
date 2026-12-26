@@ -75,7 +75,7 @@ describe("MyWorkRow", () => {
     expect(dueEl.textContent).toMatch(/EET|GMT|UTC/i);
   });
 
-  it("renders a locked row as plain text (not a link) with lock reason and aria-disabled", () => {
+  it("renders a locked row as plain text (not a link) with lock reason, said in text", () => {
     renderRow(
       makeItem({
         locked: true,
@@ -85,7 +85,8 @@ describe("MyWorkRow", () => {
 
     expect(screen.queryByRole("link")).toBeNull();
     const row = screen.getByTestId("my-work-row-test-10");
-    expect(row.getAttribute("aria-disabled")).toBe("true");
+    expect(row.getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByText("Locked")).toBeTruthy();
     expect(screen.getByText("Segregation of duties: you recorded a test on this sample.")).toBeTruthy();
   });
 

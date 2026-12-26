@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
-  Alert, Box, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TablePagination, TableRow, TextField, Tooltip, Typography, useTheme
+  Alert, Box, Button, LinearProgress, Paper, Stack, Typography, useMediaQuery, useTheme
 } from "@mui/material";
 import ArrowBackOutlinedIcon from "@mui/icons-material/ArrowBackOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import axios from "axios";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { EmptyState, FormDialog, LabPage, RegisterTable, type RegisterColumn } from "../../components/lab";
+import { EmptyState, LabPage, RegisterTable, type RegisterColumn } from "../../components/lab";
 import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { SectionTitle } from "../../components/SectionTitle";
-import { SignatureDialog } from "../../components/SignatureDialog";
+import { SignatureDialog, type SignatureDetails } from "../../components/SignatureDialog";
+import { AuditHistoryDialog } from "../../components/AuditHistoryDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { StatusBadge } from "../../components/StatusBadge";
 import { TableSkeleton } from "../../components/TableSkeleton";
+import { AuditEventDrawer } from "../auditSearch/components/AuditEventDrawer";
+import { CloseFindingDialog } from "./CloseFindingDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { APP_ROUTES, PERMISSIONS } from "../../routes/routes";
 import {
@@ -23,23 +26,59 @@ import {
   type AuditTrailReviewDto,
   type AuditTrailReviewFindingDto
 } from "../../services/auditTrailReviewService";
-import { tableHeadSx } from "../../theme";
 import { monospaceFontFamily } from "../../theme/palette";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import type { AuditLogItem } from "../auditSearch/types/auditTypes";
 import { RaiseDeviationButton } from "../quality/components/RaiseDeviationButton";
 import { FindingDialog } from "./FindingDialog";
-import { formatDateTimeWithZone, formatReviewScope } from "./formatAuditDate";
+import { formatReviewScope } from "./formatAuditDate";
 import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { i18n, useTranslation } from "../../i18n";
 
 const tl = (key: string): string => i18n.t(key, { ns: "auditReview" });
 
+// What the open signature window shows and sends: taken once, when it opens.
+interface SigningSnapshot {
+  reviewId: number;
+  version: number;
+  details: SignatureDetails;
+}
+
+interface EntriesPage {
+  items: AuditLogItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+function focusPageHeading() {
+  const heading = document.querySelector<HTMLElement>("h1");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus();
+}
+
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap"
+} as const;
 
 const ENTRIES_PAGE_SIZE_OPTIONS = [25, 50, 100];
 const MAX_COMMENT_LENGTH = 2000;
 
+// Keyed by the review, so nothing typed, open or loaded carries over to another one.
 export function AuditTrailReviewDetailPage() {
+  const { id } = useParams();
+  return <ReviewDetail key={id} />;
+}
+
+function ReviewDetail() {
   const { t } = useTranslation("auditReview");
   const { id } = useParams<{ id: string }>();
   const reviewId = Number(id);
@@ -55,10 +94,9 @@ export function AuditTrailReviewDetailPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   useBreadcrumb(review?.title ?? (reviewError ? t("detail.unavailable") : null));
 
-  const [entries, setEntries] = useState<AuditLogItem[]>([]);
-  const [entriesTotalCount, setEntriesTotalCount] = useState(0);
-  const [entriesPage, setEntriesPage] = useState(1);
-  const [entriesPageSize, setEntriesPageSize] = useState(25);
+  // The request, and the page on screen: the old rows stay until the new ones arrive.
+  const [entriesRequest, setEntriesRequest] = useState({ page: 1, pageSize: 25 });
+  const [entriesData, setEntriesData] = useState<EntriesPage>({ items: [], totalCount: 0, page: 1, pageSize: 25 });
   const [entriesLoading, setEntriesLoading] = useState(true);
   const [entriesError, setEntriesError] = useState<string | null>(null);
 
@@ -68,15 +106,29 @@ export function AuditTrailReviewDetailPage() {
 
   const [findingEntry, setFindingEntry] = useState<AuditLogItem | null>(null);
   const [closingFinding, setClosingFinding] = useState<AuditTrailReviewFindingDto | null>(null);
-  const [closeComment, setCloseComment] = useState("");
-  const [closeFieldError, setCloseFieldError] = useState<string | null>(null);
-  const [closeSubmitError, setCloseSubmitError] = useState<string | null>(null);
-  const [closingSubmitting, setClosingSubmitting] = useState(false);
+  // The entry stays while the panel closes, so focus can return to the button that opened it.
+  const [panel, setPanel] = useState<{ entry: AuditLogItem | null; open: boolean }>({ entry: null, open: false });
+  const [historyTarget, setHistoryTarget] = useState<{ entityName: string; entityId: string | number } | null>(null);
 
-  const [signingOpen, setSigningOpen] = useState(false);
-  const meaning = useSignatureMeaning(signingOpen ? "AuditTrailReviewed" : null);
+  const [signing, setSigning] = useState<SigningSnapshot | null>(null);
+  const [preparingSign, setPreparingSign] = useState(false);
+  const [signError, setSignError] = useState<string | null>(null);
+  const conflictReloadRef = useRef<HTMLButtonElement | null>(null);
+  const focusHeadingRef = useRef(false);
+  // Counts the page's own reloads, so an older signing re-read never replaces a newer answer.
+  const reloadCountRef = useRef(0);
+  const [signedMeanwhile, setSignedMeanwhile] = useState(false);
+  // Turned on for one render to ask for the signature meaning again after a failure.
+  const [meaningRetry, setMeaningRetry] = useState(false);
+  const meaning = useSignatureMeaning(signing && !meaningRetry ? "AuditTrailReviewed" : null);
+  useEffect(() => {
+    if (meaningRetry) setMeaningRetry(false);
+  }, [meaningRetry]);
   const [conclusion, setConclusion] = useState("");
+  const [conflict, setConflict] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const narrowEntries = useMediaQuery(theme.breakpoints.down("lg"));
 
   const reloadReview = useCallback(() => setReloadReviewTick((n) => n + 1), []);
   const reloadEntries = useCallback(() => setReloadEntriesTick((n) => n + 1), []);
@@ -89,6 +141,7 @@ export function AuditTrailReviewDetailPage() {
     }
 
     const controller = new AbortController();
+    reloadCountRef.current += 1;
     setReviewLoading(true);
     setReviewError(null);
 
@@ -101,7 +154,6 @@ export function AuditTrailReviewDetailPage() {
         if (axios.isCancel(err) || (err instanceof DOMException && err.name === "AbortError")) return;
         const msg = serverMessage(err) ?? getErrorMessage(err, tl("detail.loadError"));
         setReviewError(msg);
-        toast.error(msg);
       })
       .finally(() => {
         if (!controller.signal.aborted) setReviewLoading(false);
@@ -121,23 +173,20 @@ export function AuditTrailReviewDetailPage() {
     setEntriesError(null);
 
     auditTrailReviewService
-      .getEntries(reviewId, entriesPage, entriesPageSize, controller.signal)
+      .getEntries(reviewId, entriesRequest.page, entriesRequest.pageSize, controller.signal)
       .then((res) => {
-        setEntries(res.items);
-        setEntriesTotalCount(res.totalCount);
+        setEntriesData({ items: res.items, totalCount: res.totalCount, ...entriesRequest });
       })
       .catch((err: unknown) => {
         if (axios.isCancel(err) || (err instanceof DOMException && err.name === "AbortError")) return;
-        const msg = serverMessage(err) ?? getErrorMessage(err, tl("detail.entriesError"));
-        setEntriesError(msg);
-        toast.error(msg);
+        setEntriesError(serverMessage(err) ?? getErrorMessage(err, tl("detail.entriesError")));
       })
       .finally(() => {
         if (!controller.signal.aborted) setEntriesLoading(false);
       });
 
     return () => controller.abort();
-  }, [reviewId, entriesPage, entriesPageSize, reloadEntriesTick]);
+  }, [reviewId, entriesRequest, reloadEntriesTick]);
 
   const findingsByAuditLogId = useMemo(() => {
     const map = new Map<number, AuditTrailReviewFindingDto>();
@@ -148,7 +197,7 @@ export function AuditTrailReviewDetailPage() {
   }, [review]);
 
   const isSigned = review?.status === "Signed";
-  const isStarter = review ? (userId === null || review.startedByUserId === userId) : false;
+  const isStarter = review ? userId !== null && review.startedByUserId === userId : false;
   const canSign = Boolean(review && canReview && !isSigned && isStarter);
 
   const handleAddFinding = async (note: string) => {
@@ -163,175 +212,329 @@ export function AuditTrailReviewDetailPage() {
     reloadReview();
   };
 
-  const handleCloseFinding = async () => {
+  const handleCloseFinding = async (comment: string) => {
     if (!closingFinding) return;
-    setCloseSubmitError(null);
-    const trimmed = closeComment.trim();
-    if (!trimmed) {
-      setCloseFieldError(t("detail.closeCommentRequired"));
-      return;
-    }
-    if (trimmed.length > MAX_COMMENT_LENGTH) {
-      setCloseFieldError(t("detail.closeCommentTooLong", { max: MAX_COMMENT_LENGTH }));
-      return;
-    }
-    setCloseFieldError(null);
-    setClosingSubmitting(true);
+    await auditTrailReviewService.closeFinding(closingFinding.id, { comment });
+    toast.success(t("detail.findingClosed"));
+    setStatusMessage(t("detail.findingClosedStatus", { id: closingFinding.id }));
+    setClosingFinding(null);
+    reloadReview();
+  };
+
+  // Findings do not change the version, so what the signer is shown is read again at this moment.
+  const openSigning = async () => {
+    if (!review || preparingSign) return;
+    setPreparingSign(true);
+    setSignError(null);
+    const reloads = reloadCountRef.current;
     try {
-      await auditTrailReviewService.closeFinding(closingFinding.id, { comment: trimmed });
-      toast.success(t("detail.findingClosed"));
-      setStatusMessage(t("detail.findingClosedStatus", { id: closingFinding.id }));
-      setClosingFinding(null);
-      setCloseComment("");
-      reloadReview();
+      const fresh = await auditTrailReviewService.get(review.id);
+      if (reloads !== reloadCountRef.current) return;
+      setReview(fresh);
+      if (fresh.status !== "Signed") showSigning(fresh);
+      else setSignedMeanwhile(true);
     } catch (err: unknown) {
-      setCloseSubmitError(serverMessage(err) ?? getErrorMessage(err, t("detail.closeError")));
+      setSignError(serverMessage(err) ?? getErrorMessage(err, t("detail.loadError")));
     } finally {
-      setClosingSubmitting(false);
+      setPreparingSign(false);
     }
   };
 
+  const showSigning = (review: AuditTrailReviewDto) => {
+    const open = review.findings.filter((f) => f.status === "Open");
+    setSigning({
+      reviewId: review.id,
+      version: review.version,
+      details: {
+        twoColumns: true,
+        facts: [
+          { label: t("detail.signReviewFact"), value: `ATR-${review.id} · ${review.title}` },
+          {
+            label: t("common.scope"),
+            value: formatReviewScope(review.scopeKind, review.scopeEntityName, review.scopeRecordId, t)
+          },
+          {
+            label: t("detail.periodUtc"),
+            value: `${formatUtcDateTime(review.periodFromUtc)} – ${formatUtcDateTime(review.periodToUtc)}`
+          },
+          {
+            label: t("detail.entriesInScope"),
+            value: t("detail.entriesWithCutoff", { entries: review.entryCount, cutoff: review.cutoffAuditLogId })
+          },
+          {
+            label: t("common.findings"),
+            value: t("detail.findingsSummary", { total: review.findings.length, open: open.length })
+          }
+        ],
+        warning: open.length
+          ? t("detail.openFindingsWarning", {
+              count: open.length,
+              list: open.map((f) => t("detail.openFindingItem", { id: f.id, entry: f.auditLogId })).join(", ")
+            })
+          : undefined
+      }
+    });
+  };
+
   const handleSign = async (password: string) => {
-    if (!review) return;
+    if (!signing) return;
     const trimmedConclusion = conclusion.trim();
     if (trimmedConclusion.length > MAX_COMMENT_LENGTH) {
       throw { response: { data: { message: t("detail.conclusionTooLong", { max: MAX_COMMENT_LENGTH }) } } };
     }
-    const signed = await auditTrailReviewService.sign(
-      review.id,
-      { password, conclusion: trimmedConclusion },
-      review.version
-    );
+    let signed: AuditTrailReviewDto;
+    try {
+      signed = await auditTrailReviewService.sign(
+        signing.reviewId,
+        { password, conclusion: trimmedConclusion },
+        signing.version
+      );
+    } catch (err: unknown) {
+      if ((err as { response?: { status?: number } } | null)?.response?.status !== 409) throw err;
+      // The window shows the old version: close it, keep the conclusion and offer a reload on the page.
+      setConflict(serverMessage(err) ?? t("detail.conflict"));
+      setSigning(null);
+      return;
+    }
     setReview(signed);
-    setSigningOpen(false);
+    setSigning(null);
     setConclusion("");
     toast.success(t("detail.signed"));
     setStatusMessage(t("detail.signed"));
   };
 
+  // The Sign button is gone with the signature already made.
+  useEffect(() => {
+    if (signedMeanwhile) focusPageHeading();
+  }, [signedMeanwhile]);
+
+  useEffect(() => {
+    if (conflict) conflictReloadRef.current?.focus();
+  }, [conflict]);
+
+  // Reload removes its own button: focus goes to the page heading once the review is back.
+  useEffect(() => {
+    if (!focusHeadingRef.current || reviewLoading) return;
+    focusHeadingRef.current = false;
+    focusPageHeading();
+  }, [reviewLoading]);
+
+  const reloadAfterConflict = () => {
+    focusHeadingRef.current = true;
+    setConflict(null);
+    reloadReview();
+    reloadEntries();
+  };
+
   const handleExportPdf = async () => {
     if (!review) return;
     setExportingPdf(true);
+    setExportError(null);
     try {
       await auditTrailReviewService.exportPdf(review.id);
     } catch (err: unknown) {
-      toast.error(serverMessage(err) ?? getErrorMessage(err, t("detail.exportError")));
+      setExportError(serverMessage(err) ?? getErrorMessage(err, t("detail.exportError")));
     } finally {
       setExportingPdf(false);
     }
   };
 
-  const entryColumns: RegisterColumn<AuditLogItem>[] = [
+  const mono = { fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" };
+  const canMark = canReview && !isSigned;
+  const markButton = (entry: AuditLogItem) => (
+    <Button
+      size="small"
+      variant="outlined"
+      disabled={preparingSign || findingsByAuditLogId.has(entry.id)}
+      sx={{ whiteSpace: "nowrap" }}
+      aria-label={t("detail.markFindingAria", { id: entry.id })}
+      onClick={() => setFindingEntry(entry)}
+    >
+      {t("detail.markFinding")}
+    </Button>
+  );
+  const findingBadge = (entry: AuditLogItem) => {
+    const existing = findingsByAuditLogId.get(entry.id);
+    return existing ? <StatusBadge status={existing.status} /> : null;
+  };
+
+  const idColumn: RegisterColumn<AuditLogItem> = {
+    key: "id",
+    label: t("common.entryId"),
+    numeric: true,
+    nowrap: true,
+    render: (row) => (
+      <Button
+        size="small"
+        variant="text"
+        sx={{ ...mono, minWidth: 24 }}
+        aria-label={t("detail.openEntryAria", { id: row.id })}
+        aria-haspopup="dialog"
+        onClick={() => setPanel({ entry: row, open: true })}
+      >
+        #{row.id}
+      </Button>
+    )
+  };
+  const time = (row: AuditLogItem) => (
+    <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+      {formatUtcDateTime(row.timestamp)}
+    </Typography>
+  );
+  const who = (row: AuditLogItem) => (
+    <Box>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.userName}</Typography>
+      {row.userUsername && (
+        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: monospaceFontFamily }}>
+          {row.userUsername}
+        </Typography>
+      )}
+    </Box>
+  );
+  const record = (row: AuditLogItem) => (
+    <Box sx={{ overflowWrap: "anywhere" }}>
+      <Typography variant="body2">{row.entityName}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: monospaceFontFamily }}>
+        {row.entityId}
+      </Typography>
+    </Box>
+  );
+  const reasonColumn: RegisterColumn<AuditLogItem> = {
+    key: "reason",
+    label: t("detail.reason"),
+    render: (row) => (
+      <Typography variant="body2" sx={{ minWidth: 100, maxWidth: 320, overflowWrap: "anywhere" }}>
+        {row.reason ?? "—"}
+      </Typography>
+    )
+  };
+  // Below the wide layout, related values share a cell so the finding and its action stay in view.
+  const entryColumns: RegisterColumn<AuditLogItem>[] = narrowEntries
+    ? [
+        idColumn,
+        { key: "timestamp", label: t("detail.whenWho"), render: (row) => <>{time(row)}{who(row)}</> },
+        {
+          key: "entityName",
+          label: t("detail.recordActionReason"),
+          render: (row) => (
+            <>
+              {record(row)}
+              <Typography variant="body2">{row.action}</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                {row.reason ?? "—"}
+              </Typography>
+            </>
+          )
+        },
+        {
+          key: "finding",
+          label: t("detail.finding"),
+          render: (row) => (
+            <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+              {findingBadge(row) ?? (canMark ? null : "—")}
+              {canMark && markButton(row)}
+            </Stack>
+          )
+        }
+      ]
+    : [
+        idColumn,
+        { key: "timestamp", label: t("detail.timestamp"), render: time },
+        { key: "userName", label: t("detail.user"), render: who },
+        { key: "entityName", label: t("detail.record"), render: record },
+        { key: "action", label: t("detail.action"), nowrap: true },
+        reasonColumn,
+        { key: "finding", label: t("detail.finding"), render: (row) => findingBadge(row) ?? "—" },
+        ...(canMark
+          ? [{ key: "actions", label: t("common.actions"), align: "right" as const, render: markButton }]
+          : [])
+      ];
+
+  const userLabel = (name: string | null, id: number | null) => name ?? t("common.userNum", { id });
+  const findingColumns: RegisterColumn<AuditTrailReviewFindingDto>[] = [
     {
-      key: "id",
+      key: "auditLogId",
       label: t("common.entryId"),
       numeric: true,
       nowrap: true,
-      render: (row) => (
-        <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" }}>
-          #{row.id}
-        </Typography>
+      render: (f) => <Box component="span" sx={mono}>#{f.auditLogId}</Box>
+    },
+    {
+      key: "note",
+      label: t("detail.note"),
+      render: (f) => (
+        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{f.note}</Typography>
       )
     },
     {
-      key: "timestamp",
-      label: t("detail.timestamp"),
-      nowrap: true,
-      render: (row) => (
-        <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-          {formatDateTimeWithZone(row.timestamp)}
-        </Typography>
-      )
-    },
-    {
-      key: "userName",
-      label: t("detail.user"),
-      render: (row) => (
-        <Box>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.userName}</Typography>
-          {row.userUsername && (
-            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: monospaceFontFamily }}>
-              {row.userUsername}
-            </Typography>
-          )}
+      key: "recordedByName",
+      label: t("detail.recordedBy"),
+      render: (f) => (
+        <Box sx={{ fontVariantNumeric: "tabular-nums" }}>
+          <Typography variant="body2">{userLabel(f.recordedByName, f.recordedByUserId)}</Typography>
+          <Typography variant="caption" color="text.secondary">{formatUtcDateTime(f.recordedAtUtc)}</Typography>
         </Box>
       )
     },
+    { key: "status", label: t("common.status"), render: (f) => <StatusBadge status={f.status} /> },
     {
-      key: "entityName",
-      label: t("detail.record"),
-      render: (row) => (
-        <Box>
-          <Typography variant="body2">{row.entityName}</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: monospaceFontFamily }}>
-            {row.entityId}
-          </Typography>
-        </Box>
-      )
-    },
-    {
-      key: "action",
-      label: t("detail.action"),
-      nowrap: true
-    },
-    {
-      key: "reason",
-      label: t("detail.reason"),
-      render: (row) => {
-        const text = row.reason ?? "—";
-        return (
-          <Tooltip title={text}>
-            <Typography
-              variant="body2"
-              sx={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            >
-              {text}
+      key: "closedComment",
+      label: t("detail.closure"),
+      render: (f) =>
+        f.status === "Closed" ? (
+          <Box sx={{ fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>
+            <Typography variant="body2">{f.closedComment ?? "—"}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {userLabel(f.closedByName, f.closedByUserId)} · {formatUtcDateTime(f.closedAtUtc)}
             </Typography>
-          </Tooltip>
-        );
-      }
+          </Box>
+        ) : (
+          "—"
+        )
     },
-    {
-      key: "finding",
-      label: t("detail.finding"),
-      render: (row) => {
-        const existing = findingsByAuditLogId.get(row.id);
-        return existing ? <StatusBadge status={existing.status} /> : "—";
-      }
-    },
-    ...(canReview && !isSigned
+    ...((canReview && !isSigned) || canRaiseDeviation
       ? [
           {
             key: "actions",
             label: t("common.actions"),
             align: "right" as const,
-            render: (row: AuditLogItem) => {
-              const alreadyMarked = findingsByAuditLogId.has(row.id);
-              return (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={alreadyMarked}
-                  aria-label={t("detail.markFindingAria", { id: row.id })}
-                  onClick={() => setFindingEntry(row)}
-                >
-                  {t("detail.markFinding")}
-                </Button>
-              );
-            }
+            render: (f: AuditTrailReviewFindingDto) => (
+              <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
+                {canRaiseDeviation && (
+                  <RaiseDeviationButton
+                    sourceKind="auditFinding"
+                    sourceId={f.id}
+                    sourceVersion={f.version}
+                    initialTitle={t("detail.raiseDeviationTitle", { id: f.id })}
+                    initialDescription={f.note}
+                    ariaLabel={t("detail.raiseDeviationAria", { id: f.id })}
+                    onRaised={(deviation) => navigate(APP_ROUTES.QUALITY_DETAIL(deviation.id))}
+                  />
+                )}
+                {canReview && !isSigned && f.status === "Open" && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label={t("detail.closeFindingAria", { id: f.id })}
+                    disabled={preparingSign}
+                    onClick={() => setClosingFinding(f)}
+                  >
+                    {t("detail.closeFinding")}
+                  </Button>
+                )}
+              </Stack>
+            )
           }
         ]
       : [])
   ];
-
-  const showServerPagination = entriesTotalCount > 25 && entries.length <= 25;
 
   return (
     <LabPage
       title={review ? review.title : t("detail.title")}
       subtitle={
         review
-          ? t("detail.startedBy", { name: review.startedByName ?? t("common.userNum", { id: review.startedByUserId }), time: formatDateTimeWithZone(review.startedAtUtc) })
+          ? t("detail.startedBy", { name: review.startedByName ?? t("common.userNum", { id: review.startedByUserId }), time: formatUtcDateTime(review.startedAtUtc) })
           : undefined
       }
       actions={
@@ -347,6 +550,15 @@ export function AuditTrailReviewDetailPage() {
           {review && (
             <Button
               variant="outlined"
+              startIcon={<HistoryOutlinedIcon />}
+              onClick={() => setHistoryTarget({ entityName: "AuditTrailReview", entityId: review.id })}
+            >
+              {t("detail.history")}
+            </Button>
+          )}
+          {review && (
+            <Button
+              variant="outlined"
               startIcon={<PictureAsPdfOutlinedIcon />}
               disabled={exportingPdf}
               onClick={() => void handleExportPdf()}
@@ -358,7 +570,10 @@ export function AuditTrailReviewDetailPage() {
             <Button
               variant="contained"
               startIcon={<VerifiedUserOutlinedIcon />}
-              onClick={() => setSigningOpen(true)}
+              onClick={() => void openSigning()}
+              disabled={reviewLoading || conflict !== null || reviewError !== null}
+              aria-busy={preparingSign || undefined}
+              aria-disabled={preparingSign || undefined}
             >
               {t("detail.signReview")}
             </Button>
@@ -366,10 +581,18 @@ export function AuditTrailReviewDetailPage() {
         </Stack>
       }
     >
-      <Box role="status" aria-live="polite" sx={{ position: "absolute", left: -9999 }}>
+      <Box role="status" aria-live="polite" sx={visuallyHidden}>
         {statusMessage}
       </Box>
 
+      {conflict && (
+        <Alert severity="error" action={<Button ref={conflictReloadRef} color="inherit" size="small" onClick={reloadAfterConflict}>{t("detail.reload")}</Button>}>
+          {conflict}
+        </Alert>
+      )}
+      {signedMeanwhile && <Alert severity="info" role="status">{t("detail.signedMeanwhile")}</Alert>}
+      {signError && <Alert severity="error" onClose={() => setSignError(null)}>{signError}</Alert>}
+      {exportError && <Alert severity="error" onClose={() => setExportError(null)}>{exportError}</Alert>}
       {reviewError && <LoadErrorAlert message={reviewError} onRetry={reloadReview} />}
       {reviewLoading && !review && <TableSkeleton rows={4} cols={4} />}
 
@@ -400,7 +623,7 @@ export function AuditTrailReviewDetailPage() {
             <Box
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
+                gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)", lg: "repeat(5, 1fr)" },
                 gap: 2
               }}
             >
@@ -419,7 +642,7 @@ export function AuditTrailReviewDetailPage() {
               <Box>
                 <Typography variant="caption" color="text.secondary">{t("common.period")}</Typography>
                 <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                  {formatDateTimeWithZone(review.periodFromUtc)} – {formatDateTimeWithZone(review.periodToUtc)}
+                  {formatUtcDateTime(review.periodFromUtc)} – {formatUtcDateTime(review.periodToUtc)}
                 </Typography>
               </Box>
               <Box>
@@ -429,6 +652,15 @@ export function AuditTrailReviewDetailPage() {
                   sx={{ fontWeight: 600, fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" }}
                 >
                   #{review.cutoffAuditLogId}
+                </Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary">{t("common.findings")}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                  {t("detail.findingsSummary", {
+                    total: review.findings.length,
+                    open: review.findings.filter((f) => f.status === "Open").length
+                  })}
                 </Typography>
               </Box>
               <Box>
@@ -492,7 +724,7 @@ export function AuditTrailReviewDetailPage() {
                 <Box>
                   <Typography variant="caption" color="text.secondary">{t("detail.signedAt")}</Typography>
                   <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                    {formatDateTimeWithZone(review.signedAtUtc)}
+                    {formatUtcDateTime(review.signedAtUtc)}
                   </Typography>
                 </Box>
                 <Box>
@@ -512,31 +744,34 @@ export function AuditTrailReviewDetailPage() {
           <Box>
             <SectionTitle>{t("detail.entriesHeading")}</SectionTitle>
             {entriesError && <LoadErrorAlert message={entriesError} onRetry={reloadEntries} sx={{ mb: 1.5 }} />}
-            <RegisterTable
-              columns={entryColumns}
-              rows={entries}
-              getRowId={(r) => r.id}
-              loading={entriesLoading}
-              pageSize={25}
-              empty={{
-                title: t("detail.noEntriesTitle"),
-                description: t("detail.noEntriesDescription")
-              }}
-            />
-            {!entriesLoading && showServerPagination && (
-              <TablePagination
-                component="div"
-                count={entriesTotalCount}
-                page={entriesPage - 1}
-                onPageChange={(_, nextPage) => setEntriesPage(nextPage + 1)}
-                rowsPerPage={entriesPageSize}
-                rowsPerPageOptions={ENTRIES_PAGE_SIZE_OPTIONS}
-                onRowsPerPageChange={(e) => {
-                  setEntriesPageSize(Number(e.target.value));
-                  setEntriesPage(1);
+            <Box aria-busy={entriesLoading || undefined}>
+              {entriesLoading && entriesData.items.length > 0 && <LinearProgress aria-hidden />}
+              <RegisterTable
+                columns={entryColumns}
+                rows={entriesData.items}
+                getRowId={(r) => r.id}
+                label={t("detail.entriesHeading")}
+                loading={entriesLoading && entriesData.items.length === 0}
+                serverPaged={{
+                  totalCount: entriesData.totalCount,
+                  page: entriesData.page - 1,
+                  pageSize: entriesData.pageSize,
+                  pageSizeOptions: ENTRIES_PAGE_SIZE_OPTIONS,
+                  // The footer describes the rows on screen; a step is taken from the latest request.
+                  onPageChange: (next) => {
+                    const base = entriesLoading ? entriesRequest : entriesData;
+                    const step = next - (entriesData.page - 1);
+                    const last = Math.max(1, Math.ceil(entriesData.totalCount / base.pageSize));
+                    setEntriesRequest({ page: Math.min(last, Math.max(1, base.page + step)), pageSize: base.pageSize });
+                  },
+                  onPageSizeChange: (pageSize) => setEntriesRequest({ page: 1, pageSize })
+                }}
+                empty={{
+                  title: t("detail.noEntriesTitle"),
+                  description: t("detail.noEntriesDescription")
                 }}
               />
-            )}
+            </Box>
           </Box>
 
           <Box>
@@ -545,102 +780,46 @@ export function AuditTrailReviewDetailPage() {
               <Paper variant="outlined" sx={{ borderRadius: 2 }}>
                 <EmptyState
                   title={t("detail.noFindingsTitle")}
-                  description={
-                    isSigned
-                      ? t("detail.noFindingsSigned")
-                      : t("detail.noFindingsYet")
-                  }
+                  description={isSigned ? t("detail.noFindingsSigned") : t("detail.noFindingsYet")}
                 />
               </Paper>
             ) : (
-              <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-                <TableContainer>
-                  <Table size="small" aria-label={t("detail.findingsTable")}>
-                    <TableHead>
-                      <TableRow sx={tableHeadSx(theme)}>
-                        <TableCell>{t("common.entryId")}</TableCell>
-                        <TableCell>{t("detail.note")}</TableCell>
-                        <TableCell>{t("detail.recordedBy")}</TableCell>
-                        <TableCell>{t("common.status")}</TableCell>
-                        <TableCell>{t("detail.closure")}</TableCell>
-                        {((canReview && !isSigned) || canRaiseDeviation) && <TableCell align="right">{t("common.actions")}</TableCell>}
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {review.findings.map((f) => (
-                        <TableRow key={f.id}>
-                          <TableCell sx={{ fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" }}>
-                            #{f.auditLogId}
-                          </TableCell>
-                          <TableCell>
-                            <Tooltip title={f.note}>
-                              <Typography variant="body2" sx={{ maxWidth: 360 }}>
-                                {f.note}
-                              </Typography>
-                            </Tooltip>
-                          </TableCell>
-                          <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-                            <Typography variant="body2">{f.recordedByName ?? t("common.userNum", { id: f.recordedByUserId })}</Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {formatDateTimeWithZone(f.recordedAtUtc)}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            <StatusBadge status={f.status} />
-                          </TableCell>
-                          <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-                            {f.status === "Closed" ? (
-                              <Box>
-                                <Typography variant="body2">{f.closedComment ?? "—"}</Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  {f.closedByName ?? t("common.userNum", { id: f.closedByUserId })} · {formatDateTimeWithZone(f.closedAtUtc)}
-                                </Typography>
-                              </Box>
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          {((canReview && !isSigned) || canRaiseDeviation) && (
-                            <TableCell align="right">
-                              <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
-                              {canRaiseDeviation && (
-                                <RaiseDeviationButton
-                                  sourceKind="auditFinding"
-                                  sourceId={f.id}
-                                  sourceVersion={f.version}
-                                  initialTitle={t("detail.raiseDeviationTitle", { id: f.id })}
-                                  initialDescription={f.note}
-                                  ariaLabel={t("detail.raiseDeviationAria", { id: f.id })}
-                                  onRaised={(deviation) => navigate(APP_ROUTES.QUALITY_DETAIL(deviation.id))}
-                                />
-                              )}
-                              {canReview && !isSigned && f.status === "Open" && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  aria-label={t("detail.closeFindingAria", { id: f.id })}
-                                  onClick={() => {
-                                    setClosingFinding(f);
-                                    setCloseComment("");
-                                    setCloseFieldError(null);
-                                    setCloseSubmitError(null);
-                                  }}
-                                >
-                                  {t("detail.closeFinding")}
-                                </Button>
-                              )}
-                              </Stack>
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Paper>
+              <RegisterTable
+                columns={findingColumns}
+                rows={review.findings}
+                getRowId={(f) => f.id}
+                label={t("detail.findingsTable")}
+                empty={{ title: t("detail.noFindingsTitle") }}
+              />
             )}
           </Box>
         </>
+      )}
+
+      <AuditEventDrawer
+        labelled
+        open={panel.open}
+        event={panel.entry}
+        onClose={() => setPanel((p) => ({ ...p, open: false }))}
+        onViewRecordHistory={(entityName, entityId) => setHistoryTarget({ entityName, entityId })}
+        actions={
+          panel.entry && canMark ? (
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              {findingBadge(panel.entry)}
+              {markButton(panel.entry)}
+            </Stack>
+          ) : undefined
+        }
+      />
+
+      {historyTarget && (
+        <AuditHistoryDialog
+          open
+          entityName={historyTarget.entityName}
+          entityId={historyTarget.entityId}
+          note={historyTarget.entityName === "AuditTrailReview" ? t("detail.historyNote") : undefined}
+          onClose={() => setHistoryTarget(null)}
+        />
       )}
 
       <FindingDialog
@@ -650,45 +829,27 @@ export function AuditTrailReviewDetailPage() {
         onSubmit={handleAddFinding}
       />
 
-      <FormDialog
-        open={Boolean(closingFinding)}
-        title={t("detail.closeTitle", { id: closingFinding?.id ?? "" })}
-        onClose={() => {
-          if (!closingSubmitting) setClosingFinding(null);
-        }}
-        onSubmit={handleCloseFinding}
-        submitLabel={t("detail.closeFinding")}
-        submitting={closingSubmitting}
-        error={closeSubmitError}
-      >
-        <TextField
-          label={t("detail.closingComment")}
-          size="small"
-          required
-          multiline
-          minRows={3}
-          fullWidth
-          value={closeComment}
-          onChange={(e) => {
-            setCloseComment(e.target.value);
-            if (closeFieldError) setCloseFieldError(null);
-          }}
-          error={Boolean(closeFieldError)}
-          helperText={closeFieldError ?? `${closeComment.trim().length}/${MAX_COMMENT_LENGTH}`}
-          slotProps={{ htmlInput: { maxLength: MAX_COMMENT_LENGTH } }}
+      {review && closingFinding && (
+        <CloseFindingDialog
+          review={review}
+          finding={closingFinding}
+          onClose={() => setClosingFinding(null)}
+          onSubmit={handleCloseFinding}
         />
-      </FormDialog>
+      )}
 
       <SignatureDialog
-        open={signingOpen}
+        open={signing !== null}
         meaningStatement={meaning.text ?? ""}
+        meaningStatus={{ loading: meaning.loading || meaningRetry, onRetry: () => setMeaningRetry(true) }}
         context={t("detail.signatureMeaning")}
+        details={signing?.details}
         showComment
         commentLabel={t("common.conclusion")}
         commentRequired
         comment={conclusion}
         onCommentChange={setConclusion}
-        onCancel={() => setSigningOpen(false)}
+        onCancel={() => setSigning(null)}
         onConfirm={handleSign}
       />
     </LabPage>

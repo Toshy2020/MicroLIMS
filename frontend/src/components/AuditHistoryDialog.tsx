@@ -26,6 +26,8 @@ interface AuditHistoryDialogProps {
   onClose: () => void;
   entityName: string;
   entityId: number | string | null;
+  // Says what this history covers, where a record's related entries are kept elsewhere.
+  note?: string;
 }
 
 const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default"> = {
@@ -38,7 +40,8 @@ export function AuditHistoryDialog({
   open,
   onClose,
   entityName,
-  entityId
+  entityId,
+  note
 }: AuditHistoryDialogProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -84,6 +87,7 @@ export function AuditHistoryDialog({
         </Button>
       }
     >
+      {note && <Typography variant="body2" sx={{ mb: 1.5 }}>{note}</Typography>}
       {loading ? (
         <DialogBodySkeleton blocks={5} blockHeight={32} />
       ) : error ? (

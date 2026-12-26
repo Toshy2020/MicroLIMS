@@ -119,19 +119,19 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
       data-row-key={item.key}
       data-test-order-id={item.target.testOrderId ?? undefined}
       data-testid={`my-work-row-${item.key}`}
-      aria-disabled={item.locked ? "true" : undefined}
       sx={{
+        // Phones and tablets stack: identifier, title, context, then urgency and due time, then the button.
         display: "flex",
+        flexDirection: { xs: "column", md: "row" },
         justifyContent: "space-between",
-        alignItems: "center",
-        gap: 2,
+        alignItems: { xs: "stretch", md: "center" },
+        gap: { xs: 1, md: 2 },
         px: 2,
         py: 1.5,
         borderRadius: 1.5,
         border: "1px solid",
         borderColor: item.locked ? theme.custom.status.pending.border : theme.palette.divider,
         bgcolor: item.locked ? theme.custom.status.pending.bg : theme.palette.background.paper,
-        opacity: item.locked ? 0.85 : 1,
         "&:hover": item.locked
           ? undefined
           : {
@@ -139,7 +139,7 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
             }
       }}
     >
-      <Box sx={{ minWidth: 0, flex: 1 }}>
+      <Box sx={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
         {route ? (
           <Box
             component={Link}
@@ -162,7 +162,7 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
           titleContent
         )}
 
-        <Stack direction="row" spacing={1.5} sx={{ mt: 0.5, alignItems: "center", flexWrap: "wrap" }}>
+        <Stack direction="row" useFlexGap spacing={1.5} sx={{ mt: 0.5, alignItems: "center", flexWrap: "wrap" }}>
           {item.context && (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {item.context}
@@ -176,9 +176,10 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
           {item.locked && (
             <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: theme.custom.status.pending.text }}>
               <LockOutlinedIcon sx={{ fontSize: 14 }} aria-hidden />
-              <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                {item.lockReason || t("row.locked")}
+              <Typography variant="caption" sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
+                {t("row.locked")}
               </Typography>
+              {item.lockReason && <Typography variant="caption">{item.lockReason}</Typography>}
             </Stack>
           )}
           {!item.locked && !route && (
@@ -189,7 +190,12 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
         </Stack>
       </Box>
 
-      <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", flexShrink: 0, flexWrap: "wrap" }}>
+      <Stack
+        direction={{ xs: "column", md: "row" }}
+        spacing={1}
+        sx={{ alignItems: { xs: "flex-start", md: "center" }, flexShrink: 0 }}
+      >
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", flexWrap: "wrap" }}>
         <UrgencyLabel urgency={item.urgency} />
         {item.dueAtUtc && (
           <Typography
@@ -204,6 +210,7 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
             <Ltr>{formatDueAt(item.dueAtUtc, timeZoneId, dateLocale)}</Ltr>
           </Typography>
         )}
+        </Stack>
         {canTake && (
           <GatedAction action="test.take" availability={availability}>
             <Button
@@ -222,10 +229,16 @@ export function MyWorkRow({ item, timeZoneId, onTake, onRelease, busyKey }: MyWo
             <Button
               size="small"
               variant="outlined"
-              color="warning"
+              color="inherit"
               disabled={isBusy}
               onClick={() => onRelease(item)}
-              sx={{ textTransform: "none", fontWeight: 600 }}
+              sx={{
+                textTransform: "none",
+                fontWeight: 600,
+                // The amber status text token: the plain warning colour is too faint for text.
+                color: isBusy ? undefined : theme.custom.status.action.text,
+                borderColor: isBusy ? undefined : theme.custom.status.action.text
+              }}
             >
               {t("row.release")}
             </Button>

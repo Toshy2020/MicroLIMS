@@ -6,10 +6,12 @@ import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 export interface FieldChange {
   key: string;
   label: string;
-  oldVal: any;
-  newVal: any;
+  oldVal: unknown;
+  newVal: unknown;
   oldDisplay: string;
   newDisplay: string;
+  // Both sides hold the redaction marker: the trail cannot say whether the value changed.
+  hidden?: boolean;
 }
 
 function humanizeKey(key: string): string {
@@ -21,7 +23,7 @@ function humanizeKey(key: string): string {
     .trim();
 }
 
-function formatAuditValue(val: any, entityName?: string, fieldKey?: string, t?: TFunction): string {
+function formatAuditValue(val: unknown, entityName?: string, fieldKey?: string, t?: TFunction): string {
   if (val === null || val === undefined) return "—";
   if (typeof val === "boolean") return val ? "Yes" : "No";
   if (typeof val === "number") {
@@ -60,81 +62,102 @@ function formatAuditValue(val: any, entityName?: string, fieldKey?: string, t?: 
   return String(val);
 }
 
+export interface AuditDiff {
+  // "created" / "deleted": only the side that action writes was recorded.
+  kind: "created" | "deleted" | "changed";
+  changes: FieldChange[];
+  // Why there is nothing to list: the sides are equal, only skipped keys differ, or nothing was recorded.
+  empty: "equal" | "bookkeeping" | "noValues" | null;
+  skippedKeys: string[];
+}
+
+const SKIPPED_KEYS = ["LastModifiedAt", "LastModifiedByUserId"];
+// Written by the server in place of a credential value (AuditRedactedAttribute.RedactedValue).
+const REDACTED = "[REDACTED]";
+
+// Says exactly what was stored, where the formatted text would not.
+function storedText(value: unknown, t?: TFunction): string {
+  if (value === undefined) return t ? t("diff.notRecorded") : "not recorded";
+  if (value === null) return t ? t("diff.noValue") : "no value";
+  if (value === "") return t ? t("diff.emptyText") : "empty text";
+  return JSON.stringify(value);
+}
+
+function parseObject(raw: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const recorded = (value: unknown) => value !== null && value !== undefined && value !== "";
+
+// Display only: states what the two stored values say, whatever the action is called.
 export function computeAuditDiff(
   action: string,
-  previousJson: string | null,
-  newJson: string | null,
+  previous: string | null,
+  next: string | null,
   entityName?: string,
   t?: TFunction
-): FieldChange[] {
-  let prevObj: Record<string, any> = {};
-  let newObj: Record<string, any> = {};
+): AuditDiff {
+  const kind: AuditDiff["kind"] =
+    action === "Create" && !previous ? "created" : action === "Delete" && !next ? "deleted" : "changed";
+  const result = (changes: FieldChange[], empty: AuditDiff["empty"], skippedKeys: string[] = []): AuditDiff =>
+    ({ kind, changes, empty: changes.length ? null : empty, skippedKeys });
 
-  try {
-    if (previousJson) prevObj = JSON.parse(previousJson);
-  } catch {
-    prevObj = {};
+  if (!previous && !next) return result([], "noValues");
+
+  const prevObj = previous ? parseObject(previous) : {};
+  const newObj = next ? parseObject(next) : {};
+
+  // Plain text, arrays and broken JSON are shown as they were stored, never dropped.
+  if (!prevObj || !newObj) {
+    if (previous === next) return result([], "equal");
+    return result([{
+      key: "",
+      label: t ? t("diff.value") : "Value",
+      oldVal: previous,
+      newVal: next,
+      oldDisplay: previous || "—",
+      newDisplay: next || "—"
+    }], null);
   }
 
-  try {
-    if (newJson) newObj = JSON.parse(newJson);
-  } catch {
-    newObj = {};
+  const change = (key: string): FieldChange => {
+    const oldVal = prevObj[key];
+    const newVal = newObj[key];
+    let oldDisplay = formatAuditValue(oldVal, entityName, key, t);
+    let newDisplay = formatAuditValue(newVal, entityName, key, t);
+    if (previous && next && oldDisplay === newDisplay) {
+      oldDisplay = storedText(oldVal, t);
+      newDisplay = storedText(newVal, t);
+    } else if (!previous || !next) {
+      // An empty field that was stored is named as such; the side that was not recorded stays a dash.
+      if (previous && !recorded(oldVal)) oldDisplay = storedText(oldVal, t);
+      if (next && !recorded(newVal)) newDisplay = storedText(newVal, t);
+    }
+    return { key, label: humanizeKey(key), oldVal, newVal, oldDisplay, newDisplay };
+  };
+  const allKeys = Array.from(new Set([...Object.keys(prevObj), ...Object.keys(newObj)]));
+
+  if (!previous || !next) {
+    const side = previous ? prevObj : newObj;
+    const filledFirst = [...allKeys].sort((a, b) => Number(recorded(side[b])) - Number(recorded(side[a])));
+    return result(filledFirst.map(change), "noValues");
   }
 
-  const changes: FieldChange[] = [];
-
-  if (action === "Update") {
-    const allKeys = Array.from(new Set([...Object.keys(prevObj), ...Object.keys(newObj)]));
-
-    for (const key of allKeys) {
-      // Skip internal bookkeeping fields unless they carry business meaning
-      if (key === "LastModifiedAt" || key === "LastModifiedByUserId") continue;
-
-      const pVal = prevObj[key];
-      const nVal = newObj[key];
-
-      const pStr = JSON.stringify(pVal);
-      const nStr = JSON.stringify(nVal);
-
-      if (pStr !== nStr) {
-        changes.push({
-          key,
-          label: humanizeKey(key),
-          oldVal: pVal,
-          newVal: nVal,
-          oldDisplay: formatAuditValue(pVal, entityName, key, t),
-          newDisplay: formatAuditValue(nVal, entityName, key, t)
-        });
-      }
-    }
-  } else if (action === "Create") {
-    for (const [key, nVal] of Object.entries(newObj)) {
-      if (nVal !== null && nVal !== undefined && nVal !== "") {
-        changes.push({
-          key,
-          label: humanizeKey(key),
-          oldVal: null,
-          newVal: nVal,
-          oldDisplay: "—",
-          newDisplay: formatAuditValue(nVal, entityName, key, t)
-        });
-      }
-    }
-  } else if (action === "Delete") {
-    for (const [key, pVal] of Object.entries(prevObj)) {
-      if (pVal !== null && pVal !== undefined && pVal !== "") {
-        changes.push({
-          key,
-          label: humanizeKey(key),
-          oldVal: pVal,
-          newVal: null,
-          oldDisplay: formatAuditValue(pVal, entityName, key, t),
-          newDisplay: "—"
-        });
-      }
-    }
-  }
-
-  return changes;
+  const different = allKeys.filter((key) => JSON.stringify(prevObj[key]) !== JSON.stringify(newObj[key]));
+  const skipped = different.filter((key) => SKIPPED_KEYS.includes(key));
+  const hidden = allKeys
+    .filter((key) => prevObj[key] === REDACTED && newObj[key] === REDACTED)
+    .map((key): FieldChange => ({ ...change(key), hidden: true }));
+  return result(
+    [...different.filter((key) => !SKIPPED_KEYS.includes(key)).map(change), ...hidden],
+    skipped.length ? "bookkeeping" : "equal",
+    skipped
+  );
 }

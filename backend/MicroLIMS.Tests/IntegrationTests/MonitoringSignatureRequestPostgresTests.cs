@@ -605,6 +605,60 @@ public class MonitoringSignatureRequestPostgresTests(PostgresTestFixture fixture
     }
 
     [PostgresFact]
+    public async Task Closure_from_a_stale_list_is_a_conflict_and_writes_nothing()
+    {
+        var w = await ArrangeAsync();
+        var a = await AddDeviationAsync(w, "2026-W38");
+        var b = await AddDeviationAsync(w, "2026-W39");
+        var shown = await CurrentAsync([a, b]);
+        await using (var db = fixture.CreateDbContext())
+        {
+            (await db.MonitoringDeviations.SingleAsync(d => d.Id == b)).DueDate = new DateOnly(2027, 1, 1);
+            await db.SaveChangesAsync();
+        }
+        int signatures;
+        await using (var db = fixture.CreateDbContext())
+            signatures = await db.ElectronicSignatures.AsNoTracking().CountAsync(s => s.UserId == w.Requester);
+
+        await using (var db = Act(w.Requester, Asked))
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => Deviations(db, Asked).CloseAsync(
+                new CloseDeviationsRequest(shown, DeviationClosure.Justified, "Explained", Password), w.Requester, null));
+
+        await using var assert = fixture.CreateDbContext();
+        Assert.False(await assert.SignatureRequests.AsNoTracking().AnyAsync(r => r.RequestedByUserId == w.Requester));
+        Assert.False(await assert.SignatureRequestTargets.AsNoTracking().AnyAsync(t =>
+            t.EntityType == nameof(MonitoringDeviation) && (t.EntityId == a || t.EntityId == b)));
+        Assert.Equal(signatures, await assert.ElectronicSignatures.AsNoTracking().CountAsync(s => s.UserId == w.Requester));
+        Assert.False(await assert.AuditLogs.AsNoTracking().AnyAsync(l => l.UserId == w.Requester
+            && l.ActionCode == SignatureRequestService.SubmittedActionCode));
+    }
+
+    [PostgresFact]
+    public async Task Closure_with_the_listed_versions_waits_with_those_versions_on_its_targets()
+    {
+        var w = await ArrangeAsync();
+        var a = await AddDeviationAsync(w, "2026-W38");
+        var b = await AddDeviationAsync(w, "2026-W39");
+        List<DeviationToClose> shown;
+        await using (var db = fixture.CreateDbContext(Asked))
+            shown = (await Deviations(db, Asked).ListAsync(DeviationStatus.Open, null)).Items
+                .Where(d => d.Id == a || d.Id == b).Select(d => new DeviationToClose(d.Id, d.Version)).ToList();
+
+        int requestId;
+        await using (var db = Act(w.Requester, Asked))
+            requestId = (await Deviations(db, Asked).CloseAsync(
+                new CloseDeviationsRequest(shown, DeviationClosure.Justified, "Explained", Password), w.Requester, null)).Id;
+
+        await using var assert = fixture.CreateDbContext();
+        var targets = await assert.SignatureRequestTargets.AsNoTracking()
+            .Where(t => t.SignatureRequestId == requestId).OrderBy(t => t.EntityId).ToListAsync();
+        Assert.Equal(shown.OrderBy(d => d.Id).Select(d => (d.Id, d.Version)),
+            targets.Select(t => (t.EntityId, (uint)t.ExpectedVersion)));
+        Assert.True(await assert.AuditLogs.AsNoTracking().AnyAsync(l => l.UserId == w.Requester
+            && l.ActionCode == SignatureRequestService.SubmittedActionCode && l.EntityId == requestId.ToString()));
+    }
+
+    [PostgresFact]
     public async Task Closure_of_a_changed_deviation_is_outdated_and_closes_nothing()
     {
         var w = await ArrangeAsync();
@@ -658,6 +712,88 @@ public class MonitoringSignatureRequestPostgresTests(PostgresTestFixture fixture
         await AssertEndedAsync(window.Id, w.Signer, "The occurrence was skipped.");
     }
 
+    // ---- signature trails ----
+
+    [PostgresFact]
+    public async Task Deviation_signature_trail_shows_request_signatures_only_to_readers_of_the_monitoring_record()
+    {
+        var w = await ArrangeAsync();
+        var a = await AddDeviationAsync(w, "2026-W38");
+        var request = await CloseAsync(w, DeviationClosure.Justified, a);
+        await SignAsync(w, request, w.Signer);
+        var occurrence = (await DeviationAsync(a)).MonitoringOccurrenceId;
+        var window = await ChangeAsync(w, occurrence, null, new DateOnly(2026, 11, 8));
+        await SignAsync(w, window, w.Signer);
+
+        Assert.Empty(await TrailAsAsync(w.Outsider, nameof(MonitoringDeviation), a));
+        Assert.Empty(await TrailAsAsync(w.ManageOnly, nameof(MonitoringDeviation), a));
+        Assert.Empty(await TrailAsAsync(w.Outsider, nameof(MonitoringOccurrence), occurrence));
+        Assert.Empty(await TrailAsAsync(w.ManageOnly, nameof(MonitoringOccurrence), occurrence));
+
+        foreach (var allowed in new[] { w.Reader, w.Requester, w.Signer })
+        {
+            Assert.Equal(2, (await TrailAsAsync(allowed, nameof(MonitoringDeviation), a)).Count);
+            Assert.Equal(2, (await TrailAsAsync(allowed, nameof(MonitoringOccurrence), occurrence)).Count);
+        }
+    }
+
+    [PostgresFact]
+    public async Task Water_occurrence_signature_trail_is_hidden_from_a_section_head_of_another_laboratory()
+    {
+        var w = await ArrangeAsync();
+        var scenarios = new ActionGuardScenarios(fixture);
+        var waterLab = await scenarios.SectionAsync();
+        var otherLab = await scenarios.SectionAsync();
+        var otherHead = await scenarios.UserAsync(RoleType.SectionHead,
+            [PermissionConstants.SignaturesManage, PermissionConstants.MonitoringPlanView], otherLab);
+        var ownHead = await scenarios.UserAsync(RoleType.SectionHead,
+            [PermissionConstants.SignaturesManage, PermissionConstants.MonitoringPlanView], waterLab);
+        int occurrence;
+        await using (var db = fixture.CreateDbContext(Asked))
+        {
+            var point = new WaterSamplingPoint { Code = TestData.Unique("WSP"), Location = "Loop" };
+            db.WaterSamplingPoints.Add(point);
+            await db.SaveChangesAsync();
+            var row = new MonitoringOccurrence
+            {
+                CreatedByRevisionId = w.Revision, Category = MonitoringCategory.Water,
+                TargetType = MonitoringTargetType.WaterSamplingPoint, WaterSamplingPointId = point.Id,
+                LabSectionId = waterLab.Id, PeriodKey = "2026-W45", FrequencySnapshot = "Weekly",
+                TargetDate = Target, OriginalTargetDate = Target, WindowStart = WindowStart, WindowEnd = WindowEnd,
+                OriginalWindowEnd = WindowEnd
+            };
+            db.MonitoringOccurrences.Add(row);
+            await db.SaveChangesAsync();
+            occurrence = row.Id;
+        }
+        var window = await ChangeAsync(w, occurrence, new DateOnly(2026, 11, 4), new DateOnly(2026, 11, 8));
+        await SignAsync(w, window, w.Signer);
+
+        Assert.Empty(await TrailAsAsync(otherHead.Id, nameof(MonitoringOccurrence), occurrence));
+        Assert.Equal(2, (await TrailAsAsync(ownHead.Id, nameof(MonitoringOccurrence), occurrence)).Count);
+    }
+
+    private async Task<List<SignatureDto>> TrailAsAsync(int userId, string entityType, int entityId)
+    {
+        await using var db = fixture.CreateDbContext();
+        var controller = new MicroLIMS.API.Controllers.SignaturesController(
+            TestServiceFactory.SignatureRequests(db, TimeProvider.System))
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                        [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
+                            userId.ToString(System.Globalization.CultureInfo.InvariantCulture))], "test"))
+                }
+            }
+        };
+        var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.GetTrail(entityType, entityId));
+        var response = Assert.IsType<MicroLIMS.Shared.Responses.ApiResponse<object>>(ok.Value);
+        return Assert.IsType<List<SignatureDto>>(response.Data);
+    }
+
     // ---- setup ----
 
     private static LabClock Clock(TimeProvider time) => new(time, LabClock.ResolveTimeZone("Africa/Cairo"));
@@ -691,7 +827,16 @@ public class MonitoringSignatureRequestPostgresTests(PostgresTestFixture fixture
     {
         await using var db = Act(w.Requester, Asked);
         return await Deviations(db, Asked).CloseAsync(
-            new CloseDeviationsRequest(ids.ToList(), closure, reason, Password), w.Requester, null);
+            new CloseDeviationsRequest(await CurrentAsync(ids), closure, reason, Password), w.Requester, null);
+    }
+
+    // The chosen deviations at the version the list shows now.
+    private async Task<List<DeviationToClose>> CurrentAsync(int[] ids)
+    {
+        await using var db = fixture.CreateDbContext();
+        var versions = await db.MonitoringDeviations.AsNoTracking().Where(d => ids.Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id, d => d.Version);
+        return ids.Select(id => new DeviationToClose(id, versions.GetValueOrDefault(id))).ToList();
     }
 
     private async Task SignAsync(World w, SignatureRequestDto request, int signer, string password = Password)

@@ -7,6 +7,8 @@ using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
+using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
 
 namespace MicroLIMS.Application.Services.SignatureRequests;
 
@@ -41,7 +43,16 @@ public sealed class SampleAddLaboratorySignatureRequestHandler(
         // What the requester signed for is what is added: a changed test list needs a new request (Outdated + restore holds).
         var sectionId = request.SectionId!.Value;
         var sample = await AddLaboratoryService.LoadAsync(db, sampleId, ct);
-        var tests = await AddLaboratoryService.CheckAddAsync(db, sample, sectionId, ct);
+        List<string> tests;
+        try
+        {
+            tests = await AddLaboratoryService.CheckAddAsync(db, sample, sectionId, ct);
+        }
+        catch (BusinessRuleException ex) when (ex.Code == MessageCodes.ReceivingItemHasNoTestsForSection)
+        {
+            // The changed test list is now empty. Every other refusal stays a refusal and the request keeps waiting.
+            return "The item has no tests left for this laboratory; submit a new request if one is still needed.";
+        }
         var requested = JsonSerializer.Deserialize<AddLaboratoryPayload>(request.ProposedPayloadJson)
             ?? throw new JsonException("The add-laboratory request has no payload.");
         if (!requested.TestCodes.ToHashSet(StringComparer.Ordinal).SetEquals(tests))

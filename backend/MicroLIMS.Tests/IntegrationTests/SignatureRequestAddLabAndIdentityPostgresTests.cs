@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Erp;
@@ -319,6 +320,30 @@ public sealed class SignatureRequestAddLabAndIdentityPostgresTests(PostgresTestF
         Assert.Equal((IntegrationOutboxStatus.Held, (int?)seed.Qa.Id), (message.Status, message.HeldByUserId));
     }
 
+    [PostgresFact]
+    public async Task Signing_add_laboratory_with_no_tests_left_for_the_item_stores_Outdated_and_restores_the_message()
+    {
+        var seed = await SeedDecidedSapSampleForSecondLabAsync();
+        await AddLabAsync(seed);
+        var request = await WaitingRequestAsync(seed.SampleId);
+        Assert.Equal(seed.Head.Id, (await MessageAsync(seed.MessageId)).HeldByUserId);
+        await using (var db = fixture.CreateDbContext(Clock))
+            await db.SampleTests.Where(t => t.TestCode == seed.TestCode).ExecuteDeleteAsync();
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => SignAsync(request, seed.Qa.Id));
+
+        await AssertLabNotAddedAsync(seed);
+        var message = await MessageAsync(seed.MessageId);
+        Assert.Equal((IntegrationOutboxStatus.Pending, (int?)null), (message.Status, message.HeldByUserId));
+        await using var assert = fixture.CreateDbContext(Clock);
+        var persisted = await assert.SignatureRequests.AsNoTracking().SingleAsync(r => r.Id == request.Id);
+        Assert.Equal((SignatureRequestStatus.Outdated, (int?)seed.Qa.Id, (int?)null),
+            (persisted.Status, persisted.DecidedByUserId, persisted.SecondSignatureId));
+        Assert.False(await assert.SignatureRequestTargets.AsNoTracking().AnyAsync(t => t.SignatureRequestId == request.Id && t.IsWaiting));
+        Assert.True(await assert.AuditLogs.AsNoTracking().AnyAsync(a => a.ActionCode == SignatureRequestService.OutdatedActionCode
+            && a.EntityId == request.Id.ToString() && a.UserId == seed.Qa.Id));
+    }
+
     private async Task SetActiveAsync(int userId, bool active)
     {
         await using var db = fixture.CreateDbContext(Clock);
@@ -558,6 +583,58 @@ public sealed class SignatureRequestAddLabAndIdentityPostgresTests(PostgresTestF
         await using var trailDb = fixture.CreateDbContext();
         Assert.Contains(await new ElectronicSignatureService(trailDb).GetTrailAsync(nameof(IdentificationAttempt), seed.Second.Id),
             s => s.Meaning == nameof(SignatureMeaning.IdentificationReplacementRequested));
+    }
+
+    [PostgresFact]
+    public async Task Sample_signature_trail_leaves_out_an_identity_replacement_of_a_laboratory_the_reader_cannot_read()
+    {
+        var seed = await SeedReplacementAsync(decided: true);
+        await ConfirmAsync(seed, seed.Second);
+        var request = await WaitingRequestAsync(seed.SampleId);
+        await SignAsync(request, seed.Qa, Password, new FixedTimeProvider(IdentificationPostgresSetup.Now.AddHours(2)));
+
+        var otherLab = await _scenarios.SectionAsync();
+        var otherHead = await _scenarios.UserAsync(RoleType.SectionHead,
+            [PermissionConstants.SignaturesManage, PermissionConstants.IdentificationConfirm], otherLab);
+        DocumentSection lab;
+        await using (var read = fixture.CreateDbContext())
+            lab = await read.DocumentSections.AsNoTracking().SingleAsync(s => s.Id == seed.Scenario.Section);
+        var reader = await _scenarios.UserAsync(RoleType.Analyst, [PermissionConstants.SignaturesManage], lab);
+        var replacement = new[] { nameof(SignatureMeaning.ErpCorrectionApproved), nameof(SignatureMeaning.IdentificationReplacementRequested) };
+
+        var hidden = await TrailAsAsync(otherHead.Id, ReviewEntityTypes.Sample, seed.SampleId);
+        Assert.DoesNotContain(hidden, s => replacement.Contains(s.Meaning));
+        // The record's other signatures stay.
+        Assert.NotEmpty(hidden);
+
+        foreach (var allowed in new[] { reader.Id, seed.Head, seed.Qa })
+        {
+            var trail = await TrailAsAsync(allowed, ReviewEntityTypes.Sample, seed.SampleId);
+            Assert.Equal(replacement, trail.Where(s => replacement.Contains(s.Meaning))
+                .Select(s => s.Meaning).OrderBy(m => m, StringComparer.Ordinal));
+            Assert.Equal(hidden.Count + 2, trail.Count);
+        }
+    }
+
+    private async Task<List<SignatureDto>> TrailAsAsync(int userId, string entityType, int entityId)
+    {
+        await using var db = fixture.CreateDbContext();
+        var controller = new MicroLIMS.API.Controllers.SignaturesController(
+            TestServiceFactory.SignatureRequests(db, TimeProvider.System))
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                        [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
+                            userId.ToString(System.Globalization.CultureInfo.InvariantCulture))], "test"))
+                }
+            }
+        };
+        var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.GetTrail(entityType, entityId));
+        var response = Assert.IsType<MicroLIMS.Shared.Responses.ApiResponse<object>>(ok.Value);
+        return Assert.IsType<List<SignatureDto>>(response.Data);
     }
 
     [PostgresFact]

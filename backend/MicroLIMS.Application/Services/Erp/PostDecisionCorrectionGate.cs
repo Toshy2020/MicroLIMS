@@ -52,7 +52,7 @@ public static class PostDecisionCorrectionGate
         return (required, sample);
     }
 
-    // Pre-submit preview for the four sample change windows: whether QA is required and which signature meaning
+    // Pre-submit preview for the three sample change windows: whether QA is required and which signature meaning
     // code and text will be recorded. Reuses RequiresQaApprovalAsync so there is no second copy of the rule.
     public sealed record SampleChangeApprovalPreview(bool QaRequired, string? Meaning, string? MeaningText);
 
@@ -60,10 +60,9 @@ public static class PostDecisionCorrectionGate
         IMicroLimsDbContext db,
         int sampleId,
         PostDecisionChangeKind kind,
-        int? sectionId,
         CancellationToken ct = default)
     {
-        var (qaRequired, _) = await RequiresQaApprovalAsync(db, sampleId, kind, sectionId, ct);
+        var (qaRequired, _) = await RequiresQaApprovalAsync(db, sampleId, kind, null, ct);
         return kind switch
         {
             PostDecisionChangeKind.Void => qaRequired
@@ -73,9 +72,6 @@ public static class PostDecisionCorrectionGate
                 ? new(true, nameof(SignatureMeaning.LaboratoryAddedRequested), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.LaboratoryAddedRequested)))
                 : new(false, nameof(SignatureMeaning.LaboratoryAdded), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.LaboratoryAdded))),
             PostDecisionChangeKind.CustomerChange => new(qaRequired, null, null),
-            PostDecisionChangeKind.IdentificationChange => qaRequired
-                ? new(true, nameof(SignatureMeaning.IdentificationReplacementRequested), Helpers.ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.IdentificationReplacementRequested)))
-                : new(false, nameof(SignatureMeaning.IdentificationConfirmed), Identification.IdentificationSignatureComment.ReplaceSentence),
             _ => new(qaRequired, null, null)
         };
     }

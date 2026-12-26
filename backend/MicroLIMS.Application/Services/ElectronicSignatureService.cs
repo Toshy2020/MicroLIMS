@@ -117,16 +117,23 @@ public class ElectronicSignatureService : IElectronicSignatureService
         return user;
     }
 
-    // The signature trail for a record, oldest first.
+    // The signature trail for a record, oldest first. A trail shown to a user goes through
+    // SignatureRequestService.GetRecordTrailAsync, which adds what that reader may see.
     public Task<List<SignatureDto>> GetTrailAsync(string entityType, int entityId) =>
+        ReadTrailAsync(_db, entityType, entityId, null);
+
+    internal static Task<List<SignatureDto>> ReadTrailAsync(
+        IMicroLimsDbContext db, string entityType, int entityId, IQueryable<SignatureRequest>? readerRequests,
+        CancellationToken ct = default) =>
         (entityType switch
         {
-            ReviewEntityTypes.Sample => _db.SignaturesOfSample(entityId),
-            nameof(IdentificationAttempt) => _db.SignaturesOfAttempt(entityId),
-            nameof(MonitoringOccurrence) or nameof(MonitoringDeviation) => _db.SignaturesOfTarget(entityType, entityId),
-            _ => _db.ElectronicSignatures.Where(s => s.EntityType == entityType && s.EntityId == entityId)
+            ReviewEntityTypes.Sample => db.SignaturesOfSample(entityId, readerRequests),
+            nameof(IdentificationAttempt) => db.SignaturesOfAttempt(entityId),
+            nameof(MonitoringOccurrence) or nameof(MonitoringDeviation) =>
+                db.SignaturesOfTarget(entityType, entityId, readerRequests),
+            _ => db.ElectronicSignatures.Where(s => s.EntityType == entityType && s.EntityId == entityId)
         })
             .OrderBy(s => s.SignedAt)
             .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
-            .ToListAsync();
+            .ToListAsync(ct);
 }

@@ -643,7 +643,7 @@ public sealed class SignatureRequestVoidAndCustomerPostgresTests(PostgresTestFix
             outcome = await VoidService(db).VoidAsync(sample.Id, "Broken bottle", ActionGuardScenarios.Password, head.Id, "10.0.0.2");
 
         SignaturesController Controller(MicroLimsDbContext db, User user) =>
-            new(new ElectronicSignatureService(db, Clock), Requests(db))
+            new(Requests(db))
             {
                 ControllerContext = new ControllerContext
                 {

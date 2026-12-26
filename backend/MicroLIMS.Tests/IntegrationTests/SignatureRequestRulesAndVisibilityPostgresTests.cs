@@ -407,7 +407,10 @@ public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTest
 
             var devSvc = new MonitoringDeviationService(actDb, LabClock, status, Requests(actDb));
             var devReq = await devSvc.CloseAsync(
-                new CloseDeviationsRequest([dev1Id, dev2Id], DeviationClosure.Justified, "Justified batch", ActionGuardScenarios.Password),
+                new CloseDeviationsRequest(
+                    await actDb.MonitoringDeviations.AsNoTracking().Where(d => d.Id == dev1Id || d.Id == dev2Id)
+                        .Select(d => new DeviationToClose(d.Id, d.Version)).ToListAsync(),
+                    DeviationClosure.Justified, "Justified batch", ActionGuardScenarios.Password),
                 approver1.Id, null);
             await Requests(actDb).SignAsync(new SignRequestCommand(devReq.Id, devReq.Version, approver2.Id, ActionGuardScenarios.Password, "OK batch"));
         }
@@ -705,26 +708,21 @@ public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTest
         await using (var previewDb = fixture.CreateDbContext(Clock))
         {
             var voidPreview = await PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(
-                previewDb, seed.SampleId, PostDecisionChangeKind.Void, null, default);
+                previewDb, seed.SampleId, PostDecisionChangeKind.Void, default);
             Assert.True(voidPreview.QaRequired);
             Assert.Equal(nameof(SignatureMeaning.SampleVoidRequested), voidPreview.Meaning);
             Assert.Equal(ReportVocabulary.SignatureMeaning(nameof(SignatureMeaning.SampleVoidRequested)), voidPreview.MeaningText);
 
             var addLabPreview = await PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(
-                previewDb, seed.SampleId, PostDecisionChangeKind.Reopen, null, default);
+                previewDb, seed.SampleId, PostDecisionChangeKind.Reopen, default);
             Assert.True(addLabPreview.QaRequired);
             Assert.Equal(nameof(SignatureMeaning.LaboratoryAddedRequested), addLabPreview.Meaning);
 
             var custPreview = await PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(
-                previewDb, seed.SampleId, PostDecisionChangeKind.CustomerChange, null, default);
+                previewDb, seed.SampleId, PostDecisionChangeKind.CustomerChange, default);
             Assert.True(custPreview.QaRequired);
             Assert.Null(custPreview.Meaning);
             Assert.Null(custPreview.MeaningText);
-
-            var idPreview = await PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(
-                previewDb, seed.SampleId, PostDecisionChangeKind.IdentificationChange, seed.LabA.Id, default);
-            Assert.True(idPreview.QaRequired);
-            Assert.Equal(nameof(SignatureMeaning.IdentificationReplacementRequested), idPreview.Meaning);
         }
 
         // Void mismatch: caller saw direct SampleVoided but sample is decided SAP -> refused, writes nothing.
@@ -882,16 +880,16 @@ public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTest
         Assert.Equal(directCtx.SignatureMeaning, ReportVocabulary.RecordedSignatureMeaning(recorded.Meaning, recorded.Comment));
     }
 
-    // ---- S13 & S14: GetChangeApproval permission parity and sample-order section check ----
+    // ---- GetChangeApproval permission parity with the submit endpoints ----
 
     [PostgresFact]
-    public async Task Change_approval_endpoint_matches_submit_permissions_and_rejects_foreign_section()
+    public async Task Change_approval_endpoint_matches_submit_permissions_and_has_no_identity_preview()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync();
         var foreignLab = await _scenarios.SectionAsync();
         var receiverNoLab = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.SamplesReceive], foreignLab);
         var correctorNoLab = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.SamplesCorrect], foreignLab);
-        var idConfirmer = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.IdentificationConfirm], seed.LabA, foreignLab);
+        var idConfirmer = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.IdentificationConfirm], seed.LabA);
 
         static MicroLIMS.API.Controllers.SampleController MakeController(MicroLimsDbContext db, int userId)
         {
@@ -914,7 +912,7 @@ public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTest
         await using (var db = fixture.CreateDbContext(Clock))
         {
             var res = await MakeController(db, receiverNoLab.Id).GetChangeApproval(
-                seed.SampleId, PostDecisionChangeKind.Reopen, null, new PermissionService(db), Requests(db));
+                seed.SampleId, PostDecisionChangeKind.Reopen, new PermissionService(db), Requests(db));
             Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(res);
         }
 
@@ -923,26 +921,18 @@ public sealed class SignatureRequestRulesAndVisibilityPostgresTests(PostgresTest
         {
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
                 MakeController(db, correctorNoLab.Id).GetChangeApproval(
-                    seed.SampleId, PostDecisionChangeKind.Void, null, new PermissionService(db), Requests(db)));
+                    seed.SampleId, PostDecisionChangeKind.Void, new PermissionService(db), Requests(db)));
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
                 MakeController(db, correctorNoLab.Id).GetChangeApproval(
-                    seed.SampleId, PostDecisionChangeKind.CustomerChange, null, new PermissionService(db), Requests(db)));
+                    seed.SampleId, PostDecisionChangeKind.CustomerChange, new PermissionService(db), Requests(db)));
         }
 
-        // S14: IdentificationChange rejects a sectionId that does not belong to an order of that sample.
+        // An identity replacement has no preview here, even for its confirmer.
         await using (var db = fixture.CreateDbContext(Clock))
         {
-            var foreignRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
-                seed.SampleId, PostDecisionChangeKind.IdentificationChange, foreignLab.Id, new PermissionService(db), Requests(db));
-            Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundObjectResult>(foreignRes);
-
-            var ownRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
-                seed.SampleId, PostDecisionChangeKind.IdentificationChange, seed.LabA.Id, new PermissionService(db), Requests(db));
-            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(ownRes);
-
-            var missingRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
-                seed.SampleId, PostDecisionChangeKind.IdentificationChange, null, new PermissionService(db), Requests(db));
-            Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(missingRes);
+            var res = await MakeController(db, idConfirmer.Id).GetChangeApproval(
+                seed.SampleId, PostDecisionChangeKind.IdentificationChange, new PermissionService(db), Requests(db));
+            Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(res);
         }
     }
 

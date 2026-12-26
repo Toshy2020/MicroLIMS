@@ -24,8 +24,11 @@ public record DeviationListResponse(int OpenCount, int PastDueCount, List<Deviat
 
 public record DeviationScanResponse(int MissedOpened, int ExcursionsOpened, int FollowUpsCreated);
 
+// The version is the one the list showed the requester (DeviationResponse.Version).
+public record DeviationToClose(int Id, uint Version);
+
 public record CloseDeviationsRequest(
-    List<int> DeviationIds, DeviationClosure Closure, string Reason, string Password);
+    List<DeviationToClose> Deviations, DeviationClosure Closure, string Reason, string Password);
 
 public record MonitoringDeviationClosurePayload(DeviationClosure Closure, List<int> DeviationIds, List<string> Numbers);
 
@@ -271,7 +274,8 @@ public class MonitoringDeviationService
         var reason = request.Reason?.Trim();
         if (string.IsNullOrEmpty(reason) || reason.Length < 5)
             throw new BusinessRuleException(MessageCodes.MonitoringReasonTooShort, "Give a reason of at least five characters.");
-        var ids = (request.DeviationIds ?? new List<int>()).Distinct().ToList();
+        var chosen = request.Deviations ?? new List<DeviationToClose>();
+        var ids = chosen.Select(d => d.Id).Distinct().ToList();
         if (ids.Count == 0)
             throw new BusinessRuleException(MessageCodes.MonitoringChooseAtLeastOneDeviation, "Choose at least one deviation to close.");
         if (ids.Count > MaxPerRequest)
@@ -292,6 +296,12 @@ public class MonitoringDeviationService
                 $"Deviation(s) not found: {missingText}.",
                 new Dictionary<string, string> { ["ids"] = missingText });
         }
+        // The requester signs for the deviations as the list showed them: one changed since is a conflict (409).
+        var current = rows.ToDictionary(d => d.Id, d => d.Version);
+        var stale = chosen.FirstOrDefault(c => current[c.Id] != c.Version);
+        if (stale is not null)
+            throw new DbUpdateConcurrencyException(
+                $"MonitoringDeviation {stale.Id} changed after it was loaded (version {stale.Version}, now {current[stale.Id]}).");
         await CheckClosureAsync(_status, rows, request.Closure);
 
         var waiting = await SignatureRequestNotices.ByTargetAsync(_db, nameof(MonitoringDeviation), ids.ToArray());

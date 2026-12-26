@@ -178,12 +178,11 @@ public class SampleController : ControllerBase
     // Matches the exact permission and scope rules of each corresponding submit endpoint:
     // - Void / CustomerChange: SamplesCorrect + EnsureSampleAccessAsync
     // - Reopen (AddLaboratory): SamplesReceive only, no EnsureSampleAccessAsync (CONF-062)
-    // - IdentificationChange: IdentificationConfirm + section must belong to an order of this sample + Write access to that section
+    // An identity replacement has no preview here: its screen reads it with the isolate (ReadReplacementContextAsync).
     [HttpGet("{id}/change-approval")]
     public async Task<IActionResult> GetChangeApproval(
         int id,
         [FromQuery] PostDecisionChangeKind kind,
-        [FromQuery] int? sectionId,
         [FromServices] PermissionService permissions,
         [FromServices] MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService signatureRequests,
         CancellationToken ct = default)
@@ -202,22 +201,12 @@ public class SampleController : ControllerBase
                     return Forbid();
                 break;
 
-            case PostDecisionChangeKind.IdentificationChange:
-                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.IdentificationConfirm, ct))
-                    return Forbid();
-                if (sectionId is not int sid)
-                    return BadRequest(ApiResponse<object>.Fail("sectionId is required for IdentificationChange."));
-                if (!await signatureRequests.SampleHasOrderInSectionAsync(id, sid, ct))
-                    return NotFound(ApiResponse<object>.Fail("The specified section does not belong to this sample."));
-                await _scopeService.EnsureSectionsAccessAsync(CurrentUserId, [sid], ct);
-                break;
-
             default:
                 return BadRequest(ApiResponse<object>.Fail("Unsupported change kind."));
         }
 
         return Ok(ApiResponse<object>.Ok(
-            await signatureRequests.GetSampleChangeApprovalPreviewAsync(id, kind, sectionId, ct)));
+            await signatureRequests.GetSampleChangeApprovalPreviewAsync(id, kind, ct)));
     }
 
     [HttpPost("{id}/void")]

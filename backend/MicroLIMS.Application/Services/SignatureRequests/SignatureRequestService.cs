@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
@@ -145,6 +146,20 @@ public sealed class SignatureRequestService
                 .Where(rp => rp.RoleId == u.RoleId && rp.Permission != null)
                 .Select(rp => rp.Permission!.Code))
             .ToArrayAsync(ct);
+
+    // The signature trail of a record as this user may see it. A request's own trail and an identification
+    // attempt's are refused to a user who may not read them; on a sample or monitoring record, the signatures of
+    // requests the user may not see are left out.
+    public async Task<List<SignatureDto>> GetRecordTrailAsync(
+        string entityType, int entityId, int userId, CancellationToken ct = default)
+    {
+        if (entityType == nameof(SignatureRequest))
+            await GetByIdAsync(entityId, userId, ct);
+        else if (entityType == nameof(MicroLIMS.Domain.Entities.Identification.IdentificationAttempt))
+            await EnsureCanReadAttemptTrailAsync(entityId, userId, ct);
+        return await ElectronicSignatureService.ReadTrailAsync(
+            _db, entityType, entityId, await VisibleInListsAsync(userId, ct), ct);
+    }
 
     // Guards the signature trail of an IdentificationAttempt so a reader from another laboratory cannot see
     // replacement signatures belonging to an isolate outside their readable section.
@@ -309,11 +324,8 @@ public sealed class SignatureRequestService
     }
 
     public Task<PostDecisionCorrectionGate.SampleChangeApprovalPreview> GetSampleChangeApprovalPreviewAsync(
-        int sampleId, PostDecisionChangeKind kind, int? sectionId, CancellationToken ct = default) =>
-        PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(_db, sampleId, kind, sectionId, ct);
-
-    public Task<bool> SampleHasOrderInSectionAsync(int sampleId, int sectionId, CancellationToken ct = default) =>
-        _db.TestOrders.AsNoTracking().AnyAsync(o => o.SampleId == sampleId && o.SectionId == sectionId, ct);
+        int sampleId, PostDecisionChangeKind kind, CancellationToken ct = default) =>
+        PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(_db, sampleId, kind, ct);
 
     private async Task<bool> CanReadSampleAsync(int userId, int sampleId, CancellationToken ct)
     {

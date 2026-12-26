@@ -37,6 +37,7 @@ import {
   AppliedLimit, CHART_KINDS, CapabilityBasis, ChartKind, ControlChartCriteria, ControlChartPoint, ControlChartResult,
   ControlChartSettings, DEFAULT_SETTINGS, LimitMethod, LimitReviewResult, LimitRounding, ReportFormat, ReportItem, RULE_LABELS
 } from "../../types/controlChartTypes";
+import { percentileWarning } from "./percentileLines";
 import { SpcCaptureKeySvg, SpcChart, SpcChartOptions, SpcUnifiedKey, buildChartKeyModel, fmt, useSpcColors } from "./SpcCharts";
 import { ChartValues, PlotKind, RecordLink, useChartSummary } from "./ChartTables";
 import { SettingsSection } from "./SettingsSection";
@@ -83,7 +84,7 @@ const blockedBy = (reason: string | null): ActionAvailability => ({
 const failureMessage = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback);
 
 const DEFAULT_OPTIONS: SpcChartOptions = {
-  showLowerLimits: false, showConfiguredLimits: true, showRuleNumbers: true, showValueLabels: true
+  showLowerLimits: false, showConfiguredLimits: true, showRuleNumbers: true, showValueLabels: true, showPercentiles: true
 };
 
 // The page keeps its criteria, settings and report queue for the whole
@@ -666,6 +667,7 @@ export function ControlChartTab() {
     { key: "flagged", label: t("controlChart.review.flagged"), numeric: true, render: ({ r }) => <Box component="span" sx={{ color: r.flaggedPoints ? "error.main" : undefined }}>{r.flaggedPoints}</Box> }
   ];
 
+  const percentileCaution = chart ? percentileWarning(chart) : null;
   const statRow = (label: string, value: string, hint?: string) => (
     <Stack direction="row" sx={{ py: 0.4, justifyContent: "space-between" }}>
       <Tooltip title={hint ?? ""} placement="left"><Typography sx={{ fontSize: 13, color: "text.secondary" }}>{label}</Typography></Tooltip>
@@ -859,11 +861,12 @@ export function ControlChartTab() {
                 {([
                   ["showConfiguredLimits", t("controlChart.chartOptions.showConfiguredLimits")],
                   ["showLowerLimits", t("controlChart.chartOptions.showLowerLimits")],
+                  ["showPercentiles", t("controlChart.chartOptions.showPercentiles")],
                   ["showRuleNumbers", t("controlChart.chartOptions.showRuleNumbers")],
                   ["showValueLabels", t("controlChart.chartOptions.showValueLabels")]
                 ] as [keyof SpcChartOptions, string][]).map(([k, label]) => (
                   <FormControlLabel key={k} label={<Typography sx={{ fontSize: 12 }}>{label}</Typography>}
-                    control={<Checkbox size="small" checked={options[k]} onChange={(e) => setOptions((o) => ({ ...o, [k]: e.target.checked }))} />} />
+                    control={<Checkbox size="small" checked={options[k] ?? false} onChange={(e) => setOptions((o) => ({ ...o, [k]: e.target.checked }))} />} />
                 ))}
               </Stack>
               {stats?.belowMinimumPoints && (
@@ -888,7 +891,7 @@ export function ControlChartTab() {
                     return (
                       <ChartWithTable key={kind} level={3} title={name} summary={chartSummary(kind, chart)}
                         chartLabel={t("controlChart.plotLabel", { chart: name, test: chart.testDisplayName, subject: chart.subjectName })}
-                        table={<ChartValues kind={kind} result={chart} label={name} onOpenRecord={openRecord} />}>
+                        table={<ChartValues kind={kind} result={chart} label={name} showPercentiles={options.showPercentiles} onOpenRecord={openRecord} />}>
                         <SpcChart kind={kind} result={chart} options={options} onPointClick={handlePointClick}
                           hideKey={chartKind === "imr"}
                           height={chartKind !== "imr" ? 400 : kind === "individuals" ? 340 : 240} />
@@ -910,6 +913,16 @@ export function ControlChartTab() {
                   {statRow(t("controlChart.stats.mean"), fmt(stats?.mean))}
                   {statRow(t("controlChart.stats.median"), fmt(stats?.median))}
                   {statRow(t("controlChart.stats.minMax"), `${fmt(stats?.min)} / ${fmt(stats?.max)}`)}
+                  {statRow(
+                    t("controlChart.stats.percentiles"),
+                    `${fmt(stats?.referencePercentiles?.p95)} / ${fmt(stats?.referencePercentiles?.p99)}`,
+                    t("controlChart.stats.percentilesHint")
+                  )}
+                  {percentileCaution && (
+                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                      {t(percentileCaution.labelKey, { count: percentileCaution.count })}
+                    </Typography>
+                  )}
                   {statRow(t("controlChart.stats.sd"), fmt(stats?.standardDeviation), t("controlChart.stats.sdHint"))}
                   {statRow(t("controlChart.stats.sigmaWithin"), fmt(stats?.sigmaWithin), t("controlChart.stats.sigmaWithinHint"))}
                   {statRow("MR̄", fmt(stats?.movingRangeMean))}

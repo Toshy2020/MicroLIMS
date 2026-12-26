@@ -31,6 +31,7 @@ import {
   type SpcPalette
 } from "./chartStyles";
 import { extractLimitEntries, fmt, type LimitLabelNames } from "./limitLabels";
+import { percentileLines, sameLimitPercentile } from "./percentileLines";
 import {
   CaptureKeySvgContent,
   LimitLabelOverlay,
@@ -51,6 +52,8 @@ export interface SpcChartOptions {
   showConfiguredLimits: boolean;
   showRuleNumbers: boolean;
   showValueLabels: boolean;
+  // P95 and P99 of the results, for information next to the limits.
+  showPercentiles?: boolean;
 }
 
 interface SpcChartProps {
@@ -398,10 +401,14 @@ export function SpcChart({
       ]
     : [];
 
+  // Drawn first, so that a limit with the same value stays visible on top.
+  const referencePercentileLines = percentileLines(kind, result, options.showPercentiles)
+    .map((line) => styledRefLine(line.styleId, line.value, c.muted, line.styleId));
+
   const calcLimitLines = () => [
     styledRefLine("mean", stats.mean, c.mean, "mean"),
     styledRefLine("ucl", L.actionUpper, c.action, "actionCalc"),
-    styledRefLine("alertUpper", L.alertUpper, c.alert, "alertCalc"),
+    styledRefLine("alertUpper", L.alertUpper, c.alert, "alertCalc", !sameLimitPercentile(result)),
     styledRefLine("alertLower", L.alertLower, c.alert, "alertCalc", options.showLowerLimits),
     styledRefLine("lcl", L.actionLower, c.action, "actionCalc", options.showLowerLimits)
   ];
@@ -453,6 +460,7 @@ export function SpcChart({
               <XAxis {...xAxisProps} />
               <YAxis width={yAxisWidth} tick={axisTick} padding={yAxisPadding} label={yAxisLabel(result.unit ?? "")} />
               {tooltip}
+              {referencePercentileLines}
               {calcLimitLines()}
               {configuredLines}
               <Line type="linear" dataKey="value" name={t("controlChart.spc.result")}
@@ -502,6 +510,7 @@ export function SpcChart({
               <XAxis {...xAxisProps} />
               <YAxis width={yAxisWidth} tick={axisTick} padding={yAxisPadding} label={yAxisLabel(result.unit ?? "")} domain={[0, "auto"]} />
               {tooltip}
+              {referencePercentileLines}
               {styledRefLine(KEY_MEAN, stats.mean, c.mean, STYLE_MEAN)}
               {configuredLines}
               {kind === "area" ? (
@@ -530,6 +539,7 @@ export function SpcChart({
               <XAxis {...xAxisProps} />
               <YAxis width={yAxisWidth} tick={axisTick} padding={{ top: 0, bottom: 0 }} label={yAxisLabel(result.unit ?? "")} domain={[0, "auto"]} />
               {tooltip}
+              {referencePercentileLines}
               {styledRefLine(KEY_MEAN, stats.mean, c.mean, STYLE_MEAN)}
               {configuredLines}
               <Bar dataKey="value" name={t("controlChart.spc.result")} maxBarSize={24} shape={renderBarWithMarker} isAnimationActive={false} onClick={(d: BarRectangleItem) => onPointClick?.(d.payload as ControlChartPoint)}>

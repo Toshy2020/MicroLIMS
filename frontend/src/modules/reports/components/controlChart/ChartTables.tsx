@@ -50,8 +50,8 @@ export function useChartSummary() {
 }
 
 // The values plotted by each chart type, exactly as the server sent them.
-export function ChartValues({ kind, result, label, onOpenRecord }: {
-  kind: PlotKind; result: ControlChartResult; label: string; onOpenRecord: (recordId: number) => void;
+export function ChartValues({ kind, result, label, showPercentiles, onOpenRecord }: {
+  kind: PlotKind; result: ControlChartResult; label: string; showPercentiles?: boolean; onOpenRecord: (recordId: number) => void;
 }) {
   const { t } = useTranslation("reports");
   const head = (key: string) => t(`controlChart.values.${key}`);
@@ -116,7 +116,13 @@ export function ChartValues({ kind, result, label, onOpenRecord }: {
       col<ControlChartPoint>("failedRules", (p) => p.rules.join(", ") || "—", false),
       col<ControlChartPoint>("alert", (p) => fmt(p.alertLimit)),
       col<ControlChartPoint>("action", (p) => fmt(p.actionLimit)),
-      col<ControlChartPoint>("specification", (p) => fmt(p.specLimit))
+      col<ControlChartPoint>("specification", (p) => fmt(p.specLimit)),
+      ...(showPercentiles && result.statistics.referencePercentiles
+        ? [
+          col<ControlChartPoint>("p95", () => fmt(result.statistics.referencePercentiles?.p95)),
+          col<ControlChartPoint>("p99", () => fmt(result.statistics.referencePercentiles?.p99))
+        ]
+        : [])
     ];
   return <ChartDataTable<ControlChartPoint> label={label} rows={result.points} columns={columns} />;
 }

@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from "@mui/material";
 import { usePlotArea, useYAxisScale } from "recharts";
 import { useTranslation } from "../../../../i18n";
-import { layoutCaptureKey, type ChartKeyModel, type KeyLineItem } from "./chartKey";
+import { layoutCaptureKey, type ChartKeyModel, type KeyLabelParams, type KeyLineItem } from "./chartKey";
 import {
   CAPTURE_FONT_SIZE,
   LINE_STYLES,
@@ -383,6 +383,9 @@ export function CaptureKeySvgContent({
       {layout.changedNote && (
         <text x={layout.changedNote.x} y={layout.changedNote.y + 4.5} fontSize={fontSize} fill={c.muted}>{layout.changedNote.label}</text>
       )}
+      {layout.percentileNote && (
+        <text x={layout.percentileNote.x} y={layout.percentileNote.y + 4.5} fontSize={fontSize} fill={c.muted}>{layout.percentileNote.label}</text>
+      )}
     </g>
   );
 }
@@ -418,16 +421,16 @@ export function SpcCaptureKeySvg({
   );
 }
 
-function formatLineKeyLabel(line: KeyLineItem, compact: boolean, t: (key: string) => string): string {
+function formatLineKeyLabel(line: KeyLineItem, compact: boolean, t: (key: string, params?: KeyLabelParams) => string): string {
   if (!compact || line.compactParts.length === 0) {
-    return t(line.labelKey);
+    return t(line.labelKey, line.labelParams);
   }
   const endedSuffix = t("controlChart.spc.endedSuffix");
   return line.compactParts
     .map((part) => {
       const star = part.changed ? "*" : "";
       const ended = part.ended ? endedSuffix : "";
-      return `${t(part.labelKey)}${star}${ended} = ${part.value}`;
+      return `${t(part.labelKey, part.labelParams)}${star}${ended} = ${part.value}`;
     })
     .join(", ");
 }
@@ -448,7 +451,8 @@ export function SpcUnifiedKey({
     !model.hasExcludedNote &&
     !model.hasRuleNumberNote &&
     model.lines.length === 0 &&
-    !model.hasChangedLimitNote
+    !model.hasChangedLimitNote &&
+    !model.percentileNote
   ) {
     return null;
   }
@@ -519,6 +523,11 @@ export function SpcUnifiedKey({
       {model.hasChangedLimitNote && (
         <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
           {t("controlChart.key.changedLimitNote")}
+        </Typography>
+      )}
+      {model.percentileNote && (
+        <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
+          {t(model.percentileNote.labelKey, { count: model.percentileNote.count })}
         </Typography>
       )}
     </Box>

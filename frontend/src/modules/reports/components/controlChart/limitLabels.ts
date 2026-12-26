@@ -1,4 +1,5 @@
 import type { ChartKind, ControlChartResult } from "../../types/controlChartTypes";
+import { limitPercentiles, percentileLines, sameLimitPercentile } from "./percentileLines";
 import { LABEL_LINE_HEIGHT, LABEL_MIN_GAP_PX, LEADER_MOVE_THRESHOLD_PX, type LineStyleId } from "./chartStyles";
 
 const RELATIVE_TIE_TOLERANCE = 1e-9;
@@ -97,7 +98,7 @@ export function configuredSeriesMeta(
 export function extractLimitEntries(
   kind: Exclude<ChartKind, "imr">,
   result: ControlChartResult,
-  opts: { showConfiguredLimits: boolean; showLowerLimits: boolean },
+  opts: { showConfiguredLimits: boolean; showLowerLimits: boolean; showPercentiles?: boolean },
   names: LimitLabelNames
 ): RawLimitEntry[] {
   const entries: RawLimitEntry[] = [];
@@ -118,6 +119,14 @@ export function extractLimitEntries(
     entries.push({ id, value, name, shortName, styleId, priority, changed, ended });
   };
 
+  const byPercentile = limitPercentiles(result);
+  const pushPercentiles = () => {
+    for (const line of percentileLines(kind, result, opts.showPercentiles)) {
+      const name = `P${line.percentile}`;
+      push(`ref-${line.styleId}`, line.value, name, name, line.styleId, 5.5);
+    }
+  };
+
   const pushConfiguredFromPoints = () => {
     if (!opts.showConfiguredLimits) return;
     const alert = configuredSeriesMeta(result.points, "alertLimit");
@@ -130,9 +139,14 @@ export function extractLimitEntries(
 
   switch (kind) {
     case "individuals":
-      push("calc-ucl", L.actionUpper, names.ucl, names.ucl, "actionCalc", 1);
-      push("calc-alert-upper", L.alertUpper, names.plus2sl, names.plus2sl, "alertCalc", 2);
+      {
+        const upper = byPercentile ? `P${byPercentile.action}` : names.ucl;
+        const alertUpper = byPercentile ? `P${byPercentile.alert}` : names.plus2sl;
+        push("calc-ucl", L.actionUpper, upper, upper, "actionCalc", 1);
+        if (!sameLimitPercentile(result)) push("calc-alert-upper", L.alertUpper, alertUpper, alertUpper, "alertCalc", 2);
+      }
       pushConfiguredFromPoints();
+      pushPercentiles();
       push("calc-mean", stats.mean, names.mean, names.mean, "mean", 6);
       if (opts.showLowerLimits) {
         push("calc-alert-lower", L.alertLower, names.minus2sl, names.minus2sl, "alertCalc", 7);
@@ -153,6 +167,7 @@ export function extractLimitEntries(
     case "area":
     case "bar":
       pushConfiguredFromPoints();
+      pushPercentiles();
       push("calc-mean", stats.mean, names.genericMean, names.mean, "mean", 6);
       break;
 

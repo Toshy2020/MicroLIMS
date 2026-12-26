@@ -311,6 +311,13 @@ public sealed class LegacyExportPostgresTests(PostgresTestFixture fixture)
             Assert.Contains("In calculation", csv);
             Assert.Contains($"REF-A-{world.Suffix}", csv);
             Assert.DoesNotContain($"REF-B-{world.Suffix}", csv);
+            var lines = csv.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var header = Assert.Single(lines, l => l.Contains("In calculation")).Split(',');
+            Assert.Equal(["P95", "P99", "Percentile basis"], header[^3..].Select(h => h.Trim('"')));
+            // One result: both percentiles are that result.
+            var row = Assert.Single(lines, l => l.Contains($"REF-A-{world.Suffix}")).Split(',').Select(v => v.Trim('"')).ToArray();
+            var plotted = row[Array.FindIndex(header, h => h.Trim('"') == "Plotted value")];
+            Assert.Equal([plotted, plotted, "1 result(s); P95 and P99 are close to the highest result"], row[^3..]);
         }
         await AssertLog(world.AnalystAId, "ControlChartCsv", world.Suffix, 1);
     }

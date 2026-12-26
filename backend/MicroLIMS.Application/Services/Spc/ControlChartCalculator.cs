@@ -27,6 +27,11 @@ public static class ControlChartCalculator
         [8] = "8 points in a row more than 1σ from the mean (either side)"
     };
 
+    // One result in 20 lies above P95 and one in 100 above P99. With fewer
+    // results than that, the percentile is close to the highest result.
+    private const int P95MinimumResults = 20;
+    private const int P99MinimumResults = 100;
+
     // values: the whole displayed series. inCalculation: which of them the
     // limits are estimated from (null = all). Rules are evaluated over the
     // whole series against the limits estimated from the calculation window.
@@ -98,7 +103,11 @@ public static class ControlChartCalculator
             // outside counts every charted result, excluded OOS ones included.
             Capability: Capability(calc, mean, sd, sigmaWithin, spec, values),
             Histogram: Histogram(sorted, mean, sd),
-            Box: Box(sorted));
+            Box: Box(sorted),
+            ReferencePercentiles: new ReferencePercentiles(
+                Round(Percentile(sorted, 95), settings.Rounding),
+                Round(Percentile(sorted, 99), settings.Rounding),
+                n, n < P95MinimumResults, n < P99MinimumResults));
     }
 
     public static void Validate(ControlChartSettings s)

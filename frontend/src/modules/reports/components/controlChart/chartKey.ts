@@ -7,6 +7,9 @@ import {
   type MarkerKind
 } from "./chartStyles";
 import { configuredSeriesMeta, fmt } from "./limitLabels";
+import { limitPercentiles, percentileLines, percentileNote, sameLimitPercentile, type PercentileNote } from "./percentileLines";
+
+export type KeyLabelParams = Record<string, string | number>;
 
 export interface KeyShapeItem {
   kind: MarkerKind;
@@ -15,6 +18,7 @@ export interface KeyShapeItem {
 
 export interface CompactValuePart {
   labelKey: string;
+  labelParams?: KeyLabelParams;
   value: string;
   changed?: boolean;
   ended?: boolean;
@@ -23,6 +27,7 @@ export interface CompactValuePart {
 export interface KeyLineItem {
   styleId: LineStyleId;
   labelKey: string;
+  labelParams?: KeyLabelParams;
   compactParts: CompactValuePart[];
 }
 
@@ -32,12 +37,14 @@ export interface ChartKeyModel {
   hasRuleNumberNote: boolean;
   lines: KeyLineItem[];
   hasChangedLimitNote: boolean;
+  percentileNote: PercentileNote | null;
 }
 
 export interface ChartKeyOptions {
   showConfiguredLimits: boolean;
   showLowerLimits: boolean;
   showRuleNumbers: boolean;
+  showPercentiles?: boolean;
 }
 
 const LINE_ORDER: LineStyleId[] = [
@@ -49,6 +56,8 @@ const LINE_ORDER: LineStyleId[] = [
   "alertCalc",
   "alertCfg",
   "actionCfg",
+  "p95",
+  "p99",
   "spec",
   "normalCurve"
 ];
@@ -60,6 +69,8 @@ const DEFAULT_LINE_LABEL_KEY: Record<LineStyleId, string> = {
   alertCalc: "controlChart.key.alertCalc",
   alertCfg: "controlChart.key.alertLimit",
   actionCfg: "controlChart.key.actionLimit",
+  p95: "controlChart.key.percentile",
+  p99: "controlChart.key.percentile",
   spec: "controlChart.spc.specification",
   normalCurve: "controlChart.spc.normalCurve",
   monthlyMax: "controlChart.spc.monthlyMaximum",
@@ -85,6 +96,7 @@ export function buildChartKeyModel(
   let hasExcludedNote = false;
   let hasRuleNumberNote = false;
   let hasChangedLimitNote = false;
+  let note: PercentileNote | null = null;
   let hasActionUpper = false;
   let hasActionLower = false;
   let hasAlertUpper = false;
@@ -129,6 +141,16 @@ export function buildChartKeyModel(
     }
   };
 
+  const addPercentileLines = (kind: Exclude<ChartKind, "imr">) => {
+    for (const line of percentileLines(kind, result, options.showPercentiles)) {
+      const labelParams = { value: line.percentile };
+      ensureLine(line.styleId).labelParams = labelParams;
+      addPart(line.styleId, { labelKey: "controlChart.key.percentile", labelParams, value: fmt(line.value) });
+    }
+    note ??= percentileNote(kind, result, options.showPercentiles);
+  };
+
+  const byPercentile = kinds.includes("individuals") ? limitPercentiles(result) : null;
   const isMovingRangeOnly = kinds.length === 1 && kinds[0] === "movingRange";
 
   for (const kind of kinds) {
@@ -200,21 +222,26 @@ export function buildChartKeyModel(
       if (stats.mean != null) addPart("mean", { labelKey: "controlChart.spc.mean", value: fmt(stats.mean) });
       if (L.actionUpper != null) {
         hasActionUpper = true;
-        addPart("actionCalc", { labelKey: "controlChart.key.uclOnly", value: fmt(L.actionUpper) });
+        addPart("actionCalc", byPercentile
+          ? { labelKey: "controlChart.key.percentile", labelParams: { value: byPercentile.action }, value: fmt(L.actionUpper) }
+          : { labelKey: "controlChart.key.uclOnly", value: fmt(L.actionUpper) });
       }
       if (options.showLowerLimits && L.actionLower != null) {
         hasActionLower = true;
         addPart("actionCalc", { labelKey: "controlChart.key.lclOnly", value: fmt(L.actionLower) });
       }
-      if (L.alertUpper != null) {
+      if (L.alertUpper != null && !sameLimitPercentile(result)) {
         hasAlertUpper = true;
-        addPart("alertCalc", { labelKey: "controlChart.key.plus2slOnly", value: fmt(L.alertUpper) });
+        addPart("alertCalc", byPercentile
+          ? { labelKey: "controlChart.key.percentile", labelParams: { value: byPercentile.alert }, value: fmt(L.alertUpper) }
+          : { labelKey: "controlChart.key.plus2slOnly", value: fmt(L.alertUpper) });
       }
       if (options.showLowerLimits && L.alertLower != null) {
         hasAlertLower = true;
         addPart("alertCalc", { labelKey: "controlChart.key.minus2slOnly", value: fmt(L.alertLower) });
       }
       addConfiguredLines();
+      addPercentileLines(kind);
     } else if (kind === "movingRange") {
       if (stats.movingRangeMean != null) {
         addPart("mean", { labelKey: isMovingRangeOnly ? "controlChart.spc.mean" : "controlChart.key.mrMean", value: fmt(stats.movingRangeMean) });
@@ -230,6 +257,7 @@ export function buildChartKeyModel(
     } else {
       if (stats.mean != null) addPart("mean", { labelKey: "controlChart.spc.mean", value: fmt(stats.mean) });
       addConfiguredLines();
+      addPercentileLines(kind);
     }
   }
 
@@ -250,6 +278,23 @@ export function buildChartKeyModel(
         ? "controlChart.key.plus2slOnly"
         : "controlChart.key.minus2slOnly";
   }
+  // With the percentile method the same two lines are percentiles, not sigma
+  // limits. The moving range chart below keeps its own UCL in the same style.
+  if (byPercentile) {
+    if (actionLine && L.actionUpper != null) {
+      const range = actionLine.compactParts.map((p) => p.labelKey);
+      actionLine.labelKey = range.includes("controlChart.key.mrLcl")
+        ? "controlChart.key.percentileMrLimits"
+        : range.includes("controlChart.key.mrUcl")
+          ? "controlChart.key.percentileMrUcl"
+          : "controlChart.key.percentile";
+      actionLine.labelParams = { value: byPercentile.action };
+    }
+    if (alertLine) {
+      alertLine.labelKey = "controlChart.key.percentile";
+      alertLine.labelParams = { value: byPercentile.alert };
+    }
+  }
 
   return {
     shapes: MARKER_KEY_ORDER.filter((k) => shapeSet.has(k)).map((kind) => ({
@@ -259,7 +304,8 @@ export function buildChartKeyModel(
     hasExcludedNote,
     hasRuleNumberNote,
     lines: LINE_ORDER.filter((id) => lineMap.has(id)).map((id) => lineMap.get(id)!),
-    hasChangedLimitNote
+    hasChangedLimitNote,
+    percentileNote: note
   };
 }
 
@@ -293,6 +339,7 @@ export interface CaptureKeyLayout {
   ruleNote: PositionedKeyNote | null;
   lines: PositionedKeyLine[];
   changedNote: PositionedKeyNote | null;
+  percentileNote: PositionedKeyNote | null;
 }
 
 function approxWidth(text: string, fontSize: number): number {
@@ -304,7 +351,7 @@ export function layoutCaptureKey(
   svgWidth: number,
   plotLeft: number,
   fontSize: number,
-  translate: (key: string) => string,
+  translate: (key: string, params?: KeyLabelParams) => string,
   topOffset = 8
 ): CaptureKeyLayout {
   const rowHeight = 24;
@@ -364,7 +411,7 @@ export function layoutCaptureKey(
   if (model.lines.length > 0) {
     let x = plotLeft;
     for (const l of model.lines) {
-      const label = translate(l.labelKey);
+      const label = translate(l.labelKey, l.labelParams);
       const width = lineSwatchW + approxWidth(label, fontSize) + itemGap;
       if (x > plotLeft && x + width > maxX) {
         x = plotLeft;
@@ -392,12 +439,23 @@ export function layoutCaptureKey(
     y += rowHeight;
   }
 
+  let percentileNotePlace: PositionedKeyNote | null = null;
+  if (model.percentileNote) {
+    percentileNotePlace = {
+      label: translate(model.percentileNote.labelKey, { count: model.percentileNote.count }),
+      x: plotLeft,
+      y: y + rowHeight / 2
+    };
+    y += rowHeight;
+  }
+
   return {
     height: y === topOffset ? 0 : y + 6,
     shapes,
     excludedNote,
     ruleNote,
     lines,
-    changedNote
+    changedNote,
+    percentileNote: percentileNotePlace
   };
 }

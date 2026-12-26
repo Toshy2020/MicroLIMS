@@ -32,6 +32,8 @@ export type LineStyleId =
   | "alertCalc"
   | "alertCfg"
   | "actionCfg"
+  | "p95"
+  | "p99"
   | "spec"
   | "normalCurve"
   | "monthlyMax"
@@ -52,6 +54,8 @@ export const LINE_STYLES: Record<LineStyleId, LineStrokeSpec> = {
   alertCalc: { strokeWidth: 1.5, strokeDasharray: "10 5", strokeLinecap: "butt" },
   alertCfg: { strokeWidth: 1.5, strokeDasharray: "4 3", strokeLinecap: "butt" },
   actionCfg: { strokeWidth: 1.5, strokeDasharray: "8 3 2 3", strokeLinecap: "butt" },
+  p95: { strokeWidth: 1.5, strokeDasharray: "8 2 2 2 2 2", strokeLinecap: "butt" },
+  p99: { strokeWidth: 1.5, strokeDasharray: "8 2 2 2 2 2 2 2", strokeLinecap: "butt" },
   spec: { strokeWidth: 2, strokeDasharray: "2 4", strokeLinecap: "round" },
   normalCurve: { strokeWidth: 2, strokeDasharray: "6 3", strokeLinecap: "round" },
   monthlyMax: { strokeWidth: 2, strokeLinecap: "round" },
@@ -162,6 +166,8 @@ export function lineColorFor(styleId: LineStyleId, c: SpcPalette): string {
     case "alertCalc": return c.alert;
     case "alertCfg": return c.configuredAlert;
     case "actionCfg": return c.configuredAction;
+    case "p95":
+    case "p99": return c.muted;
     case "spec": return c.spec;
   }
 }

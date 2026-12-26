@@ -165,3 +165,42 @@ describe("every chart has a summary and a table", () => {
     expect(document.querySelector('[data-chart-key="html"]')).toBeNull();
   });
 });
+
+describe("percentile switch", () => {
+  it("keeps the warning about few results next to the figures when the lines are off", async () => {
+    const chart = fx.chartResult();
+    chart.statistics.referencePercentiles = { p95: 33.5, p99: 38.5, resultCount: 40, p95NearMaximum: false, p99NearMaximum: true };
+    vi.mocked(ControlChartService.getChart).mockResolvedValue(chart);
+    const user = userEvent.setup();
+    showReport(<ControlChartTab />);
+    await ready();
+    const warning = "Percentiles from only 40 results: P99 is close to the highest result";
+    expect(screen.getAllByText(warning)).toHaveLength(2);
+    await user.click(screen.getByRole("checkbox", { name: "Percentiles (P95, P99)" }));
+    expect(screen.getAllByText(warning)).toHaveLength(1);
+  });
+
+  it("is on at first, and hides the lines, note and table columns when switched off", async () => {
+    const chart = fx.chartResult();
+    chart.statistics.referencePercentiles = { p95: 33.5, p99: 38.5, resultCount: 120, p95NearMaximum: false, p99NearMaximum: false };
+    vi.mocked(ControlChartService.getChart).mockResolvedValue(chart);
+    const user = userEvent.setup();
+    showReport(<ControlChartTab />);
+    await ready();
+
+    const box = screen.getByRole<HTMLInputElement>("checkbox", { name: "Percentiles (P95, P99)" });
+    expect(box.checked).toBe(true);
+    expect(screen.getByText("Percentiles from 120 results")).toBeTruthy();
+    expect(screen.getByText("33.5 / 38.5")).toBeTruthy();
+    await user.click(screen.getAllByRole("button", { name: /show table/i })[0]);
+    const table = () => within(screen.getAllByRole("table")[0]);
+    expect(table().getByRole("columnheader", { name: "P95" })).toBeTruthy();
+    expect(table().getAllByRole("cell", { name: "38.5" }).length).toBeGreaterThan(0);
+
+    await user.click(box);
+    expect(screen.queryByText("Percentiles from 120 results")).toBeNull();
+    expect(table().queryByRole("columnheader", { name: "P95" })).toBeNull();
+    // The figures themselves stay in the statistics.
+    expect(screen.getByText("33.5 / 38.5")).toBeTruthy();
+  });
+});

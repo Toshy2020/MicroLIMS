@@ -58,6 +58,69 @@ public class ControlChartCalculatorTests
         Assert.Null(r.Limits.ActionLower);
     }
 
+    [Theory]
+    [InlineData(LimitMethod.MovingRange)]
+    [InlineData(LimitMethod.StandardDeviation)]
+    [InlineData(LimitMethod.Percentile)]
+    public void ReferencePercentiles_AreP95AndP99_WhateverMethodSetsTheLimits(LimitMethod method)
+    {
+        var values = Enumerable.Range(1, 10).Select(v => (double)v).ToList();
+        var r = ControlChartCalculator.Compute(values,
+            new ControlChartSettings(Method: method, AlertPercentile: 50, ActionPercentile: 60));
+
+        Assert.NotNull(r.ReferencePercentiles);
+        Assert.Equal(9.55, r.ReferencePercentiles.P95);
+        Assert.Equal(9.91, r.ReferencePercentiles.P99);
+        Assert.Equal(10, r.ReferencePercentiles.ResultCount);
+    }
+
+    [Fact]
+    public void ReferencePercentiles_ChangeNoLimitAndFlagNoPoint()
+    {
+        // 14 is above P95 and P99 of the series, but inside the sigma limits.
+        var values = new double[] { 10, 12, 11, 13, 10, 12, 11, 14 };
+        var r = ControlChartCalculator.Compute(values, new ControlChartSettings());
+
+        Assert.True(r.ReferencePercentiles!.P99 < 14);
+        Assert.True(r.Limits.ActionUpper > 14);
+        Assert.All(r.RuleViolations, rules => Assert.Empty(rules));
+    }
+
+    [Fact]
+    public void ReferencePercentiles_UseOnlyTheResultsInTheCalculation_AndTheLimitRounding()
+    {
+        var values = Enumerable.Range(1, 10).Select(v => (double)v).Append(500).ToList();
+        var inCalculation = values.Select(v => v < 500).ToList();
+        var r = ControlChartCalculator.Compute(values,
+            new ControlChartSettings(Rounding: LimitRounding.UpToWholeNumber), null, inCalculation);
+
+        Assert.Equal(10, r.ReferencePercentiles!.P95);
+        Assert.Equal(10, r.ReferencePercentiles.P99);
+        Assert.Equal(10, r.ReferencePercentiles.ResultCount);
+    }
+
+    [Theory]
+    [InlineData(19, true, true)]
+    [InlineData(20, false, true)]
+    [InlineData(99, false, true)]
+    [InlineData(100, false, false)]
+    public void ReferencePercentiles_SayWhenTooFewResultsPutThemNextToTheHighest(int count, bool p95Near, bool p99Near)
+    {
+        var r = ControlChartCalculator.Compute(
+            Enumerable.Range(1, count).Select(v => (double)v).ToList(), new ControlChartSettings());
+
+        Assert.Equal(p95Near, r.ReferencePercentiles!.P95NearMaximum);
+        Assert.Equal(p99Near, r.ReferencePercentiles.P99NearMaximum);
+    }
+
+    [Fact]
+    public void ReferencePercentiles_AreAbsentWithoutResults()
+    {
+        var r = ControlChartCalculator.Compute(Array.Empty<double>(), new ControlChartSettings());
+
+        Assert.Null(r.ReferencePercentiles);
+    }
+
     [Fact]
     public void RoundingUpToWholeNumber_CeilsUpperAndFloorsLowerLimits()
     {

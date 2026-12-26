@@ -175,6 +175,10 @@ public class SampleController : ControllerBase
         return Ok(ApiResponse<object>.Ok(sample));
     }
 
+    // Matches the exact permission and scope rules of each corresponding submit endpoint:
+    // - Void / CustomerChange: SamplesCorrect + EnsureSampleAccessAsync
+    // - Reopen (AddLaboratory): SamplesReceive only, no EnsureSampleAccessAsync (CONF-062)
+    // - IdentificationChange: IdentificationConfirm + section must belong to an order of this sample + Write access to that section
     [HttpGet("{id}/change-approval")]
     public async Task<IActionResult> GetChangeApproval(
         int id,
@@ -184,19 +188,33 @@ public class SampleController : ControllerBase
         [FromServices] MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService signatureRequests,
         CancellationToken ct = default)
     {
-        var requiredPermission = kind switch
+        switch (kind)
         {
-            PostDecisionChangeKind.Void or PostDecisionChangeKind.CustomerChange => PermissionConstants.SamplesCorrect,
-            PostDecisionChangeKind.Reopen => PermissionConstants.SamplesReceive,
-            PostDecisionChangeKind.IdentificationChange => PermissionConstants.IdentificationConfirm,
-            _ => PermissionConstants.SamplesCorrect
-        };
-        if (!await permissions.UserHasPermissionAsync(CurrentUserId, requiredPermission, ct))
-            return Forbid();
-        if (kind == PostDecisionChangeKind.IdentificationChange && sectionId is int sid)
-            await _scopeService.EnsureSectionsAccessAsync(CurrentUserId, [sid], ct);
-        else
-            await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
+            case PostDecisionChangeKind.Void:
+            case PostDecisionChangeKind.CustomerChange:
+                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.SamplesCorrect, ct))
+                    return Forbid();
+                await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
+                break;
+
+            case PostDecisionChangeKind.Reopen:
+                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.SamplesReceive, ct))
+                    return Forbid();
+                break;
+
+            case PostDecisionChangeKind.IdentificationChange:
+                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.IdentificationConfirm, ct))
+                    return Forbid();
+                if (sectionId is not int sid)
+                    return BadRequest(ApiResponse<object>.Fail("sectionId is required for IdentificationChange."));
+                if (!await signatureRequests.SampleHasOrderInSectionAsync(id, sid, ct))
+                    return NotFound(ApiResponse<object>.Fail("The specified section does not belong to this sample."));
+                await _scopeService.EnsureSectionsAccessAsync(CurrentUserId, [sid], ct);
+                break;
+
+            default:
+                return BadRequest(ApiResponse<object>.Fail("Unsupported change kind."));
+        }
 
         return Ok(ApiResponse<object>.Ok(
             await signatureRequests.GetSampleChangeApprovalPreviewAsync(id, kind, sectionId, ct)));

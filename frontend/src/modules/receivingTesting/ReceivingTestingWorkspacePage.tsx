@@ -1662,6 +1662,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(voidingSample)}
         sample={voidingSample}
         onClose={() => setVoidingSample(null)}
+        onWaiting={() => { void loadRecords(); }}
         onSuccess={() => {
           setNotification({
             text: t("workspace.voidedNotification", {

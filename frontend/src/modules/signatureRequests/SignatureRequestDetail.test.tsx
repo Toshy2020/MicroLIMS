@@ -361,4 +361,70 @@ describe("SignatureRequestDetail", () => {
     expect(secondMeaning.getAttribute("lang")).toBe("en");
     expect(secondMeaning.getAttribute("dir")).toBe("ltr");
   });
+
+  it("renders readable translated labels for every kind with no raw enum names", () => {
+    const cases: Array<{
+      kind: SignatureRequestDto["kind"];
+      changes: SignatureRequestDto["changes"];
+      expected: string[];
+      forbidden: string[];
+    }> = [
+      {
+        kind: "SampleVoid",
+        changes: [{ field: "status", label: "Status", oldValue: "RetestRequested", newValue: "Voided", items: null }],
+        expected: ["Retest Requested", "Voided"],
+        forbidden: ["RetestRequested"]
+      },
+      {
+        kind: "MonitoringDeviationClose",
+        changes: [
+          { field: "closure", label: "Closure", oldValue: null, newValue: "NotApplicableBeforeGoLive", items: null },
+          { field: "deviations", label: "Deviations", oldValue: null, newValue: null, items: ["MD-1", "MD-2"] }
+        ],
+        expected: ["Not applicable: it was before the plan went live", "MD-1", "MD-2"],
+        forbidden: ["NotApplicableBeforeGoLive"]
+      },
+      {
+        kind: "IdentificationReplacement",
+        changes: [
+          { field: "isolate", label: "Isolate", oldValue: null, newValue: "ISO-9", items: null },
+          { field: "identity", label: "Identity", oldValue: "E. coli", newValue: "Bacillus subtilis", items: null }
+        ],
+        expected: ["ISO-9", "E. coli", "Bacillus subtilis"],
+        forbidden: []
+      },
+      {
+        kind: "SampleCustomerChange",
+        changes: [{ field: "customer", label: "Customer", oldValue: null, newValue: "C1 · Acme", items: null }],
+        expected: ["No customer", "C1 · Acme"],
+        forbidden: []
+      },
+      {
+        kind: "SampleAddLaboratory",
+        changes: [
+          { field: "laboratory", label: "Laboratory", oldValue: null, newValue: "Chemistry", items: null },
+          { field: "tests", label: "Tests to add", oldValue: null, newValue: null, items: ["PH", "ASSAY"] }
+        ],
+        expected: ["Chemistry", "PH", "ASSAY"],
+        forbidden: []
+      },
+      {
+        kind: "MonitoringWindowChange",
+        changes: [{ field: "windowEnd", label: "Window end", oldValue: "2026-10-29", newValue: "2026-11-02", items: null }],
+        expected: ["29 Oct 2026", "02 Nov 2026"],
+        forbidden: []
+      }
+    ];
+
+    for (const c of cases) {
+      const view = renderDetail(makeRequest({ kind: c.kind, changes: c.changes }));
+      for (const text of c.expected) {
+        expect(view.container.textContent).toContain(text);
+      }
+      for (const raw of c.forbidden) {
+        expect(view.container.textContent).not.toContain(raw);
+      }
+      view.unmount();
+    }
+  });
 });

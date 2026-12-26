@@ -10,7 +10,7 @@ import { ReceiveService } from "../services/ReceiveService";
 import { VoidSampleConfirmationDialog } from "./VoidSampleConfirmationDialog";
 import type { SampleRecord } from "../types/receivingTypes";
 
-vi.mock("../services/ReceiveService", () => ({ ReceiveService: { voidSample: vi.fn() } }));
+vi.mock("../services/ReceiveService", () => ({ ReceiveService: { voidSample: vi.fn(), getSample: vi.fn() } }));
 vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../services/signatureRequestService")>();
   return {
@@ -101,7 +101,7 @@ it("reloads sentence and keeps reason when server returns SignatureRequest.Meani
   vi.mocked(ReceiveService.voidSample).mockRejectedValueOnce(err);
 
   render(<PinnedLightTheme><MemoryRouter><AuthProvider>
-    <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={vi.fn()} />
+    <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={vi.fn()} onWaiting={vi.fn()} />
   </AuthProvider></MemoryRouter></PinnedLightTheme>);
 
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
@@ -120,4 +120,47 @@ it("reloads sentence and keeps reason when server returns SignatureRequest.Meani
   expect(await signature.findByText("I request voiding this sample. It takes effect only after QA signs.")).toBeTruthy();
   await user.click(signature.getByRole("button", { name: "Cancel" }));
   expect((await screen.findByRole("textbox", { name: /Reason for Voiding/ }) as HTMLTextAreaElement).value).toBe("Keep this reason");
+});
+
+it("offers Reload on 409, refreshes version, and resubmits with the new version and same reason", async () => {
+  const user = userEvent.setup();
+  const sample = {
+    sampleId: 7, version: 12, referenceNumber: "RM-7", displayName: "Receipt", category: "RawMaterial", batchNumber: "B1",
+  } as SampleRecord;
+  vi.mocked(signatureRequestService.getSampleChangeApproval).mockResolvedValue({
+    qaRequired: true,
+    meaning: "SampleVoidRequested",
+    meaningText: "I request voiding this sample. It takes effect only after QA signs."
+  });
+  vi.mocked(ReceiveService.getSample).mockResolvedValueOnce({ ...sample, version: 15 });
+  const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+    status: 409,
+    statusText: "Conflict",
+    headers: new AxiosHeaders(),
+    config: { headers: new AxiosHeaders() },
+    data: { message: "Sample changed." }
+  });
+  vi.mocked(ReceiveService.voidSample)
+    .mockRejectedValueOnce(conflict)
+    .mockResolvedValueOnce({ kind: "waiting", requestId: 40, deliveryWarning: null, request: { ...waitingDto, id: 40 } });
+
+  render(<PinnedLightTheme><MemoryRouter><AuthProvider>
+    <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={vi.fn()} onWaiting={vi.fn()} />
+  </AuthProvider></MemoryRouter></PinnedLightTheme>);
+
+  const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
+  await user.type(reason, "Same void reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & Void" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign & Void" }));
+
+  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+  await user.click(await signature.findByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(ReceiveService.getSample).toHaveBeenCalledWith(7));
+
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+  await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenNthCalledWith(2, 7, "Same void reason", "pw-1", 15, "SampleVoidRequested"));
 });

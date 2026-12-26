@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, TextField } from "@mui/material";
 import { toast } from "sonner";
 import { useTranslation } from "../../../i18n";
@@ -11,18 +11,20 @@ import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestN
 import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
 import { hasServerCode } from "../../../utils/errorMessage";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
+import { ReceiveService } from "../services/ReceiveService";
 import type { SampleRecord } from "../types/receivingTypes";
 
 export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
   sample: SampleRecord;
   onClose: () => void;
   onSaved: () => void;
-  onWaiting?: () => void;
+  onWaiting: () => void;
 }) {
   const { t } = useTranslation(["publicApi", "common", "signatureRequests"]);
   const original = sample.customerId ?? null;
   const [customerId, setCustomerId] = useState(original);
   const [reason, setReason] = useState("");
+  const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample.version);
   const [waitingRequest, setWaitingRequest] = useState<{
     requestId: number;
     requiredSigner: RequiredSigner;
@@ -31,11 +33,23 @@ export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
   const customers = useRows(publicApiService.activeCustomers);
   const approval = useSampleChangeApproval(true, sample.sampleId, "CustomerChange");
 
+  useEffect(() => {
+    setLoadedVersion(sample.version);
+  }, [sample.sampleId, sample.version]);
+
+  const handleReload = useCallback(async () => {
+    approval.reload();
+    const latest = await ReceiveService.getSample(sample.sampleId);
+    if (latest) {
+      setLoadedVersion(latest.version);
+    }
+  }, [approval, sample.sampleId]);
+
   async function save() {
     try {
       const outcome = await publicApiService.changeSampleCustomer(
         sample.sampleId,
-        sample.version,
+        loadedVersion,
         customerId,
         reason.trim(),
         approval.preview?.qaRequired ?? null
@@ -46,7 +60,7 @@ export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
           requiredSigner: outcome.request.requiredSigner,
           deliveryWarning: outcome.deliveryWarning
         });
-        onWaiting?.();
+        onWaiting();
         return;
       }
       toast.success(t("saved"));
@@ -85,6 +99,7 @@ export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
     <ActionDialog
       title={t("changeCustomer")}
       onClose={onClose}
+      onReload={handleReload}
       disabled={customerId === original || !reason.trim() || approval.loading || approval.error || !approval.preview}
       onSave={save}
     >

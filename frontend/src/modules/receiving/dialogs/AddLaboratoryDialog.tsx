@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Typography,
@@ -31,7 +31,7 @@ interface Props {
   sample: SampleRecord | null;
   onClose: () => void;
   onSuccess: () => void;
-  onWaiting?: () => void;
+  onWaiting: () => void;
 }
 
 // Signed action: adds a second laboratory's tests to a sample already
@@ -48,12 +48,26 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
   const [waitingRequest, setWaitingRequest] = useState<{
     requestId: number;
     requiredSigner: RequiredSigner;
     deliveryWarning: string | null;
   } | null>(null);
   const approval = useSampleChangeApproval(open, sample?.sampleId, "Reopen");
+
+  useEffect(() => {
+    setLoadedVersion(sample?.version);
+  }, [open, sample?.sampleId, sample?.version]);
+
+  const handleReload = useCallback(async () => {
+    approval.reload();
+    if (!sample) return;
+    const latest = await ReceiveService.getSample(sample.sampleId);
+    if (latest) {
+      setLoadedVersion(latest.version);
+    }
+  }, [approval, sample]);
 
   useEffect(() => {
     if (!open || !sample) {
@@ -106,7 +120,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
         Number(sectionId),
         reason.trim(),
         password,
-        sample.version,
+        loadedVersion,
         approval.preview?.meaning
       );
       setSigning(false);
@@ -118,7 +132,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
           requiredSigner: outcome.request.requiredSigner,
           deliveryWarning: outcome.deliveryWarning
         });
-        onWaiting?.();
+        onWaiting();
         return;
       }
       onSuccess();
@@ -323,7 +337,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
         }
         warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
         reloadCodes={["SignatureRequest.MeaningChanged"]}
-        onReload={approval.reload}
+        onReload={() => void handleReload()}
         context={t("addLab.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}

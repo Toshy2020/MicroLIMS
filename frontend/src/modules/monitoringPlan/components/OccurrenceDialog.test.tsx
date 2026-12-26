@@ -1,6 +1,8 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../theme";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -32,7 +34,7 @@ const detail: OccurrenceDetail = {
 };
 
 const renderDialog = (onChanged = vi.fn()) =>
-  render(<ThemeProvider theme={lightTheme}><OccurrenceDialog occurrenceId={5} onClose={() => {}} onChanged={onChanged} /></ThemeProvider>);
+  render(<MemoryRouter><ThemeProvider theme={lightTheme}><OccurrenceDialog occurrenceId={5} onClose={() => {}} onChanged={onChanged} /></ThemeProvider></MemoryRouter>);
 
 describe("OccurrenceDialog", () => {
   beforeEach(() => {
@@ -106,5 +108,42 @@ describe("OccurrenceDialog", () => {
     });
     renderDialog();
     expect(await screen.findByText("FP")).toBeTruthy();
+  });
+
+  it("offers Reload on 409 when changing window, refreshes version, and resubmits with the new version and same reason", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringPlanService.getDetail)
+      .mockResolvedValueOnce(detail)
+      .mockResolvedValueOnce({ ...detail, summary: { ...detail.summary, version: 8 } });
+    const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+      status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() }, data: { message: "Occurrence changed." }
+    });
+    vi.mocked(MonitoringPlanService.changeWindow)
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({
+        kind: "waiting", requestId: 91, deliveryWarning: null,
+        request: { id: 91, version: 1, kind: "MonitoringWindowChange", status: "Waiting", requiredSigner: "MonitoringApprover" } as never
+      });
+
+    const onChanged = vi.fn();
+    renderDialog(onChanged);
+    await screen.findByText(
+      (_c, el) => el?.classList.contains("MuiDialogTitle-root") === true && el.textContent === "SP 206 – Week 43, 2026"
+    );
+    await user.click(screen.getByRole("button", { name: "Change window" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Keep window reason");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(MonitoringPlanService.getDetail).toHaveBeenCalledTimes(2));
+
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await waitFor(() => expect(MonitoringPlanService.changeWindow).toHaveBeenNthCalledWith(2, 5, 8, {
+      reason: "Keep window reason", password: "pw-1", newTargetDate: null, newWindowEnd: "2026-10-29"
+    }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
   });
 });

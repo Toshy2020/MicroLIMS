@@ -3,13 +3,18 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { AxiosError, AxiosHeaders } from "axios";
 import { publicApiService } from "../../../services/publicApiService";
+import { ReceiveService } from "../services/ReceiveService";
 import { signatureRequestService, type SignatureRequestDto } from "../../../services/signatureRequestService";
 import type { SampleRecord } from "../types/receivingTypes";
 import { ChangeCustomerDialog } from "./ChangeCustomerDialog";
 
 vi.mock("../../../services/publicApiService", () => ({
   publicApiService: { activeCustomers: vi.fn(), changeSampleCustomer: vi.fn() },
+}));
+vi.mock("../services/ReceiveService", () => ({
+  ReceiveService: { getSample: vi.fn() }
 }));
 vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../services/signatureRequestService")>();
@@ -42,7 +47,7 @@ it("completes immediately when changeSampleCustomer returns 200 done", async () 
   });
   const onSaved = vi.fn();
   render(<PinnedLightTheme><MemoryRouter>
-    <ChangeCustomerDialog sample={sample} onClose={vi.fn()} onSaved={onSaved} />
+    <ChangeCustomerDialog sample={sample} onClose={vi.fn()} onSaved={onSaved} onWaiting={vi.fn()} />
   </MemoryRouter></PinnedLightTheme>);
 
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Customer" }).getAttribute("aria-disabled")).toBeNull());
@@ -88,4 +93,40 @@ it("shows QA notice only (no signature dialog) and Sent for signature on 202 Wai
   expect(publicApiService.changeSampleCustomer).toHaveBeenCalledWith(7, 12, 22, "Corrected", true);
   expect(onSaved).not.toHaveBeenCalled();
   expect(onWaiting).toHaveBeenCalledTimes(1);
+});
+
+it("offers Reload on 409, refreshes version, and resubmits with the new version and same reason", async () => {
+  const user = userEvent.setup();
+  vi.mocked(signatureRequestService.getSampleChangeApproval).mockResolvedValue({
+    qaRequired: true, meaning: null, meaningText: null
+  });
+  vi.mocked(publicApiService.activeCustomers).mockResolvedValue(customers);
+  vi.mocked(ReceiveService.getSample).mockResolvedValueOnce({ ...sample, version: 19 });
+  const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+    status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() }, data: { message: "Sample changed." }
+  });
+  vi.mocked(publicApiService.changeSampleCustomer)
+    .mockRejectedValueOnce(conflict)
+    .mockResolvedValueOnce({
+      kind: "waiting", requestId: 59, deliveryWarning: null,
+      request: { id: 59, version: 1, kind: "SampleCustomerChange", status: "Waiting", requiredSigner: "Qa" } as SignatureRequestDto
+    });
+
+  render(<PinnedLightTheme><MemoryRouter>
+    <ChangeCustomerDialog sample={sample} onClose={vi.fn()} onSaved={vi.fn()} onWaiting={vi.fn()} />
+  </MemoryRouter></PinnedLightTheme>);
+
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Customer" }).getAttribute("aria-disabled")).toBeNull());
+  await user.click(screen.getByRole("combobox", { name: "Customer" }));
+  await user.click(await screen.findByRole("option", { name: /Customer B/ }));
+  await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Keep customer reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  await user.click(await screen.findByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(ReceiveService.getSample).toHaveBeenCalledWith(7));
+  expect((screen.getByRole("textbox", { name: /Reason/ }) as HTMLTextAreaElement).value).toBe("Keep customer reason");
+
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(publicApiService.changeSampleCustomer).toHaveBeenNthCalledWith(2, 7, 19, 22, "Keep customer reason", true));
 });

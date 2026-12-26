@@ -91,6 +91,18 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
     }
   }, [show, t]);
 
+  const reloadKeepSelection = useCallback(async () => {
+    setError(null);
+    try {
+      const latest = await MonitoringDeviationApi.list(show);
+      setList(latest);
+      const validIds = new Set(latest.items.filter((d) => d.status === "Open" && !d.waiting).map((d) => d.id));
+      setSelected((prev) => new Set([...prev].filter((id) => validIds.has(id))));
+    } catch (e: unknown) {
+      setError(serverMessage(e) ?? t("errors.loadDeviations"));
+    }
+  }, [show, t]);
+
   useEffect(() => { void load(); }, [load]);
 
   const thisYear = String(new Date().getFullYear());
@@ -393,6 +405,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={closureContext}
+        onReload={() => void reloadKeepSelection()}
         onCancel={() => setSigning(false)}
         onConfirm={sign}
       />

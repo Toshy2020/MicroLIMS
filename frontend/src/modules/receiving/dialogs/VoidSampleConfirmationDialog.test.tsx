@@ -47,7 +47,7 @@ describe("VoidSampleConfirmationDialog", () => {
     render(
       <PinnedLightTheme>
         <AuthProvider>
-        <VoidSampleConfirmationDialog open sample={sample} onClose={vi.fn()} onSuccess={vi.fn()} />
+        <VoidSampleConfirmationDialog open sample={sample} onClose={vi.fn()} onSuccess={vi.fn()} onWaiting={vi.fn()} />
         </AuthProvider>
       </PinnedLightTheme>
     );
@@ -66,7 +66,7 @@ describe("VoidSampleConfirmationDialog", () => {
 
     await renderInArabic(
       <AuthProvider>
-        <VoidSampleConfirmationDialog open sample={sample} onClose={vi.fn()} onSuccess={onSuccess} />
+        <VoidSampleConfirmationDialog open sample={sample} onClose={vi.fn()} onSuccess={onSuccess} onWaiting={vi.fn()} />
       </AuthProvider>,
       ["common", "receiving"]
     );

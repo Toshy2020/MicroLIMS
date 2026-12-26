@@ -124,6 +124,7 @@ export function OccurrenceDialog({
       setMode("view");
       setReason("");
       await load(summary.id);
+      onChanged();
       return;
     }
     onChanged();
@@ -271,6 +272,7 @@ export function OccurrenceDialog({
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={context}
+        onReload={() => { if (summary) void load(summary.id); }}
         onCancel={() => setSigning(false)}
         onConfirm={sign}
       />

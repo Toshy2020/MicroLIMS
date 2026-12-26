@@ -302,6 +302,9 @@ public sealed class SignatureRequestService
         int sampleId, PostDecisionChangeKind kind, int? sectionId, CancellationToken ct = default) =>
         PostDecisionCorrectionGate.GetChangeApprovalPreviewAsync(_db, sampleId, kind, sectionId, ct);
 
+    public Task<bool> SampleHasOrderInSectionAsync(int sampleId, int sectionId, CancellationToken ct = default) =>
+        _db.TestOrders.AsNoTracking().AnyAsync(o => o.SampleId == sampleId && o.SectionId == sectionId, ct);
+
     private async Task<bool> CanReadSampleAsync(int userId, int sampleId, CancellationToken ct)
     {
         try

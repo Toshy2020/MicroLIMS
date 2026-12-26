@@ -24,10 +24,16 @@ const MAX_REASON_LENGTH = 1000;
 function formatChangeValue(
   change: SignatureRequestChange,
   value: string | null,
-  noCustomerLabel: string
+  t: (key: string, options?: Record<string, unknown>) => string
 ): string | null {
   if (value === null) {
-    return change.field === "customer" ? noCustomerLabel : null;
+    return change.field === "customer" ? t("fields.noCustomer") : null;
+  }
+  if (change.field === "closure") {
+    return t(`monitoring:deviations.closure.${value}`, { defaultValue: value });
+  }
+  if (change.field === "status") {
+    return t(`common:statuses.${value}`, { defaultValue: value });
   }
   if (ISO_DATE.test(value)) {
     return formatLabCalendarDate(value);
@@ -90,7 +96,7 @@ export interface SignatureRequestDetailProps {
 }
 
 export function SignatureRequestDetail({ request, onUpdated, onReload }: SignatureRequestDetailProps) {
-  const { t } = useTranslation("signatureRequests");
+  const { t } = useTranslation(["signatureRequests", "common", "monitoring"]);
   const [signing, setSigning] = useState(false);
   const [signReason, setSignReason] = useState("");
   const [refusing, setRefusing] = useState(false);
@@ -119,7 +125,6 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
   const signerLabel = t(`signers.${request.requiredSigner}`, { defaultValue: request.requiredSigner });
   const isWaiting = request.status === "Waiting";
   const hasActions = request.canSign || request.canRefuse || request.canWithdraw;
-  const noCustomerLabel = t("fields.noCustomer");
 
   const handleSignConfirm = async (password: string) => {
     const updated = await signatureRequestService.sign(request.id, request.version, password, signReason.trim());
@@ -248,8 +253,8 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
             }}
           >
             {request.changes.map((change) => {
-              const oldText = formatChangeValue(change, change.oldValue, noCustomerLabel);
-              const newText = formatChangeValue(change, change.newValue, noCustomerLabel);
+              const oldText = formatChangeValue(change, change.oldValue, t);
+              const newText = formatChangeValue(change, change.newValue, t);
               const hasTransition = change.oldValue !== null || (change.field === "customer" && change.newValue !== null);
               return (
                 <Box key={change.field} sx={{ display: "contents" }}>

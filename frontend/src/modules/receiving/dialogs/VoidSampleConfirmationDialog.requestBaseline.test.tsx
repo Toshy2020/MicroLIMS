@@ -87,7 +87,7 @@ const cases = [
     meaning: "I void this sample record; it is struck from the register.", qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: undefined,
     request: { method: "post", url: "/samples/7/void", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { reason: "x", password: "actor-pass", expectedMeaning: "SampleVoided" } },
-    render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} />
+    render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} onWaiting={vi.fn()} />
   },
   {
     action: "add laboratory", title: /Add Laboratory/, reason: /^Reason/, button: "Sign & Add",
@@ -95,14 +95,14 @@ const cases = [
     signatureContext: "I add this laboratory to the sample; it creates that lab's test orders.",
     select: { name: "Laboratory", option: "Chemistry (2 tests)" },
     request: { method: "post", url: "/samples/7/laboratories", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { sectionId: 23, reason: "x", password: "actor-pass", expectedMeaning: "LaboratoryAdded" } },
-    render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} />
+    render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} onWaiting={vi.fn()} />
   },
   {
     action: "change customer", title: /Change customer/i, reason: /^Reason/, button: "Save",
     meaning: undefined, qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: { name: "Customer", option: /New Customer/ },
     request: { method: "put", url: "/samples/7/customer", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { customerId: 29, reason: "x", expectedQaRequired: false } },
-    render: (saved: () => void, close: () => void) => <ChangeCustomerDialog sample={sample} onSaved={saved} onClose={close} />
+    render: (saved: () => void, close: () => void) => <ChangeCustomerDialog sample={sample} onSaved={saved} onClose={close} onWaiting={vi.fn()} />
   }
 ];
 

@@ -22,7 +22,7 @@ using Xunit;
 namespace MicroLIMS.Tests.IntegrationTests;
 
 [Collection("PostgresDatabaseCollection")]
-public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
+public sealed class SignatureRequestRound1PostgresTests(PostgresTestFixture fixture)
 {
     private static readonly FixedTimeProvider Clock = new(ActionGuardScenarios.Now);
     private static readonly LabClock LabClock = new(Clock, TimeZoneInfo.Utc);
@@ -146,10 +146,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
             seed.Orders[0].Id, orderB.Id, testA, testB, msg.Id);
     }
 
-    // ---- R6 ----
+    // ---- Add laboratory outdated transition ----
 
     [PostgresFact]
-    public async Task R6_Add_laboratory_changed_test_list_stores_Outdated_and_restores_message()
+    public async Task AddLaboratory_changed_test_list_stores_Outdated_and_restores_held_message()
     {
         var labA = await _scenarios.SectionAsync();
         var labB = await _scenarios.SectionAsync();
@@ -228,10 +228,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
             a.ActionCode == SignatureRequestService.OutdatedActionCode && a.EntityId == reqId.ToString()));
     }
 
-    // ---- R7 ----
+    // ---- Sample signature trail scoping ----
 
     [PostgresFact]
-    public async Task R7_SignaturesOfSample_starts_from_sample_signed_requests_only()
+    public async Task SignaturesOfSample_returns_only_sample_signed_requests_signatures()
     {
         var seedA = await SeedTwoLabDecidedSapSampleAsync();
         var seedB = await SeedTwoLabDecidedSapSampleAsync();
@@ -283,10 +283,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         Assert.DoesNotContain(waitAReq.FirstSignatureId!.Value, sigIdsA);
     }
 
-    // ---- R4 ----
+    // ---- Partial summary visibility for signed void ----
 
     [PostgresFact]
-    public async Task R4_Partial_summary_shows_both_signed_void_signatures_without_opening_other_ErpCorrectionApproved()
+    public async Task Partial_summary_shows_both_signed_void_signatures_without_exposing_other_ErpCorrectionApproved()
     {
         var voidSeed = await SeedTwoLabDecidedSapSampleAsync();
         var custSeed = await SeedTwoLabDecidedSapSampleAsync();
@@ -320,10 +320,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         Assert.DoesNotContain(custSummary!.Signatures, s => s.Meaning == nameof(SignatureMeaning.ErpCorrectionApproved));
     }
 
-    // ---- R5 ----
+    // ---- Monitoring signature trails ----
 
     [PostgresFact]
-    public async Task R5_GetTrailAsync_includes_signed_monitoring_request_signatures_for_occurrence_and_all_deviations()
+    public async Task GetTrailAsync_includes_signed_monitoring_request_signatures_for_occurrence_and_all_deviations()
     {
         var planYear = Random.Shared.Next(2050, 2099);
         int occId;
@@ -425,10 +425,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         Assert.Contains(dev2Trail, s => s.Meaning == nameof(SignatureMeaning.MonitoringDeviationClosed));
     }
 
-    // ---- R2 ----
+    // ---- Held outbox release origin and waiting guard ----
 
     [PostgresFact]
-    public async Task R2_Release_refuses_while_request_waits_and_rebuilds_originally_config_held_message()
+    public async Task ReleaseHeldOutbox_refuses_while_request_waits_and_rebuilds_originally_config_held_message()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync(unmapped: true);
 
@@ -503,10 +503,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         }
     }
 
-    // ---- R2: Sending-at-hold message kept held after refusal can still be released ----
+    // ---- Sending-at-hold message kept held after refusal remains releasable ----
 
     [PostgresFact]
-    public async Task R2_In_flight_message_kept_held_after_refusal_can_still_be_released()
+    public async Task In_flight_message_kept_held_after_refusal_remains_releasable()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync();
         await using (var prepDb = fixture.CreateDbContext(Clock))
@@ -533,10 +533,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         }
     }
 
-    // ---- R3 ----
+    // ---- Identity replacement cross-laboratory privacy ----
 
     [PostgresFact]
-    public async Task R3_IdentificationReplacement_hidden_from_reader_of_another_laboratory()
+    public async Task IdentificationReplacement_is_hidden_from_reader_of_another_laboratory()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync();
         int attemptId;
@@ -601,10 +601,10 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         Assert.Single(summaryB.WaitingRequests!);
     }
 
-    // ---- R1 ----
+    // ---- Change approval preview and signed sentence parity ----
 
     [PostgresFact]
-    public async Task R1_Identity_replacement_context_returns_requested_sentence_only_when_QA_required()
+    public async Task Identity_replacement_context_returns_requested_sentence_when_QA_required()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync();
         await using var db = fixture.CreateDbContext(Clock);
@@ -615,7 +615,7 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
-    public async Task R1_Identity_replacement_context_handles_signed_not_decided_section_and_direct_non_sap()
+    public async Task Identity_replacement_context_handles_signed_not_decided_section_and_direct_non_sap()
     {
         var lab = await _scenarios.SectionAsync();
         var head = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.IdentificationConfirm], lab);
@@ -685,7 +685,7 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
-    public async Task R1_Change_approval_preview_and_mismatch_refusal_write_nothing_for_sample_kinds()
+    public async Task Change_approval_preview_and_mismatch_refusal_write_nothing_for_sample_kinds()
     {
         var seed = await SeedTwoLabDecidedSapSampleAsync();
         var labC = await _scenarios.SectionAsync();
@@ -759,5 +759,189 @@ public sealed class CorrectionRound1PostgresTests(PostgresTestFixture fixture)
         var sampleAfter = await assertDb.Samples.AsNoTracking().SingleAsync(s => s.Id == seed.SampleId);
         Assert.Equal(SampleStatus.Approved, sampleAfter.Status);
         Assert.Null(sampleAfter.CustomerId);
+    }
+
+    // ---- S1: context sentence equals recorded meaning text in both QA-required and direct cases ----
+
+    [PostgresFact]
+    public async Task Identity_replacement_context_sentence_matches_recorded_meaning_for_both_QA_and_direct_paths()
+    {
+        var idSetup = new IdentificationPostgresSetup(fixture);
+
+        async Task<(int AttemptId, uint IsolateVersion, uint AttemptVersion, uint SampleVersion, int SampleId, int SectionId, User Head)> SeedReplacementAsync(bool sapLinked)
+        {
+            var lab = await _scenarios.SectionAsync();
+            var analyst = await _scenarios.UserAsync(RoleType.Analyst, [PermissionConstants.TestWorkflowExecute], lab);
+            var head = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.IdentificationConfirm, PermissionConstants.TestWorkflowExecute], lab);
+            var approver = await _scenarios.UserAsync(RoleType.Qa, [PermissionConstants.ErpApproveCorrection], lab);
+            var seed = await _scenarios.InTestingAsync(lab);
+            var order = seed.Orders[0];
+
+            await using var db = fixture.CreateDbContext(Clock);
+            var item = new Item { Code = TestData.Unique("ITM"), Name = TestData.Unique("IdS1"), Category = SampleCategory.FinishedProduct, IsActive = true };
+            db.Items.Add(item);
+            await db.SaveChangesAsync();
+
+            var sample = await db.Samples.SingleAsync(s => s.Id == seed.Sample.Id);
+            sample.ItemId = item.Id;
+            sample.Status = SampleStatus.Approved;
+            sample.ApprovalDecision = ApprovalDecision.Approve;
+            sample.ApprovedByUserId = approver.Id;
+            sample.ApprovedAt = ActionGuardScenarios.Now;
+            if (sapLinked)
+            {
+                sample.InspectionLotNumber = TestData.Unique("LOT");
+                sample.ExpectedSample = new ExpectedSample
+                {
+                    ItemId = item.Id, InspectionLotNumber = sample.InspectionLotNumber,
+                    Status = ExpectedSampleStatus.Received, SampleId = sample.Id, CreatedAtUtc = ActionGuardScenarios.Now
+                };
+            }
+
+            var loc = new SampleLocation { SampleId = sample.Id, TestOrderId = order.Id, LocationType = LocationType.Room };
+            db.SampleLocations.Add(loc);
+            await db.SaveChangesAsync();
+
+            var isolate = new Isolate
+            {
+                Number = TestData.Unique("ISO"), TestOrderId = order.Id, SampleLocationId = loc.Id,
+                ColonyDescription = "White", PickedByUserId = analyst.Id, PickedAtUtc = ActionGuardScenarios.Now
+            };
+            db.Set<Isolate>().Add(isolate);
+            await db.SaveChangesAsync();
+
+            var org = new Organism { ScientificName = TestData.Unique("Bacillus"), Genus = "Bacillus" };
+            db.Organisms.Add(org);
+            await db.SaveChangesAsync();
+
+            var oldAttempt = new IdentificationAttempt
+            {
+                IsolateId = isolate.Id, Method = IdentificationMethod.ManualKit, ReportedName = "Old",
+                OrganismId = org.Id, Status = IdentificationStatus.Accepted, AnalystChoice = IdentificationChoice.Accept,
+                ChoiceReason = "Initial", ChosenByUserId = analyst.Id, RecordedByUserId = analyst.Id,
+                RecordedAtUtc = ActionGuardScenarios.Now
+            };
+            db.Set<IdentificationAttempt>().Add(oldAttempt);
+            await db.SaveChangesAsync();
+
+            isolate.FinalAttemptId = oldAttempt.Id;
+            var newAttempt = new IdentificationAttempt
+            {
+                IsolateId = isolate.Id, Method = IdentificationMethod.ManualKit, ReportedName = "New",
+                OrganismId = org.Id, Status = IdentificationStatus.AwaitingConfirmation, AnalystChoice = IdentificationChoice.Accept,
+                ChoiceReason = "Newer kit", ChosenByUserId = analyst.Id, RecordedByUserId = analyst.Id,
+                RecordedAtUtc = ActionGuardScenarios.Now
+            };
+            db.Set<IdentificationAttempt>().Add(newAttempt);
+            await db.SaveChangesAsync();
+
+            return (newAttempt.Id, isolate.Version, newAttempt.Version, sample.Version, sample.Id, lab.Id, head);
+        }
+
+        // Case 1: QA required (decided SAP sample)
+        var sap = await SeedReplacementAsync(sapLinked: true);
+        IdentityReplacementContext sapCtx;
+        await using (var readDb = fixture.CreateDbContext(Clock))
+            sapCtx = await IdentificationAcceptance.ReadReplacementContextAsync(readDb, sap.SampleId, sap.SectionId, default);
+        Assert.True(sapCtx.QaApprovalRequired);
+
+        ConfirmIdentificationOutcome sapOutcome;
+        await using (var actDb = fixture.CreateDbContext(Clock))
+        {
+            sapOutcome = await idSetup.Acceptance(actDb).ConfirmAsync(sap.AttemptId, sap.IsolateVersion,
+                new ConfirmIdentificationRequest(true, ActionGuardScenarios.Password, null, sap.AttemptVersion,
+                    new IdentityReplacement(sap.Head.Username, ActionGuardScenarios.Password, "Replace on SAP", sap.SampleVersion),
+                    sapCtx.SignatureMeaningCode),
+                sap.Head.Id);
+        }
+        Assert.True(sapOutcome.Waiting);
+        Assert.Equal(sapCtx.SignatureMeaning, sapOutcome.Request!.FirstSignature!.MeaningText);
+
+        // Case 2: Direct (decided non-SAP sample)
+        var direct = await SeedReplacementAsync(sapLinked: false);
+        IdentityReplacementContext directCtx;
+        await using (var readDb = fixture.CreateDbContext(Clock))
+            directCtx = await IdentificationAcceptance.ReadReplacementContextAsync(readDb, direct.SampleId, direct.SectionId, default);
+        Assert.False(directCtx.QaApprovalRequired);
+
+        ConfirmIdentificationOutcome directOutcome;
+        await using (var actDb = fixture.CreateDbContext(Clock))
+        {
+            directOutcome = await idSetup.Acceptance(actDb).ConfirmAsync(direct.AttemptId, direct.IsolateVersion,
+                new ConfirmIdentificationRequest(true, ActionGuardScenarios.Password, null, direct.AttemptVersion,
+                    new IdentityReplacement(direct.Head.Username, ActionGuardScenarios.Password, "Replace direct", direct.SampleVersion),
+                    directCtx.SignatureMeaningCode),
+                direct.Head.Id);
+        }
+        Assert.False(directOutcome.Waiting);
+
+        await using var assertDb2 = fixture.CreateDbContext(Clock);
+        var trail = await new ElectronicSignatureService(assertDb2, Clock).GetTrailAsync(nameof(IdentificationAttempt), direct.AttemptId);
+        var recorded = Assert.Single(trail);
+        Assert.Equal(directCtx.SignatureMeaning, ReportVocabulary.RecordedSignatureMeaning(recorded.Meaning, recorded.Comment));
+    }
+
+    // ---- S13 & S14: GetChangeApproval permission parity and sample-order section check ----
+
+    [PostgresFact]
+    public async Task Change_approval_endpoint_matches_submit_permissions_and_rejects_foreign_section()
+    {
+        var seed = await SeedTwoLabDecidedSapSampleAsync();
+        var foreignLab = await _scenarios.SectionAsync();
+        var receiverNoLab = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.SamplesReceive], foreignLab);
+        var correctorNoLab = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.SamplesCorrect], foreignLab);
+        var idConfirmer = await _scenarios.UserAsync(RoleType.SectionHead, [PermissionConstants.IdentificationConfirm], seed.LabA, foreignLab);
+
+        static MicroLIMS.API.Controllers.SampleController MakeController(MicroLimsDbContext db, int userId)
+        {
+            var ctrl = new MicroLIMS.API.Controllers.SampleController(
+                null!, null!, null!, new UserSectionScopeService(db), null!, null!, null!, null!);
+            ctrl.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(
+                        new System.Security.Claims.ClaimsIdentity(
+                            [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, userId.ToString())],
+                            "test"))
+                }
+            };
+            return ctrl;
+        }
+
+        // S13: Reopen (AddLaboratory) receiver without the sample's lab CAN read the preview (CONF-062).
+        await using (var db = fixture.CreateDbContext(Clock))
+        {
+            var res = await MakeController(db, receiverNoLab.Id).GetChangeApproval(
+                seed.SampleId, PostDecisionChangeKind.Reopen, null, new PermissionService(db), Requests(db));
+            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(res);
+        }
+
+        // S13: Void and CustomerChange require sample access (same as their submit endpoints).
+        await using (var db = fixture.CreateDbContext(Clock))
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                MakeController(db, correctorNoLab.Id).GetChangeApproval(
+                    seed.SampleId, PostDecisionChangeKind.Void, null, new PermissionService(db), Requests(db)));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                MakeController(db, correctorNoLab.Id).GetChangeApproval(
+                    seed.SampleId, PostDecisionChangeKind.CustomerChange, null, new PermissionService(db), Requests(db)));
+        }
+
+        // S14: IdentificationChange rejects a sectionId that does not belong to an order of that sample.
+        await using (var db = fixture.CreateDbContext(Clock))
+        {
+            var foreignRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
+                seed.SampleId, PostDecisionChangeKind.IdentificationChange, foreignLab.Id, new PermissionService(db), Requests(db));
+            Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundObjectResult>(foreignRes);
+
+            var ownRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
+                seed.SampleId, PostDecisionChangeKind.IdentificationChange, seed.LabA.Id, new PermissionService(db), Requests(db));
+            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(ownRes);
+
+            var missingRes = await MakeController(db, idConfirmer.Id).GetChangeApproval(
+                seed.SampleId, PostDecisionChangeKind.IdentificationChange, null, new PermissionService(db), Requests(db));
+            Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(missingRes);
+        }
     }
 }

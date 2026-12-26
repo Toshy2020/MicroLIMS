@@ -164,11 +164,11 @@ it("blocks all four dismissals and disables Cancel and Close while a shared sign
 });
 
 it.each([
-  { id: 801, outcome: "loaded", status: 200, data: { LaboratoryAdded: "Catalogue: I add Chemistry to this specific record." } },
-  { id: 802, outcome: "missing", status: 200, data: { ErpCorrectionApproved: "Separate QA statement." } },
-  { id: 803, outcome: "whitespace", status: 200, data: { LaboratoryAdded: "  " } },
+  { id: 801, outcome: "loaded", status: 200, data: { qaRequired: false, meaning: "LaboratoryAdded", meaningText: "Catalogue: I add Chemistry to this specific record." } },
+  { id: 802, outcome: "missing", status: 200, data: { qaRequired: false, meaning: null, meaningText: null } },
+  { id: 803, outcome: "whitespace", status: 200, data: { qaRequired: false, meaning: "LaboratoryAdded", meaningText: "  " } },
   { id: 804, outcome: "failed", status: 503, data: { message: "Catalogue unavailable." } },
-])("blocks the real add-laboratory signer during the catalogue read and handles $outcome", async row => {
+])("blocks the real add-laboratory signer during the approval preview read and handles $outcome", async row => {
   startNewLabsSession();
   let finishRead!: () => void;
   const catalogue = new Promise<void>(resolve => { finishRead = resolve; });
@@ -181,7 +181,7 @@ it.each([
     if (config.method === "get" && config.url === "/samples/receipt-labs") {
       return reply(200, { data: [{ sectionId: 23, sectionName: "Chemistry", testCount: 2 }] });
     }
-    if (config.method === "get" && config.url === "/signature-meanings") {
+    if (config.method === "get" && config.url === `/samples/${row.id}/change-approval`) {
       reads.push(config.url);
       await catalogue;
       const response = row.status === 200 ? reply(200, { data: row.data }) : reply(row.status, row.data);
@@ -199,41 +199,31 @@ it.each([
     receivedAt: "2026-11-01T09:00:00Z", sampledBy: "Sampler", assignedTests: [],
   };
   const user = userEvent.setup();
-  // The caller deliberately renders the same alert while pending and after failure.
-  // Subscribe to the real hook after the caller starts the read to observe settlement.
-  function CatalogueObserver() {
-    const { loading } = useSignatureMeaning("LaboratoryAdded");
-    return <output>{loading ? "Catalogue read pending" : "Catalogue read settled"}</output>;
-  }
-  const renderCaller = (observe: boolean) => <>
-    <AddLaboratoryDialog open sample={sample} onSuccess={vi.fn()} onClose={vi.fn()} />
-    {observe && <CatalogueObserver />}
-  </>;
-  const view = mount(renderCaller(false));
+  mount(<AddLaboratoryDialog open sample={sample} onSuccess={vi.fn()} onClose={vi.fn()} onWaiting={vi.fn()} />);
   const caller = () => within(screen.getByRole("dialog", { name: /Add Laboratory/ }));
   await user.click(await caller().findByRole("combobox", { name: "Laboratory" }));
   await user.click(await screen.findByRole("option", { name: "Chemistry (2 tests)" }));
   await user.type(caller().getByRole("textbox", { name: /^Reason/ }), "Additional scope");
-  expect(reads).toEqual([]);
-  await user.click(caller().getByRole("button", { name: "Sign & Add" }));
-  await waitFor(() => expect(reads).toEqual(["/signature-meanings"]));
-  await user.type(fields().getByLabelText(/^Password/), "submitted only if enabled");
-  expect(fields().getByText("I add this laboratory to the sample; it creates that lab's test orders.")).toBeInstanceOf(HTMLElement);
-  expect(fields().getByRole("alert").textContent).toBe(unavailable);
-  expect(sign()).toHaveProperty("disabled", true);
-  await user.keyboard("{Enter}");
-  expect(writes).toEqual([]);
-  view.rerender(renderCaller(true));
-  expect(screen.getByText("Catalogue read pending")).toBeInstanceOf(HTMLOutputElement);
+  await waitFor(() => expect(reads).toEqual([`/samples/${row.id}/change-approval`]));
+  expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
+  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+
   finishRead();
-  await screen.findByText("Catalogue read settled");
   if (row.outcome === "loaded") {
+    await waitFor(() => expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", false));
+    await user.click(caller().getByRole("button", { name: "Sign & Add" }));
+    await user.type(fields().getByLabelText(/^Password/), "submitted only if enabled");
+    expect(fields().getByText("I add this laboratory to the sample; it creates that lab's test orders.")).toBeInstanceOf(HTMLElement);
     expect(fields().getByRole("alert").textContent).toBe("Catalogue: I add Chemistry to this specific record.");
     expect(sign()).toHaveProperty("disabled", false);
   } else {
-    expect(fields().getByRole("alert").textContent).toBe(unavailable);
-    expect(sign()).toHaveProperty("disabled", true);
-    await user.keyboard("{Enter}");
+    if (row.outcome === "failed") {
+      await caller().findByText(/Could not check whether QA approval is required/);
+    } else {
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+    }
+    expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
   }
   expect(writes).toEqual([]);
 });

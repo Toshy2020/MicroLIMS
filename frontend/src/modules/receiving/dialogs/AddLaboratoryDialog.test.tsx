@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { AxiosError, AxiosHeaders } from "axios";
 import { type SignatureRequestDto } from "../../../services/signatureRequestService";
 import { ReceiveService } from "../services/ReceiveService";
 import { AddLaboratoryDialog } from "./AddLaboratoryDialog";
@@ -27,7 +28,8 @@ vi.mock("../../../services/signatureRequestService", async (importOriginal) => {
 vi.mock("../services/ReceiveService", () => ({
   ReceiveService: {
     receiptLabs: vi.fn().mockResolvedValue([{ sectionId: 9, sectionName: "Chemistry", testCount: 1 }]),
-    addLaboratory: vi.fn()
+    addLaboratory: vi.fn(),
+    getSample: vi.fn()
   }
 }));
 
@@ -64,4 +66,39 @@ it("shows the recorded meaning and transitions to Sent for signature on 202 Wait
   expect(screen.getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/signature-requests/64");
   expect(onSuccess).not.toHaveBeenCalled();
   expect(onWaiting).toHaveBeenCalledTimes(1);
+});
+
+it("offers Reload on 409, refreshes version, and resubmits with the new version and same reason", async () => {
+  const user = userEvent.setup();
+  const sample = { sampleId: 1, version: 5, itemId: 3, referenceNumber: "S-1", assignedTests: [], category: "RawMaterial" } as unknown as SampleRecord;
+  vi.mocked(ReceiveService.getSample).mockResolvedValueOnce({ ...sample, version: 9 });
+  const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+    status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() }, data: { message: "Sample changed." }
+  });
+  vi.mocked(ReceiveService.addLaboratory)
+    .mockRejectedValueOnce(conflict)
+    .mockResolvedValueOnce({
+      kind: "waiting", requestId: 65, deliveryWarning: null,
+      request: { id: 65, version: 1, kind: "SampleAddLaboratory", status: "Waiting", requiredSigner: "Qa" } as SignatureRequestDto
+    });
+
+  render(
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
+      <AddLaboratoryDialog open sample={sample} onClose={vi.fn()} onSuccess={vi.fn()} onWaiting={vi.fn()} />
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
+  );
+  await user.click(await screen.findByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: /Chemistry/ }));
+  await user.type(screen.getByRole("textbox"), "Keep lab reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: /sign & add/i })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: /sign & add/i }));
+
+  await user.type(await screen.findByLabelText(/Password/), "pw-1");
+  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(await screen.findByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(ReceiveService.getSample).toHaveBeenCalledWith(1));
+
+  await user.type(screen.getByLabelText(/Password/), "pw-1");
+  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenNthCalledWith(2, 1, 9, "Keep lab reason", "pw-1", 9, "LaboratoryAddedRequested"));
 });

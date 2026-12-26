@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Typography,
@@ -28,7 +28,7 @@ interface Props {
   sample: SampleRecord | null;
   onClose: () => void;
   onSuccess: () => void;
-  onWaiting?: () => void;
+  onWaiting: () => void;
 }
 
 export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
@@ -37,6 +37,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
   const [waitingRequest, setWaitingRequest] = useState<{
     requestId: number;
     requiredSigner: RequiredSigner;
@@ -44,6 +45,19 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
   } | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const approval = useSampleChangeApproval(open, sample?.sampleId, "Void");
+
+  useEffect(() => {
+    setLoadedVersion(sample?.version);
+  }, [open, sample?.sampleId, sample?.version]);
+
+  const handleReload = useCallback(async () => {
+    approval.reload();
+    if (!sample) return;
+    const latest = await ReceiveService.getSample(sample.sampleId);
+    if (latest) {
+      setLoadedVersion(latest.version);
+    }
+  }, [approval, sample]);
 
   if (!sample) return null;
 
@@ -63,7 +77,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
         sample.sampleId,
         reason.trim(),
         password,
-        sample.version,
+        loadedVersion,
         approval.preview?.meaning
       );
       setSigning(false);
@@ -74,7 +88,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
           requiredSigner: outcome.request.requiredSigner,
           deliveryWarning: outcome.deliveryWarning
         });
-        onWaiting?.();
+        onWaiting();
         return;
       }
       onSuccess();
@@ -306,7 +320,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
         }
         warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
         reloadCodes={["SignatureRequest.MeaningChanged"]}
-        onReload={approval.reload}
+        onReload={() => void handleReload()}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

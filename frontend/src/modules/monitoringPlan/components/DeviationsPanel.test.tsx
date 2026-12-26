@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from "axios";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,5 +127,36 @@ describe("DeviationsPanel", () => {
     fireEvent.click(screen.getByText("Scan now"));
 
     expect(await screen.findByText("Opened 3 for missed occurrences and 1 for results over the action limit.")).toBeTruthy();
+  });
+
+  it("offers Reload on 409, refreshes list without clearing selection, and resubmits with the same reason", async () => {
+    const user = userEvent.setup();
+    const conflict = new AxiosError("Conflict", undefined, undefined, undefined, {
+      status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() }, data: { message: "Deviations changed." }
+    });
+    vi.mocked(MonitoringDeviationApi.close)
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({
+        kind: "waiting", requestId: 92, deliveryWarning: null,
+        request: { id: 92, version: 1, kind: "MonitoringDeviationClose", status: "Waiting", requiredSigner: "MonitoringApprover" } as SignatureRequestDto
+      });
+    renderPanel();
+    await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
+
+    await user.click(screen.getByLabelText("Select SP 206"));
+    await user.click(screen.getByRole("button", { name: "Close selected (2)" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Keep deviation reason");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(MonitoringDeviationApi.list).toHaveBeenCalledTimes(2));
+
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenNthCalledWith(2, [1, 2], "Justified", {
+      reason: "Keep deviation reason", password: "pw-1"
+    }));
   });
 });

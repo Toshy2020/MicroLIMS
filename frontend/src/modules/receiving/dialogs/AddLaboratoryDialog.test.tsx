@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -55,7 +55,7 @@ it("shows the recorded meaning and transitions to Sent for signature on 202 Wait
   await user.click(await screen.findByRole("combobox"));
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Additional testing");
-  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   expect((await screen.findByText("I request adding a laboratory to this sample. It takes effect only after QA signs.")).closest('[role="alert"]')).toBeTruthy();
   expect(screen.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(screen.getByLabelText(/Password/), "first-password");
@@ -90,8 +90,8 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.click(await screen.findByRole("combobox"));
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Keep lab reason");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & send to QA" })).toHaveProperty("disabled", false));
-  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
 
   await user.type(await screen.findByLabelText(/Password/), "pw-1");
   await user.click(screen.getByRole("button", { name: "Sign" }));
@@ -101,4 +101,52 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.type(screen.getByLabelText(/Password/), "pw-1");
   await user.click(screen.getByRole("button", { name: "Sign" }));
   await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenNthCalledWith(2, 1, 9, "Keep lab reason", "pw-1", 9, "LaboratoryAddedRequested"));
+});
+
+const refusal = (status: number, code: string, message: string) =>
+  new AxiosError(message, undefined, undefined, undefined, {
+    status, statusText: "Refused", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { success: false, message, errors: null, errorDetails: [{ code, params: {} }] }
+  });
+
+async function signAdd(user: ReturnType<typeof userEvent.setup>) {
+  const sample = { sampleId: 1, version: 5, itemId: 3, referenceNumber: "S-1", assignedTests: [], category: "RawMaterial" } as unknown as SampleRecord;
+  render(
+    <MemoryRouter><AuthProvider><PinnedLightTheme>
+      <AddLaboratoryDialog open sample={sample} onClose={vi.fn()} onSuccess={vi.fn()} onWaiting={vi.fn()} />
+    </PinnedLightTheme></AuthProvider></MemoryRouter>
+  );
+  await user.click(await screen.findByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: /Chemistry/ }));
+  await user.type(screen.getByRole("textbox"), "Keep lab reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
+  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+  return signature;
+}
+
+it("offers Reload when a request is already waiting", async () => {
+  const user = userEvent.setup();
+  vi.mocked(ReceiveService.addLaboratory).mockRejectedValueOnce(
+    refusal(400, "SignatureRequest.AlreadyWaiting", "A signature request is already waiting for this record."));
+  const signature = await signAdd(user);
+  expect(await signature.findByRole("button", { name: "Reload" })).toBeTruthy();
+});
+
+it("shows a failed Reload in the signing window, keeps the reason and retries", async () => {
+  const user = userEvent.setup();
+  vi.mocked(ReceiveService.addLaboratory).mockRejectedValueOnce(refusal(409, "Concurrency.RecordChanged", "Sample changed."));
+  vi.mocked(ReceiveService.getSample).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ sampleId: 1, version: 9 } as SampleRecord);
+  const signature = await signAdd(user);
+  await user.click(await signature.findByRole("button", { name: "Reload" }));
+  expect(await signature.findByText("The record could not be reloaded. Retry before continuing.")).toBeTruthy();
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  await user.click(signature.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(signature.queryByText("The record could not be reloaded. Retry before continuing.")).toBeNull());
+  await user.click(signature.getByRole("button", { name: "Cancel" }));
+  expect((await screen.findByDisplayValue("Keep lab reason"))).toBeTruthy();
 });

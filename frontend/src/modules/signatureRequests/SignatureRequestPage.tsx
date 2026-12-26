@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Skeleton, Stack } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link, useParams } from "react-router-dom";
+import { useBreadcrumb } from "../../components/breadcrumbContext";
 import { LabPage } from "../../components/lab";
 import { useTranslation } from "../../i18n";
 import { signatureRequestService, type SignatureRequestDto } from "../../services/signatureRequestService";
@@ -28,7 +29,9 @@ export function SignatureRequestPage() {
       return;
     }
     const controller = new AbortController();
-    setRequest(null);
+    // Only another record replaces what is shown; a reload or a language change keeps the open windows and what
+    // was typed in them.
+    setRequest((shown) => (shown?.id === requestId ? shown : null));
     setLoading(true);
     setError(null);
     signatureRequestService
@@ -46,6 +49,8 @@ export function SignatureRequestPage() {
       });
     return () => controller.abort();
   }, [requestId, validId, reloadKey, t]);
+
+  useBreadcrumb(!validId || request || error ? (validId ? t("requestNumber", { id: requestId }) : t("title")) : null);
 
   return (
     <LabPage

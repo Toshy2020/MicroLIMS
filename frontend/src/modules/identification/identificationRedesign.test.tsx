@@ -581,3 +581,42 @@ it("says in words which queue row would replace a final identity", async () => {
   const other = screen.getByRole("button", { name: "ISO-002" }).closest("tr") as HTMLElement;
   expect(within(other).queryByText("Replaces final identity")).toBeNull();
 });
+
+// A replacement of this isolate waits for QA on another attempt.
+const otherWaiting = {
+  requestId: 90, kind: "IdentificationReplacement" as const, requestedByUserId: 7, requestedBy: "Head One",
+  requestedAtUtc: "2026-12-26T10:00:00Z", entityType: "IdentificationAttempt", entityId: 99
+};
+const ACCEPT_BLOCKED = "An accepting confirmation is unavailable while a replacement of this isolate is waiting for QA.";
+
+it("blocks an accepting Confirm of another attempt while a replacement waits, and leaves Reject available", async () => {
+  const user = userEvent.setup();
+  const detail = await openDetail(user, { ...details([attempt()], true), waitingRequests: [otherWaiting] });
+  expect(detail.getByRole("button", { name: "Confirm choice" })).toHaveProperty("disabled", true);
+  expect(detail.getByRole("button", { name: "Reject choice" })).toHaveProperty("disabled", false);
+  expect(detail.getByText(ACCEPT_BLOCKED)).toBeTruthy();
+});
+
+it("leaves a Confirm that accepts no identity available while a replacement waits", async () => {
+  const user = userEvent.setup();
+  const detail = await openDetail(user, { ...details([attempt({ analystChoice: "Repeat" })], true), waitingRequests: [otherWaiting] });
+  expect(detail.getByRole("button", { name: "Confirm choice" })).toHaveProperty("disabled", false);
+  expect(detail.queryByText(ACCEPT_BLOCKED)).toBeNull();
+});
+
+it("blocks an open accepting window when a reload finds a waiting replacement, keeping the reason", async () => {
+  const user = userEvent.setup();
+  vi.mocked(identificationService.confirm).mockRejectedValue(new AxiosError("changed", undefined, undefined, undefined, {
+    status: 409, statusText: "Conflict", headers: {}, config: {} as never, data: { message: "The isolate changed." }
+  }));
+  const sign = await openSignature(user, "Confirm choice");
+  await user.type(sign.getByRole("textbox", { name: "Decision reason" }), "Typed reason");
+  await user.type(sign.getByLabelText(/^Password/), "head password");
+  await user.click(sign.getByRole("button", { name: "Sign" }));
+  vi.mocked(identificationService.getIsolate).mockResolvedValue({ ...details(), waitingRequests: [otherWaiting] });
+  await user.click(await sign.findByRole("button", { name: "Reload" }));
+  expect(await sign.findByText(ACCEPT_BLOCKED)).toBeTruthy();
+  await user.type(sign.getByLabelText(/^Password/), "head password");
+  expect(sign.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect((sign.getByRole("textbox", { name: "Decision reason" }) as HTMLInputElement).value).toBe("Typed reason");
+});

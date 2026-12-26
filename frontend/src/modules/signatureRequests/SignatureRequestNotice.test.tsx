@@ -21,7 +21,9 @@ describe("SentForSignatureAlert", () => {
     );
 
     expect(screen.getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/signature-requests/44");
-    const close = screen.getByRole("button", { name: /close/i });
+    // Its own name: the windows that show this banner have a Close button too.
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    const close = screen.getByRole("button", { name: "Dismiss message" });
     await user.click(close);
     expect(onClose).toHaveBeenCalledTimes(1);
   });

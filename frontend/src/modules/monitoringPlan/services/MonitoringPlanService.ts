@@ -116,13 +116,14 @@ export const MonitoringDeviationApi = {
 
   scan: () => apiClient.post("/monitoring-deviations/scan").then((r) => r.data.data as DeviationScan),
 
+  // Each deviation goes with the version that was read, so a changed one is refused (409).
   close: (
-    deviationIds: number[],
+    deviations: { id: number; version: number }[],
     closure: DeviationClosure,
     body: SignedChange
   ): Promise<SignatureRequestOutcome<SignatureRequestDto>> =>
     apiClient
-      .post("/monitoring-deviations/close", { deviationIds, closure, ...body })
+      .post("/monitoring-deviations/close", { deviations, closure, ...body })
       .then((r) => toOutcome<SignatureRequestDto>(r))
 };
 

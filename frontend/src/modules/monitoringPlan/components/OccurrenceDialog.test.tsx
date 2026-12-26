@@ -146,4 +146,48 @@ describe("OccurrenceDialog", () => {
     }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
   });
+
+  async function signWindow(user: ReturnType<typeof userEvent.setup>) {
+    renderDialog();
+    await screen.findByText(
+      (_c, el) => el?.classList.contains("MuiDialogTitle-root") === true && el.textContent === "SP 206 – Week 43, 2026"
+    );
+    await user.click(screen.getByRole("button", { name: "Change window" }));
+    await user.type(screen.getByLabelText(/^Reason/), "Keep window reason");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign" }));
+  }
+
+  const refusal = (status: number, code: string, message: string) =>
+    new AxiosError(message, undefined, undefined, undefined, {
+      status, statusText: "Refused", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+      data: { success: false, message, errors: null, errorDetails: [{ code, params: {} }] }
+    });
+
+  it("offers Reload when a window change request is already waiting", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringPlanService.changeWindow).mockRejectedValueOnce(
+      refusal(400, "SignatureRequest.AlreadyWaiting", "A signature request is already waiting for this record."));
+    await signWindow(user);
+    expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
+  });
+
+  it("shows a failed Reload in the signing window, keeps the reason and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringPlanService.changeWindow).mockRejectedValueOnce(refusal(409, "Concurrency.RecordChanged", "Occurrence changed."));
+    vi.mocked(MonitoringPlanService.getDetail)
+      .mockResolvedValueOnce(detail)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(detail);
+    await signWindow(user);
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(await screen.findByText("Could not load the occurrence.")).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Could not load the occurrence.")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText(/^Reason/) as HTMLTextAreaElement).value).toBe("Keep window reason");
+  });
 });

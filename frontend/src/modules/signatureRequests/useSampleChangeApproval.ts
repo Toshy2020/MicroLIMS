@@ -8,8 +8,7 @@ import {
 export function useSampleChangeApproval(
   enabled: boolean,
   sampleId: number | undefined | null,
-  kind: PostDecisionChangeKind,
-  sectionId?: number | null
+  kind: PostDecisionChangeKind
 ) {
   const [preview, setPreview] = useState<SampleChangeApprovalPreview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,7 +31,7 @@ export function useSampleChangeApproval(
     setLoading(true);
     setError(false);
     signatureRequestService
-      .getSampleChangeApproval(sampleId, kind, sectionId, abort.signal)
+      .getSampleChangeApproval(sampleId, kind, abort.signal)
       .then((data) => {
         if (!abort.signal.aborted) {
           setPreview(data);
@@ -50,7 +49,7 @@ export function useSampleChangeApproval(
       });
 
     return () => abort.abort();
-  }, [enabled, sampleId, kind, sectionId, reloadCount]);
+  }, [enabled, sampleId, kind, reloadCount]);
 
   return { preview, loading, error, reload };
 }

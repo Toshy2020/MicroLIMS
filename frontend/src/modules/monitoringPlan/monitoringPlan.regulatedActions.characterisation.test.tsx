@@ -1021,7 +1021,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
       url: "/monitoring-deviations/close",
       headers: standardHeaders,
       body: {
-        deviationIds: [502],
+        deviations: [{ id: 502, version: 1 }],
         closure: "Investigated",
         reason: "abcde",
         password: "head-pass"

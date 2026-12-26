@@ -129,8 +129,7 @@ export type PostDecisionChangeKind =
   | "ResultCorrection"
   | "Reopen"
   | "Void"
-  | "CustomerChange"
-  | "IdentificationChange";
+  | "CustomerChange";
 
 export interface SampleChangeApprovalPreview {
   qaRequired: boolean;
@@ -142,12 +141,11 @@ export const signatureRequestService = {
   async getSampleChangeApproval(
     sampleId: number,
     kind: PostDecisionChangeKind,
-    sectionId?: number | null,
     signal?: AbortSignal
   ): Promise<SampleChangeApprovalPreview> {
     const res = await apiClient.get<ApiResponse<SampleChangeApprovalPreview>>(
       `/samples/${sampleId}/change-approval`,
-      { params: { kind, ...(sectionId != null ? { sectionId } : {}) }, signal }
+      { params: { kind }, signal }
     );
     return requireData(res);
   },

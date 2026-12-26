@@ -8,7 +8,7 @@ import { useTranslation } from "../../i18n";
 import { pageSize } from "../../services/publicApiService";
 import { monospaceFontFamily } from "../../theme/palette";
 import { isAxiosError } from "axios";
-import { getErrorMessage } from "../../utils/errorMessage";
+import { getErrorMessage, hasServerCode } from "../../utils/errorMessage";
 import { formatUtcDateTime } from "../../utils/formatDate";
 
 // A time from the API in UTC with its zone. A value that cannot be read is shown as received.
@@ -18,8 +18,10 @@ export function utcTime(value: string | null | undefined, options?: { seconds?: 
 
 // Nothing closes while saving, a failed save keeps every entry, and Cancel is focused when destructive.
 // Passing `dirty` opts in to asking before typed entries are discarded; without it the dialog closes at once.
-export function ActionDialog({ title, onClose, onSave, onReload, children, disabled, action, destructive, dirty }: {
+// Reload is offered for a 409 and for the refusal codes in `reloadCodes`.
+export function ActionDialog({ title, onClose, onSave, onReload, reloadCodes, reloadFailedMessage, children, disabled, action, destructive, dirty }: {
   title: string; onClose: () => void; onSave: () => Promise<void>; onReload?: () => void | Promise<void>;
+  reloadCodes?: string[]; reloadFailedMessage?: string;
   children: ReactNode; disabled?: boolean; action?: string; destructive?: boolean; dirty?: boolean;
 }) {
   const { t } = useTranslation(["publicApi", "common"]);
@@ -40,7 +42,8 @@ export function ActionDialog({ title, onClose, onSave, onReload, children, disab
       await onSave();
     } catch (failure) {
       const message = getErrorMessage(failure, t("actionFailed"));
-      setConflict(isAxiosError(failure) && failure.response?.status === 409);
+      setConflict((isAxiosError(failure) && failure.response?.status === 409)
+        || !!reloadCodes?.some((code) => hasServerCode(failure, code)));
       setError(message);
       toast.error(message);
     } finally {
@@ -54,6 +57,9 @@ export function ActionDialog({ title, onClose, onSave, onReload, children, disab
       await onReload();
       setError("");
       setConflict(false);
+    } catch (failure) {
+      // The Reload button stays, so it can be tried again.
+      setError(getErrorMessage(failure, reloadFailedMessage ?? t("actionFailed")));
     } finally {
       setBusy(false);
     }

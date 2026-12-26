@@ -55,6 +55,8 @@ export function OccurrenceDialog({
       : null
   );
   const [error, setError] = useState<string | null>(null);
+  // Why the last Reload from the signing window failed. Signing stays blocked until a retry succeeds.
+  const [reloadError, setReloadError] = useState<string | null>(null);
 
   const load = useCallback(async (id: number) => {
     try {
@@ -64,8 +66,18 @@ export function OccurrenceDialog({
     }
   }, [t]);
 
+  const reloadForSigning = async (id: number) => {
+    setReloadError(null);
+    try {
+      setDetail(await MonitoringPlanService.getDetail(id));
+    } catch (e: unknown) {
+      setReloadError(serverMessage(e) ?? t("errors.loadOccurrence"));
+    }
+  };
+
   useEffect(() => {
     setDetail(null);
+    setReloadError(null);
     setMode("view");
     setReason("");
     setNewTarget("");
@@ -272,8 +284,13 @@ export function OccurrenceDialog({
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={context}
-        onReload={() => { if (summary) void load(summary.id); }}
-        onCancel={() => setSigning(false)}
+        reloadCodes={["SignatureRequest.AlreadyWaiting"]}
+        onReload={() => { if (summary) void reloadForSigning(summary.id); }}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError && summary
+          ? { label: t("common:actions.retry"), onClick: () => void reloadForSigning(summary.id) }
+          : undefined}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={sign}
       />
     </>

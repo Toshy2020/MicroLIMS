@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
@@ -9,6 +10,8 @@ import {
   signatureRequestService,
   type SignatureRequestDto
 } from "../../services/signatureRequestService";
+import { resetLanguage } from "../../i18n/testUtils";
+import { i18n } from "../../i18n";
 import { SignatureRequestPage } from "./SignatureRequestPage";
 
 vi.mock("../../services/signatureRequestService", async (importOriginal) => {
@@ -135,5 +138,46 @@ describe("SignatureRequestPage", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByText("RM-0011")).toBeTruthy());
+  });
+
+  it("keeps the typed refusal reason when Refuse gets a 409 and the request is reloaded", async () => {
+    const user = userEvent.setup();
+    let resolveSecond!: (value: SignatureRequestDto) => void;
+    vi.mocked(signatureRequestService.getById)
+      .mockResolvedValueOnce(dto)
+      .mockReturnValueOnce(new Promise<SignatureRequestDto>((resolve) => { resolveSecond = resolve; }));
+    vi.mocked(signatureRequestService.refuse).mockRejectedValueOnce(
+      new AxiosError("Conflict", undefined, undefined, undefined, {
+        status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+        data: { message: "Changed." }
+      })
+    );
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Refuse" }));
+    await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Wrong laboratory chosen");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Refuse/ }));
+    await user.click(await within(screen.getByRole("dialog")).findByRole("button", { name: "Reload" }));
+
+    await waitFor(() => expect(signatureRequestService.getById).toHaveBeenCalledTimes(2));
+    resolveSecond({ ...dto, version: 3 });
+    await user.click(await screen.findByRole("button", { name: "Refuse" }));
+    expect((screen.getByRole("textbox", { name: /Reason/ }) as HTMLTextAreaElement).value).toBe("Wrong laboratory chosen");
+  });
+
+  it("keeps the open signing window and its reason when the language changes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signatureRequestService.getById).mockResolvedValueOnce(dto).mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Sign and apply" }));
+    await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Checked against the batch record");
+    try {
+      await act(async () => { await i18n.changeLanguage("ar"); });
+      await waitFor(() => expect(vi.mocked(signatureRequestService.getById).mock.calls.length).toBeGreaterThan(1));
+      expect(screen.getByDisplayValue("Checked against the batch record")).toBeTruthy();
+    } finally {
+      await act(async () => { await resetLanguage(); });
+    }
   });
 });

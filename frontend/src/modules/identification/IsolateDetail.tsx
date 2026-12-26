@@ -113,6 +113,14 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
 
   const usernameField = { label: t("sectionHeadUsername"), value: sectionHeadUsername, onChange: setSectionHeadUsername,
     hint: t("sectionHeadUsernameHint") };
+  // As the server refuses it: while a replacement waits for QA its attempt takes no decision, and no attempt of
+  // the isolate can be accepted.
+  const waitingReplacements = (read.data?.waitingRequests ?? []).filter((r) => r.kind === "IdentificationReplacement");
+  const waitingBlock = (attempt: AttemptDto, approve: boolean) => {
+    if (waitingReplacements.some((r) => r.entityId == null || r.entityId === attempt.id)) return t("replacementWaitingBlocked");
+    return approve && waitingReplacements.length > 0 && !!attempt.analystChoice && ACCEPTING_CHOICES.includes(attempt.analystChoice)
+      ? t("replacementWaitingAcceptBlocked") : undefined;
+  };
   const signingAttempt = signing && latest(signing.attempt);
   // Confirming an accepting choice on an isolate that already has another final identity replaces it, before the
   // section review too: the signer signs the replace statement. A decided record also needs the replacement
@@ -190,23 +198,21 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
                     onClick={() => setChoosing({ attempt: row, propose: false })}>{t("chooseAttempt")}</Button>
                 )}
                 {row.status === "AwaitingConfirmation" && row.id === queueItem?.attemptId && row.analystChoice && (() => {
-                  const waitingForQa = (read.data?.waitingRequests ?? []).some(
-                    (r) => r.kind === "IdentificationReplacement" && (r.entityId == null || r.entityId === row.id)
-                  );
+                  const waitingReason = waitingBlock(row, false) ?? waitingBlock(row, true);
                   return (
                     <>
                       {[true, false].map((approve) => (
                         <Button key={String(approve)} variant={approve ? "contained" : "outlined"} color={approve ? "primary" : "error"}
-                          aria-describedby={headingId} disabled={!read.fresh || waitingForQa}
+                          aria-describedby={headingId} disabled={!read.fresh || !!waitingBlock(row, approve)}
                           onClick={() => {
                             setComment("");
                             setSectionHeadUsername("");
                             setSigning({ attempt: row, approve });
                           }}>{t(approve ? "confirmAttempt" : "rejectAttempt")}</Button>
                       ))}
-                      {waitingForQa && (
+                      {waitingReason && (
                         <Typography variant="caption" role="status" sx={{ color: "text.secondary" }}>
-                          {t("replacementWaitingBlocked")}
+                          {waitingReason}
                         </Typography>
                       )}
                     </>
@@ -242,7 +248,7 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
           reloadCodes={[REPLACEMENT_REQUIRED, "SignatureRequest.MeaningChanged"]}
           warning={replaces && replacementContext?.qaApprovalRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
           blockedReason={blocked(signingAttempt.status === "AwaitingConfirmation" && !!signingAttempt.analystChoice,
-            t("noLongerSignable"))}
+            t("noLongerSignable")) ?? waitingBlock(signingAttempt, signing.approve)}
           blockedAction={retryRead}
           context={t(`signContext.${signingDecision}`, { number: isolate.number })}
           details={signatureDetails(signingAttempt, signingDecision)}

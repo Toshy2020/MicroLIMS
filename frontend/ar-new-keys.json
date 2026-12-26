@@ -132,12 +132,19 @@
     "toasts.refused": "Request refused. The record was not changed.",
     "toasts.withdrawn": "Request withdrawn. The record was not changed.",
     "noChanges": "No change details were returned by the server.",
-    "signAndSendToQa": "Sign & send to QA",
+    "signAndSendToQa": "Sign and send to QA",
+    "reloadFailed": "The record could not be reloaded. Retry before continuing.",
+    "sentBanner.dismiss": "Dismiss message",
     "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
     "approvalPreviewFailed": "Could not check whether QA approval is required.",
     "allRequests": "All signature requests"
   },
   "identification": {
-    "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA."
+    "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA.",
+    "replacementWaitingAcceptBlocked": "An accepting confirmation is unavailable while a replacement of this isolate is waiting for QA."
+  },
+  "monitoring": {
+    "deviations.droppedFromSelection": "No longer open for closing and removed from your selection: {{items}}.",
+    "deviations.nothingLeftToClose": "Nothing in your selection can be closed any more. Cancel and choose again."
   }
 }

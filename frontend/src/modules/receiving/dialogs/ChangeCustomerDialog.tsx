@@ -40,9 +40,8 @@ export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
   const handleReload = useCallback(async () => {
     approval.reload();
     const latest = await ReceiveService.getSample(sample.sampleId);
-    if (latest) {
-      setLoadedVersion(latest.version);
-    }
+    if (!latest) throw new Error("Sample not returned");
+    setLoadedVersion(latest.version);
   }, [approval, sample.sampleId]);
 
   async function save() {
@@ -100,6 +99,8 @@ export function ChangeCustomerDialog({ sample, onClose, onSaved, onWaiting }: {
       title={t("changeCustomer")}
       onClose={onClose}
       onReload={handleReload}
+      reloadCodes={["SignatureRequest.AlreadyWaiting"]}
+      reloadFailedMessage={t("signatureRequests:reloadFailed")}
       disabled={customerId === original || !reason.trim() || approval.loading || approval.error || !approval.preview}
       onSave={save}
     >

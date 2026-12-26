@@ -61,6 +61,7 @@
   "deliveryWarningTitle": "Delivery warning",
   "sentBanner": {
     "title": "Sent for signature. Nothing has changed yet.",
+    "dismiss": "Dismiss message",
     "detail": "Request #{{id}} is waiting for {{signer}}."
   },
   "recordNotice": {
@@ -108,7 +109,8 @@
     "withdrawn": "Request withdrawn. The record was not changed."
   },
   "noChanges": "No change details were returned by the server.",
-  "signAndSendToQa": "Sign & send to QA",
+  "signAndSendToQa": "Sign and send to QA",
+  "reloadFailed": "The record could not be reloaded. Retry before continuing.",
   "qaRequiredNotice": "QA approval is required. Nothing changes until QA signs on their own screen.",
   "approvalPreviewFailed": "Could not check whether QA approval is required."
 }

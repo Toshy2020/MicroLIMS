@@ -57,7 +57,7 @@ it("shows Sent for signature (never calls onSuccess) when void returns 202 Waiti
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
   await user.type(reason, "Duplicate");
-  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   expect(signature.getByText("I request voiding this sample. It takes effect only after QA signs.")).toBeTruthy();
   expect(signature.queryByLabelText(/QA username/i)).toBeNull();
@@ -151,8 +151,8 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   const reason = await screen.findByRole("textbox", { name: /Reason for Voiding/ });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })));
   await user.type(reason, "Same void reason");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Sign & send to QA" })).toHaveProperty("disabled", false));
-  await user.click(screen.getByRole("button", { name: "Sign & send to QA" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
 
   const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
   await user.type(signature.getByLabelText(/Password/), "pw-1");
@@ -163,4 +163,51 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.type(signature.getByLabelText(/Password/), "pw-1");
   await user.click(signature.getByRole("button", { name: "Sign" }));
   await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenNthCalledWith(2, 7, "Same void reason", "pw-1", 15, "SampleVoidRequested"));
+});
+
+const refusal = (status: number, code: string, message: string) =>
+  new AxiosError(message, undefined, undefined, undefined, {
+    status, statusText: "Refused", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { success: false, message, errors: null, errorDetails: [{ code, params: {} }] }
+  });
+
+async function signVoid(user: ReturnType<typeof userEvent.setup>) {
+  const sample = { sampleId: 7, version: 12, referenceNumber: "RM-7", displayName: "Receipt", category: "RawMaterial", batchNumber: "B1" } as SampleRecord;
+  vi.mocked(signatureRequestService.getSampleChangeApproval).mockResolvedValue({
+    qaRequired: true, meaning: "SampleVoidRequested", meaningText: "I request voiding this sample."
+  });
+  render(<PinnedLightTheme><MemoryRouter><AuthProvider>
+    <VoidSampleConfirmationDialog open sample={sample} onClose={() => undefined} onSuccess={vi.fn()} onWaiting={vi.fn()} />
+  </AuthProvider></MemoryRouter></PinnedLightTheme>);
+  await user.type(await screen.findByRole("textbox", { name: /Reason for Voiding/ }), "Same void reason");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
+  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  await user.click(signature.getByRole("button", { name: "Sign" }));
+  return signature;
+}
+
+it("offers Reload when a request is already waiting", async () => {
+  const user = userEvent.setup();
+  vi.mocked(ReceiveService.voidSample).mockRejectedValueOnce(
+    refusal(400, "SignatureRequest.AlreadyWaiting", "A signature request is already waiting for this record."));
+  const signature = await signVoid(user);
+  expect(await signature.findByRole("button", { name: "Reload" })).toBeTruthy();
+});
+
+it("shows a failed Reload in the signing window, keeps the reason and retries", async () => {
+  const user = userEvent.setup();
+  vi.mocked(ReceiveService.voidSample).mockRejectedValueOnce(refusal(409, "Concurrency.RecordChanged", "Sample changed."));
+  vi.mocked(ReceiveService.getSample).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ sampleId: 7, version: 15 } as SampleRecord);
+  const signature = await signVoid(user);
+  await user.click(await signature.findByRole("button", { name: "Reload" }));
+  expect(await signature.findByText("The record could not be reloaded. Retry before continuing.")).toBeTruthy();
+  await user.type(signature.getByLabelText(/Password/), "pw-1");
+  expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  await user.click(signature.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(signature.queryByText("The record could not be reloaded. Retry before continuing.")).toBeNull());
+  await user.click(signature.getByRole("button", { name: "Cancel" }));
+  expect((await screen.findByRole("textbox", { name: /Reason for Voiding/ }) as HTMLTextAreaElement).value).toBe("Same void reason");
 });

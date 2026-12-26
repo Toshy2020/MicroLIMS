@@ -130,3 +130,41 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(publicApiService.changeSampleCustomer).toHaveBeenNthCalledWith(2, 7, 19, 22, "Keep customer reason", true));
 });
+
+const refusal = (status: number, code: string, message: string) =>
+  new AxiosError(message, undefined, undefined, undefined, {
+    status, statusText: "Refused", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { success: false, message, errors: null, errorDetails: [{ code, params: {} }] }
+  });
+
+async function saveCustomer(user: ReturnType<typeof userEvent.setup>) {
+  vi.mocked(signatureRequestService.getSampleChangeApproval).mockResolvedValue({ qaRequired: true, meaning: null, meaningText: null });
+  vi.mocked(publicApiService.activeCustomers).mockResolvedValue(customers);
+  render(<PinnedLightTheme><MemoryRouter>
+    <ChangeCustomerDialog sample={sample} onClose={vi.fn()} onSaved={vi.fn()} onWaiting={vi.fn()} />
+  </MemoryRouter></PinnedLightTheme>);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Customer" }).getAttribute("aria-disabled")).toBeNull());
+  await user.click(screen.getByRole("combobox", { name: "Customer" }));
+  await user.click(await screen.findByRole("option", { name: /Customer B/ }));
+  await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Corrected");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+}
+
+it("offers Reload when a request is already waiting", async () => {
+  const user = userEvent.setup();
+  vi.mocked(publicApiService.changeSampleCustomer).mockRejectedValueOnce(
+    refusal(400, "SignatureRequest.AlreadyWaiting", "A signature request is already waiting for this record."));
+  await saveCustomer(user);
+  expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
+});
+
+it("shows a failed Reload and keeps the reason", async () => {
+  const user = userEvent.setup();
+  vi.mocked(publicApiService.changeSampleCustomer).mockRejectedValueOnce(refusal(409, "Concurrency.RecordChanged", "Sample changed."));
+  vi.mocked(ReceiveService.getSample).mockRejectedValueOnce(new Error("offline"));
+  await saveCustomer(user);
+  await user.click(await screen.findByRole("button", { name: "Reload" }));
+  expect(await screen.findByText("The record could not be reloaded. Retry before continuing.")).toBeTruthy();
+  expect(screen.getByDisplayValue("Corrected")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+});

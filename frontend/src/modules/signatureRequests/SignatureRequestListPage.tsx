@@ -192,6 +192,7 @@ export function SignatureRequestListPage() {
           </Alert>
         )}
         <RegisterTable
+          tableKey="signatureRequests.list"
           columns={columns}
           rows={rows}
           getRowId={(r) => r.id}

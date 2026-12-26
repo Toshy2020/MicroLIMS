@@ -175,5 +175,6 @@
   "alreadyVoided": "This isolate is already voided.",
   "notChanged": "Not changed",
   "placeUnknown": "Place not configured",
-  "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA."
+  "replacementWaitingBlocked": "Confirm and Reject are unavailable while a replacement request is waiting for QA.",
+  "replacementWaitingAcceptBlocked": "An accepting confirmation is unavailable while a replacement of this isolate is waiting for QA."
 }

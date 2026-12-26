@@ -49,6 +49,13 @@ function uniqueWaiting(items: Deviation[]): PendingSignatureRequest[] {
   return [...seen.values()];
 }
 
+// Refusals that mean the list on screen is out of date.
+const RELOAD_CODES = [
+  "Monitoring.DeviationAlreadyClosed",
+  "Monitoring.DeviationAwaitingSignature",
+  "SignatureRequest.AlreadyWaiting"
+];
+
 const CLOSURE_KEY: Record<DeviationClosure, string> = {
   NotApplicableBeforeGoLive: "deviations.closure.NotApplicableBeforeGoLive",
   Justified: "deviations.closure.Justified",
@@ -78,6 +85,9 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   const [closure, setClosure] = useState<DeviationClosure>("Justified");
   const [reason, setReason] = useState("");
   const [signing, setSigning] = useState(false);
+  // What a reload took out of the selection, and why a reload failed. Both stay until dismissed or retried.
+  const [dropped, setDropped] = useState<string | null>(null);
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const meaning = useSignatureMeaning(signing ? "MonitoringDeviationClosureRequested" : null);
 
   const load = useCallback(async () => {
@@ -92,16 +102,18 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   }, [show, t]);
 
   const reloadKeepSelection = useCallback(async () => {
-    setError(null);
+    setReloadError(null);
     try {
       const latest = await MonitoringDeviationApi.list(show);
-      setList(latest);
       const validIds = new Set(latest.items.filter((d) => d.status === "Open" && !d.waiting).map((d) => d.id));
-      setSelected((prev) => new Set([...prev].filter((id) => validIds.has(id))));
+      const gone = (list?.items ?? []).filter((d) => selected.has(d.id) && !validIds.has(d.id));
+      setList(latest);
+      setSelected(new Set([...selected].filter((id) => validIds.has(id))));
+      if (gone.length > 0) setDropped(gone.map((d) => `${d.number} (${d.target})`).join(", "));
     } catch (e: unknown) {
-      setError(serverMessage(e) ?? t("errors.loadDeviations"));
+      setReloadError(serverMessage(e) ?? t("errors.loadDeviations"));
     }
-  }, [show, t]);
+  }, [show, t, list, selected]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -149,7 +161,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
 
   // Errors propagate to SignatureDialog, which shows them and stays open.
   const sign = async (password: string) => {
-    const outcome = await MonitoringDeviationApi.close([...selected], closure, {
+    const outcome = await MonitoringDeviationApi.close(chosen.map((d) => ({ id: d.id, version: d.version })), closure, {
       reason: trimmedReason,
       password
     });
@@ -167,7 +179,12 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
     await load();
   };
 
+  const droppedText = dropped ? t("deviations.droppedFromSelection", { items: dropped }) : undefined;
+  const nothingLeft = signing && chosen.length === 0 ? t("deviations.nothingLeftToClose") : undefined;
+
   const openClose = () => {
+    setDropped(null);
+    setReloadError(null);
     setClosure(closureOptions[0] === "NotApplicableBeforeGoLive" ? "Justified" : closureOptions[0]);
     setReason("");
     setClosing(true);
@@ -189,6 +206,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
     <Stack spacing={2}>
       {error && <Alert severity="error">{error}</Alert>}
       {message && <Alert severity="success">{message}</Alert>}
+      {droppedText && !signing && <Alert severity="warning" onClose={() => setDropped(null)}>{droppedText}</Alert>}
       {waitingRequest && (
         <SentForSignatureAlert
           requestId={waitingRequest.requestId}
@@ -383,7 +401,7 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
         actions={
           <>
             <Button onClick={() => setClosing(false)}>{t("commonFields.cancel")}</Button>
-            <Button variant="contained" disabled={trimmedReason.length < 5} onClick={() => setSigning(true)}>{t("commonFields.continueToSign")}</Button>
+            <Button variant="contained" disabled={trimmedReason.length < 5 || chosen.length === 0} onClick={() => setSigning(true)}>{t("commonFields.continueToSign")}</Button>
           </>
         }
       >
@@ -405,8 +423,12 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
         open={signing}
         meaningStatement={meaning.text ?? ""}
         context={closureContext}
+        reloadCodes={RELOAD_CODES}
         onReload={() => void reloadKeepSelection()}
-        onCancel={() => setSigning(false)}
+        warning={droppedText}
+        blockedReason={reloadError ?? nothingLeft}
+        blockedAction={reloadError ? { label: t("common:actions.retry"), onClick: () => void reloadKeepSelection() } : undefined}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={sign}
       />
     </Stack>

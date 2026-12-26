@@ -739,4 +739,15 @@ describe("SampleRegisterTable retest chain expand and collapse (characterisation
     expect(document.activeElement).toBe(chip);
   });
 
+  it("marks how many more changes wait and announces every one", async () => {
+    const waiting = (requestId: number, kind: "SampleVoid" | "SampleCustomerChange", requestedBy: string) => ({
+      requestId, kind, requestedByUserId: 9, requestedBy, requestedAtUtc: "2026-12-26T10:00:00Z",
+      entityType: "Sample", entityId: 91
+    });
+    renderTable([sample({ waitingRequests: [waiting(501, "SampleVoid", "Alice Head"), waiting(502, "SampleCustomerChange", "Bob Head")] })]);
+
+    expect(await screen.findByText("Waiting for QA: Void sample +1")).toBeTruthy();
+    const mark = screen.getByRole("note", { name: /Alice Head.*Bob Head/ });
+    expect(mark.getAttribute("tabindex")).toBe("0");
+  });
 });

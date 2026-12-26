@@ -21,7 +21,7 @@ import { useTranslation } from "../../../i18n";
 import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
 import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
-import { hasServerCode } from "../../../utils/errorMessage";
+import { hasServerCode, serverMessage } from "../../../utils/errorMessage";
 
 interface Props {
   open: boolean;
@@ -44,6 +44,8 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
     deliveryWarning: string | null;
   } | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Why the last Reload failed. Signing stays blocked until a retry reads the record again.
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const approval = useSampleChangeApproval(open, sample?.sampleId, "Void");
 
   useEffect(() => {
@@ -51,13 +53,20 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
   }, [open, sample?.sampleId, sample?.version]);
 
   const handleReload = useCallback(async () => {
+    setReloadError(null);
     approval.reload();
     if (!sample) return;
-    const latest = await ReceiveService.getSample(sample.sampleId);
-    if (latest) {
-      setLoadedVersion(latest.version);
+    try {
+      const latest = await ReceiveService.getSample(sample.sampleId);
+      if (latest) {
+        setLoadedVersion(latest.version);
+      } else {
+        setReloadError(t("signatureRequests:reloadFailed"));
+      }
+    } catch (err) {
+      setReloadError(serverMessage(err) ?? t("signatureRequests:reloadFailed"));
     }
-  }, [approval, sample]);
+  }, [approval, sample, t]);
 
   if (!sample) return null;
 
@@ -104,6 +113,7 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
     setWaitingRequest(null);
     setReason("");
     setReasonError(false);
+    setReloadError(null);
     setSigning(false);
     onClose();
   };
@@ -319,9 +329,11 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
             : undefined
         }
         warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
-        reloadCodes={["SignatureRequest.MeaningChanged"]}
+        reloadCodes={["SignatureRequest.MeaningChanged", "SignatureRequest.AlreadyWaiting"]}
         onReload={() => void handleReload()}
-        onCancel={() => setSigning(false)}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />
     </>

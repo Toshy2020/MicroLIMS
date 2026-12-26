@@ -1129,5 +1129,20 @@
       { "key": "genusOnly", "label": "Genus", "defaultVisible": true }
     ],
     "filters": []
+  },
+  {
+    "key": "signatureRequests.list",
+    "title": "Signature requests",
+    "idColumn": "id",
+    "columns": [
+      { "key": "id", "label": "Request", "defaultVisible": true },
+      { "key": "kind", "label": "Change", "defaultVisible": true },
+      { "key": "subjectSummary", "label": "Record", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "requestedBy", "label": "Requested by", "defaultVisible": true },
+      { "key": "requestedAtUtc", "label": "Requested at", "defaultVisible": true },
+      { "key": "waitingFor", "label": "Waiting for", "defaultVisible": true }
+    ],
+    "filters": []
   }
 ]

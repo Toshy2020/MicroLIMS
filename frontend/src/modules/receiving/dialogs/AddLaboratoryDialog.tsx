@@ -21,7 +21,7 @@ import { FloatingDialog } from "../../../components/FloatingDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, hasServerCode } from "../../../utils/errorMessage";
+import { getErrorMessage, hasServerCode, serverMessage } from "../../../utils/errorMessage";
 import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
 import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
@@ -54,6 +54,8 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
     requiredSigner: RequiredSigner;
     deliveryWarning: string | null;
   } | null>(null);
+  // Why the last Reload failed. Signing stays blocked until a retry reads the record again.
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const approval = useSampleChangeApproval(open, sample?.sampleId, "Reopen");
 
   useEffect(() => {
@@ -61,13 +63,20 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
   }, [open, sample?.sampleId, sample?.version]);
 
   const handleReload = useCallback(async () => {
+    setReloadError(null);
     approval.reload();
     if (!sample) return;
-    const latest = await ReceiveService.getSample(sample.sampleId);
-    if (latest) {
-      setLoadedVersion(latest.version);
+    try {
+      const latest = await ReceiveService.getSample(sample.sampleId);
+      if (latest) {
+        setLoadedVersion(latest.version);
+      } else {
+        setReloadError(t("signatureRequests:reloadFailed"));
+      }
+    } catch (err) {
+      setReloadError(serverMessage(err) ?? t("signatureRequests:reloadFailed"));
     }
-  }, [approval, sample]);
+  }, [approval, sample, t]);
 
   useEffect(() => {
     if (!open || !sample) {
@@ -148,6 +157,7 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
     setWaitingRequest(null);
     setReason("");
     setReasonError(false);
+    setReloadError(null);
     setSectionId("");
     setSigning(false);
     onClose();
@@ -336,10 +346,12 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
             : undefined
         }
         warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
-        reloadCodes={["SignatureRequest.MeaningChanged"]}
+        reloadCodes={["SignatureRequest.MeaningChanged", "SignatureRequest.AlreadyWaiting"]}
         onReload={() => void handleReload()}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
         context={t("addLab.signatureMeaning")}
-        onCancel={() => setSigning(false)}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />
     </>

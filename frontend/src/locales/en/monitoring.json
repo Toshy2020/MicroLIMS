@@ -238,6 +238,8 @@
   },
   "deviations": {
     "title": "Deviations",
+    "droppedFromSelection": "No longer open for closing and removed from your selection: {{items}}.",
+    "nothingLeftToClose": "Nothing in your selection can be closed any more. Cancel and choose again.",
     "openCount": "<ltr>{{count}}</ltr> open",
     "pastDueCount": ", <ltr>{{count}}</ltr> past due",
     "showAria": "Show deviations",

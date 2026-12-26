@@ -24,15 +24,18 @@ export function WaitingForQaChip({ requests }: { requests?: PendingSignatureRequ
     )
     .join(" | ");
   const firstKind = t(`kinds.${requests[0].kind}`, { defaultValue: requests[0].kind });
-  const label = t("recordNotice.chipLabel", {
+  const first = t("recordNotice.chipLabel", {
     status: t("receiving:register.nextAction.waitingForQa"),
     kind: firstKind
   });
+  const label = requests.length > 1 ? `${first} +${requests.length - 1}` : first;
   return (
     <Tooltip title={details}>
       <Chip
         size="small"
         tabIndex={0}
+        // A named role, so the label with every waiting change is announced.
+        role="note"
         aria-label={t("recordNotice.chipAria", { label, details })}
         label={label}
         sx={(theme) => ({
@@ -103,7 +106,7 @@ export function SentForSignatureAlert({
 
   return (
     <Stack spacing={1}>
-      <Alert severity="info" role="status" onClose={onClose}>
+      <Alert severity="info" role="status" onClose={onClose} closeText={t("sentBanner.dismiss")}>
         <Stack spacing={0.75} sx={{ alignItems: "flex-start" }}>
           <div>
             <Typography variant="subtitle2" component="span" sx={{ display: "block", fontWeight: 700 }}>
